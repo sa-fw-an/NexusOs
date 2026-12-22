@@ -1,0 +1,7 @@
+# StyLua settings for ~/.config/hypr (https://github.com/JohnnyMorganz/StyLua#options).
+# Matches the existing files: 4-space indent, double quotes. Check only: stylua --check ~/.config/hypr
+column_width = 120
+indent_type = "Spaces"
+indent_width = 4
+quote_style = "AutoPreferDouble"
+call_parentheses = "Always"

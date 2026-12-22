@@ -1,0 +1,208 @@
+-- NexusOS window manners (hunt r3-wm): dialogs, attention, bells, minimized windows, system popups.
+-- Loaded from the end of custom/rules.lua (after every placement rule). Behaviour modelled on GNOME/mutter and
+-- macOS; see ~/.config/nexusos/CREDITS.md.
+NXWM = NXWM or {}
+local URGENT = os.getenv("HOME") .. "/.config/hypr/custom/scripts/nexus-attention.sh"
+
+-- Modal dialogs are tagged so the handlers below can find them (the Lua window object has no modal/parent field).
+hl.window_rule({ name = "nexus-tag-modal", match = { modal = true }, tag = "+nx-modal" })
+
+-- Picture-in-picture never takes the keyboard (macOS): you keep typing in the browser that opened it.
+hl.window_rule({ name = "nexus-pip-nofocus", match = { title = "^([Pp]icture[-\\s]?[Ii]n[-\\s]?[Pp]icture)(.*)$" }, no_initial_focus = true })
+
+-- Hyprland's own popups: the yearly donation nag and the "Hyprland was updated" news window are not part of NexusOS.
+hl.config({ ecosystem = { no_update_news = true, no_donation_nag = true } })
+
+-- The pointer hides while you type and comes back when the mouse moves (macOS).
+hl.config({ cursor = { hide_on_key_press = true } })
+
+-- "App is not responding" (hyprland-dialog): a plain prompt, so no compositor title bar with an empty title
+-- and minimize / maximize buttons on it.
+if hl.plugin and hl.plugin.hyprbars then
+    hl.window_rule({ name = "nexus-nobar-anr", match = { class = "^(hyprland-dialog)$" }, ["hyprbars:no_bar"] = true })
+end
+
+-- File pickers and save dialogs that apps open themselves (Qt, GTK3) go over their window too: hyprland/rules.lua
+-- centres them on the screen by title. Hyprland centres them on the parent (or on the screen when there is none,
+-- e.g. the portal's picker); X11 dialogs keep that rule.
+hl.window_rule({ name = "nexus-dialog-on-parent", match = { xwayland = false, title = "^(Open File|Select a File|Open Folder|Save As|Library|File Upload|Choose wallpaper)(.*)$|^(.*)(wants to save|wants to open)$" }, center = false })
+
+-- Videos keep their shape when you resize the player (QuickTime, Celluloid): no black bars.
+hl.window_rule({ name = "nexus-mpv-aspect", match = { class = "^(mpv)$" }, keep_aspect_ratio = true })
+
+-- A new window opens on the desktop it was launched from, even if you switched desktops while it was starting
+-- (GNOME; Hyprland's default). 0 had it land on, and take focus on, whatever desktop you were on by then.
+hl.config({ misc = { initial_workspace_tracking = 1 } })
+
+local function has_tag(w, t)
+    local ok, tags = pcall(function() return w.tags end)
+    if not ok or type(tags) ~= "table" then return false end
+    for _, x in ipairs(tags) do
+        if x == t or x == t .. "*" then return true end
+    end
+    return false
+end
+NXWM.has_tag = has_tag
+
+local function regular_ws(w)
+    local ws = w and w.workspace
+    if not ws or not ws.id or ws.id < 1 or ws.special then return nil end
+    return ws
+end
+
+local opened = {}   -- address -> time of the map (s), to ignore the activation every app makes at startup
+
+-- 1. A modal dialog of an app whose windows are all on ONE other desktop opens there, with its parent, and
+--    asks for attention (GNOME). Before, a background app's "Save changes?" landed on whatever desktop you were on.
+function NXWM.follow_parent(addr)
+    local w = hl.get_window("address:" .. addr)
+    if not w or not w.mapped or not has_tag(w, "nx-modal") then return end
+    local ws = regular_ws(w)
+    if not ws or not w.pid or w.pid <= 0 then return end
+    local target = nil
+    for _, o in ipairs(hl.get_windows() or {}) do
+        if o.address ~= w.address and o.pid == w.pid and o.mapped then
+            local ows = o.workspace
+            if not ows or not ows.id then return end
+            if ows.id == ws.id then return end              -- a window of the app is here: stay
+            if ows.special or ows.id < 1 then goto continue end
+            if target and target ~= ows.id then return end  -- windows on several desktops: can't tell the parent
+            target = ows.id
+        end
+        ::continue::
+    end
+    if not target then return end
+    hl.dispatch(hl.dsp.window.move({ workspace = target, follow = false, window = "address:" .. addr }))
+    NXWM.attention(addr, true)
+end
+
+-- 2. A modal dialog stays above its parent: clicking the parent raises the dialog again (GNOME attaches modal
+--    dialogs, macOS sheets can't be covered). Before, the dialog dropped behind the parent and the app looked frozen.
+function NXWM.raise_modals(w)
+    if not w or not w.pid or w.pid <= 0 or has_tag(w, "nx-modal") then return 0 end
+    local ws = regular_ws(w) or w.workspace
+    if not ws then return 0 end
+    local n = 0
+    for _, o in ipairs(hl.get_workspace_windows(ws.id) or {}) do
+        if o.address ~= w.address and o.pid == w.pid and o.mapped and o.floating and has_tag(o, "nx-modal") then
+            hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = "address:" .. o.address }))
+            n = n + 1
+        end
+    end
+    return n
+end
+
+-- 3. Attention: a window that asks for it (urgency hint, activation that did not get focus, a bell in a
+--    background terminal) and is not the active window shows "“App” is ready" with Show (GNOME). Once per
+--    window per 15 s; the activation every app makes when it first maps is ignored.
+local last = {}
+function NXWM.attention(addr, force)
+    local w = hl.get_window("address:" .. addr)
+    if not w or not w.mapped then return end
+    local a = hl.get_active_window()
+    if a and a.address == w.address then return end
+    local t = os.time()
+    if not force and opened[addr] and t - opened[addr] < 2 then return end
+    if last[addr] and t - last[addr] < 15 then return end
+    last[addr] = t
+    hl.dispatch(hl.dsp.exec_cmd(string.format("%s %q %q", URGENT, addr, w.class ~= "" and w.class or (w.initial_class or ""))))
+end
+
+-- 4. Activating a minimized window (a link opened in the browser, an app brought forward) restores it onto
+--    the desktop you're on (macOS / GNOME). Before, Hyprland opened the whole "minimized" overlay instead.
+local pending = {}
+function NXWM.restore_minimized(w)
+    local ws = w and w.workspace
+    if not ws or ws.name ~= "special:minimized" then return false end
+    local mon = hl.get_active_monitor()
+    local cur = hl.get_active_workspace()
+    if not cur or not cur.id or cur.id < 1 then return false end
+    local target = "address:" .. w.address
+    hl.dispatch(hl.dsp.window.move({ workspace = cur.id, follow = false, window = target }))
+    local sp = hl.get_active_special_workspace and hl.get_active_special_workspace(mon)
+    if sp and sp.name == "special:minimized" then hl.dispatch(hl.dsp.workspace.toggle_special("minimized")) end
+    hl.dispatch(hl.dsp.focus({ window = target }))
+    return true
+end
+
+function NXWM.on_open(w)
+    if not w then return end
+    local addr = w.address
+    opened[addr] = os.time()
+    -- after the open rules, cascade (60 ms) and fullscreen spaces (60 ms)
+    hl.timer(function() pcall(NXWM.follow_parent, addr) end, { timeout = 90, type = "oneshot" })
+end
+
+function NXWM.on_close(w)
+    if not w then return end
+    opened[w.address], last[w.address], pending[w.address] = nil, nil, nil
+end
+
+function NXWM.on_urgent(w)
+    if not w then return end
+    local addr = w.address
+    local ws = w.workspace
+    if ws and ws.name == "special:minimized" then pending[addr] = os.time() end
+    hl.timer(function() pcall(NXWM.attention, addr) end, { timeout = 200, type = "oneshot" })
+end
+
+function NXWM.on_active(w)
+    if not w then return end
+    local p = pending[w.address]
+    if p and os.time() - p <= 1 then
+        pending[w.address] = nil
+        local ok, done = pcall(NXWM.restore_minimized, w)
+        if ok and done then return end
+    end
+    pcall(NXWM.raise_modals, w)
+end
+
+-- 5. The system bell (xdg-system-bell: GTK beeps, kitty) plays the sound theme's bell; Hyprland only reported it.
+--    Respects "event sounds" (org.gnome.desktop.sound), at most one bell per second.
+local lastbell = 0
+function NXWM.on_bell()
+    local t = os.time()
+    if t == lastbell then return end
+    lastbell = t
+    hl.dispatch(hl.dsp.exec_cmd(URGENT .. " --bell"))
+end
+
+-- 6. Minimizing a window takes its open dialog with it, and restoring brings it back (macOS sheets). Before, a
+--    "Save changes?" dialog stayed behind on the desktop, floating over nothing.
+function NXWM.on_move(w)
+    if not w or not w.pid or w.pid <= 0 or has_tag(w, "nx-modal") then return end
+    local ws = w.workspace
+    if not ws or not ws.name then return end
+    local minimizing = ws.name == "special:minimized"
+    if not minimizing and (ws.special or not ws.id or ws.id < 1) then return end
+    local mine, home = {}, {}
+    for _, o in ipairs(hl.get_windows() or {}) do
+        if o.pid == w.pid and o.mapped and o.workspace then
+            if has_tag(o, "nx-modal") then mine[#mine + 1] = o else home[o.workspace.name or ""] = true end
+        end
+    end
+    for _, o in ipairs(mine) do
+        local on = o.workspace.name or ""
+        -- minimizing: dialogs left on a desktop with no other window of the app; restoring: the minimized ones
+        local go = (minimizing and on ~= "special:minimized" and not o.workspace.special and not home[on])
+            or (not minimizing and on == "special:minimized")
+        if go then
+            hl.dispatch(hl.dsp.window.move({ workspace = minimizing and "special:minimized" or ws.id, follow = false,
+                window = "address:" .. o.address }))
+        end
+    end
+end
+
+-- handlers call through NXWM so a live `hyprctl eval dofile(...)` updates them without registering any twice
+NXWM.hooks = NXWM.hooks or {}
+if NXWM.hooked then -- the first live version registered these five under one flag
+    for _, ev in ipairs({ "open", "close", "urgent", "active", "bell" }) do NXWM.hooks[ev] = true end
+    NXWM.hooked = nil
+end
+for _, ev in ipairs({ "open", "close", "urgent", "active", "bell", "move_to_workspace" }) do
+    if not NXWM.hooks[ev] then
+        NXWM.hooks[ev] = true
+        local fn = ev == "move_to_workspace" and "on_move" or ("on_" .. ev)
+        hl.on("window." .. ev, function(...) return NXWM[fn](...) end)
+    end
+end

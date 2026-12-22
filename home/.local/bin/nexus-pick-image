@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""NexusOS image picker: themed GTK file chooser with a live preview. Prints the chosen path."""
+import sys, os, gi
+gi.require_version("Gtk", "3.0"); gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Gtk, GdkPixbuf
+title = sys.argv[1] if len(sys.argv) > 1 else "Choose wallpaper"
+start = sys.argv[2] if len(sys.argv) > 2 else os.getcwd()
+d = Gtk.FileChooserDialog(title=title, action=Gtk.FileChooserAction.OPEN)
+d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Set wallpaper" if "wallpaper" in title.lower() else "Open", Gtk.ResponseType.ACCEPT)
+d.set_default_response(Gtk.ResponseType.ACCEPT)
+d.set_default_size(1000, 640)
+d.set_current_folder(start)
+f = Gtk.FileFilter(); f.set_name("Images")
+for m in ("image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp", "image/avif"): f.add_mime_type(m)
+d.add_filter(f)
+prev = Gtk.Image(); prev.set_size_request(320, -1)
+d.set_preview_widget(prev); d.set_use_preview_label(False)
+def upd(chooser):
+    p = chooser.get_preview_filename()
+    try:
+        prev.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(p, 320, 240, True)); ok = True
+    except Exception: ok = False
+    chooser.set_preview_widget_active(ok)
+d.connect("update-preview", upd)
+r = d.run()
+if r == Gtk.ResponseType.ACCEPT and d.get_filename(): print(d.get_filename())
+d.destroy()

@@ -1,0 +1,566 @@
+/*
+ * NexusOS — GTK 4 / libadwaita component layer.
+ * Static file (matugen does not touch it). Colours come from the generated ./gtk.css
+ * (@nx_* tokens = Material You palette of the current wallpaper, per light/dark scheme).
+ *
+ * Design rules (match the NexusOS shell / Settings app):
+ *   chrome (title bar, header bars, sidebars) = one flat surface (@nx_bg), no seams
+ *   content = inset panel (@nx_surface), radius 10, 8px gutter
+ *   radius family: 6 small bits · 8 controls/rows · 10 panels · 12 cards/popovers · 18 windows (Hyprland)
+ *   selection = secondary container, hover = 7% on-surface, focus/accent = primary
+ *   flat: 1px hairline borders, no gradients, no glows
+ */
+
+:root {
+  --active-toggle-bg-color: @nx_container_highest;
+  --active-toggle-fg-color: @nx_on_surface;
+  --border-color: @nx_border;
+}
+
+/* ---------- Chrome: header bars blend into the Hyprland title bar ---------- */
+
+headerbar,
+headerbar:backdrop,
+toolbarview > .top-bar,
+toolbarview > .bottom-bar,
+.titlebar {
+  background-color: @nx_bg;
+  box-shadow: none;
+}
+
+toolbarview > .top-bar.raised,
+toolbarview > .bottom-bar.raised,
+window:not(.ssd-frame) > .titlebar:not(.flat) {
+  box-shadow: none;
+}
+
+headerbar:backdrop > windowhandle {
+  filter: none;
+}
+
+headerbar .title,
+windowtitle .title {
+  font-weight: 600;
+}
+
+headerbar .subtitle,
+windowtitle .subtitle {
+  color: @nx_subtext;
+}
+
+/* ---------- Sidebars ---------- */
+
+.sidebar-pane,
+.sidebar-pane:backdrop {
+  background-color: @nx_bg;
+  box-shadow: none;
+}
+
+.navigation-sidebar {
+  background: transparent;
+  padding: 2px 8px;
+}
+
+.navigation-sidebar > row {
+  min-height: 36px;
+  padding: 0 10px;
+  margin: 1px 0;
+  border-radius: 8px;
+}
+
+.navigation-sidebar > row:hover {
+  background-color: @nx_hover;
+}
+
+.navigation-sidebar > row:active {
+  background-color: @nx_active;
+}
+
+.navigation-sidebar > row:selected,
+.navigation-sidebar > row:selected:hover,
+.navigation-sidebar > row:selected:focus-within {
+  background-color: @nx_secondary_container;
+  color: @nx_on_secondary_container;
+}
+
+.navigation-sidebar > row:selected image,
+.navigation-sidebar > row:selected label {
+  color: @nx_on_secondary_container;
+}
+
+.navigation-sidebar > separator {
+  margin: 6px 10px;
+  background-color: @nx_border;
+}
+
+/* ---------- Lists, rows, cards ---------- */
+
+row {
+  border-radius: 8px;
+}
+
+row.activatable:hover {
+  background-color: @nx_hover;
+}
+
+row.activatable:active {
+  background-color: @nx_active;
+}
+
+row:selected {
+  background-color: @nx_secondary_container;
+  color: @nx_on_secondary_container;
+}
+
+.card,
+list.boxed-list,
+list.content,
+.boxed-list {
+  background-color: @nx_container;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px @nx_border;
+}
+
+list.boxed-list > row,
+list.content > row,
+.boxed-list > row {
+  border-radius: 0;
+}
+
+list.boxed-list > row:first-child,
+.boxed-list > row:first-child {
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+}
+
+list.boxed-list > row:last-child,
+.boxed-list > row:last-child {
+  border-bottom-left-radius: 12px;
+  border-bottom-right-radius: 12px;
+}
+
+list.boxed-list > row:not(:last-child),
+.boxed-list > row:not(:last-child) {
+  border-bottom: 1px solid @nx_border;
+}
+
+.boxed-list-separate > row {
+  border-radius: 12px;
+  background-color: @nx_container;
+  box-shadow: 0 0 0 1px @nx_border;
+}
+
+preferencesgroup > box > .header .title,
+.heading {
+  font-weight: 600;
+}
+
+.dim-label,
+row .subtitle,
+.caption {
+  color: @nx_subtext;
+  opacity: 1;
+}
+
+/* ---------- Buttons & inputs ---------- */
+
+button,
+menubutton > button,
+splitbutton,
+splitbutton > button,
+splitbutton > menubutton > button,
+dropdown > button,
+combobox > box > button {
+  border-radius: 8px;
+}
+
+headerbar button:not(.suggested-action):not(.destructive-action),
+.top-bar button:not(.suggested-action):not(.destructive-action),
+.toolbar button:not(.suggested-action):not(.destructive-action),
+.navigation-sidebar button,
+popover button.flat,
+button.flat,
+button.image-button.flat {
+  background-color: transparent;
+}
+
+headerbar button:not(.suggested-action):not(.destructive-action):hover,
+.top-bar button:not(.suggested-action):not(.destructive-action):hover,
+.toolbar button:not(.suggested-action):not(.destructive-action):hover,
+button.flat:hover {
+  background-color: @nx_hover;
+}
+
+headerbar button:not(.suggested-action):not(.destructive-action):active,
+headerbar button:not(.suggested-action):not(.destructive-action):checked,
+.top-bar button:not(.suggested-action):not(.destructive-action):active,
+.top-bar button:not(.suggested-action):not(.destructive-action):checked,
+button.flat:active,
+button.flat:checked {
+  background-color: @nx_active;
+}
+
+button.suggested-action,
+button.default {
+  background-color: @nx_primary;
+  color: @nx_on_primary;
+}
+
+button.suggested-action:hover {
+  background-color: color-mix(in srgb, @nx_primary 88%, @nx_on_primary);
+}
+
+button.pill {
+  border-radius: 10px;
+}
+
+entry,
+spinbutton,
+searchbar entry,
+.search entry,
+text.view {
+  border-radius: 8px;
+}
+
+entry,
+spinbutton:not(.vertical) {
+  background-color: @nx_container;
+  box-shadow: inset 0 0 0 1px @nx_border;
+}
+
+entry:focus-within,
+spinbutton:focus-within {
+  box-shadow: inset 0 0 0 1px @nx_primary;
+  outline: none;
+}
+
+searchbar > revealer > box {
+  background-color: @nx_bg;
+  box-shadow: none;
+  border: none;
+}
+
+switch:checked {
+  background-color: @nx_primary;
+}
+
+switch:checked > slider {
+  background-color: @nx_on_primary;
+}
+
+checkbutton check:checked,
+checkbutton radio:checked,
+check:checked,
+radio:checked {
+  background-color: @nx_primary;
+  color: @nx_on_primary;
+}
+
+scale > trough > highlight,
+progressbar > trough > progress,
+levelbar > trough > block.filled {
+  background-color: @nx_primary;
+}
+
+text selection,
+label selection,
+entry selection,
+textview selection {
+  background-color: @nx_primary_soft;
+}
+
+/* ---------- Popovers, menus, tooltips, toasts ---------- */
+
+popover > contents,
+popover > arrow {
+  background-color: @nx_container_high;
+  border: 1px solid @nx_border;
+}
+
+popover > contents {
+  border-radius: 12px;
+  box-shadow: 0 6px 18px @nx_shade;
+}
+
+popover.menu modelbutton,
+popover modelbutton {
+  min-height: 32px;
+  border-radius: 8px;
+}
+
+popover.menu modelbutton:hover,
+popover.menu modelbutton:selected,
+popover modelbutton:hover {
+  background-color: @nx_hover;
+}
+
+popover.menu modelbutton:active {
+  background-color: @nx_active;
+}
+
+popover.menu separator,
+popover separator {
+  background-color: @nx_border;
+}
+
+popover listview > row,
+popover list > row {
+  border-radius: 8px;
+}
+
+tooltip,
+tooltip.background {
+  background-color: @nx_inverse_surface;
+  color: @nx_inverse_on_surface;
+  border-radius: 8px;
+  box-shadow: none;
+  border: none;
+}
+
+toast {
+  background-color: @nx_inverse_surface;
+  color: @nx_inverse_on_surface;
+  border-radius: 12px;
+}
+
+toast button {
+  color: @nx_inverse_on_surface;
+}
+
+/* dialogs (AdwDialog / AdwAlertDialog) */
+dialog.floating sheet,
+dialog.alert.floating sheet,
+floating-sheet > sheet {
+  border-radius: 18px;
+  box-shadow: 0 0 0 1px @nx_border, 0 10px 30px @nx_shade;
+}
+
+/* ---------- Tabs ---------- */
+
+tabbar .box {
+  background-color: @nx_bg;
+  box-shadow: none;
+}
+
+tabbar tab {
+  border-radius: 8px;
+}
+
+tabbar tab:selected {
+  background-color: @nx_container_high;
+}
+
+tabbar tab:hover:not(:selected) {
+  background-color: @nx_hover;
+}
+
+/* =====================================================================
+ * Files (Nautilus)
+ * ===================================================================== */
+
+/* The Nautilus window carries .view; make the chrome flat and put content in an inset panel */
+window.view {
+  background-color: @nx_bg;
+}
+
+.nautilus-grid-view .view,
+.nautilus-list-view .view,
+.nautilus-network-view .view,
+.nautilus-grid-view gridview,
+.nautilus-list-view columnview {
+  background-color: transparent;
+}
+
+/* content = inset panel inside the chrome */
+.nautilus-grid-view,
+.nautilus-list-view,
+.nautilus-network-view {
+  background-color: @nx_surface;
+  border-radius: 10px;
+  margin: 0 8px 8px 0;
+}
+
+/* path bar: one flat field, segments inside */
+.nautilus-pathbar {
+  background-color: @nx_container;
+  box-shadow: inset 0 0 0 1px @nx_border;
+  border-radius: 8px;
+}
+
+.nautilus-pathbar > scrolledwindow undershoot.left,
+.nautilus-pathbar > scrolledwindow undershoot.right {
+  background: none;
+  border: none;
+}
+
+.nautilus-path-button {
+  border-radius: 6px;
+  margin: 3px 2px;
+}
+
+.nautilus-path-button:hover {
+  background-color: @nx_hover;
+}
+
+.nautilus-path-button.current-dir label {
+  font-weight: 600;
+}
+
+/* grid + list items */
+.nautilus-grid-view gridview > child,
+.nautilus-grid-view .nautilus-view-cell {
+  border-radius: 10px;
+}
+
+.nautilus-list-view columnview > listview > row,
+.nautilus-network-view listview > row {
+  border-radius: 8px;
+}
+
+.nautilus-grid-view gridview > child:hover,
+.nautilus-list-view columnview > listview > row:hover,
+.nautilus-network-view listview > row:hover {
+  background-color: @nx_hover;
+}
+
+.nautilus-grid-view gridview > child:selected,
+.nautilus-list-view columnview > listview > row:selected,
+.nautilus-network-view listview > row:selected {
+  background-color: @nx_secondary_container;
+  color: @nx_on_secondary_container;
+}
+
+.nautilus-grid-view gridview > child:selected:hover,
+.nautilus-list-view columnview > listview > row:selected:hover {
+  background-color: color-mix(in srgb, @nx_secondary_container 88%, @nx_on_secondary_container);
+}
+
+.nautilus-list-view columnview > header {
+  background-color: transparent;
+  box-shadow: none;
+  border-bottom: 1px solid @nx_border;
+}
+
+.nautilus-list-view columnview > header > button {
+  background: none;
+  color: @nx_subtext;
+  font-weight: 500;
+}
+
+/* rubber-band selection */
+rubberband,
+.rubberband {
+  background-color: color-mix(in srgb, @nx_primary 14%, transparent);
+  border: 1px solid color-mix(in srgb, @nx_primary 70%, transparent);
+  border-radius: 6px;
+}
+
+/* floating status bar ("3 items selected") */
+.floating-bar {
+  background-color: @nx_container_high;
+  box-shadow: 0 0 0 1px @nx_border;
+  border-radius: 10px;
+  color: @nx_on_surface;
+}
+
+.floating-bar:backdrop {
+  background-color: @nx_container_high;
+}
+
+/* empty folder / no results */
+statuspage > scrolledwindow > viewport > box > clamp > box > .icon,
+statuspage .icon {
+  color: @nx_subtext;
+  opacity: 0.45;
+}
+
+statuspage .title {
+  font-weight: 600;
+}
+
+statuspage .description {
+  color: @nx_subtext;
+}
+
+/* search */
+.nautilus-query-editor {
+  border-radius: 8px;
+}
+
+/* disk usage bars */
+.disk-space-used {
+  color: @nx_primary;
+}
+
+.disk-space-free {
+  color: @nx_container_highest;
+}
+
+/* operations progress popover */
+.nautilus-progress-indicator menubutton > button:checked {
+  background-color: @nx_active;
+}
+
+/* =====================================================================
+ * Window chrome = the NexusOS Settings header (one design for every window;
+ * see ~/.config/nexusos/DESIGN.md "Windows"). CSD apps get no hyprbars bar, so this
+ * header bar is their only title bar: 48 px, window surface, Google Sans Flex 17/500,
+ * maximize (open_in_full) + close as plain 20 px icons in 34 px circles (icons from the
+ * NexusOS icon theme), tonal hover, error-container hover on close.
+ * ===================================================================== */
+
+headerbar {
+  min-height: 48px;
+}
+
+headerbar .title,
+windowtitle .title,
+.titlebar .title {
+  font-family: "Google Sans Flex";
+  font-size: 17px;
+  font-weight: 500;
+}
+
+windowcontrols {
+  border-spacing: 8px;
+}
+
+windowcontrols > button,
+windowcontrols > button:backdrop {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  margin: 0;
+  border-radius: 9999px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: @nx_on_bg;
+}
+
+windowcontrols > button > image,
+windowcontrols > button:hover > image,
+windowcontrols > button:active > image {
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  -gtk-icon-size: 20px;
+}
+
+windowcontrols > button:hover {
+  background-color: alpha(@nx_on_bg, 0.10);
+}
+
+windowcontrols > button:active {
+  background-color: alpha(@nx_on_bg, 0.16);
+}
+
+windowcontrols > button.close:hover {
+  background-color: alpha(@destructive_bg_color, 0.8);
+  color: @destructive_fg_color;
+}
+
+windowcontrols > button.close:active {
+  background-color: @destructive_bg_color;
+  color: @destructive_fg_color;
+}

@@ -1,0 +1,27 @@
+#!/bin/bash
+# nexus-qs-run: start the NexusOS shell (qs -c nexus) and keep evidence when it exits.
+#   - stdout+stderr go to ~/.cache/nexus/qs-nexus.log, time-stamped, rotated at 5 MB (one .1 kept), flushed per line,
+#     so the last lines survive any exit (Quickshell's own per-instance log dir is removed when it exits)
+#   - one line per exit in ~/.cache/nexus/qs-exit.log: "<time> pid=<qs pid> exit=<code>" (128+N = killed by signal N)
+# Used by every launch path: Hyprland start (hypr/hyprland/execs.lua), nexus-qs-watchdog, nexus-qs-keeper.
+# The shell's command line stays exactly `qs -c nexus` (watchdog/keeper/smoke find it by that).
+cfg=${qsConfig:-nexus}
+D=${NEXUS_RUN_DIR:-"$HOME/.cache/nexus"}; mkdir -p "$D"   # NEXUS_RUN_DIR: tests only
+LOG="$D/qs-nexus.log"; EXITLOG="$D/qs-exit.log"
+size=$(stat -c %s "$LOG" 2>/dev/null || echo 0)
+exec 3> >(awk -v f="$LOG" -v max=5242880 -v n="$size" '
+    { print strftime("%F %T ") $0 >> f; fflush(f); n += length($0) + 21
+      if (n > max) { close(f); system("mv -f \"" f "\" \"" f ".1\""); n = 0 } }')
+printf -- '---- nexus-qs-run: starting qs -c %s (wrapper pid %s)\n' "$cfg" "$$" >&3
+# quickshell.io.socket warns PeerClosedError at the end of every Hyprland request-socket reply (HyprlandData,
+# Dock, FocusMode): ~190 lines/hour of noise. Same rule mission already passes as --log-rules; env keeps argv as is.
+export QT_LOGGING_RULES="${QT_LOGGING_RULES:+$QT_LOGGING_RULES;}quickshell.io.socket.warning=false"
+qs -c "$cfg" "$@" >&3 2>&3 &
+QP=$!
+wait "$QP"; rc=$?
+# 128+N = killed by signal N, only for real signal numbers (1-64); 255 is qs's own error exit (-1), not "signal 127"
+sig=""; if [ "$rc" -gt 128 ] && [ "$rc" -le 192 ]; then sig=" (signal $((rc - 128)): $(kill -l $((rc - 128)) 2>/dev/null))"; elif [ "$rc" = 255 ]; then sig=" (qs error exit)"; fi
+printf '%s pid=%s exit=%s%s\n' "$(date +%F_%T)" "$QP" "$rc" "$sig" >> "$EXITLOG"
+printf -- '---- nexus-qs-run: qs pid %s exited with %s%s\n' "$QP" "$rc" "$sig" >&3
+exec 3>&-
+exit "$rc"

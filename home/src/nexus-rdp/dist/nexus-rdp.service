@@ -1,0 +1,35 @@
+[Unit]
+Description=NexusOS Remote Desktop (RDP server)
+Documentation=file://%h/src/nexus-rdp/docs/DESIGN.md
+PartOf=graphical-session.target
+After=graphical-session.target pipewire.service pipewire-pulse.service
+Requisite=graphical-session.target
+# a crash loop must stop, not hammer the compositor: at most 5 starts in 10 min
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+Type=simple
+# nexus-late-start: at login (Hyprland < 120 s old) wait 30 s, then until CPU < 40 % busy (max +30 s).
+# nexus-rdpd itself refuses to create virtual monitors before uptime 120 s / above load 1.5 /
+# within 60 s of the last monitor change, and caps connection storms.
+# --fps 30: RDP-N refresh = capture/encode cap (wayvnc's default max-fps; GRD caps at the monitor refresh)
+ExecStart=%h/.local/bin/nexus-late-start 30 %h/.local/bin/nexus-rdpd --focus --no-tls-pam --fps 30
+Restart=on-failure
+RestartSec=10
+# stop/restart/crash never touch RDP-N (the next run adopts them, or removes them after its grace
+# period). Only when the service was DISABLED (Settings -> Sharing off) are leftovers removed here.
+ExecStopPost=/bin/sh -c 'systemctl --user -q is-enabled nexus-rdp && exit 0; for o in RDP-1 RDP-2; do timeout 5 hyprctl monitors all | grep -q "^Monitor $$o " && timeout 5 hyprctl -q output remove $$o; done; exit 0'
+# don't wait forever on a stalled compositor
+TimeoutStopSec=20
+# same priority as the compositor (it must render the frames we encode); runaway guard: 2 of 8 threads
+Nice=0
+CPUWeight=100
+CPUQuota=200%
+MemoryHigh=768M
+MemoryMax=1G
+# never let a realtime audio thread get SIGKILLed by RLIMIT_RTTIME (rtkit refuses RT when this is unlimited)
+LimitRTTIME=infinity
+
+[Install]
+WantedBy=graphical-session.target

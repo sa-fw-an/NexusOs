@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Default apps for NexusOS Settings.
+  default-apps.py list            -> JSON {category: {current, apps: [{id, name}]}}
+  default-apps.py set <cat> <id>  -> sets the app for every MIME type of the category (xdg-mime)
+"""
+import configparser, glob, json, os, subprocess, sys
+
+CATEGORIES = {
+    "web": ["x-scheme-handler/https", "x-scheme-handler/http", "text/html"],
+    "mail": ["x-scheme-handler/mailto"],
+    "calendar": ["text/calendar"],
+    "music": ["audio/mpeg", "audio/flac", "audio/ogg", "audio/x-wav", "audio/mp4"],
+    "video": ["video/mp4", "video/x-matroska", "video/webm", "video/quicktime"],
+    "photos": ["image/jpeg", "image/png", "image/webp", "image/gif"],
+    "files": ["inode/directory"],
+    "text": ["text/plain", "text/markdown", "application/x-shellscript"],
+    "pdf": ["application/pdf"],
+}
+
+# MIME types an app must declare to be offered for a category (default: the category's own list)
+LIST_MIMES = {"web": ["x-scheme-handler/https", "x-scheme-handler/http"]}
+
+def desktop_dirs():
+    home = os.path.expanduser("~/.local/share/applications")
+    dirs = [home] + [os.path.join(d, "applications") for d in os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":")]
+    dirs += ["/var/lib/flatpak/exports/share/applications", os.path.expanduser("~/.local/share/flatpak/exports/share/applications")]
+    return dirs
+
+def entries():
+    out = {}
+    for d in desktop_dirs():
+        for path in glob.glob(os.path.join(d, "*.desktop")):
+            did = os.path.basename(path)
+            if did in out:
+                continue
+            cp = configparser.ConfigParser(interpolation=None, strict=False)
+            try:
+                cp.read(path, encoding="utf-8")
+                e = cp["Desktop Entry"]
+            except Exception:
+                continue
+            if e.get("NoDisplay", "false").lower() == "true" or e.get("Hidden", "false").lower() == "true":
+                continue
+            out[did] = {"name": e.get("Name", did), "mimes": [m for m in e.get("MimeType", "").split(";") if m],
+                        "categories": e.get("Categories", "")}
+    return out
+
+def query(mime):
+    try:
+        return subprocess.run(["xdg-mime", "query", "default", mime], capture_output=True, text=True, timeout=5).stdout.strip()
+    except Exception:
+        return ""
+
+def terminals(ents):
+    current = ""
+    path = os.path.expanduser("~/.config/xdg-terminals.list")
+    if os.path.exists(path):
+        for line in open(path):
+            line = line.strip()
+            if line and not line.startswith("#"):
+                current = line.split(":")[0]
+                break
+    apps = [{"id": k, "name": v["name"]} for k, v in ents.items() if "TerminalEmulator" in v["categories"]]
+    return {"current": current, "apps": sorted(apps, key=lambda a: a["name"].lower())}
+
+def main():
+    if len(sys.argv) >= 2 and sys.argv[1] == "list":
+        ents = entries()
+        res = {}
+        for cat, mimes in CATEGORIES.items():
+            # browsers are the apps that open web links; text/html alone listed editors such as micro
+            match = LIST_MIMES.get(cat, mimes)
+            apps = [{"id": k, "name": v["name"]} for k, v in ents.items() if any(m in v["mimes"] for m in match)]
+            current = query(mimes[0])
+            # the current default is always listed by its name (VS Code as text editor has no text/plain in its
+            # MimeType, so the menu showed the raw id "com.microsoft.VSCode")
+            if current and current in ents and not any(a["id"] == current for a in apps):
+                apps.append({"id": current, "name": ents[current]["name"]})
+            res[cat] = {"current": current, "apps": sorted(apps, key=lambda a: a["name"].lower())}
+        res["terminal"] = terminals(ents)
+        print(json.dumps(res))
+    elif len(sys.argv) == 4 and sys.argv[1] == "set":
+        cat, did = sys.argv[2], sys.argv[3]
+        if cat == "terminal":
+            path = os.path.expanduser("~/.config/xdg-terminals.list")
+            with open(path + ".tmp", "w") as f:
+                f.write(did + "\n")
+            os.replace(path + ".tmp", path)
+        else:
+            subprocess.run(["xdg-mime", "default", did] + CATEGORIES[cat], check=True)
+    else:
+        print(__doc__)
+        sys.exit(2)
+
+main()

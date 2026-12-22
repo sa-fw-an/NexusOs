@@ -1,0 +1,7 @@
+{
+  "id": "tiles", "name": "Material Tiles",
+  "hypr": { "rounding": 12, "rounding_power": 4.0, "border_size": 1, "gaps_in": 4, "gaps_out": 6,
+            "bar": { "height": 40, "size": 15 } },
+  "kitty": { "padding": 12 },
+  "gtk": { "radius_scale": 0.85, "css": "gtk.css" }
+}

@@ -1,0 +1,4 @@
+/* Glass: large radius, thin light borders on raised surfaces (apps stay opaque: GTK cannot blur behind itself) */
+popover > contents, popover.menu > contents, .boxed-list, list.boxed-list, .card, toast {
+  border: 1px solid alpha(@nx_on_bg, 0.14);
+}

@@ -1,0 +1,161 @@
+pragma Singleton
+pragma ComponentBehavior: Bound
+import qs.modules.common
+import QtQuick
+import Quickshell
+import Quickshell.Services.Pipewire
+
+/**
+ * A nice wrapper for default Pipewire audio sink and source.
+ */
+Singleton {
+    id: root
+
+    // Misc props
+    property bool ready: Pipewire.defaultAudioSink?.ready ?? false
+    property PwNode sink: Pipewire.defaultAudioSink
+    property PwNode source: Pipewire.defaultAudioSource
+    readonly property real hardMaxValue: 2.00 // People keep joking about setting volume to 5172% so...
+    property string audioTheme: Config.options.sounds.theme
+    property real value: sink?.audio?.volume ?? 0
+    
+    function friendlyDeviceName(node) {
+        return (node.nickname || node.description || Translation.tr("Unknown"));
+    }
+    function appNodeDisplayName(node) {
+        return (node.properties["application.name"] || node.description || node.name)
+    }
+
+    // Lists
+    function correctType(node, isSink) {
+        return (node.isSink === isSink) && node.audio
+    }
+    function appNodes(isSink) {
+        return Pipewire.nodes.values.filter((node) => { // Should be list<PwNode> but it breaks ScriptModel
+            return root.correctType(node, isSink) && node.isStream
+        })
+    }
+    function devices(isSink) {
+        return Pipewire.nodes.values.filter(node => {
+            return root.correctType(node, isSink) && !node.isStream
+        })
+    }
+    readonly property list<var> outputAppNodes: root.appNodes(true)
+    readonly property list<var> inputAppNodes: root.appNodes(false)
+    readonly property list<var> outputDevices: root.devices(true)
+    readonly property list<var> inputDevices: root.devices(false)
+
+    // Signals
+    signal sinkProtectionTriggered(string reason);
+
+    // Controls
+    // no output/input device (none plugged, PipeWire restarting) threw TypeErrors on every scroll/click;
+    // scrolling up at 120 % with over-amplification on dropped to 100 %; scrolling down could go below 0
+    function toggleMute() {
+        const a = root.sink?.audio;
+        if (a) a.muted = !a.muted;
+    }
+
+    function toggleMicMute() {
+        const a = root.source?.audio;
+        if (a) a.muted = !a.muted;
+    }
+
+    readonly property real volumeCeiling: root.overAmplify ? 1.5 : 1 // the volume keys' `wpctl -l 1.5`
+    function incrementVolume() {
+        const a = root.sink?.audio;
+        if (!a || isNaN(a.volume)) return;
+        const step = a.volume < 0.1 ? 0.01 : 0.02;
+        if (a.volume >= root.volumeCeiling) return;
+        a.volume = Math.min(root.volumeCeiling, a.volume + step);
+    }
+
+    function decrementVolume() {
+        const a = root.sink?.audio;
+        if (!a || isNaN(a.volume)) return;
+        const step = a.volume <= 0.1 ? 0.01 : 0.02;
+        a.volume = Math.max(0, a.volume - step);
+    }
+
+    function setDefaultSink(node) {
+        Pipewire.preferredDefaultAudioSink = node;
+    }
+
+    function setDefaultSource(node) {
+        Pipewire.preferredDefaultAudioSource = node;
+    }
+
+    // Sound › Over-amplification off = a 100 % ceiling for the output, like GNOME Settings
+    // (allow-volume-above-100-percent). Covers every path: shell sliders, the volume keys (wpctl -l 1.5), other apps.
+    readonly property bool overAmplify: Config.options?.audio?.overAmplify ?? false
+    onOverAmplifyChanged: root.capVolume()
+    function capVolume() {
+        const a = root.sink?.audio;
+        if (!(Config.ready ?? false) || root.overAmplify || !a || isNaN(a.volume)) return;
+        if (a.volume > 1.001) a.volume = 1;
+    }
+    Connections {
+        target: root.sink?.audio ?? null
+        function onVolumeChanged() { root.capVolume(); }
+    }
+
+    // Internals
+    PwObjectTracker {
+        objects: [sink, source]
+    }
+
+    Connections { // Protection against sudden volume changes
+        target: sink?.audio ?? null
+        property bool lastReady: false
+        property real lastVolume: 0
+        function onVolumeChanged() {
+            if (!Config.options.audio.protection.enable) return;
+            const newVolume = sink.audio.volume;
+            // when resuming from suspend, we should not write volume to avoid pipewire volume reset issues
+            if (isNaN(newVolume) || newVolume === undefined || newVolume === null) {
+                lastReady = false;
+                lastVolume = 0;
+                return;
+            }
+            if (!lastReady) {
+                lastVolume = newVolume;
+                lastReady = true;
+                return;
+            }
+            const maxAllowedIncrease = Config.options.audio.protection.maxAllowedIncrease / 100; 
+            const maxAllowed = Config.options.audio.protection.maxAllowed / 100;
+
+            if (newVolume - lastVolume > maxAllowedIncrease) {
+                sink.audio.volume = lastVolume;
+                root.sinkProtectionTriggered(Translation.tr("Illegal increment"));
+            } else if (newVolume > maxAllowed || newVolume > root.hardMaxValue) {
+                root.sinkProtectionTriggered(Translation.tr("Exceeded max allowed"));
+                sink.audio.volume = Math.min(lastVolume, maxAllowed);
+            }
+            lastVolume = sink.audio.volume;
+        }
+    }
+
+    function playSystemSound(soundName) {
+        const ogaPath = `/usr/share/sounds/${root.audioTheme}/stereo/${soundName}.oga`;
+        const oggPath = `/usr/share/sounds/${root.audioTheme}/stereo/${soundName}.ogg`;
+
+        // Try playing .oga first
+        let command = [
+            "ffplay",
+            "-nodisp",
+            "-autoexit",
+            ogaPath
+        ];
+        Quickshell.execDetached(command);
+
+        // Also try playing .ogg (ffplay will just fail silently if file doesn't exist)
+        command = [
+            "ffplay",
+            "-nodisp",
+            "-autoexit",
+            oggPath
+        ];
+        Quickshell.execDetached(command);
+    }
+}

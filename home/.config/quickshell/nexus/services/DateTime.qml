@@ -1,0 +1,76 @@
+pragma Singleton
+pragma ComponentBehavior: Bound
+import qs
+import qs.modules.common
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+/**
+ * A nice wrapper for date and time strings.
+ */
+Singleton {
+    id: root
+    property var clock: SystemClock {
+        id: clock
+        precision: {
+            // NexusOS: seconds only when the user asked for them. Locked used to force per-second ticks,
+            // but the lock clock shows h:mm (second hand only with time.secondPrecision): 1 wakeup/s for nothing.
+            if (Config.options.time.secondPrecision)
+                return SystemClock.Seconds;
+            return SystemClock.Minutes;
+        }
+    }
+    // Reload-safe copy of the clock. On a hot reload Quickshell sets the OLD engine to
+    // "interrupted" when its root is destroyed (generation.cpp:88-90) but deletes the old singletons only later
+    // (queued, generation.cpp:95-114). A SystemClock tick that came due during the 2-3 s new-generation load lands in
+    // that gap: every binding on clock.date / DateTime.clock.* in a still-alive old singleton re-ran in the
+    // interrupted engine, returned undefined and logged "Unable to assign [undefined]" (DateTime, Hyprsunset,
+    // Notifications, Weather). A signal handler cannot run in an interrupted engine, so `now` only changes while the
+    // generation is alive, and singletons bind to now / hours / minutes instead of to the native clock.
+    // Widgets in the shell tree may keep using DateTime.clock: they are destroyed before any event can be delivered.
+    property date now: new Date()
+    readonly property int hours: root.now.getHours()
+    readonly property int minutes: root.now.getMinutes()
+    Connections {
+        target: clock
+        function onDateChanged() { root.now = clock.date; }
+    }
+    Component.onCompleted: root.now = clock.date
+    property string time: Qt.locale().toString(root.now, Config.options?.time.format ?? "hh:mm") ?? ""
+    property string shortDate: Qt.locale().toString(root.now, Config.options?.time.shortDateFormat ?? "dd/MM") ?? ""
+    property string date: Qt.locale().toString(root.now, Config.options?.time.dateWithYearFormat ?? "dd/MM/yyyy") ?? ""
+    property string longDate: Qt.locale().toString(root.now, Config.options?.time.dateFormat ?? "dddd, dd/MM") ?? ""
+    property string collapsedCalendarFormat: Qt.locale().toString(root.now, "dddd, MMMM dd") ?? ""
+    property string uptime: "0h 0m"
+    property real uptimeSeconds: 0
+    // one duration format for every surface (macOS / Win11 use one formatter): long "5 h 38 min",
+    // short "5h 38m"; with days "2 d 5 h" / "2d 5h"
+    function formatDuration(s, short) {
+        const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+        if (short) return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
+        return d > 0 ? `${d} d ${h} h` : h > 0 ? `${h} h ${m} min` : `${m} min`;
+    }
+
+    Timer {
+        interval: 10
+        running: true
+        repeat: true
+        onTriggered: {
+            fileUptime.reload();
+            const textUptime = fileUptime.text();
+            const uptimeSeconds = Number(textUptime.split(" ")[0] ?? 0);
+
+            root.uptimeSeconds = uptimeSeconds;
+            const formatted = root.formatDuration(uptimeSeconds, true);
+            uptime = formatted;
+            interval = 60000; // NexusOS perf: minute resolution
+        }
+    }
+
+    FileView {
+        id: fileUptime
+
+        path: "/proc/uptime"
+    }
+}

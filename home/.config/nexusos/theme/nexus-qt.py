@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""NexusOS: align Qt colours with the GTK layer, so Qt and GTK apps use the same surfaces.
+Qt apps use the qt6ct platform theme (QT_QPA_PLATFORMTHEME=qt6ct, no Plasma needed) with the Darkly style:
+  - ~/.config/qt6ct/colors/NexusOS.conf : the QPalette qt6ct applies (written here)
+  - ~/.config/qt6ct/qt6ct.conf          : points at that scheme (keys ensured here, other keys kept)
+  - kdeglobals                          : still written, Darkly reads KColorScheme for some details
+Surfaces:
+  Window/Header = background (same as the Hyprland title bar and GTK header bars)
+  View          = surface_container_low (GTK content panel)
+  Button        = surface_container_high
+  Tooltip       = inverse surface (same as GTK tooltips)
+kde-material-you-colors writes kdeglobals first; this runs right after it (apply-app-theme.sh).
+qt6ct watches its config dir, so running Qt apps repaint when the files change.
+"""
+import configparser, io, json, os, shutil, subprocess, tempfile
+
+HOME = os.path.expanduser("~")
+c = json.load(open(os.path.join(HOME, ".local/state/quickshell/user/generated/colors.json")))
+
+
+def rgb(h):
+    h = h.lstrip("#")
+    return ",".join(str(int(h[i:i + 2], 16)) for i in (0, 2, 4))
+
+
+def qt6ct():
+    """Write the NexusOS qt6ct colour scheme and make qt6ct.conf use it."""
+    d = os.path.join(HOME, ".config/qt6ct")
+    os.makedirs(os.path.join(d, "colors"), exist_ok=True)
+    a = lambda k: "#ff" + c[k].lstrip("#").lower()
+    # QPalette role order: WindowText Button Light Midlight Dark Mid Text BrightText ButtonText Base Window
+    # Shadow Highlight HighlightedText Link LinkVisited AlternateBase NoRole ToolTipBase ToolTipText PlaceholderText
+    active = [a("on_surface"), a("surface_container_high"), a("surface_container_highest"),
+              a("surface_container_high"), a("surface_container_lowest"), a("surface_container"),
+              a("on_surface"), a("on_surface"), a("on_surface"), a("surface_container_low"), a("background"),
+              "#ff000000", a("secondary_container"), a("on_secondary_container"), a("primary"), a("tertiary"),
+              a("surface_container"), a("background"), a("inverse_surface"), a("inverse_on_surface"),
+              "#80" + c["on_surface_variant"].lstrip("#").lower()]
+    disabled = list(active)
+    for i in (0, 6, 8, 13):  # WindowText Text ButtonText HighlightedText
+        disabled[i] = a("outline")
+    disabled[12] = a("surface_container_highest")
+    scheme = os.path.join(d, "colors/NexusOS.conf")
+    ch = write_if_changed(scheme, "[ColorScheme]\nactive_colors=%s\ndisabled_colors=%s\ninactive_colors=%s\n"
+                          % (", ".join(active), ", ".join(disabled), ", ".join(active)))
+    conf = os.path.join(d, "qt6ct.conf")
+    cp = configparser.RawConfigParser()
+    cp.optionxform = str
+    cp.read(conf)
+    if not cp.has_section("Appearance"):
+        cp.add_section("Appearance")
+    cp.set("Appearance", "color_scheme_path", scheme)
+    cp.set("Appearance", "custom_palette", "true")
+    cp.set("Appearance", "icon_theme", "NexusOS")  # same icons as GTK / Settings
+    # fonts = the Settings fonts (config.json appearance.fonts: main / monospace), like GTK and hyprbars
+    try:
+        f = json.load(open(os.path.join(HOME, ".config/nexusos/config.json"))).get("appearance", {}).get("fonts", {})
+    except Exception:
+        f = {}
+    # the active style may set the UI font (Terminal: mono everywhere); written by ~/.config/nexusos/theme/apply-style.sh
+    try:
+        sf = json.load(open(os.path.join(HOME, ".local/state/nexusos/theme/app-style.json"))).get("qt_font")
+        if sf:
+            f = dict(f, main=sf)
+    except Exception:
+        pass
+    if not cp.has_section("Fonts"):
+        cp.add_section("Fonts")
+    cp.set("Fonts", "general", '"%s,11,-1,5,500,0,0,0,0,0,0,0,0,0,0,1,Medium"' % (f.get("main") or "Google Sans Flex"))
+    cp.set("Fonts", "fixed", '"%s,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"' % (f.get("monospace") or "JetBrainsMono Nerd Font"))
+    buf = io.StringIO()
+    cp.write(buf, space_around_delimiters=False)
+    return write_if_changed(conf, buf.getvalue()) or ch
+
+
+
+def write_if_changed(path, text):
+    """Atomic + durable write (tmp, fsync, rename), skipped when the content is unchanged (no needless app repaint)."""
+    try:
+        if open(path, encoding="utf-8").read() == text:
+            return False
+    except FileNotFoundError:
+        pass
+    d = os.path.dirname(path); os.makedirs(d, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix="." + os.path.basename(path) + ".", dir=d)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text); f.flush(); os.fsync(f.fileno())
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+    return True
+
+
+def kdeglobals():
+    """kdeglobals in ONE configparser pass (was ~30 kwriteconfig6 processes). Darkly reads KColorScheme from it."""
+    path = os.path.join(HOME, ".config/kdeglobals")
+    cp = configparser.RawConfigParser(interpolation=None, strict=False)
+    cp.optionxform = str
+    cp.read(path, encoding="utf-8")
+
+    def w(group, key, hexval):
+        sec = "][".join(group)
+        if not cp.has_section(sec):
+            cp.add_section(sec)
+        cp.set(sec, key, rgb(hexval))
+
+    bg, low, cont = c["background"], c["surface_container_low"], c["surface_container"]
+    high, highest = c["surface_container_high"], c["surface_container_highest"]
+    for grp in (["Colors:Window"], ["Colors:Header"], ["Colors:Header", "Inactive"], ["Colors:Complementary"]):
+        w(grp, "BackgroundNormal", bg)
+        w(grp, "BackgroundAlternate", low)
+    w(["Colors:View"], "BackgroundNormal", low)
+    w(["Colors:View"], "BackgroundAlternate", cont)
+    w(["Colors:Button"], "BackgroundNormal", high)
+    w(["Colors:Button"], "BackgroundAlternate", highest)
+    w(["Colors:Tooltip"], "BackgroundNormal", c["inverse_surface"])
+    w(["Colors:Tooltip"], "BackgroundAlternate", c["inverse_surface"])
+    w(["Colors:Tooltip"], "ForegroundNormal", c["inverse_on_surface"])
+    for grp in (["Colors:Window"], ["Colors:View"], ["Colors:Button"], ["Colors:Header"]):
+        w(grp, "ForegroundNormal", c["on_surface"])
+        w(grp, "ForegroundInactive", c["outline"])
+    w(["Colors:Selection"], "BackgroundNormal", c["secondary_container"])
+    w(["Colors:Selection"], "ForegroundNormal", c["on_secondary_container"])
+    for grp in (["Colors:Window"], ["Colors:View"], ["Colors:Button"], ["Colors:Selection"], ["Colors:Header"]):
+        w(grp, "DecorationFocus", c["primary"])
+        w(grp, "DecorationHover", c["primary"])
+    w(["WM"], "activeBackground", bg)
+    w(["WM"], "inactiveBackground", bg)
+    w(["WM"], "activeForeground", c["on_surface_variant"])
+    buf = io.StringIO()
+    cp.write(buf, space_around_delimiters=False)
+    return write_if_changed(path, buf.getvalue())
+
+
+changed = qt6ct()
+if kdeglobals() or changed:
+    # palette-changed broadcast for any KDE-aware Qt app still listening (harmless otherwise)
+    subprocess.run(["dbus-send", "--session", "--type=signal", "/KGlobalSettings",
+                    "org.kde.KGlobalSettings.notifyChange", "int32:0", "int32:0"], check=False)
+print("NexusOS Qt colours (qt6ct + kdeglobals): window/header", c["background"], "view", c["surface_container_low"],
+      "accent", c["primary"], "(changed)" if changed else "(unchanged)")

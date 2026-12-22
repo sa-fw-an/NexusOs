@@ -1,0 +1,431 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Wayland
+import qs
+import qs.services
+import qs.modules.common
+import qs.modules.common.widgets
+import qs.modules.common.widgets.surface
+import qs.modules.ii.background.widgets.kit
+
+/**
+ * NexusOS Widget Store: a bottom sheet listing every registry widget with a live preview
+ * (instantiated in preview mode: no polling, not interactive). Drag a card onto the desktop
+ * to place it there, or press Add. The rest of the desktop stays usable (input mask = sheet),
+ * so placed widgets can be dragged / right-clicked while the store is open.
+ * One per screen (owned by Background.qml); opens on WidgetRegistry.storeScreen.
+ * Open: desktop right-click > Widgets…, Settings > Desktop, `qs -c nexus ipc call desktopWidgets store`.
+ */
+Scope {
+    id: store
+    required property var screen
+    readonly property bool shown: WidgetRegistry.storeOpen && WidgetRegistry.storeScreen === (screen?.name ?? "")
+    property string previewSkin: WidgetRegistry.globalSkin()
+    onShownChanged: if (!shown) unmapDelay.restart()
+    Timer { id: unmapDelay; interval: 220 }
+
+    Connections {
+        target: GlobalStates
+        function onScreenLockedChanged() { if (GlobalStates.screenLocked) WidgetRegistry.closeStore(); }
+    }
+
+    LazyLoader {
+        active: store.shown || unmapDelay.running
+        component: PanelWindow {
+            id: win
+            screen: store.screen
+            color: "transparent"
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Top
+            WlrLayershell.namespace: "nexus-widget-store"
+            WlrLayershell.keyboardFocus: store.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            anchors { top: true; bottom: true; left: true; right: true }
+            mask: Region { item: sheet }
+
+            // uiport (DMS ControlCenter/Widgets/CcWidgetLibrary.qml): type to filter the library by name or description
+            property string query: ""
+            readonly property var shownEntries: {
+                const q = win.query.trim().toLowerCase();
+                if (q === "") return WidgetRegistry.entries;
+                return WidgetRegistry.entries.filter(e => `${e.name ?? ""} ${e.description ?? ""} ${e.id ?? ""}`.toLowerCase().includes(q));
+            }
+            onQueryChanged: { if (root.galleryRef) { root.galleryRef.currentIndex = 0; root.galleryRef.positionViewAtBeginning(); } }
+
+            // dragging state
+            property var dragEntry: null
+            property real dragX: 0
+            property real dragY: 0
+            function placeFromDrag() {
+                const e = win.dragEntry;
+                win.dragEntry = null;
+                if (!e) return;
+                if (win.dragY + ghost.height / 2 > sheet.y) return; // dropped back on the sheet
+                const p = ghostHolder.mapToItem(null, 0, 0);
+                if (e.legacy) {
+                    WidgetRegistry.addInstance(e.id, 0, 0);
+                } else {
+                    WidgetRegistry.addInstance(e.id, ghost.x, ghost.y);
+                }
+            }
+            function addDefault(e) {
+                if (e.legacy) { WidgetRegistry.addInstance(e.id, 0, 0); return; }
+                const n = WidgetRegistry.countOf(e.id) + WidgetRegistry.instances.length;
+                const off = (n * 28) % 196;
+                WidgetRegistry.addInstance(e.id, Math.max(16, (win.width - e.defaultWidth) / 2 + off - 98), 72 + off);
+            }
+
+            Item {
+                id: root
+                anchors.fill: parent
+                focus: true
+                property var galleryRef: null
+                Keys.onPressed: event => {
+                    // type-to-search (DMS CcWidgetLibrary): printable keys go to the search field
+                    if (event.text.length === 1 && event.text > " " && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                        searchField.text += event.text;
+                        searchField.forceActiveFocus();
+                        event.accepted = true;
+                        return;
+                    }
+                    if (event.key === Qt.Key_Escape) WidgetRegistry.closeStore();
+                    else if (event.key === Qt.Key_Right || event.key === Qt.Key_Tab) gallery.incrementCurrentIndex();
+                    else if (event.key === Qt.Key_Left || event.key === Qt.Key_Backtab) gallery.decrementCurrentIndex();
+                    else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) { const e = win.shownEntries[gallery.currentIndex]; if (e) win.addDefault(e); }
+                    else return;
+                    event.accepted = true;
+                }
+
+                // ---------------------------------------------------------------- sheet
+                StyledRectangularShadow { target: sheet; opacity: sheet.opacity }
+                Rectangle {
+                    id: sheet
+                    width: Math.min(parent.width - 48, 1240)
+                    height: 360
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: parent.height - height - 96 + (store.shown ? 0 : 40) // clear of the dock
+                    opacity: store.shown ? 1 : 0
+                    Behavior on y { NumberAnimation { duration: Kit.slow; easing.type: Easing.OutCubic } }
+                    Behavior on opacity { NumberAnimation { duration: Kit.med; easing.type: Easing.OutCubic } }
+                    radius: Appearance.rounding.windowRounding
+                    color: Appearance.colors.colLayer0
+                    border.width: 1
+                    border.color: Appearance.colors.colCardBorder
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 18
+                        spacing: 14
+
+                        SurfaceHeader { // the Settings header: icon + title left, segmented + plain close right
+                            Layout.fillWidth: true
+                            Layout.topMargin: -6
+                            leftPadding: 0
+                            rightPadding: 0
+                            icon: "widgets"
+                            // every string goes through Translation.tr, like Settings (they were raw English)
+                            title: Translation.tr("Widgets")
+                            subtitle: Translation.tr("Drag a card onto the desktop or press Add. Right-click a widget to change its style or size, or remove it.")
+                            SearchField { // uiport (DMS CcWidgetLibrary search): Esc clears, then closes; Enter adds the current card
+                                id: searchField
+                                implicitWidth: 220
+                                placeholderText: Translation.tr("Search widgets")
+                                text: win.query
+                                onTextChanged: win.query = text
+                                Keys.onPressed: event => {
+                                    if (event.key === Qt.Key_Escape) {
+                                        if (searchField.text !== "") searchField.text = "";
+                                        else WidgetRegistry.closeStore();
+                                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                        const e = win.shownEntries[gallery.currentIndex]; if (e) win.addDefault(e);
+                                    } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Down) gallery.incrementCurrentIndex();
+                                    else if (event.key === Qt.Key_Backtab || event.key === Qt.Key_Up) gallery.decrementCurrentIndex();
+                                    else return;
+                                    event.accepted = true;
+                                }
+                            }
+                            SettingsSegmented { // skin switch (also the global default)
+                                options: WidgetRegistry.skins.map(k => ({ label: k.name, value: k.id }))
+                                currentValue: WidgetRegistry.globalSkin()
+                                onSelected: value => WidgetRegistry.setGlobalSkin(value)
+                            }
+                            HeaderIconButton {
+                                icon: "close"
+                                tooltip: Translation.tr("Close")
+                                danger: true
+                                onClicked: WidgetRegistry.closeStore()
+                            }
+                        }
+
+                        ListView {
+                            id: gallery
+                            Component.onCompleted: root.galleryRef = gallery
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.leftMargin: 16 // a gutter for the chevrons, off the cards
+                            Layout.rightMargin: 16
+                            orientation: ListView.Horizontal
+                            spacing: 12
+                            clip: true
+                            model: win.shownEntries
+                            currentIndex: 0
+                            highlightMoveDuration: Kit.med
+                            boundsBehavior: Flickable.StopAtBounds
+                            interactive: win.dragEntry === null
+                            rightMargin: 8
+                            // mouse wheel / touchpad: vertical motion scrolls the row sideways
+                            WheelHandler {
+                                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                                // (same smooth wheel as DashPins / DashWallpapers): a mouse notch glides on the scroll
+                                // curve; touchpad pixel deltas still follow the fingers 1:1
+                                onWheel: event => {
+                                    const px = event.pixelDelta.x !== 0 || event.pixelDelta.y !== 0;
+                                    const d = px ? (Math.abs(event.pixelDelta.x) > Math.abs(event.pixelDelta.y) ? event.pixelDelta.x : event.pixelDelta.y)
+                                                 : (Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y) ? event.angleDelta.x : event.angleDelta.y);
+                                    const lo = gallery.originX, hi = gallery.originX + gallery.contentWidth + gallery.rightMargin - gallery.width;
+                                    pageAnim.stop();
+                                    if (px) { wheelAnim.stop(); gallery.contentX = Math.max(lo, Math.min(hi, gallery.contentX - d)); return; }
+                                    gallery.wheelTarget = Math.max(lo, Math.min(hi, (wheelAnim.running ? gallery.wheelTarget : gallery.contentX) - d));
+                                    wheelAnim.to = gallery.wheelTarget;
+                                    wheelAnim.restart();
+                                }
+                            }
+                            property real wheelTarget: 0
+                            NumberAnimation { id: wheelAnim; target: gallery; property: "contentX"; duration: Appearance.animation.scroll.duration; easing.type: Appearance.animation.scroll.type; easing.bezierCurve: Appearance.animation.scroll.bezierCurve }
+                            // chevron pages glide (DefaultSpatial) instead of jumping
+                            function page(dir) {
+                                const max = gallery.originX + gallery.contentWidth + gallery.rightMargin - gallery.width;
+                                pageAnim.to = Math.max(gallery.originX, Math.min(max, gallery.contentX + dir * gallery.width * 0.8));
+                                wheelAnim.stop();
+                                pageAnim.restart();
+                            }
+                            NumberAnimation { id: pageAnim; target: gallery; property: "contentX"; duration: Appearance.animation.motion.scaled(Appearance.animation.motion.defaultSpatial ?? 350); easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.expressiveDefaultSpatial }
+
+                            delegate: Rectangle {
+                                id: cardItem
+                                required property var modelData
+                                required property int index
+                                readonly property bool current: gallery.currentIndex === index
+                                readonly property int count: WidgetRegistry.countOf(modelData.id)
+                                width: 236
+                                height: gallery.height
+                                // uiport: hover = tonal fill + outline (no 1.02 scale: it blurred the live previews);
+                                // keyboard current = 2 px primary; press = corners tighten (DMS CcTile bodyRadius)
+                                radius: hover.pressed && !win.dragEntry ? Appearance.rounding.verysmall : Appearance.rounding.card
+                                Behavior on radius { NumberAnimation { duration: Kit.fast; easing.type: Easing.OutCubic } }
+                                color: hover.containsMouse || current ? Appearance.colors.colLayer2Hover : Appearance.colors.colCard
+                                border.width: current ? 2 : 1
+                                border.color: current ? Appearance.colors.colPrimary
+                                    : hover.containsMouse ? Appearance.colors.colOutlineVariant : Appearance.colors.colCardBorder
+                                Behavior on color { ColorAnimation { duration: Kit.fast } }
+
+                                MouseArea {
+                                    id: hover
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    preventStealing: true
+                                    cursorShape: win.dragEntry ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                                    property point pressAt
+                                    onPressed: mouse => { pressAt = Qt.point(mouse.x, mouse.y); gallery.currentIndex = cardItem.index; }
+                                    onPositionChanged: mouse => {
+                                        if (!pressed) return;
+                                        const p = mapToItem(root, mouse.x, mouse.y);
+                                        if (!win.dragEntry && Math.hypot(mouse.x - pressAt.x, mouse.y - pressAt.y) > 8) win.dragEntry = cardItem.modelData;
+                                        if (win.dragEntry) { win.dragX = p.x; win.dragY = p.y; }
+                                    }
+                                    onReleased: if (win.dragEntry) win.placeFromDrag()
+                                    onCanceled: win.dragEntry = null
+                                }
+
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 12
+                                    spacing: 8
+                                    // live preview
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        radius: Appearance.rounding.verysmall
+                                        color: Appearance.m3colors.m3surfaceContainerLowest
+                                        clip: true
+                                        Loader {
+                                            id: pv
+                                            readonly property string instanceUid: ""
+                                            readonly property bool preview: true
+                                            readonly property var previewConfig: ({ size: "m", skin: store.previewSkin })
+                                            readonly property var bgScreen: null
+                                            readonly property bool desktopShown: false
+                                            active: !!cardItem.modelData.component
+                                            sourceComponent: cardItem.modelData.component
+                                            readonly property real fit: item ? Math.min(1, (parent.width - 16) / Math.max(1, item.width), (parent.height - 16) / Math.max(1, item.height)) : 1
+                                            x: item ? (parent.width - item.width * fit) / 2 : 0
+                                            y: item ? (parent.height - item.height * fit) / 2 : 0
+                                            scale: fit
+                                            transformOrigin: Item.TopLeft
+                                        }
+                                        ShapeIcon {
+                                            visible: !cardItem.modelData.component
+                                            anchors.centerIn: parent
+                                            shape: MaterialShape.Shape.Cookie12Sided
+                                            icon: cardItem.modelData.icon
+                                            iconSize: 44
+                                            padding: 18
+                                        }
+                                    }
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        KitText {
+                                            Layout.fillWidth: true
+                                            text: cardItem.modelData.name
+                                            font.pixelSize: Appearance.font.pixelSize.small
+                                            font.weight: Font.DemiBold
+                                            color: Appearance.colors.colOnLayer1
+                                            elide: Text.ElideRight
+                                        }
+                                        Rectangle {
+                                            visible: cardItem.count > 0
+                                            implicitHeight: 22
+                                            implicitWidth: countText.implicitWidth + 14
+                                            radius: Appearance.rounding.unsharpenmore
+                                            color: Appearance.colors.colSecondaryContainer
+                                            KitText {
+                                                id: countText
+                                                anchors.centerIn: parent
+                                                text: cardItem.modelData.legacy ? Translation.tr("On") : Translation.tr("%1 placed").arg(cardItem.count)
+                                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                                color: Appearance.colors.colOnSecondaryContainer
+                                            }
+                                        }
+                                    }
+                                    KitText {
+                                        id: descText
+                                        Layout.fillWidth: true
+                                        text: cardItem.modelData.description
+                                        font.pixelSize: Appearance.font.pixelSize.smallie
+                                        color: Appearance.colors.colSubtext
+                                        wrapMode: Text.Wrap
+                                        maximumLineCount: 3
+                                        elide: Text.ElideRight
+                                        Layout.preferredHeight: 52
+                                        // a cut description shows in full on hover
+                                        HoverHandler { id: descHover }
+                                        PopupToolTip { extraVisibleCondition: descText.truncated && descHover.hovered; text: cardItem.modelData.description }
+                                    }
+                                    SettingsButton { // Settings button (tonal), not a filled pill
+                                        Layout.fillWidth: true
+                                        label: cardItem.modelData.legacy && cardItem.count > 0 ? Translation.tr("Remove") : Translation.tr("Add")
+                                        destructive: !!(cardItem.modelData.legacy && cardItem.count > 0) // legacy is undefined on most entries
+                                        onClicked: {
+                                            if (cardItem.modelData.legacy && cardItem.count > 0) WidgetRegistry.removeInstance(cardItem.modelData.id);
+                                            else win.addDefault(cardItem.modelData);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // uiport (DMS ControlCenter/Widgets/CcEmptyState.qml): nothing matches -> icon, title, subtitle, one action
+                Column {
+                    visible: store.shown && win.shownEntries.length === 0
+                    x: sheet.x + (sheet.width - width) / 2
+                    y: sheet.y + 72 + (sheet.height - 72 - height) / 2
+                    width: 360
+                    spacing: 8
+                    Item {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        implicitWidth: 56; implicitHeight: 56
+                        MaterialShape { anchors.fill: parent; implicitSize: 56; shape: MaterialShape.Shape.Cookie9Sided; color: Appearance.colors.colSecondaryContainer }
+                        MaterialSymbol { anchors.centerIn: parent; text: "search_off"; iconSize: 24; color: Appearance.colors.colOnSecondaryContainer }
+                    }
+                    KitText {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: Translation.tr("No widgets match “%1”").arg(win.query.trim()) // the Dashboard wallpaper search uses curly quotes
+                        elide: Text.ElideRight
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.weight: Font.Medium
+                        color: Appearance.colors.colOnLayer1
+                    }
+                    KitText {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: Translation.tr("Try another word, or clear the search.")
+                        font.pixelSize: Appearance.font.pixelSize.smallie
+                        color: Appearance.colors.colSubtext
+                    }
+                    SettingsButton {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        label: Translation.tr("Clear search")
+                        onClicked: { searchField.text = ""; root.forceActiveFocus(); }
+                    }
+                }
+                // (macOS / Win11 pickers): chevrons both ways, inset in the sheet's gutter (not over a card),
+                // shown only while there is more that way; a page glides (gallery.page)
+                Repeater {
+                    model: [-1, 1]
+                    Item {
+                        id: chev
+                        required property int modelData
+                        readonly property var g: root.galleryRef
+                        readonly property bool more: !g ? false : chev.modelData < 0 ? g.contentX > g.originX + 4
+                            : g.contentX + g.width < g.originX + g.contentWidth - 4
+                        x: chev.modelData < 0 ? sheet.x + 2 : sheet.x + sheet.width - 2 - width
+                        y: sheet.y + 72
+                        width: 30
+                        height: sheet.height - 90
+                        visible: opacity > 0
+                        opacity: store.shown && chev.more ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: Kit.med } }
+                        ShapeIcon {
+                            anchors.centerIn: parent
+                            shape: MaterialShape.Shape.Circle
+                            icon: chev.modelData < 0 ? "chevron_left" : "chevron_right"
+                            role: "secondary"
+                            padding: 4
+                            iconSize: 20
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: chev.g.page(chev.modelData)
+                            }
+                        }
+                    }
+                }
+
+                // ---------------------------------------------------------------- drag ghost (true size)
+                Item {
+                    id: ghostHolder
+                    anchors.fill: parent
+                    visible: win.dragEntry !== null
+                    Loader {
+                        id: ghost
+                        readonly property string instanceUid: ""
+                        readonly property bool preview: true
+                        readonly property var previewConfig: ({ size: "m", skin: store.previewSkin })
+                        readonly property var bgScreen: null
+                        readonly property bool desktopShown: false
+                        active: win.dragEntry !== null && !!win.dragEntry.component
+                        sourceComponent: win.dragEntry?.component ?? null
+                        x: win.dragX - width / 2
+                        y: win.dragY - height / 2
+                        opacity: 0.92
+                        scale: win.dragY + height / 2 > sheet.y ? 0.6 : 1
+                        Behavior on scale { NumberAnimation { duration: Kit.med; easing.type: Easing.OutCubic } }
+                    }
+                    ShapeIcon { // legacy widgets: drag a badge
+                        visible: win.dragEntry !== null && !win.dragEntry.component
+                        x: win.dragX - width / 2
+                        y: win.dragY - height / 2
+                        shape: MaterialShape.Shape.Cookie12Sided
+                        icon: win.dragEntry?.icon ?? ""
+                        iconSize: 36
+                        padding: 16
+                    }
+                }
+            }
+        }
+    }
+}

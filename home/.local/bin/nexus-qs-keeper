@@ -1,0 +1,122 @@
+#!/bin/bash
+# nexus-qs-keeper: restart-on-failure for the secondary Quickshell instances (spotlight, mission; snap lives in mission).
+# The NexusOS shell itself (qs -c nexus) is covered by nexus-qs-watchdog (IPC health); this covers
+# the three daemons that are otherwise started once at login and never supervised.
+#
+# Policy copied from DankMaterialShell's dms.service (Restart=on-failure, RestartSec=1.23,
+# QS_DISABLE_CRASH_HANDLER=1) but implemented as a watcher, not as systemd units: the daemons must
+# keep being launched BY HYPRLAND (hyprctl dispatch exec_cmd), so that apps started from Spotlight get
+# Hyprland's environment (hl.env: QT_QPA_PLATFORMTHEME, XCURSOR_*, ...) and are not in a unit's cgroup
+# (a unit restart would kill every app launched from Spotlight).
+#
+#   every 5 s (bash builtins only, no forks): is each expected instance's pid still alive?
+#   gone -> relaunch through its normal start command via Hyprland after 1.23 s
+#   only after the login stagger is over (Hyprland session older than 120 s)
+#   at most 5 restarts per instance per 10 min; every action logged (~/.cache/nexus/qs-keeper.log + journal)
+#   `nexus-qs-keeper --revive` (CTRL+SUPER+R): relaunch dead instances at once; prints what it did.
+set -u
+export LANG=C.UTF-8 LC_ALL=C.UTF-8
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+LOG="$HOME/.cache/nexus/qs-keeper.log"; mkdir -p "${LOG%/*}"
+H=$HOME
+declare -A START=(
+    [spotlight]="qs -c spotlight"
+    [mission]="$H/.config/quickshell/mission/start.sh"
+    # snap runs inside mission (mission/snap/SnapOverlay.qml)
+)
+log() { local m; printf -v m '%(%F %T)T %s' -1 "$*"; echo "$m" >> "$LOG"; echo "$*"; }
+env_refresh() {
+    HYPRLAND_INSTANCE_SIGNATURE=$(ls -t "$XDG_RUNTIME_DIR/hypr" 2>/dev/null | head -1)
+    export HYPRLAND_INSTANCE_SIGNATURE
+    local w; w=$(ls "$XDG_RUNTIME_DIR"/wayland-[0-9] 2>/dev/null | head -1)
+    export WAYLAND_DISPLAY=${w:+${w##*/}}
+}
+# pid of the daemon for config $1 (not ipc/log/kill clients), by reading /proc (no forks)
+find_pid() {
+    local c=$1 p a
+    for p in /proc/[0-9]*; do
+        [ -r "$p/comm" ] || continue
+        read -r a < "$p/comm" 2>/dev/null || continue
+        [ "$a" = qs ] || continue
+        a=$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null) || continue
+        case "$a" in
+            *"-c $c ipc "*|*"-c $c log"*|*"-c $c kill"*|*"-c $c list"*) ;;
+            "qs -c $c "*|"qs -c $c") echo "${p#/proc/}"; return 0 ;;
+        esac
+    done
+    return 1
+}
+HZ=$(getconf CLK_TCK)
+is_proc() { local a; [ -n "$1" ] && read -r a < "/proc/$1/comm" 2>/dev/null && [ "$a" = "$2" ]; }  # pid alive AND still that program
+hypr_pid() { local p a; for p in /proc/[0-9]*; do read -r a < "$p/comm" 2>/dev/null && [ "$a" = Hyprland ] && { echo "${p#/proc/}"; return; }; done; }
+age_of() { local f up; read -r -a f < "/proc/$1/stat" 2>/dev/null || return 1; read -r up _ < /proc/uptime; AGE=$(( ${up%.*} - f[21] / HZ )); }  # sets AGE (no subshell)
+launch() { # $1 = config
+    env_refresh
+    local cmd="NEXUS_NO_DELAY=1 QS_DISABLE_CRASH_HANDLER=1 ${START[$1]}"
+    if timeout 5 hyprctl dispatch "hl.dsp.exec_cmd(\"$cmd\")" >/dev/null 2>&1; then
+        log "ACTION relaunched $1 via Hyprland"
+    else
+        log "ACTION hyprctl failed; launching $1 directly"
+        setsid -f sh -c "$cmd" >/dev/null 2>&1 < /dev/null
+    fi
+}
+declare -A PID=() HIST=()
+if [ "${1:-}" = --key ]; then
+    # CTRL+SUPER+R: bring back only what is dead (no full-shell reload spike); if everything is alive
+    # the user wants a fresh start of a wedged shell: the old full restart.
+    r=$("$0" --revive | tail -1)
+    log "CTRL+SUPER+R: $r"
+    [ "$r" != "revived 0" ] && exit 0
+    log "ACTION CTRL+SUPER+R full restart"
+    killall qs quickshell; sleep 0.3
+    exec sh -c '"$HOME/.local/bin/nexus-qs-run" & qs -c spotlight & "$HOME/.config/quickshell/mission/start.sh" &'
+fi
+if [ "${1:-}" = --revive ]; then
+    env_refresh; n=0
+    START[nexus]="$HOME/.local/bin/nexus-qs-run"   # wrapper: exit code + rotating log   # --revive also brings back a dead shell (the loop leaves that to nexus-qs-watchdog)
+    for c in "${!START[@]}"; do find_pid "$c" >/dev/null || { launch "$c"; n=$((n + 1)); }; done
+    echo "revived $n"; exit 0
+fi
+case "${1:-}" in
+    "") ;;
+    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; echo "usage: nexus-qs-keeper [--revive | --key | --help]"; exit 0 ;;
+    *) echo "nexus-qs-keeper: unknown argument '$1' (usage: nexus-qs-keeper [--revive | --key | --help])" >&2; exit 2 ;;
+esac
+# one watcher loop per session: a second plain invocation exits instead of starting another loop
+for p in /proc/[0-9]*; do
+    [ "${p#/proc/}" = "$$" ] && continue
+    read -r a < "$p/comm" 2>/dev/null || continue
+    [ "$a" = nexus-qs-keeper ] || [ "$a" = bash ] || continue
+    a=$(tr '\0' ' ' 2>/dev/null < "$p/cmdline") || continue
+    case "$a" in *"nexus-qs-keeper "|*nexus-qs-keeper) echo "nexus-qs-keeper: already running (pid ${p#/proc/})" >&2; exit 0 ;; esac
+done
+log "start (5 s checks; instances: ${!START[*]})"
+# a fork-free 5 s sleep: read with a timeout on a private fifo that is never written
+fifo="$XDG_RUNTIME_DIR/nexus-qs-keeper.fifo"; rm -f "$fifo"; mkfifo -m 600 "$fifo"; exec 7<>"$fifo"; rm -f "$fifo"
+while :; do
+    read -r -t 5 -u 7 _
+    is_proc "${hp:-}" Hyprland || hp=$(hypr_pid)
+    if [ -z "$hp" ]; then PID=(); continue; fi
+    if [ "${ready:-}" != "$hp" ]; then   # wait out the login stagger once per Hyprland session
+        age_of "$hp" || continue
+        [ "$AGE" -ge 120 ] || continue
+        ready=$hp
+    fi
+    printf -v now '%(%s)T' -1
+    for c in "${!START[@]}"; do
+        p=${PID[$c]:-}
+        is_proc "$p" qs && continue   # known and alive: one read, no fork
+        p=$(find_pid "$c") && { PID[$c]=$p; continue; }
+        # not running: rate limit (5 per 10 min), then restart after DMS's 1.23 s
+        keep=""; cnt=0
+        for t in ${HIST[$c]:-}; do [ $((now - t)) -lt 600 ] && { keep="$keep $t"; cnt=$((cnt + 1)); }; done
+        HIST[$c]=$keep
+        if [ "$cnt" -ge 5 ]; then
+            [ "${PID[$c]:-}" = gaveup ] || log "NOT restarting $c: 5 restarts in 10 min"
+            PID[$c]=gaveup; continue
+        fi
+        log "$c is not running (was pid ${PID[$c]:-unknown})"
+        sleep 1.23
+        launch "$c"; HIST[$c]="${HIST[$c]} $now"; PID[$c]=""
+    done
+done

@@ -1,0 +1,26 @@
+#!/bin/sh
+# NexusOS perf: start a non-critical login component after the login burst has settled.
+#   nexus-late-start [--nice N] <min-delay-s> <command...>
+# Only delays while the Hyprland session is young (< 120 s, i.e. at login); later calls (profile
+# switches, manual restarts) start at once. "Settled" = system CPU busy < 40 % over one second,
+# checked after the minimum delay, for at most 30 more seconds. NEXUS_NO_DELAY=1 skips the wait.
+# Login work is spread out instead of piled up.
+nice_n=0
+if [ "$1" = --nice ]; then nice_n=$2; shift 2; fi
+d=${1:-10}; shift
+busy() { # % CPU busy over 1 s, all cores
+    a=$(head -1 /proc/stat); sleep 1; b=$(head -1 /proc/stat)
+    echo "$a $b" | awk '{u1=$2+$3+$4+$7+$8; i1=$5+$6; u2=$13+$14+$15+$18+$19; i2=$16+$17; d=(u2-u1)+(i2-i1); print (d>0 ? int(100*(u2-u1)/d) : 0)}'
+}
+hp=$(pidof -s Hyprland)
+age=999
+[ -n "$hp" ] && age=$(ps -o etimes= -p "$hp" | tr -d ' ')
+if [ -z "$NEXUS_NO_DELAY" ] && [ "${age:-999}" -lt 120 ]; then
+    sleep "$d"
+    i=0
+    while [ $i -lt 30 ] && [ "$(busy)" -ge 40 ]; do i=$((i + 1)); done
+fi
+if [ "$nice_n" != 0 ]; then
+    exec nice -n "$nice_n" ionice -c 2 -n 7 -- "$@"
+fi
+exec "$@"

@@ -1,0 +1,14 @@
+#!/bin/sh
+# NexusOS: hypridle's "screen blank" on-resume. Turns every screen back on except the internal panel behind a
+# closed lid (a bare `dpms enable` lit the closed panel and woke the lock's fingerprint sensor for nothing).
+# Uses displays.lua's own lid state (NXD.lid_closed); falls back to waking everything if NXD isn't loaded.
+XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}; export XDG_RUNTIME_DIR
+[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || { HYPRLAND_INSTANCE_SIGNATURE=$(ls -t "$XDG_RUNTIME_DIR/hypr" | head -1); export HYPRLAND_INSTANCE_SIGNATURE; }
+out=$(hyprctl eval 'for _, m in ipairs(hl.get_monitors({ all = true })) do if not (NXD.is_internal(m.name) and NXD.lid_closed) then hl.dispatch(hl.dsp.dpms({ action = "enable", monitor = m.name })) end end' 2>&1)
+case "$out" in
+  ok*) ;;
+  *) hyprctl dispatch 'hl.dsp.dpms({ action = "enable" })' >/dev/null ;;
+esac
+# rewrite nexus-displays-status.json so the shells (HyprlandData, Spotlight, Mission) look at DPMS
+# now instead of at their next 30-60 s safety poll
+hyprctl eval 'if NXD then NXD.status() end' >/dev/null 2>&1

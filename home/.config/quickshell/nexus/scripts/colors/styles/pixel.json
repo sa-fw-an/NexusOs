@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "order": 7,
+  "id": "pixel",
+  "name": "Pixel",
+  "description": "8-bit: notched pixel corners, 2 px rules, pixel headings and numerals, dithered fills, hard shadows.",
+  "inspiration": "08388ad5",
+  "suggestedPalette": "",
+  "shape": "pixel",
+  "radius": {
+    "scale": 0,
+    "max": 0,
+    "pill": false,
+    "window": 0
+  },
+  "surface": {
+    "kind": "tonal",
+    "panelOpacity": 1,
+    "cardOpacity": 1,
+    "blur": false,
+    "border": 2,
+    "borderRole": "outline",
+    "shadow": "hard",
+    "shadowOffset": 2
+  },
+  "type": {
+    "main": "",
+    "title": "",
+    "numbers": "Silkscreen",
+    "mono": "JetBrains Mono NF",
+    "titleCase": "none",
+    "heading": "Silkscreen"
+  },
+  "motion": {
+    "profile": "snappy",
+    "speed": 0.6
+  },
+  "density": "comfy",
+  "decor": {
+    "boxFrames": false,
+    "titleStrips": false,
+    "dottedGraphs": true,
+    "scanlines": true,
+    "glow": false,
+    "pixelCorners": true
+  },
+  "widgets": {
+    "skin": "ink"
+  },
+  "hypr": {
+    "rounding": 0,
+    "rounding_power": 2,
+    "border_size": 2,
+    "gaps_in": 4,
+    "gaps_out": 8,
+    "blur_layers": false,
+    "shadow": "hard"
+  },
+  "apps": {
+    "kitty": {
+      "font": "",
+      "padding": 12,
+      "opacity": 1,
+      "cursor": "block"
+    },
+    "btop": {
+      "rounded": false,
+      "graph": "block"
+    },
+    "gtkSharp": true
+  }
+}

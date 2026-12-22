@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "order": 1,
+  "id": "nexusos",
+  "name": "NexusOS",
+  "description": "Cookie shapes, tonal surfaces, springy motion. The clock and lock screen family.",
+  "inspiration": "cookie clock + lock screen",
+  "suggestedPalette": "",
+  "shape": "cookie",
+  "radius": {
+    "scale": 1,
+    "max": 9999,
+    "pill": true,
+    "window": 18
+  },
+  "surface": {
+    "kind": "tonal",
+    "panelOpacity": 1,
+    "cardOpacity": 1,
+    "blur": false,
+    "border": 1,
+    "borderRole": "hairline",
+    "shadow": "soft",
+    "shadowOffset": 0
+  },
+  "type": {
+    "main": "",
+    "title": "",
+    "numbers": "",
+    "mono": "",
+    "titleCase": "none"
+  },
+  "motion": {
+    "profile": "spring",
+    "speed": 1
+  },
+  "density": "comfy",
+  "decor": {
+    "boxFrames": false,
+    "titleStrips": false,
+    "dottedGraphs": false,
+    "scanlines": false,
+    "glow": false
+  },
+  "widgets": {
+    "skin": ""
+  },
+  "hypr": {
+    "rounding": 18,
+    "rounding_power": 2.5,
+    "border_size": 1,
+    "gaps_in": 4,
+    "gaps_out": 5,
+    "blur_layers": false,
+    "shadow": "soft"
+  },
+  "apps": {
+    "kitty": {
+      "font": "",
+      "padding": 16,
+      "opacity": 1,
+      "cursor": "beam"
+    },
+    "btop": {
+      "rounded": true,
+      "graph": "braille"
+    },
+    "gtkSharp": false
+  }
+}

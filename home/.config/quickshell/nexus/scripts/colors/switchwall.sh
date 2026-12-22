@@ -1,0 +1,758 @@
+#!/usr/bin/env bash
+
+QUICKSHELL_CONFIG_NAME="nexus"
+XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+CONFIG_DIR="$XDG_CONFIG_HOME/quickshell/$QUICKSHELL_CONFIG_NAME"
+CACHE_DIR="$XDG_CACHE_HOME/quickshell"
+STATE_DIR="$XDG_STATE_HOME/quickshell"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SHELL_CONFIG_FILE="$XDG_CONFIG_HOME/nexusos/config.json"
+MATUGEN_DIR="$XDG_CONFIG_HOME/matugen"
+terminalscheme="$SCRIPT_DIR/terminal/scheme-base.json"
+# NexusOS fast light/dark: both palettes (all matugen outputs + material_colors.scss) are precomputed into
+# $MODES_DIR/{dark,light}/ whenever the wallpaper/colour changes, so a mode toggle only copies cached files.
+MODES_DIR="$STATE_DIR/user/generated/modes"
+LOCK_FILE="$STATE_DIR/user/generated/.switchwall.lock"
+VENV_DIR="$(eval echo "${NEXUS_VIRTUAL_ENV:-$STATE_DIR/.venv}")"
+
+handle_kde_material_you_colors() {
+    # NexusOS: Plasma is gone (Qt colours come from qt6ct via nexus-qt.py); kde-material-you-colors needs
+    # plasma-apply-colorscheme, so only run it when that still exists.
+    command -v plasma-apply-colorscheme >/dev/null || return 0
+    # Check if Qt app theming is enabled in config
+    if [ -f "$SHELL_CONFIG_FILE" ]; then
+        enable_qt_apps=$(jq -r '.appearance.wallpaperTheming.enableQtApps' "$SHELL_CONFIG_FILE")
+        if [ "$enable_qt_apps" == "false" ]; then
+            return
+        fi
+    fi
+
+    # Map $type_flag to allowed scheme variants for kde-material-you-colors-wrapper.sh
+    local kde_scheme_variant=""
+    case "$type_flag" in
+        scheme-content|scheme-expressive|scheme-fidelity|scheme-fruit-salad|scheme-monochrome|scheme-neutral|scheme-rainbow|scheme-tonal-spot)
+            kde_scheme_variant="$type_flag"
+            ;;
+        *)
+            kde_scheme_variant="scheme-tonal-spot" # default
+            ;;
+    esac
+    "$XDG_CONFIG_HOME"/matugen/templates/kde/kde-material-you-colors-wrapper.sh --scheme-variant "$kde_scheme_variant"
+}
+
+pre_process() {
+    local mode_flag="$1"
+    # Set GNOME color-scheme if mode_flag is dark or light
+    # NexusOS: the light/dark mode lives ONLY in gsettings (color-scheme + gtk-theme; GTK reads them through the
+    # settings portal). gtk-{3,4}.0/settings.ini carry no theme/prefer-dark keys, so light really reaches GTK3.
+    # Written only when changed (omarchy-theme-set-gnome set_if_changed), so a repeat switch triggers no app restyle.
+    set_if_changed() { [[ "$(gsettings get "$1" "$2" 2>/dev/null)" == "'$3'" ]] || gsettings set "$1" "$2" "$3"; }
+    # Settings > Accessibility > High contrast swaps GTK 3 to the built-in HighContrast themes; keep that
+    local hc; hc=$(gsettings get org.gnome.desktop.a11y.interface high-contrast 2>/dev/null)
+    if [[ "$mode_flag" == "dark" ]]; then
+        set_if_changed org.gnome.desktop.interface color-scheme 'prefer-dark'
+        [[ "$hc" == "true" ]] && set_if_changed org.gnome.desktop.interface gtk-theme 'HighContrastInverse' \
+            || set_if_changed org.gnome.desktop.interface gtk-theme 'adw-gtk3-dark'
+    elif [[ "$mode_flag" == "light" ]]; then
+        set_if_changed org.gnome.desktop.interface color-scheme 'prefer-light'
+        [[ "$hc" == "true" ]] && set_if_changed org.gnome.desktop.interface gtk-theme 'HighContrast' \
+            || set_if_changed org.gnome.desktop.interface gtk-theme 'adw-gtk3'
+    fi
+
+    if [ ! -d "$CACHE_DIR"/user/generated ]; then
+        mkdir -p "$CACHE_DIR"/user/generated
+    fi
+}
+
+post_process() {
+    local screen_width="$1"
+    local screen_height="$2"
+    local wallpaper_path="$3"
+
+    # NexusOS: Qt colours first, then align GTK/Qt/icons with the NexusOS app theme (~/.config/nexusos/theme)
+    { handle_kde_material_you_colors; "$XDG_CONFIG_HOME/nexusos/theme/apply-app-theme.sh"; } 9>&- &
+    "$SCRIPT_DIR/code/material-code-set-color.sh" 9>&- &
+}
+
+# ---------------------------------------------------------------- NexusOS: per-mode palette cache
+read_config() { # one jq call for everything the cache key / fast path needs
+    local IFS=$'\x1f'
+    read -r CFG_WALL CFG_TYPE CFG_ACCENT CFG_APPS CFG_FORCEDARK CFG_HARMONY CFG_THRESH CFG_BOOST CFG_PRESET < <(jq -r '
+        [.background.wallpaperPath, .appearance.palette.type, .appearance.palette.accentColor,
+         .appearance.wallpaperTheming.enableAppsAndShell,
+         .appearance.wallpaperTheming.terminalGenerationProps.forceDarkMode,
+         .appearance.wallpaperTheming.terminalGenerationProps.harmony,
+         .appearance.wallpaperTheming.terminalGenerationProps.harmonizeThreshold,
+         .appearance.wallpaperTheming.terminalGenerationProps.termFgBoost,
+         (if .appearance.palette.source == "preset" then (.appearance.palette.preset // "") else "" end)]
+        | map(tostring) | join("\u001f")' \
+        "$SHELL_CONFIG_FILE" 2>/dev/null)
+}
+
+resolve_mode_image() { # the -dark / -light variant of a wallpaper, if one exists (same rule as main)
+    local img="$1" mode="$2"
+    local dir="$(dirname "$img")" base="$(basename "$img")"
+    local name="${base%.*}" ext="${base##*.}"
+    name="${name%-dark}"; name="${name%-light}"
+    if [[ -f "$dir/$name-$mode.$ext" ]]; then echo "$dir/$name-$mode.$ext"
+    elif [[ -f "$dir/$name.$ext" ]]; then echo "$dir/$name.$ext"
+    else echo "$img"; fi
+}
+
+colour_source() { # image that colours are generated from (first frame for videos)
+    if is_video "$1"; then echo "$THUMBNAIL_DIR/$(basename "$1").jpg"; else echo "$1"; fi
+}
+
+cache_key() { # everything a cached palette depends on
+    local mode="$1" src
+    src="$(colour_source "$(resolve_mode_image "$CFG_WALL" "$mode")")"
+    local tm
+    tm=$(find "$MATUGEN_DIR" "$SCRIPT_DIR/generate_colors_material.py" "$SCRIPT_DIR/presets.json" "$SCRIPT_DIR/preset_theme.py" \
+        "$terminalscheme" -type f -printf '%T@\n' 2>/dev/null | sort -n | tail -1)
+    printf '%s\n' v2 "$src" "$(stat -c '%Y %s' "$src" 2>/dev/null)" "$CFG_TYPE" "$CFG_ACCENT" \
+        "$CFG_FORCEDARK" "$CFG_HARMONY" "$CFG_THRESH" "$CFG_BOOST" "$tm" "preset=$CFG_PRESET"
+}
+
+list_templates() { # "name<TAB>output path" for every matugen template
+    awk -F"['\"]" '/^\[templates\./ { n = $0; sub(/^\[templates\./, "", n); sub(/\].*/, "", n) }
+        /^[[:space:]]*output_path/ { print n "\t" $2 }' "$MATUGEN_DIR/config.toml" | sed "s|\t~/|\t$HOME/|"
+}
+
+invalidate_caches() {
+    rm -f "$MODES_DIR"/{dark,light}/key "$MODES_DIR"/{dark,light}/colors.json
+}
+
+save_cache() { # copy the live outputs of the mode just generated into its cache
+    local mode="$1" key="$2" C="$MODES_DIR/$1" name out
+    mkdir -p "$C/tpl"
+    rm -f "$C/key"
+    while IFS=$'\t' read -r name out; do
+        [[ -f "$out" ]] && cp "$out" "$C/tpl/$name"
+    done < <(list_templates)
+    cp "$STATE_DIR/user/generated/material_colors.scss" "$C/material_colors.scss"
+    cp "$STATE_DIR/user/generated/colors.json" "$C/colors.json.tmp" && mv "$C/colors.json.tmp" "$C/colors.json"
+    printf '%s\n' "$key" > "$C/key"
+}
+
+# ---------------------------------------------------------------- NexusOS: colour presets
+# appearance.palette.source = "preset" + appearance.palette.preset = <id from presets.json>: colours come from the
+# preset (fixed surfaces + accents, per light/dark mode) instead of the wallpaper; a new wallpaper keeps them.
+# Rendered through matugen (`matugen json`) + generate_colors_material.py, so every app recolours as usual.
+preset_generate() { # mode, matugen config ("" = default), scss output, wallpaper (for templates/{{image}})
+    local mode="$1" cfg="$2" out="$3" wall="$4" seed tmp term_mode="$1" rc=0
+    [[ "$CFG_FORCEDARK" == "true" ]] && term_mode=dark
+    seed="$(python3 "$SCRIPT_DIR/preset_theme.py" seed --preset "$CFG_PRESET" --mode "$mode")" || return 1
+    tmp="$(mktemp -d)"
+    if matugen color hex "$seed" --dry-run -j hex -m "$mode" --type scheme-tonal-spot --source-color-index 0 2>/dev/null \
+        | python3 "$SCRIPT_DIR/preset_theme.py" json --preset "$CFG_PRESET" --mode "$mode" --image "$wall" > "$tmp/colors.json" \
+        && matugen json "$tmp/colors.json" -m "$mode" ${cfg:+-c "$cfg"} >/dev/null 2>&1 \
+        && "$VENV_DIR/bin/python3" "$SCRIPT_DIR/generate_colors_material.py" --color "$seed" --mode "$term_mode" \
+            --scheme scheme-tonal-spot --termscheme "$terminalscheme" --blend_bg_fg \
+        | python3 "$SCRIPT_DIR/preset_theme.py" scss --preset "$CFG_PRESET" --mode "$mode" --term-mode "$term_mode" > "$tmp/scss" \
+        && [[ -s "$tmp/scss" ]]; then
+        mv "$tmp/scss" "$out"
+    else
+        rc=1
+    fi
+    rm -rf "$tmp"
+    return $rc
+}
+
+precompute_mode() { # generate a mode's outputs into its cache without touching the live files
+    local mode="$1" type="$2" color_flag="$3" color="$4"
+    local C="$MODES_DIR/$mode" T="$MODES_DIR/.$mode.tmp" key img src name out
+    key="$(cache_key "$mode")"
+    img="$(resolve_mode_image "$CFG_WALL" "$mode")"
+    src="$(colour_source "$img")"
+    rm -rf "$T"; mkdir -p "$T/tpl"
+    local margs=(--source-color-index 0) gargs=()
+    if [[ "$color_flag" == "1" ]]; then
+        margs+=(color hex "$color"); gargs=(--color "$color")
+    elif [[ -z "$CFG_PRESET" ]]; then
+        [[ -f "$src" ]] || return 1
+        # a different -dark/-light variant image gets its own scheme detection
+        if [[ "$CFG_TYPE" == "auto" && "$img" != "$CFG_WALL" ]]; then
+            local t; t="$("$VENV_DIR/bin/python3" "$SCRIPT_DIR/scheme_for_image.py" "$src" 2>/dev/null | tr -d '\n')"
+            [[ "$t" == scheme-* ]] && type="$t"
+        fi
+        margs+=(image "$src"); gargs=(--path "$src")
+    fi
+    margs+=(--mode "$mode" --type "$type" -c "$T/config.toml")
+    if [[ "$CFG_FORCEDARK" == "true" ]]; then gargs+=(--mode dark); else gargs+=(--mode "$mode"); fi
+    gargs+=(--scheme "$type" --termscheme "$terminalscheme" --blend_bg_fg)
+    [[ "$CFG_HARMONY" != "null" && -n "$CFG_HARMONY" ]] && gargs+=(--harmony "$CFG_HARMONY")
+    [[ "$CFG_THRESH" != "null" && -n "$CFG_THRESH" ]] && gargs+=(--harmonize_threshold "$CFG_THRESH")
+    [[ "$CFG_BOOST" != "null" && -n "$CFG_BOOST" ]] && gargs+=(--term_fg_boost "$CFG_BOOST")
+    awk -F"['\"]" -v T="$T/tpl" '/^\[templates\./ { n = $0; sub(/^\[templates\./, "", n); sub(/\].*/, "", n) }
+        /^[[:space:]]*output_path/ { print "output_path = \x27" T "/" n "\x27"; next } { print }' \
+        "$MATUGEN_DIR/config.toml" > "$T/config.toml"
+    if [[ -n "$CFG_PRESET" ]]; then
+        preset_generate "$mode" "$T/config.toml" "$T/material_colors.scss" "$CFG_WALL" || { rm -rf "$T"; return 1; }
+    else
+    matugen "${margs[@]}" >/dev/null 2>&1 || { rm -rf "$T"; return 1; }
+    "$VENV_DIR/bin/python3" "$SCRIPT_DIR/generate_colors_material.py" "${gargs[@]}" > "$T/material_colors.scss" \
+        || { rm -rf "$T"; return 1; }
+    fi
+    while IFS=$'\t' read -r name out; do
+        [[ "$out" == "$STATE_DIR/user/generated/colors.json" ]] && cp "$T/tpl/$name" "$T/colors.json"
+    done < <(list_templates)
+    [[ -s "$T/colors.json" ]] || { rm -rf "$T"; return 1; }
+    mkdir -p "$C"; rm -f "$C/key"; rm -rf "$C/tpl"
+    mv "$T/tpl" "$C/tpl"; mv "$T/material_colors.scss" "$C/material_colors.scss"; mv "$T/colors.json" "$C/colors.json"
+    printf '%s\n' "$key" > "$C/key"
+    rm -rf "$T"
+}
+
+icons_for_mode() { # NexusOS icon theme: folder tint uses the *fixed* colours, so a mode change usually
+                   # only flips Inherits (Papirus <-> Papirus-Dark); regenerate only if the tint changed.
+    local mode="$1" D="$HOME/.local/share/icons/NexusOS" tint inh
+    tint=$(jq -r '[.primary_fixed_dim, .on_primary_fixed_variant] | join(" ")' "$STATE_DIR/user/generated/colors.json")
+    if [[ -f "$D/index.theme" && -f "$D/.nexus-tint" && "$(<"$D/.nexus-tint")" == "$tint" ]]; then
+        if [[ "$mode" == "dark" ]]; then inh="NexusOS-Tela-dark,NexusOS-Tela,Papirus-Dark,breeze-dark,hicolor"; else inh="NexusOS-Tela,Papirus,breeze,hicolor"; fi
+        sed "s/^Inherits=.*/Inherits=$inh/" "$D/index.theme" > "$D/index.theme.tmp" && mv "$D/index.theme.tmp" "$D/index.theme"
+        touch "$D"
+    else
+        python3 "$XDG_CONFIG_HOME/nexusos/theme/nexus-icons.py" >/dev/null 2>&1 && printf '%s' "$tint" > "$D/.nexus-tint"
+    fi
+}
+
+app_theme_for_mode() { # Qt (qt6ct + kdeglobals) and icons, after the palette is in place; latest toggle wins
+    local mode="$1"
+    exec 8>"$STATE_DIR/user/generated/.apptheme.lock"; flock 8
+    [[ "$(gsettings get org.gnome.desktop.interface color-scheme)" == "'prefer-$mode'" ]] || return 0
+    python3 "$XDG_CONFIG_HOME/nexusos/theme/nexus-qt.py" >/dev/null 2>&1 &
+    icons_for_mode "$mode" &
+    "$XDG_CONFIG_HOME/nexusos/theme/nexus-brave.sh" >/dev/null 2>&1 & # Brave theme colour follows the mode too
+    wait
+}
+
+fast_mode_switch() { # mode-only change with a valid cache: copy cached files, no matugen/python on the image
+    local mode="$1" C="$MODES_DIR/$1" name out
+    [[ -f "$C/key" && -f "$C/colors.json" && -d "$C/tpl" ]] || return 1
+    [[ "$CFG_APPS" == "false" ]] && return 1
+    # a -dark/-light wallpaper variant means the wallpaper itself changes: full path
+    [[ "$(resolve_mode_image "$CFG_WALL" "$mode")" == "$CFG_WALL" ]] || return 1
+    [[ "$(<"$C/key")" == "$(cache_key "$mode")" ]] || return 1
+    while IFS=$'\t' read -r name out; do
+        [[ -f "$C/tpl/$name" ]] || continue
+        [[ -f "$out" && "$(<"$C/tpl/$name")" == "$(<"$out")" ]] && continue # unchanged: don't trigger reloads
+        mkdir -p "${out%/*}"
+        # NexusOS: atomic + durable (tmp, fsync, rename): a crash mid-write must never leave a NUL-padded file
+        if command -v nexus-atomic-write >/dev/null; then nexus-atomic-write "$out" < "$C/tpl/$name"; else cp "$C/tpl/$name" "$out.tmp" && mv -f "$out.tmp" "$out"; fi
+    done < <(list_templates)
+    cp "$C/material_colors.scss" "$STATE_DIR/user/generated/material_colors.scss"
+    pre_process "$mode" # gsettings: libadwaita/GTK4 restyle live, GTK3 reloads with the new gtk.css
+    "$SCRIPT_DIR"/applycolor.sh 9>&- # kitty (SIGUSR1) + terminal sequences, backgrounded inside
+    "$SCRIPT_DIR"/hypr_live_colors.sh 9>&- >/dev/null 2>&1 & # borders + title bars in the running Hyprland
+    ( app_theme_for_mode "$mode" ) 9>&- >/dev/null 2>&1 &
+    return 0
+}
+
+check_and_prompt_upscale() {
+    local img="$1"
+    min_width_desired="$(hyprctl monitors -j | jq '([.[].width] | max)' | xargs)" # max monitor width
+    min_height_desired="$(hyprctl monitors -j | jq '([.[].height] | max)' | xargs)" # max monitor height
+
+    if command -v identify &>/dev/null && [ -f "$img" ]; then
+        local img_width img_height
+        if is_video "$img"; then # Not check resolution for videos, just let em pass
+            img_width=$min_width_desired
+            img_height=$min_height_desired
+        else
+            img_width=$(identify -format "%w" "$img" 2>/dev/null)
+            img_height=$(identify -format "%h" "$img" 2>/dev/null)
+        fi
+        if [[ "$img_width" -lt "$min_width_desired" || "$img_height" -lt "$min_height_desired" ]]; then
+            action=$(notify-send "Upscale?" \
+                "Image resolution (${img_width}x${img_height}) is lower than screen resolution (${min_width_desired}x${min_height_desired})" \
+                -A "open_upscayl=Open Upscayl"\
+                -a "Wallpaper switcher")
+            if [[ "$action" == "open_upscayl" ]]; then
+                if command -v upscayl &>/dev/null; then
+                    nohup upscayl > /dev/null 2>&1 &
+                else
+                    action2=$(notify-send \
+                        -a "Wallpaper switcher" \
+                        -c "im.error" \
+                        -A "install_upscayl=Install Upscayl (Arch)" \
+                        "Install Upscayl?" \
+                        "yay -S upscayl-bin")
+                    if [[ "$action2" == "install_upscayl" ]]; then
+                        kitty -1 yay -S upscayl-bin
+                        if command -v upscayl &>/dev/null; then
+                            nohup upscayl > /dev/null 2>&1 &
+                        fi
+                    fi
+                fi
+            fi
+        fi
+    fi
+}
+
+CUSTOM_DIR="$XDG_CONFIG_HOME/hypr/custom"
+RESTORE_SCRIPT_DIR="$CUSTOM_DIR/scripts"
+RESTORE_SCRIPT="$RESTORE_SCRIPT_DIR/__restore_video_wallpaper.sh"
+THUMBNAIL_DIR="$RESTORE_SCRIPT_DIR/mpvpaper_thumbnails"
+VIDEO_OPTS="no-audio loop hwdec=auto scale=bilinear interpolation=no video-sync=display-resample panscan=1.0 video-scale-x=1.0 video-scale-y=1.0 video-align-x=0.5 video-align-y=0.5 load-scripts=no"
+
+is_video() {
+    local extension="${1##*.}"
+    [[ "$extension" == "mp4" || "$extension" == "webm" || "$extension" == "mkv" || "$extension" == "avi" || "$extension" == "mov" ]] && return 0 || return 1
+}
+
+kill_existing_mpvpaper() {
+    pkill -f -9 mpvpaper || true
+}
+
+create_restore_script() {
+    local video_path=$1
+    cat > "$RESTORE_SCRIPT.tmp" << EOF
+#!/bin/bash
+# Generated by switchwall.sh - Don't modify it by yourself.
+# Time: $(date)
+
+pkill -f -9 mpvpaper
+
+for monitor in \$(hyprctl monitors -j | jq -r '.[] | .name'); do
+    mpvpaper -o "$VIDEO_OPTS" "\$monitor" "$video_path" &
+    sleep 0.1
+done
+EOF
+    mv "$RESTORE_SCRIPT.tmp" "$RESTORE_SCRIPT"
+    chmod +x "$RESTORE_SCRIPT"
+}
+
+remove_restore() {
+    cat > "$RESTORE_SCRIPT.tmp" << EOF
+#!/bin/bash
+# The content of this script will be generated by switchwall.sh - Don't modify it by yourself.
+EOF
+    mv "$RESTORE_SCRIPT.tmp" "$RESTORE_SCRIPT"
+    chmod +x "$RESTORE_SCRIPT"  # Hyprland execs it at login; without +x that failed every start
+}
+
+set_wallpaper_path() {
+    local path="$1"
+    if [ -f "$SHELL_CONFIG_FILE" ]; then
+        jq --arg path "$path" '.background.wallpaperPath = $path' "$SHELL_CONFIG_FILE" > "$SHELL_CONFIG_FILE.tmp" && mv "$SHELL_CONFIG_FILE.tmp" "$SHELL_CONFIG_FILE"
+    fi
+}
+
+set_thumbnail_path() {
+    local path="$1"
+    if [ -f "$SHELL_CONFIG_FILE" ]; then
+        jq --arg path "$path" '.background.thumbnailPath = $path' "$SHELL_CONFIG_FILE" > "$SHELL_CONFIG_FILE.tmp" && mv "$SHELL_CONFIG_FILE.tmp" "$SHELL_CONFIG_FILE"
+    fi
+}
+
+categorize_wallpaper() {
+    img_cat=$("$SCRIPT_DIR/../ai/gemini-categorize-wallpaper.sh" "$1")
+    # notify-send "Wallpaper category" "$img_cat"
+    echo "$img_cat" > "$STATE_DIR/user/generated/wallpaper/category.txt"
+}
+
+switch() {
+    imgpath="$1"
+    mode_flag="$2"
+    type_flag="$3"
+    color_flag="$4"
+    color="$5"
+
+    # Start Gemini auto-categorization if enabled
+    aiStylingEnabled=$(jq -r '.background.widgets.clock.cookie.aiStyling' "$SHELL_CONFIG_FILE")
+    # NexusOS: a colour/mode-only change (--noswitch, same wallpaper) does no wallpaper work at all
+    local same_wall=""
+    if [[ -n "$noswitch_flag" && "$imgpath" == "$(jq -r '.background.wallpaperPath' "$SHELL_CONFIG_FILE" 2>/dev/null)" ]]; then
+        same_wall=1
+    fi
+    if [[ "$aiStylingEnabled" == "true" && -z "$same_wall" ]]; then
+        categorize_wallpaper "$imgpath" 9>&- &
+    fi
+
+    matugen_args=(--source-color-index 0)
+
+    if [[ "$color_flag" == "1" && -z "$PRESET_ACTIVE" ]]; then
+        matugen_args+=(color hex "$color")
+        generate_colors_material_args=(--color "$color")
+    else
+        if [[ -z "$imgpath" ]]; then
+            echo 'Aborted'
+            exit 0
+        fi
+
+        if [[ -n "$same_wall" ]]; then
+            local src; src="$(colour_source "$imgpath")"
+            if is_video "$imgpath" && [[ ! -f "$src" ]]; then
+                mkdir -p "$THUMBNAIL_DIR"; ffmpeg -y -i "$imgpath" -vframes 1 "$src" 2>/dev/null
+            fi
+            matugen_args+=(image "$src")
+            generate_colors_material_args=(--path "$src")
+        else
+        check_and_prompt_upscale "$imgpath" 9>&- &
+        kill_existing_mpvpaper
+
+        if is_video "$imgpath"; then
+            mkdir -p "$THUMBNAIL_DIR"
+
+            missing_deps=()
+            if ! command -v mpvpaper &> /dev/null; then
+                missing_deps+=("mpvpaper")
+            fi
+            if ! command -v ffmpeg &> /dev/null; then
+                missing_deps+=("ffmpeg")
+            fi
+            if [ ${#missing_deps[@]} -gt 0 ]; then
+                echo "Missing deps: ${missing_deps[*]}"
+                echo "Arch: sudo pacman -S ${missing_deps[*]}"
+                action=$(notify-send \
+                    -a "Wallpaper switcher" \
+                    -c "im.error" \
+                    -A "install_arch=Install (Arch)" \
+                    "Can't switch to video wallpaper" \
+                    "Missing dependencies: ${missing_deps[*]}")
+                if [[ "$action" == "install_arch" ]]; then
+                    kitty -1 sudo pacman -S "${missing_deps[*]}"
+                    if command -v mpvpaper &>/dev/null && command -v ffmpeg &>/dev/null; then
+                        notify-send 'Wallpaper switcher' 'Alright, try again!' -a "Wallpaper switcher"
+                    fi
+                fi
+                exit 0
+            fi
+
+            # Set wallpaper path
+            set_wallpaper_path "$imgpath"
+
+            # Set video wallpaper
+            local video_path="$imgpath"
+            monitors=$(hyprctl monitors -j | jq -r '.[] | .name')
+            for monitor in $monitors; do
+                mpvpaper -o "$VIDEO_OPTS" "$monitor" "$video_path" 9>&- &
+                sleep 0.1
+            done
+
+            # Extract first frame for color generation
+            thumbnail="$THUMBNAIL_DIR/$(basename "$imgpath").jpg"
+            ffmpeg -y -i "$imgpath" -vframes 1 "$thumbnail" 2>/dev/null
+
+            # Set thumbnail path
+            set_thumbnail_path "$thumbnail"
+
+            if [ -f "$thumbnail" ]; then
+                matugen_args+=(image "$thumbnail")
+                generate_colors_material_args=(--path "$thumbnail")
+                create_restore_script "$video_path"
+            else
+                echo "Cannot create image to colorgen"
+                remove_restore
+                exit 1
+            fi
+        else
+            matugen_args+=(image "$imgpath")
+            generate_colors_material_args=(--path "$imgpath")
+            # Update wallpaper path in config
+            set_wallpaper_path "$imgpath"
+            remove_restore
+        fi
+        fi
+    fi
+
+    # Determine mode if not set
+    if [[ -z "$mode_flag" ]]; then
+        current_mode=$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null | tr -d "'")
+        if [[ "$current_mode" == "prefer-dark" ]]; then
+            mode_flag="dark"
+        else
+            mode_flag="light"
+        fi
+    fi
+
+    # enforce dark mode for terminal
+    if [[ -n "$mode_flag" ]]; then
+        matugen_args+=(--mode "$mode_flag")
+        if [[ $(jq -r '.appearance.wallpaperTheming.terminalGenerationProps.forceDarkMode' "$SHELL_CONFIG_FILE") == "true" ]]; then
+            generate_colors_material_args+=(--mode "dark")
+        else
+            generate_colors_material_args+=(--mode "$mode_flag")
+        fi
+    fi
+    [[ -n "$type_flag" ]] && matugen_args+=(--type "$type_flag") && generate_colors_material_args+=(--scheme "$type_flag")
+    generate_colors_material_args+=(--termscheme "$terminalscheme" --blend_bg_fg)
+    # NexusOS: no --cache here. color.txt is matugen's kde_colors template (source colour); generate_colors_material.py
+    # wrote its OWN quantised colour over it on this path only, so the per-mode caches disagreed and a
+    # dark -> light -> dark round trip swapped color.txt / tpl/kde_colors.
+
+    pre_process "$mode_flag"
+
+    # Check if app and shell theming is enabled in config
+    if [ -f "$SHELL_CONFIG_FILE" ]; then
+        enable_apps_shell=$(jq -r '.appearance.wallpaperTheming.enableAppsAndShell' "$SHELL_CONFIG_FILE")
+        if [ "$enable_apps_shell" == "false" ]; then
+            echo "App and shell theming disabled, skipping matugen and color generation"
+            return
+        fi
+    fi
+
+    # Set harmony and related properties
+    if [ -f "$SHELL_CONFIG_FILE" ]; then
+        harmony=$(jq -r '.appearance.wallpaperTheming.terminalGenerationProps.harmony' "$SHELL_CONFIG_FILE")
+        harmonize_threshold=$(jq -r '.appearance.wallpaperTheming.terminalGenerationProps.harmonizeThreshold' "$SHELL_CONFIG_FILE")
+        term_fg_boost=$(jq -r '.appearance.wallpaperTheming.terminalGenerationProps.termFgBoost' "$SHELL_CONFIG_FILE")
+        [[ "$harmony" != "null" && -n "$harmony" ]] && generate_colors_material_args+=(--harmony "$harmony")
+        [[ "$harmonize_threshold" != "null" && -n "$harmonize_threshold" ]] && generate_colors_material_args+=(--harmonize_threshold "$harmonize_threshold")
+        [[ "$term_fg_boost" != "null" && -n "$term_fg_boost" ]] && generate_colors_material_args+=(--term_fg_boost "$term_fg_boost")
+    fi
+
+    invalidate_caches
+    if [[ -n "$PRESET_ACTIVE" ]]; then
+        read_config
+        preset_generate "$mode_flag" "" "$STATE_DIR/user/generated/material_colors.scss" "$CFG_WALL" \
+            || echo "[switchwall] preset '$CFG_PRESET' failed" >&2
+    else
+    matugen "${matugen_args[@]}"
+    "$VENV_DIR/bin/python3" "$SCRIPT_DIR/generate_colors_material.py" "${generate_colors_material_args[@]}" \
+        > "$STATE_DIR"/user/generated/material_colors.scss
+    fi
+    "$SCRIPT_DIR"/applycolor.sh 9>&-
+    "$SCRIPT_DIR"/hypr_live_colors.sh 9>&- >/dev/null 2>&1 & # borders + title bars in the running Hyprland
+
+    post_process
+
+    # NexusOS: cache this mode's outputs and precompute the other mode in the background, so the next
+    # light/dark toggle is a file copy. Skipped for a one-off explicit --type (not saved in the config).
+    if [[ -z "$type_given" ]]; then
+        read_config
+        save_cache "$mode_flag" "$(cache_key "$mode_flag")"
+        local other=light; [[ "$mode_flag" == "light" ]] && other=dark
+        ( renice -n 19 -p "$BASHPID" >/dev/null 2>&1; ionice -c 3 -p "$BASHPID" >/dev/null 2>&1; sleep 8; precompute_mode "$other" "$type_flag" "$color_flag" "$color" ) 9>&- >/dev/null 2>&1 &
+    fi
+}
+
+main() {
+    imgpath=""
+    mode_flag=""
+    type_flag=""
+    color_flag=""
+    color=""
+    noswitch_flag=""
+    type_given=""
+    color_given=""
+    image_given=""
+
+    get_type_from_config() {
+        jq -r '.appearance.palette.type' "$SHELL_CONFIG_FILE" 2>/dev/null || echo "auto"
+    }
+    get_accent_color_from_config() {
+        jq -r '.appearance.palette.accentColor' "$SHELL_CONFIG_FILE" 2>/dev/null || echo ""
+    }
+    set_accent_color() {
+        local color="$1"
+        jq --arg color "$color" '.appearance.palette.accentColor = $color' "$SHELL_CONFIG_FILE" > "$SHELL_CONFIG_FILE.tmp" && mv "$SHELL_CONFIG_FILE.tmp" "$SHELL_CONFIG_FILE"
+    }
+    # NexusOS: where colours come from: auto (wallpaper), accent (accentColor), preset (palette.preset)
+    set_palette_source() { # source [preset]
+        jq --arg s "$1" --arg p "${2-}" '.appearance.palette.source = $s
+            | .appearance.palette.preset = (if $s == "preset" then $p else "" end)' \
+            "$SHELL_CONFIG_FILE" > "$SHELL_CONFIG_FILE.tmp" && mv "$SHELL_CONFIG_FILE.tmp" "$SHELL_CONFIG_FILE"
+    }
+    get_palette_source() {
+        jq -r '.appearance.palette.source // "auto"' "$SHELL_CONFIG_FILE" 2>/dev/null || echo auto
+    }
+
+    detect_scheme_type_from_image() {
+        local img="$1"
+        "$VENV_DIR/bin/python3" "$SCRIPT_DIR"/scheme_for_image.py "$img" 2>/dev/null | tr -d '\n'
+    }
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --mode)
+                mode_flag="$2"
+                shift 2
+                ;;
+            --type)
+                type_given=1
+                type_flag="$2"
+                shift 2
+                ;;
+            --color)
+                color_given=1
+                if [[ "$2" =~ ^#?[A-Fa-f0-9]{6}$ ]]; then
+                    set_accent_color "$2"
+                    set_palette_source accent
+                    shift 2
+                elif [[ "$2" == "clear" ]]; then
+                    set_accent_color ""
+                    set_palette_source auto
+                    shift 2
+                else
+                    picked="$(hyprpicker --no-fancy)"
+                    if [[ "$picked" =~ ^#?[A-Fa-f0-9]{6}$ ]]; then
+                        set_accent_color "$picked"
+                        set_palette_source accent
+                    fi
+                    shift
+                fi
+                ;;
+            --preset) # NexusOS colour preset id (scripts/colors/presets.json)
+                color_given=1
+                if python3 "$SCRIPT_DIR/preset_theme.py" list | grep -qx -- "$2"; then
+                    set_accent_color ""
+                    set_palette_source preset "$2"
+                else
+                    echo "[switchwall] unknown preset '$2'" >&2
+                fi
+                shift 2
+                ;;
+            --auto) # colours from the wallpaper again
+                color_given=1
+                set_accent_color ""
+                set_palette_source auto
+                shift
+                ;;
+            --image)
+                image_given=1
+                imgpath="$2"
+                shift 2
+                ;;
+            --noswitch)
+                noswitch_flag="1"
+                imgpath=$(jq -r '.background.wallpaperPath' "$SHELL_CONFIG_FILE" 2>/dev/null || echo "")
+                shift
+                ;;
+            *)
+                if [[ -z "$imgpath" ]]; then
+                    imgpath="$1"
+                    image_given=1
+                fi
+                shift
+                ;;
+        esac
+    done
+
+    # ask for the wallpaper BEFORE taking the lock. The picker waits on the user, and while it held
+    # the lock every light/dark toggle and palette change queued behind it (then ran unlocked after 60 s).
+    # Cancel = no change (it used to go on with an empty path).
+    if [[ -z "$imgpath" && -z "$color_given" && -z "$noswitch_flag" ]]; then
+        cd "$(xdg-user-dir PICTURES)/Wallpapers/showcase" 2>/dev/null || cd "$(xdg-user-dir PICTURES)/Wallpapers" 2>/dev/null || cd "$(xdg-user-dir PICTURES)" || exit 1
+        imgpath="$($HOME/.local/bin/nexus-pick-image 'Choose wallpaper' "$PWD")"
+        [[ -n "$imgpath" && -f "$imgpath" ]] || exit 0
+        image_given=1
+    fi
+
+    # NexusOS: one run at a time (repeated clicks queue up; the last one wins)
+    mkdir -p "$STATE_DIR/user/generated"
+    exec 9>"$LOCK_FILE"
+    flock -w 60 9
+
+    # NexusOS fast path: light/dark toggle with both palettes cached
+    if [[ -n "$noswitch_flag" && ( "$mode_flag" == "dark" || "$mode_flag" == "light" ) \
+          && -z "$type_given" && -z "$color_given" && -z "$image_given" ]]; then
+        read_config
+        if fast_mode_switch "$mode_flag"; then
+            exit 0
+        fi
+    fi
+
+    # NexusOS: a colour preset is active (only "auto" follows the wallpaper)
+    palette_source="$(get_palette_source)"
+    PRESET_ACTIVE=""
+    if [[ "$palette_source" == "preset" ]]; then
+        read_config
+        [[ -n "$CFG_PRESET" ]] && PRESET_ACTIVE=1
+    fi
+
+    # If accentColor is set in config, use it
+    config_color="$(get_accent_color_from_config)"
+    if [[ "$config_color" =~ ^#?[A-Fa-f0-9]{6}$ ]]; then
+        color_flag="1"
+        color="$config_color"
+    fi
+
+    # If type_flag is not set, get it from config
+    if [[ -z "$type_flag" ]]; then
+        type_flag="$(get_type_from_config)"
+    fi
+
+    # Validate type_flag (allow 'auto' as well)
+    allowed_types=(scheme-content scheme-expressive scheme-fidelity scheme-fruit-salad scheme-monochrome scheme-neutral scheme-rainbow scheme-tonal-spot auto)
+    valid_type=0
+    for t in "${allowed_types[@]}"; do
+        if [[ "$type_flag" == "$t" ]]; then
+            valid_type=1
+            break
+        fi
+    done
+    if [[ $valid_type -eq 0 ]]; then
+        echo "[switchwall.sh] Warning: Invalid type '$type_flag', defaulting to 'auto'" >&2
+        type_flag="auto"
+    fi
+
+    # Only prompt for wallpaper if not using --color and not using --noswitch and no imgpath set
+    if [[ -z "$imgpath" && -z "$color_flag" && -z "$noswitch_flag" ]]; then
+        cd "$(xdg-user-dir PICTURES)/Wallpapers/showcase" 2>/dev/null || cd "$(xdg-user-dir PICTURES)/Wallpapers" 2>/dev/null || cd "$(xdg-user-dir PICTURES)" || return 1
+        imgpath="$($HOME/.local/bin/nexus-pick-image 'Choose wallpaper' "$PWD")"
+    fi
+
+    # a new wallpaper drops the accent colour, unless the user chose a custom accent / preset on purpose
+    if [[ -n "$imgpath" && -z "$noswitch_flag" && "$palette_source" != "accent" && "$palette_source" != "preset" ]]; then
+        set_accent_color ""
+        color_flag=""
+        color=""
+    fi
+
+    # If type_flag is 'auto', detect scheme type from image (after imgpath is set)
+    if [[ "$type_flag" == "auto" && -n "$PRESET_ACTIVE" ]]; then
+        type_flag="scheme-tonal-spot" # unused by presets: skip the image analysis
+    elif [[ "$type_flag" == "auto" ]]; then
+        if [[ -n "$imgpath" && -f "$imgpath" ]]; then
+            detected_type="$(detect_scheme_type_from_image "$imgpath")"
+            # Only use detected_type if it's valid
+            valid_detected=0
+            for t in "${allowed_types[@]}"; do
+                if [[ "$detected_type" == "$t" && "$detected_type" != "auto" ]]; then
+                    valid_detected=1
+                    break
+                fi
+            done
+            if [[ $valid_detected -eq 1 ]]; then
+                type_flag="$detected_type"
+            else
+                echo "[switchwall] Warning: Could not auto-detect a valid scheme, defaulting to 'scheme-tonal-spot'" >&2
+                type_flag="scheme-tonal-spot"
+            fi
+        else
+            echo "[switchwall] Warning: No image to auto-detect scheme from, defaulting to 'scheme-tonal-spot'" >&2
+            type_flag="scheme-tonal-spot"
+        fi
+    fi
+
+    # If mode_flag is dark or light, try to find a variant with that mode suffix
+    if [[ "$mode_flag" == "dark" || "$mode_flag" == "light" ]]; then
+        # Get directory, filename without extension, and extension
+        local imgdir="$(dirname "$imgpath")"
+        local imgbase="$(basename "$imgpath")"
+        local imgname="${imgbase%.*}"
+        local imgext="${imgbase##*.}"
+
+        # Strip existing -dark or -light suffix
+        local stripped_name="${imgname%-dark}"
+        stripped_name="${stripped_name%-light}"
+
+        # Construct the new path with the requested mode suffix
+        local new_imgpath="${imgdir}/${stripped_name}-${mode_flag}.${imgext}"
+        local new_stripped_imgpath="${imgdir}/${stripped_name}.${imgext}"
+
+        # If the variant exists, use it
+        if [[ -f "$new_imgpath" ]]; then
+            imgpath="$new_imgpath"
+        elif [[ -f "$new_stripped_imgpath" ]]; then
+            imgpath="$new_stripped_imgpath"
+        fi
+    fi
+
+    switch "$imgpath" "$mode_flag" "$type_flag" "$color_flag" "$color"
+}
+
+main "$@"

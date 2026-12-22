@@ -1,0 +1,592 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import qs.services
+import qs.modules.common
+import qs.modules.common.widgets
+import qs.modules.settings.components
+import qs.modules.settings.wifiShare
+
+SettingsPage {
+    id: page
+    title: Translation.tr("Wi-Fi")
+
+    readonly property var net: Network
+    property var saved: []            // [{ name, uuid, active }]
+    property bool airplane: false
+    property string wifiDevice: ""
+    property string errorText: ""
+    property string busySsid: ""
+
+    Component.onCompleted: {
+        refreshSaved();
+        rfkillProc.running = true;
+        Network.rescanWifi();
+    }
+
+    function refreshSaved() {
+        savedProc.running = false;
+        savedProc.running = true;
+        hotspotProc.running = false;
+        hotspotProc.running = true;
+    }
+
+    // a hotspot that was turned on here could not be turned off here (GNOME: "Turn Off Hotspot").
+    // The active Wi-Fi connection in access-point mode, if any.
+    property var hotspot: null        // { name, uuid }
+    Process {
+        id: hotspotProc
+        command: ["bash", "-c", 'nmcli -t -f UUID,TYPE connection show --active | grep ":802-11-wireless$" | cut -d: -f1 | while read -r u; do [ "$(nmcli -g 802-11-wireless.mode connection show "$u")" = ap ] && { echo "$u"; nmcli -g connection.id connection show "$u"; break; }; done; true']
+        environment: ({ LC_ALL: "C.UTF-8" })
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const l = text.trim().split("\n");
+                page.hotspot = l[0] ? { uuid: l[0], name: l[1] ?? "" } : null;
+            }
+        }
+    }
+
+    function isSaved(ssid) {
+        return page.saved.some(s => s.name === ssid);
+    }
+
+    function signalIcon(strength) {
+        return strength > 80 ? "signal_wifi_4_bar" : strength > 60 ? "network_wifi_3_bar"
+            : strength > 40 ? "network_wifi_2_bar" : strength > 20 ? "network_wifi_1_bar" : "signal_wifi_0_bar";
+    }
+
+    function run(cmd, env, onDone) {
+        // nmcli errors are matched as English text ("Secrets were required"): force untranslated output
+        const p = runner.createObject(page, { command: cmd, environment: Object.assign({ LC_ALL: "C.UTF-8" }, env ?? {}) });
+        p.done = onDone ?? null;
+        p.running = true;
+    }
+
+    function connect(ssid, password, hidden) {
+        page.errorText = "";
+        page.busySsid = ssid;
+        let script = 'nmcli --wait 25 dev wifi connect "$SSID"';
+        if (password) script += ' password "$PSK"';
+        if (hidden) script += ' hidden yes';
+        page.run(["bash", "-c", script], { SSID: ssid, PSK: password ?? "" }, (code, out) => {
+            page.busySsid = "";
+            if (code !== 0) {
+                page.errorText = out.includes("Secrets were required") || out.includes("password")
+                    ? Translation.tr("Couldn't connect to “%1”. Check the password.").arg(ssid) : Translation.tr("Couldn't connect to “%1”.").arg(ssid);
+                if (!password) passwordDialog.ask(ssid);
+            }
+            page.refreshSaved();
+            Network.update();
+        });
+    }
+
+    // gap-wifi-qr: "Share network" QR (GNOME Settings Share Network). Also callable over IPC for tests:
+    // qs -c nexus ipc call settings pageCall shareWifi ""
+    function shareWifi() {
+        const a = page.net.active;
+        if (!a) return "not connected";
+        shareDialog.share(a.ssid);
+        return "ok";
+    }
+
+    function activateSaved(ssid) {
+        page.busySsid = ssid;
+        page.run(["nmcli", "--wait", "25", "connection", "up", "id", ssid], {}, (code) => {
+            page.busySsid = "";
+            if (code !== 0) page.errorText = Translation.tr("Couldn't connect to “%1”.").arg(ssid);
+            Network.update();
+        });
+    }
+
+    Component {
+        id: runner
+        Process {
+            property var done: null
+            property bool started: false // see components/Runner.qml (no exited() when it can't start)
+            stdout: StdioCollector { id: outCol }
+            stderr: StdioCollector { id: errCol }
+            onStarted: started = true
+            onRunningChanged: if (!running && !started) { if (done) done(127, `${command?.[0] ?? ""}: command not found`); destroy(); }
+            onExited: (code) => {
+                if (done) done(code, outCol.text + errCol.text);
+                destroy();
+            }
+        }
+    }
+
+    Process {
+        id: savedProc
+        command: ["nmcli", "-t", "-f", "NAME,UUID,TYPE,ACTIVE,DEVICE", "connection", "show"]
+        environment: ({ LC_ALL: "C.UTF-8" }) // ACTIVE is compared with "yes"
+        stdout: StdioCollector {
+            onStreamFinished: {
+                page.saved = text.trim().split("\n").filter(l => l.includes(":802-11-wireless:")).map(l => {
+                    const p = l.replace(/\\:/g, "\u0001").split(":").map(x => x.replace(/\u0001/g, ":"));
+                    return { name: p[0], uuid: p[1], active: p[3] === "yes" };
+                });
+            }
+        }
+    }
+
+    Process {
+        id: rfkillProc
+        command: ["bash", "-c", "rfkill -J 2>/dev/null; nmcli -t -f DEVICE,TYPE device | grep ':wifi$' | head -1"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const idx = text.lastIndexOf("}");
+                try {
+                    const j = JSON.parse(text.slice(0, idx + 1));
+                    const devs = j.rfkilldevices ?? [];
+                    page.airplane = devs.length > 0 && devs.every(d => d.soft === "blocked");
+                } catch (e) {}
+                page.wifiDevice = text.slice(idx + 1).trim().split(":")[0];
+            }
+        }
+    }
+
+    Timer { // keep the list fresh while the page is open (and on screen: the hidden window lives 60 s more)
+        interval: 20000
+        repeat: true
+        running: page.net.wifiEnabled && page.visible && (page.Window.window?.visible ?? false)
+        onTriggered: {
+            Network.rescanWifi();
+            page.refreshSaved();
+        }
+    }
+
+    // ---------------------------------------------------------------- UI
+    SettingsGroup {
+        SettingsSwitchRow {
+            title: Translation.tr("Wi-Fi")
+            subtitle: page.airplane ? Translation.tr("Airplane mode is on.") : page.net.active ? Translation.tr("Connected to %1").arg(page.net.active.ssid) : (page.net.wifiEnabled ? Translation.tr("Not connected") : Translation.tr("Off"))
+            enabled: !page.airplane
+            checked: page.net.wifiEnabled
+            onToggled: v => Network.enableWifi(v)
+        }
+        SettingsSwitchRow {
+            title: Translation.tr("Airplane mode")
+            subtitle: Translation.tr("Turns off Wi-Fi and Bluetooth.")
+            checked: page.airplane
+            onToggled: v => page.run(["rfkill", v ? "block" : "unblock", "all"], {}, () => {
+                rfkillProc.running = true;
+                Network.update();
+            })
+        }
+    }
+
+    SettingsGroup {
+        visible: page.errorText.length > 0
+        SettingsRow {
+            title: page.errorText
+            subtitle: Translation.tr("Try again, or check that the network is in range.")
+            SettingsButton {
+                label: Translation.tr("Dismiss")
+                onClicked: page.errorText = ""
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: Translation.tr("Visible networks")
+        visible: page.net.wifiEnabled
+        // (GNOME: a spinner replaces the button): either "Searching…" with a spinner, or Scan; never both
+        headerSuffix: [
+            MaterialLoadingIndicator {
+                visible: page.net.wifiScanning
+                loading: visible
+                implicitSize: 20
+            },
+            StyledText {
+                visible: page.net.wifiScanning
+                text: Translation.tr("Searching…")
+                font.pixelSize: Appearance.font.pixelSize.smallie
+                color: Appearance.colors.colSubtext
+            },
+            SettingsButton {
+                visible: !page.net.wifiScanning
+                label: Translation.tr("Scan")
+                onClicked: Network.rescanWifi()
+            }
+        ]
+
+        SettingsRow {
+            visible: page.net.friendlyWifiNetworks.length === 0
+            title: page.net.wifiScanning ? Translation.tr("Looking for networks…") : Translation.tr("No networks found")
+        }
+        Repeater {
+            // ScriptModel keeps the delegate of each access point (same object) across scans and
+            // re-sorts, so the row under the pointer keeps its hover instead of being re-created every scan
+            model: ScriptModel { values: page.net.friendlyWifiNetworks.filter(n => n.ssid && n.ssid.length > 0) }
+            delegate: SettingsRow {
+                id: netRow
+                required property var modelData
+                readonly property bool busy: page.busySsid === modelData.ssid
+                title: modelData.ssid
+                subtitle: modelData.active ? Translation.tr("Connected") : busy ? Translation.tr("Connecting…") : page.isSaved(modelData.ssid) ? Translation.tr("Saved") : ""
+                clickable: true
+                onClicked: {
+                    if (modelData.active) detailsDialog.show(modelData.ssid);
+                    else if (page.isSaved(modelData.ssid)) page.activateSaved(modelData.ssid);
+                    else if (modelData.isSecure) passwordDialog.ask(modelData.ssid);
+                    else page.connect(modelData.ssid, "", false);
+                }
+                MaterialSymbol {
+                    visible: netRow.modelData.isSecure
+                    text: "lock"
+                    iconSize: 18
+                    color: Appearance.colors.colSubtext
+                }
+                MaterialSymbol {
+                    text: page.signalIcon(netRow.modelData.strength)
+                    iconSize: 20
+                    fill: netRow.modelData.active ? 1 : 0
+                    color: Appearance.colors.colOnLayer1
+                }
+                Rectangle { // gap-wifi-qr: share the connected network as a QR code (flat icon button)
+                    visible: netRow.modelData.active
+                    implicitWidth: 34
+                    implicitHeight: 34
+                    radius: Appearance.rounding.verysmall
+                    color: shareMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: Translation.tr("Share network")
+                    Accessible.onPressAction: page.shareWifi()
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { page.shareWifi(); event.accepted = true; }
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        visible: parent.activeFocus
+                        color: "transparent"
+                        radius: parent.radius
+                        border.width: 2
+                        border.color: Appearance.colors.colPrimary
+                    }
+                    MaterialSymbol {
+                        anchors.centerIn: parent
+                        text: "qr_code_2"
+                        iconSize: 20
+                        color: Appearance.colors.colOnLayer1
+                    }
+                    MouseArea {
+                        id: shareMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: page.shareWifi()
+                    }
+                    StyledToolTip {
+                        extraVisibleCondition: shareMouse.containsMouse
+                        text: Translation.tr("Share network")
+                    }
+                }
+                MaterialSymbol {
+                    visible: netRow.modelData.active
+                    text: "settings"
+                    iconSize: 18
+                    color: Appearance.colors.colSubtext
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        SettingsRow {
+            title: Translation.tr("Connect to hidden network…")
+            clickable: true
+            showChevron: true
+            enabled: page.net.wifiEnabled
+            onClicked: hiddenDialog.open()
+        }
+        SettingsRow {
+            title: Translation.tr("Saved networks")
+            subtitle: page.saved.length === 1 ? Translation.tr("1 network") : Translation.tr("%1 networks").arg(page.saved.length)
+            clickable: true
+            showChevron: true
+            onClicked: savedDialog.open()
+        }
+        SettingsRow {
+            visible: !page.hotspot
+            title: Translation.tr("Turn on Wi-Fi hotspot…")
+            subtitle: Translation.tr("Share this laptop's connection with other devices.")
+            clickable: true
+            showChevron: true
+            enabled: page.net.wifiEnabled
+            onClicked: hotspotDialog.open()
+        }
+        SettingsRow {
+            visible: !!page.hotspot
+            icon: "wifi_tethering"
+            title: Translation.tr("Hotspot on")
+            subtitle: Translation.tr("Other devices can join “%1”.").arg(page.hotspot?.name ?? "")
+            SettingsButton {
+                label: Translation.tr("Turn off")
+                destructive: true
+                onClicked: page.run(["nmcli", "connection", "down", "uuid", page.hotspot.uuid], {}, code => {
+                    if (code !== 0) page.errorText = Translation.tr("Couldn't turn off the hotspot.");
+                    page.refreshSaved();
+                    Network.update();
+                })
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- dialogs
+    SettingsDialog {
+        id: passwordDialog
+        property string ssid: ""
+        function ask(s) {
+            passwordDialog.ssid = s;
+            pwField.text = "";
+            passwordDialog.open();
+        }
+        title: Translation.tr("Authentication required")
+        description: Translation.tr("Enter the password for “%1”.").arg(ssid)
+        onOpened: pwField.forceActiveFocus()
+        SettingsTextField {
+            id: pwField
+            Layout.fillWidth: true
+            placeholderText: Translation.tr("Password")
+            echoMode: showPw.checked ? TextInput.Normal : TextInput.Password
+            wrapMode: TextEdit.NoWrap
+            onAccepted: if (text.length >= 8) connectBtn.clicked()
+        }
+        SettingsSwitchRow {
+            id: showPw
+            title: Translation.tr("Show password")
+            minHeight: 40
+            onToggled: v => checked = v
+        }
+        buttons: [
+            Item { Layout.fillWidth: true },
+            SettingsButton { label: Translation.tr("Cancel"); onClicked: passwordDialog.close() },
+            SettingsButton {
+                id: connectBtn
+                label: Translation.tr("Connect")
+                suggested: true
+                enabled: pwField.text.length >= 8
+                onClicked: {
+                    page.connect(passwordDialog.ssid, pwField.text, false);
+                    passwordDialog.close();
+                }
+            }
+        ]
+    }
+
+    SettingsDialog {
+        id: hiddenDialog
+        title: Translation.tr("Hidden network")
+        description: Translation.tr("Connect to a network that doesn't show its name.")
+        onOpened: {
+            hiddenSsid.text = "";
+            hiddenPw.text = "";
+            hiddenSsid.forceActiveFocus();
+        }
+        SettingsTextField {
+            id: hiddenSsid
+            Layout.fillWidth: true
+            placeholderText: Translation.tr("Network name")
+            wrapMode: TextEdit.NoWrap
+        }
+        SettingsTextField {
+            id: hiddenPw
+            Layout.fillWidth: true
+            placeholderText: Translation.tr("Password (leave empty for open networks)")
+            password: true
+            wrapMode: TextEdit.NoWrap
+        }
+        buttons: [
+            Item { Layout.fillWidth: true },
+            SettingsButton { label: Translation.tr("Cancel"); onClicked: hiddenDialog.close() },
+            SettingsButton {
+                label: Translation.tr("Connect")
+                suggested: true
+                enabled: hiddenSsid.text.length > 0 && (hiddenPw.text.length === 0 || hiddenPw.text.length >= 8)
+                onClicked: {
+                    page.connect(hiddenSsid.text, hiddenPw.text, true);
+                    hiddenDialog.close();
+                }
+            }
+        ]
+    }
+
+    SettingsDialog {
+        id: savedDialog
+        title: Translation.tr("Saved networks")
+        width: 480
+        onOpened: page.refreshSaved()
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: Math.min(savedCol.implicitHeight, 320)
+            radius: Appearance.rounding.verysmall
+            color: Appearance.m3colors.m3surfaceContainer
+            clip: true
+            Flickable {
+                anchors.fill: parent
+                contentHeight: savedCol.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                ColumnLayout {
+                    id: savedCol
+                    width: parent.width
+                    spacing: 0
+                    SettingsRow {
+                        visible: page.saved.length === 0
+                        title: Translation.tr("No saved networks")
+                    }
+                    Repeater {
+                        model: page.saved
+                        delegate: SettingsRow {
+                            required property var modelData
+                            title: modelData.name
+                            subtitle: modelData.active ? Translation.tr("Connected") : ""
+                            SettingsButton {
+                                label: Translation.tr("Forget")
+                                destructive: true
+                                enabled: !modelData.active
+                                onClicked: page.run(["nmcli", "connection", "delete", "uuid", modelData.uuid], {}, () => page.refreshSaved())
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        StyledText {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: Translation.tr("The network you're connected to can be forgotten after you disconnect from it.")
+            font.pixelSize: Appearance.font.pixelSize.smallie
+            color: Appearance.colors.colSubtext
+        }
+        buttons: [
+            Item { Layout.fillWidth: true },
+            SettingsButton { label: Translation.tr("Done"); suggested: true; onClicked: savedDialog.close() }
+        ]
+    }
+
+    SettingsDialog {
+        id: detailsDialog
+        property string ssid: ""
+        property var details: ({})
+        function show(s) {
+            detailsDialog.ssid = s;
+            detailsDialog.details = {};
+            detailsProc.running = false;
+            detailsProc.running = true;
+            detailsDialog.open();
+        }
+        title: ssid
+        width: 480
+        Process {
+            id: detailsProc
+            command: ["nmcli", "-t", "-f", "IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,IP6.ADDRESS,GENERAL.HWADDR", "device", "show", page.wifiDevice || "wlan0"]
+            environment: ({ LC_ALL: "C.UTF-8" })
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    const d = {};
+                    for (const line of text.trim().split("\n")) {
+                        const i = line.indexOf(":");
+                        const k = line.slice(0, i).replace(/\[\d+\]/, "");
+                        if (d[k] === undefined) d[k] = line.slice(i + 1).replace(/\\:/g, ":");
+                    }
+                    detailsDialog.details = d;
+                }
+            }
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: detCol.implicitHeight
+            radius: Appearance.rounding.verysmall
+            color: Appearance.m3colors.m3surfaceContainer
+            ColumnLayout {
+                id: detCol
+                width: parent.width
+                spacing: 0
+                Repeater {
+                    model: [
+                        { k: Translation.tr("IPv4 address"), v: (detailsDialog.details["IP4.ADDRESS"] ?? "").replace(/\/\d+$/, "") },
+                        { k: Translation.tr("Gateway"), v: detailsDialog.details["IP4.GATEWAY"] ?? "" },
+                        { k: Translation.tr("DNS"), v: detailsDialog.details["IP4.DNS"] ?? "" },
+                        { k: Translation.tr("IPv6 address"), v: (detailsDialog.details["IP6.ADDRESS"] ?? "").replace(/\/\d+$/, "") },
+                        { k: Translation.tr("Hardware address"), v: detailsDialog.details["GENERAL.HWADDR"] ?? "" }
+                    ].filter(x => x.v)
+                    delegate: SettingsRow {
+                        required property var modelData
+                        minHeight: 44
+                        title: modelData.k
+                        StyledText {
+                            text: modelData.v
+                            Layout.maximumWidth: 280 // long IPv6 / multi-DNS values elide in the middle instead of overflowing the dialog
+                            elide: Text.ElideMiddle
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            color: Appearance.colors.colSubtext
+                        }
+                    }
+                }
+            }
+        }
+        buttons: [
+            SettingsButton {
+                label: Translation.tr("Disconnect")
+                onClicked: {
+                    Network.disconnectWifiNetwork();
+                    detailsDialog.close();
+                }
+            },
+            SettingsButton {
+                label: Translation.tr("Share")
+                onClicked: {
+                    detailsDialog.close();
+                    shareDialog.share(detailsDialog.ssid);
+                }
+            },
+            Item { Layout.fillWidth: true },
+            SettingsButton { label: Translation.tr("Done"); suggested: true; onClicked: detailsDialog.close() }
+        ]
+    }
+
+    WifiShareDialog {
+        id: shareDialog
+    }
+
+    SettingsDialog {
+        id: hotspotDialog
+        title: Translation.tr("Wi-Fi hotspot")
+        description: Translation.tr("Other devices can connect to this laptop. Turning on the hotspot disconnects you from your current Wi-Fi network.")
+        onOpened: {
+            hsName.text = "NexusOS hotspot";
+            hsPw.text = "";
+        }
+        SettingsTextField {
+            id: hsName
+            Layout.fillWidth: true
+            placeholderText: Translation.tr("Network name")
+            wrapMode: TextEdit.NoWrap
+        }
+        SettingsTextField {
+            id: hsPw
+            Layout.fillWidth: true
+            placeholderText: Translation.tr("Password (at least 8 characters)")
+            password: true
+            wrapMode: TextEdit.NoWrap
+        }
+        buttons: [
+            Item { Layout.fillWidth: true },
+            SettingsButton { label: Translation.tr("Cancel"); onClicked: hotspotDialog.close() },
+            SettingsButton {
+                label: Translation.tr("Turn on")
+                suggested: true
+                enabled: hsName.text.length > 0 && hsPw.text.length >= 8
+                onClicked: {
+                    page.run(["bash", "-c", 'nmcli dev wifi hotspot ssid "$SSID" password "$PSK"'], { SSID: hsName.text, PSK: hsPw.text }, (code) => {
+                        if (code !== 0) page.errorText = Translation.tr("Couldn't start the hotspot.");
+                        page.refreshSaved();
+                        Network.update();
+                    });
+                    hotspotDialog.close();
+                }
+            }
+        ]
+    }
+}

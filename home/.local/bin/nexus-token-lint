@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""nexus-token-lint: token leaks in the NexusOS shell.
+Usage: nexus-token-lint [root=~/.config/quickshell/nexus] [--cat SPACING,RADIUS,...] [--summary]
+Categories:
+  HEX      #rrggbb literals            RADIUS   numeric radius > 6 (use Appearance.rounding.*)
+  FONTPX   literal pixelSize/pointSize FONTFAM  literal font family strings
+  SPACING  spacing / margins / padding literals off the 2-4-8-12-16-24 scale (Appearance.spacing.*)
+  IMPORT   a file that uses Translation.* (outside services/) without `import qs.services`: the strings render
+           empty because Translation is undefined (six Settings pages went blank)
+  MOTION   literal durations (`duration: 200`, `Math.round(120 * motionScale)`) and Easing.In*/Out* curves
+           outside Appearance.qml and modules/common/motion/ (use Anim / CAnim / Appearance.animation.*);
+           a line marked `// motion-lint: ignore (<reason>)` is functional timing (progress / loading / countdown)
+Skips modules/waffle (not loaded), translations, ReloadPopup.qml (must render without Appearance)."""
+import os, re, sys, collections
+args = [a for a in sys.argv[1:] if not a.startswith('--')]
+root = os.path.expanduser(args[0] if args else '~/.config/quickshell/nexus')
+cats = None
+for a in sys.argv[1:]:
+    if a.startswith('--cat'): cats = set(sys.argv[sys.argv.index(a) + 1].split(','))
+summary = '--summary' in sys.argv
+GRID = {0, 1, 2, 4, 8, 12, 16, 24, 32}
+RX = [
+    ('HEX', re.compile(r'"#[0-9a-fA-F]{6,8}"')),
+    ('RADIUS', re.compile(r'\b(?:radius|[a-z]+Radius)\s*:\s*(\d+(?:\.\d+)?)\s*(?:$|;|//)')),
+    ('FONTPX', re.compile(r'\b(?:pixelSize|pointSize)\s*:\s*(\d+)\s*(?:$|;|//)')),
+    ('FONTFAM', re.compile(r'\bfamily\s*:\s*"[^"]+"')),
+    # a QML binding `duration: N` (not a JS object key `duration: N,` = display time), `duration: 0` is fine
+    ('MOTION', re.compile(r'\bduration\s*:\s*(?:[1-9]\d*\s*(?:$|;|\}|//)|[1-9]\d*\s*[/*+-]|Math\.round\(\s*\d+\s*\*)|\bEasing\.(?:In|Out|InOut|OutIn)[A-Z]\w*')),
+    ('SPACING', re.compile(r'\b(spacing|rowSpacing|columnSpacing|(?:anchors\.)?(?:left|right|top|bottom)?[mM]argins?|(?:left|right|top|bottom)?[pP]adding)\s*:\s*(\d+)\s*(?:$|;|//)')),
+]
+hits = collections.defaultdict(list)
+IMPORT_RX = re.compile(r'^\s*import\s+qs\.services\s*$', re.M)
+for d, dirs, files in os.walk(root):
+    dirs[:] = [x for x in dirs if x not in ('waffle', 'translations', '.git')]
+    for f in files:
+        if not f.endswith('.qml') or f in ('ReloadPopup.qml',) or f.startswith('zz_'): continue
+        p = os.path.join(d, f); rel = os.path.relpath(p, root)
+        if (not cats or 'IMPORT' in cats) and not rel.startswith('services/'):
+            src = open(p, errors='replace').read()
+            code = re.sub(r'`[^`]*`', '', src)  # Qt.createQmlObject templates carry their own imports
+            if re.search(r'(?<![\w.])Translation\.', code) and not IMPORT_RX.search(src):
+                n = next((i for i, l in enumerate(src.split('\n'), 1) if re.search(r'(?<![\w.])Translation\.', l)), 1)
+                hits['IMPORT'].append(f'{rel}:{n}: uses Translation without `import qs.services`')
+        for n, line in enumerate(open(p, errors='replace'), 1):
+            code = line.split('//')[0] if '"' not in line else line
+            for cat, rx in RX:
+                if cats and cat not in cats: continue
+                for m in rx.finditer(code):
+                    if cat == 'RADIUS' and float(m.group(1)) <= 6: continue
+                    if cat == 'SPACING' and (int(m.group(2)) in GRID or int(m.group(2)) > 24): continue  # > 24 = layout offset, not spacing
+                    if cat == 'HEX' and '??' in line: continue  # Appearance fallbacks in common widgets
+                    if cat == 'MOTION' and (rel == 'modules/common/Appearance.qml' or rel.startswith('modules/common/motion/')): continue
+                    if cat == 'MOTION' and 'motion-lint: ignore' in line: continue
+                    if cat == 'SPACING' and 'spacing-lint: ignore' in line: continue  # a size, not spacing (says why)  # functional timing (progress, countdown), says why
+                    hits[cat].append(f'{rel}:{n}: {line.strip()[:110]}')
+total = 0
+for cat in ['IMPORT'] + [c for c, _ in RX]:
+    if cat not in hits: continue
+    total += len(hits[cat])
+    print(f'== {cat}: {len(hits[cat])}')
+    if not summary:
+        for h in hits[cat]: print('  ' + h)
+print(f'total {total}')

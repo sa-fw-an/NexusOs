@@ -1,0 +1,114 @@
+#!/bin/bash
+# nexus-drive-automount: mount USB sticks, SD cards and other removable drives when they are plugged in, and say so
+# with a notification that can open or eject the drive (GNOME: automount + "Drive connected" with Open / Eject).
+# Nothing did this on NexusOS: a USB stick only showed up unmounted in Nautilus' sidebar.
+#
+# Adapted from Omarchy bin/omarchy-drive-automount (MIT, basecamp/omarchy): a gdbus monitor on UDisks2 + bash instead
+# of udiskie (a ~23 MiB Python daemon). Mounts filesystems with HintAuto=true and HintIgnore=false (removable media;
+# internal disks are never touched), via udisksctl --no-user-interaction (no password: the active local session may
+# mount removable media under udisks2's default polkit rules). Locked LUKS partitions are left to Nautilus, which asks
+# for the passphrase; the notification says so. NexusOS additions: the notification, Eject (unmount + power off),
+# and no mount of drives already present at login (GNOME only automounts on hot-plug).
+# Run by nexus-drive-automount.service (systemd --user).
+
+set -uo pipefail
+
+decode_udisks_name() {
+    local raw=$1 out="" hex=""
+    while [[ $raw =~ ^([^_]*)_([0-9a-fA-F]{2})(.*)$ ]]; do
+        out+=${BASH_REMATCH[1]}
+        printf -v hex "\\x${BASH_REMATCH[2]}"
+        out+=$hex
+        raw=${BASH_REMATCH[3]}
+    done
+    printf '%s%s\n' "$out" "$raw"
+}
+
+prop() { busctl get-property org.freedesktop.UDisks2 "$1" "$2" "$3" 2>/dev/null; }
+strval() { sed -E 's/^s "(.*)"$/\1/' <<<"$1"; }
+
+notify_mounted() { # dev  mountpoint  drive-object
+    local dev=$1 mp=$2 drive=$3 label size a
+    label=$(lsblk -dno LABEL "$dev" 2>/dev/null)
+    [[ -n $label ]] || label=$(strval "$(prop "$drive" org.freedesktop.UDisks2.Drive Model)")
+    [[ -n $label ]] || label="USB drive"
+    size=$(lsblk -dno SIZE "$dev" 2>/dev/null | tr -d ' ')
+    a=$(notify-send -a Files -i drive-removable-media -A open=Open -A eject=Eject \
+        "$label connected" "${size:+$size · }${mp}")
+    case "$a" in
+        open) xdg-open "$mp" ;;
+        eject) eject_drive "$dev" "$drive" "$label" ;;
+    esac
+}
+
+eject_drive() { # dev  drive-object  label
+    local dev=$1 drive=$2 label=$3 err
+    if ! err=$(udisksctl unmount --no-user-interaction -b "$dev" 2>&1); then
+        if [[ $err == *"target is busy"* || $err == *DeviceBusy* ]]; then
+            notify-send -a Files -i drive-removable-media "$label is in use" "Close the files and apps using it, then eject again."
+        else
+            notify-send -a Files -i drive-removable-media "Couldn't eject $label" "${err##*: }"
+        fi
+        return 1
+    fi
+    [[ $drive == /org/* ]] && udisksctl power-off --no-user-interaction -p "${drive#/org/freedesktop/UDisks2/}" >/dev/null 2>&1
+    notify-send -a Files -i drive-removable-media -h int:transient:1 "$label can be removed" "It is safe to unplug it now."
+}
+
+# UDisks2 announces an unlocked cleartext device before it records who unlocked it and refuses the user's mount
+# for a moment; retry a refused mount for a few seconds (Omarchy).
+mount_filesystem() {
+    local dev=$1 drive=$2 tries=25 error mp
+    until error=$(udisksctl mount --no-user-interaction -b "$dev" 2>&1 >/dev/null); do
+        if [[ $error != *NotAuthorizedCanObtain* ]] || ((--tries == 0)); then
+            notify-send -a Files -i drive-removable-media "Couldn't open the drive" "${error##*: }"
+            return 1
+        fi
+        sleep 0.2
+    done
+    mp=$(lsblk -no MOUNTPOINT "$dev" 2>/dev/null | head -n 1)
+    [[ -n $mp ]] && notify_mounted "$dev" "$mp" "$drive"
+}
+
+handle_block_device() {
+    local path=$1 name dev hint_path backing mount_points cleartext drive
+    local -a props
+    name=$(decode_udisks_name "${path##*/}")
+    dev="/dev/$name"
+    [[ -b $dev ]] || return 0
+
+    hint_path=$path
+    backing=$(prop "$path" org.freedesktop.UDisks2.Block CryptoBackingDevice)
+    [[ $backing =~ ^o\ \"(/.+)\"$ ]] && hint_path=${BASH_REMATCH[1]}
+
+    mapfile -t props < <(busctl get-property org.freedesktop.UDisks2 "$hint_path" \
+        org.freedesktop.UDisks2.Block HintAuto HintIgnore 2>/dev/null)
+    [[ ${props[0]:-} == "b true" && ${props[1]:-} == "b false" ]] || return 0
+    drive=$(prop "$hint_path" org.freedesktop.UDisks2.Block Drive)
+    drive=${drive#o \"}; drive=${drive%\"}
+
+    if mount_points=$(prop "$path" org.freedesktop.UDisks2.Filesystem MountPoints); then
+        [[ $mount_points == "aay 0" ]] && mount_filesystem "$dev" "$drive" &
+        return 0
+    fi
+    if cleartext=$(prop "$path" org.freedesktop.UDisks2.Encrypted CleartextDevice); then
+        if [[ $cleartext == 'o "/"' ]]; then
+            ( a=$(notify-send -a Files -i drive-removable-media -A open="Open in Files" \
+                "Encrypted drive connected" "Open it in Files to enter its passphrase.")
+              [[ $a == open ]] && nautilus --new-window >/dev/null 2>&1 ) &
+        fi
+    fi
+}
+
+# Subscribe before anything else so drives plugged in during startup are never missed.
+coproc MONITOR {
+    setpriv --pdeathsig TERM gdbus monitor --system \
+        --dest org.freedesktop.UDisks2 --object-path /org/freedesktop/UDisks2 2>/dev/null
+}
+IFS= read -r _ <&"${MONITOR[0]}" || exit 0
+
+while IFS= read -r line <&"${MONITOR[0]}"; do
+    if [[ $line =~ InterfacesAdded\ \(objectpath\ \'(/org/freedesktop/UDisks2/block_devices/[^\']+)\' ]]; then
+        handle_block_device "${BASH_REMATCH[1]}"
+    fi
+done

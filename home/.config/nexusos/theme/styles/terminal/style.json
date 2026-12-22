@@ -1,0 +1,11 @@
+{
+  "id": "terminal", "name": "Terminal",
+  "hypr": { "rounding": 0, "rounding_power": 2.0, "border_size": 1, "gaps_in": 3, "gaps_out": 6, "blur": false,
+            "shadow": { "enabled": false },
+            "bar": { "height": 34, "font": "Adwaita Mono", "size": 13, "weight": "normal" } },
+  "kitty": { "font": "mono", "padding": 8, "cursor": "block", "trail": 0 },
+  "btop": { "rounded_corners": false, "graph_symbol": "braille" },
+  "fastfetch": { "corners": "sharp" },
+  "gtk": { "radius_scale": 0, "font": "mono", "heading_font": "mono", "css": "gtk.css" },
+  "qt": { "font": "mono" }
+}

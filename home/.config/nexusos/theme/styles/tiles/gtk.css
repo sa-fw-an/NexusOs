@@ -1,0 +1,2 @@
+/* Material Tiles: compact, crisp squircle tiles with hairline borders */
+.boxed-list, list.boxed-list, .card { border: 1px solid alpha(@nx_on_bg, 0.10); }

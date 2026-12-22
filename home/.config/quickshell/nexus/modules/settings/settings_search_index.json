@@ -1,0 +1,7541 @@
+[
+ {
+  "page": "Wallpaper",
+  "group": "",
+  "label": "Browse",
+  "description": "Open the wallpaper browser",
+  "keywords": [
+   "background",
+   "bg",
+   "browse",
+   "browser",
+   "image",
+   "open",
+   "picture",
+   "the",
+   "wallpaper"
+  ]
+ },
+ {
+  "page": "Wallpaper",
+  "group": "",
+  "label": "Other file…",
+  "description": "Pick any picture",
+  "keywords": [
+   "any",
+   "background",
+   "bg",
+   "file",
+   "image",
+   "other",
+   "pick",
+   "picture",
+   "wallpaper"
+  ]
+ },
+ {
+  "page": "Wallpaper",
+  "group": "",
+  "label": "Your wallpapers",
+  "description": "Pictures in ~/Pictures/Wallpapers and its folders. Click one to use it.",
+  "keywords": [
+   "and",
+   "background",
+   "bg",
+   "click",
+   "folders",
+   "image",
+   "its",
+   "one",
+   "picture",
+   "pictures",
+   "use",
+   "wallpaper",
+   "wallpapers",
+   "your"
+  ]
+ },
+ {
+  "page": "Wallpaper",
+  "group": "",
+  "label": "Use the system file picker in the wallpaper browser",
+  "description": "",
+  "keywords": [
+   "background",
+   "bg",
+   "browser",
+   "file",
+   "image",
+   "picker",
+   "picture",
+   "system",
+   "the",
+   "use",
+   "wallpaper"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Style",
+  "label": "Fine-tune this style",
+  "description": "",
+  "keywords": [
+   "appearance",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "fine-tune",
+   "hue",
+   "look",
+   "style",
+   "theme",
+   "this",
+   "tint"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Style",
+  "label": "Shapes",
+  "description": "Cookies, clock and icon chips",
+  "keywords": [
+   "and",
+   "appearance",
+   "chips",
+   "clock",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "cookies",
+   "hue",
+   "icon",
+   "lockscreen",
+   "login",
+   "look",
+   "security",
+   "shapes",
+   "style",
+   "theme",
+   "time",
+   "tint"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Style",
+  "label": "Corner roundness",
+  "description": "",
+  "keywords": [
+   "appearance",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "corner",
+   "corners",
+   "hue",
+   "look",
+   "radius",
+   "rounded",
+   "roundness",
+   "style",
+   "theme",
+   "tint"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Style",
+  "label": "Surfaces",
+  "description": "",
+  "keywords": [
+   "appearance",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "hue",
+   "look",
+   "style",
+   "surfaces",
+   "theme",
+   "tint"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Style",
+  "label": "Shadows",
+  "description": "",
+  "keywords": [
+   "appearance",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "hue",
+   "look",
+   "shadows",
+   "style",
+   "theme",
+   "tint"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Style",
+  "label": "Motion",
+  "description": "",
+  "keywords": [
+   "animation",
+   "appearance",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "hue",
+   "look",
+   "motion",
+   "style",
+   "theme",
+   "tint"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Style",
+  "label": "Spacing",
+  "description": "",
+  "keywords": [
+   "appearance",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "hue",
+   "look",
+   "spacing",
+   "style",
+   "theme",
+   "tint"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Palette",
+  "label": "Wallpaper",
+  "description": "",
+  "keywords": [
+   "appearance",
+   "background",
+   "bg",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "hue",
+   "image",
+   "look",
+   "palette",
+   "picture",
+   "style",
+   "theme",
+   "tint",
+   "wallpaper"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Palette",
+  "label": "Accent colour",
+  "description": "Pick a colour; the rest of the palette is built around it.",
+  "keywords": [
+   "accent",
+   "appearance",
+   "around",
+   "built",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "hue",
+   "look",
+   "palette",
+   "pick",
+   "rest",
+   "style",
+   "the",
+   "theme",
+   "tint"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Palette",
+  "label": "Any colour",
+  "description": "Drag to choose a hue, then apply.",
+  "keywords": [
+   "any",
+   "appearance",
+   "apply",
+   "choose",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "drag",
+   "hue",
+   "look",
+   "palette",
+   "style",
+   "theme",
+   "then",
+   "tint"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Palette",
+  "label": "Hex",
+  "description": "",
+  "keywords": [
+   "appearance",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "hex",
+   "hue",
+   "look",
+   "palette",
+   "style",
+   "theme",
+   "tint"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Palette",
+  "label": "Colour scheme",
+  "description": "How the palette is built from the wallpaper or accent.",
+  "keywords": [
+   "accent",
+   "appearance",
+   "background",
+   "bg",
+   "built",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "from",
+   "how",
+   "hue",
+   "image",
+   "look",
+   "palette",
+   "picture",
+   "scheme",
+   "style",
+   "the",
+   "theme",
+   "tint",
+   "wallpaper"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Light & dark",
+  "label": "Light",
+  "description": "",
+  "keywords": [
+   "appearance",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "dark",
+   "dark mode",
+   "day",
+   "hue",
+   "light",
+   "light mode",
+   "look",
+   "night",
+   "style",
+   "theme",
+   "tint"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Light & dark",
+  "label": "Dark",
+  "description": "",
+  "keywords": [
+   "appearance",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "dark",
+   "dark mode",
+   "day",
+   "hue",
+   "light",
+   "light mode",
+   "look",
+   "night",
+   "style",
+   "theme",
+   "tint"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Light & dark",
+  "label": "Switch automatically",
+  "description": "",
+  "keywords": [
+   "appearance",
+   "automatically",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "dark",
+   "dark mode",
+   "day",
+   "hue",
+   "light",
+   "light mode",
+   "look",
+   "night",
+   "style",
+   "switch",
+   "theme",
+   "tint"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Light & dark",
+  "label": "Schedule",
+  "description": "",
+  "keywords": [
+   "appearance",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "dark",
+   "dark mode",
+   "day",
+   "hue",
+   "light",
+   "light mode",
+   "look",
+   "night",
+   "schedule",
+   "style",
+   "theme",
+   "tint"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Light & dark",
+  "label": "Light from",
+  "description": "24-hour time, for example 07:00",
+  "keywords": [
+   "appearance",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "dark",
+   "dark mode",
+   "day",
+   "example",
+   "for",
+   "from",
+   "hour",
+   "hue",
+   "light",
+   "light mode",
+   "look",
+   "night",
+   "style",
+   "theme",
+   "time",
+   "tint"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Light & dark",
+  "label": "Dark from",
+  "description": "24-hour time, for example 19:00",
+  "keywords": [
+   "appearance",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "dark",
+   "dark mode",
+   "day",
+   "example",
+   "for",
+   "from",
+   "hour",
+   "hue",
+   "light",
+   "light mode",
+   "look",
+   "night",
+   "style",
+   "theme",
+   "time",
+   "tint"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Panels",
+  "label": "Transparency",
+  "description": "Panels let some of the wallpaper show through.",
+  "keywords": [
+   "alpha",
+   "appearance",
+   "background",
+   "bg",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "hue",
+   "image",
+   "let",
+   "look",
+   "opacity",
+   "panels",
+   "picture",
+   "show",
+   "some",
+   "style",
+   "the",
+   "theme",
+   "through",
+   "tint",
+   "translucent",
+   "transparency",
+   "transparent",
+   "wallpaper"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Panels",
+  "label": "Rounded screen corners",
+  "description": "",
+  "keywords": [
+   "appearance",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "corners",
+   "display",
+   "hue",
+   "look",
+   "monitor",
+   "panels",
+   "radius",
+   "rounded",
+   "screen",
+   "style",
+   "theme",
+   "tint"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Colours in apps",
+  "label": "Shell and utilities",
+  "description": "",
+  "keywords": [
+   "and",
+   "appearance",
+   "apps",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "hue",
+   "look",
+   "shell",
+   "style",
+   "theme",
+   "tint",
+   "utilities"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Colours in apps",
+  "label": "Qt apps",
+  "description": "",
+  "keywords": [
+   "appearance",
+   "apps",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "hue",
+   "look",
+   "style",
+   "theme",
+   "tint"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Colours in apps",
+  "label": "Terminal",
+  "description": "",
+  "keywords": [
+   "appearance",
+   "apps",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "hue",
+   "look",
+   "style",
+   "terminal",
+   "theme",
+   "tint"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Colours in apps",
+  "label": "Always use a dark terminal",
+  "description": "",
+  "keywords": [
+   "always",
+   "appearance",
+   "apps",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "dark",
+   "dark mode",
+   "hue",
+   "look",
+   "night",
+   "style",
+   "terminal",
+   "theme",
+   "tint",
+   "use"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Colours in apps",
+  "label": "Terminal colour harmony",
+  "description": "How much terminal colours are tinted towards the wallpaper.",
+  "keywords": [
+   "appearance",
+   "apps",
+   "are",
+   "background",
+   "bg",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "harmony",
+   "how",
+   "hue",
+   "image",
+   "look",
+   "much",
+   "picture",
+   "style",
+   "terminal",
+   "the",
+   "theme",
+   "tint",
+   "tinted",
+   "towards",
+   "wallpaper"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Colours in apps",
+  "label": "Harmonize threshold",
+  "description": "",
+  "keywords": [
+   "appearance",
+   "apps",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "harmonize",
+   "hue",
+   "look",
+   "style",
+   "theme",
+   "threshold",
+   "tint"
+  ]
+ },
+ {
+  "page": "Theme & colours",
+  "group": "Colours in apps",
+  "label": "Terminal text boost",
+  "description": "",
+  "keywords": [
+   "appearance",
+   "apps",
+   "boost",
+   "color",
+   "colors",
+   "colour",
+   "colours",
+   "font",
+   "hue",
+   "look",
+   "style",
+   "terminal",
+   "text",
+   "theme",
+   "tint"
+  ]
+ },
+ {
+  "page": "Typography & motion",
+  "group": "Fonts",
+  "label": "Interface",
+  "description": "",
+  "keywords": [
+   "animation",
+   "fonts",
+   "interface",
+   "motion",
+   "text",
+   "typeface",
+   "typography"
+  ]
+ },
+ {
+  "page": "Typography & motion",
+  "group": "Fonts",
+  "label": "Titles",
+  "description": "",
+  "keywords": [
+   "animation",
+   "fonts",
+   "motion",
+   "text",
+   "titles",
+   "typeface",
+   "typography"
+  ]
+ },
+ {
+  "page": "Typography & motion",
+  "group": "Fonts",
+  "label": "Numbers",
+  "description": "",
+  "keywords": [
+   "animation",
+   "fonts",
+   "motion",
+   "numbers",
+   "text",
+   "typeface",
+   "typography"
+  ]
+ },
+ {
+  "page": "Typography & motion",
+  "group": "Fonts",
+  "label": "Monospace",
+  "description": "",
+  "keywords": [
+   "animation",
+   "fonts",
+   "monospace",
+   "motion",
+   "text",
+   "typeface",
+   "typography"
+  ]
+ },
+ {
+  "page": "Typography & motion",
+  "group": "Fonts",
+  "label": "Reading",
+  "description": "",
+  "keywords": [
+   "animation",
+   "fonts",
+   "motion",
+   "reading",
+   "text",
+   "typeface",
+   "typography"
+  ]
+ },
+ {
+  "page": "Typography & motion",
+  "group": "Fonts",
+  "label": "Decorative",
+  "description": "",
+  "keywords": [
+   "animation",
+   "decorative",
+   "fonts",
+   "motion",
+   "text",
+   "typeface",
+   "typography"
+  ]
+ },
+ {
+  "page": "Typography & motion",
+  "group": "Fonts",
+  "label": "Icon font",
+  "description": "",
+  "keywords": [
+   "animation",
+   "font",
+   "fonts",
+   "icon",
+   "motion",
+   "text",
+   "typeface",
+   "typography"
+  ]
+ },
+ {
+  "page": "Typography & motion",
+  "group": "Motion",
+  "label": "Animation speed",
+  "description": "",
+  "keywords": [
+   "animate",
+   "animation",
+   "motion",
+   "speed",
+   "transition",
+   "typography"
+  ]
+ },
+ {
+  "page": "Typography & motion",
+  "group": "Motion",
+  "label": "Reduce motion",
+  "description": "Removes movement in the shell, windows and apps; short fades stay. Same as Accessibility › Reduce motion.",
+  "keywords": [
+   "accessibility",
+   "and",
+   "animation",
+   "apps",
+   "fades",
+   "motion",
+   "movement",
+   "reduce",
+   "removes",
+   "same",
+   "shell",
+   "short",
+   "stay",
+   "the",
+   "typography",
+   "windows"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Layout",
+  "label": "Position",
+  "description": "",
+  "keywords": [
+   "bar",
+   "layout",
+   "panel",
+   "position",
+   "statusbar",
+   "taskbar",
+   "top",
+   "topbar"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Layout",
+  "label": "Automatically hide",
+  "description": "The bar appears when the pointer reaches the screen edge.",
+  "keywords": [
+   "appears",
+   "autohide",
+   "automatically",
+   "bar",
+   "display",
+   "edge",
+   "hidden",
+   "hide",
+   "layout",
+   "monitor",
+   "panel",
+   "pointer",
+   "reaches",
+   "screen",
+   "statusbar",
+   "taskbar",
+   "the",
+   "top",
+   "topbar",
+   "visible",
+   "when"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Layout",
+  "label": "Style",
+  "description": "",
+  "keywords": [
+   "bar",
+   "layout",
+   "panel",
+   "statusbar",
+   "style",
+   "taskbar",
+   "top",
+   "topbar"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Layout",
+  "label": "Groups",
+  "description": "",
+  "keywords": [
+   "bar",
+   "groups",
+   "layout",
+   "panel",
+   "statusbar",
+   "taskbar",
+   "top",
+   "topbar"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Layout",
+  "label": "Show tooltips on click",
+  "description": "Instead of when hovering.",
+  "keywords": [
+   "bar",
+   "click",
+   "hovering",
+   "instead",
+   "layout",
+   "panel",
+   "show",
+   "statusbar",
+   "taskbar",
+   "tooltips",
+   "top",
+   "topbar",
+   "when"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Desktops",
+  "label": "Desktops shown",
+  "description": "",
+  "keywords": [
+   "bar",
+   "desktops",
+   "panel",
+   "shown",
+   "statusbar",
+   "taskbar",
+   "top",
+   "topbar",
+   "virtual",
+   "workspace",
+   "workspaces"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Desktops",
+  "label": "Always show numbers",
+  "description": "",
+  "keywords": [
+   "always",
+   "bar",
+   "desktops",
+   "numbers",
+   "panel",
+   "show",
+   "statusbar",
+   "taskbar",
+   "top",
+   "topbar",
+   "virtual",
+   "workspace",
+   "workspaces"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Desktops",
+  "label": "Show numbers after holding Super for",
+  "description": "",
+  "keywords": [
+   "after",
+   "bar",
+   "desktops",
+   "for",
+   "holding",
+   "numbers",
+   "panel",
+   "show",
+   "statusbar",
+   "super",
+   "taskbar",
+   "top",
+   "topbar",
+   "virtual",
+   "workspace",
+   "workspaces"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Desktops",
+  "label": "Show app icons",
+  "description": "",
+  "keywords": [
+   "app",
+   "bar",
+   "desktops",
+   "icons",
+   "panel",
+   "show",
+   "statusbar",
+   "taskbar",
+   "top",
+   "topbar",
+   "virtual",
+   "workspace",
+   "workspaces"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Desktops",
+  "label": "Tint app icons",
+  "description": "Match icons to the colour scheme.",
+  "keywords": [
+   "app",
+   "bar",
+   "color",
+   "colour",
+   "desktops",
+   "hue",
+   "icons",
+   "match",
+   "panel",
+   "scheme",
+   "statusbar",
+   "taskbar",
+   "the",
+   "tint",
+   "top",
+   "topbar",
+   "virtual",
+   "workspace",
+   "workspaces"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Desktops",
+  "label": "Number style",
+  "description": "",
+  "keywords": [
+   "bar",
+   "desktops",
+   "number",
+   "panel",
+   "statusbar",
+   "style",
+   "taskbar",
+   "top",
+   "topbar",
+   "virtual",
+   "workspace",
+   "workspaces"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Buttons",
+  "label": "Screenshot",
+  "description": "",
+  "keywords": [
+   "bar",
+   "buttons",
+   "capture",
+   "display",
+   "monitor",
+   "panel",
+   "print screen",
+   "screenshot",
+   "snip",
+   "statusbar",
+   "taskbar",
+   "top",
+   "topbar"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Buttons",
+  "label": "Screen recording",
+  "description": "",
+  "keywords": [
+   "bar",
+   "buttons",
+   "display",
+   "monitor",
+   "panel",
+   "recording",
+   "screen",
+   "statusbar",
+   "taskbar",
+   "top",
+   "topbar"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Buttons",
+  "label": "Colour picker",
+  "description": "",
+  "keywords": [
+   "bar",
+   "buttons",
+   "color",
+   "colour",
+   "hue",
+   "panel",
+   "picker",
+   "statusbar",
+   "taskbar",
+   "tint",
+   "top",
+   "topbar"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Buttons",
+  "label": "On-screen keyboard",
+  "description": "",
+  "keywords": [
+   "bar",
+   "buttons",
+   "display",
+   "keyboard",
+   "keys",
+   "monitor",
+   "on-screen",
+   "panel",
+   "statusbar",
+   "taskbar",
+   "top",
+   "topbar",
+   "typing"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Buttons",
+  "label": "Microphone mute",
+  "description": "",
+  "keywords": [
+   "bar",
+   "buttons",
+   "input",
+   "mic",
+   "microphone",
+   "mute",
+   "panel",
+   "statusbar",
+   "taskbar",
+   "top",
+   "topbar"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Buttons",
+  "label": "Light and dark style",
+  "description": "",
+  "keywords": [
+   "and",
+   "bar",
+   "buttons",
+   "dark",
+   "dark mode",
+   "day",
+   "light",
+   "light mode",
+   "night",
+   "panel",
+   "statusbar",
+   "style",
+   "taskbar",
+   "top",
+   "topbar"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Buttons",
+  "label": "Power mode",
+  "description": "",
+  "keywords": [
+   "bar",
+   "buttons",
+   "mode",
+   "panel",
+   "power",
+   "reboot",
+   "restart",
+   "shutdown",
+   "sleep",
+   "statusbar",
+   "suspend",
+   "taskbar",
+   "top",
+   "topbar"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Status",
+  "label": "Unread notification count",
+  "description": "",
+  "keywords": [
+   "alert",
+   "bar",
+   "count",
+   "notif",
+   "notification",
+   "panel",
+   "status",
+   "statusbar",
+   "taskbar",
+   "top",
+   "topbar",
+   "unread"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Status",
+  "label": "Weather",
+  "description": "Location and units are in Desktop › Weather.",
+  "keywords": [
+   "and",
+   "are",
+   "bar",
+   "desktop",
+   "location",
+   "panel",
+   "status",
+   "statusbar",
+   "taskbar",
+   "top",
+   "topbar",
+   "units",
+   "weather",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "System tray",
+  "label": "Show new icons",
+  "description": "Otherwise new tray icons start hidden in the overflow menu.",
+  "keywords": [
+   "bar",
+   "hidden",
+   "icons",
+   "menu",
+   "new",
+   "otherwise",
+   "overflow",
+   "panel",
+   "show",
+   "start",
+   "statusbar",
+   "system",
+   "taskbar",
+   "the",
+   "top",
+   "topbar",
+   "tray"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "System tray",
+  "label": "Tint tray icons",
+  "description": "",
+  "keywords": [
+   "bar",
+   "icons",
+   "panel",
+   "statusbar",
+   "system",
+   "taskbar",
+   "tint",
+   "top",
+   "topbar",
+   "tray"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Clock",
+  "label": "Clock on the desktop",
+  "description": "",
+  "keywords": [
+   "clock",
+   "desktop",
+   "lockscreen",
+   "login",
+   "security",
+   "the",
+   "time",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Clock",
+  "label": "Position",
+  "description": "",
+  "keywords": [
+   "clock",
+   "desktop",
+   "lockscreen",
+   "login",
+   "position",
+   "security",
+   "time",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Clock",
+  "label": "Only on the lock screen",
+  "description": "",
+  "keywords": [
+   "clock",
+   "desktop",
+   "display",
+   "lock",
+   "lockscreen",
+   "login",
+   "monitor",
+   "only",
+   "screen",
+   "security",
+   "the",
+   "time",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Clock",
+  "label": "Style",
+  "description": "",
+  "keywords": [
+   "clock",
+   "desktop",
+   "lockscreen",
+   "login",
+   "security",
+   "style",
+   "time",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Clock",
+  "label": "Style on the lock screen",
+  "description": "",
+  "keywords": [
+   "clock",
+   "desktop",
+   "display",
+   "lock",
+   "lockscreen",
+   "login",
+   "monitor",
+   "screen",
+   "security",
+   "style",
+   "the",
+   "time",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Clock",
+  "label": "Quote under the clock",
+  "description": "",
+  "keywords": [
+   "clock",
+   "desktop",
+   "lockscreen",
+   "login",
+   "quote",
+   "security",
+   "the",
+   "time",
+   "under",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Clock",
+  "label": "Quote",
+  "description": "",
+  "keywords": [
+   "clock",
+   "desktop",
+   "lockscreen",
+   "login",
+   "quote",
+   "security",
+   "time",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Digital clock",
+  "label": "Vertical",
+  "description": "",
+  "keywords": [
+   "clock",
+   "desktop",
+   "digital",
+   "lockscreen",
+   "login",
+   "security",
+   "time",
+   "vertical",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Digital clock",
+  "label": "Animate when the time changes",
+  "description": "",
+  "keywords": [
+   "animate",
+   "changes",
+   "clock",
+   "desktop",
+   "digital",
+   "lockscreen",
+   "login",
+   "security",
+   "the",
+   "time",
+   "when",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Digital clock",
+  "label": "Show the date",
+  "description": "",
+  "keywords": [
+   "calendar",
+   "clock",
+   "date",
+   "day",
+   "desktop",
+   "digital",
+   "lockscreen",
+   "login",
+   "security",
+   "show",
+   "the",
+   "time",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Digital clock",
+  "label": "Adaptive alignment",
+  "description": "Aligns the date and quote depending on where the clock is.",
+  "keywords": [
+   "adaptive",
+   "alignment",
+   "aligns",
+   "and",
+   "calendar",
+   "clock",
+   "date",
+   "day",
+   "depending",
+   "desktop",
+   "digital",
+   "lockscreen",
+   "login",
+   "quote",
+   "security",
+   "the",
+   "time",
+   "where",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Digital clock",
+  "label": "Font",
+  "description": "",
+  "keywords": [
+   "clock",
+   "desktop",
+   "digital",
+   "font",
+   "lockscreen",
+   "login",
+   "security",
+   "text",
+   "time",
+   "typeface",
+   "typography",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Digital clock",
+  "label": "Weight",
+  "description": "",
+  "keywords": [
+   "clock",
+   "desktop",
+   "digital",
+   "lockscreen",
+   "login",
+   "security",
+   "time",
+   "weight",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Digital clock",
+  "label": "Size",
+  "description": "",
+  "keywords": [
+   "clock",
+   "desktop",
+   "digital",
+   "lockscreen",
+   "login",
+   "security",
+   "size",
+   "time",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Digital clock",
+  "label": "Width",
+  "description": "Only for variable fonts such as Google Sans Flex.",
+  "keywords": [
+   "clock",
+   "desktop",
+   "digital",
+   "flex",
+   "fonts",
+   "for",
+   "google",
+   "lockscreen",
+   "login",
+   "only",
+   "sans",
+   "security",
+   "such",
+   "text",
+   "time",
+   "typeface",
+   "typography",
+   "variable",
+   "width",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Digital clock",
+  "label": "Roundness",
+  "description": "",
+  "keywords": [
+   "clock",
+   "desktop",
+   "digital",
+   "lockscreen",
+   "login",
+   "roundness",
+   "security",
+   "time",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Analog clock",
+  "label": "Sides",
+  "description": "",
+  "keywords": [
+   "analog",
+   "clock",
+   "desktop",
+   "lockscreen",
+   "login",
+   "security",
+   "sides",
+   "time",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Analog clock",
+  "label": "Dial",
+  "description": "",
+  "keywords": [
+   "analog",
+   "clock",
+   "desktop",
+   "dial",
+   "lockscreen",
+   "login",
+   "security",
+   "time",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Analog clock",
+  "label": "Hour marks",
+  "description": "Available with the Dots and Full dials.",
+  "keywords": [
+   "analog",
+   "and",
+   "available",
+   "clock",
+   "desktop",
+   "dials",
+   "dots",
+   "full",
+   "hour",
+   "lockscreen",
+   "login",
+   "marks",
+   "security",
+   "the",
+   "time",
+   "with",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Analog clock",
+  "label": "Digits in the middle",
+  "description": "",
+  "keywords": [
+   "analog",
+   "clock",
+   "desktop",
+   "digits",
+   "lockscreen",
+   "login",
+   "middle",
+   "security",
+   "the",
+   "time",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Analog clock",
+  "label": "Hour hand",
+  "description": "",
+  "keywords": [
+   "analog",
+   "clock",
+   "desktop",
+   "hand",
+   "hour",
+   "lockscreen",
+   "login",
+   "security",
+   "time",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Analog clock",
+  "label": "Minute hand",
+  "description": "",
+  "keywords": [
+   "analog",
+   "clock",
+   "desktop",
+   "hand",
+   "lockscreen",
+   "login",
+   "minute",
+   "security",
+   "time",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Analog clock",
+  "label": "Second hand",
+  "description": "",
+  "keywords": [
+   "analog",
+   "clock",
+   "desktop",
+   "hand",
+   "lockscreen",
+   "login",
+   "second",
+   "security",
+   "time",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Analog clock",
+  "label": "Date",
+  "description": "",
+  "keywords": [
+   "analog",
+   "calendar",
+   "clock",
+   "date",
+   "day",
+   "desktop",
+   "lockscreen",
+   "login",
+   "security",
+   "time",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Analog clock",
+  "label": "Style from the wallpaper",
+  "description": "Uses Gemini to pick a style that suits the wallpaper. Needs a Gemini API key.",
+  "keywords": [
+   "analog",
+   "api",
+   "background",
+   "bg",
+   "clock",
+   "desktop",
+   "from",
+   "gemini",
+   "image",
+   "key",
+   "lockscreen",
+   "login",
+   "needs",
+   "pick",
+   "picture",
+   "security",
+   "style",
+   "suits",
+   "that",
+   "the",
+   "time",
+   "uses",
+   "wallpaper",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Analog clock",
+  "label": "Softer shape",
+  "description": "Uses the older sine-wave outline.",
+  "keywords": [
+   "analog",
+   "clock",
+   "desktop",
+   "lockscreen",
+   "login",
+   "older",
+   "outline",
+   "security",
+   "shape",
+   "sine-wave",
+   "softer",
+   "the",
+   "time",
+   "uses",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Analog clock",
+  "label": "Rotate constantly",
+  "description": "Uses a lot of graphics power.",
+  "keywords": [
+   "analog",
+   "clock",
+   "constantly",
+   "desktop",
+   "graphics",
+   "lockscreen",
+   "login",
+   "lot",
+   "power",
+   "reboot",
+   "restart",
+   "rotate",
+   "security",
+   "shutdown",
+   "sleep",
+   "suspend",
+   "time",
+   "uses",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Weather",
+  "label": "Weather on the desktop",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "the",
+   "weather",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Weather",
+  "label": "Position",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "position",
+   "weather",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Weather",
+  "label": "Use my location",
+  "description": "Falls back to the city below, then to your time zone.",
+  "keywords": [
+   "back",
+   "below",
+   "city",
+   "desktop",
+   "falls",
+   "location",
+   "the",
+   "then",
+   "time",
+   "use",
+   "weather",
+   "workspace",
+   "your",
+   "zone"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Weather",
+  "label": "City",
+  "description": "Leave empty to use your time zone (%1).",
+  "keywords": [
+   "city",
+   "desktop",
+   "empty",
+   "leave",
+   "time",
+   "use",
+   "weather",
+   "workspace",
+   "your",
+   "zone"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Weather",
+  "label": "Units",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "units",
+   "weather",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Weather",
+  "label": "Update every",
+  "description": "",
+  "keywords": [
+   "calendar",
+   "day",
+   "desktop",
+   "every",
+   "update",
+   "weather",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Desktop widgets",
+  "label": "Widget gallery",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "gallery",
+   "widget",
+   "widgets",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Desktop widgets",
+  "label": "Hide duplicates in the bar",
+  "description": "Bar resources and weather step aside while a Vitals, Server status or Sky widget shows them.",
+  "keywords": [
+   "and",
+   "aside",
+   "autohide",
+   "bar",
+   "desktop",
+   "duplicates",
+   "hidden",
+   "hide",
+   "panel",
+   "resources",
+   "server",
+   "shows",
+   "sky",
+   "status",
+   "statusbar",
+   "step",
+   "taskbar",
+   "the",
+   "them",
+   "topbar",
+   "visible",
+   "vitals",
+   "weather",
+   "while",
+   "widget",
+   "widgets",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Desktop widgets",
+  "label": "Cookie pulse",
+  "description": "Cookie widgets breathe with the bass while music plays.",
+  "keywords": [
+   "bass",
+   "breathe",
+   "cookie",
+   "desktop",
+   "music",
+   "plays",
+   "pulse",
+   "the",
+   "while",
+   "widgets",
+   "with",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Desktop widgets",
+  "label": "Default style",
+  "description": "",
+  "keywords": [
+   "default",
+   "desktop",
+   "style",
+   "widgets",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Desktop widgets",
+  "label": "Tunnel hostname",
+  "description": "Shown on the Network widget. Never contacted.",
+  "keywords": [
+   "connection",
+   "contacted",
+   "desktop",
+   "hostname",
+   "internet",
+   "network",
+   "never",
+   "shown",
+   "the",
+   "tunnel",
+   "widget",
+   "widgets",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Living desktop",
+  "label": "Weather particles",
+  "description": "Rain and snow when the sky says so.",
+  "keywords": [
+   "and",
+   "desktop",
+   "living",
+   "particles",
+   "rain",
+   "says",
+   "sky",
+   "snow",
+   "the",
+   "weather",
+   "when",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Living desktop",
+  "label": "Music bloom",
+  "description": "A soft light that breathes with what is playing.",
+  "keywords": [
+   "bloom",
+   "breathes",
+   "day",
+   "desktop",
+   "light",
+   "light mode",
+   "living",
+   "music",
+   "playing",
+   "soft",
+   "that",
+   "what",
+   "with",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Wallpaper movement",
+  "label": "Move with desktops",
+  "description": "",
+  "keywords": [
+   "background",
+   "bg",
+   "desktop",
+   "desktops",
+   "image",
+   "move",
+   "movement",
+   "picture",
+   "virtual",
+   "wallpaper",
+   "with",
+   "workspace",
+   "workspaces"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Wallpaper movement",
+  "label": "Move when sidebars open",
+  "description": "",
+  "keywords": [
+   "background",
+   "bg",
+   "desktop",
+   "image",
+   "move",
+   "movement",
+   "open",
+   "panel",
+   "picture",
+   "sidebars",
+   "statusbar",
+   "taskbar",
+   "topbar",
+   "wallpaper",
+   "when",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Wallpaper movement",
+  "label": "Move vertically",
+  "description": "",
+  "keywords": [
+   "background",
+   "bg",
+   "desktop",
+   "image",
+   "move",
+   "movement",
+   "picture",
+   "vertically",
+   "wallpaper",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Wallpaper movement",
+  "label": "Wallpaper zoom",
+  "description": "",
+  "keywords": [
+   "background",
+   "bg",
+   "desktop",
+   "image",
+   "movement",
+   "picture",
+   "wallpaper",
+   "workspace",
+   "zoom"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Dock",
+  "label": "Dock",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "dock",
+   "taskbar",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Dock",
+  "label": "Show when the pointer reaches the bottom edge",
+  "description": "",
+  "keywords": [
+   "bottom",
+   "desktop",
+   "dock",
+   "edge",
+   "pointer",
+   "reaches",
+   "show",
+   "taskbar",
+   "the",
+   "when",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Dock",
+  "label": "Keep it shown at startup",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "dock",
+   "keep",
+   "shown",
+   "startup",
+   "taskbar",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Dock",
+  "label": "Hide when a window covers it",
+  "description": "Slides away while a window overlaps it or fills the screen.",
+  "keywords": [
+   "autohide",
+   "away",
+   "covers",
+   "desktop",
+   "display",
+   "dock",
+   "fills",
+   "hidden",
+   "hide",
+   "monitor",
+   "overlaps",
+   "screen",
+   "slides",
+   "taskbar",
+   "the",
+   "visible",
+   "when",
+   "while",
+   "window",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Dock",
+  "label": "Size",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "dock",
+   "size",
+   "taskbar",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Dock",
+  "label": "Magnification",
+  "description": "Icons grow under the pointer.",
+  "keywords": [
+   "desktop",
+   "dock",
+   "grow",
+   "icons",
+   "magnification",
+   "pointer",
+   "taskbar",
+   "the",
+   "under",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Dock",
+  "label": "Tint app icons",
+  "description": "",
+  "keywords": [
+   "app",
+   "desktop",
+   "dock",
+   "icons",
+   "taskbar",
+   "tint",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Desktop grid",
+  "label": "Desktop grid",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "grid",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Desktop grid",
+  "label": "Size",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "grid",
+   "size",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Desktop grid",
+  "label": "Rows",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "grid",
+   "rows",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Desktop grid",
+  "label": "Columns",
+  "description": "",
+  "keywords": [
+   "columns",
+   "desktop",
+   "grid",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Desktop grid",
+  "label": "Centre app icons",
+  "description": "",
+  "keywords": [
+   "app",
+   "centre",
+   "desktop",
+   "grid",
+   "icons",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Desktop grid",
+  "label": "Horizontal order",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "grid",
+   "horizontal",
+   "order",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Desktop grid",
+  "label": "Vertical order",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "grid",
+   "order",
+   "vertical",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Sidebars",
+  "label": "Quick settings style",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "panel",
+   "quick",
+   "settings",
+   "sidebars",
+   "statusbar",
+   "style",
+   "taskbar",
+   "topbar",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Sidebars",
+  "label": "Tile columns",
+  "description": "",
+  "keywords": [
+   "columns",
+   "desktop",
+   "panel",
+   "sidebars",
+   "statusbar",
+   "taskbar",
+   "tile",
+   "topbar",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Sidebars",
+  "label": "Sliders in quick settings",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "panel",
+   "quick",
+   "settings",
+   "sidebars",
+   "sliders",
+   "statusbar",
+   "taskbar",
+   "topbar",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Sidebars",
+  "label": "Brightness slider",
+  "description": "",
+  "keywords": [
+   "backlight",
+   "bright",
+   "brightness",
+   "desktop",
+   "dim",
+   "panel",
+   "sidebars",
+   "slider",
+   "statusbar",
+   "taskbar",
+   "topbar",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Sidebars",
+  "label": "Volume slider",
+  "description": "",
+  "keywords": [
+   "audio",
+   "desktop",
+   "loudness",
+   "panel",
+   "sidebars",
+   "slider",
+   "sound",
+   "speaker",
+   "statusbar",
+   "taskbar",
+   "topbar",
+   "volume",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Sidebars",
+  "label": "Microphone slider",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "input",
+   "mic",
+   "microphone",
+   "panel",
+   "sidebars",
+   "slider",
+   "statusbar",
+   "taskbar",
+   "topbar",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Sidebars",
+  "label": "Translator",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "panel",
+   "sidebars",
+   "statusbar",
+   "taskbar",
+   "topbar",
+   "translator",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Sidebars",
+  "label": "Keep the right sidebar ready",
+  "description": "Opens faster, uses about 15 MB more memory.",
+  "keywords": [
+   "about",
+   "desktop",
+   "faster",
+   "keep",
+   "memory",
+   "more",
+   "opens",
+   "panel",
+   "ready",
+   "right",
+   "sidebar",
+   "sidebars",
+   "statusbar",
+   "taskbar",
+   "the",
+   "topbar",
+   "uses",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Open sidebars from screen corners",
+  "label": "Corner areas",
+  "description": "",
+  "keywords": [
+   "areas",
+   "corner",
+   "corners",
+   "desktop",
+   "display",
+   "from",
+   "monitor",
+   "open",
+   "panel",
+   "radius",
+   "rounded",
+   "screen",
+   "sidebars",
+   "statusbar",
+   "taskbar",
+   "topbar",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Open sidebars from screen corners",
+  "label": "Open on hover",
+  "description": "Otherwise click the corner.",
+  "keywords": [
+   "click",
+   "corner",
+   "corners",
+   "desktop",
+   "display",
+   "from",
+   "hover",
+   "monitor",
+   "open",
+   "otherwise",
+   "panel",
+   "radius",
+   "rounded",
+   "screen",
+   "sidebars",
+   "statusbar",
+   "taskbar",
+   "the",
+   "topbar",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Open sidebars from screen corners",
+  "label": "Open on hover at the very corner",
+  "description": "",
+  "keywords": [
+   "corner",
+   "corners",
+   "desktop",
+   "display",
+   "from",
+   "hover",
+   "monitor",
+   "open",
+   "panel",
+   "radius",
+   "rounded",
+   "screen",
+   "sidebars",
+   "statusbar",
+   "taskbar",
+   "the",
+   "topbar",
+   "very",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Open sidebars from screen corners",
+  "label": "Corner vertical offset",
+  "description": "Ignores the corner when the pointer arrives along the top edge.",
+  "keywords": [
+   "along",
+   "arrives",
+   "corner",
+   "corners",
+   "desktop",
+   "display",
+   "edge",
+   "from",
+   "ignores",
+   "monitor",
+   "offset",
+   "open",
+   "panel",
+   "pointer",
+   "radius",
+   "rounded",
+   "screen",
+   "sidebars",
+   "statusbar",
+   "taskbar",
+   "the",
+   "top",
+   "topbar",
+   "vertical",
+   "when",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Open sidebars from screen corners",
+  "label": "Use the bottom corners",
+  "description": "",
+  "keywords": [
+   "bottom",
+   "corners",
+   "desktop",
+   "display",
+   "from",
+   "monitor",
+   "open",
+   "panel",
+   "radius",
+   "rounded",
+   "screen",
+   "sidebars",
+   "statusbar",
+   "taskbar",
+   "the",
+   "topbar",
+   "use",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Open sidebars from screen corners",
+  "label": "Scroll to change brightness and volume",
+  "description": "",
+  "keywords": [
+   "and",
+   "audio",
+   "backlight",
+   "bright",
+   "brightness",
+   "change",
+   "corners",
+   "desktop",
+   "dim",
+   "display",
+   "from",
+   "loudness",
+   "monitor",
+   "open",
+   "panel",
+   "radius",
+   "rounded",
+   "screen",
+   "scroll",
+   "sidebars",
+   "sound",
+   "speaker",
+   "statusbar",
+   "taskbar",
+   "topbar",
+   "volume",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Open sidebars from screen corners",
+  "label": "Show the corner areas",
+  "description": "",
+  "keywords": [
+   "areas",
+   "corner",
+   "corners",
+   "desktop",
+   "display",
+   "from",
+   "monitor",
+   "open",
+   "panel",
+   "radius",
+   "rounded",
+   "screen",
+   "show",
+   "sidebars",
+   "statusbar",
+   "taskbar",
+   "the",
+   "topbar",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Open sidebars from screen corners",
+  "label": "Area width",
+  "description": "",
+  "keywords": [
+   "area",
+   "corners",
+   "desktop",
+   "display",
+   "from",
+   "monitor",
+   "open",
+   "panel",
+   "radius",
+   "rounded",
+   "screen",
+   "sidebars",
+   "statusbar",
+   "taskbar",
+   "topbar",
+   "width",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Open sidebars from screen corners",
+  "label": "Area height",
+  "description": "",
+  "keywords": [
+   "area",
+   "corners",
+   "desktop",
+   "display",
+   "from",
+   "height",
+   "monitor",
+   "open",
+   "panel",
+   "radius",
+   "rounded",
+   "screen",
+   "sidebars",
+   "statusbar",
+   "taskbar",
+   "topbar",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Volume and brightness pop-up",
+  "label": "Hide after",
+  "description": "",
+  "keywords": [
+   "after",
+   "and",
+   "audio",
+   "autohide",
+   "backlight",
+   "bright",
+   "brightness",
+   "desktop",
+   "dim",
+   "hidden",
+   "hide",
+   "loudness",
+   "pop-up",
+   "sound",
+   "speaker",
+   "visible",
+   "volume",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Widget overlay",
+  "label": "Zoom in when opening",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "opening",
+   "overlay",
+   "when",
+   "widget",
+   "workspace",
+   "zoom"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Widget overlay",
+  "label": "Darken the screen",
+  "description": "",
+  "keywords": [
+   "dark mode",
+   "darken",
+   "desktop",
+   "display",
+   "monitor",
+   "night",
+   "overlay",
+   "screen",
+   "the",
+   "widget",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Widget overlay",
+  "label": "Floating image",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "floating",
+   "image",
+   "overlay",
+   "widget",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Widget overlay",
+  "label": "Crosshair",
+  "description": "A code in Valorant's format.",
+  "keywords": [
+   "code",
+   "crosshair",
+   "desktop",
+   "format",
+   "overlay",
+   "valorant's",
+   "widget",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Widget overlay",
+  "label": "Design a crosshair",
+  "description": "",
+  "keywords": [
+   "crosshair",
+   "design",
+   "desktop",
+   "overlay",
+   "widget",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Screenshots and recording",
+  "label": "Save screenshots to",
+  "description": "",
+  "keywords": [
+   "and",
+   "capture",
+   "desktop",
+   "display",
+   "monitor",
+   "print screen",
+   "recording",
+   "save",
+   "screenshots",
+   "snip",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Screenshots and recording",
+  "label": "Save recordings to",
+  "description": "",
+  "keywords": [
+   "and",
+   "capture",
+   "desktop",
+   "display",
+   "monitor",
+   "print screen",
+   "recording",
+   "recordings",
+   "save",
+   "screenshots",
+   "snip",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Screenshots and recording",
+  "label": "Highlight windows when selecting",
+  "description": "",
+  "keywords": [
+   "and",
+   "capture",
+   "day",
+   "desktop",
+   "display",
+   "highlight",
+   "light mode",
+   "monitor",
+   "print screen",
+   "recording",
+   "screenshots",
+   "selecting",
+   "snip",
+   "when",
+   "windows",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Screenshots and recording",
+  "label": "Highlight panels when selecting",
+  "description": "",
+  "keywords": [
+   "and",
+   "capture",
+   "day",
+   "desktop",
+   "display",
+   "highlight",
+   "light mode",
+   "monitor",
+   "panels",
+   "print screen",
+   "recording",
+   "screenshots",
+   "selecting",
+   "snip",
+   "when",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Screenshots and recording",
+  "label": "Highlight content when selecting",
+  "description": "Detects images and boxed areas on screen. Runs locally.",
+  "keywords": [
+   "and",
+   "areas",
+   "boxed",
+   "capture",
+   "content",
+   "day",
+   "desktop",
+   "detects",
+   "display",
+   "highlight",
+   "images",
+   "light mode",
+   "locally",
+   "monitor",
+   "print screen",
+   "recording",
+   "runs",
+   "screen",
+   "screenshots",
+   "selecting",
+   "snip",
+   "when",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Screenshots and recording",
+  "label": "Show aim lines",
+  "description": "",
+  "keywords": [
+   "aim",
+   "and",
+   "capture",
+   "desktop",
+   "display",
+   "lines",
+   "monitor",
+   "print screen",
+   "recording",
+   "screenshots",
+   "show",
+   "snip",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Screenshots and recording",
+  "label": "Image search selection",
+  "description": "",
+  "keywords": [
+   "and",
+   "capture",
+   "desktop",
+   "display",
+   "image",
+   "monitor",
+   "print screen",
+   "recording",
+   "screenshots",
+   "search",
+   "selection",
+   "snip",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Screenshots and recording",
+  "label": "Circle stroke width",
+  "description": "",
+  "keywords": [
+   "and",
+   "capture",
+   "circle",
+   "desktop",
+   "display",
+   "monitor",
+   "print screen",
+   "recording",
+   "screenshots",
+   "snip",
+   "stroke",
+   "width",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Screenshots and recording",
+  "label": "Circle padding",
+  "description": "",
+  "keywords": [
+   "and",
+   "capture",
+   "circle",
+   "desktop",
+   "display",
+   "monitor",
+   "padding",
+   "print screen",
+   "recording",
+   "screenshots",
+   "snip",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Multitasking",
+  "group": "General",
+  "label": "Hot corner",
+  "description": "Push the pointer into a corner of the screen to open an overview.",
+  "keywords": [
+   "corner",
+   "corners",
+   "display",
+   "general",
+   "hot",
+   "into",
+   "monitor",
+   "multitasking",
+   "open",
+   "overview",
+   "pointer",
+   "push",
+   "radius",
+   "rounded",
+   "screen",
+   "the"
+  ]
+ },
+ {
+  "page": "Multitasking",
+  "group": "General",
+  "label": "Corner",
+  "description": "",
+  "keywords": [
+   "corner",
+   "corners",
+   "general",
+   "multitasking",
+   "radius",
+   "rounded"
+  ]
+ },
+ {
+  "page": "Multitasking",
+  "group": "General",
+  "label": "Action",
+  "description": "",
+  "keywords": [
+   "action",
+   "general",
+   "multitasking"
+  ]
+ },
+ {
+  "page": "Multitasking",
+  "group": "General",
+  "label": "Active screen edges",
+  "description": "Always on: drag windows against the top and side edges to resize them. Snap layouts has no switch for it.",
+  "keywords": [
+   "active",
+   "against",
+   "always",
+   "and",
+   "display",
+   "drag",
+   "edges",
+   "for",
+   "general",
+   "has",
+   "layouts",
+   "monitor",
+   "multitasking",
+   "resize",
+   "screen",
+   "side",
+   "snap",
+   "switch",
+   "the",
+   "them",
+   "top",
+   "windows"
+  ]
+ },
+ {
+  "page": "Multitasking",
+  "group": "Windows",
+  "label": "Focus follows the pointer",
+  "description": "The window under the pointer becomes active without clicking.",
+  "keywords": [
+   "active",
+   "becomes",
+   "clicking",
+   "focus",
+   "follows",
+   "multitasking",
+   "pointer",
+   "the",
+   "under",
+   "window",
+   "windows",
+   "without"
+  ]
+ },
+ {
+  "page": "Multitasking",
+  "group": "Windows",
+  "label": "Resize from window edges",
+  "description": "Drag any edge or corner of a window to resize it.",
+  "keywords": [
+   "any",
+   "corner",
+   "corners",
+   "drag",
+   "edge",
+   "edges",
+   "from",
+   "multitasking",
+   "radius",
+   "resize",
+   "rounded",
+   "window",
+   "windows"
+  ]
+ },
+ {
+  "page": "Multitasking",
+  "group": "Windows",
+  "label": "Dim inactive windows",
+  "description": "Makes the active window stand out.",
+  "keywords": [
+   "active",
+   "dim",
+   "inactive",
+   "makes",
+   "multitasking",
+   "out",
+   "stand",
+   "the",
+   "window",
+   "windows"
+  ]
+ },
+ {
+  "page": "Multitasking",
+  "group": "Desktops",
+  "label": "Desktops shown in the top bar",
+  "description": "%1, set in Top bar",
+  "keywords": [
+   "bar",
+   "desktops",
+   "multitasking",
+   "panel",
+   "set",
+   "shown",
+   "statusbar",
+   "taskbar",
+   "the",
+   "top",
+   "topbar",
+   "virtual",
+   "workspace",
+   "workspaces"
+  ]
+ },
+ {
+  "page": "Multitasking",
+  "group": "Desktops",
+  "label": "Go back with the same shortcut",
+  "description": "Pressing the shortcut of the desktop you're on returns to the previous one.",
+  "keywords": [
+   "back",
+   "desktop",
+   "desktops",
+   "hotkey",
+   "keybind",
+   "multitasking",
+   "one",
+   "pressing",
+   "previous",
+   "returns",
+   "same",
+   "shortcut",
+   "the",
+   "virtual",
+   "with",
+   "workspace",
+   "workspaces",
+   "you're"
+  ]
+ },
+ {
+  "page": "Multitasking",
+  "group": "Desktops",
+  "label": "New desktops",
+  "description": "New desktops are created as you need them and removed when empty.",
+  "keywords": [
+   "and",
+   "are",
+   "created",
+   "desktops",
+   "empty",
+   "multitasking",
+   "need",
+   "new",
+   "removed",
+   "them",
+   "virtual",
+   "when",
+   "workspace",
+   "workspaces",
+   "you"
+  ]
+ },
+ {
+  "page": "Multitasking",
+  "group": "App switching",
+  "label": "Switch between windows",
+  "description": "",
+  "keywords": [
+   "app",
+   "between",
+   "multitasking",
+   "switch",
+   "switching",
+   "windows"
+  ]
+ },
+ {
+  "page": "Multitasking",
+  "group": "App switching",
+  "label": "Include windows from the current desktop only",
+  "description": "Not available yet: the Alt+Tab switcher always lists windows from every desktop.",
+  "keywords": [
+   "alt",
+   "always",
+   "app",
+   "available",
+   "current",
+   "desktop",
+   "every",
+   "from",
+   "include",
+   "lists",
+   "multitasking",
+   "not",
+   "only",
+   "switcher",
+   "switching",
+   "tab",
+   "the",
+   "windows",
+   "workspace",
+   "yet"
+  ]
+ },
+ {
+  "page": "Notifications",
+  "group": "",
+  "label": "Do Not Disturb",
+  "description": "Notifications are kept in the list but don't pop up.",
+  "keywords": [
+   "alert",
+   "alerts",
+   "are",
+   "but",
+   "disturb",
+   "dnd",
+   "don't",
+   "kept",
+   "list",
+   "not",
+   "notif",
+   "notifications",
+   "notifs",
+   "pop",
+   "the"
+  ]
+ },
+ {
+  "page": "Notifications",
+  "group": "",
+  "label": "Turn on automatically",
+  "description": "",
+  "keywords": [
+   "alert",
+   "alerts",
+   "automatically",
+   "notif",
+   "notifications",
+   "notifs",
+   "turn"
+  ]
+ },
+ {
+  "page": "Notifications",
+  "group": "",
+  "label": "From",
+  "description": "",
+  "keywords": [
+   "alert",
+   "alerts",
+   "from",
+   "notif",
+   "notifications",
+   "notifs"
+  ]
+ },
+ {
+  "page": "Notifications",
+  "group": "",
+  "label": "Repeat",
+  "description": "",
+  "keywords": [
+   "alert",
+   "alerts",
+   "notif",
+   "notifications",
+   "notifs",
+   "repeat"
+  ]
+ },
+ {
+  "page": "Notifications",
+  "group": "",
+  "label": "Notifications on the lock screen",
+  "description": "Show how many notifications are waiting.",
+  "keywords": [
+   "alert",
+   "alerts",
+   "are",
+   "display",
+   "how",
+   "lock",
+   "lockscreen",
+   "login",
+   "many",
+   "monitor",
+   "notif",
+   "notifications",
+   "notifs",
+   "screen",
+   "security",
+   "show",
+   "the",
+   "waiting"
+  ]
+ },
+ {
+  "page": "Notifications",
+  "group": "",
+  "label": "Show details on the lock screen",
+  "description": "Also show the app and title of the latest 3. Anyone at the screen can read them.",
+  "keywords": [
+   "alert",
+   "alerts",
+   "also",
+   "and",
+   "anyone",
+   "app",
+   "can",
+   "details",
+   "display",
+   "latest",
+   "lock",
+   "lockscreen",
+   "login",
+   "monitor",
+   "notif",
+   "notifications",
+   "notifs",
+   "read",
+   "screen",
+   "security",
+   "show",
+   "the",
+   "them",
+   "title"
+  ]
+ },
+ {
+  "page": "Notifications",
+  "group": "Pop-ups",
+  "label": "Show pop-ups for",
+  "description": "Unless the app asks for a different time.",
+  "keywords": [
+   "alert",
+   "alerts",
+   "app",
+   "asks",
+   "different",
+   "for",
+   "notif",
+   "notifications",
+   "notifs",
+   "pop-ups",
+   "show",
+   "the",
+   "time",
+   "unless"
+  ]
+ },
+ {
+  "page": "Notifications",
+  "group": "Pop-ups",
+  "label": "Show on one display only",
+  "description": "",
+  "keywords": [
+   "alert",
+   "alerts",
+   "display",
+   "monitor",
+   "notif",
+   "notifications",
+   "notifs",
+   "one",
+   "only",
+   "output",
+   "pop-ups",
+   "screen",
+   "show"
+  ]
+ },
+ {
+  "page": "Notifications",
+  "group": "Pop-ups",
+  "label": "Display",
+  "description": "",
+  "keywords": [
+   "alert",
+   "alerts",
+   "display",
+   "monitor",
+   "notif",
+   "notifications",
+   "notifs",
+   "output",
+   "pop-ups",
+   "screen"
+  ]
+ },
+ {
+  "page": "Notifications",
+  "group": "App notifications",
+  "label": "No apps have sent notifications yet",
+  "description": "",
+  "keywords": [
+   "alert",
+   "alerts",
+   "app",
+   "apps",
+   "have",
+   "notif",
+   "notifications",
+   "notifs",
+   "sent",
+   "yet"
+  ]
+ },
+ {
+  "page": "Search",
+  "group": "Spotlight",
+  "label": "Apps",
+  "description": "",
+  "keywords": [
+   "apps",
+   "day",
+   "light mode",
+   "search",
+   "spotlight"
+  ]
+ },
+ {
+  "page": "Search",
+  "group": "Spotlight",
+  "label": "Files and folders",
+  "description": "",
+  "keywords": [
+   "and",
+   "day",
+   "files",
+   "folders",
+   "light mode",
+   "search",
+   "spotlight"
+  ]
+ },
+ {
+  "page": "Search",
+  "group": "Spotlight",
+  "label": "Calculator and conversions",
+  "description": "",
+  "keywords": [
+   "and",
+   "calculator",
+   "conversions",
+   "day",
+   "light mode",
+   "search",
+   "spotlight"
+  ]
+ },
+ {
+  "page": "Search",
+  "group": "Spotlight",
+  "label": "System actions",
+  "description": "Lock, sleep, restart, shut down and log out.",
+  "keywords": [
+   "actions",
+   "and",
+   "day",
+   "down",
+   "light mode",
+   "lock",
+   "lockscreen",
+   "log",
+   "login",
+   "out",
+   "restart",
+   "search",
+   "security",
+   "shut",
+   "sleep",
+   "spotlight",
+   "system"
+  ]
+ },
+ {
+  "page": "Search",
+  "group": "Spotlight",
+  "label": "Web search",
+  "description": "",
+  "keywords": [
+   "day",
+   "light mode",
+   "search",
+   "spotlight",
+   "web"
+  ]
+ },
+ {
+  "page": "Search",
+  "group": "Spotlight",
+  "label": "Search engine",
+  "description": "",
+  "keywords": [
+   "day",
+   "engine",
+   "light mode",
+   "search",
+   "spotlight"
+  ]
+ },
+ {
+  "page": "Search",
+  "group": "Launcher",
+  "label": "Typo-tolerant matching",
+  "description": "Finds results despite typos, but may miss acronyms.",
+  "keywords": [
+   "acronyms",
+   "but",
+   "despite",
+   "finds",
+   "launcher",
+   "matching",
+   "may",
+   "miss",
+   "results",
+   "search",
+   "typo-tolerant",
+   "typos"
+  ]
+ },
+ {
+  "page": "Search",
+  "group": "Launcher",
+  "label": "Web search address",
+  "description": "",
+  "keywords": [
+   "address",
+   "launcher",
+   "search",
+   "web"
+  ]
+ },
+ {
+  "page": "Search",
+  "group": "Launcher prefixes",
+  "label": "Actions",
+  "description": "",
+  "keywords": [
+   "actions",
+   "launcher",
+   "prefixes",
+   "search"
+  ]
+ },
+ {
+  "page": "Search",
+  "group": "Launcher prefixes",
+  "label": "Clipboard",
+  "description": "",
+  "keywords": [
+   "clipboard",
+   "copy",
+   "history",
+   "launcher",
+   "paste",
+   "prefixes",
+   "search"
+  ]
+ },
+ {
+  "page": "Search",
+  "group": "Launcher prefixes",
+  "label": "Emoji",
+  "description": "",
+  "keywords": [
+   "emoji",
+   "launcher",
+   "prefixes",
+   "search"
+  ]
+ },
+ {
+  "page": "Search",
+  "group": "Launcher prefixes",
+  "label": "Math",
+  "description": "",
+  "keywords": [
+   "launcher",
+   "math",
+   "prefixes",
+   "search"
+  ]
+ },
+ {
+  "page": "Search",
+  "group": "Launcher prefixes",
+  "label": "Shell command",
+  "description": "",
+  "keywords": [
+   "command",
+   "launcher",
+   "prefixes",
+   "search",
+   "shell"
+  ]
+ },
+ {
+  "page": "Search",
+  "group": "Launcher prefixes",
+  "label": "Web search",
+  "description": "",
+  "keywords": [
+   "launcher",
+   "prefixes",
+   "search",
+   "web"
+  ]
+ },
+ {
+  "page": "Apps",
+  "group": "Default apps",
+  "label": "Looking for apps…",
+  "description": "",
+  "keywords": [
+   "apps",
+   "default",
+   "for",
+   "looking"
+  ]
+ },
+ {
+  "page": "Apps",
+  "group": "Startup apps",
+  "label": "No startup apps",
+  "description": "",
+  "keywords": [
+   "apps",
+   "startup"
+  ]
+ },
+ {
+  "page": "Apps",
+  "group": "Startup apps",
+  "label": "Started by NexusOS",
+  "description": "Spotlight, Mission Control, the desktop shell and system services always start.",
+  "keywords": [
+   "always",
+   "and",
+   "apps",
+   "control",
+   "day",
+   "desktop",
+   "light mode",
+   "mission",
+   "nexusos",
+   "services",
+   "shell",
+   "spotlight",
+   "start",
+   "started",
+   "startup",
+   "system",
+   "the",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Wi-Fi",
+  "group": "",
+  "label": "Wi-Fi",
+  "description": "",
+  "keywords": [
+   "internet",
+   "network",
+   "wi-fi",
+   "wifi",
+   "wireless"
+  ]
+ },
+ {
+  "page": "Wi-Fi",
+  "group": "",
+  "label": "Airplane mode",
+  "description": "Turns off Wi-Fi and Bluetooth.",
+  "keywords": [
+   "airplane",
+   "and",
+   "bluetooth",
+   "bt",
+   "internet",
+   "mode",
+   "network",
+   "off",
+   "turns",
+   "wi-fi",
+   "wifi",
+   "wireless"
+  ]
+ },
+ {
+  "page": "Wi-Fi",
+  "group": "",
+  "label": "Connect to hidden network…",
+  "description": "",
+  "keywords": [
+   "connect",
+   "connection",
+   "hidden",
+   "internet",
+   "network",
+   "wi-fi",
+   "wifi",
+   "wireless"
+  ]
+ },
+ {
+  "page": "Wi-Fi",
+  "group": "",
+  "label": "Saved networks",
+  "description": "",
+  "keywords": [
+   "connection",
+   "internet",
+   "network",
+   "networks",
+   "saved",
+   "wi-fi",
+   "wifi",
+   "wireless"
+  ]
+ },
+ {
+  "page": "Wi-Fi",
+  "group": "",
+  "label": "Turn on Wi-Fi hotspot…",
+  "description": "Share this laptop's connection with other devices.",
+  "keywords": [
+   "connection",
+   "devices",
+   "hotspot",
+   "internet",
+   "laptop's",
+   "network",
+   "other",
+   "share",
+   "this",
+   "turn",
+   "wi-fi",
+   "wifi",
+   "wireless",
+   "with"
+  ]
+ },
+ {
+  "page": "Wi-Fi",
+  "group": "",
+  "label": "Hotspot on",
+  "description": "Other devices can join “%1”.",
+  "keywords": [
+   "can",
+   "devices",
+   "hotspot",
+   "internet",
+   "join",
+   "network",
+   "other",
+   "wi-fi",
+   "wifi",
+   "wireless"
+  ]
+ },
+ {
+  "page": "Wi-Fi",
+  "group": "",
+  "label": "Show password",
+  "description": "",
+  "keywords": [
+   "internet",
+   "network",
+   "passcode",
+   "password",
+   "secret",
+   "show",
+   "wi-fi",
+   "wifi",
+   "wireless"
+  ]
+ },
+ {
+  "page": "Wi-Fi",
+  "group": "",
+  "label": "No saved networks",
+  "description": "",
+  "keywords": [
+   "connection",
+   "internet",
+   "network",
+   "networks",
+   "saved",
+   "wi-fi",
+   "wifi",
+   "wireless"
+  ]
+ },
+ {
+  "page": "Network",
+  "group": "Wired",
+  "label": "No wired adapter",
+  "description": "Plug in a USB Ethernet adapter to use a cable connection.",
+  "keywords": [
+   "adapter",
+   "cable",
+   "connection",
+   "ethernet",
+   "internet",
+   "network",
+   "plug",
+   "usb",
+   "use",
+   "wired"
+  ]
+ },
+ {
+  "page": "Network",
+  "group": "VPN",
+  "label": "No VPN set up",
+  "description": "Import an OpenVPN (.ovpn) or WireGuard (.conf) file.",
+  "keywords": [
+   "conf",
+   "connection",
+   "file",
+   "import",
+   "internet",
+   "network",
+   "openvpn",
+   "ovpn",
+   "set",
+   "vpn",
+   "wireguard"
+  ]
+ },
+ {
+  "page": "Network",
+  "group": "VPN",
+  "label": "Add a VPN",
+  "description": "Import an OpenVPN (.ovpn) or WireGuard (.conf) file.",
+  "keywords": [
+   "add",
+   "conf",
+   "connection",
+   "file",
+   "import",
+   "internet",
+   "network",
+   "openvpn",
+   "ovpn",
+   "vpn",
+   "wireguard"
+  ]
+ },
+ {
+  "page": "Network",
+  "group": "Proxy",
+  "label": "Network proxy",
+  "description": "",
+  "keywords": [
+   "connection",
+   "http",
+   "internet",
+   "network",
+   "proxy",
+   "socks"
+  ]
+ },
+ {
+  "page": "Network",
+  "group": "Proxy",
+  "label": "HTTP and HTTPS proxy",
+  "description": "",
+  "keywords": [
+   "and",
+   "connection",
+   "http",
+   "https",
+   "internet",
+   "network",
+   "proxy",
+   "socks"
+  ]
+ },
+ {
+  "page": "Network",
+  "group": "Proxy",
+  "label": "Configuration URL",
+  "description": "",
+  "keywords": [
+   "configuration",
+   "connection",
+   "http",
+   "internet",
+   "network",
+   "proxy",
+   "socks",
+   "url"
+  ]
+ },
+ {
+  "page": "Bluetooth",
+  "group": "",
+  "label": "No Bluetooth adapter found",
+  "description": "Bluetooth is off in the hardware, or this computer doesn't have it.",
+  "keywords": [
+   "adapter",
+   "bluetooth",
+   "bt",
+   "computer",
+   "doesn't",
+   "found",
+   "hardware",
+   "have",
+   "off",
+   "the",
+   "this"
+  ]
+ },
+ {
+  "page": "Bluetooth",
+  "group": "",
+  "label": "Bluetooth",
+  "description": "",
+  "keywords": [
+   "bluetooth",
+   "bt"
+  ]
+ },
+ {
+  "page": "Bluetooth",
+  "group": "Nearby devices",
+  "label": "Looking for devices…",
+  "description": "Put the device in pairing mode.",
+  "keywords": [
+   "bluetooth",
+   "bt",
+   "device",
+   "devices",
+   "for",
+   "looking",
+   "mode",
+   "nearby",
+   "pairing",
+   "put",
+   "the"
+  ]
+ },
+ {
+  "page": "Bluetooth",
+  "group": "Nearby devices",
+  "label": "No devices found",
+  "description": "Make sure the device is on and ready to pair.",
+  "keywords": [
+   "and",
+   "bluetooth",
+   "bt",
+   "device",
+   "devices",
+   "found",
+   "make",
+   "nearby",
+   "pair",
+   "ready",
+   "sure",
+   "the"
+  ]
+ },
+ {
+  "page": "Displays",
+  "group": "Arrangement",
+  "label": "Arrangement changed",
+  "description": "You'll have 15 seconds to keep or undo it.",
+  "keywords": [
+   "arrangement",
+   "changed",
+   "displays",
+   "have",
+   "keep",
+   "monitor",
+   "output",
+   "screen",
+   "seconds",
+   "undo",
+   "you'll"
+  ]
+ },
+ {
+  "page": "Displays",
+  "group": "Arrangement",
+  "label": "Mode",
+  "description": "Same as Super+P. You'll have 15 seconds to keep or undo it.",
+  "keywords": [
+   "arrangement",
+   "displays",
+   "have",
+   "keep",
+   "mode",
+   "monitor",
+   "output",
+   "same",
+   "screen",
+   "seconds",
+   "super",
+   "undo",
+   "you'll"
+  ]
+ },
+ {
+  "page": "Displays",
+  "group": "Arrangement",
+  "label": "Use only",
+  "description": "The other displays turn off.",
+  "keywords": [
+   "arrangement",
+   "displays",
+   "monitor",
+   "off",
+   "only",
+   "other",
+   "output",
+   "screen",
+   "the",
+   "turn",
+   "use"
+  ]
+ },
+ {
+  "page": "Displays",
+  "group": "Arrangement",
+  "label": "Mirror the image of",
+  "description": "Its resolution is used on every display.",
+  "keywords": [
+   "arrangement",
+   "display",
+   "displays",
+   "every",
+   "image",
+   "its",
+   "mirror",
+   "monitor",
+   "output",
+   "resolution",
+   "screen",
+   "the",
+   "used"
+  ]
+ },
+ {
+  "page": "Displays",
+  "group": "Arrangement",
+  "label": "Primary display",
+  "description": "Notifications appear here. The top bar shows on every display.",
+  "keywords": [
+   "alert",
+   "alerts",
+   "appear",
+   "arrangement",
+   "bar",
+   "display",
+   "displays",
+   "every",
+   "here",
+   "monitor",
+   "notif",
+   "notifications",
+   "notifs",
+   "output",
+   "panel",
+   "primary",
+   "screen",
+   "shows",
+   "statusbar",
+   "taskbar",
+   "the",
+   "top",
+   "topbar"
+  ]
+ },
+ {
+  "page": "Displays",
+  "group": "Arrangement",
+  "label": "Show dock on",
+  "description": "",
+  "keywords": [
+   "arrangement",
+   "displays",
+   "dock",
+   "monitor",
+   "output",
+   "screen",
+   "show",
+   "taskbar"
+  ]
+ },
+ {
+  "page": "Displays",
+  "group": "Arrangement",
+  "label": "Lid closed",
+  "description": "The built-in display is off while the lid is closed and turns back on when you open it.",
+  "keywords": [
+   "and",
+   "arrangement",
+   "back",
+   "built-in",
+   "closed",
+   "display",
+   "displays",
+   "lid",
+   "monitor",
+   "off",
+   "open",
+   "output",
+   "screen",
+   "the",
+   "turns",
+   "when",
+   "while",
+   "you"
+  ]
+ },
+ {
+  "page": "Displays",
+  "group": "",
+  "label": "Managed by Remote Desktop",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "displays",
+   "managed",
+   "monitor",
+   "output",
+   "rdp",
+   "remote",
+   "screen",
+   "vnc",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Displays",
+  "group": "",
+  "label": "Use this display",
+  "description": "",
+  "keywords": [
+   "display",
+   "displays",
+   "monitor",
+   "output",
+   "screen",
+   "this",
+   "use"
+  ]
+ },
+ {
+  "page": "Displays",
+  "group": "",
+  "label": "Orientation",
+  "description": "",
+  "keywords": [
+   "displays",
+   "monitor",
+   "orientation",
+   "output",
+   "screen"
+  ]
+ },
+ {
+  "page": "Displays",
+  "group": "",
+  "label": "Resolution",
+  "description": "",
+  "keywords": [
+   "displays",
+   "monitor",
+   "output",
+   "resolution",
+   "screen"
+  ]
+ },
+ {
+  "page": "Displays",
+  "group": "",
+  "label": "Refresh rate",
+  "description": "",
+  "keywords": [
+   "displays",
+   "monitor",
+   "output",
+   "rate",
+   "refresh",
+   "screen"
+  ]
+ },
+ {
+  "page": "Displays",
+  "group": "",
+  "label": "Variable refresh rate",
+  "description": "Matches the refresh rate to games and video for smoother motion.",
+  "keywords": [
+   "and",
+   "animation",
+   "displays",
+   "for",
+   "games",
+   "matches",
+   "monitor",
+   "motion",
+   "output",
+   "rate",
+   "refresh",
+   "screen",
+   "smoother",
+   "the",
+   "variable",
+   "video"
+  ]
+ },
+ {
+  "page": "Displays",
+  "group": "",
+  "label": "Scale",
+  "description": "Makes text, windows and the cursor bigger or smaller.",
+  "keywords": [
+   "and",
+   "bigger",
+   "cursor",
+   "displays",
+   "font",
+   "makes",
+   "monitor",
+   "mouse",
+   "output",
+   "pointer",
+   "scale",
+   "screen",
+   "smaller",
+   "text",
+   "the",
+   "windows"
+  ]
+ },
+ {
+  "page": "Displays",
+  "group": "",
+  "label": "Brightness",
+  "description": "",
+  "keywords": [
+   "backlight",
+   "bright",
+   "brightness",
+   "dim",
+   "displays",
+   "monitor",
+   "output",
+   "screen"
+  ]
+ },
+ {
+  "page": "Displays",
+  "group": "Night light",
+  "label": "Night light now",
+  "description": "Turns night light on or off until the next scheduled change.",
+  "keywords": [
+   "blue light",
+   "change",
+   "day",
+   "displays",
+   "gamma",
+   "light",
+   "light mode",
+   "monitor",
+   "next",
+   "night",
+   "now",
+   "off",
+   "output",
+   "redshift",
+   "scheduled",
+   "screen",
+   "the",
+   "turns",
+   "until",
+   "warm"
+  ]
+ },
+ {
+  "page": "Displays",
+  "group": "Night light",
+  "label": "Schedule",
+  "description": "",
+  "keywords": [
+   "blue light",
+   "day",
+   "displays",
+   "gamma",
+   "light",
+   "light mode",
+   "monitor",
+   "night",
+   "output",
+   "redshift",
+   "schedule",
+   "screen",
+   "warm"
+  ]
+ },
+ {
+  "page": "Displays",
+  "group": "Night light",
+  "label": "Turn on",
+  "description": "",
+  "keywords": [
+   "blue light",
+   "day",
+   "displays",
+   "gamma",
+   "light",
+   "light mode",
+   "monitor",
+   "night",
+   "output",
+   "redshift",
+   "screen",
+   "turn",
+   "warm"
+  ]
+ },
+ {
+  "page": "Displays",
+  "group": "Night light",
+  "label": "Times",
+  "description": "",
+  "keywords": [
+   "blue light",
+   "day",
+   "displays",
+   "gamma",
+   "light",
+   "light mode",
+   "monitor",
+   "night",
+   "output",
+   "redshift",
+   "screen",
+   "times",
+   "warm"
+  ]
+ },
+ {
+  "page": "Displays",
+  "group": "Night light",
+  "label": "Colour temperature",
+  "description": "",
+  "keywords": [
+   "blue light",
+   "color",
+   "colour",
+   "day",
+   "displays",
+   "gamma",
+   "hue",
+   "light",
+   "light mode",
+   "monitor",
+   "night",
+   "output",
+   "redshift",
+   "screen",
+   "temperature",
+   "tint",
+   "warm"
+  ]
+ },
+ {
+  "page": "Sound",
+  "group": "Output",
+  "label": "No output devices",
+  "description": "",
+  "keywords": [
+   "devices",
+   "output",
+   "sound"
+  ]
+ },
+ {
+  "page": "Sound",
+  "group": "Output",
+  "label": "Output device",
+  "description": "",
+  "keywords": [
+   "device",
+   "output",
+   "sound"
+  ]
+ },
+ {
+  "page": "Sound",
+  "group": "Output",
+  "label": "Over-amplification",
+  "description": "Lets the volume go up to 150%. Sound may distort.",
+  "keywords": [
+   "audio",
+   "distort",
+   "lets",
+   "loudness",
+   "may",
+   "output",
+   "over-amplification",
+   "sound",
+   "speaker",
+   "the",
+   "volume"
+  ]
+ },
+ {
+  "page": "Sound",
+  "group": "Output",
+  "label": "Balance",
+  "description": "",
+  "keywords": [
+   "balance",
+   "output",
+   "sound"
+  ]
+ },
+ {
+  "page": "Sound",
+  "group": "Output",
+  "label": "Test speakers",
+  "description": "Plays a short sound on the selected output.",
+  "keywords": [
+   "output",
+   "plays",
+   "selected",
+   "short",
+   "sound",
+   "speakers",
+   "test",
+   "the"
+  ]
+ },
+ {
+  "page": "Sound",
+  "group": "Input",
+  "label": "No input devices",
+  "description": "",
+  "keywords": [
+   "devices",
+   "input",
+   "sound"
+  ]
+ },
+ {
+  "page": "Sound",
+  "group": "Input",
+  "label": "Input device",
+  "description": "",
+  "keywords": [
+   "device",
+   "input",
+   "sound"
+  ]
+ },
+ {
+  "page": "Sound",
+  "group": "Apps",
+  "label": "No apps are playing sound",
+  "description": "",
+  "keywords": [
+   "apps",
+   "are",
+   "playing",
+   "sound"
+  ]
+ },
+ {
+  "page": "Sound",
+  "group": "Sounds",
+  "label": "Battery alerts",
+  "description": "Play a sound when the battery is low or full.",
+  "keywords": [
+   "alerts",
+   "battery",
+   "charge",
+   "charging",
+   "full",
+   "low",
+   "play",
+   "power",
+   "sound",
+   "sounds",
+   "the",
+   "when"
+  ]
+ },
+ {
+  "page": "Sound",
+  "group": "Sounds",
+  "label": "Timer alerts",
+  "description": "Play a sound when a focus timer ends.",
+  "keywords": [
+   "alerts",
+   "ends",
+   "focus",
+   "play",
+   "sound",
+   "sounds",
+   "timer",
+   "when"
+  ]
+ },
+ {
+  "page": "Sound",
+  "group": "Hearing protection",
+  "label": "Limit sudden volume jumps",
+  "description": "Stops apps from raising the volume abruptly.",
+  "keywords": [
+   "abruptly",
+   "apps",
+   "audio",
+   "from",
+   "hearing",
+   "jumps",
+   "limit",
+   "loudness",
+   "protection",
+   "raising",
+   "sound",
+   "speaker",
+   "stops",
+   "sudden",
+   "the",
+   "volume"
+  ]
+ },
+ {
+  "page": "Sound",
+  "group": "Hearing protection",
+  "label": "Largest allowed increase",
+  "description": "",
+  "keywords": [
+   "allowed",
+   "hearing",
+   "increase",
+   "largest",
+   "protection",
+   "sound"
+  ]
+ },
+ {
+  "page": "Sound",
+  "group": "Hearing protection",
+  "label": "Maximum volume",
+  "description": "",
+  "keywords": [
+   "audio",
+   "hearing",
+   "loudness",
+   "maximum",
+   "protection",
+   "sound",
+   "speaker",
+   "volume"
+  ]
+ },
+ {
+  "page": "Power",
+  "group": "Battery",
+  "label": "Battery health",
+  "description": "How much charge the battery holds compared to when it was new.",
+  "keywords": [
+   "battery",
+   "charge",
+   "charging",
+   "compared",
+   "health",
+   "holds",
+   "how",
+   "much",
+   "new",
+   "power",
+   "reboot",
+   "restart",
+   "shutdown",
+   "sleep",
+   "suspend",
+   "the",
+   "was",
+   "when"
+  ]
+ },
+ {
+  "page": "Power",
+  "group": "Power mode",
+  "label": "Power modes aren't available",
+  "description": "The power profiles service can't be reached. Reinstalling power-profiles-daemon usually fixes this.",
+  "keywords": [
+   "aren't",
+   "available",
+   "can't",
+   "fixes",
+   "mode",
+   "modes",
+   "power",
+   "power-profiles-daemon",
+   "profiles",
+   "reached",
+   "reboot",
+   "reinstalling",
+   "restart",
+   "service",
+   "shutdown",
+   "sleep",
+   "suspend",
+   "the",
+   "this",
+   "usually"
+  ]
+ },
+ {
+  "page": "Power",
+  "group": "Power mode",
+  "label": "Performance",
+  "description": "Fast and responsive, uses more power.",
+  "keywords": [
+   "and",
+   "fast",
+   "mode",
+   "more",
+   "performance",
+   "power",
+   "reboot",
+   "responsive",
+   "restart",
+   "shutdown",
+   "sleep",
+   "suspend",
+   "uses"
+  ]
+ },
+ {
+  "page": "Power",
+  "group": "Power mode",
+  "label": "Balanced",
+  "description": "Standard performance and power use.",
+  "keywords": [
+   "and",
+   "balanced",
+   "mode",
+   "performance",
+   "power",
+   "reboot",
+   "restart",
+   "shutdown",
+   "sleep",
+   "standard",
+   "suspend",
+   "use"
+  ]
+ },
+ {
+  "page": "Power",
+  "group": "Power mode",
+  "label": "Power saver",
+  "description": "Lower performance, longer battery life.",
+  "keywords": [
+   "battery",
+   "charge",
+   "charging",
+   "life",
+   "longer",
+   "lower",
+   "mode",
+   "performance",
+   "power",
+   "reboot",
+   "restart",
+   "saver",
+   "shutdown",
+   "sleep",
+   "suspend"
+  ]
+ },
+ {
+  "page": "Power",
+  "group": "Power saving",
+  "label": "Lighter effects on battery",
+  "description": "On battery or in Power Saver, window blur, shadows and animations turn off to save power. They come back on the charger.",
+  "keywords": [
+   "and",
+   "animate",
+   "animations",
+   "back",
+   "battery",
+   "blur",
+   "charge",
+   "charger",
+   "charging",
+   "come",
+   "day",
+   "effects",
+   "light mode",
+   "lighter",
+   "motion",
+   "off",
+   "power",
+   "reboot",
+   "restart",
+   "save",
+   "saver",
+   "saving",
+   "shadows",
+   "shutdown",
+   "sleep",
+   "suspend",
+   "the",
+   "they",
+   "transition",
+   "turn",
+   "window"
+  ]
+ },
+ {
+  "page": "Power",
+  "group": "Power saving",
+  "label": "Screen blank",
+  "description": "Turn the screen off after this long without activity.",
+  "keywords": [
+   "activity",
+   "after",
+   "blank",
+   "display",
+   "long",
+   "monitor",
+   "off",
+   "power",
+   "reboot",
+   "restart",
+   "saving",
+   "screen",
+   "shutdown",
+   "sleep",
+   "suspend",
+   "the",
+   "this",
+   "turn",
+   "without"
+  ]
+ },
+ {
+  "page": "Power",
+  "group": "Power saving",
+  "label": "Sleep",
+  "description": "Server mode is on: the laptop never sleeps or hibernates, on battery or charger, so SSH and Remote Desktop always respond.",
+  "keywords": [
+   "always",
+   "and",
+   "battery",
+   "charge",
+   "charger",
+   "charging",
+   "desktop",
+   "hibernates",
+   "laptop",
+   "mode",
+   "never",
+   "power",
+   "rdp",
+   "reboot",
+   "remote",
+   "respond",
+   "restart",
+   "saving",
+   "server",
+   "shutdown",
+   "sleep",
+   "sleeps",
+   "ssh",
+   "suspend",
+   "the",
+   "vnc",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Power",
+  "group": "Power saving",
+  "label": "When the battery is almost empty",
+  "description": "Shuts down cleanly at 2% to protect the battery.",
+  "keywords": [
+   "almost",
+   "battery",
+   "charge",
+   "charging",
+   "cleanly",
+   "down",
+   "empty",
+   "power",
+   "protect",
+   "reboot",
+   "restart",
+   "saving",
+   "shutdown",
+   "shuts",
+   "sleep",
+   "suspend",
+   "the",
+   "when"
+  ]
+ },
+ {
+  "page": "Power",
+  "group": "Power saving",
+  "label": "When the lid is closed",
+  "description": "Everything keeps running. With an external display connected, it is used alone.",
+  "keywords": [
+   "alone",
+   "closed",
+   "connected",
+   "display",
+   "everything",
+   "external",
+   "keeps",
+   "lid",
+   "monitor",
+   "output",
+   "power",
+   "reboot",
+   "restart",
+   "running",
+   "saving",
+   "screen",
+   "shutdown",
+   "sleep",
+   "suspend",
+   "the",
+   "used",
+   "when",
+   "with"
+  ]
+ },
+ {
+  "page": "Power",
+  "group": "Battery warnings",
+  "label": "Low battery warning",
+  "description": "",
+  "keywords": [
+   "battery",
+   "charge",
+   "charging",
+   "low",
+   "power",
+   "reboot",
+   "restart",
+   "shutdown",
+   "sleep",
+   "suspend",
+   "warning",
+   "warnings"
+  ]
+ },
+ {
+  "page": "Power",
+  "group": "Battery warnings",
+  "label": "Critical battery warning",
+  "description": "",
+  "keywords": [
+   "battery",
+   "charge",
+   "charging",
+   "critical",
+   "power",
+   "reboot",
+   "restart",
+   "shutdown",
+   "sleep",
+   "suspend",
+   "warning",
+   "warnings"
+  ]
+ },
+ {
+  "page": "Power",
+  "group": "Battery warnings",
+  "label": "Suspend at",
+  "description": "",
+  "keywords": [
+   "battery",
+   "charge",
+   "charging",
+   "power",
+   "reboot",
+   "restart",
+   "shutdown",
+   "sleep",
+   "suspend",
+   "warnings"
+  ]
+ },
+ {
+  "page": "Power",
+  "group": "Battery warnings",
+  "label": "Full battery notification",
+  "description": "Let me know when the battery is fully charged.",
+  "keywords": [
+   "alert",
+   "battery",
+   "charge",
+   "charged",
+   "charging",
+   "full",
+   "fully",
+   "know",
+   "let",
+   "notif",
+   "notification",
+   "power",
+   "reboot",
+   "restart",
+   "shutdown",
+   "sleep",
+   "suspend",
+   "the",
+   "warnings",
+   "when"
+  ]
+ },
+ {
+  "page": "Mouse & touchpad",
+  "group": "General",
+  "label": "Primary button",
+  "description": "Order of the left and right buttons on mice and touchpads.",
+  "keywords": [
+   "and",
+   "button",
+   "buttons",
+   "cursor",
+   "general",
+   "left",
+   "mice",
+   "mouse",
+   "order",
+   "pointer",
+   "primary",
+   "right",
+   "the",
+   "touchpad",
+   "touchpads",
+   "trackpad"
+  ]
+ },
+ {
+  "page": "Mouse & touchpad",
+  "group": "Touchpad",
+  "label": "Touchpad speed",
+  "description": "",
+  "keywords": [
+   "cursor",
+   "mouse",
+   "pointer",
+   "speed",
+   "touchpad",
+   "trackpad"
+  ]
+ },
+ {
+  "page": "Mouse & touchpad",
+  "group": "Touchpad",
+  "label": "Pointer acceleration",
+  "description": "Moving faster moves the pointer further.",
+  "keywords": [
+   "acceleration",
+   "cursor",
+   "faster",
+   "further",
+   "mouse",
+   "moves",
+   "moving",
+   "pointer",
+   "the",
+   "touchpad",
+   "trackpad"
+  ]
+ },
+ {
+  "page": "Mouse & touchpad",
+  "group": "Touchpad",
+  "label": "Natural scrolling",
+  "description": "Scrolling moves the content, not the view.",
+  "keywords": [
+   "content",
+   "cursor",
+   "mouse",
+   "moves",
+   "natural",
+   "not",
+   "pointer",
+   "scrolling",
+   "the",
+   "touchpad",
+   "trackpad",
+   "view"
+  ]
+ },
+ {
+  "page": "Mouse & touchpad",
+  "group": "Touchpad",
+  "label": "Scroll speed",
+  "description": "",
+  "keywords": [
+   "cursor",
+   "mouse",
+   "pointer",
+   "scroll",
+   "speed",
+   "touchpad",
+   "trackpad"
+  ]
+ },
+ {
+  "page": "Mouse & touchpad",
+  "group": "Touchpad",
+  "label": "Scroll method",
+  "description": "",
+  "keywords": [
+   "cursor",
+   "method",
+   "mouse",
+   "pointer",
+   "scroll",
+   "touchpad",
+   "trackpad"
+  ]
+ },
+ {
+  "page": "Mouse & touchpad",
+  "group": "Touchpad",
+  "label": "Tap to click",
+  "description": "Tap the touchpad to click.",
+  "keywords": [
+   "click",
+   "cursor",
+   "mouse",
+   "pointer",
+   "tap",
+   "the",
+   "touchpad",
+   "trackpad"
+  ]
+ },
+ {
+  "page": "Mouse & touchpad",
+  "group": "Touchpad",
+  "label": "Tap and drag",
+  "description": "Double-tap and hold to drag.",
+  "keywords": [
+   "and",
+   "cursor",
+   "double-tap",
+   "drag",
+   "hold",
+   "mouse",
+   "pointer",
+   "tap",
+   "touchpad",
+   "trackpad"
+  ]
+ },
+ {
+  "page": "Mouse & touchpad",
+  "group": "Touchpad",
+  "label": "Secondary click",
+  "description": "",
+  "keywords": [
+   "click",
+   "cursor",
+   "mouse",
+   "pointer",
+   "secondary",
+   "touchpad",
+   "trackpad"
+  ]
+ },
+ {
+  "page": "Mouse & touchpad",
+  "group": "Touchpad",
+  "label": "Disable while typing",
+  "description": "Ignore the touchpad while you type.",
+  "keywords": [
+   "cursor",
+   "disable",
+   "ignore",
+   "mouse",
+   "pointer",
+   "the",
+   "touchpad",
+   "trackpad",
+   "type",
+   "typing",
+   "while",
+   "you"
+  ]
+ },
+ {
+  "page": "Mouse & touchpad",
+  "group": "Touchpad",
+  "label": "Middle click emulation",
+  "description": "Press the left and right buttons together for a middle click.",
+  "keywords": [
+   "and",
+   "buttons",
+   "click",
+   "cursor",
+   "emulation",
+   "for",
+   "left",
+   "middle",
+   "mouse",
+   "pointer",
+   "press",
+   "right",
+   "the",
+   "together",
+   "touchpad",
+   "trackpad"
+  ]
+ },
+ {
+  "page": "Mouse & touchpad",
+  "group": "Mouse",
+  "label": "Mouse speed",
+  "description": "",
+  "keywords": [
+   "cursor",
+   "mouse",
+   "pointer",
+   "speed",
+   "touchpad",
+   "trackpad"
+  ]
+ },
+ {
+  "page": "Mouse & touchpad",
+  "group": "Mouse",
+  "label": "Mouse acceleration",
+  "description": "Moving faster moves the pointer further.",
+  "keywords": [
+   "acceleration",
+   "cursor",
+   "faster",
+   "further",
+   "mouse",
+   "moves",
+   "moving",
+   "pointer",
+   "the",
+   "touchpad",
+   "trackpad"
+  ]
+ },
+ {
+  "page": "Mouse & touchpad",
+  "group": "Mouse",
+  "label": "Natural scrolling",
+  "description": "Scrolling moves the content, not the view.",
+  "keywords": [
+   "content",
+   "cursor",
+   "mouse",
+   "moves",
+   "natural",
+   "not",
+   "pointer",
+   "scrolling",
+   "the",
+   "touchpad",
+   "trackpad",
+   "view"
+  ]
+ },
+ {
+  "page": "Mouse & touchpad",
+  "group": "Mouse",
+  "label": "Scroll speed",
+  "description": "",
+  "keywords": [
+   "cursor",
+   "mouse",
+   "pointer",
+   "scroll",
+   "speed",
+   "touchpad",
+   "trackpad"
+  ]
+ },
+ {
+  "page": "Mouse & touchpad",
+  "group": "Touchscreen",
+  "label": "Touchscreen",
+  "description": "Use the screen as an input device.",
+  "keywords": [
+   "cursor",
+   "device",
+   "display",
+   "input",
+   "monitor",
+   "mouse",
+   "pointer",
+   "screen",
+   "the",
+   "touchpad",
+   "touchscreen",
+   "trackpad",
+   "use"
+  ]
+ },
+ {
+  "page": "Keyboard",
+  "group": "Input sources",
+  "label": "Add input source…",
+  "description": "",
+  "keywords": [
+   "add",
+   "input",
+   "keyboard",
+   "keys",
+   "source",
+   "sources",
+   "typing"
+  ]
+ },
+ {
+  "page": "Keyboard",
+  "group": "Input source switching",
+  "label": "Switch input sources with",
+  "description": "",
+  "keywords": [
+   "input",
+   "keyboard",
+   "keys",
+   "source",
+   "sources",
+   "switch",
+   "switching",
+   "typing",
+   "with"
+  ]
+ },
+ {
+  "page": "Keyboard",
+  "group": "Typing",
+  "label": "Repeat delay",
+  "description": "How long to hold a key before it repeats.",
+  "keywords": [
+   "before",
+   "delay",
+   "hold",
+   "how",
+   "key",
+   "keyboard",
+   "keys",
+   "long",
+   "repeat",
+   "repeats",
+   "typing"
+  ]
+ },
+ {
+  "page": "Keyboard",
+  "group": "Typing",
+  "label": "Repeat speed",
+  "description": "",
+  "keywords": [
+   "keyboard",
+   "keys",
+   "repeat",
+   "speed",
+   "typing"
+  ]
+ },
+ {
+  "page": "Keyboard",
+  "group": "Typing",
+  "label": "Num Lock on startup",
+  "description": "On this laptop Num Lock turns U, I, O, J, K, L and M into number keys.",
+  "keywords": [
+   "and",
+   "into",
+   "keyboard",
+   "keys",
+   "laptop",
+   "lock",
+   "lockscreen",
+   "login",
+   "num",
+   "number",
+   "security",
+   "startup",
+   "this",
+   "turns",
+   "typing"
+  ]
+ },
+ {
+  "page": "Keyboard",
+  "group": "Special keys",
+  "label": "Caps Lock key",
+  "description": "",
+  "keywords": [
+   "caps",
+   "key",
+   "keyboard",
+   "keys",
+   "lock",
+   "lockscreen",
+   "login",
+   "security",
+   "special",
+   "typing"
+  ]
+ },
+ {
+  "page": "Keyboard",
+  "group": "Special keys",
+  "label": "Compose key",
+  "description": "Type special characters by pressing it followed by two keys, like ' and e for é.",
+  "keywords": [
+   "and",
+   "characters",
+   "compose",
+   "followed",
+   "for",
+   "key",
+   "keyboard",
+   "keys",
+   "like",
+   "pressing",
+   "special",
+   "two",
+   "type",
+   "typing"
+  ]
+ },
+ {
+  "page": "Keyboard",
+  "group": "Special keys",
+  "label": "Alternate characters key",
+  "description": "Hold it to type characters printed on the keys' third level.",
+  "keywords": [
+   "alternate",
+   "characters",
+   "hold",
+   "key",
+   "keyboard",
+   "keys",
+   "keys'",
+   "level",
+   "printed",
+   "special",
+   "the",
+   "third",
+   "type",
+   "typing"
+  ]
+ },
+ {
+  "page": "Keyboard",
+  "group": "Keyboard shortcuts",
+  "label": "View and customise shortcuts",
+  "description": "",
+  "keywords": [
+   "and",
+   "bindings",
+   "customise",
+   "hotkey",
+   "hotkeys",
+   "keybind",
+   "keybinds",
+   "keyboard",
+   "keys",
+   "shortcuts",
+   "typing",
+   "view"
+  ]
+ },
+ {
+  "page": "Gestures",
+  "group": "Swipe gestures",
+  "label": "Switch desktops",
+  "description": "Swipe left or right to move between desktops.",
+  "keywords": [
+   "between",
+   "desktops",
+   "gestures",
+   "left",
+   "move",
+   "right",
+   "swipe",
+   "switch",
+   "virtual",
+   "workspace",
+   "workspaces"
+  ]
+ },
+ {
+  "page": "Gestures",
+  "group": "Swipe gestures",
+  "label": "Mission Control",
+  "description": "Swipe up to see all windows and desktops, down to go back.",
+  "keywords": [
+   "all",
+   "and",
+   "back",
+   "control",
+   "desktops",
+   "down",
+   "gestures",
+   "mission",
+   "see",
+   "swipe",
+   "virtual",
+   "windows",
+   "workspace",
+   "workspaces"
+  ]
+ },
+ {
+  "page": "Gestures",
+  "group": "Swipe gestures",
+  "label": "Reverse desktop swipe direction",
+  "description": "Desktops follow the direction your fingers move.",
+  "keywords": [
+   "desktop",
+   "desktops",
+   "direction",
+   "fingers",
+   "follow",
+   "gestures",
+   "move",
+   "reverse",
+   "swipe",
+   "the",
+   "virtual",
+   "workspace",
+   "workspaces",
+   "your"
+  ]
+ },
+ {
+  "page": "Gestures",
+  "group": "Swipe gestures",
+  "label": "Swipe distance",
+  "description": "How far to swipe to complete a desktop switch.",
+  "keywords": [
+   "complete",
+   "desktop",
+   "distance",
+   "far",
+   "gestures",
+   "how",
+   "swipe",
+   "switch",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Gestures",
+  "group": "",
+  "label": "No touchpad found",
+  "description": "Gestures need a touchpad.",
+  "keywords": [
+   "found",
+   "gestures",
+   "need",
+   "touchpad",
+   "trackpad"
+  ]
+ },
+ {
+  "page": "Gestures",
+  "group": "Keyboard alternatives",
+  "label": "Mission Control",
+  "description": "",
+  "keywords": [
+   "alternatives",
+   "control",
+   "gestures",
+   "keyboard",
+   "keys",
+   "mission",
+   "typing"
+  ]
+ },
+ {
+  "page": "Gestures",
+  "group": "Keyboard alternatives",
+  "label": "Switch windows",
+  "description": "",
+  "keywords": [
+   "alternatives",
+   "gestures",
+   "keyboard",
+   "keys",
+   "switch",
+   "typing",
+   "windows"
+  ]
+ },
+ {
+  "page": "Gestures",
+  "group": "Keyboard alternatives",
+  "label": "Previous or next desktop",
+  "description": "",
+  "keywords": [
+   "alternatives",
+   "desktop",
+   "gestures",
+   "keyboard",
+   "keys",
+   "next",
+   "previous",
+   "typing",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Keyboard shortcuts",
+  "group": "",
+  "label": "Loading shortcuts…",
+  "description": "",
+  "keywords": [
+   "bindings",
+   "hotkey",
+   "hotkeys",
+   "keybind",
+   "keybinds",
+   "keyboard",
+   "keys",
+   "loading",
+   "shortcuts",
+   "typing"
+  ]
+ },
+ {
+  "page": "Keyboard shortcuts",
+  "group": "",
+  "label": "No shortcuts found",
+  "description": "Try a different search.",
+  "keywords": [
+   "bindings",
+   "different",
+   "found",
+   "hotkey",
+   "hotkeys",
+   "keybind",
+   "keybinds",
+   "keyboard",
+   "keys",
+   "search",
+   "shortcuts",
+   "try",
+   "typing"
+  ]
+ },
+ {
+  "page": "Keyboard shortcuts",
+  "group": "",
+  "label": "Reset all shortcuts",
+  "description": "Undo every change made here, including added shortcuts.",
+  "keywords": [
+   "added",
+   "all",
+   "bindings",
+   "change",
+   "every",
+   "here",
+   "hotkey",
+   "hotkeys",
+   "including",
+   "keybind",
+   "keybinds",
+   "keyboard",
+   "keys",
+   "made",
+   "reset",
+   "shortcuts",
+   "typing",
+   "undo"
+  ]
+ },
+ {
+  "page": "Accessibility",
+  "group": "Seeing",
+  "label": "Screen reader",
+  "description": "",
+  "keywords": [
+   "accessibility",
+   "display",
+   "monitor",
+   "reader",
+   "screen",
+   "seeing"
+  ]
+ },
+ {
+  "page": "Accessibility",
+  "group": "Seeing",
+  "label": "Screen reader support",
+  "description": "Lets Orca and other assistive tools read apps. Apps opened from now on follow the change; all apps after the next sign-in.",
+  "keywords": [
+   "accessibility",
+   "after",
+   "all",
+   "and",
+   "apps",
+   "assistive",
+   "change",
+   "display",
+   "follow",
+   "from",
+   "lets",
+   "monitor",
+   "next",
+   "now",
+   "opened",
+   "orca",
+   "other",
+   "read",
+   "reader",
+   "screen",
+   "seeing",
+   "sign-in",
+   "support",
+   "the",
+   "tools"
+  ]
+ },
+ {
+  "page": "Accessibility",
+  "group": "Seeing",
+  "label": "Large text",
+  "description": "Makes text in apps and in the shell 25% bigger.",
+  "keywords": [
+   "accessibility",
+   "and",
+   "apps",
+   "bigger",
+   "font",
+   "font size",
+   "large",
+   "makes",
+   "seeing",
+   "shell",
+   "text",
+   "the",
+   "zoom"
+  ]
+ },
+ {
+  "page": "Accessibility",
+  "group": "Seeing",
+  "label": "High contrast",
+  "description": "Stronger outlines and colours in apps that support it.",
+  "keywords": [
+   "accessibility",
+   "and",
+   "apps",
+   "color",
+   "colours",
+   "contrast",
+   "high",
+   "hue",
+   "outlines",
+   "seeing",
+   "stronger",
+   "support",
+   "that",
+   "tint"
+  ]
+ },
+ {
+  "page": "Accessibility",
+  "group": "Seeing",
+  "label": "Reduce motion",
+  "description": "Removes movement in the shell, windows and apps; short fades stay.",
+  "keywords": [
+   "accessibility",
+   "and",
+   "animation",
+   "apps",
+   "fades",
+   "motion",
+   "movement",
+   "reduce",
+   "removes",
+   "seeing",
+   "shell",
+   "short",
+   "stay",
+   "the",
+   "windows"
+  ]
+ },
+ {
+  "page": "Accessibility",
+  "group": "Seeing",
+  "label": "Cursor size",
+  "description": "",
+  "keywords": [
+   "accessibility",
+   "cursor",
+   "mouse",
+   "pointer",
+   "seeing",
+   "size"
+  ]
+ },
+ {
+  "page": "Accessibility",
+  "group": "Seeing",
+  "label": "Zoom",
+  "description": "Magnifies the area around the pointer. Super+Plus and Super+Minus also zoom.",
+  "keywords": [
+   "accessibility",
+   "also",
+   "and",
+   "area",
+   "around",
+   "magnifies",
+   "minus",
+   "plus",
+   "pointer",
+   "seeing",
+   "super",
+   "the",
+   "zoom"
+  ]
+ },
+ {
+  "page": "Accessibility",
+  "group": "Typing",
+  "label": "Blinking text cursor",
+  "description": "",
+  "keywords": [
+   "accessibility",
+   "blinking",
+   "cursor",
+   "font",
+   "mouse",
+   "pointer",
+   "text",
+   "typing"
+  ]
+ },
+ {
+  "page": "Accessibility",
+  "group": "Typing",
+  "label": "Hide the pointer while typing",
+  "description": "",
+  "keywords": [
+   "accessibility",
+   "autohide",
+   "hidden",
+   "hide",
+   "pointer",
+   "the",
+   "typing",
+   "visible",
+   "while"
+  ]
+ },
+ {
+  "page": "Accessibility",
+  "group": "Typing",
+  "label": "Repeat keys",
+  "description": "Delay and speed are in Keyboard.",
+  "keywords": [
+   "accessibility",
+   "and",
+   "are",
+   "delay",
+   "keyboard",
+   "keys",
+   "repeat",
+   "speed",
+   "typing"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "Screen lock",
+  "label": "Automatic screen lock",
+  "description": "Lock the screen after a period of inactivity.",
+  "keywords": [
+   "after",
+   "automatic",
+   "display",
+   "inactivity",
+   "lock",
+   "lockscreen",
+   "login",
+   "monitor",
+   "period",
+   "privacy",
+   "screen",
+   "security",
+   "the"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "Screen lock",
+  "label": "Lock after",
+  "description": "",
+  "keywords": [
+   "after",
+   "display",
+   "lock",
+   "lockscreen",
+   "login",
+   "monitor",
+   "privacy",
+   "screen",
+   "security"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "Screen lock",
+  "label": "Lock before sleep",
+  "description": "",
+  "keywords": [
+   "before",
+   "display",
+   "lock",
+   "lockscreen",
+   "login",
+   "monitor",
+   "privacy",
+   "screen",
+   "security",
+   "sleep"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "Screen lock",
+  "label": "Lock when logging in",
+  "description": "",
+  "keywords": [
+   "display",
+   "lock",
+   "lockscreen",
+   "logging",
+   "login",
+   "monitor",
+   "privacy",
+   "screen",
+   "security",
+   "when"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "Screen lock",
+  "label": "Unlock the keyring too",
+  "description": "Browsers and other apps can use saved passwords right away.",
+  "keywords": [
+   "and",
+   "apps",
+   "away",
+   "browsers",
+   "can",
+   "display",
+   "keyring",
+   "lock",
+   "lockscreen",
+   "login",
+   "monitor",
+   "other",
+   "passcode",
+   "passwords",
+   "privacy",
+   "right",
+   "saved",
+   "screen",
+   "secret",
+   "security",
+   "the",
+   "too",
+   "unlock",
+   "use"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "Screen lock",
+  "label": "Ask for the password to shut down or restart",
+  "description": "From the lock screen.",
+  "keywords": [
+   "ask",
+   "display",
+   "down",
+   "for",
+   "from",
+   "lock",
+   "lockscreen",
+   "login",
+   "monitor",
+   "passcode",
+   "password",
+   "privacy",
+   "restart",
+   "screen",
+   "secret",
+   "security",
+   "shut",
+   "the"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "Screen lock",
+  "label": "Use Hyprlock",
+  "description": "Locks with Hyprlock instead of the NexusOS lock screen. The look and glance settings below don't apply to it.",
+  "keywords": [
+   "and",
+   "apply",
+   "below",
+   "display",
+   "don't",
+   "glance",
+   "hyprlock",
+   "instead",
+   "lock",
+   "locks",
+   "lockscreen",
+   "login",
+   "look",
+   "monitor",
+   "nexusos",
+   "privacy",
+   "screen",
+   "security",
+   "settings",
+   "the",
+   "use",
+   "with"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "Screen lock",
+  "label": "Fingerprint",
+  "description": "Unlock with a touch, add or remove fingers",
+  "keywords": [
+   "add",
+   "biometric",
+   "display",
+   "finger",
+   "fingerprint",
+   "fingers",
+   "lock",
+   "lockscreen",
+   "login",
+   "monitor",
+   "privacy",
+   "remove",
+   "screen",
+   "security",
+   "touch",
+   "unlock",
+   "with"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "Lock screen look",
+  "label": "Centre the clock",
+  "description": "",
+  "keywords": [
+   "centre",
+   "clock",
+   "display",
+   "lock",
+   "lockscreen",
+   "login",
+   "look",
+   "monitor",
+   "privacy",
+   "screen",
+   "security",
+   "the",
+   "time"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "Lock screen look",
+  "label": "Show “Locked”",
+  "description": "",
+  "keywords": [
+   "display",
+   "lock",
+   "locked",
+   "lockscreen",
+   "login",
+   "look",
+   "monitor",
+   "privacy",
+   "screen",
+   "security",
+   "show"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "Lock screen look",
+  "label": "Varied shapes for password characters",
+  "description": "",
+  "keywords": [
+   "characters",
+   "display",
+   "for",
+   "lock",
+   "lockscreen",
+   "login",
+   "look",
+   "monitor",
+   "passcode",
+   "password",
+   "privacy",
+   "screen",
+   "secret",
+   "security",
+   "shapes",
+   "varied"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "Lock screen look",
+  "label": "Blur the wallpaper",
+  "description": "",
+  "keywords": [
+   "background",
+   "bg",
+   "blur",
+   "display",
+   "image",
+   "lock",
+   "lockscreen",
+   "login",
+   "look",
+   "monitor",
+   "picture",
+   "privacy",
+   "screen",
+   "security",
+   "the",
+   "wallpaper"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "Lock screen look",
+  "label": "Animations",
+  "description": "The lock screen rises in when locking and lifts away when unlocking.",
+  "keywords": [
+   "and",
+   "animate",
+   "animations",
+   "away",
+   "display",
+   "lifts",
+   "lock",
+   "locking",
+   "lockscreen",
+   "login",
+   "look",
+   "monitor",
+   "motion",
+   "privacy",
+   "rises",
+   "screen",
+   "security",
+   "the",
+   "transition",
+   "unlocking",
+   "when"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "Lock screen look",
+  "label": "Show the NexusOS name",
+  "description": "",
+  "keywords": [
+   "display",
+   "lock",
+   "lockscreen",
+   "login",
+   "look",
+   "monitor",
+   "name",
+   "nexusos",
+   "privacy",
+   "screen",
+   "security",
+   "show",
+   "the"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "Lock screen look",
+  "label": "Extra wallpaper zoom",
+  "description": "",
+  "keywords": [
+   "background",
+   "bg",
+   "display",
+   "extra",
+   "image",
+   "lock",
+   "lockscreen",
+   "login",
+   "look",
+   "monitor",
+   "picture",
+   "privacy",
+   "screen",
+   "security",
+   "wallpaper",
+   "zoom"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "On the lock screen",
+  "label": "Media controls",
+  "description": "The song that's playing, with play, pause and next.",
+  "keywords": [
+   "and",
+   "controls",
+   "display",
+   "lock",
+   "lockscreen",
+   "login",
+   "media",
+   "monitor",
+   "next",
+   "pause",
+   "play",
+   "playing",
+   "privacy",
+   "screen",
+   "security",
+   "song",
+   "that's",
+   "the",
+   "with"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "On the lock screen",
+  "label": "Weather",
+  "description": "",
+  "keywords": [
+   "display",
+   "lock",
+   "lockscreen",
+   "login",
+   "monitor",
+   "privacy",
+   "screen",
+   "security",
+   "the",
+   "weather"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "On the lock screen",
+  "label": "Battery",
+  "description": "",
+  "keywords": [
+   "battery",
+   "charge",
+   "charging",
+   "display",
+   "lock",
+   "lockscreen",
+   "login",
+   "monitor",
+   "power",
+   "privacy",
+   "screen",
+   "security",
+   "the"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "On the lock screen",
+  "label": "Remote sessions",
+  "description": "Says when someone is connected over SSH or remote desktop.",
+  "keywords": [
+   "connected",
+   "desktop",
+   "display",
+   "lock",
+   "lockscreen",
+   "login",
+   "monitor",
+   "over",
+   "privacy",
+   "rdp",
+   "remote",
+   "says",
+   "screen",
+   "security",
+   "sessions",
+   "someone",
+   "ssh",
+   "the",
+   "vnc",
+   "when",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "On the lock screen",
+  "label": "Notifications",
+  "description": "Set in Notifications.",
+  "keywords": [
+   "alert",
+   "alerts",
+   "display",
+   "lock",
+   "lockscreen",
+   "login",
+   "monitor",
+   "notif",
+   "notifications",
+   "notifs",
+   "privacy",
+   "screen",
+   "security",
+   "set",
+   "the"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "Location",
+  "label": "Location services",
+  "description": "Lets the weather use your approximate location. When off, the city in Desktop › Weather is used.",
+  "keywords": [
+   "approximate",
+   "city",
+   "desktop",
+   "display",
+   "lets",
+   "location",
+   "lock",
+   "lockscreen",
+   "login",
+   "monitor",
+   "off",
+   "privacy",
+   "screen",
+   "security",
+   "services",
+   "the",
+   "use",
+   "used",
+   "weather",
+   "when",
+   "workspace",
+   "your"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "Camera and microphone",
+  "label": "Usage indicators",
+  "description": "An icon appears in the top bar while an app uses the microphone, camera or screen sharing.",
+  "keywords": [
+   "and",
+   "app",
+   "appears",
+   "bar",
+   "camera",
+   "display",
+   "icon",
+   "indicators",
+   "input",
+   "lock",
+   "lockscreen",
+   "login",
+   "mic",
+   "microphone",
+   "monitor",
+   "panel",
+   "privacy",
+   "screen",
+   "security",
+   "sharing",
+   "statusbar",
+   "taskbar",
+   "the",
+   "top",
+   "topbar",
+   "usage",
+   "uses",
+   "while"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "History and trash",
+  "label": "File history",
+  "description": "Apps remember the files you opened recently.",
+  "keywords": [
+   "and",
+   "apps",
+   "display",
+   "file",
+   "files",
+   "history",
+   "lock",
+   "lockscreen",
+   "login",
+   "monitor",
+   "opened",
+   "privacy",
+   "recently",
+   "remember",
+   "screen",
+   "security",
+   "the",
+   "trash",
+   "you"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "History and trash",
+  "label": "Clear file history",
+  "description": "",
+  "keywords": [
+   "and",
+   "clear",
+   "display",
+   "file",
+   "history",
+   "lock",
+   "lockscreen",
+   "login",
+   "monitor",
+   "privacy",
+   "screen",
+   "security",
+   "trash"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "History and trash",
+  "label": "Clear clipboard history",
+  "description": "",
+  "keywords": [
+   "and",
+   "clear",
+   "clipboard",
+   "copy",
+   "display",
+   "history",
+   "lock",
+   "lockscreen",
+   "login",
+   "monitor",
+   "paste",
+   "privacy",
+   "screen",
+   "security",
+   "trash"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "History and trash",
+  "label": "Empty trash",
+  "description": "",
+  "keywords": [
+   "and",
+   "display",
+   "empty",
+   "history",
+   "lock",
+   "lockscreen",
+   "login",
+   "monitor",
+   "privacy",
+   "screen",
+   "security",
+   "trash"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "Work safety",
+  "label": "Hide unsafe images in clipboard history",
+  "description": "",
+  "keywords": [
+   "autohide",
+   "clipboard",
+   "copy",
+   "display",
+   "hidden",
+   "hide",
+   "history",
+   "images",
+   "lock",
+   "lockscreen",
+   "login",
+   "monitor",
+   "paste",
+   "privacy",
+   "safety",
+   "screen",
+   "security",
+   "unsafe",
+   "visible",
+   "work"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "Work safety",
+  "label": "Hide unsafe wallpapers",
+  "description": "",
+  "keywords": [
+   "autohide",
+   "background",
+   "bg",
+   "display",
+   "hidden",
+   "hide",
+   "image",
+   "lock",
+   "lockscreen",
+   "login",
+   "monitor",
+   "picture",
+   "privacy",
+   "safety",
+   "screen",
+   "security",
+   "unsafe",
+   "visible",
+   "wallpapers",
+   "work"
+  ]
+ },
+ {
+  "page": "Fingerprint",
+  "group": "Fingerprints",
+  "label": "Checking the sensor…",
+  "description": "",
+  "keywords": [
+   "biometric",
+   "checking",
+   "finger",
+   "fingerprint",
+   "fingerprints",
+   "sensor",
+   "the"
+  ]
+ },
+ {
+  "page": "Fingerprint",
+  "group": "Fingerprints",
+  "label": "No fingerprint sensor found",
+  "description": "fprintd can't see a supported sensor.",
+  "keywords": [
+   "biometric",
+   "can't",
+   "finger",
+   "fingerprint",
+   "fingerprints",
+   "found",
+   "fprintd",
+   "see",
+   "sensor",
+   "supported"
+  ]
+ },
+ {
+  "page": "Fingerprint",
+  "group": "Fingerprints",
+  "label": "No fingerprints yet",
+  "description": "Add one to unlock the screen with a touch.",
+  "keywords": [
+   "add",
+   "biometric",
+   "display",
+   "finger",
+   "fingerprint",
+   "fingerprints",
+   "lockscreen",
+   "login",
+   "monitor",
+   "one",
+   "screen",
+   "security",
+   "the",
+   "touch",
+   "unlock",
+   "with",
+   "yet"
+  ]
+ },
+ {
+  "page": "Fingerprint",
+  "group": "Use",
+  "label": "Use fingerprint to unlock the screen",
+  "description": "After 5 tries that don't match, the lock screen asks for your password.",
+  "keywords": [
+   "after",
+   "asks",
+   "biometric",
+   "display",
+   "don't",
+   "finger",
+   "fingerprint",
+   "for",
+   "lock",
+   "lockscreen",
+   "login",
+   "match",
+   "monitor",
+   "passcode",
+   "password",
+   "screen",
+   "secret",
+   "security",
+   "that",
+   "the",
+   "tries",
+   "unlock",
+   "use",
+   "your"
+  ]
+ },
+ {
+  "page": "Fingerprint",
+  "group": "Use",
+  "label": "Test your fingerprint",
+  "description": "Check that the sensor recognises you.",
+  "keywords": [
+   "biometric",
+   "check",
+   "finger",
+   "fingerprint",
+   "recognises",
+   "sensor",
+   "test",
+   "that",
+   "the",
+   "use",
+   "you",
+   "your"
+  ]
+ },
+ {
+  "page": "Updates",
+  "group": "Options",
+  "label": "Check for updates automatically",
+  "description": "The top bar shows when updates are waiting. Nothing is installed without you.",
+  "keywords": [
+   "are",
+   "automatically",
+   "bar",
+   "calendar",
+   "check",
+   "day",
+   "for",
+   "installed",
+   "nothing",
+   "options",
+   "packages",
+   "panel",
+   "shows",
+   "statusbar",
+   "taskbar",
+   "the",
+   "top",
+   "topbar",
+   "updates",
+   "upgrade",
+   "waiting",
+   "when",
+   "without",
+   "you"
+  ]
+ },
+ {
+  "page": "Updates",
+  "group": "Options",
+  "label": "Check every",
+  "description": "",
+  "keywords": [
+   "calendar",
+   "check",
+   "day",
+   "every",
+   "options",
+   "packages",
+   "updates",
+   "upgrade"
+  ]
+ },
+ {
+  "page": "Updates",
+  "group": "Options",
+  "label": "Include AUR packages",
+  "description": "Also updates packages built from the AUR (yay). Slower, and they may need a confirmation.",
+  "keywords": [
+   "also",
+   "and",
+   "aur",
+   "built",
+   "calendar",
+   "confirmation",
+   "day",
+   "from",
+   "include",
+   "may",
+   "need",
+   "options",
+   "packages",
+   "slower",
+   "the",
+   "they",
+   "updates",
+   "upgrade",
+   "yay"
+  ]
+ },
+ {
+  "page": "Updates",
+  "group": "Options",
+  "label": "Hyprland plugins rebuild themselves",
+  "description": "After a Hyprland update, nexus-update rebuilds the title bar and window snapping plugins for the new version.",
+  "keywords": [
+   "after",
+   "and",
+   "bar",
+   "calendar",
+   "day",
+   "for",
+   "hyprland",
+   "new",
+   "nexus-update",
+   "options",
+   "packages",
+   "panel",
+   "plugins",
+   "rebuild",
+   "rebuilds",
+   "snapping",
+   "statusbar",
+   "taskbar",
+   "the",
+   "themselves",
+   "title",
+   "topbar",
+   "update",
+   "updates",
+   "upgrade",
+   "version",
+   "window"
+  ]
+ },
+ {
+  "page": "Updates",
+  "group": "Options",
+  "label": "Updates never run on their own",
+  "description": "Checking only looks. Installing happens in a terminal when you press Update now.",
+  "keywords": [
+   "calendar",
+   "checking",
+   "day",
+   "happens",
+   "installing",
+   "looks",
+   "never",
+   "now",
+   "only",
+   "options",
+   "own",
+   "packages",
+   "press",
+   "run",
+   "terminal",
+   "their",
+   "update",
+   "updates",
+   "upgrade",
+   "when",
+   "you"
+  ]
+ },
+ {
+  "page": "About",
+  "group": "",
+  "label": "Model",
+  "description": "",
+  "keywords": [
+   "about",
+   "model"
+  ]
+ },
+ {
+  "page": "About",
+  "group": "",
+  "label": "Processor",
+  "description": "",
+  "keywords": [
+   "about",
+   "processor"
+  ]
+ },
+ {
+  "page": "About",
+  "group": "",
+  "label": "Memory",
+  "description": "",
+  "keywords": [
+   "about",
+   "memory"
+  ]
+ },
+ {
+  "page": "About",
+  "group": "",
+  "label": "Graphics",
+  "description": "",
+  "keywords": [
+   "about",
+   "graphics"
+  ]
+ },
+ {
+  "page": "About",
+  "group": "",
+  "label": "Disk capacity",
+  "description": "",
+  "keywords": [
+   "about",
+   "capacity",
+   "disk"
+  ]
+ },
+ {
+  "page": "About",
+  "group": "",
+  "label": "Operating system",
+  "description": "",
+  "keywords": [
+   "about",
+   "operating",
+   "system"
+  ]
+ },
+ {
+  "page": "About",
+  "group": "",
+  "label": "Base system",
+  "description": "",
+  "keywords": [
+   "about",
+   "base",
+   "system"
+  ]
+ },
+ {
+  "page": "About",
+  "group": "",
+  "label": "Kernel",
+  "description": "",
+  "keywords": [
+   "about",
+   "kernel"
+  ]
+ },
+ {
+  "page": "About",
+  "group": "",
+  "label": "Compositor",
+  "description": "",
+  "keywords": [
+   "about",
+   "compositor"
+  ]
+ },
+ {
+  "page": "About",
+  "group": "",
+  "label": "Windowing system",
+  "description": "",
+  "keywords": [
+   "about",
+   "system",
+   "windowing"
+  ]
+ },
+ {
+  "page": "About",
+  "group": "",
+  "label": "Device name",
+  "description": "",
+  "keywords": [
+   "about",
+   "device",
+   "name"
+  ]
+ },
+ {
+  "page": "About",
+  "group": "",
+  "label": "Legal notices",
+  "description": "Open-source licenses for the software in NexusOS.",
+  "keywords": [
+   "about",
+   "for",
+   "legal",
+   "licenses",
+   "nexusos",
+   "notices",
+   "open-source",
+   "software",
+   "the"
+  ]
+ },
+ {
+  "page": "Users",
+  "group": "Account",
+  "label": "Name",
+  "description": "",
+  "keywords": [
+   "account",
+   "name",
+   "users"
+  ]
+ },
+ {
+  "page": "Users",
+  "group": "Account",
+  "label": "Password",
+  "description": "Opens a terminal to change your password.",
+  "keywords": [
+   "account",
+   "change",
+   "opens",
+   "passcode",
+   "password",
+   "secret",
+   "terminal",
+   "users",
+   "your"
+  ]
+ },
+ {
+  "page": "Date & time",
+  "group": "",
+  "label": "Automatic date and time",
+  "description": "Uses the internet to keep the clock right. Changing this needs your password.",
+  "keywords": [
+   "and",
+   "automatic",
+   "calendar",
+   "changing",
+   "clock",
+   "date",
+   "day",
+   "internet",
+   "keep",
+   "lockscreen",
+   "login",
+   "needs",
+   "passcode",
+   "password",
+   "right",
+   "secret",
+   "security",
+   "the",
+   "this",
+   "time",
+   "uses",
+   "your"
+  ]
+ },
+ {
+  "page": "Date & time",
+  "group": "",
+  "label": "Time zone",
+  "description": "",
+  "keywords": [
+   "calendar",
+   "date",
+   "day",
+   "time",
+   "zone"
+  ]
+ },
+ {
+  "page": "Date & time",
+  "group": "Clock",
+  "label": "Time format",
+  "description": "",
+  "keywords": [
+   "calendar",
+   "clock",
+   "date",
+   "day",
+   "format",
+   "lockscreen",
+   "login",
+   "security",
+   "time"
+  ]
+ },
+ {
+  "page": "Date & time",
+  "group": "Clock",
+  "label": "Show seconds",
+  "description": "",
+  "keywords": [
+   "calendar",
+   "clock",
+   "date",
+   "day",
+   "lockscreen",
+   "login",
+   "seconds",
+   "security",
+   "show",
+   "time"
+  ]
+ },
+ {
+  "page": "Region & language",
+  "group": "Language",
+  "label": "Shell language",
+  "description": "Language of the top bar, sidebars and other shell parts.",
+  "keywords": [
+   "and",
+   "bar",
+   "language",
+   "locale",
+   "other",
+   "panel",
+   "parts",
+   "region",
+   "shell",
+   "sidebars",
+   "statusbar",
+   "taskbar",
+   "the",
+   "top",
+   "topbar",
+   "translation"
+  ]
+ },
+ {
+  "page": "Region & language",
+  "group": "Language",
+  "label": "System language",
+  "description": "",
+  "keywords": [
+   "language",
+   "locale",
+   "region",
+   "system",
+   "translation"
+  ]
+ },
+ {
+  "page": "Region & language",
+  "group": "Formats",
+  "label": "Calendar",
+  "description": "First day of the week and date names in the calendar.",
+  "keywords": [
+   "and",
+   "calendar",
+   "date",
+   "day",
+   "first",
+   "formats",
+   "language",
+   "locale",
+   "names",
+   "region",
+   "the",
+   "translation",
+   "week"
+  ]
+ },
+ {
+  "page": "Region & language",
+  "group": "Formats",
+  "label": "Short date",
+  "description": "",
+  "keywords": [
+   "calendar",
+   "date",
+   "day",
+   "formats",
+   "language",
+   "locale",
+   "region",
+   "short",
+   "translation"
+  ]
+ },
+ {
+  "page": "Region & language",
+  "group": "Formats",
+  "label": "Date in the top bar",
+  "description": "",
+  "keywords": [
+   "bar",
+   "calendar",
+   "date",
+   "day",
+   "formats",
+   "language",
+   "locale",
+   "panel",
+   "region",
+   "statusbar",
+   "taskbar",
+   "the",
+   "top",
+   "topbar",
+   "translation"
+  ]
+ },
+ {
+  "page": "Sharing",
+  "group": "",
+  "label": "Device name",
+  "description": "How this computer appears to other devices. Needs your password.",
+  "keywords": [
+   "appears",
+   "computer",
+   "device",
+   "devices",
+   "how",
+   "name",
+   "needs",
+   "other",
+   "passcode",
+   "password",
+   "secret",
+   "sharing",
+   "this",
+   "your"
+  ]
+ },
+ {
+  "page": "Sharing",
+  "group": "Remote login (SSH)",
+  "label": "Remote login",
+  "description": "",
+  "keywords": [
+   "login",
+   "remote",
+   "sharing",
+   "ssh"
+  ]
+ },
+ {
+  "page": "Sharing",
+  "group": "Remote desktop (RDP)",
+  "label": "Remote desktop",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "rdp",
+   "remote",
+   "sharing",
+   "vnc",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Sharing",
+  "group": "Remote desktop (RDP)",
+  "label": "Remote desktop password",
+  "description": "",
+  "keywords": [
+   "desktop",
+   "passcode",
+   "password",
+   "rdp",
+   "remote",
+   "secret",
+   "sharing",
+   "vnc",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Advanced",
+  "group": "Configuration file",
+  "label": "config.json",
+  "description": "",
+  "keywords": [
+   "advanced",
+   "config",
+   "configuration",
+   "file",
+   "json"
+  ]
+ },
+ {
+  "page": "Advanced",
+  "group": "AI",
+  "label": "AI features",
+  "description": "The assistant in the left sidebar and other AI helpers.",
+  "keywords": [
+   "advanced",
+   "and",
+   "assistant",
+   "features",
+   "helpers",
+   "left",
+   "other",
+   "panel",
+   "sidebar",
+   "statusbar",
+   "taskbar",
+   "the",
+   "topbar"
+  ]
+ },
+ {
+  "page": "Advanced",
+  "group": "AI",
+  "label": "Assistant instructions",
+  "description": "The system prompt. {DISTRO}, {DE}, {DATETIME} and {WINDOWCLASS} are filled in.",
+  "keywords": [
+   "advanced",
+   "and",
+   "are",
+   "assistant",
+   "calendar",
+   "datetime",
+   "day",
+   "distro",
+   "filled",
+   "instructions",
+   "prompt",
+   "system",
+   "the",
+   "windowclass"
+  ]
+ },
+ {
+  "page": "Advanced",
+  "group": "AI",
+  "label": "Translate the shell",
+  "description": "Generates a translation with Gemini. Takes about 2 minutes and needs a Gemini API key.",
+  "keywords": [
+   "about",
+   "advanced",
+   "and",
+   "api",
+   "gemini",
+   "generates",
+   "key",
+   "minutes",
+   "needs",
+   "shell",
+   "takes",
+   "the",
+   "translate",
+   "translation",
+   "with"
+  ]
+ },
+ {
+  "page": "Advanced",
+  "group": "Content",
+  "label": "Anime content",
+  "description": "Anime wallpaper sources and similar extras.",
+  "keywords": [
+   "advanced",
+   "and",
+   "anime",
+   "background",
+   "bg",
+   "content",
+   "extras",
+   "image",
+   "picture",
+   "similar",
+   "sources",
+   "wallpaper"
+  ]
+ },
+ {
+  "page": "Advanced",
+  "group": "Cheat sheet",
+  "label": "Super key symbol",
+  "description": "",
+  "keywords": [
+   "advanced",
+   "cheat",
+   "key",
+   "sheet",
+   "super",
+   "symbol"
+  ]
+ },
+ {
+  "page": "Advanced",
+  "group": "Cheat sheet",
+  "label": "Mac-style modifier symbols",
+  "description": "For example ⌃ for Ctrl and ⇧ for Shift.",
+  "keywords": [
+   "advanced",
+   "and",
+   "cheat",
+   "ctrl",
+   "example",
+   "for",
+   "mac-style",
+   "modifier",
+   "sheet",
+   "shift",
+   "symbols"
+  ]
+ },
+ {
+  "page": "Advanced",
+  "group": "Cheat sheet",
+  "label": "Symbols for function keys",
+  "description": "",
+  "keywords": [
+   "advanced",
+   "cheat",
+   "for",
+   "function",
+   "keys",
+   "sheet",
+   "symbols"
+  ]
+ },
+ {
+  "page": "Advanced",
+  "group": "Cheat sheet",
+  "label": "Symbols for mouse buttons",
+  "description": "",
+  "keywords": [
+   "advanced",
+   "buttons",
+   "cheat",
+   "cursor",
+   "for",
+   "mouse",
+   "pointer",
+   "sheet",
+   "symbols"
+  ]
+ },
+ {
+  "page": "Advanced",
+  "group": "Cheat sheet",
+  "label": "Separate key caps",
+  "description": "Shows Ctrl + A instead of Ctrl A.",
+  "keywords": [
+   "advanced",
+   "caps",
+   "cheat",
+   "ctrl",
+   "instead",
+   "key",
+   "separate",
+   "sheet",
+   "shows"
+  ]
+ },
+ {
+  "page": "Advanced",
+  "group": "Cheat sheet",
+  "label": "Key text size",
+  "description": "",
+  "keywords": [
+   "advanced",
+   "cheat",
+   "font",
+   "key",
+   "sheet",
+   "size",
+   "text"
+  ]
+ },
+ {
+  "page": "Advanced",
+  "group": "Cheat sheet",
+  "label": "Description text size",
+  "description": "",
+  "keywords": [
+   "advanced",
+   "cheat",
+   "description",
+   "font",
+   "sheet",
+   "size",
+   "text"
+  ]
+ },
+ {
+  "page": "Advanced",
+  "group": "Services",
+  "label": "Song recognition gives up after",
+  "description": "",
+  "keywords": [
+   "advanced",
+   "after",
+   "gives",
+   "recognition",
+   "services",
+   "song"
+  ]
+ },
+ {
+  "page": "Advanced",
+  "group": "Services",
+  "label": "Song recognition listens every",
+  "description": "",
+  "keywords": [
+   "advanced",
+   "every",
+   "listens",
+   "recognition",
+   "services",
+   "song"
+  ]
+ },
+ {
+  "page": "Advanced",
+  "group": "Services",
+  "label": "Update system resources every",
+  "description": "",
+  "keywords": [
+   "advanced",
+   "calendar",
+   "day",
+   "every",
+   "resources",
+   "services",
+   "system",
+   "update"
+  ]
+ },
+ {
+  "page": "Advanced",
+  "group": "Services",
+  "label": "Web user agent",
+  "description": "Sent to online services that need one.",
+  "keywords": [
+   "advanced",
+   "agent",
+   "need",
+   "one",
+   "online",
+   "sent",
+   "services",
+   "that",
+   "user",
+   "web"
+  ]
+ }
+]

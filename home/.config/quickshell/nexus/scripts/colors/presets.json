@@ -1,0 +1,56 @@
+{
+  "_doc": "NexusOS colour presets (Settings > Theme & colours). Each preset has a dark and a light variant that follow the light/dark switch. Per mode: bg = window background, lowest/s0/s1 = surface scale (lowest container, high, highest), fg/fg2 = text, outline, accents, term = terminal background, foreground and the 16 ANSI colours (ansi[0] = colour 0, ansi[7] is replaced by fg). material: true = plain Material You from `seed` (no fixed surfaces). Read by scripts/colors/preset_theme.py and the Settings gallery.",
+  "presets": [
+    { "id": "nexusos", "name": "NexusOS", "variants": "Material You", "material": true, "seed": "#7b8cde",
+      "dark":  { "bg": "#121318", "lowest": "#0d0e13", "s0": "#292a2f", "s1": "#34343a", "fg": "#e3e1e9", "fg2": "#c6c5d0", "outline": "#90909a", "primary": "#b9c3ff", "secondary": "#c3c5dd", "tertiary": "#e5bad9", "error": "#ffb4ab" },
+      "light": { "bg": "#fbf8ff", "lowest": "#ffffff", "s0": "#e9e7ef", "s1": "#e3e1e9", "fg": "#1b1b21", "fg2": "#45464f", "outline": "#767680", "primary": "#505b92", "secondary": "#5a5d72", "tertiary": "#76546e", "error": "#ba1a1a" } },
+
+    { "id": "catppuccin", "name": "Catppuccin", "variants": "Mocha · Latte",
+      "dark":  { "bg": "#1e1e2e", "lowest": "#11111b", "s0": "#313244", "s1": "#45475a", "fg": "#cdd6f4", "fg2": "#bac2de", "outline": "#7f849c", "primary": "#cba6f7", "secondary": "#b4befe", "tertiary": "#f5c2e7", "error": "#f38ba8",
+        "term": { "bg": "#1e1e2e", "fg": "#cdd6f4", "ansi": ["#45475a","#f38ba8","#a6e3a1","#f9e2af","#89b4fa","#f5c2e7","#94e2d5","#bac2de","#585b70","#f38ba8","#a6e3a1","#f9e2af","#89b4fa","#f5c2e7","#94e2d5","#a6adc8"] } },
+      "light": { "bg": "#eff1f5", "lowest": "#f7f8fa", "s0": "#dce0e8", "s1": "#ccd0da", "fg": "#4c4f69", "fg2": "#5c5f77", "outline": "#8c8fa1", "primary": "#8839ef", "secondary": "#7287fd", "tertiary": "#ea76cb", "error": "#d20f39",
+        "term": { "bg": "#eff1f5", "fg": "#4c4f69", "ansi": ["#5c5f77","#d20f39","#40a02b","#df8e1d","#1e66f5","#ea76cb","#179299","#acb0be","#6c6f85","#d20f39","#40a02b","#df8e1d","#1e66f5","#ea76cb","#179299","#bcc0cc"] } } },
+
+    { "id": "dracula", "name": "Dracula", "variants": "Dracula · Alucard",
+      "dark":  { "bg": "#282a36", "lowest": "#191a21", "s0": "#343746", "s1": "#44475a", "fg": "#f8f8f2", "fg2": "#c9cad6", "outline": "#6272a4", "primary": "#bd93f9", "secondary": "#ff79c6", "tertiary": "#8be9fd", "error": "#ff5555",
+        "term": { "bg": "#282a36", "fg": "#f8f8f2", "ansi": ["#21222c","#ff5555","#50fa7b","#f1fa8c","#bd93f9","#ff79c6","#8be9fd","#f8f8f2","#6272a4","#ff6e6e","#69ff94","#ffffa5","#d6acff","#ff92df","#a4ffff","#ffffff"] } },
+      "light": { "bg": "#fffbeb", "lowest": "#fffdf5", "s0": "#efecd9", "s1": "#e3dfc8", "fg": "#1f1f1f", "fg2": "#45433a", "outline": "#6c664b", "primary": "#644ac9", "secondary": "#a3144d", "tertiary": "#036a96", "error": "#cb3a2a",
+        "term": { "bg": "#fffbeb", "fg": "#1f1f1f", "ansi": ["#1f1f1f","#cb3a2a","#14710a","#846e15","#644ac9","#a3144d","#036a96","#6c664b","#6c664b","#d74c3d","#198d0c","#9e841a","#7862d0","#bf185a","#047fb4","#2c2b31"] } } },
+
+    { "id": "rosepine", "name": "Rosé Pine", "variants": "Main · Dawn",
+      "dark":  { "bg": "#191724", "lowest": "#13111d", "s0": "#26233a", "s1": "#403d52", "fg": "#e0def4", "fg2": "#908caa", "outline": "#6e6a86", "primary": "#c4a7e7", "secondary": "#ebbcba", "tertiary": "#9ccfd8", "error": "#eb6f92",
+        "term": { "bg": "#191724", "fg": "#e0def4", "ansi": ["#26233a","#eb6f92","#31748f","#f6c177","#9ccfd8","#c4a7e7","#ebbcba","#e0def4","#6e6a86","#eb6f92","#31748f","#f6c177","#9ccfd8","#c4a7e7","#ebbcba","#e0def4"] } },
+      "light": { "bg": "#faf4ed", "lowest": "#fffaf3", "s0": "#f2e9e1", "s1": "#dfdad9", "fg": "#575279", "fg2": "#797593", "outline": "#9893a5", "primary": "#907aa9", "secondary": "#d7827e", "tertiary": "#286983", "error": "#b4637a",
+        "term": { "bg": "#faf4ed", "fg": "#575279", "ansi": ["#575279","#b4637a","#286983","#ea9d34","#56949f","#907aa9","#d7827e","#575279","#9893a5","#b4637a","#286983","#ea9d34","#56949f","#907aa9","#d7827e","#575279"] } } },
+
+    { "id": "nord", "name": "Nord", "variants": "Polar Night · Snow Storm",
+      "dark":  { "bg": "#2e3440", "lowest": "#262b35", "s0": "#3b4252", "s1": "#434c5e", "fg": "#eceff4", "fg2": "#d8dee9", "outline": "#616e88", "primary": "#88c0d0", "secondary": "#81a1c1", "tertiary": "#b48ead", "error": "#bf616a",
+        "term": { "bg": "#2e3440", "fg": "#d8dee9", "ansi": ["#3b4252","#bf616a","#a3be8c","#ebcb8b","#81a1c1","#b48ead","#88c0d0","#e5e9f0","#4c566a","#bf616a","#a3be8c","#ebcb8b","#81a1c1","#b48ead","#8fbcbb","#eceff4"] } },
+      "light": { "bg": "#eceff4", "lowest": "#f5f7fa", "s0": "#e5e9f0", "s1": "#d8dee9", "fg": "#2e3440", "fg2": "#4c566a", "outline": "#7b88a1", "primary": "#5e81ac", "secondary": "#4c7a8c", "tertiary": "#8f6a8a", "error": "#bf616a",
+        "term": { "bg": "#eceff4", "fg": "#2e3440", "ansi": ["#3b4252","#a5444f","#5f7a46","#9a7524","#4a6d96","#86607f","#3f7f8c","#4c566a","#7b88a1","#bf616a","#6f8a55","#b08a35","#5e81ac","#9a7095","#4d8f9c","#2e3440"] } } },
+
+    { "id": "gruvbox", "name": "Gruvbox", "variants": "Dark · Light",
+      "dark":  { "bg": "#282828", "lowest": "#1d2021", "s0": "#3c3836", "s1": "#504945", "fg": "#ebdbb2", "fg2": "#bdae93", "outline": "#928374", "primary": "#fabd2f", "secondary": "#83a598", "tertiary": "#8ec07c", "error": "#fb4934",
+        "term": { "bg": "#282828", "fg": "#ebdbb2", "ansi": ["#282828","#cc241d","#98971a","#d79921","#458588","#b16286","#689d6a","#a89984","#928374","#fb4934","#b8bb26","#fabd2f","#83a598","#d3869b","#8ec07c","#ebdbb2"] } },
+      "light": { "bg": "#fbf1c7", "lowest": "#f9f5d7", "s0": "#ebdbb2", "s1": "#d5c4a1", "fg": "#3c3836", "fg2": "#504945", "outline": "#928374", "primary": "#b57614", "secondary": "#076678", "tertiary": "#427b58", "error": "#9d0006",
+        "term": { "bg": "#fbf1c7", "fg": "#3c3836", "ansi": ["#3c3836","#cc241d","#98971a","#d79921","#458588","#b16286","#689d6a","#7c6f64","#928374","#9d0006","#79740e","#b57614","#076678","#8f3f71","#427b58","#3c3836"] } } },
+
+    { "id": "tokyonight", "name": "Tokyo Night", "variants": "Night · Day",
+      "dark":  { "bg": "#1a1b26", "lowest": "#16161e", "s0": "#24283b", "s1": "#2f3549", "fg": "#c0caf5", "fg2": "#a9b1d6", "outline": "#565f89", "primary": "#7aa2f7", "secondary": "#bb9af7", "tertiary": "#7dcfff", "error": "#f7768e",
+        "term": { "bg": "#1a1b26", "fg": "#c0caf5", "ansi": ["#15161e","#f7768e","#9ece6a","#e0af68","#7aa2f7","#bb9af7","#7dcfff","#a9b1d6","#414868","#f7768e","#9ece6a","#e0af68","#7aa2f7","#bb9af7","#7dcfff","#c0caf5"] } },
+      "light": { "bg": "#e1e2e7", "lowest": "#e9e9ed", "s0": "#d0d5e3", "s1": "#c4c8da", "fg": "#3760bf", "fg2": "#6172b0", "outline": "#848cb5", "primary": "#2e7de9", "secondary": "#9854f1", "tertiary": "#007197", "error": "#f52a65",
+        "term": { "bg": "#e1e2e7", "fg": "#3760bf", "ansi": ["#3760bf","#f52a65","#587539","#8c6c3e","#2e7de9","#9854f1","#007197","#6172b0","#a1a6c5","#f52a65","#587539","#8c6c3e","#2e7de9","#9854f1","#007197","#3760bf"] } } },
+
+    { "id": "everforest", "name": "Everforest", "variants": "Dark · Light",
+      "dark":  { "bg": "#2d353b", "lowest": "#232a2e", "s0": "#343f44", "s1": "#3d484d", "fg": "#d3c6aa", "fg2": "#9da9a0", "outline": "#7a8478", "primary": "#a7c080", "secondary": "#83c092", "tertiary": "#dbbc7f", "error": "#e67e80",
+        "term": { "bg": "#2d353b", "fg": "#d3c6aa", "ansi": ["#343f44","#e67e80","#a7c080","#dbbc7f","#7fbbb3","#d699b6","#83c092","#d3c6aa","#859289","#e67e80","#a7c080","#dbbc7f","#7fbbb3","#d699b6","#83c092","#d3c6aa"] } },
+      "light": { "bg": "#fdf6e3", "lowest": "#fffbef", "s0": "#efebd4", "s1": "#e6e2cc", "fg": "#5c6a72", "fg2": "#829181", "outline": "#a6b0a0", "primary": "#8da101", "secondary": "#35a77c", "tertiary": "#dfa000", "error": "#f85552",
+        "term": { "bg": "#fdf6e3", "fg": "#5c6a72", "ansi": ["#5c6a72","#f85552","#8da101","#dfa000","#3a94c5","#df69ba","#35a77c","#939f91","#a6b0a0","#f85552","#8da101","#dfa000","#3a94c5","#df69ba","#35a77c","#5c6a72"] } } },
+
+    { "id": "ink", "name": "Ink", "variants": "Ink on paper",
+      "dark":  { "bg": "#1c1c1b", "lowest": "#141413", "s0": "#272725", "s1": "#32312f", "fg": "#d6d2c7", "fg2": "#aeaa9f", "outline": "#77746c", "primary": "#d6d2c7", "secondary": "#b8b4a9", "tertiary": "#aaa98c", "error": "#d68a7c",
+        "term": { "bg": "#1c1c1b", "fg": "#d6d2c7", "ansi": ["#272725","#c97a6c","#a3ad7f","#cdb27a","#8fa5b5","#b597ab","#93b3ac","#d6d2c7","#5e5c57","#d98c7e","#b3bd8f","#dcc28b","#a0b5c4","#c4a7ba","#a3c2bb","#eeebe3"] } },
+      "light": { "bg": "#cfcbc0", "lowest": "#d9d6cc", "s0": "#c3bfb4", "s1": "#b8b4a9", "fg": "#1c1c1b", "fg2": "#3d3b36", "outline": "#6d6a62", "primary": "#262626", "secondary": "#4a4741", "tertiary": "#5f6340", "error": "#8a2c22",
+        "term": { "bg": "#cfcbc0", "fg": "#1c1c1b", "ansi": ["#262626","#8a3b2e","#56622f","#755d1f","#3e5566","#6a4a5e","#3f6660","#3d3b36","#6d6a62","#9b4a3c","#66733a","#866d2a","#4e6678","#7b5a6f","#4f7770","#1c1c1b"] } } }
+  ]
+}

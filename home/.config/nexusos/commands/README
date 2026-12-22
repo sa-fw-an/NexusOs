@@ -1,0 +1,8 @@
+NexusOS Spotlight script commands
+Any executable file here shows up in Spotlight as a command (Raycast-style).
+Header comments (first 30 lines):
+  # @title  Name shown in Spotlight      (default: file name)
+  # @icon   Material Symbols name (e.g. lan) or an emoji
+  # @mode   output   - show the output in Spotlight (default; Enter copies a line)
+  #         silent   - run in the background, show the output as a notification
+  #         terminal - run in a kitty window

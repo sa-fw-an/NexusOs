@@ -1,0 +1,10 @@
+/* Terminal: mono everywhere, flat frames, no shadows */
+* { font-family: "{{mono}}"; }
+label, entry, text, button, row, headerbar, windowtitle .title, windowtitle .subtitle, .titlebar .title, .heading,
+.caption, .title-1, .title-2, .title-3, .title-4, statuspage .title, statuspage .description, tooltip, toast {
+  font-family: "{{mono}}";
+}
+popover > contents, popover.menu > contents, .boxed-list, list.boxed-list, .card, toast, tooltip.background {
+  border: 1px solid alpha(@nx_on_bg, 0.35);
+  box-shadow: none;
+}

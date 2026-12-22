@@ -1,0 +1,402 @@
+pragma Singleton
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import Quickshell.Hyprland
+
+/**
+ * Provides access to some Hyprland data not available in Quickshell.Hyprland.
+ *
+ * NexusOS hot-path rewrite (2026-12-10), see ~/.config/nexusos/CREDITS.md:
+ *  - Event routing: each socket2 event marks only the data it can change dirty (clients, workspaces,
+ *    monitors, layers). Routing table adapted from Caelestia services/Hypr.qml (GPL-3.0) and the fix
+ *    proposed in end-4/dots-hyprland#3564.
+ *  - Coalescing: one single-shot Timer (50 ms; 250 ms when only window titles changed) per burst.
+ *  - Transport: one batched request on Hyprland's request socket ([[BATCH]]j/clients;j/monitors;...)
+ *    instead of up to five `hyprctl` processes, the pattern NexusOS' own Mission Control (qs -c mission)
+ *    has used since 2026-11. Falls back to `hyprctl` processes if the socket fails.
+ *  - Unchanged replies are not re-assigned, so bindings over windowList/monitors don't re-run.
+ *  - Per-workspace maps (clients, biggest window) are computed once per update.
+ * Public API unchanged.
+ */
+Singleton {
+    id: root
+    property var windowList: []
+    property var addresses: []
+    property var windowByAddress: ({})
+    property var workspaces: []
+    property var workspaceIds: []
+    property var workspaceById: ({})
+    property var activeWorkspace: null
+    property var monitors: []
+    property var layers: ({})
+    // Spotlight is its own qs process; its layer surface (namespace "spotlight", mapped only while it is
+    // shown) is how the shell knows it is up. Re-read on every openlayer/closelayer batch.
+    readonly property bool spotlightOpen: {
+        const L = root.layers ?? {};
+        for (const m in L) {
+            const lv = L[m]?.levels ?? {};
+            for (const k in lv) if ((lv[k] ?? []).some(l => l?.namespace === "spotlight")) return true;
+        }
+        return false;
+    }
+    // NexusOS: precomputed per workspace id (one pass per clients update)
+    property var clientsByWorkspace: ({})
+    property var biggestWindowByWorkspace: ({})
+    // NexusOS: some output is enabled with DPMS on. Hyprland sends no DPMS event, so Quickshell's
+    // native monitor model is refreshed on lid switches and every 60 s (its own socket client: no process, no log line).
+    readonly property bool screensOn: {
+        const mons = Hyprland.monitors.values;
+        if (mons.length === 0) return true;
+        return mons.some(m => { const o = m.lastIpcObject; return !o || (!o.disabled && o.dpmsStatus !== false); });
+    }
+
+    // Convenient stuff
+
+    function toplevelsForWorkspace(workspace) {
+        return ToplevelManager.toplevels.values.filter(toplevel => {
+            const address = `0x${toplevel.HyprlandToplevel?.address}`;
+            var win = root.windowByAddress[address];
+            return win?.workspace?.id === workspace;
+        })
+    }
+
+    function hyprlandClientsForWorkspace(workspace) {
+        return root.clientsByWorkspace[workspace] ?? [];
+    }
+
+    function clientForToplevel(toplevel) {
+        if (!toplevel || !toplevel.HyprlandToplevel) {
+            return null;
+        }
+        const address = `0x${toplevel?.HyprlandToplevel?.address}`;
+        return root.windowByAddress[address];
+    }
+
+    function biggestWindowForWorkspace(workspaceId) {
+        return root.biggestWindowByWorkspace[workspaceId] ?? null;
+    }
+
+    // Requests (public; each one is coalesced into the next batched socket query)
+
+    function updateWindowList() {
+        root.markDirty({ clients: true }, 0);
+    }
+
+    function updateLayers() {
+        root.markDirty({ layers: true }, 0);
+    }
+
+    function updateMonitors() {
+        root.markDirty({ monitors: true }, 0);
+    }
+
+    function updateWorkspaces() {
+        root.markDirty({ workspaces: true, monitors: true }, 0);
+    }
+
+    function updateAll() {
+        root.markDirty({ clients: true, monitors: true, workspaces: true, layers: true }, 0);
+    }
+
+    Component.onCompleted: {
+        updateAll();
+    }
+
+    // ---- routing ---------------------------------------------------------------------------------
+    property var dirty: ({})
+    property bool titleOnly: true
+    function markDirty(parts, kind) { // kind: 0 = normal, 1 = title change (can wait longer)
+        const d = root.dirty;
+        for (const k in parts) d[k] = true;
+        if (kind !== 1) root.titleOnly = false;
+        if (!flushTimer.running) {
+            flushTimer.interval = root.titleOnly ? 250 : 50;
+            flushTimer.start();
+        } else if (kind !== 1 && flushTimer.interval > 50) {
+            flushTimer.interval = 50;
+            flushTimer.restart();
+        }
+    }
+
+    function route(n, data) {
+        if (n.endsWith("v2")) n = n.slice(0, -2);
+        switch (n) {
+        // noise: nothing we expose changes (custom = Mission Control gesture stream)
+        case "screencast": case "custom": case "activelayout": case "submap": case "bell":
+        case "ignoregrouplock": case "lockgroups":
+            return;
+        case "openlayer": case "closelayer":
+            root.markDirty({ layers: true }, 0); return;
+        case "snapdrag": // NexusOS snapdrag plugin: dozens of events a second while dragging; only the end matters
+            if (String(data).startsWith("end")) root.markDirty({ clients: true }, 0);
+            return;
+        case "windowtitle":
+            root.markDirty({ clients: true }, 1); return;
+        case "activewindow": case "changefloatingmode": case "pin": case "minimized": case "minimize":
+        case "urgent": case "togglegroup": case "moveintogroup": case "moveoutofgroup":
+            root.markDirty({ clients: true }, 0); return;
+        case "openwindow": case "closewindow": case "movewindow": case "fullscreen":
+            root.markDirty({ clients: true, workspaces: true }, 0); return;
+        case "workspace": case "focusedmon": case "activespecial": case "createworkspace":
+            root.markDirty({ workspaces: true, monitors: true }, 0); return;
+        case "destroyworkspace": case "moveworkspace": case "renameworkspace":
+            root.markDirty({ clients: true, workspaces: true, monitors: true }, 0); return;
+        case "monitoradded": case "monitorremoved": case "configreloaded":
+            root.markDirty({ clients: true, workspaces: true, monitors: true, layers: true }, 0); return;
+        default: // unknown event: refresh what the old code refreshed, minus layers
+            root.markDirty({ clients: true, workspaces: true, monitors: true }, 0);
+        }
+    }
+
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            root.route(event.name, event.data);
+        }
+    }
+
+    // DPMS has no event: keep the native monitors' lastIpcObject (dpmsStatus) fresh for screensOn.
+    // lid switches (the DPMS source unless Settings > Power sets a screen-off time) rewrite
+    // nexus-displays-status.json (hypr displays.lua NXD.status): refresh right then; the poll is only a safety net,
+    // every 60 s instead of 15 s (all night with the lid closed). Widgets / services resume at once on lid open.
+    Timer {
+        interval: 60000
+        repeat: true
+        running: true
+        onTriggered: Hyprland.refreshMonitors()
+    }
+    FileView {
+        path: `${Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/nexus-displays-status.json`
+        watchChanges: true
+        printErrors: false
+        onFileChanged: { lidLook.restart(); lidLookLate.restart(); }
+    }
+    Timer { id: lidLook; interval: 700; onTriggered: Hyprland.refreshMonitors() } // displays.lua turns DPMS on 250 ms after the write
+    Timer { id: lidLookLate; interval: 2500; onTriggered: Hyprland.refreshMonitors() }
+
+    Timer {
+        id: flushTimer
+        interval: 50
+        onTriggered: root.flushNow()
+    }
+
+    function flushNow() {
+        if (fetch.busy || root.fallbackBusy()) { // one query at a time; the rest waits for it
+            flushTimer.interval = 50;
+            flushTimer.start();
+            return;
+        }
+        const d = root.dirty;
+        root.dirty = ({});
+        root.titleOnly = true;
+        const parts = [];
+        if (d.clients) parts.push("clients");
+        if (d.monitors || d.workspaces) parts.push("monitors");
+        if (d.workspaces) { parts.push("workspaces"); parts.push("activeworkspace"); }
+        if (d.layers) parts.push("layers");
+        if (parts.length === 0) return;
+        if (root.useSocket) fetch.request(parts);
+        else root.fallbackRequest(parts);
+    }
+
+    // ---- ingest (shared by the socket and the fallback processes) -------------------------------
+    property var lastText: ({})
+    function changed(part, text) {
+        if (root.lastText[part] === text) return false;
+        root.lastText[part] = text;
+        return true;
+    }
+
+    function ingest(part, text) {
+        if (!root.changed(part, text)) return;
+        let v;
+        try {
+            v = JSON.parse(text);
+        } catch (e) {
+            root.lastText[part] = undefined;
+            console.warn("[HyprlandData] bad", part, "reply:", String(text).slice(0, 80));
+            return;
+        }
+        // C03: valid JSON of the wrong shape (an error object, "ok") keeps the last good value too
+        if (["clients", "monitors", "workspaces", "layers"].includes(part) && (v === null || typeof v !== "object")) {
+            root.lastText[part] = undefined;
+            console.warn("[HyprlandData] unexpected", part, "reply:", String(text).slice(0, 80));
+            return;
+        }
+        if ((part === "clients" || part === "monitors" || part === "workspaces") && !Array.isArray(v)) {
+            root.lastText[part] = undefined;
+            console.warn("[HyprlandData] unexpected", part, "reply:", String(text).slice(0, 80));
+            return;
+        }
+        if (part === "clients") root.setClients(v);
+        else if (part === "monitors") root.monitors = v;
+        else if (part === "workspaces") root.setWorkspaces(v);
+        else if (part === "activeworkspace") root.activeWorkspace = v;
+        else if (part === "layers") root.layers = v;
+    }
+
+    function setClients(list) {
+        const byAddr = {};
+        const byWs = {};
+        const biggest = {};
+        const area = w => (w?.size?.[0] ?? 0) * (w?.size?.[1] ?? 0);
+        for (let i = 0; i < list.length; ++i) {
+            const win = list[i];
+            byAddr[win.address] = win;
+            const id = win.workspace?.id;
+            (byWs[id] = byWs[id] ?? []).push(win);
+            if (area(win) > (biggest[id] ? area(biggest[id]) : 0)) biggest[id] = win;
+        }
+        root.windowList = list;
+        root.windowByAddress = byAddr;
+        root.addresses = list.map(win => win.address);
+        root.clientsByWorkspace = byWs;
+        root.biggestWindowByWorkspace = biggest;
+    }
+
+    function setWorkspaces(raw) {
+        // Filter out invalid workspace ids (e.g. lock-screen temp workspace 2147483647 - N)
+        root.workspaces = raw.filter(ws => ws.id >= 1 && ws.id <= 100);
+        let tempWorkspaceById = {};
+        for (var i = 0; i < root.workspaces.length; ++i) {
+            var ws = root.workspaces[i];
+            tempWorkspaceById[ws.id] = ws;
+        }
+        root.workspaceById = tempWorkspaceById;
+        root.workspaceIds = root.workspaces.map(ws => ws.id);
+    }
+
+    // ---- transport: Hyprland request socket -----------------------------------------------------
+    readonly property string socketPath: {
+        const rt = Quickshell.env("XDG_RUNTIME_DIR");
+        const sig = Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE");
+        return rt && sig ? `${rt}/hypr/${sig}/.socket.sock` : "";
+    }
+    property bool useSocket: root.socketPath !== ""
+    property int socketFailures: 0
+
+    Socket {
+        id: fetch
+        path: root.socketPath
+        property bool busy: false
+        property var parts: []
+        property string buf: ""
+        function request(p) {
+            parts = p;
+            buf = "";
+            busy = true;
+            stuck.restart();
+            connected = true;
+        }
+        onConnectedChanged: {
+            if (connected) {
+                fetch.write("[[BATCH]]" + fetch.parts.map(p => "j/" + p).join(";"));
+                fetch.flush();
+            } else if (busy) {
+                busy = false;
+                stuck.stop();
+                const replies = buf.split("\n\n\n");
+                if (replies.length !== parts.length) {
+                    root.socketFailed(`${replies.length} replies for ${parts.length} requests`, parts);
+                    return;
+                }
+                root.socketFailures = 0;
+                for (let i = 0; i < parts.length; i++) root.ingest(parts[i], replies[i]);
+                if (Object.keys(root.dirty).length > 0 && !flushTimer.running) flushTimer.start();
+            }
+        }
+        parser: SplitParser {
+            splitMarker: ""
+            onRead: data => fetch.buf += data
+        }
+        onError: e => {
+            if (e === 1) return; // PeerClosed = normal end of the reply
+            if (fetch.busy) {
+                fetch.busy = false;
+                stuck.stop();
+                root.socketFailed(`socket error ${e}`, fetch.parts);
+            }
+        }
+    }
+    Timer { // a reply that never completes must not block updates forever
+        id: stuck
+        interval: 2000
+        onTriggered: if (fetch.busy) {
+            fetch.busy = false;
+            fetch.connected = false;
+            root.socketFailed("timeout", fetch.parts);
+        }
+    }
+    function socketFailed(why, parts) {
+        root.socketFailures++;
+        console.warn("[HyprlandData] socket query failed:", why, `(${root.socketFailures})`);
+        if (root.socketFailures >= 3) {
+            console.warn("[HyprlandData] using hyprctl processes from now on");
+            root.useSocket = false;
+        }
+        root.fallbackRequest(parts);
+    }
+
+    // ---- fallback: the original hyprctl processes -----------------------------------------------
+    function fallbackBusy() {
+        return getClients.running || getMonitors.running || getLayers.running || getWorkspaces.running || getActiveWorkspace.running;
+    }
+    function fallbackRequest(parts) {
+        for (const p of parts) {
+            if (p === "clients") getClients.running = true;
+            else if (p === "monitors") getMonitors.running = true;
+            else if (p === "workspaces") getWorkspaces.running = true;
+            else if (p === "activeworkspace") getActiveWorkspace.running = true;
+            else if (p === "layers") getLayers.running = true;
+        }
+    }
+
+    Process {
+        id: getClients
+        command: ["hyprctl", "clients", "-j"]
+        stdout: StdioCollector {
+            id: clientsCollector
+            onStreamFinished: root.ingest("clients", clientsCollector.text)
+        }
+    }
+
+    Process {
+        id: getMonitors
+        command: ["hyprctl", "monitors", "-j"]
+        stdout: StdioCollector {
+            id: monitorsCollector
+            onStreamFinished: root.ingest("monitors", monitorsCollector.text)
+        }
+    }
+
+    Process {
+        id: getLayers
+        command: ["hyprctl", "layers", "-j"]
+        stdout: StdioCollector {
+            id: layersCollector
+            onStreamFinished: root.ingest("layers", layersCollector.text)
+        }
+    }
+
+    Process {
+        id: getWorkspaces
+        command: ["hyprctl", "workspaces", "-j"]
+        stdout: StdioCollector {
+            id: workspacesCollector
+            onStreamFinished: root.ingest("workspaces", workspacesCollector.text)
+        }
+    }
+
+    Process {
+        id: getActiveWorkspace
+        command: ["hyprctl", "activeworkspace", "-j"]
+        stdout: StdioCollector {
+            id: activeWorkspaceCollector
+            onStreamFinished: root.ingest("activeworkspace", activeWorkspaceCollector.text)
+        }
+    }
+}

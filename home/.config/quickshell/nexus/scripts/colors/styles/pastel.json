@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "order": 5,
+  "id": "pastel",
+  "name": "Pastel Soft",
+  "description": "Light and calm: soft tinted surfaces, very round 28 px corners, big tonal buttons, soft shadows, airy, gentle spring.",
+  "inspiration": "ec9a7208",
+  "suggestedPalette": "catppuccin",
+  "shape": "pill",
+  "radius": {
+    "scale": 2.35,
+    "max": 28,
+    "pill": false,
+    "window": 24
+  },
+  "surface": {
+    "kind": "tonal",
+    "panelOpacity": 1,
+    "cardOpacity": 1,
+    "blur": false,
+    "border": 0,
+    "borderRole": "hairline",
+    "shadow": "soft",
+    "shadowOffset": 0
+  },
+  "type": {
+    "main": "",
+    "title": "",
+    "numbers": "",
+    "mono": "",
+    "titleCase": "none"
+  },
+  "motion": {
+    "profile": "spring",
+    "speed": 1.15
+  },
+  "density": "airy",
+  "decor": {
+    "boxFrames": false,
+    "titleStrips": false,
+    "dottedGraphs": false,
+    "scanlines": false,
+    "glow": false,
+    "softShadow": true
+  },
+  "widgets": {
+    "skin": ""
+  },
+  "hypr": {
+    "rounding": 24,
+    "rounding_power": 2,
+    "border_size": 0,
+    "gaps_in": 8,
+    "gaps_out": 14,
+    "blur_layers": false,
+    "shadow": "soft"
+  },
+  "apps": {
+    "kitty": {
+      "font": "",
+      "padding": 22,
+      "opacity": 1,
+      "cursor": "beam"
+    },
+    "btop": {
+      "rounded": true,
+      "graph": "braille"
+    },
+    "gtkSharp": false
+  }
+}

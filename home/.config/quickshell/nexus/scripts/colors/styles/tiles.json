@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "order": 6,
+  "id": "tiles",
+  "name": "Material Tiles",
+  "description": "Squircle tiles with solid accent icon squares, bold headings, a tight grid, crisp motion.",
+  "inspiration": "b4d58541, 8849ecc1, d91331f8",
+  "suggestedPalette": "",
+  "shape": "squircle",
+  "radius": {
+    "scale": 0.85,
+    "max": 20,
+    "pill": false,
+    "window": 12
+  },
+  "surface": {
+    "kind": "tonal",
+    "panelOpacity": 1,
+    "cardOpacity": 1,
+    "blur": false,
+    "border": 1,
+    "borderRole": "hairline",
+    "shadow": "soft",
+    "shadowOffset": 0
+  },
+  "type": {
+    "main": "",
+    "title": "",
+    "numbers": "",
+    "mono": "",
+    "titleCase": "none"
+  },
+  "motion": {
+    "profile": "smooth",
+    "speed": 0.85
+  },
+  "density": "compact",
+  "decor": {
+    "boxFrames": false,
+    "titleStrips": false,
+    "dottedGraphs": false,
+    "scanlines": false,
+    "glow": false,
+    "filledIcons": true,
+    "boldHeadings": true
+  },
+  "widgets": {
+    "skin": ""
+  },
+  "hypr": {
+    "rounding": 12,
+    "rounding_power": 4,
+    "border_size": 1,
+    "gaps_in": 4,
+    "gaps_out": 6,
+    "blur_layers": false,
+    "shadow": "soft"
+  },
+  "apps": {
+    "kitty": {
+      "font": "",
+      "padding": 12,
+      "opacity": 1,
+      "cursor": "beam"
+    },
+    "btop": {
+      "rounded": true,
+      "graph": "braille"
+    },
+    "gtkSharp": false
+  }
+}

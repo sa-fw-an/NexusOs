@@ -1,0 +1,15 @@
+[Desktop Entry]
+# NexusOS: Quickshell app windows (Settings, which runs inside the nexus shell, and the Welcome app) share
+# Wayland app id "org.quickshell"; this overrides /usr/share/applications/org.quickshell.desktop so the dock,
+# overview, Mission Control and Alt+Tab show the Settings icon instead of Quickshell's.
+Version=1.5
+Type=Application
+Name=Settings
+GenericName=System Settings
+Comment=Wi-Fi, Bluetooth, displays, sound, appearance and more
+Icon=nexus-settings
+Exec=@HOME@/.config/quickshell/nexus/scripts/settings/open.sh
+StartupWMClass=org.quickshell
+Categories=Settings;System;
+Keywords=settings;preferences;control center;configuration;
+NoDisplay=false

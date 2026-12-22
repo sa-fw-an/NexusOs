@@ -1,0 +1,498 @@
+pragma Singleton
+pragma ComponentBehavior: Bound
+
+import qs.modules.common
+import QtQuick
+import QtQuick.Effects
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import Quickshell.Hyprland
+import qs.services.core
+
+/**
+ * Automatically reloads generated material colors.
+ * It is necessary to run reapplyTheme() on startup because Singletons are lazily loaded.
+ *
+ * NexusOS fast light/dark switch (setDarkMode / toggleLightDark):
+ *  - switchwall.sh keeps both palettes cached in <state>/user/generated/modes/{dark,light}/colors.json
+ *  - on a toggle the current screen is frozen (ScreencopyView in a click-through overlay), the cached
+ *    palette is applied to the shell immediately underneath, switchwall.sh swaps the cached app themes
+ *    in the background, and the frozen frame is cut away by a circle growing from the cursor.
+ */
+Singleton {
+    id: root
+    property string filePath: Directories.generatedMaterialThemePath
+    readonly property string modesDir: Directories.generatedMaterialThemePath.replace(/colors\.json$/, "modes")
+
+    function reapplyTheme() {
+        themeFileView.reload()
+    }
+
+    function isDarkPalette(json) {
+        const h = (json.background ?? "#000000").replace("#", "")
+        const r = parseInt(h.substr(0, 2), 16), g = parseInt(h.substr(2, 2), 16), b = parseInt(h.substr(4, 2), 16)
+        return (Math.max(r, g, b) + Math.min(r, g, b)) / 2 / 255 < 0.5
+    }
+
+    function applyColors(fileContent, fromLiveFile) {
+        let json
+        try {
+            json = JSON.parse(fileContent)
+        } catch (e) {
+            return
+        }
+        // While a toggle is in flight, a colors.json write of the other mode (from a superseded click) is stale
+        if (fromLiveFile && root.expectDark !== null) {
+            if (root.isDarkPalette(json) !== root.expectDark)
+                return
+            root.expectDark = null
+        }
+        root.lastPalette = json                         // raw palette, re-toned again when the style changes
+        json = Appearance.style.transformPalette(json)  // NexusOS style surfaces (Appearance.style); identity by default
+        for (const key in json) {
+            if (json.hasOwnProperty(key)) {
+                // Convert snake_case to CamelCase
+                const camelCaseKey = key.replace(/_([a-z])/g, (g) => g[1].toUpperCase())
+                const m3Key = `m3${camelCaseKey}`
+                Appearance.m3colors[m3Key] = json[key]
+            }
+        }
+
+        Appearance.m3colors.darkmode = (Appearance.m3colors.m3background.hslLightness < 0.5)
+    }
+
+    // style changes re-tone the last palette (runs under the wipe's frozen frame when started via wipeRun)
+    property var lastPalette: null
+    Connections {
+        target: Appearance.style
+        function onRevisionChanged() {
+            if (root.lastPalette) root.applyColors(JSON.stringify(root.lastPalette), false)
+        }
+    }
+
+    function resetFilePathNextTime() {
+        resetFilePathNextWallpaperChange.enabled = true
+    }
+
+    Connections {
+        id: resetFilePathNextWallpaperChange
+        enabled: false
+        target: Config.options.background
+        function onWallpaperPathChanged() {
+            root.filePath = ""
+            root.filePath = Directories.generatedMaterialThemePath
+            resetFilePathNextWallpaperChange.enabled = false
+        }
+    }
+
+    Timer {
+        id: delayedFileRead
+        interval: Config.options?.hacks?.arbitraryRaceConditionDelay ?? 100
+        repeat: false
+        running: false
+        onTriggered: {
+            const text = themeFileView.text()
+            if (root.wipeNextChange && !root.transitionActive && root.startWipe(text)) return
+            root.applyColors(text, true)
+        }
+    }
+
+	FileView {
+        id: themeFileView
+        path: Qt.resolvedUrl(root.filePath)
+        watchChanges: true
+        onFileChanged: {
+            this.reload()
+            delayedFileRead.start()
+        }
+        onLoadedChanged: {
+            const fileContent = themeFileView.text()
+            root.applyColors(fileContent, true)
+        }
+        onLoadFailed: root.resetFilePathNextTime();
+    }
+
+    // ------------------------------------------------------------------ fast light/dark switch
+    property var expectDark: null          // mode of the latest toggle until its colors.json arrives
+    property bool transitionActive: false  // overlay windows exist (capture + wipe)
+    property bool committed: false         // new palette applied, wipe running
+    property bool pendingDark: false
+    property string pendingColors: ""
+    property int capturedScreens: 0
+    property real originX: -1              // cursor at click, global layout coordinates
+    property real originY: -1
+    property real wipeProgress: 0          // 0 -> 1: radius of the revealed circle
+
+    // the mode the shell is in or is about to be in (a click during capture toggles back correctly)
+    readonly property bool effectiveDark: (transitionActive && !committed) ? pendingDark : Appearance.m3colors.darkmode
+
+    // printErrors off: a mode's cache does not exist until that mode has been generated once (readCache() returns "")
+    FileView { id: darkCache; path: `${root.modesDir}/dark/colors.json`; blockLoading: true; printErrors: false }
+    FileView { id: lightCache; path: `${root.modesDir}/light/colors.json`; blockLoading: true; printErrors: false }
+
+    function readCache(dark) {
+        const v = dark ? darkCache : lightCache
+        v.reload()
+        const t = v.text()
+        return (t && t.length > 20) ? t : ""
+    }
+
+    function runSwitch(dark) {
+        Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", dark ? "dark" : "light", "--noswitch"])
+    }
+
+    property real clickTime: 0
+    function setDarkMode(dark) {
+        root.clickTime = Date.now()
+        root.expectDark = dark
+        expectTimeout.restart()
+        if (root.transitionActive && !root.committed) {
+            // still capturing: just retarget the pending switch
+            root.pendingDark = dark
+            root.pendingColors = root.readCache(dark)
+            return
+        }
+        const cached = root.readCache(dark)
+        if (root.transitionActive) {
+            // repeated click during the wipe: end it and switch straight away
+            root.endTransition()
+            if (cached) root.applyColors(cached, false)
+            root.runSwitch(dark)
+            return
+        }
+        if (!cached || dark === Appearance.m3colors.darkmode) {
+            // no cached palette (first run / wallpaper just changed): the script does the full path
+            if (cached) root.applyColors(cached, false)
+            root.runSwitch(dark)
+            return
+        }
+        root.pendingDark = dark
+        root.pendingColors = cached
+        root.committed = false
+        root.capturedScreens = 0
+        root.wipeProgress = 0
+        cursorProc.running = true
+        root.transitionActive = true // maps the overlays, which freeze the current frame
+        captureTimeout.restart()
+    }
+
+    function toggleLightDark() {
+        root.setDarkMode(!root.effectiveDark)
+    }
+
+    function screenCaptured() {
+        root.capturedScreens += 1
+        if (root.capturedScreens >= Screens.screens.length)
+            root.commit()
+    }
+
+    function commit() {
+        if (root.committed || !root.transitionActive) return
+        root.committed = true
+        captureTimeout.stop()
+        if (root.pendingColors) root.applyColors(root.pendingColors, false) // shell: next frame, under the frozen frame
+        if (root.pendingApply) { const f = root.pendingApply; root.pendingApply = null; f() } // style switch (wipeRun)
+        if (!root.wipeOnly) root.runSwitch(root.pendingDark)                // apps follow in the background
+        wipeAnim.restart()
+        console.log(`[ThemeSwitch] ${root.wipeOnly ? "palette" : root.pendingDark ? "dark" : "light"}: shell recoloured ${Date.now() - root.clickTime} ms after click (${root.capturedScreens}/${Screens.screens.length} screens frozen)`)
+    }
+
+    function endTransition() {
+        wipeAnim.stop()
+        root.transitionActive = false
+        root.committed = false
+        root.wipeProgress = 0
+        root.wipeOnly = false
+    }
+
+    // ------------------------------------------------------------------ circle wipe for palette changes
+    // Settings > Theme & colours (preset / accent / auto) calls wipeOnNextChange() before running switchwall.sh;
+    // when the new colors.json lands, the screen is frozen, the palette applied underneath and revealed by the
+    // same circle as the light/dark switch (no extra switchwall run: wipeOnly).
+    property bool wipeNextChange: false
+    property bool wipeOnly: false
+    function wipeOnNextChange() {
+        root.wipeNextChange = true
+        wipeArmTimeout.restart()
+    }
+    function startWipe(text) {
+        let json
+        try {
+            json = JSON.parse(text)
+        } catch (e) {
+            return false // partial write: wait for the next change
+        }
+        root.wipeNextChange = false
+        wipeArmTimeout.stop()
+        root.clickTime = Date.now()
+        root.pendingDark = root.isDarkPalette(json)
+        root.pendingColors = text
+        root.wipeOnly = true
+        root.committed = false
+        root.capturedScreens = 0
+        root.wipeProgress = 0
+        cursorProc.running = true
+        root.transitionActive = true
+        captureTimeout.restart()
+        return true
+    }
+    Timer { id: wipeArmTimeout; interval: 20000; onTriggered: root.wipeNextChange = false }
+
+    // ------------------------------------------------------------------ circle wipe around any change (styles)
+    // NexusOS Theme styles: wipeRun(fn) freezes the screens, runs fn underneath (Appearance.style.setStyle: radius, fonts,
+    // surfaces and motion all change at once) and reveals it with the same circle. Appearance.style.wipeHook points here.
+    property var pendingApply: null
+    function wipeRun(fn) {
+        if (typeof fn !== "function") return
+        if (root.transitionActive) { fn(); return }      // a wipe is already running: just apply
+        root.clickTime = Date.now()
+        root.pendingApply = fn
+        root.pendingColors = ""
+        root.pendingDark = Appearance.m3colors.darkmode
+        root.wipeOnly = true
+        root.committed = false
+        root.capturedScreens = 0
+        root.wipeProgress = 0
+        cursorProc.running = true
+        root.transitionActive = true
+        captureTimeout.restart()
+    }
+    Component.onCompleted: {
+        Appearance.style.wipeHook = fn => root.wipeRun(fn)
+        tzProc.running = true
+    }
+
+    // ------------------------------------------------------------------ automatic light/dark
+    // Config.options.appearance.autoDarkMode { enable, schedule: "sun" | "custom", lightTime, darkTime }.
+    // "sun" uses sunrise/sunset at the time zone's reference location (/usr/share/zoneinfo/zone1970.tab).
+    // Only a change of the scheduled mode switches, so a manual toggle holds until the next boundary.
+    readonly property var autoCfg: Config.options?.appearance?.autoDarkMode ?? null
+    readonly property bool autoEnabled: Config.ready && (root.autoCfg?.enable ?? false)
+    property real sunLat: NaN
+    property real sunLon: NaN
+    property string timeZone: ""
+    property var lastAutoDark: null
+    property string autoDarkStatus: ""
+
+    function parseCoord(s, degDigits) { // ±DDMM[SS] / ±DDDMM[SS]
+        const sign = s[0] === "-" ? -1 : 1
+        const d = s.slice(1)
+        const deg = Number(d.slice(0, degDigits)), min = Number(d.slice(degDigits, degDigits + 2)), sec = Number(d.slice(degDigits + 2) || 0)
+        return sign * (deg + min / 60 + sec / 3600)
+    }
+    function sunTimes(date, lat, lon) { // NOAA approximation; null in polar day/night
+        const rad = Math.PI / 180
+        const start = new Date(date.getFullYear(), 0, 0)
+        const n = Math.floor((date - start) / 86400000)
+        const g = 2 * Math.PI / 365 * (n - 1)
+        const eqt = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g))
+        const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g)
+            + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g)
+        const cosH = (Math.cos(90.833 * rad) - Math.sin(lat * rad) * Math.sin(decl)) / (Math.cos(lat * rad) * Math.cos(decl))
+        if (cosH > 1 || cosH < -1) return null
+        const ha = Math.acos(cosH) / rad
+        const utcMidnight = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
+        return { sunrise: new Date(utcMidnight + (720 - 4 * (lon + ha) - eqt) * 60000),
+                 sunset: new Date(utcMidnight + (720 - 4 * (lon - ha) - eqt) * 60000) }
+    }
+    function minutesOf(hhmm) {
+        const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm).trim())
+        return m ? (Number(m[1]) % 24) * 60 + Number(m[2]) : -1
+    }
+    function fmt(d) {
+        return Qt.formatTime(d, Config.options?.time?.format ?? "hh:mm")
+    }
+    function scheduledDark(now) { // true / false, or null when unknown
+        if (!root.autoCfg) return null
+        if (root.autoCfg.schedule === "custom") {
+            const l = root.minutesOf(root.autoCfg.lightTime), d = root.minutesOf(root.autoCfg.darkTime)
+            if (l < 0 || d < 0 || l === d) return null
+            const t = now.getHours() * 60 + now.getMinutes()
+            const light = l < d ? (t >= l && t < d) : (t >= l || t < d)
+            root.autoDarkStatus = `Light from ${root.autoCfg.lightTime}, dark from ${root.autoCfg.darkTime}.`
+            return !light
+        }
+        if (isNaN(root.sunLat)) return null
+        const s = root.sunTimes(now, root.sunLat, root.sunLon)
+        if (!s) return null
+        root.autoDarkStatus = `Sunrise ${root.fmt(s.sunrise)} · sunset ${root.fmt(s.sunset)} (${root.timeZone.split("/").pop().replace(/_/g, " ")})`
+        return now < s.sunrise || now >= s.sunset
+    }
+    function autoCheck() {
+        if (!root.autoEnabled) return
+        const want = root.scheduledDark(new Date())
+        if (want === null) return
+        if (root.lastAutoDark === null || want !== root.lastAutoDark) {
+            root.lastAutoDark = want
+            if (want !== root.effectiveDark) {
+                console.log(`[ThemeSwitch] automatic ${want ? "dark" : "light"} (${root.autoCfg.schedule})`)
+                root.setDarkMode(want)
+            }
+        }
+    }
+    onAutoEnabledChanged: {
+        root.lastAutoDark = null
+        if (root.autoEnabled) {
+            if (isNaN(root.sunLat)) tzProc.running = true
+            autoStartDelay.restart()
+        } else {
+            root.autoDarkStatus = ""
+        }
+    }
+    Connections {
+        target: root.autoCfg
+        function onScheduleChanged() { root.lastAutoDark = null; root.autoCheck() }
+        function onLightTimeChanged() { root.lastAutoDark = null; root.autoCheck() }
+        function onDarkTimeChanged() { root.lastAutoDark = null; root.autoCheck() }
+    }
+    Timer { id: autoStartDelay; interval: 4000; onTriggered: root.autoCheck() }
+    // time zone + its reference city, read once (also the weather fallback hint in Settings > Desktop)
+    Timer {
+        running: root.autoEnabled
+        interval: 60000
+        repeat: true
+        onTriggered: root.autoCheck()
+    }
+    Process {
+        id: tzProc
+        // the /etc/localtime link first, as Weather.qml (what timedated itself writes; `timedatectl`
+        // D-Bus-activates systemd-timedated at every shell start)
+        command: ["bash", "-c", "tz=$(readlink /etc/localtime 2>/dev/null | sed -n 's|.*/zoneinfo/||p'); [ -n \"$tz\" ] || tz=$(timedatectl show -p Timezone --value 2>/dev/null); echo \"$tz\"; awk -F'\\t' -v tz=\"$tz\" '$3 == tz { print $2; exit }' /usr/share/zoneinfo/zone1970.tab"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const l = this.text.trim().split("\n")
+                root.timeZone = l[0] ?? ""
+                const m = /^([+-]\d{4,6})([+-]\d{5,7})$/.exec(l[1] ?? "")
+                if (m) {
+                    root.sunLat = root.parseCoord(m[1], 2)
+                    root.sunLon = root.parseCoord(m[2], 3)
+                }
+                root.autoCheck()
+            }
+        }
+    }
+
+    Timer { id: expectTimeout; interval: 8000; onTriggered: root.expectDark = null }
+    // never hold the switch for a slow capture: go without the frozen frame
+    Timer { id: captureTimeout; interval: 180; onTriggered: root.commit() }
+
+    NumberAnimation {
+        id: wipeAnim
+        target: root
+        property: "wipeProgress"
+        from: 0
+        to: 1
+        duration: Math.max(1, Appearance.animation.motion.scaled(Appearance.animation.motion.extraLarge)) // P2-MS-02 tokens
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Appearance.animationCurves.emphasizedDecel
+        onFinished: root.endTransition()
+    }
+
+    Process {
+        id: cursorProc
+        command: ["hyprctl", "cursorpos", "-j"]
+        onStarted: { root.originX = -1; root.originY = -1 }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const p = JSON.parse(this.text)
+                    root.originX = p.x
+                    root.originY = p.y
+                } catch (e) {}
+            }
+        }
+    }
+
+    LazyLoader {
+        active: root.transitionActive
+        component: Variants {
+            model: Screens.screens
+            PanelWindow {
+                id: win
+                required property var modelData
+                screen: modelData
+                WlrLayershell.layer: WlrLayer.Overlay
+                WlrLayershell.namespace: "noanim" // Hyprland layer rule: no map/unmap animation
+                WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+                exclusionMode: ExclusionMode.Ignore
+                anchors { top: true; bottom: true; left: true; right: true }
+                color: "transparent"
+                mask: Region {} // click-through
+
+                // guards: modelData is briefly undefined while Variants removes a window (screen gone)
+                readonly property bool hasOrigin: !!modelData && root.originX >= 0 && root.originX >= modelData.x
+                    && root.originX < modelData.x + modelData.width && root.originY >= modelData.y
+                    && root.originY < modelData.y + modelData.height
+                readonly property real cx: hasOrigin ? root.originX - modelData.x : width / 2
+                readonly property real cy: hasOrigin ? root.originY - modelData.y : height / 2
+                readonly property real maxR: Math.sqrt(Math.pow(Math.max(cx, width - cx), 2) + Math.pow(Math.max(cy, height - cy), 2)) + 4
+                // (hunt-reloadwarn pattern): written from handlers, not bound to the animated root.wipeProgress;
+                // a frame during a hot reload re-ran the binding in the old, interrupted engine ("[undefined] to double")
+                property real r: 0
+                function updateR() { win.r = (isFinite(win.maxR) ? win.maxR : 0) * root.wipeProgress; }
+                onMaxRChanged: win.updateR()
+                Component.onCompleted: win.updateR()
+                Connections {
+                    target: root
+                    function onWipeProgressChanged() { win.updateR(); }
+                }
+
+                ScreencopyView {
+                    id: shot
+                    anchors.fill: parent
+                    // NexusOS crashfix: only a screen still in Quickshell.screens (this build lacks upstream 95a1f91,
+                    // so a gone/fallback screen would be dereferenced as null)
+                    captureSource: win.modelData && Quickshell.screens.includes(win.modelData) ? win.modelData : null
+                    live: false
+                    visible: hasContent
+                    onHasContentChanged: if (hasContent) root.screenCaptured()
+                    layer.enabled: true
+                    layer.effect: MultiEffect {
+                        maskEnabled: true
+                        maskInverted: true
+                        maskSource: holeMask
+                        maskThresholdMin: 0.5
+                        maskSpreadAtMin: 1.0
+                    }
+                }
+
+                Item {
+                    id: holeMask
+                    anchors.fill: parent
+                    visible: false
+                    layer.enabled: true
+                    layer.smooth: true
+                    Rectangle {
+                        x: win.cx - win.r
+                        y: win.cy - win.r
+                        width: win.r * 2
+                        height: win.r * 2
+                        radius: win.r
+                        color: "black"
+                    }
+                }
+            }
+        }
+    }
+
+    GlobalShortcut {
+        name: "toggleLightDark"
+        description: "Toggles between dark theme and light theme"
+
+        onPressed: {
+            root.toggleLightDark();
+        }
+    }
+
+    IpcHandler {
+        target: "theme"
+
+        function toggleLightDark(): void {
+            root.toggleLightDark();
+        }
+        function setMode(mode: string): void {
+            root.setDarkMode(mode === "dark");
+        }
+    }
+}

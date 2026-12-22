@@ -1,0 +1,8 @@
+{
+  "id": "pastel", "name": "Pastel Soft", "suggestedMode": "light",
+  "hypr": { "rounding": 24, "rounding_power": 2.0, "border_size": 0, "gaps_in": 8, "gaps_out": 14,
+            "shadow": { "enabled": true, "range": 22, "offset": [0, 6], "render_power": 3, "color": "rgba(00000018)" },
+            "bar": { "height": 52, "size": 17 } },
+  "kitty": { "padding": 22 },
+  "gtk": { "radius_scale": 1.5, "radius_max": 32, "pill_buttons": true, "css": "gtk.css" }
+}

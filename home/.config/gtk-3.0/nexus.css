@@ -1,0 +1,383 @@
+/*
+ * NexusOS — GTK 3 component layer (on top of adw-gtk3 / adw-gtk3-dark).
+ * Static file (matugen does not touch it). Colours = @nx_* tokens from the generated ./gtk.css.
+ * Same rules as the GTK 4 layer: flat chrome (@nx_bg) shared with the Hyprland title bar,
+ * content on @nx_surface, radius 8 controls / 12 popovers, secondary-container selection.
+ */
+
+/* ---------- Chrome ---------- */
+
+window.background,
+.background {
+  background-color: @nx_bg;
+}
+
+headerbar,
+headerbar:backdrop,
+.titlebar,
+.titlebar:backdrop,
+toolbar,
+.toolbar,
+.primary-toolbar,
+menubar,
+.inline-toolbar,
+searchbar > revealer > box,
+actionbar > revealer > box {
+  background-color: @nx_bg;
+  background-image: none;
+  box-shadow: none;
+  border-color: @nx_border;
+}
+
+headerbar,
+.titlebar {
+  border-bottom: none;
+}
+
+headerbar .title,
+.titlebar .title {
+  font-weight: 600;
+}
+
+menubar > menuitem {
+  border-radius: 6px;
+}
+
+menubar > menuitem:hover {
+  background-color: @nx_hover;
+  box-shadow: none;
+}
+
+/* ---------- Content ---------- */
+
+.view,
+treeview.view,
+textview text,
+iconview,
+.content-view,
+list,
+scrolledwindow > viewport.frame,
+placessidebar list {
+  background-color: @nx_surface;
+}
+
+treeview.view:hover {
+  background-color: @nx_hover;
+}
+
+treeview.view:selected,
+treeview.view:selected:focus,
+.view:selected,
+.view:selected:focus,
+iconview:selected,
+flowbox flowboxchild:selected,
+list row:selected,
+row:selected {
+  background-color: @nx_secondary_container;
+  color: @nx_on_secondary_container;
+}
+
+treeview.view header button,
+treeview.view header button:hover {
+  background-color: @nx_surface;
+  color: @nx_subtext;
+  box-shadow: none;
+  border-color: @nx_border;
+}
+
+frame > border,
+.frame,
+scrolledwindow.frame {
+  border-color: @nx_border;
+  border-radius: 8px;
+}
+
+separator {
+  background-color: @nx_border;
+}
+
+rubberband,
+.rubberband {
+  background-color: alpha(@nx_primary, 0.14);
+  border: 1px solid alpha(@nx_primary, 0.7);
+  border-radius: 6px;
+}
+
+/* sidebars */
+.sidebar,
+placessidebar,
+stacksidebar,
+.navigation-sidebar {
+  background-color: @nx_bg;
+  border-color: transparent;
+}
+
+.sidebar row,
+placessidebar row,
+stacksidebar row,
+.navigation-sidebar row {
+  border-radius: 8px;
+}
+
+.sidebar row:hover,
+placessidebar row:hover,
+stacksidebar row:hover {
+  background-color: @nx_hover;
+}
+
+/* list rows */
+list row {
+  border-radius: 0;
+}
+
+list row.activatable:hover {
+  background-color: @nx_hover;
+}
+
+/* notebooks (tabs) */
+notebook > header {
+  background-color: @nx_bg;
+  box-shadow: none;
+  border-color: @nx_border;
+}
+
+notebook > header tab {
+  border-radius: 8px;
+}
+
+notebook > header tab:checked {
+  background-color: @nx_container_high;
+  box-shadow: none;
+}
+
+notebook > header tab:hover:not(:checked) {
+  background-color: @nx_hover;
+  box-shadow: none;
+}
+
+notebook > stack:not(:only-child) {
+  background-color: @nx_surface;
+}
+
+/* ---------- Controls ---------- */
+
+button,
+spinbutton button,
+combobox button,
+.linked > button {
+  border-radius: 8px;
+}
+
+.linked > button:not(:first-child):not(:last-child) {
+  border-radius: 0;
+}
+
+.linked > button:first-child:not(:only-child) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.linked > button:last-child:not(:only-child) {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+button.suggested-action,
+button.default {
+  background-color: @nx_primary;
+  color: @nx_on_primary;
+}
+
+headerbar button:not(.suggested-action):not(.destructive-action),
+toolbar button,
+.toolbar button {
+  background-color: transparent;
+  box-shadow: none;
+}
+
+headerbar button:not(.suggested-action):not(.destructive-action):hover,
+toolbar button:hover,
+.toolbar button:hover {
+  background-color: @nx_hover;
+}
+
+headerbar button:checked,
+toolbar button:checked,
+.toolbar button:checked {
+  background-color: @nx_active;
+}
+
+entry,
+spinbutton:not(.vertical) {
+  background-color: @nx_container;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px @nx_border;
+  border-color: transparent;
+}
+
+entry:focus,
+spinbutton:focus {
+  box-shadow: inset 0 0 0 1px @nx_primary;
+}
+
+entry selection,
+textview text selection,
+label selection {
+  background-color: @nx_primary_soft;
+  color: @nx_on_surface;
+}
+
+switch:checked {
+  background-color: @nx_primary;
+}
+
+switch:checked slider {
+  background-color: @nx_on_primary;
+}
+
+check:checked,
+radio:checked,
+check:indeterminate {
+  background-color: @nx_primary;
+  color: @nx_on_primary;
+}
+
+scale highlight,
+progressbar progress,
+levelbar block.filled {
+  background-color: @nx_primary;
+}
+
+/* ---------- Popups ---------- */
+
+menu,
+.menu,
+.context-menu {
+  background-color: @nx_container_high;
+  color: @nx_on_surface;
+}
+
+menu menuitem,
+.menu menuitem,
+.context-menu menuitem {
+  border-radius: 6px;
+}
+
+menu menuitem:hover,
+.menu menuitem:hover,
+.context-menu menuitem:hover {
+  background-color: @nx_hover;
+  color: @nx_on_surface;
+}
+
+menu separator,
+.menu separator {
+  background-color: @nx_border;
+}
+
+popover,
+popover.background {
+  background-color: @nx_container_high;
+  border: 1px solid @nx_border;
+  border-radius: 12px;
+}
+
+popover modelbutton.flat:hover,
+popover .menuitem:hover {
+  background-color: @nx_hover;
+}
+
+tooltip,
+tooltip.background {
+  background-color: @nx_inverse_surface;
+  color: @nx_inverse_on_surface;
+  border-radius: 8px;
+  border: none;
+  box-shadow: none;
+}
+
+tooltip * {
+  color: @nx_inverse_on_surface;
+}
+
+/* dialogs */
+messagedialog .dialog-action-area button,
+.dialog-action-area button {
+  border-radius: 8px;
+}
+
+infobar > revealer > box {
+  border-radius: 8px;
+}
+
+/* pane dividers: a hairline (adw-gtk3 keeps an invisible 8px grab area via padding) */
+paned > separator,
+paned > separator:backdrop {
+  background-color: transparent;
+  background-image: image(@nx_border);
+}
+
+stacksidebar list > separator,
+stacksidebar row + separator {
+  background-color: transparent;
+  min-height: 0;
+}
+
+stacksidebar list,
+stacksidebar row {
+  background-color: @nx_bg;
+}
+
+stacksidebar row {
+  margin: 1px 6px;
+  border: none;
+}
+
+stacksidebar row:selected {
+  background-color: @nx_secondary_container;
+  color: @nx_on_secondary_container;
+}
+
+/* ---------- Window chrome = the NexusOS Settings header (DESIGN.md "Windows") ----------
+ * GTK 3 header bars that are a window's title bar: 48 px, Google Sans Flex 17/500,
+ * maximize + close as plain icons in 34 px circles, tonal hover, error-container close hover. */
+
+headerbar.titlebar,
+.titlebar:not(headerbar) {
+  min-height: 48px;
+}
+
+headerbar button.titlebutton,
+.titlebar button.titlebutton {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  margin: 0 0 0 8px;
+  border-radius: 9999px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: @nx_on_bg;
+  -gtk-icon-shadow: none;
+}
+
+headerbar button.titlebutton:hover,
+.titlebar button.titlebutton:hover {
+  background-color: alpha(@nx_on_bg, 0.10);
+}
+
+headerbar button.titlebutton.close:hover,
+.titlebar button.titlebutton.close:hover {
+  background-color: alpha(@nx_error, 0.25);
+}
+
+/* ---------- Window decoration: no client-side shadow / resize margin ----------
+ * Hyprland draws the shadow and handles resizing, and only marks a window maximized + tiled after it maps.
+ * GTK 3 first sized windows with its 24 px CSD shadow margin; some dialogs (the portal file chooser) never
+ * re-laid out when the margin went away, so their right edge (Select button, last columns) was cut off.
+ * Same CSS as the usual tiling-WM GTK 3 setups (sway / Hyprland dotfiles). */
+decoration,
+decoration:backdrop {
+  box-shadow: none;
+  margin: 0;
+}

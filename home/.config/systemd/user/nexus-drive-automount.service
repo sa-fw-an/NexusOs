@@ -1,0 +1,13 @@
+[Unit]
+Description=NexusOS: mount removable drives when plugged in (Omarchy drive-automount approach)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/nexus-drive-automount
+Restart=on-failure
+RestartSec=5
+Nice=10
+
+[Install]
+WantedBy=graphical-session.target

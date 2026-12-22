@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "order": 4,
+  "id": "terminal",
+  "name": "Terminal",
+  "description": "btop and fastfetch on the desktop: mono everywhere, box-drawing frames with titles in the border, no blur, compact.",
+  "inspiration": "2c93fcfb, 4b341a33, 9d5f6d24",
+  "suggestedPalette": "",
+  "shape": "sharp",
+  "radius": {
+    "scale": 0,
+    "max": 0,
+    "pill": false,
+    "window": 0
+  },
+  "surface": {
+    "kind": "flat",
+    "panelOpacity": 1,
+    "cardOpacity": 1,
+    "blur": false,
+    "border": 1,
+    "borderRole": "outline",
+    "shadow": "none",
+    "shadowOffset": 0
+  },
+  "type": {
+    "main": "JetBrains Mono NF",
+    "title": "JetBrains Mono NF",
+    "numbers": "JetBrains Mono NF",
+    "mono": "JetBrains Mono NF",
+    "titleCase": "lower"
+  },
+  "motion": {
+    "profile": "snappy",
+    "speed": 0.6
+  },
+  "density": "compact",
+  "decor": {
+    "boxFrames": true,
+    "titleStrips": false,
+    "dottedGraphs": true,
+    "scanlines": false,
+    "glow": false
+  },
+  "widgets": {
+    "skin": "ink"
+  },
+  "hypr": {
+    "rounding": 0,
+    "rounding_power": 2,
+    "border_size": 1,
+    "gaps_in": 3,
+    "gaps_out": 6,
+    "blur_layers": false,
+    "shadow": "none"
+  },
+  "apps": {
+    "kitty": {
+      "font": "mono",
+      "padding": 8,
+      "opacity": 1,
+      "cursor": "block"
+    },
+    "btop": {
+      "rounded": false,
+      "graph": "braille"
+    },
+    "gtkSharp": true
+  }
+}

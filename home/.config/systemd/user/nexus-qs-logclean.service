@@ -1,0 +1,5 @@
+[Unit]
+Description=NexusOS: remove logs of dead Quickshell instances (RAM-backed /run/user)
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/nexus-qs-logclean

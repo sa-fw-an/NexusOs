@@ -1,0 +1,6 @@
+# NexusOS: fallback for this private PAM directory (only fprintd.conf is used). Without an
+# "other" file libpam logs "_pam_init_handlers: no default config other" on every fingerprint unlock.
+auth     required pam_deny.so
+account  required pam_deny.so
+password required pam_deny.so
+session  required pam_deny.so

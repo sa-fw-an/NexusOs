@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Disk Image Mounter
+Comment=Open a disk image as a read-only drive
+Icon=drive-removable-media
+Exec=@HOME@/.local/bin/nexus-mount-image %U
+MimeType=application/x-iso9660-image;application/x-cd-image;application/x-raw-disk-image;
+NoDisplay=true
+Terminal=false
+Categories=System;

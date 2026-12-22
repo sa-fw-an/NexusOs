@@ -1,0 +1,415 @@
+//@ pragma UseQApplication
+//@ pragma Env QS_NO_RELOAD_POPUP=1
+//@ pragma Env QT_QUICK_CONTROLS_STYLE=Basic
+//@ pragma Env QT_QUICK_FLICKABLE_WHEEL_DECELERATION=10000
+
+// Adjust this to make the app smaller or larger
+//@ pragma Env QT_SCALE_FACTOR=1
+
+// NexusOS first-run setup: a few short steps, then the desktop.
+import qs.modules.common.motion
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import QtQuick.Window
+import Quickshell
+import qs.services
+import qs.modules.common
+import qs.modules.common.widgets
+import qs.modules.common.functions
+import qs.modules.settings.components
+
+ApplicationWindow {
+    id: root
+    property string firstRunFilePath: FileUtils.trimFileProtocol(`${Directories.state}/user/first_run.txt`)
+    property string firstRunFileContent: "This file is just here to confirm you've been greeted :>"
+    property bool showNextTime: false
+    property int step: 0
+    readonly property int stepCount: 5
+    readonly property var hs: HyprSettings
+
+    visible: true
+    title: "Welcome to NexusOS"
+    minimumWidth: 640
+    minimumHeight: 520
+    width: 760
+    height: 600
+    color: Appearance.m3colors.m3surfaceContainerLow
+
+    onClosing: {
+        // The shell shows this app at login while the first-run file is missing
+        if (root.showNextTime)
+            Quickshell.execDetached(["rm", "-f", root.firstRunFilePath]);
+        else
+            Quickshell.execDetached(["bash", "-c", `mkdir -p "$(dirname '${StringUtils.shellSingleQuoteEscape(root.firstRunFilePath)}')" && echo '${StringUtils.shellSingleQuoteEscape(root.firstRunFileContent)}' > '${StringUtils.shellSingleQuoteEscape(root.firstRunFilePath)}'`]);
+        Qt.quit();
+    }
+
+    Component.onCompleted: {
+        MaterialThemeLoader.reapplyTheme();
+        Config.readWriteDelay = 0;
+        const start = Number(Quickshell.env("NEXUS_WELCOME_STEP") ?? 0);
+        if (start > 0 && start < root.stepCount) root.step = start;
+    }
+
+    Shortcut {
+        sequences: [StandardKey.Cancel]
+        enabled: !root.hs.modalOpen
+        onActivated: root.close()
+    }
+
+    function runSwitchwall(args) {
+        Quickshell.execDetached(["bash", "-c", `'${Directories.wallpaperSwitchScriptPath}' ${args}`]);
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 32
+        spacing: Appearance.spacing.xl
+
+        // ---------------------------------------------------------------- step content
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            Loader {
+                id: stepLoader
+                anchors.fill: parent
+                sourceComponent: [welcomeStep, styleStep, touchpadStep, keysStep, doneStep][root.step]
+                opacity: 1
+                onSourceComponentChanged: fadeIn.restart()
+                NumberAnimation {
+                    id: fadeIn
+                    target: stepLoader
+                    property: "opacity"
+                    from: 0
+                    to: 1
+                    duration: Appearance.animation.motion.effect(Appearance.animation.motion.defaultEffects)
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Appearance.animationCurves.expressiveEffects
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- footer
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Appearance.spacing.s
+            SettingsButton {
+                label: "Back"
+                opacity: root.step > 0 ? 1 : 0
+                enabled: root.step > 0
+                onClicked: root.step--
+            }
+            Item { Layout.fillWidth: true }
+            Row {
+                spacing: Appearance.spacing.s
+                Repeater {
+                    model: root.stepCount
+                    delegate: Rectangle {
+                        required property int index
+                        width: 6
+                        height: 6
+                        radius: 3
+                        color: index === root.step ? Appearance.colors.colPrimary : Qt.alpha(Appearance.colors.colOutlineVariant, 0.9)
+                        Behavior on color {
+                            CAnim { baseDuration: Appearance.animation.motion.defaultEffects }
+                        }
+                    }
+                }
+            }
+            Item { Layout.fillWidth: true }
+            SettingsButton {
+                label: root.step === root.stepCount - 1 ? "Get started" : "Continue"
+                suggested: true
+                onClicked: {
+                    if (root.step < root.stepCount - 1) root.step++;
+                    else root.close();
+                }
+            }
+        }
+    }
+
+    component StepTitle: ColumnLayout {
+        property string title
+        property string subtitle
+        Layout.fillWidth: true
+        spacing: Appearance.spacing.s
+        StyledText {
+            Layout.fillWidth: true
+            text: parent.title
+            wrapMode: Text.Wrap
+            font.family: Appearance.font.family.title
+            font.pixelSize: 28
+            font.variableAxes: Appearance.font.variableAxes.title
+            color: Appearance.colors.colOnLayer0
+        }
+        StyledText {
+            Layout.fillWidth: true
+            visible: parent.subtitle.length > 0
+            text: parent.subtitle
+            wrapMode: Text.Wrap
+            font.pixelSize: Appearance.font.pixelSize.small
+            color: Appearance.colors.colSubtext
+        }
+    }
+
+    // ---------------------------------------------------------------- 1. welcome
+    Component {
+        id: welcomeStep
+        ColumnLayout {
+            spacing: Appearance.spacing.l
+            Item { Layout.fillHeight: true }
+            MaterialSymbol {
+                Layout.alignment: Qt.AlignHCenter
+                text: "waving_hand"
+                iconSize: 64
+                color: Appearance.colors.colPrimary
+            }
+            StyledText {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: "Welcome to NexusOS"
+                font.family: Appearance.font.family.title
+                font.pixelSize: 32
+                font.variableAxes: Appearance.font.variableAxes.title
+                color: Appearance.colors.colOnLayer0
+            }
+            StyledText {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: "Let's set up a few things. It takes about a minute,\nand you can change everything later in Settings."
+                wrapMode: Text.Wrap
+                font.pixelSize: Appearance.font.pixelSize.small
+                color: Appearance.colors.colSubtext
+            }
+            Item { Layout.fillHeight: true }
+        }
+    }
+
+    // ---------------------------------------------------------------- 2. style
+    Component {
+        id: styleStep
+        ColumnLayout {
+            spacing: Appearance.spacing.l
+            StepTitle {
+                title: "Choose a style"
+                subtitle: "Colors come from your wallpaper unless you pick an accent."
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Appearance.spacing.l
+                Repeater {
+                    model: [{ dark: false, label: "Light" }, { dark: true, label: "Dark" }]
+                    delegate: ColumnLayout {
+                        id: opt
+                        required property var modelData
+                        readonly property bool active: Appearance.m3colors.darkmode === modelData.dark
+                        Layout.fillWidth: true
+                        spacing: Appearance.spacing.s
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 130
+                            radius: Appearance.rounding.small
+                            color: opt.modelData.dark ? "#1e1e22" : "#f4f2f6"
+                            border.width: opt.active ? 2 : 1
+                            border.color: opt.active ? Appearance.colors.colPrimary : Qt.alpha(Appearance.colors.colOutlineVariant, 0.8)
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: parent.width * 0.6
+                                height: 70
+                                radius: 8
+                                color: opt.modelData.dark ? "#2c2c32" : "#ffffff"
+                                Rectangle { x: 12; y: 16; width: parent.width * 0.5; height: 7; radius: 3; color: opt.modelData.dark ? "#55555e" : "#d4d2d8" }
+                                Rectangle { x: 12; y: 32; width: parent.width * 0.7; height: 7; radius: 3; color: opt.modelData.dark ? "#44444c" : "#e4e2e8" }
+                                Rectangle { x: 12; y: 48; width: parent.width * 0.35; height: 7; radius: 3; color: Appearance.colors.colPrimary }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: if (!opt.active) root.runSwitchwall(`--mode ${opt.modelData.dark ? "dark" : "light"} --noswitch`)
+                            }
+                        }
+                        StyledText {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: opt.modelData.label
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            color: Appearance.colors.colOnLayer1
+                        }
+                    }
+                }
+            }
+            SettingsGroup {
+                SettingsRow {
+                    title: "Accent color"
+                    belowContent: Flow {
+                        Layout.fillWidth: true
+                        spacing: Appearance.spacing.m
+                        Repeater {
+                            model: [
+                                { c: "", n: "Wallpaper" }, { c: "#3584e4", n: "Blue" }, { c: "#2190a4", n: "Teal" }, { c: "#3a944a", n: "Green" },
+                                { c: "#c88800", n: "Yellow" }, { c: "#ed5b00", n: "Orange" }, { c: "#e62d42", n: "Red" },
+                                { c: "#d56199", n: "Pink" }, { c: "#9141ac", n: "Purple" }
+                            ]
+                            delegate: Rectangle {
+                                id: sw
+                                required property var modelData
+                                readonly property bool active: (Config.options.appearance.palette.accentColor ?? "").toLowerCase() === modelData.c
+                                width: 32
+                                height: 32
+                                radius: 16
+                                color: modelData.c || Appearance.colors.colPrimary
+                                border.width: active ? 3 : 0
+                                border.color: Appearance.colors.colOnLayer1
+                                MaterialSymbol {
+                                    anchors.centerIn: parent
+                                    visible: !sw.modelData.c
+                                    text: "wallpaper"
+                                    iconSize: 16
+                                    color: Appearance.colors.colOnPrimary
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.runSwitchwall(sw.modelData.c ? `--noswitch --color '${sw.modelData.c}'` : "--noswitch --color clear")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Item { Layout.fillHeight: true }
+        }
+    }
+
+    // ---------------------------------------------------------------- 3. touchpad
+    Component {
+        id: touchpadStep
+        ColumnLayout {
+            spacing: Appearance.spacing.l
+            StepTitle {
+                title: "Touchpad"
+                subtitle: "Pick what feels natural. You'll find more options in Settings › Mouse & Touchpad."
+            }
+            SettingsGroup {
+                SettingsSwitchRow {
+                    title: "Natural scrolling"
+                    subtitle: "Scrolling moves the content, not the view."
+                    checked: root.hs.value("input.touchpad.natural_scroll", true)
+                    onToggled: v => {
+                        root.hs.set("input.touchpad.natural_scroll", v);
+                        root.hs.setTouchpad("natural_scroll", v);
+                    }
+                }
+                SettingsSwitchRow {
+                    title: "Tap to click"
+                    checked: root.hs.value("input.touchpad.tap_to_click", true)
+                    onToggled: v => root.hs.set("input.touchpad.tap_to_click", v)
+                }
+                SettingsSliderRow {
+                    title: "Scroll speed"
+                    from: 0.1; to: 1.5; defaultValue: 1
+                    fromLabel: "Slower"; toLabel: "Faster"
+                    formatValue: v => `${Math.round(v * 100)}%`
+                    value: root.hs.value("input.touchpad.scroll_factor", 1)
+                    onMoved: v => root.hs.set("input.touchpad.scroll_factor", Math.round(v * 100) / 100)
+                }
+            }
+            Item { Layout.fillHeight: true }
+        }
+    }
+
+    // ---------------------------------------------------------------- 4. essentials
+    Component {
+        id: keysStep
+        ColumnLayout {
+            spacing: Appearance.spacing.l
+            StepTitle {
+                title: "Get around"
+                subtitle: "A few shortcuts and gestures worth knowing."
+            }
+            SettingsGroup {
+                Repeater {
+                    model: [
+                        { t: "Search apps, files and more", k: ["Super", "Space"] },
+                        { t: "See all windows (Mission Control)", k: ["Super", "Tab"] },
+                        { t: "Switch windows", k: ["Alt", "Tab"] },
+                        { t: "Close a window", k: ["Super", "Q"] },
+                        { t: "Open Settings", k: ["Super", "I"] },
+                        { t: "All shortcuts", k: ["Super", "/"] }
+                    ]
+                    delegate: SettingsRow {
+                        required property var modelData
+                        minHeight: 48
+                        title: modelData.t
+                        Keycaps { keys: modelData.k }
+                    }
+                }
+                SettingsRow {
+                    minHeight: 48
+                    title: "Switch desktops"
+                    subtitle: "Swipe left or right with three or four fingers."
+                }
+                SettingsRow {
+                    minHeight: 48
+                    title: "Mission Control"
+                    subtitle: "Swipe up with four fingers."
+                }
+            }
+            Item { Layout.fillHeight: true }
+        }
+    }
+
+    // ---------------------------------------------------------------- 5. done
+    Component {
+        id: doneStep
+        ColumnLayout {
+            spacing: Appearance.spacing.l
+            Item { Layout.fillHeight: true }
+            MaterialSymbol {
+                Layout.alignment: Qt.AlignHCenter
+                text: "check_circle"
+                iconSize: 64
+                color: Appearance.colors.colPrimary
+            }
+            StyledText {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: "You're all set"
+                font.family: Appearance.font.family.title
+                font.pixelSize: 32
+                font.variableAxes: Appearance.font.variableAxes.title
+                color: Appearance.colors.colOnLayer0
+            }
+            StyledText {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: "Everything else lives in Settings (Super+I)."
+                font.pixelSize: Appearance.font.pixelSize.small
+                color: Appearance.colors.colSubtext
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignHCenter
+                spacing: Appearance.spacing.s
+                SettingsButton {
+                    label: "Open Settings"
+                    onClicked: Quickshell.execDetached([Quickshell.shellPath("scripts/settings/open.sh")])
+                }
+            }
+            Item { Layout.fillHeight: true }
+            RowLayout {
+                Layout.alignment: Qt.AlignHCenter
+                spacing: Appearance.spacing.s
+                StyledSwitch {
+                    checked: root.showNextTime
+                    onClicked: root.showNextTime = checked
+                }
+                StyledText {
+                    text: "Show this again at the next login"
+                    font.pixelSize: Appearance.font.pixelSize.smallie
+                    color: Appearance.colors.colSubtext
+                }
+            }
+        }
+    }
+}

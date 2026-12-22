@@ -1,0 +1,162 @@
+# What's new in NexusOS
+
+A quick tour of everything added tonight. Open this any time from Spotlight: type **what's new**.
+Settings live in **Settings** (Spotlight: type the page name) or, where noted, in `~/.config/nexusos/config.json`.
+
+## Shortcuts at a glance
+
+| Keys | What it does |
+|---|---|
+| **Super + Space** | Spotlight: apps, commands, files, clipboard, emoji, windows, services, maths |
+| **Super + V** | Clipboard history (Spotlight's clipboard view) |
+| **Super + P** | Display modes: laptop only, duplicate, extend, second screen only |
+| **Super + F12** | Focus mode on / off |
+| **Super + Tab** | Mission Control (also a 4-finger swipe up) |
+| **Alt + Tab** | Window switcher (keep Alt held, release to switch) |
+| **Click the bar clock** | Dashboard |
+| **Right-click the desktop** | Desktop menu, including the Widget Store |
+
+## Spotlight (Super + Space)
+
+- **Home**: the empty view shows your frequent apps, pinned providers, and recent items. The rail on the left switches providers with the mouse.
+- **Prefixes** (type them first):
+  - `cb ` clipboard
+  - `:` emoji
+  - `w ` open windows
+  - `tr ` translate
+  - `=` calculator (plain sums like `12*7`, `now to tokyo` and `$20 to eur` work without it)
+  - `f ` files
+  - `svc ` services (read-only status; logs open in kitty)
+  - `>` commands
+- **Ctrl + K** opens the action panel for the selected item. Backspace on an empty search goes back.
+- **Your own commands**: drop an executable script in `~/.config/nexusos/commands/` with `# @title`, `# @icon` and `# @mode` (output, silent, terminal or markdown) in its header. See the README there.
+- Risky system commands (Restart Wi-Fi, Remote Desktop) ask before running.
+
+## Clipboard (Super + V)
+
+- Enter pastes into the window you were in; Ctrl + Enter only copies.
+- **Pin** entries to keep them at the top. Delete removes an entry.
+- Entries that look like passwords, tokens or keys are **masked** in the preview.
+
+## Mission Control (Super + Tab)
+
+- **Strip on top**: one live thumbnail per desktop. The desktop you're on has a filled cookie with its number. The label is the desktop's custom name, otherwise the app that's focused there. **+** adds a desktop, and hovering a desktop shows ✕ to close it.
+- **Drag a window** onto a desktop (or onto **+**) to move it there without following it.
+- **Drag a desktop** onto another to swap their windows. If you were on one of them, you stay with your windows.
+- **Keyboard**:
+  - arrows select
+  - Enter opens
+  - **Ctrl + 1…9** moves the selected window to that desktop
+  - **Del** closes it
+  - **A** toggles **all screens**
+  - Esc goes back
+- **Per screen**: it opens on the screen you're on and shows only that screen. The screen chip at the top right (or **A**) shows every screen. Your choice is remembered.
+
+## Dashboard (click the bar clock)
+
+The clock, calendar, media, quick toggles (Wi-Fi, Bluetooth, Night light, Awake), sliders, weather, system load, notifications and power buttons, in one panel.
+
+## Desktop widgets
+
+- **Right-click the desktop → Widgets…** opens the **Widget Store**, a sheet with live previews. Drag a card onto the desktop, or press Add.
+- **Right-click a widget** for its menu:
+  - skin: **Cookie** or **Ink**
+  - size: **Small**, **Medium** or **Large**
+  - **Widgets…**
+  - **Widget Settings…**
+  - **Remove**
+- Drag a widget to move it. Widgets snap to a 16 px margin from the edges.
+- Turn widgets off or tune them: **Settings → Desktop**.
+
+## Focus mode (Super + F12)
+
+Everything except the focused window dims, desktop widgets fold into small cookies at the edge, notifications go quiet (Do Not Disturb) and the island shows a pomodoro ring.
+
+To change it, edit `focusMode` in `config.json`:
+
+- `dim` sets how dark the rest of the screen gets
+- `dnd: false` lets notifications through
+- `pomodoro: false` turns off the timer
+
+## Night server mode
+
+When the lid is closed and nobody has touched anything for 5 minutes, or between 01:00 and sunrise after 10 idle minutes, the desktop becomes a calm server scene. It shows a big clock, host, uptime and temperature, health cookies for SSH, the tunnel and Remote Desktop, and the last logins.
+
+Any input, sunrise, opening the lid or locking ends it.
+
+**Turn it off**: `nightServer.enable: false` in `config.json`. Change the lid delay with `nightServer.lidIdleSeconds`.
+
+## Lock screen
+
+- **Chips** under the clock: weather, the number of notifications, and who is connected (Remote Desktop / SSH).
+- Notification text stays hidden unless you allow it.
+- To change the chips, edit `lock.widgets` in `config.json`:
+  - `weather`, `notifications` and `remoteSessions` turn each chip on or off
+  - `notificationContent: true` shows the latest 3 notifications (off by default, for privacy)
+- **Hint**: after 5 seconds without typing, a hint appears: "Touch the sensor or type your password" (or "Type your password" without fingerprint).
+
+## The heartbeat cookie
+
+A small cookie in the bar shows the server's health at a glance: SSH, the Cloudflare tunnel and Remote Desktop.
+
+- **Calm "good" shape, bar colour**: all three are up.
+- **Red "alert" shape**: one of them is down.
+- **One soft beat**: something just happened (a login, a connection, a tunnel change).
+
+## Shapes have meanings
+
+The same shapes mean the same thing everywhere: island, widgets, lock screen.
+
+| Shape | Means |
+|---|---|
+| **Sunny** | all good |
+| **Clover** | a notification |
+| **Puffy** | busy / working |
+| **Pill** | progress |
+| **9-sided cookie** | charging |
+
+The cookie with a number in Mission Control's strip marks the desktop you're on.
+
+## Notifications
+
+- **Glance first**: an ordinary notification shows as a short capsule on the **Dynamic Island**, with no popup.
+- A full **popup card** under the bar (on the screen you're on) appears only when the notification:
+  - has buttons (Reply, Archive…)
+  - has an image
+  - is urgent
+  - reports progress (downloads)
+- **Cards**:
+  - app icon in a cookie, with buttons as pills
+  - swipe left or right (or middle-click) to dismiss
+  - hovering pauses the timeout
+  - urgent ones are tinted and stay until you dismiss them
+- **Stacking**: cards group by app, newest on top, with **+N more** to expand a group. At most 3 groups show, then a **+N** chip.
+- **Quiet**: nothing pops up while the screen is locked, in Do Not Disturb or in Focus mode.
+- To silence an app, or for Do Not Disturb: **Settings → Notifications** (muted apps go to the list only).
+- To clear everything: the Dashboard's clear button, or `qs -c nexus ipc call notifications clear`.
+
+## Theme presets
+
+**Settings → Theme & colours** picks where colours come from:
+
+- the **wallpaper** (automatic)
+- a **custom accent**
+- a **preset**: NexusOS, Catppuccin, Dracula, Rosé Pine, Nord, Gruvbox, Tokyo Night, Everforest, or **Ink** (monochrome, ink on paper)
+
+Light and dark can follow a schedule. The shell, GTK and Qt apps, kitty and Hyprland recolour together with a circle-wipe reveal.
+
+## Updates
+
+**Settings → Updates** shows whether updates are available (checked without root) and has an **Update** button.
+
+Updating opens a terminal running `nexus-update`, which asks for your password itself. Nothing updates on its own.
+
+## Terminal greeting
+
+`fastfetch` shows the NexusOS pixel cookie and three boxes (System, Desktop, Hardware) in your theme colours.
+
+To regenerate the logo, run `~/.config/fastfetch/nexus-pixel.py`.
+
+## If something looks wrong
+
+Backups of everything changed tonight are in `~/.local/share/nexus-backups/` (one folder per change, with a timestamp).

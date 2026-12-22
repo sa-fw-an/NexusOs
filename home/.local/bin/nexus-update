@@ -1,0 +1,56 @@
+#!/bin/bash
+# nexus-update — safe full system update for NexusOS (Arch + Hyprland).
+#   1. upgrades all packages (pacman -Syu; add --aur to also update AUR packages with yay)
+#   2. if Hyprland changed: rebuilds the hyprbars + snapdrag plugins against the new version
+#   3. tells you exactly what needs a restart
+# The ESP kernel copy (/efi/nexus) is refreshed automatically by the 95-nexus-esp-sync pacman hook.
+set -u
+PLUG="$HOME/src/nexus-hyprplugins"
+B=$'\e[1m'; G=$'\e[32m'; Y=$'\e[33m'; R=$'\e[31m'; N=$'\e[0m'
+say()  { printf '%s==>%s %s\n' "$B" "$N" "$*"; }
+ok()   { printf '  %s✓%s %s\n' "$G" "$N" "$*"; }
+warn() { printf '  %s!%s %s\n' "$Y" "$N" "$*"; }
+die()  { printf '  %s✗%s %s\n' "$R" "$N" "$*"; exit 1; }
+
+aur=0; [ "${1:-}" = "--aur" ] && aur=1
+
+kern_before=$(pacman -Q linux-zen 2>/dev/null | cut -d' ' -f2)
+hypr_before=$(pacman -Q hyprland 2>/dev/null | cut -d' ' -f2)
+
+say "Updating packages"
+sudo pacman -Syu || die "pacman failed — nothing else was changed"
+if [ "$aur" = 1 ] && command -v yay >/dev/null; then
+    say "Updating AUR packages"
+    yay -Sua || warn "AUR update failed (official packages are already updated)"
+fi
+
+kern_after=$(pacman -Q linux-zen 2>/dev/null | cut -d' ' -f2)
+hypr_after=$(pacman -Q hyprland 2>/dev/null | cut -d' ' -f2)
+
+rebuilt=0
+if [ "$hypr_before" != "$hypr_after" ] || [ "${FORCE_PLUGINS:-0}" = 1 ]; then
+    say "Hyprland $hypr_before → $hypr_after: rebuilding plugins"
+    for p in hyprbars snapdrag xdgminimize; do
+        d="$PLUG/$p"
+        [ -d "$d" ] || { warn "$p: source missing in $d"; continue; }
+        if make -C "$d" -s clean >/dev/null 2>&1; make -C "$d" -s >/tmp/nexus-update-$p.log 2>&1; then
+            so=$(ls "$d"/*.so | head -1)
+            install -Dm755 "$so" "$HOME/.local/lib/hypr/lib$p.so" && ok "$p rebuilt"
+            rebuilt=1
+        else
+            warn "$p failed to build (log: /tmp/nexus-update-$p.log) — windows keep working, the $p feature is off until fixed"
+        fi
+    done
+else
+    ok "Hyprland unchanged ($hypr_after) — plugins are fine"
+fi
+
+say "Summary"
+if [ "$kern_before" != "$kern_after" ]; then
+    warn "Kernel $kern_before → $kern_after: restart the laptop to use it (sudo reboot)"
+elif [ "$hypr_before" != "$hypr_after" ]; then
+    warn "Hyprland was updated: log out and back in (or reboot) so the new version and rebuilt plugins load"
+else
+    ok "No restart needed"
+fi
+if [ "$rebuilt" = 1 ]; then ok "Plugins load at the next Hyprland start"; fi

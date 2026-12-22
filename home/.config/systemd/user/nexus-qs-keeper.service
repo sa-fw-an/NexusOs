@@ -1,0 +1,16 @@
+[Unit]
+Description=NexusOS: restart Spotlight / Mission Control / Snap if they crash
+# policy from DankMaterialShell dms.service (see ~/.config/nexusos/CREDITS.md)
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/nexus-qs-keeper
+Restart=on-failure
+RestartSec=1.23
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=graphical-session.target

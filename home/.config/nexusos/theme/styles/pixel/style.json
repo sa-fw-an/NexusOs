@@ -1,0 +1,10 @@
+{
+  "id": "pixel", "name": "Pixel",
+  "hypr": { "rounding": 0, "rounding_power": 2.0, "border_size": 2, "gaps_in": 4, "gaps_out": 8, "blur": false,
+            "shadow": { "enabled": true, "sharp": true, "range": 1, "offset": [2, 2], "render_power": 1, "color": "ink" },
+            "bar": { "height": 40, "font": "pixel", "size": 13, "weight": "normal" } },
+  "kitty": { "font": "mono", "padding": 12, "cursor": "block", "trail": 0 },
+  "btop": { "rounded_corners": false, "graph_symbol": "block" },
+  "fastfetch": { "corners": "sharp" },
+  "gtk": { "radius_scale": 0, "heading_font": "pixel", "css": "gtk.css" }
+}

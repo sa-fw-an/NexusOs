@@ -1,0 +1,17 @@
+#!/bin/bash
+# NexusOS terminal greeting: the pixel wordmark in the theme's accent (ANSI
+# colour 4, so it follows the wallpaper palette and light/dark like fastfetch)
+# and a dim one-line status. Wordmark source: ~/src/nexus-brand (brand.py).
+set -euo pipefail
+art="${NEXUS_BRAND_ART:-$HOME/.local/share/nexus-brand/nexusos.txt}"
+[ -r "$art" ] || exit 0
+cols=$(tput cols 2>/dev/null || echo 80)
+width=$(awk '{ if (length($0) > m) m = length($0) } END { print m }' "$art")
+[ "$cols" -ge $((width + 4)) ] || art="${art%nexusos.txt}nexus.txt"
+up=$(awk '{ s = int($1); d = int(s / 86400); h = int(s % 86400 / 3600); m = int(s % 3600 / 60);
+            if (d) printf "%d d %d h", d, h; else if (h) printf "%d h %d min", h, m; else printf "%d min", m }' /proc/uptime)
+host=$(cat /etc/hostname 2>/dev/null || uname -n)
+echo
+while IFS= read -r l; do printf '  \e[34m%s\e[0m\n' "$l"; done < "$art"
+echo
+printf '  \e[90mWelcome back, %s  ·  up %s  ·  %s\e[0m\n\n' "${USER:-$(id -un)}" "$up" "$host"

@@ -1,0 +1,395 @@
+#!/usr/bin/env bash
+# nexus-lint: lint NexusOS with one command (read-only; never edits, never reloads).
+#
+#   nexus-lint                 everything: QML, shell, Lua, Python, design-token leaks, secrets
+#   nexus-lint --only qml,sh   pick sections (qml sh lua py tokens secrets)
+#   nexus-lint FILE...         lint only these files (fast; use this on the laptop)
+#   nexus-lint -v              print every finding, not only errors and gated warnings
+#   nexus-lint --update-baseline   accept today's counts as the baseline (ratchet)
+#
+# Exit status: 0 clean (or no worse than the baseline), 1 more findings than the baseline,
+#              2 errors (syntax errors, qmllint errors, shellcheck errors, a leaked secret).
+#
+# Tools are optional and detected at run time: qmllint (Qt 6, /usr/lib/qt6/bin), shellcheck,
+# luacheck (else luac -p, else lua), python3. A missing tool skips its section with a note.
+#
+# Conventions this follows (see ~/.config/nexusos/ENGINEERING.md for the full list and links):
+#   - qmllint with a .qmllint.ini per config, like caelestia-dots/shell and basecamp/omarchy;
+#     `qs.*` imports resolve through a generated qmldir tree (what Quickshell builds at run time);
+#   - shellcheck exclusions copied from DankMaterialShell's pre-commit (SC2164 SC2001 SC2012 SC2317);
+#   - known Quickshell .qmltypes false positives filtered the way caelestia's lint.yml does.
+#
+# Light load: runs under nice 19 / ionice idle. On the laptop prefer `nexus-lint FILE...`.
+# Env: NEXUS_LINT_ROOT (default $HOME) lints a mirror instead of the live home;
+#      NEXUS_LINT_QT_QML (default /usr/lib/qt6/qml) is where the Quickshell module lives;
+#      QMLLINT / SHELLCHECK / LUACHECK override the tool paths.
+set -euo pipefail
+
+ROOT=${NEXUS_LINT_ROOT:-$HOME}
+QS="$ROOT/.config/quickshell"
+QTQML=${NEXUS_LINT_QT_QML:-/usr/lib/qt6/qml}
+BASELINE=${NEXUS_LINT_BASELINE:-$ROOT/.config/nexusos/lint-baseline.tsv}
+CONFIGS=(nexus spotlight mission snap nexus-splash)
+ONLY="qml,sh,lua,py,tokens,secrets"
+VERBOSE=0 UPDATE_BASELINE=0
+FILES=()
+
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h|--help) usage 0 ;;
+        -v|--verbose) VERBOSE=1 ;;
+        --only) ONLY=${2:?--only needs a list}; shift ;;
+        --only=*) ONLY=${1#--only=} ;;
+        --update-baseline) UPDATE_BASELINE=1 ;;
+        -*) echo "nexus-lint: unknown option $1" >&2; usage 2 ;;
+        *) FILES+=("$(readlink -f -- "$1")") ;;
+    esac
+    shift
+done
+want() { case ",$ONLY," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
+
+# Be gentle with the laptop (it resets under sustained load).
+renice -n 19 $$ >/dev/null 2>&1 || true
+ionice -c 3 -p $$ >/dev/null 2>&1 || true
+
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/nexus-lint.XXXXXX")
+trap 'rm -rf "$TMP"' EXIT
+FIND="$TMP/findings.tsv"   # tool  severity  category  file  line  message
+: > "$FIND"
+NOTES=()
+note() { NOTES+=("$*"); }
+first_tool() { for t in "$@"; do if [ -n "$t" ] && command -v "$t" >/dev/null 2>&1; then command -v "$t"; return 0; fi; done; return 1; }
+in_scope() { # in_scope FILE: true when no FILE args were given, or FILE is one of them
+    [ ${#FILES[@]} -eq 0 ] && return 0
+    local f; for f in "${FILES[@]}"; do [ "$f" = "$1" ] && return 0; done; return 1
+}
+
+# ------------------------------------------------------------------ QML (qmllint)
+lint_qml() {
+    local qmllint
+    qmllint=$(first_tool "${QMLLINT:-}" /usr/lib/qt6/bin/qmllint qmllint6 qmllint-qt6 qmllint) \
+        || { note "qml: qmllint not found (Arch: qt6-declarative ships /usr/lib/qt6/bin/qmllint), skipped"; return 0; }
+    # Quickshell's qmldir files carry `prefer :/qt/qml/...`, which sends qmllint to the plugin's
+    # resources; a copy without those lines lets it read the .qmltypes on disk.
+    if [ -d "$QTQML/Quickshell" ]; then
+        mkdir -p "$TMP/qt"; cp -r "$QTQML/Quickshell" "$TMP/qt/"
+        find "$TMP/qt/Quickshell" -name qmldir -exec sed -i '/^prefer /d' {} +
+    else
+        note "qml: no Quickshell module under $QTQML; Quickshell types will not resolve"
+    fi
+    local cfg
+    for cfg in "${CONFIGS[@]}"; do
+        [ -f "$QS/$cfg/shell.qml" ] || continue
+        # Shadow tree: copies of the config with a qmldir per folder (module qs.<path>, singletons
+        # marked), the same module layout Quickshell generates for `import qs.*` at run time.
+        python3 - "$QS/$cfg" "$TMP/shadow-$cfg" "$TMP/files-$cfg" "${FILES[@]+"${FILES[@]}"}" <<'PY'
+import os, re, shutil, sys
+cfg, out, listfile, only = sys.argv[1], sys.argv[2], sys.argv[3], set(sys.argv[4:])
+root = os.path.join(out, "qs")
+picked = []
+for d, dirs, files in os.walk(cfg):
+    dirs[:] = sorted(x for x in dirs if not x.startswith(".") and x not in ("translations", "__pycache__"))
+    rel = os.path.relpath(d, cfg)
+    tgt = root if rel == "." else os.path.join(root, rel)
+    os.makedirs(tgt, exist_ok=True)
+    lines = ["module " + ("qs" if rel == "." else "qs." + rel.replace(os.sep, "."))]
+    for f in sorted(files):
+        src = os.path.join(d, f)
+        if f.endswith((".qml", ".js", ".mjs")) or f == ".qmllint.ini":
+            shutil.copy2(src, os.path.join(tgt, f))
+        if f.endswith(".qml") and f[:1].isupper():
+            with open(src, errors="replace") as fh:
+                head = fh.read(4000)
+            single = re.search(r"^\s*pragma\s+Singleton\b", head, re.M)
+            lines.append(("singleton " if single else "") + f"{f[:-4]} 1.0 {f}")
+        if f.endswith(".qml") and (not only or os.path.realpath(src) in only):
+            picked.append(os.path.join(tgt, f) + "\t" + os.path.realpath(src))
+    with open(os.path.join(tgt, "qmldir"), "w") as fh:
+        fh.write("\n".join(lines) + "\n")
+with open(listfile, "w") as fh:
+    fh.write("\n".join(picked) + ("\n" if picked else ""))
+PY
+        [ -s "$TMP/files-$cfg" ] || continue
+        [ -f "$TMP/shadow-$cfg/qs/.qmllint.ini" ] || default_qmllint_ini > "$TMP/shadow-$cfg/qs/.qmllint.ini"
+        local -a args=() files=()
+        [ -d "$TMP/qt" ] && args+=(-I "$TMP/qt")
+        args+=(-I "$TMP/shadow-$cfg")
+        mapfile -t files < <(cut -f1 "$TMP/files-$cfg")
+        "$qmllint" --json "$TMP/qml-$cfg.json" "${args[@]}" "${files[@]}" >/dev/null 2>&1 || true
+        [ -s "$TMP/qml-$cfg.json" ] || { note "qml/$cfg: qmllint produced no report"; continue; }
+        python3 - "$TMP/qml-$cfg.json" "$TMP/files-$cfg" "$ROOT" >> "$FIND" <<'PY'
+import json, os, sys
+report, listfile, root = sys.argv[1], sys.argv[2], sys.argv[3]
+real = dict(l.rstrip("\n").split("\t") for l in open(listfile) if l.strip())
+real = {os.path.realpath(k): v for k, v in real.items()}
+# Quickshell / Qt metadata false positives (same filters as caelestia-dots/shell lint.yml and
+# basecamp/omarchy test/shell.d/qmllint-test.sh); everything else is reported.
+NOISE = ("not declared as singleton in qmldir but using pragma Singleton",
+         "PostReloadHook was not found",
+         "Type GlobalShortcut is used but it is not resolved",
+         "Do not use qmlplugindump")
+SEV = {"critical": "error", "warning": "warning", "info": "info"}
+for entry in json.load(open(report)).get("files", []):
+    f = real.get(os.path.realpath(entry["filename"]), entry["filename"])
+    rel = os.path.relpath(f, root)
+    for w in entry.get("warnings", []):
+        msg = w.get("message", "").replace("\t", " ").replace("\n", " ")
+        if any(n in msg for n in NOISE):
+            continue
+        cat = w.get("id", "") or "qml"
+        sev = SEV.get(w.get("type", "warning"), "warning")
+        if cat.startswith("syntax"):
+            sev = "error"
+        print("\t".join(["qml", sev, cat, rel, str(w.get("line", 0)), msg]))
+PY
+    done
+}
+default_qmllint_ini() { cat <<'INI'
+[General]
+DisableDefaultImports=false
+[Warnings]
+UnusedImports=warning
+ImportFailure=info
+IncompatibleType=disable
+StalePropertyRead=disable
+UncreatableType=disable
+MissingProperty=disable
+INI
+}
+
+# ------------------------------------------------------------------ shell (shellcheck)
+SH_SKIP_RE='/fuzzel-emoji\.sh$'   # upstream script with an emoji data block after `exit` (unparseable by design)
+shell_files() {
+    {
+        for f in "$ROOT"/.local/bin/nexus-*; do
+            [ -f "$f" ] && head -c 128 "$f" | head -1 | grep -qE '^#!.*\b(ba|da)?sh\b' && echo "$f"
+        done
+        find "$QS" "$ROOT/.config/hypr" "$ROOT/.config/nexusos" -type f \
+            \( -name '*.sh' -o -perm -u+x \) -not -path '*/backup-original/*' -not -path '*/.venv/*' 2>/dev/null \
+            | while IFS= read -r f; do
+                case "$f" in *.sh) echo "$f" ;; *.py|*.qml|*.js|*.json) ;; *) head -c 128 "$f" | head -1 | grep -qE '^#!.*\b(ba|da)?sh\b' && echo "$f" ;; esac
+            done
+    } | grep -vE "$SH_SKIP_RE" | sort -u
+}
+lint_sh() {
+    local sc
+    sc=$(first_tool "${SHELLCHECK:-}" shellcheck) || { note "sh: shellcheck not found, skipped"; return 0; }
+    local -a files=()
+    while IFS= read -r f; do in_scope "$(readlink -f -- "$f")" && files+=("$f"); done < <(shell_files)
+    [ ${#files[@]} -gt 0 ] || return 0
+    echo "${#files[@]}" > "$TMP/count-sh"
+    # Exclusions from DankMaterialShell .pre-commit-config.yaml; SC1091 = unfollowable `source`.
+    "$sc" -f json1 -x -e SC2164,SC2001,SC2012,SC2317,SC1091 "${files[@]}" > "$TMP/sc.json" 2>/dev/null || true
+    python3 - "$TMP/sc.json" "$ROOT" >> "$FIND" <<'PY'
+import json, os, sys
+try:
+    data = json.load(open(sys.argv[1]))
+except Exception:
+    sys.exit(0)
+for c in data.get("comments", []):
+    sev = {"error": "error", "warning": "warning", "info": "info", "style": "info"}.get(c["level"], "info")
+    msg = c["message"].replace("\t", " ").replace("\n", " ")
+    print("\t".join(["sh", sev, "SC%d" % c["code"], os.path.relpath(c["file"], sys.argv[2]), str(c["line"]), msg]))
+PY
+}
+
+# ------------------------------------------------------------------ Lua (luacheck / luac)
+lint_lua() {
+    local dir="$ROOT/.config/hypr" lc luac
+    [ -d "$dir" ] || return 0
+    local -a files=()
+    while IFS= read -r f; do in_scope "$(readlink -f -- "$f")" && files+=("$f"); done < <(find "$dir" -name '*.lua' -type f | sort)
+    [ ${#files[@]} -gt 0 ] || return 0
+    echo "${#files[@]}" > "$TMP/count-lua"
+    if lc=$(first_tool "${LUACHECK:-}" luacheck); then
+        local rc="$dir/.luacheckrc"
+        [ -f "$rc" ] || { rc="$TMP/luacheckrc"; printf 'std = "lua54"\nmax_line_length = false\nread_globals = { "hl" }\nallow_defined_top = true\n' > "$rc"; }
+        { cd "$dir" && { "$lc" --no-color --codes --formatter plain --config "$rc" "${files[@]}" 2>&1 || true; }; } \
+            | python3 -c '
+import os, re, sys
+root = sys.argv[1]
+for l in sys.stdin:
+    m = re.match(r"(.+?):(\d+):\d+: \((([EW])\d+)\) (.*)", l.rstrip("\n"))
+    if m:
+        sev = "error" if m.group(4) == "E" else "warning"
+        print("\t".join(["lua", sev, m.group(3), os.path.relpath(os.path.abspath(m.group(1)), root), m.group(2), m.group(5)]))
+' "$ROOT" >> "$FIND"
+    elif luac=$(first_tool luac luac5.4 luac5.3); then
+        note "lua: luacheck not found, syntax only (luac -p)"
+        for f in "${files[@]}"; do
+            "$luac" -p "$f" 2>&1 | sed -nE "s|^[^:]+: (.+):([0-9]+): (.*)|lua\terror\tsyntax\t\1\t\2\t\3|p" | sed "s|$ROOT/||" >> "$FIND" || true
+        done
+    elif luac=$(first_tool lua lua5.4); then
+        note "lua: luacheck/luac not found, syntax only (lua loadfile)"
+        for f in "${files[@]}"; do
+            "$luac" -e "local ok, e = loadfile(arg[1]); if not ok then io.stderr:write(e, '\n') os.exit(1) end" "$f" 2>&1 \
+                | sed -nE "s|^(.+):([0-9]+): (.*)|lua\terror\tsyntax\t\1\t\2\t\3|p" | sed "s|$ROOT/||" >> "$FIND" || true
+        done
+    else
+        note "lua: no luacheck, luac or lua found, skipped (Hyprland itself reports Lua errors at reload)"
+    fi
+}
+
+# ------------------------------------------------------------------ Python (syntax only, writes nothing)
+lint_py() {
+    command -v python3 >/dev/null 2>&1 || { note "py: python3 not found, skipped"; return 0; }
+    local -a files=()
+    while IFS= read -r f; do in_scope "$(readlink -f -- "$f")" && files+=("$f"); done \
+        < <(find "$QS" "$ROOT/.config/nexusos" -name '*.py' -type f -not -path '*/.venv/*' -not -path '*/backup-original/*' 2>/dev/null | sort)
+    [ ${#files[@]} -gt 0 ] || return 0
+    echo "${#files[@]}" > "$TMP/count-py"
+    python3 - "$ROOT" "${files[@]}" >> "$FIND" <<'PY'
+import ast, os, sys, warnings
+root = sys.argv[1]
+for f in sys.argv[2:]:
+    rel = os.path.relpath(f, root)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        try:
+            with open(f, "rb") as fh:
+                ast.parse(fh.read(), f)
+        except SyntaxError as e:
+            print("\t".join(["py", "error", "syntax", rel, str(e.lineno or 0), str(e.msg)]))
+    for w in caught:  # e.g. invalid escape sequences, an error in a future Python
+        if not issubclass(w.category, SyntaxWarning):
+            continue
+        print("\t".join(["py", "warning", w.category.__name__, rel, str(w.lineno or 0), str(w.message).replace("\t", " ")]))
+PY
+}
+
+# ------------------------------------------------------------------ design-token leaks (QML literals)
+# Same patterns and exemptions as the consistency audit (audit-shell/REPORT.md §3): literals that
+# should be Appearance / Tokens values. Informational; the baseline makes sure they only go down.
+lint_tokens() {
+    python3 - "$QS" "$ROOT" "${FILES[@]+"${FILES[@]}"}" >> "$FIND" <<'PY'
+import os, re, sys
+qs, root, only = sys.argv[1], sys.argv[2], set(sys.argv[3:])
+PAT = [
+    ("HEX", r'#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?\b|"#[0-9a-fA-F]{3}"'),
+    ("RGBA", r'Qt\.(rgba|hsla|hsva)\(\s*[0-9.]'),
+    ("NAMED", r'"(white|black|red|green|blue|gray|grey|yellow|orange|purple|darkgray|lightgray|silver|cyan|magenta)"'),
+    ("SYSPAL", r'sysPal\.|SystemPalette'),
+    ("RADIUS", r'[rR]adius:\s*[0-9]'),
+    ("FONTFAM", r'(font\.)?family:\s*"'),
+    ("FONTPX", r'(pixelSize|pointSize):\s*[0-9]'),
+    ("HAIRLINE", r'transparentize\([^)]*[Oo]nSurface[^)]*, *0\.9'),
+]
+PAT = [(n, re.compile(p)) for n, p in PAT]
+def exempt(cat, f, s):
+    if cat in ("HEX", "NAMED") and "??" in s and "/modules/common/" in f: return True
+    if "shapes/example" in f: return True
+    if re.search(r"ThemeConfig|welcome\.qml|CrosshairContent", f) and cat in ("HEX", "NAMED"): return True
+    if f.endswith("Kit.qml") and cat in ("HEX", "RGBA"): return True
+    if f.endswith("Tokens.qml"): return True
+    if cat == "RADIUS":
+        m = re.search(r"[rR]adius:\s*([0-9.]+)", s)
+        if m and float(m.group(1)) <= 6: return True
+    if cat == "NAMED" and "GradientStop" in s: return True
+    return False
+for cfg in ("nexus", "spotlight", "mission", "snap", "nexus-splash"):
+    for d, dirs, files in os.walk(os.path.join(qs, cfg)):
+        dirs[:] = [x for x in dirs if not x.startswith(".") and x not in ("translations", "waffle")]
+        for fn in files:
+            if not fn.endswith(".qml") or fn == "Appearance.qml": continue
+            f = os.path.join(d, fn)
+            if only and os.path.realpath(f) not in only: continue
+            for i, line in enumerate(open(f, errors="replace"), 1):
+                s = line.strip()
+                if s.startswith("//"): continue
+                for cat, rx in PAT:
+                    if rx.search(s) and not exempt(cat, f, s):
+                        print("\t".join(["tokens", "info", cat, os.path.relpath(f, root), str(i), s[:110].replace("\t", " ")]))
+PY
+}
+
+# ------------------------------------------------------------------ secrets (API keys, private keys)
+lint_secrets() {
+    local re='(AIza[0-9A-Za-z_-]{35}|sk-(proj-|ant-)?[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|-----BEGIN ([A-Z]+ )?PRIVATE KEY-----|"private_key" *: *"-----)'
+    local -a dirs=()
+    for d in "$QS" "$ROOT/.config/hypr" "$ROOT/.config/nexusos" "$ROOT/.local/bin"; do [ -d "$d" ] && dirs+=("$d"); done
+    [ ${#dirs[@]} -gt 0 ] || return 0
+    grep -rInE --exclude-dir=.venv --exclude-dir=__pycache__ --exclude='*.png' "$re" "${dirs[@]}" 2>/dev/null \
+        | while IFS= read -r hit; do
+            f=${hit%%:*}; rest=${hit#*:}; ln=${rest%%:*}
+            in_scope "$(readlink -f -- "$f")" || continue
+            printf 'secrets\terror\tleak\t%s\t%s\t%s\n' "${f#"$ROOT"/}" "$ln" "possible credential (value not printed)"
+        done >> "$FIND" || true
+}
+
+want qml && lint_qml
+want sh && lint_sh
+want lua && lint_lua
+want py && lint_py
+want tokens && lint_tokens
+want secrets && lint_secrets
+
+# ------------------------------------------------------------------ summary + baseline ratchet
+python3 - "$FIND" "$BASELINE" "$UPDATE_BASELINE" "$VERBOSE" "$ROOT" "$ONLY" "$([ ${#FILES[@]} -gt 0 ] && echo 1 || echo 0)" \
+    "$(cat "$TMP/count-sh" 2>/dev/null || echo 0)" "$(cat "$TMP/count-lua" 2>/dev/null || echo 0)" \
+    "$(cat "$TMP/count-py" 2>/dev/null || echo 0)" "${NOTES[@]+"${NOTES[@]}"}" <<'PY'
+import collections, os, sys, time
+find, base, update, verbose, root, only, partial = sys.argv[1:8]
+counts = dict(zip(("sh", "lua", "py"), sys.argv[8:11])); notes = sys.argv[11:]
+rows = [l.rstrip("\n").split("\t", 5) for l in open(find) if l.count("\t") >= 5]
+# Categories that are bugs or clear rot, not style: these are printed by default.
+GATED = {"required", "unresolved-alias", "alias-cycle", "unreachable-code", "unterminated-case",
+         "signal-handler-parameters", "missing-enum-entry", "signal-handler-name-clash", "read-only-property",
+         "duplicate-property-binding", "duplicated-name", "unintentional-empty-block", "equality-type-coercion",
+         "unused-imports", "id-shadows-member", "property-override", "unresolved-type", "missing-type"}
+key = lambda r: (r[0], r[2], r[3])
+cur = collections.Counter(key(r) for r in rows)
+old = collections.Counter()
+if os.path.exists(base):
+    for l in open(base):
+        p = l.rstrip("\n").split("\t")
+        if len(p) == 4 and not l.startswith("#"):
+            old[(p[0], p[1], p[2])] = int(p[3])
+print("nexus-lint  %s  root=%s%s" % (time.strftime("%Y-%m-%d %H:%M"), root, "  (selected files)" if partial == "1" else ""))
+order = ["qml", "sh", "lua", "py", "tokens", "secrets"]
+label = {"qml": "QML", "sh": "shell", "lua": "Lua", "py": "Python", "tokens": "tokens", "secrets": "secrets"}
+worse_total = 0
+for tool in order:
+    if tool not in only.split(","): continue
+    tr = [r for r in rows if r[0] == tool]
+    sev = collections.Counter(r[1] for r in tr)
+    cats = collections.Counter(r[2] for r in tr)
+    files = len({r[3] for r in tr})
+    worse = sum(max(0, n - old.get(k, 0)) for k, n in cur.items() if k[0] == tool) if old else 0
+    worse_total += worse
+    top = ", ".join("%s %d" % c for c in cats.most_common(6))
+    extra = (" (+%d vs baseline)" % worse) if worse else ""
+    n_files = counts.get(tool)
+    scanned = (" in %s files" % n_files) if n_files and n_files != "0" else ""
+    print("  %-8s %4d error  %5d warning  %5d info  %4d files with findings%s%s" % (label[tool], sev["error"], sev["warning"], sev["info"], files, scanned, extra))
+    if top: print("           %s" % top)
+for n in notes: print("  note: " + n)
+show = rows if verbose == "1" else [r for r in rows if r[1] == "error" or r[2] in GATED]
+if old and verbose != "1":
+    seen = collections.Counter()
+    news = []
+    for r in rows:
+        k = key(r); seen[k] += 1
+        if seen[k] > old.get(k, 0) and r not in show: news.append(r)
+    show += news
+if show:
+    print("\nfindings (%s):" % ("all" if verbose == "1" else "errors, bug-class warnings, anything above the baseline"))
+    for r in sorted(show, key=lambda r: (r[1] != "error", r[0], r[3], int(r[4]) if r[4].isdigit() else 0))[: (100000 if verbose == "1" else 80)]:
+        print("  %-5s %-7s %s:%s  [%s] %s" % (r[0], r[1], r[3], r[4], r[2], r[5][:150]))
+    if verbose != "1" and len(show) > 80: print("  ... %d more (nexus-lint -v)" % (len(show) - 80))
+errors = sum(1 for r in rows if r[1] == "error")
+if update == "1":
+    if partial == "1":
+        print("\nbaseline NOT updated: run without file arguments to update it");
+    else:
+        os.makedirs(os.path.dirname(base), exist_ok=True)
+        with open(base + ".tmp", "w") as fh:
+            fh.write("# nexus-lint baseline: tool, category, file, count. Counts may only go down (ratchet).\n")
+            for k, n in sorted(cur.items()): fh.write("%s\t%s\t%s\t%d\n" % (k + (n,)))
+        os.replace(base + ".tmp", base)
+        print("\nbaseline updated: %s (%d keys)" % (base, len(cur)))
+        worse_total = 0
+result = "FAIL (%d errors)" % errors if errors else ("WORSE than baseline (+%d)" % worse_total if worse_total and partial != "1" else "OK")
+print("\nresult: " + result)
+sys.exit(2 if errors else (1 if worse_total and partial != "1" else 0))
+PY

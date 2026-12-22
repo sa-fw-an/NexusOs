@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Screen recording with wf-recorder. Running it again while a recording runs stops it.
+#   record.sh [--fullscreen] [--sound] [--region "X,Y WxH"]
+# (NexusOS): adapted from Omarchy bin/omarchy-capture-screenrecording (MIT, basecamp/omarchy):
+#   - stop with SIGINT so wf-recorder finalises the file (SIGTERM could leave it truncated);
+#   - "Recording saved" notification with a preview frame (ffmpeg, 0.2 s in) and Open / Show in Files actions,
+#     like GNOME's "Screencast recorded" and macOS's thumbnail;
+#   - $XDG_RUNTIME_DIR/nexus-recording holds "<start epoch>\t<file>" while recording (empty otherwise): the bar
+#     shows a red stop button with the elapsed time from it (GNOME top-bar indicator / macOS menu-bar stop);
+#   - sound = the monitor of the DEFAULT output (the old `pactl list sources | grep monitor` gave one name per
+#     output, so with speakers + HDMI the --audio argument was two lines and wf-recorder failed);
+#   - a missing savePath in config.json (jq printed "null") recorded into ./null.
+
+CONFIG_FILE="$HOME/.config/nexusos/config.json"
+RECORDING_DIR=$(jq -r '.screenRecord.savePath // empty' "$CONFIG_FILE" 2>/dev/null)
+[[ -n "$RECORDING_DIR" ]] || RECORDING_DIR=$(xdg-user-dir VIDEOS 2>/dev/null)
+[[ -n "$RECORDING_DIR" && "$RECORDING_DIR" != "$HOME" ]] || RECORDING_DIR="$HOME/Videos"
+RUNTIME="${XDG_RUNTIME_DIR:-/tmp}"
+STATE="$RUNTIME/nexus-recording"
+
+getdate() { date '+%Y-%m-%d_%H.%M.%S'; }
+getaudiooutput() { echo "$(pactl get-default-sink).monitor"; }
+getactivemonitor() { hyprctl monitors -j | jq -r '.[] | select(.focused == true) | .name'; }
+
+if pgrep -x wf-recorder >/dev/null; then
+    pkill -INT -x wf-recorder # the instance that started it posts "Recording saved" once the file is final
+    exit 0
+fi
+
+ARGS=("$@")
+MANUAL_REGION=""
+SOUND_FLAG=0
+FULLSCREEN_FLAG=0
+for ((i = 0; i < ${#ARGS[@]}; i++)); do
+    case "${ARGS[i]}" in
+        --region)
+            if ((i + 1 < ${#ARGS[@]})); then MANUAL_REGION="${ARGS[i + 1]}"; else
+                notify-send -a "Screen recording" "Recording not started" "No region was given." & disown
+                exit 1
+            fi ;;
+        --sound) SOUND_FLAG=1 ;;
+        --fullscreen) FULLSCREEN_FLAG=1 ;;
+    esac
+done
+
+mkdir -p "$RECORDING_DIR" || { notify-send -u critical -a "Screen recording" "Recording not started" "Can't create $RECORDING_DIR"; exit 1; }
+file="$RECORDING_DIR/recording_$(getdate).mp4"
+
+target=()
+if [[ $FULLSCREEN_FLAG -eq 1 ]]; then
+    target=(-o "$(getactivemonitor)")
+else
+    region="$MANUAL_REGION"
+    if [[ -z "$region" ]]; then
+        region="$(slurp 2>/dev/null)" || exit 0 # Esc = cancelled, nothing to say (GNOME / macOS)
+    fi
+    target=(--geometry "$region")
+fi
+audio=()
+[[ $SOUND_FLAG -eq 1 ]] && audio=(--audio="$(getaudiooutput)")
+
+printf '%s\t%s\n' "$(date +%s)" "$file" > "$STATE"
+wf-recorder --pixel-format yuv420p -f "$file" -t "${target[@]}" "${audio[@]}" 2>"$RUNTIME/nexus-recording.log"
+rc=$?
+: > "$STATE"
+
+if [[ ! -s "$file" ]]; then
+    err=$(grep -iE "error|fail|cannot|invalid" "$RUNTIME/nexus-recording.log" | tail -n 1)
+    notify-send -u critical -a "Screen recording" "Recording failed" "${err:-wf-recorder stopped (code $rc) before anything was saved.}"
+    rm -f "$file"
+    exit 1
+fi
+
+thumb="$RUNTIME/nexus-recording-preview.png"
+rm -f "$thumb"
+ffmpeg -y -loglevel quiet -ss 0.2 -i "$file" -vframes 1 -vf "scale='min(320,iw)':-2" "$thumb" 2>/dev/null
+secs=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$file" 2>/dev/null | awk '{ s = int($1); if ($1 > s) s++; print s }')
+len=""
+[[ -n "$secs" ]] && len=$(printf ' · %d:%02d' $((secs / 60)) $((secs % 60)))
+img=()
+[[ -s "$thumb" ]] && img=(-i "$thumb" -h "string:image-path:$thumb")
+dir_label="${RECORDING_DIR/#$HOME\//}"
+a=$(notify-send -a "Screen recording" "${img[@]}" -A open=Open -A show="Show in Files" \
+    "Recording saved" "$dir_label$len")
+case "$a" in
+    open) xdg-open "$file" ;;
+    show) nautilus --select "$file" ;;
+esac

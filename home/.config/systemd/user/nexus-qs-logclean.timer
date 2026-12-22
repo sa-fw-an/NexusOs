@@ -1,0 +1,7 @@
+[Unit]
+Description=NexusOS: hourly cleanup of dead Quickshell instance logs
+[Timer]
+OnStartupSec=30min
+OnUnitActiveSec=1h
+[Install]
+WantedBy=timers.target

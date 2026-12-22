@@ -1,0 +1,62 @@
+import qs.modules.common.motion
+import QtQuick
+import Quickshell
+import qs
+import qs.services
+import qs.services.pulse
+import qs.modules.common
+import qs.modules.common.widgets
+import qs.modules.common.panels.lock
+
+/**
+ * Design preview only (`qs -c nexus ipc call lock preview on`): stands in for what the desktop layer
+ * draws under a real lock (modules/ii/background: blurred wallpaper + the centred cookie clock and
+ * its "Locked" pill), at the same geometry, so the preview shows the whole lock screen.
+ */
+Item {
+    id: root
+    property real clockCenterY: height / 2 - 24
+
+    LockBackdrop {
+        anchors.fill: parent
+    }
+
+    Loader {
+        id: clock
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.clockCenterY - height / 2
+        source: Quickshell.shellPath("modules/ii/background/widgets/clock/CookieClock.qml")
+        // Cookie Pulse (<= 1.5 %) - the real lock's clock is the desktop layer's ClockWidget
+        scale: 1 + 0.015 * CookiePulse.bass
+        Behavior on scale { Anim { type: Anim.StandardSmall; baseDuration: 66 } }
+        Component.onCompleted: CookiePulse.acquire()
+        Component.onDestruction: CookiePulse.release()
+    }
+
+    Rectangle {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.clockCenterY + 115 + 10
+        visible: Config.options.lock.showLockedText
+        implicitHeight: pillRow.implicitHeight + 10
+        implicitWidth: pillRow.implicitWidth + 10
+        radius: Appearance.rounding.small
+        color: Appearance.colors.colSecondaryContainer
+        Row {
+            id: pillRow
+            anchors.centerIn: parent
+            spacing: 4
+            MaterialSymbol {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "lock"
+                iconSize: Appearance.font.pixelSize.huge
+                color: Appearance.colors.colOnSecondaryContainer
+            }
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: Translation.tr("Locked")
+                font.pixelSize: Appearance.font.pixelSize.large
+                color: Appearance.colors.colOnSecondaryContainer
+            }
+        }
+    }
+}

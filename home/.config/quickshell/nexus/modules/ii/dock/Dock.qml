@@ -1,0 +1,1279 @@
+pragma ComponentBehavior: Bound
+import qs
+import qs.services
+import qs.services.core
+import qs.services.dashboard
+import qs.modules.common
+import qs.modules.common.functions
+import qs.modules.common.widgets
+import qs.modules.common.motion
+import QtQuick
+import QtQuick.Effects
+import Qt.labs.folderlistmodel
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import Quickshell.Hyprland
+import qs.services.perfcount
+
+/**
+ * macOS-style dock: frosted glass, cosine magnification anchored at the cursor,
+ * running dots, minimized windows, launch bounce, drag-to-reorder, smart auto-hide.
+ */
+Scope {
+    id: root
+
+    // ---------------------------------------------------------------- options
+    readonly property real nominalIconSize: Math.round(Math.max(32, Math.min(104, (Config.options?.dock.height ?? 60) * 56 / 60)))
+    // (macOS: the Dock shrinks its icons once it fills the screen): with many apps or minimized windows the
+    // dock fits the narrowest screen it is on instead of running off both edges
+    // (in icon units: slot 1.05, separator 0.3, side pads 0.22; `items` never reads iconSize, so no binding loop)
+    readonly property real iconSize: {
+        let apps = 0, seps = 0;
+        for (const it of root.items) { if (it.kind === "sep") seps++; else apps++; }
+        const ws = (Screens.screens ?? []).map(s => s.width).filter(w => w > 0);
+        const avail = (ws.length > 0 ? Math.min(...ws) : 1920) - 2 * root.screenMargin - 16;
+        const fit = Math.floor(avail / (apps * 1.05 + seps * 0.3 + 0.22));
+        return Math.max(24, Math.min(root.nominalIconSize, fit));
+    }
+    readonly property real maxScale: Math.max(1, Math.min(2.2, Config.options?.dock.magnification ?? 1.6))
+    readonly property bool visibleByDefault: Config.options?.dock.pinnedOnStartup ?? true
+    readonly property bool smartHide: Config.options?.dock.smartHide ?? true
+    readonly property bool hoverToReveal: Config.options?.dock.hoverToReveal ?? true
+    readonly property real revealStrip: Math.max(1, Config.options?.dock.hoverRegionHeight ?? 2)
+
+    // ------------------------------------------------------- base geometry
+    readonly property real slotWidth: iconSize + Math.round(iconSize * 0.05)
+    readonly property real sepWidth: Math.round(iconSize * 0.3)
+    readonly property real sidePad: Math.round(iconSize * 0.11)
+    readonly property real topPad: Math.round(iconSize * 0.12)
+    readonly property real bottomPad: Math.round(iconSize * 0.16)
+    readonly property real glassHeight: iconSize + topPad + bottomPad
+    readonly property real glassRadius: Appearance.rounding.windowRounding
+    readonly property real screenMargin: 8
+    readonly property int iconPixels: Math.ceil(iconSize * maxScale)
+
+    // ------------------------------------------------------------------ colours
+    // NexusOS: opaque, like the Settings window (no glass): theme roles only, so light / dark and every
+    // palette follow the shell theme. Surface = surfaceContainerLow (as the Dashboard panel), border = card border.
+    readonly property bool dark: Appearance.m3colors.darkmode
+    readonly property color accent: Appearance.colors.colPrimary
+    readonly property color glassColor: Appearance.m3colors.m3surfaceContainerLow
+    readonly property color glassBorder: Appearance.colors.colCardBorder
+    readonly property color glassHighlight: "transparent" // no top highlight (flat)
+    readonly property color labelColor: Appearance.m3colors.m3surfaceContainerHigh
+    readonly property color labelBorder: Appearance.colors.colCardBorder
+    readonly property color dotColor: Appearance.colors.colOnLayer0
+    readonly property color separatorColor: Appearance.colors.colSeparator
+
+    // --------------------------------------------------------------------- data
+    function keyFor(appId) {
+        return (appId ?? "").toLowerCase();
+    }
+    function addressOf(toplevel) {
+        const a = toplevel?.HyprlandToplevel?.address;
+        return a ? `0x${a}` : "";
+    }
+
+    readonly property var pinnedIds: Config.options?.dock.pinnedApps ?? []
+
+    // Running apps keyed by lower-case app id, in first-seen order
+    readonly property var running: {
+        const ignored = (Config.options?.dock.ignoredAppRegexes ?? []).map(p => new RegExp(p, "i"));
+        const map = {};
+        const order = [];
+        for (const t of ToplevelManager.toplevels.values) {
+            if (!t.appId || ignored.some(re => re.test(t.appId)))
+                continue;
+            const k = root.keyFor(t.appId);
+            if (!map[k]) {
+                map[k] = {
+                    appId: t.appId,
+                    toplevels: []
+                };
+                order.push(k);
+            }
+            map[k].toplevels.push(t);
+        }
+        return {
+            map: map,
+            order: order
+        };
+    }
+
+    readonly property var minimized: {
+        const byAddr = {};
+        for (const t of ToplevelManager.toplevels.values) {
+            const a = root.addressOf(t);
+            if (a)
+                byAddr[a] = t;
+        }
+        const res = [];
+        for (const w of HyprlandData.windowList) {
+            if (w.workspace?.name !== "special:minimized")
+                continue;
+            res.push({
+                address: w.address,
+                appId: w.class,
+                title: w.title,
+                toplevel: byAddr[w.address] ?? null
+            });
+        }
+        return res;
+    }
+
+    // Drag state (only one drag at a time across screens)
+    property string dragKey: ""
+    property int dragTarget: 0
+    property bool dragOut: false
+
+    readonly property var items: {
+        const res = [];
+        const seen = {};
+        const pins = [];
+        for (const id of root.pinnedIds) {
+            const k = root.keyFor(id);
+            if (seen[k])
+                continue;
+            seen[k] = true;
+            pins.push({
+                key: "app:" + k,
+                kind: "app",
+                appKey: k,
+                appId: root.running.map[k]?.appId ?? id,
+                pinned: true
+            });
+        }
+        if (root.dragKey.length > 0) {
+            const from = pins.findIndex(p => p.key === root.dragKey);
+            if (from >= 0) {
+                const it = pins.splice(from, 1)[0];
+                if (!root.dragOut)
+                    pins.splice(Math.max(0, Math.min(pins.length, root.dragTarget)), 0, it);
+            }
+        }
+        for (const p of pins)
+            res.push(p);
+        const extra = root.running.order.filter(k => !seen[k]);
+        if (extra.length > 0) {
+            if (res.length > 0)
+                res.push({
+                    key: "sep:running",
+                    kind: "sep"
+                });
+            for (const k of extra)
+                res.push({
+                    key: "app:" + k,
+                    kind: "app",
+                    appKey: k,
+                    appId: root.running.map[k].appId,
+                    pinned: false
+                });
+        }
+        res.push({
+            key: "sep:end",
+            kind: "sep"
+        });
+        res.push({
+            key: "launcher",
+            kind: "launcher"
+        });
+        for (const w of root.minimized)
+            res.push({
+                key: "min:" + w.address,
+                kind: "min",
+                address: w.address,
+                appId: w.appId,
+                title: w.title,
+                toplevel: w.toplevel
+            });
+        res.push({
+            key: "trash",
+            kind: "trash"
+        });
+        return res;
+    }
+
+    readonly property var itemByKey: {
+        const m = {};
+        for (const it of root.items)
+            m[it.key] = it;
+        return m;
+    }
+
+    function slotW(it) {
+        return it.kind === "sep" ? root.sepWidth : root.slotWidth;
+    }
+
+    // Base (unmagnified) centres relative to the content's left edge
+    readonly property var layout: {
+        const centers = {};
+        let x = 0;
+        for (const it of root.items) {
+            const w = root.slotW(it);
+            centers[it.key] = x + w / 2;
+            x += w;
+        }
+        return {
+            centers: centers,
+            width: x + 2 * root.sidePad
+        };
+    }
+
+    function labelFor(it) {
+        if (!it)
+            return "";
+        switch (it.kind) {
+        case "app":
+            return DesktopEntries.heuristicLookup(it.appId)?.name ?? it.appId;
+        case "min":
+            return it.title || (DesktopEntries.heuristicLookup(it.appId)?.name ?? it.appId);
+        case "launcher":
+            return Translation.tr("Applications");
+        case "trash":
+            return Translation.tr("Trash");
+        }
+        return "";
+    }
+
+    // Full-colour icons resolved like a freedesktop icon lookup over the GTK icon theme (NexusOS → Papirus) and
+    // its Inherits chain down to hicolor and /usr/share/pixmaps: scalable first, then the largest bitmap.
+    property var themeIcons: ({})
+    property bool iconsReady: false
+    Timer {
+        // Never wait on the index for more than a moment
+        running: !root.iconsReady
+        interval: 1500
+        onTriggered: root.iconsReady = true
+    }
+    // icon-theme spec order: the theme, then its Inherits chain (breadth first), hicolor LAST (it is only
+    // queued once the chain is exhausted; an Inherits=hicolor is deferred, not searched early)
+    readonly property string iconIndexScript: 'q="$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null | tr -d "\'")"; seen=" hicolor "; last=0; '
+        + 'while :; do set -- $q; if [ $# -eq 0 ]; then [ $last = 1 ] && break; last=1; set -- hicolor; seen=" "; fi; t=$1; shift; q="$*"; case "$seen" in *" $t "*) continue;; esac; seen="$seen$t "; '
+        + 'for b in "$HOME/.local/share/icons" "$HOME/.icons" /usr/share/icons; do d="$b/$t"; [ -f "$d/index.theme" ] || continue; '
+        + 'for s in scalable 512x512 256x256 192x192 128x128 96x96 72x72 64x64 48x48; do for c in apps places devices mimetypes status categories legacy; do '
+        + '[ -d "$d/$s/$c" ] && find -L "$d/$s/$c" -maxdepth 1 \\( -name "*.svg" -o -name "*.png" \\) ! -name "*-symbolic*"; done; done; '
+        + 'inh=$(sed -n "s/^Inherits=//p" "$d/index.theme" | head -1 | tr "," " "); q="$q $inh"; break; done; done; '
+        + 'find /usr/share/pixmaps -maxdepth 1 \\( -name "*.svg" -o -name "*.png" \\) 2>/dev/null'
+    function reindexIcons() {
+        iconIndex.running = false;
+        iconIndex.running = true;
+    }
+    // only the first path per icon name leaves the shell script (the same first-wins rule as the map
+    // below): Papirus + Papirus-Dark at every size listed 151 000 paths, 9.9 MB of text split in JS on every shell
+    // start / reload, for 15 000 names
+    Process {
+        id: iconIndex
+        running: true
+        environment: ({ NX_FIRST: '{ n = substr($NF, 1, length($NF) - 4); if (n != "" && !(n in s)) { s[n] = 1; print } }' })
+        command: ["sh", "-c", "{ " + root.iconIndexScript + "; } | awk -F/ \"$NX_FIRST\""]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const m = {};
+                for (const path of text.split("\n")) {
+                    const name = path.slice(path.lastIndexOf("/") + 1, -4);
+                    if (name.length > 0 && !(name in m))
+                        m[name] = path;
+                }
+                root.themeIcons = m;
+                root.iconsReady = true;
+            }
+        }
+    }
+    // re-index when the icon theme changes, without a session-long `gsettings monitor` (7.5 MB):
+    // dconf writes its user database on every settings change (inotify, no polling); then one
+    // `gsettings get` compares the theme name, and only a real change re-runs the index.
+    property string iconThemeName: ""
+    FileView {
+        path: `${Quickshell.env("HOME")}/.config/dconf/user`
+        watchChanges: true
+        printErrors: false
+        onFileChanged: { reload(); themeCheckDelay.restart(); } // dconf replaces the file: re-arm the watch
+    }
+    // the NexusOS theme switch (switchwall / Settings) also re-themes the shell: check then too
+    Connections {
+        target: Appearance.m3colors
+        function onDarkmodeChanged() { themeCheckDelay.restart(); }
+    }
+    IpcHandler { // scripts (the icon theme installer) can ask for a re-index: qs -c nexus ipc call dock reindexIcons
+        target: "dock"
+        function reindexIcons(): string { root.reindexIcons(); return "reindexing"; }
+        function iconTheme(): string { return root.iconThemeName; }
+    }
+    Timer {
+        id: themeCheckDelay
+        interval: 400
+        onTriggered: if (!themeCheck.running) themeCheck.running = true
+    }
+    Process {
+        id: themeCheck
+        command: ["gsettings", "get", "org.gnome.desktop.interface", "icon-theme"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const t = text.trim();
+                if (root.iconThemeName !== "" && t !== root.iconThemeName) reindexDelay.restart();
+                root.iconThemeName = t;
+            }
+        }
+    }
+    Component.onCompleted: themeCheck.running = true
+    Timer {
+        id: reindexDelay
+        interval: 400
+        onTriggered: root.reindexIcons()
+    }
+    function themedIcon(name, fallback) {
+        if (!root.iconsReady)
+            return "";
+        if (!name)
+            return Quickshell.iconPath(fallback);
+        if (name.startsWith("/"))
+            return "file://" + name;
+        const p = root.themeIcons[name];
+        return p ? "file://" + p : Quickshell.iconPath(name, fallback);
+    }
+    function iconNameFor(appId) {
+        const entryIcon = DesktopEntries.heuristicLookup(appId)?.icon ?? "";
+        if (entryIcon.length > 0 && (entryIcon.startsWith("/") || entryIcon in root.themeIcons))
+            return entryIcon;
+        return AppSearch.guessIcon(appId);
+    }
+    function iconFor(appId) {
+        return root.themedIcon(root.iconNameFor(appId), "application-x-executable");
+    }
+
+    // ------------------------------------------------------------ launch bounce
+    property var launching: ({}) // appKey -> { until, count }
+
+    function markLaunch(k) {
+        const l = Object.assign({}, root.launching);
+        l[k] = {
+            until: Date.now() + 3000,
+            count: root.running.map[k]?.toplevels.length ?? 0
+        };
+        root.launching = l;
+    }
+    function pruneLaunching() {
+        const now = Date.now();
+        let changed = false;
+        const l = {};
+        for (const k in root.launching) {
+            const e = root.launching[k];
+            if (now > e.until || (root.running.map[k]?.toplevels.length ?? 0) > e.count) {
+                changed = true;
+                continue;
+            }
+            l[k] = e;
+        }
+        if (changed)
+            root.launching = l;
+    }
+    onRunningChanged: if (Object.keys(root.launching).length > 0)
+        pruneLaunching()
+
+    Timer {
+        interval: 150
+        repeat: true
+        running: Object.keys(root.launching).length > 0
+        onTriggered: root.pruneLaunching()
+    }
+
+    // ------------------------------------------------------------------ actions
+    function activeWsSelector() {
+        const ws = HyprlandData.activeWorkspace;
+        if (!ws)
+            return `"e+0"`;
+        return ws.id > 0 ? `${ws.id}` : `"name:${ws.name}"`;
+    }
+
+    function focusAddress(addr) {
+        if (!addr)
+            return;
+        const w = HyprlandData.windowByAddress[addr];
+        // One Lua call so the steps run in order; the pointer must not jump to the window.
+        let lua = `function() local nw = hl.get_config("cursor.no_warps"); hl.config({ cursor = { no_warps = true } }); `;
+        if (w?.workspace?.name === "special:minimized")
+            lua += `hl.dispatch(hl.dsp.window.move({ workspace = ${root.activeWsSelector()}, follow = false, window = "address:${addr}" })); `;
+        else
+            lua += ActiveScreen.bringLua(addr); // NexusOS: a window on a screen the user can't see comes to theirs
+        lua += `hl.dispatch(hl.dsp.focus({ window = "address:${addr}" })); hl.dispatch(hl.dsp.window.bring_to_top()); `;
+        lua += `hl.config({ cursor = { no_warps = nw } }) end`;
+        Hyprland.dispatch(lua);
+    }
+
+    function isMinimizedAddr(addr) {
+        return HyprlandData.windowByAddress[addr]?.workspace?.name === "special:minimized";
+    }
+
+    function activateApp(appKey, appId) {
+        const tl = root.running.map[appKey]?.toplevels ?? [];
+        if (tl.length === 0) {
+            root.launch(appKey, appId);
+            return;
+        }
+        const wins = tl.map(t => ({
+                    t: t,
+                    addr: root.addressOf(t),
+                    hist: HyprlandData.windowByAddress[root.addressOf(t)]?.focusHistoryID ?? 999
+                }));
+        const visible = wins.filter(w => !root.isMinimizedAddr(w.addr));
+        const pool = (visible.length > 0 ? visible : wins).sort((a, b) => a.hist - b.hist);
+        const active = wins.find(w => w.t.activated);
+        if (active) {
+            // Already frontmost: cycle to the least recently used of its windows
+            if (pool.length > 1)
+                root.focusAddress(pool[pool.length - 1].addr);
+            return;
+        }
+        root.focusAddress(pool[0].addr);
+    }
+
+    function launch(appKey, appId) {
+        const entry = DesktopEntries.heuristicLookup(appId);
+        if (!entry)
+            return;
+        root.markLaunch(appKey);
+        entry.execute();
+    }
+
+    function newWindowAction(appId) {
+        const entry = DesktopEntries.heuristicLookup(appId);
+        if (!entry)
+            return null;
+        return (entry.actions ?? []).find(a => /^new[-_]?window$/i.test(a.id ?? "")) ?? entry;
+    }
+
+    function newWindow(appId) {
+        root.newWindowAction(appId)?.execute();
+    }
+
+    function isPinned(appKey) {
+        return root.pinnedIds.some(id => root.keyFor(id) === appKey);
+    }
+
+    function setPinned(appId, pin) {
+        const k = root.keyFor(appId);
+        const cur = Config.options.dock.pinnedApps;
+        if (pin) {
+            if (!cur.some(id => root.keyFor(id) === k))
+                Config.options.dock.pinnedApps = cur.concat([appId]);
+        } else {
+            Config.options.dock.pinnedApps = cur.filter(id => root.keyFor(id) !== k);
+        }
+    }
+
+    function unpinKey(appKey) {
+        Config.options.dock.pinnedApps = Config.options.dock.pinnedApps.filter(id => root.keyFor(id) !== appKey);
+    }
+
+    function movePinned(appKey, target) {
+        const ids = [];
+        const seen = {};
+        for (const id of Config.options.dock.pinnedApps) {
+            const k = root.keyFor(id);
+            if (seen[k])
+                continue;
+            seen[k] = true;
+            ids.push(id);
+        }
+        const from = ids.findIndex(id => root.keyFor(id) === appKey);
+        if (from < 0)
+            return;
+        const moved = ids.splice(from, 1)[0];
+        ids.splice(Math.max(0, Math.min(ids.length, target)), 0, moved);
+        Config.options.dock.pinnedApps = ids;
+    }
+
+    // Applications button: Spotlight in all-apps mode (separate shell, qs -c spotlight)
+    function openAppsLauncher() {
+        Hyprland.dispatch(`hl.dsp.global("spotlight:apps")`);
+    }
+
+    function moveAppTo(appKey, ws) {
+        let lua = "function() ";
+        for (const t of (root.running.map[appKey]?.toplevels ?? []))
+            lua += `hl.dispatch(hl.dsp.window.move({ workspace = ${ws}, follow = false, window = "address:${root.addressOf(t)}" })); `;
+        Hyprland.dispatch(lua + "end");
+    }
+
+    function quitApp(appKey) {
+        for (const t of (root.running.map[appKey]?.toplevels ?? []))
+            t.close();
+    }
+
+    readonly property string trashDir: `${Quickshell.env("HOME")}/.local/share/Trash/files`
+    FolderListModel {
+        id: trashModel
+        folder: "file://" + root.trashDir
+        showHidden: true
+        showDirs: true
+        showDotAndDotDot: false
+    }
+    readonly property bool trashFull: trashModel.count > 0
+
+    function openTrash() {
+        Quickshell.execDetached(["gio", "open", "trash:///"]);
+    }
+    // "Empty trash" deleted everything at once with no question and no feedback. Now Nautilus' own
+    // "Empty all items from Trash?" dialog asks first (org.gnome.Nautilus.FileOperations2.EmptyTrash with
+    // ask_confirmation = true: the call Dash to Dock's trash icon makes, micheleg/dash-to-dock locations.js).
+    function emptyTrash() {
+        Quickshell.execDetached(["gdbus", "call", "--session", "--dest", "org.gnome.Nautilus",
+            "--object-path", "/org/gnome/Nautilus/FileOperations2",
+            "--method", "org.gnome.Nautilus.FileOperations2.EmptyTrash", "true", "{}"]);
+    }
+
+    // ------------------------------------------------------------------ windows
+    Variants {
+        // NexusOS: every display by default; "Primary only" (Settings → Displays) = the primary display
+        // (the one notifications use), falling back to the built-in panel
+        model: {
+            const screens = Screens.screens; // NexusOS: no FALLBACK/zero-size screens (quickshell#919)
+            if ((Config.options?.dock.showOn ?? "all") !== "primary" || screens.length < 2)
+                return screens;
+            // Remote Desktop screens always keep their dock: the remote user has no other one
+            const remote = screens.filter(s => ActiveScreen.isRemote(s.name));
+            const mon = Config.options?.notifications?.monitor;
+            const hit = screens.filter(s => mon?.enable && s.name === mon.name);
+            if (hit.length > 0)
+                return hit.concat(remote.filter(s => !hit.includes(s)));
+            const internal = screens.filter(s => ActiveScreen.isInternal(s.name));
+            return (internal.length > 0 ? [internal[0]] : [screens[0]]).concat(remote.filter(s => !internal.includes(s) && s !== screens[0]));
+        }
+
+        PanelWindow {
+            id: win
+            required property var modelData
+            screen: modelData
+            visible: !GlobalStates.screenLocked
+
+            WlrLayershell.namespace: "quickshell:dock"
+            FrameTap { name: "dock" } // per-window frame counter (no connection unless perfProbe runs)
+            WlrLayershell.layer: WlrLayer.Top
+            WlrLayershell.keyboardFocus: menu.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            exclusionMode: ExclusionMode.Ignore
+            exclusiveZone: 0
+            color: "transparent"
+            anchors {
+                bottom: true
+                left: true
+                right: true
+            }
+            implicitHeight: 440
+
+            signal dropped(string key, real x, real y)
+
+            // -------------------------------------------------- base placement
+            readonly property real baseLeft: (width - root.layout.width) / 2
+            readonly property real contentLeft: baseLeft + root.sidePad
+            property real animLeft: baseLeft
+            property real animRight: baseLeft + root.layout.width
+            // Layout animations start once the surface has its real size
+            property bool settled: false
+            Timer {
+                running: win.width > 0 && !win.settled
+                interval: 250
+                onTriggered: win.settled = true
+            }
+            // dock motion on the shared tokens (Motion speed + Reduce motion apply)
+            Behavior on animLeft {
+                enabled: win.settled
+                Anim { type: Anim.DefaultSpatial }
+            }
+            Behavior on animRight {
+                enabled: win.settled
+                Anim { type: Anim.DefaultSpatial }
+            }
+            readonly property real glassBottom: height - root.screenMargin
+            readonly property real glassTop: glassBottom - root.glassHeight
+            readonly property real iconBottom: glassBottom - root.bottomPad
+
+            // ---------------------------------------------------- magnification
+            property real mx: width / 2
+            readonly property bool magnifyOn: root.maxScale > 1.001 && hoverArea.containsMouse && !menu.open && !win.hidden
+            property real amp: magnifyOn ? 1 : 0
+            Behavior on amp {
+                Anim { type: win.magnifyOn ? Anim.EmphasizedDecel : Anim.EmphasizedAccel; baseDuration: win.magnifyOn ? 200 : 260 }
+            }
+            readonly property real range: root.iconSize * 2.6
+            readonly property real gain: (root.maxScale - 1) * amp
+
+            // Fisheye mapping anchored at the cursor: the point under the pointer never moves,
+            // content expands outward by the integral of the raised-cosine scale profile.
+            function mapX(x) {
+                if (gain <= 0)
+                    return x;
+                const r = range;
+                const u = x - mx;
+                let g;
+                if (u >= r)
+                    g = r / 2;
+                else if (u <= -r)
+                    g = -r / 2;
+                else
+                    g = (u + r / Math.PI * Math.sin(Math.PI * u / r)) / 2;
+                return x + gain * g;
+            }
+            function scaleAt(x) {
+                const u = Math.abs(x - mx);
+                if (gain <= 0 || u >= range)
+                    return 1;
+                return 1 + gain * (1 + Math.cos(Math.PI * u / range)) / 2;
+            }
+
+            readonly property string hoverKey: {
+                if (!hoverArea.containsMouse || root.dragKey.length > 0 || win.hidden)
+                    return "";
+                for (const it of root.items) {
+                    if (it.kind === "sep")
+                        continue;
+                    const c = contentLeft + root.layout.centers[it.key];
+                    const w = root.slotW(it);
+                    if (mx >= mapX(c - w / 2) && mx < mapX(c + w / 2))
+                        return it.key;
+                }
+                return "";
+            }
+            readonly property string pressedKey: hoverArea.pressed && root.dragKey.length === 0 && hoverArea.pressKey === hoverKey ? hoverKey : ""
+
+            // -------------------------------------------------------- auto-hide
+            readonly property var monitorData: HyprlandData.monitors.find(m => m.name === win.screen?.name) ?? null
+            property var geomOverride: ({})
+            property string lastPoll: ""
+            Connections {
+                target: HyprlandData
+                function onWindowListChanged() {
+                    win.geomOverride = ({});
+                    win.lastPoll = "";
+                }
+            }
+            readonly property var wsWindows: {
+                const m = monitorData;
+                if (!m)
+                    return [];
+                const ws = m.activeWorkspace?.id;
+                const sp = m.specialWorkspace?.name ?? "";
+                return HyprlandData.windowList.filter(w => w.monitor === m.id && !w.hidden && w.mapped !== false && (w.workspace?.id === ws || (sp.length > 0 && w.workspace?.name === sp)));
+            }
+            readonly property bool overlapped: {
+                const s = win.screen;
+                if (!s)
+                    return false;
+                const L = s.x + (s.width - root.layout.width) / 2;
+                const R = L + root.layout.width;
+                const B = s.y + s.height;
+                const T = B - root.screenMargin - root.glassHeight;
+                for (const w of wsWindows) {
+                    const o = geomOverride[w.address] ?? w;
+                    if ((o.fullscreen ?? 0) > 0)
+                        return true;
+                    const x = o.at[0], y = o.at[1], ww = o.size[0], hh = o.size[1];
+                    if (x < R && x + ww > L && y < B && y + hh > T)
+                        return true;
+                }
+                return false;
+            }
+            readonly property bool wantHidden: root.visibleByDefault ? (root.smartHide && overlapped) : (root.hoverToReveal || wsWindows.length > 0)
+            readonly property bool engaged: hoverArea.containsMouse || hoverArea.pressed || menu.open || root.dragKey.length > 0
+            property bool hidden: false
+
+            function reevaluate() {
+                if (!wantHidden || engaged) {
+                    hideTimer.stop();
+                    hidden = false;
+                } else if (!hidden && !hideTimer.running) {
+                    hideTimer.restart();
+                }
+            }
+            onWantHiddenChanged: reevaluate()
+            onEngagedChanged: reevaluate()
+            Component.onCompleted: hidden = wantHidden && !engaged
+            Timer {
+                id: hideTimer
+                interval: 380
+                onTriggered: win.hidden = win.wantHidden && !win.engaged
+            }
+
+            // NexusOS: arrive after an unlock (GlobalStates.justUnlocked), a beat after the bar
+            property real unlockDrop: 0
+            Connections {
+                target: GlobalStates
+                function onJustUnlocked() {
+                    win.unlockDrop = root.glassHeight + root.screenMargin + 28;
+                    unlockArriveAnim.restart();
+                }
+            }
+            SequentialAnimation {
+                id: unlockArriveAnim
+                PauseAnimation { duration: Appearance.animation.motion.scaled(60) }
+                Anim { target: win; property: "unlockDrop"; to: 0; type: Anim.EmphasizedDecel; baseDuration: 320 }
+            }
+
+            property real hideProgress: hidden ? 1 : 0
+            Behavior on hideProgress {
+                Anim { type: win.hidden ? Anim.EmphasizedAccel : Anim.DefaultSpatial; baseDuration: win.hidden ? 260 : 340 }
+            }
+
+            // Geometry of windows changes without IPC events (mouse drags); sample the
+            // focused window cheaply while it could be moved over the dock.
+            // Talks to Hyprland's request socket directly: forking the shell for hyprctl
+            // every poll is far more expensive than the query itself.
+            Socket {
+                id: activePoll
+                property string buf: ""
+                path: `${Quickshell.env("XDG_RUNTIME_DIR")}/hypr/${Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")}/.socket.sock`
+                parser: SplitParser {
+                    splitMarker: ""
+                    onRead: data => {
+                        activePoll.buf += data;
+                        // Hang up as soon as the reply is complete, before Hyprland does
+                        if (/}\s*$/.test(activePoll.buf)) {
+                            const text = activePoll.buf;
+                            activePoll.buf = "";
+                            activePoll.connected = false;
+                            win.applyPoll(text);
+                        }
+                    }
+                }
+                onConnectedChanged: {
+                    if (connected) {
+                        buf = "";
+                        write("j/activewindow");
+                        flush();
+                    }
+                }
+            }
+            function applyPoll(text) {
+                if (text.length === 0 || text === win.lastPoll)
+                    return;
+                win.lastPoll = text;
+                try {
+                    const w = JSON.parse(text);
+                    if (!w.address || !w.at)
+                        return;
+                    const o = Object.assign({}, win.geomOverride);
+                    o[w.address] = {
+                        at: w.at,
+                        size: w.size,
+                        fullscreen: w.fullscreen
+                    };
+                    win.geomOverride = o;
+                } catch (e) {}
+            }
+            function pollNow() {
+                if (!activePoll.connected)
+                    activePoll.connected = true;
+            }
+            readonly property bool pollWanted: win.visible && root.visibleByDefault && root.smartHide && win.wsWindows.length > 0 && !win.engaged
+            // Mouse move-drags are event-driven: the snapdrag plugin reports begin/move/end on
+            // socket2, so the dragged window's box is tracked live without asking Hyprland.
+            property var drag: null // { addr, cx, cy, x, y, w, h }
+            Connections {
+                target: Hyprland
+                enabled: win.pollWanted || win.drag !== null
+                function onRawEvent(ev) {
+                    if (ev.name !== "snapdrag")
+                        return;
+                    const a = ev.data.split(",");
+                    if (a[0] === "begin" && a.length >= 9) {
+                        win.drag = {
+                            addr: a[1], cx: +a[2], cy: +a[3], x: +a[4], y: +a[5], w: +a[6], h: +a[7]
+                        };
+                    } else if (a[0] === "move" && win.drag) {
+                        const d = win.drag;
+                        const o = Object.assign({}, win.geomOverride);
+                        o[d.addr] = {
+                            at: [d.x + (+a[1] - d.cx), d.y + (+a[2] - d.cy)],
+                            size: [d.w, d.h],
+                            fullscreen: 0
+                        };
+                        win.geomOverride = o;
+                    } else if (a[0] === "end") {
+                        win.drag = null;
+                        // the snap overlay may place the window after the drop: settle twice
+                        win.lastPoll = "";
+                        win.pollNow();
+                        settlePoll.restart();
+                    }
+                }
+            }
+            Timer {
+                id: settlePoll
+                interval: 450
+                onTriggered: win.pollNow()
+            }
+            // Fallback for geometry changes that send no event at all (border resizes,
+            // keyboard moves of floating windows): a slow sample instead of 0.6 s polling.
+            Timer {
+                interval: 2500
+                repeat: true
+                running: win.pollWanted && win.drag === null
+                onTriggered: win.pollNow()
+            }
+
+            // ------------------------------------------------------- input mask
+            mask: Region {
+                item: hitArea
+                Region {
+                    item: menuHit
+                }
+            }
+            Item {
+                id: hitArea
+                readonly property real leftEdge: win.mapX(win.animLeft)
+                readonly property real rightEdge: win.mapX(win.animRight)
+                readonly property real extra: root.iconSize * (root.maxScale - 1) * win.amp
+                // While a button is held (possible drag) the whole surface takes input so the
+                // pointer is never lost above the dock.
+                readonly property bool grabbing: hoverArea.pressed || root.dragKey.length > 0
+                x: grabbing ? 0 : win.hidden ? win.baseLeft : leftEdge
+                width: grabbing ? win.width : win.hidden ? (root.hoverToReveal ? root.layout.width : 0) : rightEdge - leftEdge
+                y: grabbing ? 0 : win.hidden ? win.height - root.revealStrip : win.glassTop - extra
+                height: win.height - y
+            }
+            Item {
+                id: menuHit
+                x: menu.x
+                y: menu.y
+                width: menu.open ? menu.width : 0
+                height: menu.open ? menu.height : 0
+            }
+
+            // ------------------------------------------------------- pointer
+            property real dragX: 0
+            property real dragY: 0
+
+            MouseArea {
+                id: hoverArea
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                property string pressKey: ""
+                property real pressX: 0
+                property real pressY: 0
+                property int pressButton: Qt.NoButton
+
+                onEntered: win.mx = mouseX
+                onPositionChanged: mouse => {
+                    if (!menu.open)
+                        win.mx = mouse.x;
+                    if (!pressed || pressButton !== Qt.LeftButton || !pressKey.startsWith("app:"))
+                        return;
+                    if (root.dragKey.length === 0) {
+                        const it = root.itemByKey[pressKey];
+                        if (!it?.pinned || Math.hypot(mouse.x - pressX, mouse.y - pressY) < 6)
+                            return;
+                        root.dragTarget = root.items.filter(i => i.kind === "app" && i.pinned).findIndex(i => i.key === pressKey);
+                        root.dragOut = false;
+                        root.dragKey = pressKey;
+                    }
+                    win.dragX = mouse.x;
+                    win.dragY = mouse.y;
+                    root.dragOut = mouse.y < win.glassTop - root.iconSize * 0.9;
+                    if (!root.dragOut) {
+                        const n = root.pinnedIds.length;
+                        const first = win.contentLeft + root.slotWidth / 2;
+                        root.dragTarget = Math.max(0, Math.min(n - 1, Math.round((mouse.x - first) / root.slotWidth)));
+                    }
+                }
+                onPressed: mouse => {
+                    pressButton = mouse.button;
+                    pressX = mouse.x;
+                    pressY = mouse.y;
+                    if (menu.open) {
+                        menu.close();
+                        pressKey = "";
+                        return;
+                    }
+                    pressKey = win.hoverKey;
+                }
+                onCanceled: {
+                    root.dragKey = "";
+                    root.dragOut = false;
+                    pressKey = "";
+                }
+                onReleased: mouse => {
+                    if (root.dragKey.length > 0) {
+                        const key = root.dragKey;
+                        const appKey = key.slice(4); // "app:<key>"
+                        if (root.dragOut) {
+                            poof.play(win.dragX, win.dragY, ghost.lastIt?.appId ?? appKey);
+                            root.unpinKey(appKey);
+                        } else {
+                            root.movePinned(appKey, root.dragTarget);
+                            win.dropped(key, win.dragX, win.dragY);
+                        }
+                        root.dragKey = "";
+                        root.dragOut = false;
+                        pressKey = "";
+                        return;
+                    }
+                    if (pressKey.length > 0 && pressKey === win.hoverKey)
+                        win.activate(pressKey, mouse.button);
+                    pressKey = "";
+                }
+            }
+
+            function activate(key, button) {
+                const it = root.itemByKey[key];
+                if (!it)
+                    return;
+                if (button === Qt.RightButton) {
+                    win.openMenu(it);
+                    return;
+                }
+                if (button === Qt.MiddleButton) {
+                    if (it.kind === "app")
+                        root.newWindow(it.appId);
+                    return;
+                }
+                switch (it.kind) {
+                case "app":
+                    root.activateApp(it.appKey, it.appId);
+                    break;
+                case "min":
+                    root.focusAddress(it.address);
+                    break;
+                case "launcher":
+                    root.openAppsLauncher();
+                    break;
+                case "trash":
+                    root.openTrash();
+                    break;
+                }
+            }
+
+            function openMenu(it) {
+                const entries = [];
+                if (it.kind === "app") {
+                    const tl = root.running.map[it.appKey]?.toplevels ?? [];
+                    // every window is listed up to 10; past that 9 and a row that opens the overview
+                    // (the old cap of 6 hid the rest without a word)
+                    const listed = tl.length > 10 ? tl.slice(0, 9) : tl;
+                    for (const t of listed) {
+                        const addr = root.addressOf(t);
+                        entries.push({
+                            text: (root.isMinimizedAddr(addr) ? Translation.tr("Minimized") + "  ·  " : "") + (t.title || root.labelFor(it)),
+                            checked: t.activated,
+                            action: () => root.focusAddress(addr)
+                        });
+                    }
+                    if (listed.length < tl.length)
+                        entries.push({
+                            text: Translation.tr("%1 more windows").arg(tl.length - listed.length),
+                            action: () => { GlobalStates.overviewOpen = true; }
+                        });
+                    if (tl.length > 0)
+                        entries.push({
+                            separator: true
+                        });
+                    const entry = DesktopEntries.heuristicLookup(it.appId);
+                    if (entry) {
+                        entries.push({
+                            text: Translation.tr("New window"),
+                            action: () => root.newWindow(it.appId)
+                        });
+                        // the .desktop jump list ("New Private Window", "Compose", ...), as DMS
+                        // Modules/Dock/DockContextMenu.qml does with desktopEntry.actions
+                        for (const a of (entry.actions ?? []).slice(0, 6)) {
+                            if (!a?.name || a.name.toLowerCase() === Translation.tr("New window").toLowerCase()) continue; // shown above
+                            entries.push({
+                                text: a.name,
+                                action: () => a.execute()
+                            });
+                        }
+                        const pinned = root.isPinned(it.appKey);
+                        entries.push({
+                            text: pinned ? Translation.tr("Unpin") : Translation.tr("Pin"),
+                            action: () => root.setPinned(it.appId, !pinned)
+                        });
+                    }
+                    if (tl.length > 0) {
+                        entries.push({
+                            separator: true
+                        });
+                        // move every window of the app to a desktop that exists (any number), or
+                        // to a new one (the first free number)
+                        const cur = HyprlandData.activeWorkspace?.id ?? 1;
+                        const ids = (HyprlandData.workspaces ?? []).map(w => w.id).filter(n => n > 0).sort((a, b) => a - b);
+                        for (const n of ids.filter(n => n !== cur).slice(0, 6))
+                            entries.push({
+                                text: Translation.tr("Move to desktop %1").arg(n),
+                                action: () => root.moveAppTo(it.appKey, n)
+                            });
+                        let free = 1;
+                        while (ids.includes(free)) free++;
+                        entries.push({
+                            text: Translation.tr("Move to new desktop"),
+                            action: () => root.moveAppTo(it.appKey, free)
+                        });
+                        entries.push({
+                            separator: true
+                        });
+                        entries.push({
+                            text: tl.length > 1 ? Translation.tr("Close all") : Translation.tr("Close"),
+                            action: () => root.quitApp(it.appKey)
+                        });
+                    }
+                } else if (it.kind === "min") {
+                    const t = it.toplevel;
+                    entries.push({
+                        text: Translation.tr("Restore"),
+                        action: () => root.focusAddress(it.address)
+                    });
+                    entries.push({
+                        separator: true
+                    });
+                    entries.push({
+                        text: Translation.tr("Close"),
+                        action: () => t?.close()
+                    });
+                } else if (it.kind === "trash") {
+                    entries.push({
+                        text: Translation.tr("Open"),
+                        action: () => root.openTrash()
+                    });
+                    entries.push({
+                        text: Translation.tr("Empty trash"),
+                        enabled: root.trashFull,
+                        action: () => root.emptyTrash()
+                    });
+                } else if (it.kind === "launcher") {
+                    entries.push({
+                        text: Translation.tr("Show applications"),
+                        action: () => root.openAppsLauncher()
+                    });
+                }
+                if (entries.length === 0)
+                    return;
+                const c = win.contentLeft + root.layout.centers[it.key];
+                menu.show(entries, c, win.glassTop - 10);
+            }
+
+            HyprlandFocusGrab {
+                windows: [win]
+                active: menu.open
+                onCleared: menu.close()
+            }
+
+            // ---------------------------------------------------------- visuals
+            Item {
+                id: body
+                anchors.fill: parent
+                visible: win.hideProgress < 0.999
+                transform: Translate {
+                    y: win.hideProgress * (root.glassHeight + root.screenMargin + 28) + win.unlockDrop
+                }
+
+                // Wide, soft shadow; stays under the compositor's blur threshold so it never blurs
+                RectangularShadow {
+                    anchors.fill: glass
+                    radius: glass.radius
+                    blur: 40
+                    spread: -2
+                    offset: Qt.vector2d(0, 10)
+                    color: Qt.alpha(Appearance.m3colors.m3shadow, root.dark ? 0.34 : 0.18)
+                }
+
+                Rectangle {
+                    id: glass
+                    x: hitArea.leftEdge
+                    width: hitArea.rightEdge - hitArea.leftEdge
+                    y: win.glassTop
+                    height: root.glassHeight
+                    radius: root.glassRadius
+                    color: root.glassColor
+                    border.width: 1
+                    border.color: root.glassBorder
+
+                }
+
+                Repeater {
+                    model: ScriptModel {
+                        objectProp: "key"
+                        values: root.items
+                    }
+                    delegate: DockItem {
+                        required property var modelData
+                        key: modelData.key
+                        dock: win
+                        dockRoot: root
+                    }
+                }
+
+                // an unpinned app that quits leaves with an exit (scale to 0 + fade, EmphasizedAccel)
+                // where it stood, while its slot closes and the neighbours glide in (they already animate);
+                // the in-tree "poof" pattern + caelestia notifications delayRemove (keep, animate, then drop)
+                property var lastCenters: ({})
+                property var leavingIcons: []
+                Connections {
+                    target: root
+                    function onItemsChanged() {
+                        const now = {};
+                        for (const it of root.items) now[it.key] = true;
+                        const add = [];
+                        for (const k in body.lastCenters) {
+                            const prev = body.lastCenters[k];
+                            if (now[k] || prev.kind !== "app" || prev.pinned || root.dragKey !== "" || win.hidden || Appearance.reduceMotion) continue;
+                            add.push({ key: k + "#" + Date.now(), x: prev.x, appId: prev.appId });
+                        }
+                        if (add.length) body.leavingIcons = body.leavingIcons.concat(add);
+                        const c = {};
+                        for (const it of root.items)
+                            c[it.key] = { x: win.mapX(win.contentLeft + (root.layout.centers[it.key] ?? 0)), kind: it.kind, pinned: !!it.pinned, appId: it.appId ?? "" };
+                        body.lastCenters = c;
+                    }
+                }
+                Component.onCompleted: {
+                    const c = {};
+                    for (const it of root.items)
+                        c[it.key] = { x: win.mapX(win.contentLeft + (root.layout.centers[it.key] ?? 0)), kind: it.kind, pinned: !!it.pinned, appId: it.appId ?? "" };
+                    body.lastCenters = c;
+                }
+                Repeater {
+                    model: ScriptModel { values: body.leavingIcons; objectProp: "key" }
+                    delegate: DockIcon {
+                        id: leavingIcon
+                        required property var modelData
+                        width: root.iconSize; height: root.iconSize
+                        x: modelData.x - width / 2
+                        y: win.iconBottom - height
+                        restSize: root.iconSize
+                        maxSize: root.iconPixels
+                        dark: root.dark
+                        glyph: false
+                        source: root.iconFor(modelData.appId)
+                        Component.onCompleted: leaveAnim.restart()
+                        ParallelAnimation {
+                            id: leaveAnim
+                            Anim { target: leavingIcon; property: "scale"; from: 1; to: 0; type: Anim.EmphasizedAccel }
+                            Anim { target: leavingIcon; property: "opacity"; from: 1; to: 0; type: Anim.FastEffects }
+                            onFinished: body.leavingIcons = body.leavingIcons.filter(x => x.key !== leavingIcon.modelData.key)
+                        }
+                    }
+                }
+
+                // Tooltip label above the hovered icon
+                Rectangle {
+                    id: tooltip
+                    readonly property var target: root.itemByKey[win.hoverKey] ?? null
+                    readonly property real centre: target ? win.contentLeft + root.layout.centers[target.key] : 0
+                    property string text: ""
+                    property real cx: 0
+                    property real bottomY: 0
+                    readonly property bool shown: target !== null && !menu.open && win.amp > 0.3
+                    onTargetChanged: if (target)
+                        text = root.labelFor(target)
+                    Binding on cx {
+                        when: tooltip.target !== null
+                        value: win.mapX(tooltip.centre)
+                    }
+                    Binding on bottomY {
+                        when: tooltip.target !== null
+                        value: win.iconBottom - root.iconSize * win.scaleAt(tooltip.centre) - 10
+                    }
+                    x: Math.round(Math.max(6, Math.min(win.width - width - 6, cx - width / 2)))
+                    y: Math.round(bottomY - height)
+                    width: Math.min(420, tipText.implicitWidth + 28)
+                    height: tipText.implicitHeight + 14
+                    radius: Appearance.rounding.verysmall // a flat tooltip box (no pills)
+                    color: Appearance.m3colors.m3surfaceContainerHigh
+                    border.width: 1
+                    border.color: Appearance.colors.colCardBorder
+                    scale: shown ? 1 : 0.86
+                    transformOrigin: Item.Bottom
+                    Behavior on scale { Anim { type: Anim.FastSpatial } }
+                    opacity: shown ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity {
+                        Anim { type: Anim.FastEffects; baseDuration: tooltip.shown ? 120 : 90 }
+                    }
+                    StyledText {
+                        id: tipText
+                        anchors.centerIn: parent
+                        width: Math.min(implicitWidth, 398)
+                        elide: Text.ElideRight
+                        text: tooltip.text
+                        font.pixelSize: Appearance.font.pixelSize.smallie
+                        color: Appearance.colors.colOnSurface
+                    }
+                }
+            }
+
+            // Dragged icon follows the pointer
+            Item {
+                id: ghost
+                visible: root.dragKey.length > 0
+                readonly property var it: root.itemByKey[root.dragKey] ?? ghost.lastIt
+                property var lastIt: null
+                onItChanged: if (it)
+                    lastIt = it
+                readonly property real size: root.dragOut ? root.iconSize : root.iconSize * win.scaleAt(win.dragX)
+                width: size
+                height: size
+                x: win.dragX - size / 2
+                y: Math.max(0, win.dragY - size / 2)
+                opacity: root.dragOut ? 0.6 : 1
+                Behavior on opacity {
+                    Anim { type: Anim.FastEffects; baseDuration: 140 }
+                }
+                Image {
+                    anchors.fill: parent
+                    source: ghost.lastIt ? root.iconFor(ghost.lastIt.appId) : ""
+                    sourceSize: Qt.size(root.iconPixels, root.iconPixels)
+                    smooth: true
+                    mipmap: true
+                }
+                Rectangle {
+                    visible: root.dragOut
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.top
+                    anchors.bottomMargin: Appearance.spacing.s
+                    width: removeText.implicitWidth + 22
+                    height: removeText.implicitHeight + 10
+                    radius: Appearance.rounding.verysmall
+                    color: root.labelColor
+                    border.width: 1
+                    border.color: root.glassBorder
+                    StyledText {
+                        id: removeText
+                        anchors.centerIn: parent
+                        text: Translation.tr("Remove")
+                        font.pixelSize: Appearance.font.pixelSize.smallie
+                        color: Appearance.colors.colOnSurface
+                    }
+                }
+            }
+
+            // Removal feedback: the icon dissolves where it was dropped
+            Image {
+                id: poof
+                visible: false
+                width: root.iconSize
+                height: root.iconSize
+                sourceSize: Qt.size(root.iconPixels, root.iconPixels)
+                smooth: true
+                mipmap: true
+                function play(px, py, appId) {
+                    source = root.iconFor(appId);
+                    x = px - width / 2;
+                    y = Math.max(0, py - height / 2);
+                    scale = 1;
+                    opacity = 0.6;
+                    visible = true;
+                    poofAnim.restart();
+                }
+                ParallelAnimation {
+                    id: poofAnim
+                    Anim { target: poof; property: "scale"; to: 1.5; type: Anim.EmphasizedAccel; baseDuration: 240 }
+                    Anim { target: poof; property: "opacity"; to: 0; type: Anim.FastEffects; baseDuration: 240 }
+                    onFinished: poof.visible = false
+                }
+            }
+
+            DockMenu {
+                id: menu
+            }
+        }
+    }
+}

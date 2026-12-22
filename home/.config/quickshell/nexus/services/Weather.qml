@@ -1,0 +1,370 @@
+pragma Singleton
+pragma ComponentBehavior: Bound
+
+import Quickshell
+import Quickshell.Io
+import Quickshell.Networking
+import QtQuick
+import QtPositioning
+
+import qs.modules.common
+
+Singleton {
+    id: root
+    // 10 minute
+    readonly property int fetchInterval: Config.options.bar.weather.fetchInterval * 60 * 1000
+    // Location: GPS when it answers, else the City from Settings (bar.weather.city), else the city of the
+    // system time zone (timedatectl, the same source as Settings' automatic light/dark), never an IP guess.
+    // The time-zone city is written into bar.weather.city once when that is empty, so Settings shows it.
+    readonly property string city: Config.options.bar.weather.city || root.tzCity
+    property string tzCity: ""
+    Process {
+        id: tzProc
+        running: true
+        // the /etc/localtime link first (what timedated itself writes); `timedatectl` D-Bus-activates
+        // systemd-timedated (a system service, 30 s) on every shell start / reload, so it is only the fallback now
+        command: ["bash", "-c", "tz=$(readlink /etc/localtime 2>/dev/null | sed -n 's|.*/zoneinfo/||p'); [ -n \"$tz\" ] || tz=$(timedatectl show -p Timezone --value 2>/dev/null); echo \"$tz\""]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const tz = this.text.trim();
+                if (!tz.includes("/") || tz.startsWith("Etc/")) return;
+                root.tzCity = tz.split("/").pop().replace(/_/g, " ");
+                if (Config.ready && !Config.options.bar.weather.city) Config.options.bar.weather.city = root.tzCity;
+            }
+        }
+    }
+    // ---- one condition mapping for every view (lock glance, Dashboard, widgets): the wttr.in code
+    // gives a kind; icon + text come from the kind, sun/moon variants by today's sunrise / sunset.
+    // (Same tables as the lock agent's LockGlance.qml, moved here so they can be shared.)
+    function kindOf(code) {
+        // the full wttr.in / WWO code list (149 = haze, treated as fog); unknown codes read as cloudy,
+        // never as a confident "Clear"
+        const c = parseInt(code);
+        if ([200, 386, 389, 392, 395].includes(c)) return "thunder";
+        if ([179, 182, 185, 227, 230, 281, 284, 311, 314, 317, 320, 323, 326, 329, 332, 335, 338, 350, 362, 365, 368, 371, 374, 377].includes(c)) return "snow";
+        if ([176, 263, 266, 293, 296, 299, 302, 305, 308, 353, 356, 359].includes(c)) return "rain";
+        if ([143, 149, 248, 260].includes(c)) return "fog";
+        if (c === 116) return "partly";
+        if (c === 119 || c === 122) return "cloud";
+        if (c === 113) return "clear";
+        return isNaN(c) ? "clear" : "cloud";
+    }
+    function minutesOf(s, fallback) {
+        const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?/i.exec(s ?? "");
+        if (!m) return fallback;
+        let h = parseInt(m[1]);
+        const ap = (m[3] ?? "").toUpperCase();
+        if (ap === "PM" && h < 12) h += 12;
+        if (ap === "AM" && h === 12) h = 0;
+        return h * 60 + parseInt(m[2]);
+    }
+    readonly property bool isNight: {
+        const now = DateTime.hours * 60 + DateTime.minutes; // reload-safe copy of the clock, see DateTime.now
+        return (now < root.minutesOf(root.data?.sunrise, 390) || now >= root.minutesOf(root.data?.sunset, 1080)) ?? false;
+    }
+    function conditionFor(kind, night) {
+        switch (kind) {
+        case "thunder": return { kind: kind, icon: "thunderstorm", text: Translation.tr("Thunderstorm") };
+        case "snow": return { kind: kind, icon: "weather_snowy", text: Translation.tr("Snow") };
+        case "rain": return { kind: kind, icon: "rainy", text: Translation.tr("Rain") };
+        case "fog": return { kind: kind, icon: "foggy", text: Translation.tr("Fog") };
+        case "partly": return { kind: kind, icon: night ? "partly_cloudy_night" : "partly_cloudy_day", text: Translation.tr("Partly cloudy") };
+        case "cloud": return { kind: kind, icon: "cloud", text: Translation.tr("Cloudy") };
+        default: return { kind: "clear", icon: night ? "clear_night" : "clear_day", text: Translation.tr("Clear") };
+        }
+    }
+    readonly property var condition: root.conditionFor(root.kindOf(root.data?.wCode), root.isNight)
+
+    // "cached" = the reading on show is older than 30 minutes (a fresh fetch clears it)
+    readonly property int staleAfter: 30 * 60 * 1000
+    function isStale() { return !root.data.fetchedAt || Date.now() - root.data.fetchedAt > root.staleAfter; }
+    readonly property bool useUSCS: Config.options.bar.weather.useUSCS
+    property bool gpsActive: Config.options.bar.weather.enableGPS && !root.gpsBroken
+    // GPS that failed once (geoclue NoReply / no fix in 15 s) is not asked again for 7 days: the marker
+    // (failure time in seconds) lives in ~/.local/state, so geoclue is not started on every boot just
+    // to fail again (NexusOS RAM pass). Delete the file, or wait 7 days, to retry GPS.
+    property bool gpsBroken: false
+    readonly property string gpsMarker: `${Quickshell.env("HOME")}/.local/state/nexus/geoclue-failed`
+    FileView {
+        path: root.gpsMarker
+        blockLoading: true
+        printErrors: false
+        onLoaded: {
+            const t = parseInt(text());
+            if (!(t > 0) || Date.now() / 1000 - t < 7 * 24 * 3600) root.gpsBroken = true;
+        }
+    }
+    function gpsFailed(why) {
+        if (positionSource.active) positionSource.stop(); // stop() on a stopped geoclue source logs "Already stopped"
+        root.gpsActive = false;
+        if (root.gpsBroken) return;
+        root.gpsBroken = true;
+        console.warn(`[WeatherService] GPS unavailable (${why}); using ${root.city || "the time-zone city"} for 7 days.`);
+        Quickshell.execDetached(["sh", "-c", 'mkdir -p "$(dirname "$1")" && date +%s > "$1"', "sh", root.gpsMarker]);
+    }
+
+    // NexusOS: only poll while someone shows the weather. Views that display it do `Weather.users++`
+    // on creation and `--` on destruction (Dashboard overview/weather tab, desktop Sky/Weather widgets);
+    // the bar pill counts while enabled. Last good reading is cached in ~/.cache/nexus/weather.json and
+    // shown at once (data.cached = true) until a fresh one arrives.
+    property int users: 0
+    readonly property bool wanted: root.users > 0 || Config.options.bar.weather.enable
+    onWantedChanged: {
+        if (!wanted) { if (positionSource.active) positionSource.stop(); return; }
+        if (root.gpsActive) positionSource.start();
+        root.fetchIfDue();
+    }
+    // every shell start / reload fetched wttr.in again (curl + jq), even with a reading from a minute
+    // ago in the cache. The cache's fetchedAt now counts as the last fetch; a fetch happens only when it is due.
+    property bool cacheChecked: false
+    function fetchIfDue() {
+        if (!root.cacheChecked) { cacheWait.restart(); return; } // the cache file answers within a moment
+        if (!root.hasData || Date.now() - root.lastFetch > root.fetchInterval - 5000) root.getData();
+    }
+    Timer { id: cacheWait; interval: 1500; onTriggered: { root.cacheChecked = true; if (root.wanted) root.fetchIfDue(); } }
+    property double lastFetch: 0
+    readonly property string cachePath: `${Directories.home.toString().replace("file://", "")}/.cache/nexus/weather.json`
+    FileView {
+        id: cacheFile
+        path: root.cachePath
+        printErrors: false
+        onLoadFailed: root.cacheChecked = true
+        onLoaded: {
+            root.cacheChecked = true;
+            if (root.data.lastRefresh) return; // a live reading won the race
+            try {
+                const c = JSON.parse(text());
+                if (c && c.temp) root.data = Object.assign(c, { cached: !c.fetchedAt || Date.now() - c.fetchedAt > root.staleAfter });
+                if (c && c.temp && c.fetchedAt > 0 && c.fetchedAt <= Date.now() && (root.gpsActive || c.city === root.city)) root.lastFetch = Math.max(root.lastFetch, c.fetchedAt);
+            } catch (e) {}
+        }
+    }
+    // GPS that never answers (geoclue NoReply): fall back to wttr.in's IP location after 15 s
+    Timer {
+        running: root.wanted && root.gpsActive && !root.location.valid
+        interval: 15000
+        onTriggered: { root.gpsFailed("no fix in 15 s"); root.getData(); }
+    }
+
+    onUseUSCSChanged: {
+        root.getData();
+    }
+    onCityChanged: {
+        if (root.wanted && root.cacheChecked) root.getData(); // at start-up fetchIfDue decides
+    }
+
+    property var location: ({
+        valid: false,
+        lat: 0,
+        lon: 0
+    })
+
+    property var data: ({
+        uv: 0,
+        humidity: 0,
+        sunrise: 0,
+        sunset: 0,
+        windDir: 0,
+        wCode: 0,
+        city: 0,
+        wind: 0,
+        precip: 0,
+        visib: 0,
+        press: 0,
+        temp: 0,
+        tempFeelsLike: 0,
+        lastRefresh: 0,
+    })
+
+    function refineData(data) {
+        let temp = {};
+        temp.uv = data?.current?.uvIndex || 0;
+        temp.humidity = (data?.current?.humidity || 0) + "%";
+        temp.sunrise = data?.astronomy?.sunrise || "0.0";
+        temp.sunset = data?.astronomy?.sunset || "0.0";
+        temp.windDir = data?.current?.winddir16Point || "N";
+        temp.wCode = data?.current?.weatherCode || "113";
+        // by city: show the city as named (wttr.in's nearest area can be a neighbourhood, e.g. "Bara Bazar")
+        temp.city = (!(root.gpsActive && root.location.valid) && root.city) ? root.city : (data?.location?.areaName[0]?.value || "City");
+        temp.temp = "";
+        temp.tempFeelsLike = "";
+        if (root.useUSCS) {
+            temp.wind = (data?.current?.windspeedMiles || 0) + " mph";
+            temp.precip = (data?.current?.precipInches || 0) + " in";
+            temp.visib = (data?.current?.visibilityMiles || 0) + " m";
+            temp.press = (data?.current?.pressureInches || 0) + " psi";
+            temp.temp += (data?.current?.temp_F || 0);
+            temp.tempFeelsLike += (data?.current?.FeelsLikeF || 0);
+            temp.temp += "°F";
+            temp.tempFeelsLike += "°F";
+        } else {
+            temp.wind = (data?.current?.windspeedKmph || 0) + " km/h";
+            temp.precip = (data?.current?.precipMM || 0) + " mm";
+            temp.visib = (data?.current?.visibility || 0) + " km";
+            temp.press = (data?.current?.pressure || 0) + " hPa";
+            temp.temp += (data?.current?.temp_C || 0);
+            temp.tempFeelsLike += (data?.current?.FeelsLikeC || 0);
+            temp.temp += "°C";
+            temp.tempFeelsLike += "°C";
+        }
+        // forecast; ts = local ms of the slot ("2026-12-10" + "900" = 09:00)
+        const dayTs = d => { const m = /^(\d+)-(\d+)-(\d+)/.exec(d ?? ""); return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : 0; };
+        temp.hours = (data?.hours ?? []).map(h => ({ ts: dayTs(h.d) + Math.floor(parseInt(h.t || "0") / 100) * 3600000,
+            temp: `${root.useUSCS ? h.f : h.c}°`, code: h.code, rain: parseInt(h.r || "0") })).filter(h => h.ts > 0);
+        temp.days = (data?.days ?? []).map(d => ({ ts: dayTs(d.d), max: `${root.useUSCS ? d.maxF : d.maxC}°`,
+            min: `${root.useUSCS ? d.minF : d.minC}°`, code: d.code, rain: d.r ?? 0 })).filter(d => d.ts > 0);
+        temp.lastRefresh = DateTime.time + " · " + DateTime.date; // the "·" used everywhere
+        temp.cached = false;
+        temp.fetchedAt = Date.now();
+        root.data = temp;
+        Quickshell.execDetached(["mkdir", "-p", root.cachePath.replace(/\/[^/]*$/, "")]);
+        cacheFile.setText(JSON.stringify(temp));
+    }
+
+    // ---- fetch states (DMS Services/WeatherService.qml: weather.loading, lastFetchError,
+    // retry 3x then a persistent retry with backoff 1, 2, 4 .. 5 min). Views show three states:
+    // loading (a fetch is running and nothing is on show), offline (lastError, retryAt), no city.
+    property bool loading: false
+    property string lastError: ""   // "" = the last fetch worked; "offline" | "bad-reply" | "no-city"
+    property double retryAt: 0      // Date.now() of the next automatic retry after a failure (0 = none)
+    property int retryAttempts: 0
+    property int persistentRetryCount: 0
+    // the one readiness flag for every view: a reading (live or cached) is on show
+    readonly property bool hasData: typeof root.data?.temp === "string" && root.data.temp !== ""
+    // what a view shows while there is no reading: "loading" | "offline" | "nocity" ("ok" = hasData)
+    readonly property string fetchState: root.hasData ? "ok" : root.loading ? "loading"
+        : root.lastError === "bad-reply" ? "nocity" : root.lastError !== "" ? "offline" : "loading"
+    readonly property string stateIcon: root.fetchState === "offline" ? "cloud_off" : root.fetchState === "nocity" ? "location_off" : "cloud_sync"
+    readonly property string stateText: root.fetchState === "offline" ? Translation.tr("No connection · tap to retry")
+        : root.fetchState === "nocity" ? (root.city ? Translation.tr("No weather for “%1” · set a city").arg(root.city) : Translation.tr("Set a city"))
+        : Translation.tr("Fetching the weather…")
+    // a view's tap on the no-reading state: retry, or Settings › Desktop for the city
+    function stateAction() {
+        if (root.fetchState === "nocity") Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "settings", "open", "Desktop"]);
+        else root.retry();
+    }
+    function fetchFailed(reason) {
+        root.loading = false;
+        root.lastError = reason;
+        root.retryAttempts++;
+        if (root.retryAttempts < 3) {
+            retryTimer.interval = 5000;
+        } else {
+            root.retryAttempts = 0;
+            retryTimer.interval = Math.min(60000 * Math.pow(2, root.persistentRetryCount), 300000);
+            root.persistentRetryCount++;
+        }
+        root.retryAt = Date.now() + retryTimer.interval;
+        if (root.wanted) retryTimer.restart();
+    }
+    // back online after an "offline" failure: fetch now instead of waiting out the back-off (up to 5 min)
+    Connections {
+        target: Networking
+        function onConnectivityChanged() {
+            if (Networking.connectivity === NetworkConnectivity.Full && root.lastError === "offline" && root.wanted) root.retry();
+        }
+    }
+    Timer {
+        id: retryTimer
+        onTriggered: { root.retryAt = 0; if (root.wanted) root.getData(); }
+    }
+    // a manual retry from a view (tap on the offline state)
+    function retry() { retryTimer.stop(); root.retryAt = 0; root.retryAttempts = 0; root.getData(); }
+
+    function getData() {
+        if (fetcher.running) return;
+        root.lastFetch = Date.now();
+        // bounded: on a network that drops packets (Wi-Fi up, no route, captive portal) curl would hang for
+        // minutes with `fetcher.running` true, and every later getData() returned early
+        let command = "curl -s --connect-timeout 8 --max-time 20 wttr.in";
+
+        if (root.gpsActive && root.location.valid) {
+            command += `/${root.location.lat},${root.location.lon}`;
+        } else if (root.city) {
+            command += `/${formatCityName(root.city)}`;
+        } else if (tzProc.running) {
+            return; // the time-zone city is on its way (onCityChanged fetches)
+        } // else no city at all: wttr.in's own IP guess, the last resort
+
+        // format as json
+        command += "?format=j1";
+        command += " | ";
+        // only take the current weather, location, asytronmy data
+        // plus the 3-hourly slots of today + tomorrow and the 3-day outlook (same j1 reply, no extra fetch)
+        command += "jq '{current: .current_condition[0], location: .nearest_area[0], astronomy: .weather[0].astronomy[0], "
+            + "hours: [.weather[0:2][] | .date as $d | .hourly[] | {d: $d, t: .time, c: .tempC, f: .tempF, code: .weatherCode, r: .chanceofrain}], "
+            + "days: [.weather[] | {d: .date, maxC: .maxtempC, minC: .mintempC, maxF: .maxtempF, minF: .mintempF, code: .hourly[4].weatherCode, r: ([.hourly[].chanceofrain | tonumber] | max)}]}'";
+        fetcher.command[2] = command;
+        root.loading = true;
+        fetcher.running = true;
+    }
+
+    function formatCityName(cityName) {
+        return cityName.trim().split(/\s+/).join('+');
+    }
+
+    Component.onCompleted: {
+        if (!root.gpsActive || !root.wanted) return;
+        console.info("[WeatherService] Starting the GPS service.");
+        positionSource.start();
+    }
+
+    Process {
+        id: fetcher
+        command: ["bash", "-c", ""]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (text.trim().length === 0) { root.fetchFailed("offline"); return; } // curl -s: no network / wttr.in down
+                try {
+                    const parsedData = JSON.parse(text);
+                    if (!parsedData?.current) { root.fetchFailed("bad-reply"); return; } // unknown city, wttr.in error page
+                    root.refineData(parsedData);
+                    root.loading = false;
+                    root.lastError = "";
+                    root.retryAttempts = 0;
+                    root.persistentRetryCount = 0;
+                    root.retryAt = 0;
+                } catch (e) {
+                    console.warn(`[WeatherService] ${e.message}`);
+                    root.fetchFailed("bad-reply");
+                }
+            }
+        }
+    }
+
+    PositionSource {
+        id: positionSource
+        updateInterval: root.fetchInterval
+
+        onPositionChanged: {
+            // update the location if the given location is valid
+            // if it fails getting the location, use the last valid location
+            if (position.latitudeValid && position.longitudeValid) {
+                root.location.lat = position.coordinate.latitude;
+                root.location.lon = position.coordinate.longitude;
+                root.location.valid = true;
+                // console.info(`📍 Location: ${position.coordinate.latitude}, ${position.coordinate.longitude}`);
+                root.getData();
+                // if can't get initialized with valid location deactivate the GPS
+            } else {
+                if (!root.location.valid) root.gpsFailed("no valid position");
+            }
+        }
+
+        onSourceErrorChanged: if (sourceError !== PositionSource.NoError && sourceError !== PositionSource.UpdateTimeoutError) root.gpsFailed(`source error ${sourceError}`)
+        onValidityChanged: {
+            if (!positionSource.valid) {
+                root.location.valid = false;
+                root.gpsFailed("no positioning backend"); // logged once; no desktop notification for it
+            }
+        }
+    }
+
+    Timer {
+        running: root.wanted && !root.gpsActive
+        repeat: true
+        interval: root.fetchInterval
+        triggeredOnStart: true
+        onTriggered: root.fetchIfDue()
+    }
+}

@@ -1,0 +1,236 @@
+#!/bin/bash
+# nexus-smoke: read-only NexusOS regression smoke test (no visible side effects).
+# Usage: nexus-smoke [-q]     -q: print only the summary line and FAIL rows
+# Exit status = number of FAILs. State (log offsets, last FAIL set) in ~/.cache/nexus/.
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+export WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-wayland-1}
+export HYPRLAND_INSTANCE_SIGNATURE=${HYPRLAND_INSTANCE_SIGNATURE:-$(ls -t "$XDG_RUNTIME_DIR/hypr" 2>/dev/null | head -1)}
+export LANG=C.UTF-8 LC_ALL=C.UTF-8
+QUIET=0; [ "$1" = "-q" ] && QUIET=1
+STATE_DIR="$HOME/.cache/nexus"; mkdir -p "$STATE_DIR"
+OFFS="$STATE_DIR/smoke.offsets"; LASTF="$STATE_DIR/smoke.lastfail"
+GEN="$HOME/.local/state/quickshell/user/generated"
+PAMF="$HOME/.config/quickshell/nexus/modules/common/panels/lock/pam/fprintd.conf"
+# RAM budgets (MiB).
+declare -A BUDGET=([nexus]=900 [spotlight]=220 [mission]=300 [snap]=150)  # mission includes Snap  # FAIL above
+declare -A SOFT=([nexus]=800 [spotlight]=180 [mission]=250 [snap]=120)    # PASS with a WARN note above
+T() { timeout "${2:-4}" bash -c "$1" 2>/dev/null; }
+
+ROWS=(); NFAIL=0; FAILS=()
+row() { # status name detail
+    ROWS+=("$(printf '%-4s  %-22s %s' "$1" "$2" "$3")")
+    if [ "$1" = FAIL ]; then NFAIL=$((NFAIL+1)); FAILS+=("$2"); fi
+}
+
+# 1. quickshell configs running + new log ERRORs since the previous run
+touch "$OFFS"; NEWOFFS=$(mktemp)
+QSLIST=$(T "qs list --all" 6)
+for c in nexus spotlight mission; do   # snap runs inside mission (checked below via its IPC)
+    # pid via `qs list` (after a crash-restart quickshell's argv is just /usr/bin/qs, so pgrep -a can't tell configs apart)
+    pid=$(awk -v c="/quickshell/$c/shell.qml" '/Process ID:/ {p=$3} /Config path:/ && index($0, c) {print p; exit}' <<<"$QSLIST")
+    [ -n "$pid" ] && [ -d "/proc/$pid" ] || pid=""
+    if [ -z "$pid" ]; then row FAIL "qs:$c" "not running"; continue; fi
+    # Only the tail: decoding the whole binary log costs seconds of CPU after many reloads (DESIGN.md: -t, never poll).
+    # New lines = those after the last line we saw on the previous run (same pid); else the whole tail.
+    log=$(T "qs -c $c log -t 400" 12 | sed 's/\x1b\[[0-9;]*m//g')
+    read -r opid ohash < <(awk -v c="$c" '$1==c {print $2, $3}' "$OFFS")
+    new="$log"
+    if [ "$opid" = "$pid" ] && [ -n "$ohash" ]; then
+        new=$(printf '%s\n' "$log" | python3 -c 'import sys,hashlib
+h=sys.argv[1]; L=sys.stdin.read().splitlines(); k=-1
+for i,l in enumerate(L):
+    if hashlib.md5(l.encode()).hexdigest()==h: k=i
+print("\n".join(L[k+1:]))' "$ohash")
+    fi
+    errs=$(printf '%s\n' "$new" | grep -E '^ *(ERROR|CRIT)')
+    ne=$(printf '%s' "$errs" | grep -c .)
+    lasthash=$(printf '%s\n' "$log" | grep . | tail -1 | tr -d '\n' | md5sum | cut -d' ' -f1)
+    echo "$c $pid $lasthash" >> "$NEWOFFS"
+    start="tail"; n=$(printf '%s\n' "$new" | grep -c .)
+    rss=$(awk '/VmRSS/{print int($2/1024)}' "/proc/$pid/status")
+    up=$(( $(date +%s) - $(stat -c %Y "/proc/$pid") ))
+    last=$(printf '%s\n' "$log" | grep -E 'Configuration Loaded|Failed to load configuration' | tail -1)
+    if [[ "$last" == *Failed* ]]; then
+        row FAIL "qs:$c" "pid $pid: last reload FAILED, running stale config: $(printf '%s\n' "$log" | grep 'caused by' | tail -1 | sed 's/^ *ERROR: *//' | cut -c1-90)"
+    elif [ "$ne" -gt 0 ]; then
+        row FAIL "qs:$c" "pid $pid, $ne new ERROR lines: $(printf '%s' "$errs" | grep -v 'caused by' | head -1 | cut -c1-90)"
+    else
+        row PASS "qs:$c" "pid $pid up ${up}s, no new ERRORs ($n new log lines)"
+    fi
+    b=${BUDGET[$c]}
+    if [ "$rss" -gt "$b" ]; then row FAIL "ram:$c" "${rss} MiB > budget ${b} MiB"
+    elif [ "$rss" -gt "${SOFT[$c]}" ]; then row PASS "ram:$c" "${rss} MiB (WARN: over soft ${SOFT[$c]}, budget ${b})"
+    else row PASS "ram:$c" "${rss} MiB (budget ${b})"; fi
+done
+mv "$NEWOFFS" "$OFFS"
+# nexus-splash is a boot splash: it must have finished (it draws above the lock)
+sp=$(awk '/Process ID:/ {p=$3} /Config path:/ && /quickshell\/nexus-splash\// {print p; exit}' <<<"$QSLIST")
+if [ -n "$sp" ]; then
+    age=$(( $(date +%s) - $(stat -c %Y "/proc/$sp") ))
+    [ "$age" -gt 120 ] && row FAIL "qs:nexus-splash" "still running after ${age}s (draws above lock)" || row PASS "qs:nexus-splash" "running (boot, ${age}s)"
+else
+    [ -f "$HOME/.config/quickshell/nexus-splash/shell.qml" ] && row PASS "qs:nexus-splash" "config present, finished after boot" || row FAIL "qs:nexus-splash" "config missing"
+fi
+pgrep -u "$USER" -x swaybg >/dev/null && row FAIL "splash-swaybg" "static splash copy still on screen" || true
+
+# 2. Hyprland config errors
+ce=$(T "hyprctl configerrors" | grep -v '^\s*$')
+[ -z "$ce" ] && row PASS "hypr:configerrors" "none" || row FAIL "hypr:configerrors" "$(echo "$ce" | head -1 | cut -c1-100)"
+
+# 3. key binds (modmask SUPER=64 ALT=8)
+# SUPER+1..0 are bound by key code (10..19, layout independent); a keysym bind counts too
+binds=$(T "hyprctl binds -j" | jq -r '.[] | "\(.modmask) \(.key)", (select(.keycode > 0) | "\(.modmask) code:\(.keycode)")' 2>/dev/null)
+miss=""
+for b in "64 L" "64 Space" "64 Tab" "64 P" "64 V" "8 Tab"; do
+    grep -qx "$b" <<<"$binds" || miss+=" $(sed 's/^64 /SUPER+/; s/^8 /ALT+/' <<<"$b")"
+done
+for d in 1 2 3 4 5 6 7 8 9 0; do
+    c=$(( d == 0 ? 19 : d + 9 ))
+    grep -qx "64 code:$c" <<<"$binds" || grep -qx "64 $d" <<<"$binds" || miss+=" SUPER+$d"
+done
+[ -z "$binds" ] && miss=" (hyprctl binds failed)"
+[ -z "$miss" ] && row PASS "binds" "SUPER+L/Space/Tab/P/V, ALT+Tab, SUPER+1..0" || row FAIL "binds" "missing:$miss"
+
+# 4. IPC
+l=$(T "qs -c nexus ipc call lock isLocked"); [[ "$l" =~ ^(true|false)$ ]] || { sleep 2; l=$(T "qs -c nexus ipc call lock isLocked"); }  # retry once: handlers vanish briefly during a reload
+[[ "$l" =~ ^(true|false)$ ]] && row PASS "ipc:lock" "isLocked=$l" || row FAIL "ipc:lock" "no reply ($l)"
+T "qs -c spotlight ipc show" | grep -q '^target spotlight' && row PASS "ipc:spotlight" "responds" || row FAIL "ipc:spotlight" "no reply"
+m=$(T "qs -c mission ipc call mission state"); [ -n "$m" ] || { sleep 2; m=$(T "qs -c mission ipc call mission state"); }
+[ -n "$m" ] && row PASS "ipc:mission" "state=$(echo "$m" | head -1 | cut -c1-40)" || row FAIL "ipc:mission" "no reply"
+sn=$(T "qs -c mission ipc call snap state"); [ -n "$sn" ] && row PASS "ipc:snap(in mission)" "state=$(echo "$sn" | head -1 | cut -c1-40)" || row FAIL "ipc:snap(in mission)" "no reply"
+
+# 5. fingerprint PAM
+if grep -q 'pam_fprintd.so' "$PAMF" 2>/dev/null; then row PASS "pam:fingerprint" "lock pam/fprintd.conf ok"
+else row FAIL "pam:fingerprint" "$PAMF missing or has no pam_fprintd"; fi
+
+# 6. displays: expected outputs only, RDP never mirrored/disabled, no overlap
+mon=$(T "hyprctl monitors all -j")
+if [ -z "$mon" ]; then row FAIL "displays" "hyprctl monitors failed"; else
+    dres=$(jq -r '
+      def lw: (if (.transform % 2)==1 then .height else .width end) / .scale | floor;
+      def lh: (if (.transform % 2)==1 then .width else .height end) / .scale | floor;
+      [.[] | {n:.name, d:.disabled, m:(.mirrorOf // "none"), x, y, w:lw, h:lh}] as $a
+      | ([$a[] | select(.n | test("^(eDP-[0-9]+|RDP-[0-9]+|HDMI-A-[0-9]+|DP-[0-9]+)$") | not) | .n] | map("unexpected " + .)) as $u
+      | ([$a[] | select((.n|startswith("RDP-")) and (.d or .m != "none")) | .n] | map("RDP mirrored/disabled " + .)) as $r
+      | ([$a[] | select(.d|not) | select(.m=="none")] ) as $act
+      | ([range(0; $act|length) as $i | range($i+1; $act|length) as $j | $act[$i] as $p | $act[$j] as $q
+          | select($p.x < $q.x+$q.w and $q.x < $p.x+$p.w and $p.y < $q.y+$q.h and $q.y < $p.y+$p.h)
+          | "overlap \($p.n)/\($q.n)"]) as $o
+      | ($u + $r + $o) as $bad
+      | if ($bad|length)==0 then "OK " + ([$a[] | "\(.n)\(if .d then "(off)" elif .m!="none" then "(mirror)" else "" end)@\(.x),\(.y)"] | join(" "))
+        else "BAD " + ($bad|join(", ")) end' <<<"$mon")
+    case "$dres" in OK*) row PASS "displays" "${dres#OK }";; *) row FAIL "displays" "${dres#BAD }";; esac
+fi
+
+# 6b. layers: bar + dock on every output (auto-heal the bar), no lock curtain over the desktop while
+#     unlocked, no full-screen overlay (preview, scrim, dashboard...) left open for more than 2 minutes
+lay=$(T "hyprctl layers -j")
+if [ -n "$lay" ] && [ -n "$mon" ]; then
+    outs=$(jq -r '.[] | select(.disabled|not) | .name' <<<"$mon")
+    has() { jq -e --arg m "$1" --arg ns "$2" '.[$m].levels[][]? | select(.namespace==$ns)' <<<"$lay" >/dev/null 2>&1; }
+    miss=""; for o in $outs; do for ns in quickshell:bar quickshell:dock; do has "$o" "$ns" || miss+=" $o:${ns#quickshell:}"; done; done
+    bs=$(T "qs -c nexus ipc call bar state"); bopen=$(jq -r '.open // empty' <<<"$bs" 2>/dev/null)
+    bby=$(jq -r '.hiddenBy // empty' <<<"$bs" 2>/dev/null); bfor=$(jq -r '.hiddenForS // 0' <<<"$bs" 2>/dev/null)
+    if [ "$bopen" = false ] && [ "$bby" = user ]; then
+        miss=$(sed 's/ [^ ]*:bar//g' <<<"$miss")   # the user hid the bar (SUPER+J): respect it
+        [ -z "$miss" ] && row PASS "layers:bar+dock" "dock ok; bar hidden by the user (shortcut), left alone"
+    elif [ "$bopen" = false ] && [ "$bby" = ipc ] && [ "$bfor" -le 120 ]; then
+        miss=$(sed 's/ [^ ]*:bar//g' <<<"$miss")
+        [ -z "$miss" ] && row PASS "layers:bar+dock" "bar hidden via IPC ${bfor}s ago (reopened after 120 s if still hidden)"
+    fi
+    if [ -z "$miss" ]; then
+        [ "$bopen" = false ] || row PASS "layers:bar+dock" "on $(echo $outs | tr '\n' ' ')"
+    else
+        heal=""
+        if [[ "$miss" == *":bar"* ]] && [[ "$l" == false ]]; then
+            T "qs -c nexus ipc call bar open" >/dev/null; sleep 1; heal=" -> auto-heal: ipc call bar open (hiddenBy=${bby:-?} ${bfor}s)"
+            lay=$(T "hyprctl layers -j"); m2=""; for o in $outs; do has "$o" quickshell:bar || m2+=" $o"; done
+            [ -z "$m2" ] && heal+=" (bar back)" || heal+=" (still missing:$m2)"
+        fi
+        row FAIL "layers:bar+dock" "missing:$miss$heal"
+    fi
+    # overlay level is "3"
+    ovl=$(jq -r 'to_entries[] | .key as $m | .value.levels["3"][]? | select(.w >= 800 and .h >= 500) | "\($m)|\(.namespace)"' <<<"$lay")
+    if [ "$l" = false ] && grep -q '|nexus-lock-curtain$' <<<"$ovl"; then row FAIL "layers:curtain" "lock curtain on the overlay layer while unlocked"
+    else row PASS "layers:curtain" "no curtain over the unlocked desktop"; fi
+    OVS="$STATE_DIR/smoke.overlays"; touch "$OVS"; now=$(date +%s); newovs=""; stray=""
+    while IFS= read -r k; do
+        [ -z "$k" ] && continue
+        [ "$l" = true ] && [[ "$k" == *"|nexus-lock"* ]] && continue
+        since=$(awk -v k="$k" '$2==k {print $1}' "$OVS"); since=${since:-$now}
+        newovs+="$since $k"$'\n'
+        [ $((now - since)) -gt 120 ] && stray+=" ${k/|/:} ($((now - since))s)"
+    done <<<"$ovl"
+    printf '%s' "$newovs" > "$OVS"
+    [ -z "$stray" ] && row PASS "layers:stray-overlays" "none open >2 min" || row FAIL "layers:stray-overlays" "$stray"
+fi
+
+# 7. services
+for s in sshd cloudflared NetworkManager; do
+    st=$(systemctl is-active "$s" 2>/dev/null)
+    [ "$st" = active ] && row PASS "svc:$s" "active" || row FAIL "svc:$s" "$st"
+done
+st=$(systemctl --user is-active nexus-rdp 2>/dev/null)
+[ "$st" = active ] && row PASS "svc:nexus-rdp(user)" "active" || row FAIL "svc:nexus-rdp(user)" "$st"
+# fprintd is D-Bus activated (static): healthy = loaded and not failed
+read -r fl fa < <(systemctl show fprintd -p LoadState -p ActiveState --value | tr '\n' ' ')
+[ "$fl" = loaded ] && [ "$fa" != failed ] && row PASS "svc:fprintd" "$fa (dbus-activated)" || row FAIL "svc:fprintd" "$fl/$fa"
+nm=""; for t in sleep suspend hibernate hybrid-sleep suspend-then-hibernate; do
+    [ "$(systemctl is-enabled $t.target 2>/dev/null)" = masked ] || nm+=" $t"; done
+[ -z "$nm" ] && row PASS "sleep-masked" "all 5 sleep targets masked" || row FAIL "sleep-masked" "not masked:$nm"
+wd=$(systemctl show -p RuntimeWatchdogUSec --value)
+[ -n "$wd" ] && [ "$wd" != 0 ] && [ "$wd" != infinity ] && row PASS "watchdog" "RuntimeWatchdog=$wd" || row FAIL "watchdog" "RuntimeWatchdog=$wd"
+fl=$( { systemctl --failed --plain --no-legend; systemctl --user --failed --plain --no-legend; } 2>/dev/null | awk '{print $1}' | tr '\n' ' ')
+[ -z "$fl" ] && row PASS "failed-units" "none" || row FAIL "failed-units" "$fl"
+
+# 8. colours + dark mode consistency
+cbad=""
+for f in colors.json material_colors.scss color.txt; do [ -s "$GEN/$f" ] || cbad+=" $f"; done
+jq -e .background "$GEN/colors.json" >/dev/null 2>&1 || cbad+=" colors.json(invalid)"
+if [ -n "$cbad" ]; then row FAIL "colours" "missing/empty:$cbad"; else
+    dm=$(sed -n 's/^\$darkmode: *\(True\|False\).*/\1/p' "$GEN/material_colors.scss")
+    gs=$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null | tr -d "'")
+    bg=$(jq -r .background "$GEN/colors.json"); r=$((16#${bg:1:2})); g=$((16#${bg:3:2})); b=$((16#${bg:5:2}))
+    lum=$(( (r*299 + g*587 + b*114) / 1000 )); bgdark=False; [ $lum -lt 128 ] && bgdark=True
+    want=False; [ "$gs" = prefer-dark ] && want=True
+    if [ "$dm" = "$want" ] && [ "$bgdark" = "$dm" ]; then row PASS "colours/darkmode" "darkmode=$dm gsettings=$gs bg=$bg"
+    else row FAIL "colours/darkmode" "scss darkmode=$dm, gsettings=$gs, bg=$bg (dark=$bgdark)"; fi
+fi
+
+# 9. theme files intact: no NUL padding (crash during a non-atomic write) and complete CSS (balanced braces)
+tbad=""
+for f in "$HOME/.config/gtk-3.0/nexus.css" "$HOME/.config/gtk-4.0/nexus.css" "$HOME/.config/gtk-3.0/gtk.css" "$HOME/.config/gtk-4.0/gtk.css" \
+         "$GEN/terminal/kitty-theme.conf" "$HOME/.config/hypr/hyprland/colors.lua" "$HOME/.config/qt6ct/colors/NexusOS.conf"; do
+    [ -s "$f" ] || { tbad+=" $(basename "$(dirname "$f")")/$(basename "$f")(missing)"; continue; }
+    n=$(tr -cd '\000' < "$f" | wc -c); [ "$n" -gt 0 ] && tbad+=" $(basename "$(dirname "$f")")/$(basename "$f")(NUL:$n)"
+    case "$f" in *.css) o=$(tr -cd '{' < "$f" | wc -c); c=$(tr -cd '}' < "$f" | wc -c)
+        [ "$o" = "$c" ] || tbad+=" $(basename "$(dirname "$f")")/$(basename "$f")(braces $o/$c)";; esac
+done
+[ -z "$tbad" ] && row PASS "theme-files" "no NUL, CSS complete" || row FAIL "theme-files" "$tbad"
+
+# 10. every Translation.tr user imports qs.services (six Settings pages rendered with no text)
+NXROOT="$HOME/.config/quickshell/nexus"
+if command -v nexus-token-lint >/dev/null 2>&1 || [ -x "$HOME/.local/bin/nexus-token-lint" ]; then
+    imp=$("$HOME/.local/bin/nexus-token-lint" "$NXROOT" --cat IMPORT 2>/dev/null | grep '^  ' | sed 's/^  //; s/:.*//' | tr '\n' ' ')
+    [ -z "$imp" ] && row PASS "qml:imports" "every Translation user imports qs.services" || row FAIL "qml:imports" "no qs.services import: $imp"
+else row FAIL "qml:imports" "nexus-token-lint missing"; fi
+
+# 10. client-side minimize plugin (custom/minimize.lua): loaded, hooked into new windows
+xm=$(T "hyprctl plugin list" 4 | grep -c "Plugin xdgminimize")
+if [ "$xm" = 1 ]; then
+    xs=$(T "hyprctl eval 'local f=io.open(\"$XDG_RUNTIME_DIR/nexus-xdgmin.status\",\"w\"); f:write(hl.plugin.xdgminimize.status()); f:close()' >/dev/null && cat $XDG_RUNTIME_DIR/nexus-xdgmin.status" 4)
+    case "$xs" in *proto=1*) row PASS "xdgminimize" "$xs";; *) row FAIL "xdgminimize" "status: ${xs:-none}";; esac
+else row FAIL "xdgminimize" "plugin not loaded"; fi
+
+# ---- output
+ts=$(date '+%F %T')
+newf=""; [ -f "$LASTF" ] && for f in "${FAILS[@]}"; do grep -qx "$f" "$LASTF" || newf+=" $f"; done
+[ -f "$LASTF" ] || for f in "${FAILS[@]}"; do newf+=" $f"; done
+printf '%s\n' "${FAILS[@]}" | grep . > "$LASTF"
+summary="nexus-smoke $ts: $((${#ROWS[@]}-NFAIL)) PASS, $NFAIL FAIL${newf:+ | NEW FAIL:$newf}"
+echo "$summary"
+for r in "${ROWS[@]}"; do
+    [ $QUIET = 1 ] && [[ "$r" != FAIL* ]] && continue
+    echo "  $r"
+done
+exit $NFAIL

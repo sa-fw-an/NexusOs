@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "order": 3,
+  "id": "ink",
+  "name": "Ink",
+  "description": "Monochrome ink on paper: square corners, 2 px rules, a 4 px hard shadow, retro window strips, mono numerals.",
+  "inspiration": "835682aa",
+  "suggestedPalette": "ink",
+  "shape": "sharp",
+  "radius": {
+    "scale": 0,
+    "max": 0,
+    "pill": false,
+    "window": 0
+  },
+  "surface": {
+    "kind": "ink",
+    "panelOpacity": 1,
+    "cardOpacity": 1,
+    "blur": false,
+    "border": 2,
+    "borderRole": "ink",
+    "shadow": "hard",
+    "shadowOffset": 4
+  },
+  "type": {
+    "main": "",
+    "title": "JetBrains Mono NF",
+    "numbers": "JetBrains Mono NF",
+    "mono": "JetBrains Mono NF",
+    "titleCase": "none"
+  },
+  "motion": {
+    "profile": "snappy",
+    "speed": 0.7
+  },
+  "density": "comfy",
+  "decor": {
+    "boxFrames": false,
+    "titleStrips": true,
+    "dottedGraphs": false,
+    "scanlines": false,
+    "glow": false
+  },
+  "widgets": {
+    "skin": "ink"
+  },
+  "hypr": {
+    "rounding": 0,
+    "rounding_power": 2,
+    "border_size": 2,
+    "gaps_in": 6,
+    "gaps_out": 10,
+    "blur_layers": false,
+    "shadow": "hard"
+  },
+  "apps": {
+    "kitty": {
+      "font": "",
+      "padding": 14,
+      "opacity": 1,
+      "cursor": "block"
+    },
+    "btop": {
+      "rounded": false,
+      "graph": "block"
+    },
+    "gtkSharp": true
+  }
+}

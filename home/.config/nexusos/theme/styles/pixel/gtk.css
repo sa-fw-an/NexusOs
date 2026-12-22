@@ -1,0 +1,8 @@
+/* Pixel: pixel font for headings, 2 px frames, 2 px hard shadow, no rounding */
+windowtitle .title, .titlebar .title, .heading, .title-1, .title-2, .title-3, .title-4, statuspage .title {
+  font-family: "{{heading}}";
+}
+button:not(.flat):not(.image-button), entry, .boxed-list, list.boxed-list, .card, popover > contents, popover.menu > contents {
+  border: 2px solid alpha(@nx_on_bg, 0.85);
+}
+popover > contents, popover.menu > contents, .boxed-list, list.boxed-list, .card { box-shadow: 2px 2px 0 0 alpha(@nx_on_bg, 0.85); }
