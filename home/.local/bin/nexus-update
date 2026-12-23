@@ -1,11 +1,15 @@
 #!/bin/bash
-# nexus-update — safe full system update for NexusOS (Arch + Hyprland).
-#   1. upgrades all packages (pacman -Syu; add --aur to also update AUR packages with yay)
-#   2. if Hyprland changed: rebuilds the hyprbars + snapdrag plugins against the new version
+# nexus-update — safe full system update for NexusOS.
+#   1. upgrades all packages (through nexus-pkg; on Arch, --aur also updates AUR packages with yay)
+#   2. if the plugins were not built for the installed Hyprland: rebuilds hyprbars, snapdrag and xdgminimize
 #   3. tells you exactly what needs a restart
 # The ESP kernel copy (/efi/nexus) is refreshed automatically by the 95-nexus-esp-sync pacman hook.
 set -u
+PKG="$HOME/.local/bin/nexus-pkg"
 PLUG="$HOME/src/nexus-hyprplugins"
+LIB="$HOME/.local/lib/hypr"
+STAMP="$LIB/.built-for"     # the Hyprland package the installed plugins were built for
+LOGS="$HOME/.cache/nexus"; mkdir -p "$LOGS"
 B=$'\e[1m'; G=$'\e[32m'; Y=$'\e[33m'; R=$'\e[31m'; N=$'\e[0m'
 say()  { printf '%s==>%s %s\n' "$B" "$N" "$*"; }
 ok()   { printf '  %s✓%s %s\n' "$G" "$N" "$*"; }
@@ -14,40 +18,53 @@ die()  { printf '  %s✗%s %s\n' "$R" "$N" "$*"; exit 1; }
 
 aur=0; [ "${1:-}" = "--aur" ] && aur=1
 
-kern_before=$(pacman -Q linux-zen 2>/dev/null | cut -d' ' -f2)
-hypr_before=$(pacman -Q hyprland 2>/dev/null | cut -d' ' -f2)
+kern_before=$("$PKG" version kernel)
+hypr_before=$("$PKG" version hyprland)
 
 say "Updating packages"
-sudo pacman -Syu || die "pacman failed — nothing else was changed"
+"$PKG" upgrade || die "$("$PKG" tool) failed — nothing else was changed"
 if [ "$aur" = 1 ] && command -v yay >/dev/null; then
     say "Updating AUR packages"
     yay -Sua || warn "AUR update failed (official packages are already updated)"
 fi
 
-kern_after=$(pacman -Q linux-zen 2>/dev/null | cut -d' ' -f2)
-hypr_after=$(pacman -Q hyprland 2>/dev/null | cut -d' ' -f2)
+kern_after=$("$PKG" version kernel)
+hypr_after=$("$PKG" version hyprland)
 
-rebuilt=0
-if [ "$hypr_before" != "$hypr_after" ] || [ "${FORCE_PLUGINS:-0}" = 1 ]; then
-    say "Hyprland $hypr_before → $hypr_after: rebuilding plugins"
+rebuilt=0 failed=0
+if [ ! -d "$PLUG" ] || { [ "${FORCE_PLUGINS:-0}" != 1 ] && ! ls "$LIB"/lib*.so >/dev/null 2>&1; }; then
+    ok "No Hyprland plugins are installed"   # they are optional
+elif [ "$(cat "$STAMP" 2>/dev/null)" != "$hypr_after" ] || [ "${FORCE_PLUGINS:-0}" = 1 ]; then
+    say "Rebuilding the plugins for Hyprland $hypr_after"
     for p in hyprbars snapdrag xdgminimize; do
         d="$PLUG/$p"
-        [ -d "$d" ] || { warn "$p: source missing in $d"; continue; }
-        if make -C "$d" -s clean >/dev/null 2>&1; make -C "$d" -s >/tmp/nexus-update-$p.log 2>&1; then
+        [ -d "$d" ] || { warn "$p: source missing in $d"; failed=1; continue; }
+        # remove the old result first: make keeps a plugin built for the old Hyprland when its source did not change
+        rm -f -- "$d"/*.so
+        if make -C "$d" -s >"$LOGS/update-$p.log" 2>&1; then
             so=$(ls "$d"/*.so | head -1)
-            install -Dm755 "$so" "$HOME/.local/lib/hypr/lib$p.so" && ok "$p rebuilt"
-            rebuilt=1
+            if install -Dm755 "$so" "$LIB/lib$p.so"; then ok "$p rebuilt"; rebuilt=1
+            else warn "$p could not be installed in $LIB"; failed=1; fi
         else
-            warn "$p failed to build (log: /tmp/nexus-update-$p.log) — windows keep working, the $p feature is off until fixed"
+            failed=1
+            warn "$p failed to build (log: $LOGS/update-$p.log) — windows keep working, the $p feature is off until fixed"
         fi
     done
+    # only a complete build counts: otherwise the next run tries again
+    if [ "$failed" = 0 ]; then echo "$hypr_after" > "$STAMP"; fi
 else
-    ok "Hyprland unchanged ($hypr_after) — plugins are fine"
+    ok "The plugins match Hyprland $hypr_after"
+fi
+
+if [ -x "$HOME/.local/bin/nexus-build-quickshell" ] && ! "$HOME/.local/bin/nexus-build-quickshell" --if-needed; then
+    warn "Quickshell could not be rebuilt: do not log out before 'nexus-build-quickshell' works"
 fi
 
 say "Summary"
 if [ "$kern_before" != "$kern_after" ]; then
-    warn "Kernel $kern_before → $kern_after: restart the laptop to use it (sudo reboot)"
+    warn "Kernel $kern_before → $kern_after: restart the computer to use it (sudo reboot)"
+elif "$PKG" reboot-needed; then
+    warn "The kernel was updated earlier: restart the computer to use it (sudo reboot)"
 elif [ "$hypr_before" != "$hypr_after" ]; then
     warn "Hyprland was updated: log out and back in (or reboot) so the new version and rebuilt plugins load"
 else

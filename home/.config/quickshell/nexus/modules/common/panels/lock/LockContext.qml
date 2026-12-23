@@ -327,7 +327,9 @@ Scope {
             root.fingerprintsConfigured = seen.enrolled;
             // Not found: fprintd may still be starting / the sensor not probed yet (boot),
             // or polkit not ready. Re-check a few times, and keep re-checking while locked.
-            if (!seen.sure && (root.fingerprintCheckTries < 5 || GlobalStates.screenLocked)) {
+            // No reader or no fprintd at all: five tries are enough.
+            const none = exitCode === 127 || /no devices available/i.test(out + fingerprintErrorCollector.text);
+            if (!seen.sure && (root.fingerprintCheckTries < 5 || (GlobalStates.screenLocked && !none))) {
                 fingerprintRecheck.interval = root.fingerprintCheckTries < 5 ? 3000 : 10000;
                 fingerprintRecheck.restart();
             }

@@ -105,7 +105,9 @@ Item {
             StyledPopup {
                 id: overflowPopup
                 hoverTarget: trayOverflowButton
-                active: root.trayOverflowOpen && root.unpinnedItems.length > 0
+                hoverOpens: false
+                pinnedOpen: root.trayOverflowOpen && root.unpinnedItems.length > 0
+                onOverlayUpChanged: if (overlayUp) root.trayOverflowOpen = false
 
                 GridLayout {
                     id: trayOverflowLayout

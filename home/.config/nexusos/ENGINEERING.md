@@ -15,11 +15,10 @@ Read this together with `DESIGN.md` (look) and `CREDITS.md` (provenance).
 | `nexus/modules/ii/<surface>/` | One folder per shell surface: bar, dock, lock, notifications, OSD, overview, region selector, session, background widgets. |
 | `nexus/modules/settings/` | The Settings app (the design reference). Reusable rows and controls are in `settings/components/`. |
 | `nexus/scripts/` | Shell/Python helpers called by services through `Process`. |
-| `~/.config/quickshell/{spotlight,mission,snap,nexus-splash}/` | Separate Quickshell configs (own daemons). They can't import nexus singletons, so they read tokens through `Tokens.qml`. |
+| `~/.config/quickshell/{spotlight,mission}/` | Separate Quickshell configs (own daemons). They can't import nexus singletons, so they read tokens through `Tokens.qml`. |
 | `~/.config/hypr/` | Hyprland **Lua** config: `hyprland/*.lua` (upstream defaults), `custom/*.lua` (NexusOS). |
 | `~/.local/bin/nexus-*` | NexusOS command-line tools (smoke test, lint, update, shot mode, late start ...). |
 | `~/.config/nexusos/` | Docs (`DESIGN`, `DONE`, `ENGINEERING`, `CREDITS`), `config.json`, theme scripts, `lint-baseline.tsv`. |
-| `~/.local/share/nexus-backups/<batch>-<ts>/` | Every deploy's backup with its `revert.sh`. |
 
 ## 2. QML conventions
 
@@ -61,11 +60,11 @@ Read this together with `DESIGN.md` (look) and `CREDITS.md` (provenance).
    [Quickshell LazyLoader](https://quickshell.org/docs/v0.2.0/types/Quickshell/LazyLoader), Qt performance.
 10. **Services are singletons with no UI**: `pragma Singleton` and a `Singleton {}` root in `services/`, imported as
     `import qs.services`. A service polls or runs processes only while something uses it (ref-counted, like caelestia's
-    `Audio`/`Players` services and the hotpath `ServiceRef` pattern). Don't poll while the screen is locked, DPMS-off or
+    `Audio`/`Players` services and the `ServiceRef` pattern). Don't poll while the screen is locked, DPMS-off or
     the surface is hidden. Sources: Quickshell guide (Singletons); caelestia `services/`; DMS `Services/`.
 11. **Imports**: use `qs.*` module imports (`import qs.modules.common`), not relative paths
     (Quickshell: "much more LSP friendly"). Don't leave unused imports (qmllint `unused-imports`).
-12. **Tokens only**: colours, radii, font sizes and durations come from `Appearance` (nexus) or `Tokens` (spotlight/snap).
+12. **Tokens only**: colours, radii, font sizes and durations come from `Appearance` (nexus) or `Tokens` (spotlight/mission).
     A literal colour, radius or pixel size is a token leak (`nexus-lint` counts them). See DESIGN.md.
 13. **Never build a shell command from untrusted text.** Wrong: `["bash","-c", \`curl '${url}'\`]`.
     Right: pass values as positional arguments, `["bash","-c",'curl -sSL "$1" -o "$2"',"nexus",url,file]` (as
@@ -80,7 +79,7 @@ Read this together with `DESIGN.md` (look) and `CREDITS.md` (provenance).
     per frame. DMS bans `console.*` in favour of a Log service; NexusOS doesn't have one yet, so keep logs rare and
     prefixed.
 17. **Format**: `qmlformat -i File.qml` with the existing `nexus/.qmlformat.ini`, **only on files you are already
-    changing** (a mass reformat conflicts with every other lane's merge).
+    changing** (a mass reformat hides the real change).
 18. **File size**: a file over ~800 lines or ~40 functions gets split by feature into a folder of components plus a
     service. Caelestia's launcher is 15 files and 1 640 lines; NexusOS Spotlight is one 2 639-line file.
 
@@ -103,7 +102,7 @@ Sources: [Google Shell Style Guide](https://google.github.io/styleguide/shellgui
 5. Temporary files: `mktemp` + `trap 'rm -f "$f"' EXIT`. Shared state: write `file.tmp` then `mv` (atomic), and guard
    concurrent writers with `flock`.
 6. Never `eval` untrusted input. Passwords never appear in argv (pipe them in on stdin).
-7. Keep it light: the laptop resets under load, so poll every 5 s or slower, start login work with `nexus-late-start`, and
+7. Keep it light: poll every 5 s or slower, start login work with `nexus-late-start`, and
    run heavy jobs under `nice`/`ionice`.
 8. shellcheck must be clean apart from the DMS exclusions (SC2164 SC2001 SC2012 SC2317) and an unfollowable `source`
    (SC1091).
@@ -114,8 +113,8 @@ Sources: [Google Shell Style Guide](https://google.github.io/styleguide/shellgui
   into that list, in the same change. `hl` is the compositor API (read-only, except in `settings-ui-lib.lua`).
 - Style follows `~/.config/hypr/stylua.toml` (4 spaces, double quotes, 120 columns). Check with `stylua --check`.
   Reformat a whole file only when you own it.
-- Syntax errors break the compositor config, so lint before saving. Never run `hyprctl reload` (programme rule);
-  Hyprland picks up Lua changes itself.
+- Syntax errors break the compositor config, so lint before saving. Hyprland does not
+  read changed files by itself here (`misc.disable_autoreload`): they load at the next login.
 
 ## 5. Recipes
 
@@ -143,7 +142,7 @@ Sources: [Google Shell Style Guide](https://google.github.io/styleguide/shellgui
 
 ```
 nexus-lint                      # everything: QML, shell, Lua, Python syntax, token leaks, secrets
-nexus-lint path/A.qml path/b.sh # only these files (use this on the laptop)
+nexus-lint path/A.qml path/b.sh # only these files (quick)
 nexus-lint --only qml -v        # one section, every finding
 nexus-lint --update-baseline    # accept today's counts after a cleanup
 ```
@@ -156,37 +155,21 @@ nexus-lint --update-baseline    # accept today's counts after a cleanup
 - **Ratchet**: `~/.config/nexusos/lint-baseline.tsv` holds the count per (tool, category, file). If a count goes up,
   the run fails with exit 1; errors fail with exit 2. Fix the finding, or (only for a reviewed false positive)
   add a `// qmllint disable <category>` or `# shellcheck disable=SCxxxx  # reason` comment on that line.
-- Where to run it: the full run takes about 25 s of one core. Run it on the dev machine against the mirror
-  (`NEXUS_LINT_ROOT=<mirror> NEXUS_LINT_QT_QML=<dir with Quickshell/> nexus-lint`), and on the laptop only with file
-  arguments.
+- Where to run it: the full run takes about 25 s of one core. To check a copy instead of your home folder:
+  `NEXUS_LINT_ROOT=<copy> NEXUS_LINT_QT_QML=<dir with Quickshell/> nexus-lint`.
 
-## 7. Deploy flow
+## 7. Trying a change
 
-1. **Mirror**: work on a snapshot of the live files (`scratchpad/mirror-live/`), never on the laptop directly.
-2. **Stage** a batch folder: `base/` (the snapshot of every file you change), `ours/` (your version), `new/` (files you
-   add), `MANIFEST.tsv`, `deploy.sh`, `CHECK.md`. Lint `ours/` with nexus-lint before you ship.
-3. **deploy.sh** (template: `batch/code/deploy.sh`, `batch/hotpath/deploy.sh`):
-   - takes `flock ~/.cache/nexus-deploy.lock` and checks `qs -c nexus ipc call lock isLocked` is `false`;
-   - merges each file three ways (`git merge-file ours base live`) and skips conflicts, never overwriting them;
-   - backs up to `~/.local/share/nexus-backups/<batch>-<ts>/` and writes a `revert.sh`;
-   - writes atomically (temp file + `mv`), then runs `sync`; it **never reloads** anything.
-4. **One reload** per config, by the coordinator, at most every 5 minutes. Writing QML makes Quickshell hot-reload
-   that config by itself, so batch your writes.
-5. **Verify**: `qs -c <cfg> log -t 120` (no new WARN/ERROR), `nexus-smoke` (0 new FAIL), a screenshot of each touched
-   surface.
+1. Edit the live files (`~/.config`, `~/.local/bin`); `home/` in the repository is a copy of them. Keep the old version of each file.
+2. Write files atomically (temporary file, then `mv`). Saving a QML file makes Quickshell reload that config by itself, so save
+   related files together. Do not save shell files while the screen is locked: the lock screen is part of the same process.
+3. Check: `qs -c <cfg> log -t 120` (no new WARN or ERROR), `nexus-smoke` (no new FAIL), a look at each touched surface.
 
-## 8. Rules for agents (hard)
+## 8. Before you call it finished
 
-- Read `DESIGN.md`, `DONE.md`, this file and the batch's `CHECK.md` before you change anything.
-- **Research before code**: copy or adapt a proven implementation and credit it. New code needs a written reason.
-- Edit only the files your lane owns. Re-read a shared file (`Appearance`, `Config`, `GlobalStates`, `shell.qml`) right
-  before you patch it, and patch only your lines.
-- Work on the mirror and deploy with a batch. Never edit live files by hand over ssh.
-- Never: `hyprctl reload`, create or remove outputs, reboot, touch sshd/NetworkManager/cloudflared/boot/watchdog,
-  touch `~/src/nexus-rdp`, or open test windows on the user's visible workspace.
-- Light load on the laptop: no compiles, no full lint runs, poll every 5 s or slower, read logs with `-t`.
-- A change is finished only when nexus-lint shows nothing above the baseline for your files, the log is clean,
-  nexus-smoke has no new FAIL, and DONE.md is ticked with evidence.
+- Copy or adapt a proven implementation first and credit it in `CREDITS.md`; write new code only when nothing fits.
+- Patch only your lines in the shared files (`Appearance`, `Config`, `GlobalStates`, `shell.qml`).
+- `nexus-lint` shows nothing above the baseline for your files, the log is clean, `nexus-smoke` has no new FAIL.
 
 ## 9. References
 

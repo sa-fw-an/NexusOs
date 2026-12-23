@@ -9,6 +9,7 @@ import qs.modules.settings.components
 SettingsPage {
     id: page
     title: Translation.tr("Mouse & touchpad")
+    Component.onCompleted: HyprSettings.refreshLive() // a mouse or keyboard plugged in since
 
     readonly property var hs: HyprSettings
 

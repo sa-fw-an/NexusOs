@@ -19,7 +19,7 @@ DeskWidget {
     readonly property bool ready: d.serverReady
     readonly property string issue: d.sshd !== "active" && d.sshd !== "unknown" ? `SSH ${d.sshd}`
         : d.rdp !== "active" && d.rdp !== "unknown" ? Translation.tr("Remote desktop %1").arg(d.rdp) : ""
-    function dot(s) { return s === "active" ? "good" : s === "unknown" ? "off" : (s === "activating" || s === "reloading") ? "warn" : "bad"; }
+    function dot(s) { return s === "active" ? "good" : s === "unknown" || s === "off" ? "off" : (s === "activating" || s === "reloading") ? "warn" : "bad"; }
     function people(n) { return !ready ? "--" : n === 0 ? Translation.tr("Nobody") : Translation.tr("%1 connected").arg(n); }
     readonly property string load: d.load1 >= 0 ? `${d.load1.toFixed(2)} · ${d.load5.toFixed(2)} · ${d.load15.toFixed(2)}` : "--"
 
@@ -50,7 +50,7 @@ DeskWidget {
                 TileRow { look: root.look; dots: true; implicitHeight: parent.rh; icon: "speed"; label: Translation.tr("Load"); value: root.load }
                 TileRow { look: root.look; implicitHeight: parent.rh; icon: "desktop_windows"; label: Translation.tr("Remote desktop"); value: root.people(root.d.rdpClients); level: root.dot(root.d.rdp) }
                 TileRow { look: root.look; implicitHeight: parent.rh; icon: "terminal"; label: "SSH"; value: root.people(root.d.sshClients); level: root.dot(root.d.sshd) }
-                TileRow { visible: root.large; look: root.look; implicitHeight: parent.rh; icon: "cloud"; label: Translation.tr("Tunnel"); value: root.d.cloudflared === "active" ? Translation.tr("Connected") : root.d.cloudflared === "unknown" ? "--" : Translation.tr("Stopped"); level: root.dot(root.d.cloudflared) }
+                TileRow { visible: root.large && root.d.cloudflared !== "off"; look: root.look; implicitHeight: parent.rh; icon: "cloud"; label: Translation.tr("Tunnel"); value: root.d.cloudflared === "active" ? Translation.tr("Connected") : root.d.cloudflared === "unknown" ? "--" : Translation.tr("Stopped"); level: root.dot(root.d.cloudflared) }
                 TileRow { visible: root.large; look: root.look; dots: true; implicitHeight: parent.rh; icon: "device_thermostat"; label: Translation.tr("Temperature"); value: root.d.cpuTemp > 0 ? `${Math.round(root.d.cpuTemp)} °C` : "--" }
                 TileRow { visible: root.large; look: root.look; dots: true; implicitHeight: parent.rh; icon: "hard_drive"; label: Translation.tr("Disk free"); value: root.d.diskTotal > 0 ? root.d.formatBytes(root.d.diskTotal - root.d.diskUsed) : "--" }
                 TileRow { visible: root.large; look: root.look; dots: true; implicitHeight: parent.rh; icon: Battery.onAc ? "power" : "battery_android_full"; label: Translation.tr("Power"); value: !Battery.available ? Translation.tr("No battery") : `${Math.round(Battery.percentage * 100)}% · ${Battery.isCharging ? Translation.tr("Charging") : Battery.onAc ? Translation.tr("Plugged in") : Translation.tr("On battery")}` }

@@ -8,6 +8,7 @@ import Quickshell.Wayland
 import qs
 import qs.services
 import qs.services.core
+import qs.services.island
 import qs.services.server
 import qs.services.pulse
 import qs.services.dashboard
@@ -22,6 +23,7 @@ import qs.modules.common.panels.lock
  *   Triggers: the lid is closed and nobody has touched anything for 5 min (scene on Remote Desktop
  *             outputs, for whoever connects; Config nightServer.lidIdleSeconds), or
  *             01:00 to sunrise with no input for 10 minutes (every screen).
+ *             Only on a computer that offers SSH, a tunnel or Remote Desktop.
  *   Exits:    any input (Wayland idle notification), sunrise, the lid opening, the screen locking.
  *   Off switch: Config nightServer.enable.
  *   Scene:    blurred wallpaper, a big cookie clock, host / uptime / temperature, SSH / tunnel /
@@ -100,7 +102,7 @@ Scope {
         interval: (Config.options.nightServer?.lidIdleSeconds ?? 300) * 1000
     }
     readonly property bool active: !GlobalStates.screenLocked && !root.userSurfaceOpen
-        && (root.forced || (root.enabled && !quietAfterSurface.running && (root.byNight || root.byLid)))
+        && (root.forced || (root.enabled && DynamicIsland.serves && !quietAfterSurface.running && (root.byNight || root.byLid)))
     onActiveChanged: GlobalStates.nightServer = root.active
     Component.onCompleted: GlobalStates.nightServer = root.active
     Connections {
@@ -314,7 +316,8 @@ Scope {
         property string detail
         property var shape: MaterialShape.Shape.Cookie6Sided
         readonly property bool ok: h.svc === "active"
-        readonly property bool unknown: h.svc === ""
+        readonly property bool unknown: h.svc === "" || h.svc === "unknown"
+        visible: h.svc !== "off"
         spacing: Appearance.spacing.s
         Layout.preferredWidth: 136
         Item {

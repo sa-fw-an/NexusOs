@@ -32,7 +32,9 @@ SettingsPage {
         repeat: true
         running: page.hs.pendingShortcutQuery.length > 0
         onTriggered: {
-            if (page.hs.bindsLoaded && page.changeFirstMatch(page.hs.pendingShortcutQuery)) page.hs.pendingShortcutQuery = "";
+            if (!page.hs.bindsLoaded) return;
+            page.changeFirstMatch(page.hs.pendingShortcutQuery);
+            page.hs.pendingShortcutQuery = "";
         }
     }
 
@@ -516,13 +518,13 @@ SettingsPage {
             nameField.text = o?.name ?? "";
             cmdField.text = o?.cmd ?? "";
             appSearch.text = "";
-            const m = (o?.cmd ?? "").match(/^gtk-launch (\S+)$/);
-            addDialog.appId = m ? m[1] : "";
+            const m = (o?.cmd ?? "").match(/^gtk-launch (?:'([^']+)'|(\S+))$/);
+            addDialog.appId = m ? (m[1] ?? m[2]) : "";
             addDialog.mode = (!o || m) ? "app" : "command";
             addDialog.open();
         }
 
-        readonly property string command: mode === "app" ? (appId ? `gtk-launch ${appId}` : "") : cmdField.text.trim()
+        readonly property string command: mode === "app" ? (appId ? page.hs.launchCommand(appId) : "") : cmdField.text.trim()
 
         SettingsSegmented {
             options: [{ label: Translation.tr("App"), value: "app" }, { label: Translation.tr("Command"), value: "command" }]

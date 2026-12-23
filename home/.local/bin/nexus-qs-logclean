@@ -1,14 +1,16 @@
 #!/bin/bash
-# /run/user/1000 is RAM. Remove Quickshell runtime dirs (logs) of instances that
+# $XDG_RUNTIME_DIR is RAM. Remove Quickshell runtime dirs (logs) of instances that
 # no longer run and are older than 1 hour; the live ones are never touched.
 set -euo pipefail
 rt="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/quickshell"
 d="$rt/by-id"
 [ -d "$d" ] || exit 0
-live=$(qs list --all 2>/dev/null | awk '/^Instance /{sub(":","",$2); print $2}') || live=""
+# no list = we do not know what is alive: remove nothing (with no instances at all, qs still succeeds)
+list=$(timeout 20 qs list --all 2>/dev/null) || { echo "qs list failed; nothing removed" >&2; exit 1; }
+live=$(awk '/^Instance /{sub(":","",$2); print $2}' <<<"$list")
 for x in "$d"/*/; do
   id=$(basename "$x")
-  echo "$live" | grep -qx "$id" && continue
+  grep -qxF -- "$id" <<<"$live" && continue
   [ -n "$(find "$x" -maxdepth 0 -mmin +60)" ] && rm -rf -- "$x"
 done
 find "$rt/by-pid" "$rt/by-path" "$rt/by-shell" -xtype l -delete 2>/dev/null || true

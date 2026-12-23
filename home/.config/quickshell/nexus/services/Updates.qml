@@ -6,7 +6,7 @@ import Quickshell
 import Quickshell.Io
 
 /*
- * System updates service. Currently only supports Arch.
+ * System updates service. Arch and Ubuntu, through ~/.local/bin/nexus-pkg.
  */
 Singleton {
     id: root
@@ -78,7 +78,7 @@ notify-send -a Updates -i system-software-update -h string:x-nexus-settings:Upda
     Process {
         id: checkAvailabilityProc
         running: Config.ready && Config.options.updates.enableCheck
-        command: ["which", "checkupdates"]
+        command: ["bash", "-c", "\"$HOME/.local/bin/nexus-pkg\" can-check"]
         onExited: (exitCode, exitStatus) => {
             root.available = (exitCode === 0);
             root.refresh();
@@ -92,8 +92,8 @@ notify-send -a Updates -i system-software-update -h string:x-nexus-settings:Upda
         onExited: checkUpdatesProc.fresh = false
         // NexusOS: a shell reload re-ran checkupdates (network + pacman db copy) every time; reuse a result
         // younger than 10 min from ~/.cache/nexus/updates-count (the periodic timer is >= that interval).
-        command: ["bash", "-c", "f=\"${XDG_CACHE_HOME:-$HOME/.cache}/nexus/updates-count\"; if [ -z \"$NEXUS_FRESH\" ] && [ -s \"$f\" ] && [ $(( $(date +%s) - $(stat -c %Y \"$f\") )) -lt 600 ]; then cat \"$f\"; else mkdir -p \"${f%/*}\"; out=$(checkupdates); rc=$?; if [ $rc -eq 1 ]; then cat \"$f\" 2>/dev/null; exit 1; fi; n=$(printf '%s' \"$out\" | grep -c .); echo \"$n\" > \"$f.tmp\" && mv \"$f.tmp\" \"$f\"; echo \"$n\"; fi"]
-        // offline / db lock (checkupdates exit 1) cached "0 updates" for 10 min; now the last count stays
+        command: ["bash", "-c", "f=\"${XDG_CACHE_HOME:-$HOME/.cache}/nexus/updates-count\"; if [ -z \"$NEXUS_FRESH\" ] && [ -s \"$f\" ] && [ $(( $(date +%s) - $(stat -c %Y \"$f\") )) -lt 600 ]; then cat \"$f\"; else mkdir -p \"${f%/*}\"; out=$(\"$HOME/.local/bin/nexus-pkg\" updates); rc=$?; if [ $rc -eq 1 ]; then cat \"$f\" 2>/dev/null; exit 1; fi; n=$(printf '%s' \"$out\" | grep -c .); echo \"$n\" > \"$f.tmp\" && mv \"$f.tmp\" \"$f\"; echo \"$n\"; fi"]
+        // offline / db lock (checkupdates exit 1): the last count stays, not "0 updates"
         stdout: StdioCollector {
             onStreamFinished: {
                 const n = parseInt(text.trim());

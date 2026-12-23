@@ -19,6 +19,8 @@ SettingsPage {
     property bool loading: true
     property string problem: ""
     property string diskId: ""
+    property bool fastMenu: false      // nexus-esp-sync is installed: the start menu has a "NexusOS" entry with its own kernel copy
+    property string kernel: "linux-zen"
     property bool all: false
     property var chosen: null
     property string way: "look"
@@ -39,16 +41,18 @@ SettingsPage {
             try { page.home = JSON.parse(out); } catch (e) { page.home = { on: false, count: 0, last: 0, first: 0 }; }
         });
         // second line: when today's start menu came to be; older states had another one
-        runner.run(["bash", "-c", "findmnt -no UUID /; stat -c %Y /usr/local/bin/nexus-esp-sync; exec snapper -c root --jsonout list"], (code, out) => page.read(code, out));
+        runner.run(["bash", "-c", "findmnt -no UUID /; stat -c %Y /usr/local/bin/nexus-esp-sync 2>/dev/null || echo; cat \"/usr/lib/modules/$(uname -r)/pkgbase\" 2>/dev/null || echo; exec snapper -c root --jsonout list"], (code, out) => page.read(code, out));
     }
 
     function read(code, out) {
         page.loading = false;
         try {
             const at = out.indexOf("{");
-            const [id, menu] = out.slice(0, at).trim().split("\n");
+            const [id, menu, kernel] = out.slice(0, at).split("\n").map(l => l.trim());
             const list = JSON.parse(out.slice(at)).root;
             page.diskId = id;
+            page.fastMenu = Number(menu) > 0;
+            if (kernel) page.kernel = kernel;
             const pre = {};
             list.forEach(s => { if (s.type === "pre") pre[s.number] = s.description; });
             page.states = list.filter(s => s.number > 0).map(s => {
@@ -232,6 +236,7 @@ SettingsPage {
         font.pixelSize: Appearance.font.pixelSize.smallie
         color: Appearance.colors.colSubtext
     }
+    readonly property string menuChoice: page.fastMenu ? " " + Translation.tr("Choose “Arch Linux”, not “NexusOS”.") : ""
     readonly property string menuStep: Translation.tr("Restart. When the screen goes dark, press Esc once: a menu appears. If you see “grub>” instead, type “normal” and press Enter.")
 
     SettingsDialog {
@@ -258,7 +263,7 @@ SettingsPage {
             visible: page.way === "look"
             spacing: Appearance.spacing.s
             Step { number: "1"; text: page.menuStep }
-            Step { number: "2"; text: Translation.tr("Choose “Arch Linux snapshots”, then the line with %1, then “vmlinuz-linux-zen”.").arg(`@snapshots/${page.chosen?.n ?? 0}/snapshot`) }
+            Step { number: "2"; text: Translation.tr("Choose “Arch Linux snapshots”, then the line with %1, then “vmlinuz-linux-zen”.").arg(`@snapshots/${page.chosen?.n ?? 0}/snapshot`).replace("linux-zen", page.kernel) }
             Step { number: "3"; text: Translation.tr("The system in this state can't be written to, so the start may stop before the desktop appears.") }
             Step { number: "4"; text: Translation.tr("Restart normally to return to the present system. It has not changed.") }
             Note { text: Translation.tr("Careful: your home folder is the present one there too, so changes to your own files are real. These steps have not been tried on this laptop yet.") }
@@ -271,8 +276,8 @@ SettingsPage {
             Step { number: "2"; text: Translation.tr("Paste these lines into a terminal. The present system is kept under the name %1.").arg(`@before-${page.stamp}`) }
             Lines { text: page.commands }
             Step { number: "3"; text: Translation.tr("Don't restart unless it says “Ready to restart”. If it doesn't, paste the lines under “Undo going back” first.") }
-            Step { number: "4"; text: page.menuStep + " " + Translation.tr("Choose “Arch Linux”, not “NexusOS”.") }
-            Step { number: "5"; text: Translation.tr("When the desktop is back, run “sudo nexus-esp-sync” in a terminal. From then on it starts as usual.") }
+            Step { number: "4"; text: page.menuStep + page.menuChoice }
+            Step { visible: page.fastMenu; number: "5"; text: Translation.tr("When the desktop is back, run “sudo nexus-esp-sync” in a terminal. From then on it starts as usual.") }
             Note { text: Translation.tr("Apps, updates and system settings go back; your home folder doesn't. The lines were tried on a small copy of this disk layout, not on this laptop's own system.") }
         }
         ColumnLayout {
@@ -281,8 +286,8 @@ SettingsPage {
             spacing: Appearance.spacing.s
             Step { number: "1"; text: Translation.tr("Only after “Go back for good”: paste these lines into a terminal. They bring back the newest system that was kept. If the laptop doesn't start, they also work from an Arch USB stick.") }
             Lines { text: page.comeBack }
-            Step { number: "2"; text: Translation.tr("When it says “Ready to restart”:") + " " + page.menuStep + " " + Translation.tr("Choose “Arch Linux”, not “NexusOS”.") }
-            Step { number: "3"; text: Translation.tr("When the desktop is back, run “sudo nexus-esp-sync” in a terminal. From then on it starts as usual.") }
+            Step { number: "2"; text: Translation.tr("When it says “Ready to restart”:") + " " + page.menuStep + page.menuChoice }
+            Step { visible: page.fastMenu; number: "3"; text: Translation.tr("When the desktop is back, run “sudo nexus-esp-sync” in a terminal. From then on it starts as usual.") }
         }
 
         buttons: [

@@ -151,7 +151,7 @@ SettingsPage {
             from: 1; to: 4; stepSize: 0.1; defaultValue: 1
             fromLabel: Translation.tr("Off"); toLabel: "4×"
             formatValue: v => v <= 1.01 ? Translation.tr("Off") : `${v.toFixed(1)}×`
-            // saved (HyprSettings.set) and applied now (setLive), so zoom survives a restart like GNOME's;
+            // applied now (setLive) and saved for the next login (HyprSettings.set), like GNOME's;
             // the live value wins so Super+Plus / Super+Minus changes show here
             value: page.liveZoom > 0 ? page.liveZoom : (page.hs.live?.options?.["cursor.zoom_factor"] ?? page.hs.value("cursor.zoom_factor", 1))
             onMoved: v => {

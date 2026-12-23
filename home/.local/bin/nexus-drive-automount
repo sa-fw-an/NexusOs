@@ -107,10 +107,12 @@ coproc MONITOR {
     setpriv --pdeathsig TERM gdbus monitor --system \
         --dest org.freedesktop.UDisks2 --object-path /org/freedesktop/UDisks2 2>/dev/null
 }
-IFS= read -r _ <&"${MONITOR[0]}" || exit 0
+IFS= read -r _ <&"${MONITOR[0]}" || exit 1
 
 while IFS= read -r line <&"${MONITOR[0]}"; do
     if [[ $line =~ InterfacesAdded\ \(objectpath\ \'(/org/freedesktop/UDisks2/block_devices/[^\']+)\' ]]; then
         handle_block_device "${BASH_REMATCH[1]}"
     fi
 done
+# the monitor ended (D-Bus or gdbus gone): fail, so that systemd starts this again
+exit 1

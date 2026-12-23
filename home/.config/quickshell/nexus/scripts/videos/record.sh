@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Screen recording with wf-recorder. Running it again while a recording runs stops it.
-#   record.sh [--fullscreen] [--sound] [--region "X,Y WxH"]
+#   record.sh [--fullscreen [--output NAME]] [--sound] [--region "X,Y WxH"]
 # adapted from Omarchy bin/omarchy-capture-screenrecording (MIT, basecamp/omarchy):
 #   - stop with SIGINT so wf-recorder finalises the file (SIGTERM could leave it truncated);
 #   - "Recording saved" notification with a preview frame (ffmpeg, 0.2 s in) and Open / Show in Files actions,
@@ -13,6 +13,7 @@
 
 CONFIG_FILE="$HOME/.config/nexusos/config.json"
 RECORDING_DIR=$(jq -r '.screenRecord.savePath // empty' "$CONFIG_FILE" 2>/dev/null)
+RECORDING_DIR=${RECORDING_DIR/#\~/$HOME}
 [[ -n "$RECORDING_DIR" ]] || RECORDING_DIR=$(xdg-user-dir VIDEOS 2>/dev/null)
 [[ -n "$RECORDING_DIR" && "$RECORDING_DIR" != "$HOME" ]] || RECORDING_DIR="$HOME/Videos"
 RUNTIME="${XDG_RUNTIME_DIR:-/tmp}"
@@ -31,6 +32,7 @@ ARGS=("$@")
 MANUAL_REGION=""
 SOUND_FLAG=0
 FULLSCREEN_FLAG=0
+OUTPUT=""
 for ((i = 0; i < ${#ARGS[@]}; i++)); do
     case "${ARGS[i]}" in
         --region)
@@ -40,6 +42,7 @@ for ((i = 0; i < ${#ARGS[@]}; i++)); do
             fi ;;
         --sound) SOUND_FLAG=1 ;;
         --fullscreen) FULLSCREEN_FLAG=1 ;;
+        --output) OUTPUT="${ARGS[i + 1]}" ;; # the screen to record with --fullscreen
     esac
 done
 
@@ -48,7 +51,7 @@ file="$RECORDING_DIR/recording_$(getdate).mp4"
 
 target=()
 if [[ $FULLSCREEN_FLAG -eq 1 ]]; then
-    target=(-o "$(getactivemonitor)")
+    target=(-o "${OUTPUT:-$(getactivemonitor)}")
 else
     region="$MANUAL_REGION"
     if [[ -z "$region" ]]; then

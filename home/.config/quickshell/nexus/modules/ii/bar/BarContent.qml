@@ -409,7 +409,7 @@ Item { // Bar content region
                         id: heartbeat
                         Layout.alignment: Qt.AlignVCenter
                         implicitHeight: 16
-                        readonly property bool known: DynamicIsland.health.ssh !== ""
+                        readonly property bool known: DynamicIsland.serves
                         // reveals with an animated width (like the unread-count Revealer), no pop
                         implicitWidth: known ? 16 : 0
                         Layout.rightMargin: known ? indicatorsRowLayout.realSpacing : 0
@@ -446,7 +446,7 @@ Item { // Bar content region
                                 return s === "active" ? Translation.tr("on") : s === "activating" || s === "reloading" ? Translation.tr("starting")
                                     : s === "failed" ? Translation.tr("failed") : Translation.tr("off");
                             }
-                            text: DynamicIsland.healthy ? Translation.tr("Remote access on: SSH, tunnel and Remote Desktop")
+                            text: DynamicIsland.healthWords.every(w => w === "active") ? Translation.tr("Remote access on: SSH, tunnel and Remote Desktop")
                                 : Translation.tr("SSH %1 · Tunnel %2 · Remote Desktop %3").arg(word(DynamicIsland.health.ssh))
                                     .arg(word(DynamicIsland.health.tunnel)).arg(word(DynamicIsland.health.rdp))
                         }

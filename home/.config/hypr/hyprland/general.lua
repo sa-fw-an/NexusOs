@@ -1,6 +1,6 @@
 -- MONITOR CONFIG
 -- Any display: preferred mode, placed to the right, scale picked from its pixel density.
--- The built-in panel stays at 100%. Arrangements made in Settings → Displays override these
+-- The built-in panel stays at 100% unless it is a high-density one (custom/displays.lua). Arrangements made in Settings → Displays override these
 -- (custom/displays.lua).
 hl.monitor({
     output = "",
@@ -8,12 +8,9 @@ hl.monitor({
     position = "auto",
     scale = "auto"
 })
-hl.monitor({
-    output = "eDP-1",
-    mode = "preferred",
-    position = "auto",
-    scale = 1
-})
+for _, name in ipairs({ "eDP-1", "eDP-2", "LVDS-1", "DSI-1" }) do
+    hl.monitor({ output = name, mode = "preferred", position = "auto", scale = 1 })
+end
 
 -- Mac-style: 3 fingers left/right = switch desktop, 3 fingers up = Mission Control
 hl.gesture({

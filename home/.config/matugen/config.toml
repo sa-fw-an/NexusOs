@@ -13,6 +13,10 @@ output_path = '~/.config/hypr/hyprland/colors.lua'
 input_path = '~/.config/matugen/templates/hyprland/hyprlock-colors.conf'
 output_path = '~/.config/hypr/hyprlock/colors.conf'
 
+[templates.hyprlock_wallpaper]
+input_path = '~/.config/matugen/templates/hyprland/hyprlock-wallpaper.conf'
+output_path = '~/.local/state/quickshell/user/generated/wallpaper/hyprlock.conf'
+
 [templates.fuzzel]
 input_path = '~/.config/matugen/templates/fuzzel/fuzzel_theme.ini'
 output_path = '~/.config/fuzzel/fuzzel_theme.ini'

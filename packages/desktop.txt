@@ -1,0 +1,142 @@
+# Packages NexusOS needs on Arch Linux, all from the official repositories (core and extra). Written by hand.
+# One per line.  "? name": optional, skipped if the repositories do not have it or if it conflicts with something installed.
+#                "virtual=name": install name only if nothing provides virtual yet.
+# [bluetooth] [extra_apps] [cjk_fonts] [plugins] are choices of the installer.
+
+[desktop]
+hyprland
+hyprlock
+hypridle
+hyprpicker
+hyprsunset
+hyprland-guiutils
+xorg-xwayland
+xdg-desktop-portal
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+quickshell
+qt6-5compat
+qt6-imageformats
+qt6-multimedia
+qt6-multimedia-ffmpeg
+qt6-positioning
+qt6-svg
+qt6-wayland
+qt6ct
+breeze
+kirigami
+syntax-highlighting
+polkit
+gnome-keyring
+upower
+udisks2
+gvfs
+gvfs-mtp
+accountsservice
+at-spi2-core
+xdg-user-dirs
+xdg-utils
+xdg-terminal-exec
+desktop-file-utils
+
+[sound]
+jack=pipewire-jack
+pipewire
+pipewire-alsa
+pipewire-pulse
+wireplumber
+rtkit
+libpulse
+playerctl
+cava
+sound-theme-freedesktop
+
+[tools]
+bc
+brightnessctl
+cliphist
+curl
+ffmpeg
+fzf
+grim
+imagemagick
+inotify-tools
+jq
+libnotify
+libqalculate
+libsecret
+matugen
+micro
+pacman-contrib
+psmisc
+python
+python-click
+python-gobject
+python-loguru
+python-numpy
+python-opencv
+python-pillow
+python-tqdm
+gtk3
+gnome-desktop-4
+gsettings-desktop-schemas
+qrencode
+slurp
+swappy
+tesseract
+tesseract-data-eng
+wf-recorder
+wl-clipboard
+wtype
+ydotool
+
+[apps]
+btop
+fastfetch
+fish
+fuzzel
+kitty
+mission-center
+nautilus
+starship
+tmux
+? ddcutil
+? ffmpegthumbnailer
+? geoclue
+? hyprshot
+? libadwaita
+? nautilus-python
+? power-profiles-daemon
+? songrec
+? translate-shell
+
+[bluetooth]
+? bluez
+? bluez-utils
+
+[extra_apps]
+? gnome-text-editor
+? loupe
+? papers
+? sushi
+? mpv
+? orca
+
+[look]
+adw-gtk-theme
+adwaita-icon-theme
+breeze-icons
+papirus-icon-theme
+fontconfig
+noto-fonts
+noto-fonts-emoji
+ttf-jetbrains-mono-nerd
+
+[cjk_fonts]
+? noto-fonts-cjk
+
+[plugins]
+gcc
+make
+pkgconf
+glslang

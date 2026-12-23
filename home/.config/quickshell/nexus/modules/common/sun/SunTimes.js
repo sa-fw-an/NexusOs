@@ -1,11 +1,11 @@
 .pragma library
-// sunrise / sunset for "Sunset to sunrise" night light (GNOME Settings › Displays › Night Light).
-// sunTimes() is the NOAA General Solar Position approximation, copied from NexusOS services/MaterialThemeLoader.qml
-// (automatic light/dark), itself after https://gml.noaa.gov/grad/solcalc/solareqns.PDF. Location = the time zone's
-// reference city from /usr/share/zoneinfo/zone1970.tab (no GPS / geoclue needed; same as the theme schedule).
+// sunrise / sunset for the night light and the automatic light / dark theme. sunTimes() is the NOAA General Solar
+// Position approximation (https://gml.noaa.gov/grad/solcalc/solareqns.PDF). Location = the time zone's
+// reference city from /usr/share/zoneinfo/zone1970.tab (no GPS / geoclue needed).
 
+// The /etc/localtime link first: timedatectl starts systemd-timedated over D-Bus.
 // prints the time zone on line 1 and its zone1970.tab coordinates (±DDMM±DDDMM[SS]) on line 2
-var tzCommand = "tz=$(timedatectl show -p Timezone --value 2>/dev/null); [ -n \"$tz\" ] || tz=$(readlink /etc/localtime | sed 's|.*/zoneinfo/||'); echo \"$tz\"; awk -F'\\t' -v tz=\"$tz\" '$3 == tz { print $2; exit }' /usr/share/zoneinfo/zone1970.tab";
+var tzCommand = "tz=$(readlink /etc/localtime 2>/dev/null | sed -n 's|.*/zoneinfo/||p'); [ -n \"$tz\" ] || tz=$(timedatectl show -p Timezone --value 2>/dev/null); echo \"$tz\"; awk -F'\\t' -v tz=\"$tz\" '$3 == tz { print $2; exit }' /usr/share/zoneinfo/zone1970.tab";
 
 function parseCoord(s, degDigits) { // ±DDMM[SS] / ±DDDMM[SS]
     var sign = s[0] === "-" ? -1 : 1;

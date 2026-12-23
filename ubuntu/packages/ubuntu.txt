@@ -23,7 +23,6 @@ qml6-module-org-kde-kirigami
 qml6-module-org-kde-syntaxhighlighting
 qml6-module-qt-labs-folderlistmodel
 qml6-module-qt-labs-synchronizer
-qml6-module-qt5compat-graphicaleffects
 qml6-module-qtcore
 qml6-module-qtmultimedia
 qml6-module-qtpositioning

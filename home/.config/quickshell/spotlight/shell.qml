@@ -152,7 +152,8 @@ ShellRoot {
     // the user moved the selection (keys / pointer) since the last edit: late results (settings pages, files) keep it;
     // otherwise the selection follows the new best row instead of staying on whatever was first (e.g. the web row)
     property bool userPicked: false
-    property string confirmKey: ""      // item key + action waiting for a second Enter
+    property string confirmKey: ""      // key of the item whose action (confirmAct) waits for a second Enter
+    property var confirmAct: null
     property string toast: ""
     property string prevAddr: ""
     // paste / type into the previous window once Spotlight is really gone (noctalia LauncherCore: close first,
@@ -169,7 +170,8 @@ ShellRoot {
         if (!a) return
         // Hyprland may hand focus to the window under the pointer: put it back on the one we came from
         // focus AND raise it (focus alone leaves it behind the others), as focusWindow() does
-        if (a.addr) Hyprland.dispatch('function() hl.dispatch(hl.dsp.focus({ window = "address:' + a.addr + '" })); hl.dispatch(hl.dsp.window.bring_to_top()) end')
+        // (the pointer stays where it is, hypr/custom/still.lua)
+        if (a.addr) Hyprland.dispatch('function() local nw = hl.get_config("cursor.no_warps"); hl.config({ cursor = { no_warps = true } }); pcall(function() hl.dispatch(hl.dsp.focus({ window = "address:' + a.addr + '" })); hl.dispatch(hl.dsp.window.bring_to_top()) end); hl.config({ cursor = { no_warps = nw == true or nw == 1 } }) end')
         Quickshell.execDetached(a.cmd)
     }
     Timer { id: afterCloseTimer; interval: 400; onTriggered: root.flushAfterClose() }
@@ -334,7 +336,7 @@ ShellRoot {
         onLoaded: {
             try {
                 const u = JSON.parse(text())
-                root.usage = { apps: u.apps ?? {}, queries: u.queries ?? {}, emoji: u.emoji ?? [] }
+                root.usage = Object.assign(u, { apps: u.apps ?? {}, queries: u.queries ?? {}, emoji: u.emoji ?? [] })   // homePins stays
             } catch (e) {}
         }
     }
@@ -509,7 +511,7 @@ ShellRoot {
     }
 
     // ---------- toggling ----------
-    function show(m, q) {
+    function show(m, q, apps) {
         ptrX = -1; ptrY = -1
         if (open) {                    // already open: a mode shortcut switches mode
             if (m) enterMode(m, true)
@@ -517,6 +519,7 @@ ShellRoot {
         }
         if (closing) { disappear.stop(); closing = false; finishClose() }
         else { panel.opacity = 0.004; panel.slide = Tokens.reduceMotion ? 0 : -12 }
+        appsForced = !!apps            // after finishClose(), which clears it
         // right after a (re)start Hyprland.focusedMonitor is still null: ask the monitor list instead
         const fmName = Hyprland.focusedMonitor?.name ?? startFocused
         targetScreen = Quickshell.screens.find(s => s.name === fmName) ?? Quickshell.screens[0]
@@ -593,8 +596,7 @@ ShellRoot {
     function showApps() {
         if (!open) {
             if (Date.now() - lastGrabClear < 400) return
-            appsForced = true
-            show()
+            show("", "", true)
         } else if (appsMode) {
             hide()
         } else {
@@ -862,7 +864,13 @@ ShellRoot {
         return c
     }
     readonly property var pageCommands: settingsPages.map(p => ({ id: "page:" + p.name, name: p.name, keys: p.keys, words: p.words, glyph: p.glyph, sub: "Settings", page: p.name, low: true }))
-    function allCommands() { return builtinCommands.concat(pageCommands, scripts) }
+    property bool rdpInstalled: false
+    Process {
+        running: true
+        command: ["test", "-x", root.home + "/.local/bin/nexus-rdpd"]
+        onExited: code => root.rdpInstalled = code === 0
+    }
+    function allCommands() { return builtinCommands.filter(c => c.id !== "rdp" || rdpInstalled).concat(pageCommands, scripts) }
 
     function cmdScore(c, q) {
         if (q.length < 2 || (c.confirm && q.length < 3)) return 0
@@ -1412,10 +1420,9 @@ ShellRoot {
     // bring = show it on the screen the user is on (its desktop moves here; minimized windows come back)
     function focusWindow(it, bring) {
         const fm = Hyprland.focusedMonitor
-        const actWs = fm?.activeWorkspace?.id ?? 1
         const a = `"address:${it.addr}"`
-        let lua = ""
-        if (bring && it.ws < 0) lua += `hl.dispatch(hl.dsp.window.move({ workspace = ${actWs}, follow = false, window = ${a} })); `
+        let lua = "if NXDESK then NXDESK.leave() end; "      // "show desktop" is on: back to the real one first
+        if (bring && it.ws < 0) lua += `if NXMIN and NXMIN.restore("${it.addr}") then return end; hl.dispatch(hl.dsp.window.move({ workspace = hl.get_active_workspace().id, follow = false, window = ${a} })); `
         else if (bring && it.ws > 0 && it.mon && it.mon !== fm?.name) lua += `hl.dispatch(hl.dsp.focus({ workspace = ${it.ws}, on_current_monitor = true })); `
         lua += `hl.dispatch(hl.dsp.focus({ window = ${a} })); hl.dispatch(hl.dsp.window.bring_to_top()); `
         hide()
@@ -1435,14 +1442,14 @@ ShellRoot {
     function loadServices() {
         const sys = serviceDefs.filter(d => !d.user).map(d => d.u)
         const usr = serviceDefs.filter(d => d.user).map(d => d.u)
-        runP("svc", ["sh", "-c", 'p=Id,ActiveState,SubState,ActiveEnterTimestamp; systemctl show --timestamp=unix -p $p "$@" 2>/dev/null; echo; systemctl --user show --timestamp=unix -p $p ' + usr.join(" ") + ' 2>/dev/null', "sh"].concat(sys), out => {
+        runP("svc", ["sh", "-c", 'p=Id,LoadState,ActiveState,SubState,ActiveEnterTimestamp; systemctl show --timestamp=unix -p $p "$@" 2>/dev/null; echo; systemctl --user show --timestamp=unix -p $p ' + usr.join(" ") + ' 2>/dev/null', "sh"].concat(sys), out => {
             const st = {}
             for (const block of out.split(/\n\s*\n/)) {
                 const o = {}
                 for (const l of block.split("\n")) { const i = l.indexOf("="); if (i > 0) o[l.slice(0, i)] = l.slice(i + 1) }
                 if (o.Id) st[o.Id.replace(/\.service$/, "")] = o
             }
-            services = serviceDefs.map(d => Object.assign({}, d, { st: st[d.u] ?? null }))
+            services = serviceDefs.map(d => Object.assign({}, d, { st: st[d.u] ?? null })).filter(d => d.st?.LoadState !== "not-found")   // only what is installed
             if (mode === "svc") rebuild()
         })
     }
@@ -1731,7 +1738,7 @@ ShellRoot {
             out.push(f)
         }
         if (!out.length) for (const d of didYouMean) if (lower(d.title)[0] === q[0] || lower((d.entry.command ?? [])[0]).split("/").pop()[0] === q[0]) out.push(d)
-        if (prefs.web) out.push(mk({ key: "web", section: "Web", title: "Search the web for “" + raw + "”", icon: iconUrl("brave-browser", "web-browser"), kind: "web" }))
+        if (prefs.web) out.push(mk({ key: "web", section: "Web", title: "Search the web for “" + raw + "”", icon: iconUrl(DesktopEntries.byId("brave-browser") ? "brave-browser" : "web-browser", "web-browser"), kind: "web" }))
         if (!out.length) out.push(info("No results for “" + raw + "”", "Check the spelling, or try fewer letters", "search_off"))
         return out
     }
@@ -2025,8 +2032,9 @@ ShellRoot {
     function runAction(it, a) {
         if (!it || !a) return
         actionsOpen = false
-        if (a.confirm && confirmKey !== it.key) {
+        if (a.confirm && !(confirmKey === it.key && confirmAct?.label === a.label)) {
             confirmKey = it.key
+            confirmAct = a
             confirmTimer.restart()
             return
         }
@@ -2035,7 +2043,8 @@ ShellRoot {
     }
     function trigger(id) {
         const it = cur
-        const a = actionsFor(it).find(x => x.keys.includes(id))
+        // Enter confirms what was asked for, not the row's own Enter action ("Clear all history", then Enter, pasted the row)
+        const a = id === "enter" && it && confirmKey === it.key ? confirmAct : actionsFor(it).find(x => x.keys.includes(id))
         if (!a) return false
         runAction(it, a)
         return true

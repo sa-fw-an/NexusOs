@@ -34,7 +34,8 @@ Singleton {
     property real cpuTemp: 0      // °C
     property real diskUsed: 0
     property real diskTotal: 0
-    property string sshd: "unknown"
+    readonly property string unitsScript: Quickshell.shellPath("scripts/server/units.sh")
+    property string sshd: "unknown" // or systemd's word, or "off" (not installed / switched off)
     property string cloudflared: "unknown"
     property string rdp: "unknown"
     property bool ready: false
@@ -49,12 +50,13 @@ Singleton {
         triggeredOnStart: true
         onTriggered: root.readFast()
     }
-    FileView { id: tcp4; path: "/proc/net/tcp"; printErrors: false }
-    FileView { id: tcp6; path: "/proc/net/tcp6"; printErrors: false }
-    FileView { id: upFile; path: "/proc/uptime"; printErrors: false }
-    FileView { id: loadFile; path: "/proc/loadavg"; printErrors: false }
+    // blockAllReads: without it text() right after reload() is still the previous reading
+    FileView { id: tcp4; path: "/proc/net/tcp"; printErrors: false; blockAllReads: true }
+    FileView { id: tcp6; path: "/proc/net/tcp6"; printErrors: false; blockAllReads: true }
+    FileView { id: upFile; path: "/proc/uptime"; printErrors: false; blockAllReads: true }
+    FileView { id: loadFile; path: "/proc/loadavg"; printErrors: false; blockAllReads: true }
     FileView { id: hostFile; path: "/proc/sys/kernel/hostname"; printErrors: false; onLoaded: root.host = text().trim() }
-    FileView { id: tempFile; printErrors: false }
+    FileView { id: tempFile; printErrors: false; blockAllReads: true }
     function countClients(txt, ports) {
         const out = {};
         for (const p of ports) out[p] = 0;
@@ -95,12 +97,12 @@ Singleton {
     }
     Process {
         id: slowProc
-        command: ["bash", "-c", 'echo "U $(systemctl is-active sshd 2>/dev/null) $(systemctl is-active cloudflared 2>/dev/null) $(systemctl --user is-active nexus-rdp 2>/dev/null)"; '
+        command: ["bash", "-c", 'echo "U $("$2")"; '
             + 'df -B1 --output=used,size / 2>/dev/null | tail -n1 | sed "s/^ */D /"; '
-            + 'if [ -z "$1" ]; then for h in /sys/class/hwmon/hwmon*; do [ "$(cat $h/name 2>/dev/null)" = coretemp ] || continue; '
+            + 'if [ -z "$1" ]; then for h in /sys/class/hwmon/hwmon*; do case "$(cat $h/name 2>/dev/null)" in k10temp|zenpower) echo "T $h/temp1_input"; exit 0;; coretemp) ;; *) continue;; esac; '
             + 'for l in $h/temp*_label; do [ "$(cat $l 2>/dev/null)" = "Package id 0" ] && { echo "T ${l%_label}_input"; exit 0; }; done; done; '
             + 'for z in /sys/class/thermal/thermal_zone*; do [ "$(cat $z/type 2>/dev/null)" = x86_pkg_temp ] && { echo "T $z/temp"; exit 0; }; done; fi',
-            "serverstate", tempFile.path]
+            "serverstate", tempFile.path, root.unitsScript]
         stdout: StdioCollector {
             onStreamFinished: {
                 for (const line of text.split("\n")) {
@@ -151,7 +153,7 @@ Singleton {
     onActiveChanged: if (active) { hostFile.reload(); root.seedEvents(); }
     Process {
         id: seedProc
-        command: ["bash", "-c", "{ journalctl -q -u sshd -o short-unix --no-pager -n 300 2>/dev/null | grep -F 'Accepted ' | tail -3 "
+        command: ["bash", "-c", "{ journalctl -q -u sshd -u ssh -o short-unix --no-pager -n 300 2>/dev/null | grep -F 'Accepted ' | tail -3 "
             + "| sed -E 's/^([0-9]+)\\.[0-9]+ .*Accepted [^ ]+ for ([^ ]+) from ([^ ]+).*/E \\1 ssh \\2 · \\3/'; "
             + "journalctl -q --user -u nexus-rdp -o short-unix --no-pager -n 400 2>/dev/null | grep -E 'client [^ ]+ (connected|disconnected|activated)' | tail -3 "
             + "| sed -E 's/^([0-9]+)\\.[0-9]+ .*client ([^ ]+) (connected|disconnected|activated).*/E \\1 rdp \\3 · \\2/'; } | grep '^E ' | sort -k2,2n | tail -3"]

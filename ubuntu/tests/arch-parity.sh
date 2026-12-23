@@ -1,15 +1,15 @@
 #!/bin/bash
-# Runs the original and the patched Arch scripts with fake pacman/yay/sudo/checkupdates/pkexec that only record how
-# they were called, and compares calls, output and exit codes. Usage: arch-parity.sh ORIGINAL_HOME PATCHED_HOME
+# For changes to the package commands in home/: runs the old and the new version as on Arch, with fake pacman/yay/sudo/checkupdates/pkexec that only record how
+# they were called, and compares calls, output and exit codes. Usage: arch-parity.sh OLD_HOME NEW_HOME
 set -u
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 # work on copies only: nexus-update runs make and installs plugins in the home folder it is given
 for h in o p; do
-    s=$1; [ $h = o ] || s=$2; mkdir -p "$W/$h/src/nexus-hyprplugins"
+    s=$1; [ $h = o ] || s=$2; mkdir -p "$W/$h/src/nexus-hyprplugins" "$W/$h/.local/lib/hypr"; touch "$W/$h/.local/lib/hypr/libhyprbars.so"
     (cd "$s" && cp -r --parents .config/quickshell/nexus .config/nexusos/commands .config/nexusos/config.json .local/bin/nexus-update "$W/$h/")
     for q in hyprbars snapdrag xdgminimize; do mkdir "$W/$h/src/nexus-hyprplugins/$q"; printf 'all:\n\ttouch %s.so\nclean:\n\trm -f %s.so\n' $q $q > "$W/$h/src/nexus-hyprplugins/$q/Makefile"; done
 done
-cp "$2/.local/bin/nexus-pkg" "$W/p/.local/bin/"; O=$W/o; P=$W/p
+for h in o p; do s=$1; [ $h = o ] || s=$2; [ ! -e "$s/.local/bin/nexus-pkg" ] || cp "$s/.local/bin/nexus-pkg" "$W/$h/.local/bin/"; done; O=$W/o; P=$W/p
 mkdir -p "$W/bin"
 printf 'ID=arch\nNAME="Arch Linux"\n' > "$W/os-release"; export NEXUS_OS_RELEASE="$W/os-release"
 cat > "$W/bin/rec" <<'R'

@@ -20,6 +20,18 @@ SettingsPage {
             "org.freedesktop.UPower.PowerProfiles", "ActiveProfile"]
         onExited: code => page.profilesOk = (code === 0)
     }
+    property int shutsDownAt: 0
+    Process {
+        running: true
+        command: ["bash", "-c", 'busctl call org.freedesktop.UPower /org/freedesktop/UPower org.freedesktop.UPower GetCriticalAction 2>/dev/null; '
+            + 'cat /etc/UPower/UPower.conf /etc/UPower/UPower.conf.d/*.conf 2>/dev/null | sed -n "s/^PercentageAction=//p" | tail -n 1']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const l = text.trim().split("\n");
+                page.shutsDownAt = /PowerOff/.test(l[0]) ? Math.round(Number(l[1])) || 0 : 0;
+            }
+        }
+    }
     readonly property var dev: UPower.displayDevice
 
     function duration(seconds) {
@@ -124,6 +136,7 @@ SettingsPage {
             }
         }
         SettingsRow {
+            visible: SessionWarnings.sleepOff
             title: Translation.tr("Sleep")
             subtitle: Translation.tr("Server mode is on: the laptop never sleeps or hibernates, on battery or charger, so SSH and Remote Desktop always respond.")
             dimmed: false // says how it is; nothing to switch
@@ -134,8 +147,9 @@ SettingsPage {
             }
         }
         SettingsRow {
+            visible: page.shutsDownAt > 0
             title: Translation.tr("When the battery is almost empty")
-            subtitle: Translation.tr("Shuts down cleanly at 2% to protect the battery.")
+            subtitle: Translation.tr("Shuts down cleanly at %1% to protect the battery.").arg(page.shutsDownAt)
             dimmed: false // says how it is; nothing to switch
             StyledText {
                 text: Translation.tr("Shut down")
@@ -144,6 +158,7 @@ SettingsPage {
             }
         }
         SettingsRow {
+            visible: SessionWarnings.sleepOff // otherwise closing the lid may put the computer to sleep
             title: Translation.tr("When the lid is closed")
             subtitle: Translation.tr("Everything keeps running. With an external display connected, it is used alone.")
             dimmed: false // says how it is; nothing to switch
@@ -182,19 +197,6 @@ SettingsPage {
             onMoved: v => Config.options.battery.critical = Math.min(Math.round(v), Config.options.battery.low - 1)
             control: StyledText {
                 text: `${Config.options.battery.critical}%`
-                font.pixelSize: Appearance.font.pixelSize.smallie
-                color: Appearance.colors.colSubtext
-            }
-        }
-        SettingsSliderRow {
-            visible: false // server mode: no suspend
-            title: Translation.tr("Suspend at")
-            from: 1; to: 15; stepSize: 1
-            formatValue: v => `${Math.round(v)}%`
-            value: Config.options.battery.suspend
-            onMoved: v => Config.options.battery.suspend = Math.round(v)
-            control: StyledText {
-                text: `${Config.options.battery.suspend}%`
                 font.pixelSize: Appearance.font.pixelSize.smallie
                 color: Appearance.colors.colSubtext
             }

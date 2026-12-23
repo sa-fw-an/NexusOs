@@ -38,11 +38,13 @@ local function place(addr)
     if not taken(x, y) then return end
     local m = w.monitor or hl.get_active_monitor()
     local s = (m and m.scale) or 1
+    local mw, mh = m and m.width or 1920, m and m.height or 1080
+    if m and (m.transform or 0) % 2 == 1 then mw, mh = mh, mw end      -- a rotated screen
     local r = (m and m.reserved) or {}
     local mx, my = m and m.x or 0, m and m.y or 0
     local L, T = mx + (r.left or 0) + MARGIN, my + (r.top or 0) + MARGIN
-    local R = mx + (m and m.width or 1920) / s - (r.right or 0) - MARGIN
-    local B = my + (m and m.height or 1080) / s - (r.bottom or 0) - MARGIN
+    local R = mx + mw / s - (r.right or 0) - MARGIN
+    local B = my + mh / s - (r.bottom or 0) - MARGIN
     for _ = 1, 64 do
         x, y = x + STEP, y + STEP
         if x + w.size.x > R or y + w.size.y > B then x, y = L, T end

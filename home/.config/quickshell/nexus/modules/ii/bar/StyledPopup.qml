@@ -22,7 +22,9 @@ LazyLoader {
     // (DMS PopoutHoverDismiss: grace timer + hover-body tracking; HIG: help tags appear after a
     // short delay): opens after 400 ms of hover (at once with click-to-show), closes 150 ms after the
     // pointer leaves, and not while the pointer is on the popup itself. It fades in and out (PanelMotion).
-    readonly property bool wanted: !!hoverTarget && hoverTarget.containsMouse
+    property bool hoverOpens: true
+    property bool pinnedOpen: false // opened by a click, stays until that is undone
+    readonly property bool wanted: pinnedOpen || (hoverOpens && !!hoverTarget && hoverTarget.containsMouse)
     property bool popupHovered: false
     property bool shown: false
     // macOS / Win11: a tooltip closes when anything opens over it: any overlay hides the popup at
@@ -38,7 +40,7 @@ LazyLoader {
     }
     onPopupHoveredChanged: if (!popupHovered && !wanted) closeGrace.restart()
     property Timer openDelay: Timer {
-        interval: Config.options.bar.tooltips.clickToShow ? 0 : 400
+        interval: root.pinnedOpen || Config.options.bar.tooltips.clickToShow ? 0 : 400
         onTriggered: root.shown = root.wanted && !root.overlayUp && !root.needsReenter
     }
     property Timer closeGrace: Timer {

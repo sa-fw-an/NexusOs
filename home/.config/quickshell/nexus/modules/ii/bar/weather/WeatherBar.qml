@@ -32,7 +32,7 @@ MouseArea {
 
         MaterialSymbol {
             fill: 0
-            text: Weather.hasData ? (Icons.getWeatherIcon(Weather.data.wCode) ?? "cloud") : Weather.stateIcon
+            text: Weather.hasData ? Weather.condition.icon : Weather.stateIcon
             iconSize: Appearance.font.pixelSize.large
             color: Appearance.colors.colOnLayer1
             Layout.alignment: Qt.AlignVCenter

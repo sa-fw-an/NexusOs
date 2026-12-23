@@ -1,0 +1,127 @@
+# Installing NexusOS
+
+This guide goes from a running Arch Linux to the first login. For Ubuntu, do steps 1 and 2 and then read [ubuntu/README.md](../ubuntu/README.md):
+the commands are the same, the questions are different.
+
+NexusOS does not install an operating system. You need a working Arch Linux with a normal user, `sudo` and a network connection. A desktop is not needed.
+
+## 1. Get the files
+
+    sudo pacman -Syu --needed git
+    git clone --depth 1 https://github.com/sa-fw-an/NexusOs.git nexusos
+    cd nexusos
+
+Keep the folder: updating and uninstalling start from it.
+
+**Size.** `--depth 1` leaves out the history. The wallpapers are the largest part (172 MB). To clone without them:
+
+    git clone --depth 1 --filter=blob:none --sparse https://github.com/sa-fw-an/NexusOs.git nexusos
+    cd nexusos
+    git sparse-checkout set --no-cone '/*' '!/Wallpapers/'
+
+To get them later: `git sparse-checkout disable`.
+
+## 2. Look before you install
+
+    ./install.sh check
+    ./install.sh --dry-run
+
+`check` says if this computer can run it. `--dry-run` lists the packages, downloads and files. Neither changes anything.
+
+## 3. Install
+
+    ./install.sh
+
+It asks what you want:
+
+| Choice | Default | |
+|---|---|---|
+| `plugins` | yes | window title bars, drag-to-edge snapping, minimize button in GTK apps; compiled here in a few minutes |
+| `bluetooth` | yes | the Bluetooth programs; it does not turn Bluetooth on |
+| `extra_apps` | yes | text editor, picture, document and video viewer, file previews, screen reader |
+| `cjk_fonts` | yes | Chinese, Japanese and Korean fonts |
+| `gtk_look` | yes | theme, icons and font for GTK apps; changes them in GNOME too |
+| `wallpapers` | no | copies all wallpapers (172 MB) to `~/Pictures/Wallpapers`; without it you get the default one |
+
+If you have no login screen, it offers `greetd`, a small text login screen; the default is no. Then it shows a plan and asks before it starts:
+
+1. **Packages.** It runs `sudo pacman -Syu` with the missing packages, so your whole system is updated: Arch does not support adding packages to an
+   outdated system. On a small installation this is about 1 GB to download. All packages are from the official repositories; nothing comes from the AUR.
+2. **Files.** It copies the desktop into your home folder. A file of yours that is in the way is saved in `~/.local/state/nexusos-installer/backup/` first.
+3. **Downloads.** Three fonts and a cursor theme from GitHub and one Python package from PyPI, each checked against a fixed checksum.
+4. **Plugins and colours.** It compiles the Hyprland plugins and makes the first colours from the wallpaper.
+
+At the end it lists what is missing, or says that nothing is.
+
+**Without questions:** `./install.sh --yes`. To change the defaults, write a file with lines like `bluetooth=no` or `wallpapers=yes` and add `--preset FILE`.
+`--yes` alone never enables a login screen; `--login-manager` does.
+
+## 4. First login
+
+Restart the computer: the system update often brings a new kernel. On the login screen choose **Hyprland**, not the entry with "uwsm". Without a login screen, log in on a text console and run:
+
+    start-hyprland
+
+The first start takes some seconds longer. A welcome window opens. Good first steps:
+
+- **Super+/** shows all shortcuts, **Super+I** opens Settings.
+- Settings › Displays: arrangement and scale. Settings › Wallpaper: picture and colours.
+- Bluetooth off? `sudo systemctl enable --now bluetooth`
+- The [user guide](../home/.config/nexusos/GUIDE.md) explains the rest. It is also on your computer: `~/.config/nexusos/GUIDE.md`.
+
+## Your own settings
+
+What you change in Settings is kept in `~/.config/nexusos/config.json`. For everything else there is `~/.config/nexusos/my/`, which no update touches:
+
+| File | |
+|---|---|
+| `hyprland.lua` | screens, keys, window rules, programs to start; read last, so it wins |
+| `kitty.conf` | the terminal |
+| `config.fish` | the fish shell |
+
+## Update
+
+    ./install.sh update
+
+This gets the new version with `git pull` and installs it with your earlier choices. A file you changed is kept; the new version of it is put in
+`~/.local/state/nexusos-installer/new/`, so you can compare them. System packages: `nexus-update`, or Settings › Updates.
+
+## Uninstall
+
+    ./install.sh uninstall --dry-run    # shows what would happen
+    ./install.sh uninstall
+
+Log out first and do this from another desktop or a text console: it stops if NexusOS is running. Your old files come back. Files you changed, notes, the to-do list and chats move to
+`~/nexusos-removed-DATE`. Files you made in `~/.config/nexusos/my/` stay.
+
+## Optional programs
+
+NexusOS uses these if they are there. They are only in the [AUR](https://wiki.archlinux.org/title/Arch_User_Repository), so you install them yourself:
+
+| Package | For |
+|---|---|
+| `localsend-bin` | sending files to a nearby phone or computer |
+| `mpvpaper` | video wallpapers |
+| `wlogout` | the power menu if the shell itself is not running |
+
+The remote desktop server in `home/src/nexus-rdp` is not installed either.
+
+## When something goes wrong
+
+Start with:
+
+    ./install.sh doctor
+
+| Problem | What to do |
+|---|---|
+| "is a symbolic link (a dotfiles repository?)" | A folder like `~/.config/hypr` is a link. The installer does not write through it. Move the link away, then try again |
+| pacman reports a conflict | It names the two packages. With `--yes` it stops there; run `./install.sh` without `--yes` and pacman asks which one to keep |
+| A download fails | Run the installer again. It continues where it stopped |
+| A plugin did not build | The desktop works without it. The log is in `~/.cache/nexusos-installer/`. After a system update, restart the computer and run the installer again |
+| Black screen, only a cursor | Press Super+Return for a terminal and read `~/.cache/nexus/qs-nexus.log`. Ctrl+Super+R restarts the shell |
+| No window title bars after an update | `FORCE_PLUGINS=1 nexus-update`, then log out and in |
+| Wrong or no colours | Settings › Wallpaper: choose a picture again. After a new Python version, run the installer again |
+| "The login keyring did not get unlocked" after logging in | You log in on a text console or a login screen that does not open the password store. Type your password, or see [GNOME/Keyring](https://wiki.archlinux.org/title/GNOME/Keyring#PAM_step) in the Arch wiki. The login screen that the installer sets up does it |
+| No web browser | None is installed for you. For example: `sudo pacman -S firefox` |
+| The Wi-Fi page is empty | It needs NetworkManager. The installer does not change your network setup |
+| You want your old desktop back | Choose it on the login screen; it is still installed. `./install.sh uninstall` removes NexusOS |

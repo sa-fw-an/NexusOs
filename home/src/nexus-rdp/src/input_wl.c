@@ -346,15 +346,15 @@ void nx_input_key(struct nx_input *in, uint16_t flags, uint8_t code)
 		NX_LOG("unmapped scancode 0x%02x ext=%d", code, !!(flags & KBD_FLAGS_EXTENDED));
 		return;
 	}
-	/* Ctrl+Alt+F1..F12 from a virtual keyboard switches the laptop's VT (Hyprland honours
+	/* Ctrl+Alt+F1..F12 from a virtual keyboard switches the computer's VT (Hyprland honours
 	 * XF86Switch_VT_n): the session goes inactive, capture freezes and the remote user has no
-	 * way back. Never forward it. */
+	 * way back. Never forward it.
+	 * A release still goes through: the F key may have been pressed before Ctrl+Alt. */
 	bool fkey = (key >= KEY_F1 && key <= KEY_F10) || key == KEY_F11 || key == KEY_F12;
-	if (fkey && (in->keys_down[KEY_LEFTCTRL] || in->keys_down[KEY_RIGHTCTRL]) &&
+	if (down && fkey && (in->keys_down[KEY_LEFTCTRL] || in->keys_down[KEY_RIGHTCTRL]) &&
 	    (in->keys_down[KEY_LEFTALT] || in->keys_down[KEY_RIGHTALT])) {
-		if (down)
-			NX_LOG("input: blocked Ctrl+Alt+F%d (would switch the laptop's virtual terminal)",
-			       key <= KEY_F10 ? key - KEY_F1 + 1 : key == KEY_F11 ? 11 : 12);
+		NX_LOG("input: blocked Ctrl+Alt+F%d (would switch the virtual terminal)",
+		       key <= KEY_F10 ? key - KEY_F1 + 1 : key == KEY_F11 ? 11 : 12);
 		return;
 	}
 	key_evdev(in, key, down);
@@ -553,6 +553,14 @@ void nx_input_mouse(struct nx_input *in, uint16_t flags, uint16_t x, uint16_t y)
 		int rot = flags & WheelRotationMask;
 		if (rot & PTR_FLAGS_WHEEL_NEGATIVE)
 			rot -= 0x200;
+		/* one line per scroll gesture: does it reach Hyprland as SUPER + wheel (= switch workspace)? */
+		static uint32_t wheel_at, wheel_mods;
+		uint32_t now = ms_now();
+		if (now - wheel_at > 1000 || in->mods[0] != wheel_mods)
+			NX_LOG("input: wheel %s rot %d at %d,%d mods 0x%x super %d/%d", flags & PTR_FLAGS_HWHEEL ? "h" : "v",
+			       rot, in->last_x, in->last_y, in->mods[0], in->keys_down[KEY_LEFTMETA], in->keys_down[KEY_RIGHTMETA]);
+		wheel_at = now;
+		wheel_mods = in->mods[0];
 		ptr_wheel(in, (flags & PTR_FLAGS_HWHEEL) ? WL_POINTER_AXIS_HORIZONTAL_SCROLL
 		                                         : WL_POINTER_AXIS_VERTICAL_SCROLL,
 		          rot);
@@ -609,6 +617,7 @@ void nx_input_release_all(struct nx_input *in, const char *why)
 	static const uint32_t btns[5] = { BTN_LEFT, BTN_RIGHT, BTN_MIDDLE, BTN_SIDE, BTN_EXTRA };
 	for (int i = 0; i < 5; i++)
 		ptr_button(in, i, btns[i], false);
+	in->touch_n = 0; /* a client that left with a finger down never sends its "up" */
 	if (in->ptr)
 		zwlr_virtual_pointer_v1_frame(in->ptr);
 	wl_display_flush(in->wl->dpy);

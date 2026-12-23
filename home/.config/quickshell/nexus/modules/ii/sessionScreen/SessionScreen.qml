@@ -35,9 +35,9 @@ Scope {
     readonly property var items: [
         { id: "lock", icon: "lock", label: Translation.tr("Lock"), shape: MaterialShape.Shape.Cookie9Sided },
         { id: "logout", icon: "logout", label: Translation.tr("Log out"), shape: MaterialShape.Shape.Cookie7Sided, confirm: true },
-        { id: "sleep", icon: "bedtime", label: Translation.tr("Sleep"), shape: MaterialShape.Shape.Cookie6Sided, disabled: true,
-          tip: Translation.tr("Sleep is off: this laptop is a server"),
-          note: Translation.tr("Off while serving") },
+        { id: "sleep", icon: "bedtime", label: Translation.tr("Sleep"), shape: MaterialShape.Shape.Cookie6Sided, disabled: SessionWarnings.sleepOff,
+          tip: SessionWarnings.sleepOff ? Translation.tr("Sleep is off: this laptop is a server") : "",
+          note: SessionWarnings.sleepOff ? Translation.tr("Off while serving") : "" },
         { id: "restart", icon: "restart_alt", label: Translation.tr("Restart"), shape: MaterialShape.Shape.Cookie12Sided, confirm: true },
         { id: "shutdown", icon: "power_settings_new", label: Translation.tr("Shut down"), shape: MaterialShape.Shape.Cookie9Sided, confirm: true },
         { id: "more", icon: "more_horiz", label: Translation.tr("More"), shape: MaterialShape.Shape.Cookie4Sided }
@@ -150,7 +150,8 @@ Scope {
             // macOS asks to confirm when apps object).
             readonly property bool risky: SessionWarnings.packageManagerRunning || SessionWarnings.downloadRunning
                 || (sessionRoot.armed !== "logout" && (RemoteSessions.ssh > 0 || RemoteSessions.rdp > 0))
-            readonly property bool waiting: sessionRoot.risky && sessionRoot.armed !== ""
+            readonly property bool waiting: sessionRoot.armed !== ""
+                && (sessionRoot.risky || (sessionRoot.countdownProgress >= 1 && !sessionRoot.leaving)) // also once the risk is gone: never by itself
             // opened from the Dashboard power row with an action pre-armed (countdown + warnings)
             Component.onCompleted: sessionRoot.takeArm()
             function takeArm() {

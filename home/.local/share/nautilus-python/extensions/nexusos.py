@@ -7,7 +7,7 @@ from gi.repository import GObject, Nautilus
 
 BIN = os.path.expanduser("~/.local/bin")
 HOME = os.path.expanduser("~")
-SEND = "/usr/bin/localsend"
+SEND = next((p for p in (os.path.expanduser("~/.local/bin/localsend"), "/usr/bin/localsend") if os.access(p, os.X_OK)), "")
 
 
 def _words():
@@ -40,6 +40,18 @@ def run(*cmd):
     subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def has_snapshots(path):
+    while True:
+        try:
+            if any(n.isdigit() for n in os.listdir(os.path.join(path, ".snapshots"))):
+                return True
+        except OSError:
+            pass
+        if path == "/":
+            return False
+        path = os.path.dirname(path)
+
+
 def paths(files):
     out = [f.get_location().get_path() for f in files]
     return [p for p in out if p] if all(out) else []
@@ -48,7 +60,7 @@ def paths(files):
 class NexusMenu(GObject.GObject, Nautilus.MenuProvider):
     def _versions(self, name, path):
         # snapshots exist for the home folder; inside a snapshot there is nothing older to show
-        if not (path == HOME or path.startswith(HOME + "/")) or "/.snapshots/" in path:
+        if not (path == HOME or path.startswith(HOME + "/")) or "/.snapshots/" in path or not has_snapshots(path):
             return []
         item = Nautilus.MenuItem(name=name, label=tr("Previous versions"), tip=tr("Older versions of this file or folder"))
         item.connect("activate", lambda *_: run(BIN + "/nexus-versions", path))

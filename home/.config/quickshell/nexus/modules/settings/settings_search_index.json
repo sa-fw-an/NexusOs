@@ -1008,30 +1008,6 @@
  {
   "page": "Top bar",
   "group": "Desktops",
-  "label": "Show numbers after holding Super for",
-  "description": "",
-  "keywords": [
-   "after",
-   "bar",
-   "desktops",
-   "for",
-   "holding",
-   "numbers",
-   "panel",
-   "show",
-   "statusbar",
-   "super",
-   "taskbar",
-   "top",
-   "topbar",
-   "virtual",
-   "workspace",
-   "workspaces"
-  ]
- },
- {
-  "page": "Top bar",
-  "group": "Desktops",
   "label": "Show app icons",
   "description": "",
   "keywords": [
@@ -4519,7 +4495,7 @@
   "page": "Power",
   "group": "Power saving",
   "label": "When the battery is almost empty",
-  "description": "Shuts down cleanly at 2% to protect the battery.",
+  "description": "Shuts down cleanly at %1% to protect the battery.",
   "keywords": [
    "almost",
    "battery",
@@ -4609,24 +4585,6 @@
    "sleep",
    "suspend",
    "warning",
-   "warnings"
-  ]
- },
- {
-  "page": "Power",
-  "group": "Battery warnings",
-  "label": "Suspend at",
-  "description": "",
-  "keywords": [
-   "battery",
-   "charge",
-   "charging",
-   "power",
-   "reboot",
-   "restart",
-   "shutdown",
-   "sleep",
-   "suspend",
    "warnings"
   ]
  },
@@ -5015,23 +4973,24 @@
   "page": "Keyboard",
   "group": "Typing",
   "label": "Num Lock on startup",
-  "description": "On this laptop Num Lock turns U, I, O, J, K, L and M into number keys.",
+  "description": "On a laptop without a number pad, Num Lock turns letters into number keys.",
   "keywords": [
-   "and",
    "into",
    "keyboard",
    "keys",
    "laptop",
+   "letters",
    "lock",
    "lockscreen",
    "login",
    "num",
    "number",
+   "pad",
    "security",
    "startup",
-   "this",
    "turns",
-   "typing"
+   "typing",
+   "without"
   ]
  },
  {
@@ -6777,10 +6736,11 @@
   "page": "Region & language",
   "group": "Language",
   "label": "Shell language",
-  "description": "Language of the top bar, sidebars and other shell parts.",
+  "description": "Language of the top bar, the Dashboard and other shell parts.",
   "keywords": [
    "and",
    "bar",
+   "dashboard",
    "language",
    "locale",
    "other",
@@ -6788,7 +6748,6 @@
    "parts",
    "region",
    "shell",
-   "sidebars",
    "statusbar",
    "taskbar",
    "the",
@@ -6978,6 +6937,37 @@
  {
   "page": "Sharing",
   "group": "Remote desktop (RDP)",
+  "label": "Tunnel address for remote desktop",
+  "description": "The Cloudflare host name that leads to this computer's port 3389. Leave it empty if you have none.",
+  "keywords": [
+   "address",
+   "cloudflare",
+   "computer's",
+   "desktop",
+   "empty",
+   "for",
+   "have",
+   "host",
+   "leads",
+   "leave",
+   "name",
+   "none",
+   "port",
+   "rdp",
+   "remote",
+   "sharing",
+   "that",
+   "the",
+   "this",
+   "tunnel",
+   "vnc",
+   "workspace",
+   "you"
+  ]
+ },
+ {
+  "page": "Sharing",
+  "group": "Remote desktop (RDP)",
   "label": "Connect from outside your network",
   "description": "Run this on the other computer, then connect its remote desktop app to localhost:13389. It needs cloudflared.",
   "keywords": [
@@ -7063,21 +7053,16 @@
   "page": "Advanced",
   "group": "AI",
   "label": "AI features",
-  "description": "The assistant in the left sidebar and other AI helpers.",
+  "description": "The assistant chat and other AI helpers.",
   "keywords": [
    "advanced",
    "and",
    "assistant",
+   "chat",
    "features",
    "helpers",
-   "left",
    "other",
-   "panel",
-   "sidebar",
-   "statusbar",
-   "taskbar",
-   "the",
-   "topbar"
+   "the"
   ]
  },
  {
@@ -7155,118 +7140,6 @@
    "translate",
    "translation",
    "with"
-  ]
- },
- {
-  "page": "Advanced",
-  "group": "Cheat sheet",
-  "label": "Super key symbol",
-  "description": "",
-  "keywords": [
-   "advanced",
-   "cheat",
-   "key",
-   "sheet",
-   "super",
-   "symbol"
-  ]
- },
- {
-  "page": "Advanced",
-  "group": "Cheat sheet",
-  "label": "Mac-style modifier symbols",
-  "description": "For example ⌃ for Ctrl and ⇧ for Shift.",
-  "keywords": [
-   "advanced",
-   "and",
-   "cheat",
-   "ctrl",
-   "example",
-   "for",
-   "mac-style",
-   "modifier",
-   "sheet",
-   "shift",
-   "symbols"
-  ]
- },
- {
-  "page": "Advanced",
-  "group": "Cheat sheet",
-  "label": "Symbols for function keys",
-  "description": "",
-  "keywords": [
-   "advanced",
-   "cheat",
-   "for",
-   "function",
-   "keys",
-   "sheet",
-   "symbols"
-  ]
- },
- {
-  "page": "Advanced",
-  "group": "Cheat sheet",
-  "label": "Symbols for mouse buttons",
-  "description": "",
-  "keywords": [
-   "advanced",
-   "buttons",
-   "cheat",
-   "cursor",
-   "for",
-   "mouse",
-   "pointer",
-   "sheet",
-   "symbols"
-  ]
- },
- {
-  "page": "Advanced",
-  "group": "Cheat sheet",
-  "label": "Separate key caps",
-  "description": "Shows Ctrl + A instead of Ctrl A.",
-  "keywords": [
-   "advanced",
-   "caps",
-   "cheat",
-   "ctrl",
-   "instead",
-   "key",
-   "separate",
-   "sheet",
-   "shows"
-  ]
- },
- {
-  "page": "Advanced",
-  "group": "Cheat sheet",
-  "label": "Key text size",
-  "description": "",
-  "keywords": [
-   "advanced",
-   "cheat",
-   "font",
-   "key",
-   "sheet",
-   "size",
-   "text"
-  ]
- },
- {
-  "page": "Advanced",
-  "group": "Cheat sheet",
-  "label": "Description text size",
-  "description": "",
-  "keywords": [
-   "advanced",
-   "cheat",
-   "description",
-   "font",
-   "sheet",
-   "size",
-   "text"
   ]
  },
  {

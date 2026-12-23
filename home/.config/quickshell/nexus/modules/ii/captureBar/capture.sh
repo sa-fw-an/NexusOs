@@ -2,7 +2,7 @@
 # NexusOS capture toolbar backend. Called by CaptureBar.qml after the toolbar has closed.
 #   capture.sh shot <screen|window|active> <folder|clipboard> [output name] [window address]
 #   capture.sh pick                      click a window: prints its address (Esc prints nothing)
-#   capture.sh record screen <sound 0|1>
+#   capture.sh record screen <sound 0|1> [screen name]
 #   (areas are picked in the shell's area selector; the timer is flow/CaptureFlow.qml)
 #   capture.sh dry <same args as shot>   prints the plan only (IPC test, nothing captured)
 #   kind "active" = the focused window at once (GNOME Alt+Print); CAPTURE_NOWAIT=1 skips the toolbar fade wait
@@ -75,7 +75,7 @@ shot|dry)
     ;;
 record)
     sound=${2:-0}
-    args=(--fullscreen); [ "$sound" = 1 ] && args+=(--sound)
+    args=(--fullscreen); [ "$sound" = 1 ] && args+=(--sound); [ -n "${3:-}" ] && args+=(--output "$3")
     exec bash "$(dirname "$0")/../../../scripts/videos/record.sh" "${args[@]}"
     ;;
 esac

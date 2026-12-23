@@ -82,7 +82,6 @@ SettingsPage {
             title: Translation.tr("Dial")
             path: "background.widgets.clock.cookie.dialNumberStyle"
             options: [{ label: Translation.tr("None"), value: "none" }, { label: Translation.tr("Dots"), value: "dots" }, { label: Translation.tr("Full"), value: "full" }, { label: Translation.tr("Numbers"), value: "numbers" }]
-            onOptionsChanged: {}
         }
         Connections { // keep dependent options valid, as before
             target: Config.options.background.widgets.clock.cookie

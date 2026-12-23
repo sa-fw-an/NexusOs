@@ -326,7 +326,7 @@ Scope {
         // (the old OSD pill only appears when the island cannot show it, e.g. vertical bar / locked)
         function trigger() {
             if (DynamicIsland.ownsOsd) DynamicIsland.volumeEvent();
-            else root.triggerOsd();
+            else { root.currentIndicator = "volume"; root.triggerOsd(); }
         }
 
         function hide() {
@@ -335,7 +335,8 @@ Scope {
 
         function toggle() {
             if (DynamicIsland.ownsOsd) DynamicIsland.volumeEvent();
-            else GlobalStates.osdVolumeOpen = !GlobalStates.osdVolumeOpen;
+            else if (GlobalStates.osdVolumeOpen) GlobalStates.osdVolumeOpen = false;
+            else trigger();
         }
     }
     GlobalShortcut {

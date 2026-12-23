@@ -44,6 +44,8 @@ local function has_tag(w, t)
 end
 NXWM.has_tag = has_tag
 
+local function shq(s) return "'" .. tostring(s):gsub("'", "'\\''") .. "'" end   -- an app picks its own class
+
 local function regular_ws(w)
     local ws = w and w.workspace
     if not ws or not ws.id or ws.id < 1 or ws.special then return nil end
@@ -105,7 +107,7 @@ function NXWM.attention(addr, force)
     if not force and opened[addr] and t - opened[addr] < 2 then return end
     if last[addr] and t - last[addr] < 15 then return end
     last[addr] = t
-    hl.dispatch(hl.dsp.exec_cmd(string.format("%s %q %q", URGENT, addr, w.class ~= "" and w.class or (w.initial_class or ""))))
+    hl.dispatch(hl.dsp.exec_cmd(URGENT .. " " .. addr .. " " .. shq(w.class ~= "" and w.class or (w.initial_class or ""))))
 end
 
 -- 4. Activating a minimized window (a link opened in the browser, an app brought forward) restores it onto
@@ -200,8 +202,10 @@ if NXWM.hooked then -- the first live version registered these five under one fl
     for _, ev in ipairs({ "open", "close", "urgent", "active", "bell" }) do NXWM.hooks[ev] = true end
     NXWM.hooked = nil
 end
+local hv_maj, hv_min = tostring(hl.version and hl.version() or ""):match("(%d+)%.(%d+)")
+local has_bell = (tonumber(hv_maj) or 0) > 0 or (tonumber(hv_min) or 0) >= 57 -- window.bell: Hyprland 0.57+
 for _, ev in ipairs({ "open", "close", "urgent", "active", "bell", "move_to_workspace" }) do
-    if not NXWM.hooks[ev] then
+    if not NXWM.hooks[ev] and (ev ~= "bell" or has_bell) then
         NXWM.hooks[ev] = true
         local fn = ev == "move_to_workspace" and "on_move" or ("on_" .. ev)
         hl.on("window." .. ev, function(...) return NXWM[fn](...) end)

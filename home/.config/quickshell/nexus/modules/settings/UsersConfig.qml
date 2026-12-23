@@ -21,12 +21,16 @@ SettingsPage {
     Runner { id: runner }
     readonly property string objPath: `/org/freedesktop/Accounts/User${page.uid}`
     function refresh() {
-        runner.run(["bash", "-c", `id -u; busctl get-property org.freedesktop.Accounts /org/freedesktop/Accounts/User$(id -u) org.freedesktop.Accounts.User RealName; f=$(busctl get-property org.freedesktop.Accounts /org/freedesktop/Accounts/User$(id -u) org.freedesktop.Accounts.User IconFile | sed 's/^s "//; s/"$//'); [ -f "$f" ] && echo "s \"$f\"" || echo ""; id -nG | tr ' ' '\\n' | grep -qxE 'wheel|sudo|admin' && echo admin || echo standard`], (c, out) => {
-            const l = out.replace(/^\n+/, "").split("\n");
-            page.uid = Number(l[0]) || 1000;
-            page.realName = (l[1] ?? "").replace(/^s "/, "").replace(/"$/, "");
-            page.icon = (l[2] ?? "").replace(/^s "/, "").replace(/"$/, "");
-            page.admin = (l[3] ?? "admin").trim() !== "standard";
+        runner.run(["bash", "-c", 'echo "uid=$(id -u)"; '
+            + 'g() { busctl --json=short get-property org.freedesktop.Accounts "/org/freedesktop/Accounts/User$(id -u)" org.freedesktop.Accounts.User "$1" 2>/dev/null | jq -r .data; }; '
+            + 'echo "name=$(g RealName)"; f=$(g IconFile); [ -f "$f" ] && echo "icon=$f"; '
+            + 'id -nG | tr " " "\\n" | grep -qxE "wheel|sudo|admin" || echo standard'], (c, out) => {
+            const v = {};
+            for (const l of out.split("\n")) { const i = l.indexOf("="); v[i < 0 ? l : l.slice(0, i)] = l.slice(i + 1); }
+            page.uid = Number(v.uid) || 1000;
+            page.realName = v.name ?? "";
+            page.icon = v.icon ?? "";
+            page.admin = !("standard" in v);
             page.iconRev++;
         });
     }

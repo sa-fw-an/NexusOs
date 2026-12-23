@@ -36,7 +36,7 @@ Item {
         function onOpenChanged() { if (Dashboard.open && Dashboard.tab === "pins") Recents.refresh(); }
         function onTabChanged() { if (Dashboard.open && Dashboard.tab === "pins") Recents.refresh(); }
     }
-    function pin(path, kind) { if (!root.full) Dashboard.addPin(Dashboard.fileUrl(path), kind); else fullNote.restart(); }
+    function pin(path, kind) { if (!root.full) Dashboard.addPin(FileUtils.fileUrl(path), kind); else fullNote.restart(); }
     Timer { id: fullNote; interval: 4000 }
     // GNOME Files / macOS Dock: an app pin shows the app's own icon, a file its type icon
     function iconFor(pin) {

@@ -92,9 +92,8 @@ Scope {
             pick.saveTo = saveTo;
             pick.running = true; // which window first, then the timer (macOS)
         } else if (m.record) {
-            CaptureFlow.start(timer, scr, ["bash", script, "record", m.id, opts.sound ? "1" : "0"]);
-            root.recStart = Date.now() + timer * 1000;
-            recPoll.start();
+            CaptureFlow.start(timer, scr, ["bash", script, "record", m.id, opts.sound ? "1" : "0", scr]);
+            root.followRecording();
         } else {
             CaptureFlow.start(timer, scr, ["bash", script, "shot", m.id, saveTo, scr]);
         }
@@ -127,18 +126,20 @@ Scope {
         root.hide();
         Quickshell.execDetached(["bash", Directories.recordScriptPath]); // record.sh stops a running wf-recorder
         root.recording = false;
-        recPoll.start();
+        root.followRecording();
     }
+    function followRecording() { recPoll.ticks = 0; recPoll.start(); }
 
     // Caelestia Recorder.qml pattern: `pidof` decides; polled only while the toolbar shows or right after a start/stop
     Process {
         id: recCheck
-        command: ["pidof", "wf-recorder"]
-        onExited: code => {
-            const was = root.recording;
-            root.recording = code === 0;
-            if (root.recording && !was && root.recStart === 0) root.recStart = Date.now();
-            if (!root.recording) root.recStart = 0;
+        // record.sh leaves the start time (s) in its state file
+        command: ["bash", "-c", 'pidof wf-recorder >/dev/null || exit 0; s=$(cut -f1 "$XDG_RUNTIME_DIR/nexus-recording" 2>/dev/null); echo "${s:-$(date +%s)}"']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.recStart = (parseInt(text) || 0) * 1000;
+                root.recording = root.recStart > 0;
+            }
         }
     }
     Timer {

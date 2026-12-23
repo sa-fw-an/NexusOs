@@ -14,6 +14,7 @@
 
 local STATE_FILE = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/nexus-fullscreen-spaces"
 local SETTLE_MS = 60
+local still = require("custom.still")
 
 local spaces = {}   -- address -> { origin = ws id, space = ws id, inplace = bool }
 local timers = {}   -- address -> pending oneshot timer (kept referenced)
@@ -101,8 +102,10 @@ local function reconcile(addr)
             local target = "address:" .. addr
             hl.dispatch(hl.dsp.window.move({ workspace = s.space, follow = false, window = target }))
             hl.dispatch(hl.dsp.workspace.rename({ workspace = s.space, name = app_name(w) }))
-            hl.dispatch(hl.dsp.focus({ workspace = s.space }))
-            hl.dispatch(hl.dsp.focus({ window = target }))
+            still(function()
+                hl.dispatch(hl.dsp.focus({ workspace = s.space }))
+                hl.dispatch(hl.dsp.focus({ window = target }))
+            end)
         end
         save()
     elseif s then
@@ -121,8 +124,10 @@ local function reconcile(addr)
         end
         if looking then
             -- the desktop comes to this screen even if it was moved to another one meanwhile
-            hl.dispatch(hl.dsp.focus({ workspace = s.origin, on_current_monitor = true }))
-            hl.dispatch(hl.dsp.focus({ window = target }))
+            still(function()
+                hl.dispatch(hl.dsp.focus({ workspace = s.origin, on_current_monitor = true }))
+                hl.dispatch(hl.dsp.focus({ window = target }))
+            end)
         end
     end
 end

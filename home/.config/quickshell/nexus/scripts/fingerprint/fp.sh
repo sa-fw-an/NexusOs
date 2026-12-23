@@ -8,7 +8,9 @@
 # session; enroll/delete ask for authentication through the shell's polkit agent).
 set -u
 user="$(id -un)"
-dev=/net/reactivated/Fprint/Device/0
+dev=$(gdbus call --system --dest net.reactivated.Fprint --object-path /net/reactivated/Fprint/Manager \
+    --method net.reactivated.Fprint.Manager.GetDefaultDevice 2>/dev/null | grep -o '/net/[A-Za-z0-9/]*')
+dev=${dev:-/net/reactivated/Fprint/Device/0}
 
 case "${1:-}" in
     list)

@@ -32,7 +32,9 @@ LockScreen {
             const names = root.screensUserLast()
             for (var j = 0; j < names.length; ++j) {
                 var monName = names[j]
-                var wsId = root.savedWorkspaces[monName]
+                // still on a lock desktop (the shell restarted while locked): its number says where it came from
+                const act = HyprlandData.monitors.find(m => m.name === monName)?.activeWorkspace?.id ?? 0
+                var wsId = act > 1000000 ? 2147483647 - act : root.savedWorkspaces[monName]
                 if (wsId !== undefined) {
                     batch += `hyprctl dispatch 'hl.dsp.focus({monitor="${monName}"})'; hyprctl dispatch 'hl.dsp.focus({workspace=${wsId}})';`
                 }
@@ -63,6 +65,12 @@ LockScreen {
                         continue; // not known to Hyprland yet (an output that is just appearing)
                     }
                     var ws = (mData?.activeWorkspace?.id ?? 1)
+                    if (ws > 1000000) { // the shell restarted while locked: already there
+                        next[mon] = 2147483647 - ws
+                        continue
+                    }
+                    const cleared = /^nx-desktop-(\d+)$/.exec(mData.activeWorkspace.name ?? "") // "Show desktop" is on
+                    if (cleared) ws = Number(cleared[1])
                     next[mon] = ws
                     batch += `hyprctl dispatch 'hl.dsp.focus({monitor="${mon}"})'; hyprctl dispatch 'hl.dsp.focus({workspace=${2147483647 - ws}})';`
                 }
@@ -71,19 +79,6 @@ LockScreen {
             } else {
                 restoreTimer.start()
             }
-        }
-    }
-
-    // Push everything down (visual only; workspace switch is in Connections above)
-    Variants {
-        model: Screens.screens // NexusOS: no FALLBACK/zero-size screens (quickshell#919)
-        delegate: Scope {
-            required property ShellScreen modelData
-            property bool shouldPush: GlobalStates.screenLocked
-            // null-safe: the screen can go away first (a Remote Desktop output disconnecting)
-            property string targetMonitorName: modelData?.name ?? ""
-            property int verticalMovementDistance: modelData?.height ?? 0
-            property int horizontalSqueeze: (modelData?.width ?? 0) * 0.2
         }
     }
 }

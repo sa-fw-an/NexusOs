@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.services
+import qs.services.core
 import qs.modules.common
 import qs.modules.ii.background.widgets.kit
 import qs.modules.ii.background.widgets.homeserver
@@ -494,6 +495,10 @@ Singleton {
         storeOpen = true;
     }
     function closeStore() { storeOpen = false; }
+    Connections {
+        target: Screens
+        function onScreensChanged() { if (root.storeOpen && !Screens.has(root.storeScreen)) root.closeStore(); }
+    }
     function openSettings() { Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "settings", "open", "Desktop"]); }
 
     // qs -c nexus ipc call desktopWidgets <fn>

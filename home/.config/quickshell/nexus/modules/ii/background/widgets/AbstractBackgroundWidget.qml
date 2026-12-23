@@ -54,7 +54,13 @@ AbstractWidget {
     property string wallpaperPath: wallpaperIsVideo ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath
     
     onWallpaperPathChanged: refreshPlacementIfNeeded()
-    onPlacementStrategyChanged: refreshPlacementIfNeeded()
+    onPlacementStrategyChanged: {
+        if (root.placementStrategy === "free") { // the automatic place below assigned both, which ended their bindings
+            root.targetX = Qt.binding(() => Math.max(0, Math.min(root.configEntry.x, root.scaledScreenWidth - root.width)));
+            root.targetY = Qt.binding(() => Math.max(0, Math.min(root.configEntry.y, root.scaledScreenHeight - root.height)));
+        }
+        root.refreshPlacementIfNeeded();
+    }
     Connections {
         target: Config
         function onReadyChanged() { refreshPlacementIfNeeded() }

@@ -48,6 +48,7 @@ struct nx_mon {
 	struct nx_cursor *cur;
 	struct nx_encoder *enc;
 	bool cap_pending, need_idr, have_frame;
+	bool missed; /* H.264: a frame was dropped, so its damage was never sent */
 	const struct nx_frame *last;
 	struct nx_mon_stats st;
 	/* 4:4:4 refinement of areas H.264 touched, once the screen is still */

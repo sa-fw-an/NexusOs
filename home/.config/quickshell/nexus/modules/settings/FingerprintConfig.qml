@@ -14,7 +14,7 @@ import qs.modules.settings.components
 SettingsPage {
     id: page
     title: Translation.tr("Fingerprint")
-    backTo: "Screen lock & privacy" // the page name in the nav (renamed by hunt-settings)
+    backTo: "Screen lock & privacy" // the page name in the nav
 
     readonly property string helper: Quickshell.shellPath("scripts/fingerprint/fp.sh")
     readonly property int maxFingers: 3
@@ -56,8 +56,7 @@ SettingsPage {
     // ------------------------------------------------------------------ page
     SettingsGroup {
         title: Translation.tr("Fingerprints")
-        // was the page subtitle
-        description: Translation.tr("Unlock the screen with a touch on the sensor next to the touchpad.")
+        description: Translation.tr("Unlock the screen with a touch on the fingerprint sensor.")
             + (page.hasDevice ? " " + Translation.tr("Add up to %1 fingers you might use to unlock.").arg(page.maxFingers) : "")
         headerSuffix: StyledText {
             visible: page.loaded && page.hasDevice
@@ -284,7 +283,7 @@ SettingsPage {
             if (r("Enrolling") && addDialog.step === "starting") {
                 addDialog.step = "enrolling";
                 addDialog.instruction = Translation.tr("Touch the sensor");
-                addDialog.hint = Translation.tr("Place your finger flat on the sensor next to the touchpad, then lift.");
+                addDialog.hint = Translation.tr("Place your finger flat on the fingerprint sensor, then lift.");
             } else if (r("enroll-stage-passed")) {
                 addDialog.step = "enrolling";
                 addDialog.done = Math.min(page.stages, addDialog.done + 1);

@@ -23,7 +23,7 @@ Canvas {
     property double progress: 1
     property var morph: new Morph.Morph(roundedPolygon, roundedPolygon)
     property Animation animation: NumberAnimation {
-        // motion token (was 350 ms + a copied curve): fastSpatial on the shared expressive fast spatial curve
+        // fastSpatial on the shared expressive fast spatial curve
         duration: Appearance.animation.motion.scaled(Appearance.animation.motion.fastSpatial)
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial

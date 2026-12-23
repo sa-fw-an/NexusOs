@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Quickshell
 import qs.services
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.settings.components
 
@@ -58,7 +59,7 @@ SettingsPage {
                         asynchronous: true
                         cache: false
                         sourceSize.width: 640
-                        source: Config.options.background.wallpaperPath ? `file://${Config.options.background.wallpaperPath}` : ""
+                        source: FileUtils.fileUrl(Config.options.background.wallpaperPath)
                     }
                 }
                 ColumnLayout {

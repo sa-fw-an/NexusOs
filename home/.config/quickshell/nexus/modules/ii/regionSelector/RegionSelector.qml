@@ -24,6 +24,7 @@ Scope {
     property string saveTo: ""
     property int delay: 0
     function openHere(saveTo = "", delay = 0) {
+        GlobalStates.regionSelectorOpen = false; // it may still show the border of an area being recorded
         root.saveTo = saveTo;
         root.delay = delay;
         root.onScreen = ActiveScreen.name;
@@ -35,7 +36,6 @@ Scope {
             root.action = !record ? RegionSelection.SnipAction.Copy
                 : sound ? RegionSelection.SnipAction.RecordWithSound : RegionSelection.SnipAction.Record;
             root.selectionMode = RegionSelection.SelectionMode.RectCorners;
-            GlobalStates.regionSelectorOpen = false;
             root.openHere(saveTo, delay);
         }
     }

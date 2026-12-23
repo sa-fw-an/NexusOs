@@ -1,6 +1,6 @@
 # What's new in NexusOS
 
-A quick tour of everything added tonight. Open this any time from Spotlight: type **what's new**.
+A quick tour of the main features. Open this any time from Spotlight: type **what's new**.
 Settings live in **Settings** (Spotlight: type the page name) or, where noted, in `~/.config/nexusos/config.json`.
 
 ## Shortcuts at a glance
@@ -36,7 +36,6 @@ Settings live in **Settings** (Spotlight: type the page name) or, where noted, i
 
 - Enter pastes into the window you were in; Ctrl + Enter only copies.
 - **Pin** entries to keep them at the top. Delete removes an entry.
-- Entries that look like passwords, tokens or keys are **masked** in the preview.
 
 ## Mission Control (Super + Tab)
 
@@ -80,11 +79,11 @@ To change it, edit `focusMode` in `config.json`:
 
 ## Night server mode
 
-When the lid is closed and nobody has touched anything for 5 minutes, or between 01:00 and sunrise after 10 idle minutes, the desktop becomes a calm server scene. It shows a big clock, host, uptime and temperature, health cookies for SSH, the tunnel and Remote Desktop, and the last logins.
+When the lid is closed and nobody has touched anything for 5 minutes, or between 01:00 and sunrise after 10 idle minutes, the desktop becomes a calm server scene. It shows a big clock, host, uptime and temperature, health cookies for SSH and Remote Desktop, and the last logins.
 
 Any input, sunrise, opening the lid or locking ends it.
 
-**Turn it off**: `nightServer.enable: false` in `config.json`. Change the lid delay with `nightServer.lidIdleSeconds`.
+It is off in a new installation. **Turn it on or off**: `nightServer.enable` in `config.json`. Change the lid delay with `nightServer.lidIdleSeconds`.
 
 ## Lock screen
 
@@ -97,9 +96,9 @@ Any input, sunrise, opening the lid or locking ends it.
 
 ## The heartbeat cookie
 
-A small cookie in the bar shows the server's health at a glance: SSH, the Cloudflare tunnel and Remote Desktop.
+A small cookie in the bar shows the server's health at a glance: SSH, Remote Desktop and, if you use one, a Cloudflare tunnel.
 
-- **Calm "good" shape, bar colour**: all three are up.
+- **Calm "good" shape, bar colour**: everything is up.
 - **Red "alert" shape**: one of them is down.
 - **One soft beat**: something just happened (a login, a connection, a tunnel change).
 
@@ -159,4 +158,4 @@ To regenerate the logo, run `~/.config/fastfetch/nexus-pixel.py`.
 
 ## If something looks wrong
 
-Backups of everything changed tonight are in `~/.local/share/nexus-backups/` (one folder per change, with a timestamp).
+See *Recovery* in `~/.config/nexusos/GUIDE.md`: restarting the shell parts, and where the logs are.

@@ -24,17 +24,8 @@ Singleton {
 
     function load() {} // referenced from shell.qml so the singleton exists from startup
 
-    readonly property string prevFile: `${Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/nexus-lowpower.prev`
-    readonly property string applyCmd: `f='${prevFile}'
-[ -f "$f" ] || { for k in decoration:blur:enabled decoration:shadow:enabled animations:enabled; do hyprctl getoption -j "$k" | jq -r 'if .bool == null then (.int // 1) elif .bool then 1 else 0 end'; done | tr '\\n' ' ' > "$f.tmp" && mv -f "$f.tmp" "$f"; }
-hyprctl eval 'hl.config({ decoration = { blur = { enabled = false }, shadow = { enabled = false } }, animations = { enabled = false } })' >/dev/null`
-    readonly property string restoreCmd: `f='${prevFile}'
-[ -f "$f" ] || exit 0
-read -r b s a < "$f"; t() { [ "$1" = 0 ] && echo false || echo true; }
-hyprctl eval "hl.config({ decoration = { blur = { enabled = $(t $b) }, shadow = { enabled = $(t $s) } }, animations = { enabled = $(t $a) } })" >/dev/null && rm -f "$f"`
-
     function sync() {
-        Quickshell.execDetached(["bash", "-c", root.active ? root.applyCmd : root.restoreCmd]);
+        Quickshell.execDetached([Quickshell.shellPath("scripts/hyprland/effects.sh"), "lowpower", root.active ? "on" : "off"]);
     }
     onActiveChanged: syncTimer.restart()
     // debounce: plugging in / out flickers onBattery for a moment

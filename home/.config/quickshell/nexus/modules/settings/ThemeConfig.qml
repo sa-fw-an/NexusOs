@@ -61,6 +61,26 @@ SettingsPage {
         MaterialThemeLoader.wipeOnNextChange();
         Quickshell.execDetached(["bash", "-c", `'${page.switchwall}' ${args}`]);
     }
+    function isTime(t) { return /^([01]?\d|2[0-3]):[0-5]\d$/.test(t.trim()); }
+    // the switches of "Colours in apps" take effect now, not at the next theme change
+    Connections {
+        target: Config.options.appearance.wallpaperTheming
+        function onEnableAppsAndShellChanged() { appColours.restart(); }
+        function onEnableQtAppsChanged() { appColours.restart(); }
+        function onEnableTerminalChanged() { appColours.restart(); }
+    }
+    Connections {
+        target: Config.options.appearance.wallpaperTheming.terminalGenerationProps
+        function onForceDarkModeChanged() { appColours.restart(); }
+        function onHarmonyChanged() { appColours.restart(); }
+        function onHarmonizeThresholdChanged() { appColours.restart(); }
+        function onTermFgBoostChanged() { appColours.restart(); }
+    }
+    Timer {
+        id: appColours
+        interval: 600
+        onTriggered: Quickshell.execDetached([page.switchwall, "--noswitch"])
+    }
     function applyPreset(id) {
         if (id === page.presetId || page.pending) return;
         page.pending = `preset:${id}`;
@@ -309,7 +329,7 @@ SettingsPage {
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     sourceSize.width: 144
-                    source: Config.options.background.wallpaperPath ? `file://${Config.options.background.wallpaperPath}` : ""
+                    source: FileUtils.fileUrl(Config.options.background.wallpaperPath)
                 }
             }
         }
@@ -371,10 +391,7 @@ SettingsPage {
             }
             SettingsButton {
                 label: Translation.tr("Pick from screen")
-                onClicked: {
-                    page.pending = "accent:pick";
-                    page.runSwitchwall("--noswitch --color");
-                }
+                onClicked: page.runSwitchwall("--noswitch --color")
             }
         }
         SettingsRow {
@@ -393,7 +410,7 @@ SettingsPage {
                 current: Config.options.appearance.palette.type
                 onSelected: v => {
                     Config.options.appearance.palette.type = v;
-                    if (page.source !== "preset") page.runSwitchwall("--noswitch");
+                    if (page.source !== "preset") page.runSwitchwall(`--noswitch --type ${v}`); // the config file is written a moment later
                 }
             }
         }
@@ -490,7 +507,7 @@ SettingsPage {
             SettingsTextField {
                 implicitWidth: 90
                 text: Config.options.appearance.autoDarkMode.lightTime
-                onEditingFinished: if (/^\d{1,2}:\d{2}$/.test(text.trim())) Config.options.appearance.autoDarkMode.lightTime = text.trim()
+                onEditingFinished: if (page.isTime(text)) Config.options.appearance.autoDarkMode.lightTime = text.trim(); else text = Config.options.appearance.autoDarkMode.lightTime
             }
         }
         SettingsRow {
@@ -500,7 +517,7 @@ SettingsPage {
             SettingsTextField {
                 implicitWidth: 90
                 text: Config.options.appearance.autoDarkMode.darkTime
-                onEditingFinished: if (/^\d{1,2}:\d{2}$/.test(text.trim())) Config.options.appearance.autoDarkMode.darkTime = text.trim()
+                onEditingFinished: if (page.isTime(text)) Config.options.appearance.autoDarkMode.darkTime = text.trim(); else text = Config.options.appearance.autoDarkMode.darkTime
             }
         }
     }
@@ -766,7 +783,7 @@ SettingsPage {
                 asynchronous: true
                 sourceSize.width: 240
                 opacity: sc.kind === "glass" ? 1 : 0.35
-                source: Config.options.background.wallpaperPath ? `file://${Config.options.background.wallpaperPath}` : ""
+                source: FileUtils.fileUrl(Config.options.background.wallpaperPath)
             }
             // hard / glow shadow under the panel
             Rectangle {

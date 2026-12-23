@@ -48,6 +48,11 @@ payload=$(jq -n \
 # Get API key
 API_KEY=$(secret-tool lookup 'application' 'nexusos' | jq -r '.apiKeys.gemini')
 
+if [[ -z "$API_KEY" || "$API_KEY" == null ]]; then
+    notify-send "Translation not started" "It needs a Gemini API key: add it in the AI chat." -a "$NOTIFICATION_APP_NAME"
+    exit 1
+fi
+
 # Notify start
 notify-send "Translation started" "Will take 2 minutes, and you'll be notified when it's done, so feel free to do something else in the meantime." -a "$NOTIFICATION_APP_NAME"
 
@@ -60,6 +65,12 @@ response=$(curl "https://generativelanguage.googleapis.com/v1beta/models/${MODEL
 # echo "$response" | jq
 
 # Write the result
-echo "$response" | jq -r '.candidates[0].content.parts[0].text' > "${TRANSLATIONS_TARGET_DIR}/${TARGET_LOCALE}.json"
+target="${TRANSLATIONS_TARGET_DIR}/${TARGET_LOCALE}.json"
+if ! jq -r '.candidates[0].content.parts[0].text // empty' <<<"$response" > "$target.tmp" || ! jq -e 'type == "object"' "$target.tmp" >/dev/null 2>&1; then
+    rm -f "$target.tmp"
+    notify-send "Translation failed" "No usable answer came back. Check the connection and the API key." -a "$NOTIFICATION_APP_NAME"
+    exit 1
+fi
+mv "$target.tmp" "$target"
 jq --arg locale "$TARGET_LOCALE" '.language.ui = $locale' "$SHELL_CONFIG_FILE" > "${SHELL_CONFIG_FILE}.tmp" && mv "${SHELL_CONFIG_FILE}.tmp" "$SHELL_CONFIG_FILE"
 notify-send "Translation complete" "Enjoy! In case you wanna refine it, the file is in ${TRANSLATIONS_TARGET_DIR}/${TARGET_LOCALE}.json" -a "$NOTIFICATION_APP_NAME"

@@ -136,7 +136,7 @@ PanelWindow {
             instanceUid: win.uid
             instanceType: win.type
             bgScreen: win.bgScreen
-            desktopShown: win.desktopShown && !win.covered
+            desktopShown: win.wanted && !win.covered
             hostOffsetX: 0
             hostOffsetY: 0
         }

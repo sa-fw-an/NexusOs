@@ -151,7 +151,7 @@ SettingsPage {
         }
         // apps already in the list can't be added twice; Enter adds the picked (or first) match
         function isAdded(id) {
-            return page.hs.startup.some(a => a.cmd === `gtk-launch ${id}`);
+            return page.hs.startup.some(a => a.cmd === page.hs.launchCommand(id));
         }
         SettingsTextField {
             id: appSearch
@@ -238,7 +238,7 @@ SettingsPage {
                 enabled: addDialog.picked.length > 0
                 onClicked: {
                     const e = DesktopEntries.byId(addDialog.picked);
-                    page.hs.setStartup(page.hs.startup.concat([{ name: e?.name ?? addDialog.picked, cmd: `gtk-launch ${addDialog.picked}`, enabled: true }]));
+                    page.hs.setStartup(page.hs.startup.concat([{ name: e?.name ?? addDialog.picked, cmd: page.hs.launchCommand(addDialog.picked), enabled: true }]));
                     addDialog.close();
                 }
             }

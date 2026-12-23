@@ -27,9 +27,8 @@ Item {
     readonly property bool weatherOk: typeof Weather.data?.lastRefresh === "string" && Weather.data.lastRefresh.length > 0
     readonly property var weather: root.fake?.weather ?? (root.weatherOk
         ? { temp: Weather.data.temp, icon: Weather.condition.icon, text: Weather.condition.text } : null)
-    // lock2: the waiting (unread) ones, as the setting says ("how many notifications are waiting"): it counted the
-    // whole 7-day history, so the lock screen said "137 notifications" for ones already read. macOS / GNOME list
-    // only what came in unseen. Muted apps are not counted (Notifications.unread skips them too).
+    // the waiting (unread) ones, as the setting says ("how many notifications are waiting"), not the 7-day history;
+    // macOS / GNOME list only what came in unseen. Muted apps are not counted (Notifications.unread skips them too).
     readonly property int notifCount: root.fake?.notifications ?? Notifications.unread
     readonly property var notifs: root.fake?.notifs ?? (Notifications.unread > 0
         ? Notifications.list.filter(n => n && !Notifications.isMuted(n.appName)).slice(-Math.min(3, Notifications.unread)).reverse() : [])

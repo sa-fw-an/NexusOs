@@ -43,3 +43,8 @@ end
 -- Shell overrides --
 require("hyprland.shellOverrides.main")
 
+-- Your own settings, last so they win (updates never touch this file) --
+if is_file_exists(HOME .. "/.config/nexusos/my/hyprland.lua") then
+    dofile(HOME .. "/.config/nexusos/my/hyprland.lua")
+end
+

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 
 import qs
 import qs.services
+import qs.services.core
 import qs.modules.common
 import qs.modules.common.functions
 import qs.services.media.history
@@ -57,7 +58,7 @@ Singleton {
 
     // ---- open / close ------------------------------------------------------------------------
     function show(name) {
-        root.screenName = name || ActiveScreen.name;
+        root.screenName = Screens.has(name) ? name : ActiveScreen.name;
         root.mapped = true;
         root.open = true;
         if (!appsProc.done && !appsProc.running) appsProc.running = true;
@@ -69,6 +70,10 @@ Singleton {
     }
     // called by the card once its close animation has finished
     function closed() { if (!root.open) root.mapped = false; }
+    Connections { // its screen is gone, and the card with it
+        target: Screens
+        function onScreensChanged() { if (root.mapped && !Screens.has(root.screenName)) { root.open = false; root.mapped = false; } }
+    }
 
     IpcHandler {
         target: "mediaIsland"
@@ -151,7 +156,7 @@ Singleton {
             "art", root.artDir, target, url]
         stdout: StdioCollector {
             onStreamFinished: {
-                if (text.trim() === "ok" && artProc.url === root.artUrl) root.artSource = `file://${artProc.target}`;
+                if (artProc.url === root.artUrl) root.artSource = text.trim() === "ok" ? `file://${artProc.target}` : "";
             }
         }
     }
@@ -176,7 +181,7 @@ Singleton {
             "art", root.artDir, target]
         stdout: StdioCollector {
             onStreamFinished: {
-                if (text.trim() === "ok" && artDataProc.url === root.artUrl) root.artSource = `file://${artDataProc.target}`;
+                if (artDataProc.url === root.artUrl) root.artSource = text.trim() === "ok" ? `file://${artDataProc.target}` : "";
             }
         }
     }

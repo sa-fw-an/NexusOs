@@ -8,7 +8,7 @@ What the installer installs is in `ubuntu.txt`. Only names that differ are liste
 | quickshell | quickshell; 26.04: built from the pinned source |
 | hyprland headers (in the same package) | hyprland-dev and the -dev packages in `[plugins]`; 26.04: in the PPA's hyprland |
 | hyprpolkitagent | not needed, the shell has its own password dialog |
-| qt6-5compat, qt6-multimedia, qt6-positioning ... | qml6-module-qt5compat-graphicaleffects, qml6-module-qtmultimedia, qml6-module-qtpositioning ... |
+| qt6-multimedia, qt6-positioning ... | qml6-module-qtmultimedia, qml6-module-qtpositioning ... |
 | qt6-imageformats, qt6-svg | qt6-image-formats-plugins, qt6-svg-plugins |
 | kirigami, syntax-highlighting | qml6-module-org-kde-kirigami, qml6-module-org-kde-syntaxhighlighting |
 | pipewire, pipewire-pulse, pipewire-alsa | pipewire-audio, pipewire-pulse, pipewire-bin |
@@ -42,10 +42,10 @@ matugen, LocalSend, adw-gtk3, JetBrains Mono Nerd Font, Material Symbols, Readex
 | mpvpaper | video wallpapers |
 | mission-center | the task manager button opens btop |
 | darkly, kde-material-you-colors, breeze-plus | KDE apps use the Breeze style with NexusOS colours, breeze icons |
-| Settings > Recovery | its steps are for the Arch laptop's btrfs layout and start menu. "Previous versions" in Files shows only where snapper keeps snapshots you may read |
+| Settings > Recovery | its steps are for one btrfs layout and start menu on Arch. "Previous versions" in Files shows only where snapper keeps snapshots you may read |
 | coredumpctl (systemd-coredump) | when the shell freezes and is restarted, the saved evidence has no thread stacks; Ubuntu uses apport instead |
 
 ## Left out on purpose
 
-Laptop-specific parts of the Arch version: fingerprint driver, Intel graphics settings, remote desktop server, server mode, kernel copy on
+Parts of the Arch version for particular hardware or uses: fingerprint driver, Intel graphics settings, remote desktop server, server mode, kernel copy on
 the EFI partition, boot splash, snapshots (snapper, grub-btrfs). Also Docker, editors, browsers and other personal programs.

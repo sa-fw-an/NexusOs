@@ -11,7 +11,6 @@ import qs.modules.ii.screenCorners.edges
 
 Scope {
     id: screenCorners
-    readonly property Toplevel activeWindow: ToplevelManager.activeToplevel
     // with the sidebars off, a corner opens the Dashboard on the corner's own screen
     function cornerToggle(left, screen) {
         if (left ? Dashboard.leftSidebarOn : Dashboard.rightSidebarOn) {

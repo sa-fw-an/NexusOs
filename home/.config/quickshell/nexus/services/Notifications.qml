@@ -236,6 +236,7 @@ Singleton {
     }
     function wantsPopup(n) {
         if (!n) return false;
+        if (!GlobalStates.barOpen || Config.options.bar.vertical) return true; // no island to show the capsule
         if (!root.fitsCapsule(n)) return true;
         const acts = (n.actions ?? []).filter(a => a.identifier !== "default");
         return acts.length > 0 || (n.canReply ?? false) || ((n.image ?? "") !== "" && !(n.image ?? "").startsWith("image://icon/")) || parseInt(n.urgency ?? "1") >= 2 || (n.progress ?? -1) >= 0;
@@ -547,8 +548,8 @@ Singleton {
         id: exitTimerComponent
         Timer {
             required property int notificationId
-            // verify (follow-up): the card's fly-out scales with Animation speed, so the drop waits as long
-            interval: Appearance.animation.elementMoveExit.duration + 60 // 260 ms at 1x, as before
+            // the card's fly-out scales with Animation speed, so the drop waits as long
+            interval: Appearance.animation.elementMoveExit.duration + 60 // 260 ms at 1x
             running: true
             onTriggered: {
                 const n = root.list.find(x => x?.notificationId === notificationId);
@@ -660,7 +661,7 @@ esac`, "nexus-notif", verb, n.nexusFile]);
         if (notifServerIndex !== -1) {
             const notifServerNotif = notifServer.trackedNotifications.values[notifServerIndex];
             const action = notifServerNotif.actions.find((action) => action.identifier === notifIdentifier);
-            action.invoke()
+            action?.invoke()
         } 
         else {
             console.log("Notification not found in server: " + id)

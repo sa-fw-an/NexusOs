@@ -10,12 +10,15 @@ import QtQuick.Layouts
 Item {
     id: root
     readonly property bool ok: Weather.hasData // the one readiness flag
-    Component.onCompleted: { Weather.users++; if (!root.ok || Weather.data.cached || root.oldForecast) Weather.getData(); }
+    property bool counted: false // as a weather user, only while on screen: the page is kept when the Dashboard closes
+    function count(on) { if (on !== root.counted) { root.counted = on; Weather.users += on ? 1 : -1; } }
+    onVisibleChanged: root.count(root.visible)
+    Component.onCompleted: { root.count(root.visible); if (!root.ok || Weather.data.cached || root.oldForecast) Weather.getData(); }
     // a reply from before midnight still starts with yesterday (Caelestia services/Weather.qml asks by date)
     readonly property double dayStart: { const d = new Date(root.now); d.setHours(0, 0, 0, 0); return d.getTime(); }
     readonly property bool oldForecast: (Weather.data?.days ?? []).some(d => d.ts < root.dayStart)
     onDayStartChanged: if (root.ok && root.oldForecast) Weather.getData()
-    Component.onDestruction: Weather.users--
+    Component.onDestruction: root.count(false)
     // macOS Weather: relative "Updated 5 min ago", not an ambiguous "3:03 PM • 10/12/2026"
     property real now: Date.now()
     Timer { interval: 30000; running: root.visible; repeat: true; triggeredOnStart: true; onTriggered: root.now = Date.now() }

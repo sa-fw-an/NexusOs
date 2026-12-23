@@ -3,9 +3,10 @@
 -- wobble and are ~90% done in ~150 ms, fully settled in ~250 ms. They are velocity-aware, so an
 -- interrupted animation (e.g. reopening a closing window) stays fluid.
 -- Exits are short ease-out curves: things start leaving on the very next frame.
-hl.curve("nxSpring", { type = "spring", mass = 1, stiffness = 300, damping = 33 })   -- windows open
-hl.curve("nxSnappy", { type = "spring", mass = 1, stiffness = 360, damping = 36 })   -- workspaces / moves / zoom
-hl.curve("nxGentle", { type = "spring", mass = 1, stiffness = 260, damping = 31 })   -- special workspace / layers
+-- Hyprland 0.55/0.56 read the key as "dampening", 0.57 as "damping": both are set
+hl.curve("nxSpring", { type = "spring", mass = 1, stiffness = 300, damping = 33, dampening = 33 })   -- windows open
+hl.curve("nxSnappy", { type = "spring", mass = 1, stiffness = 360, damping = 36, dampening = 36 })   -- workspaces / moves / zoom
+hl.curve("nxGentle", { type = "spring", mass = 1, stiffness = 260, damping = 31, dampening = 31 })   -- special workspace / layers
 hl.curve("nxFade",   { type = "bezier", points = { { 0.25, 0.1 }, { 0.25, 1.0 } } }) -- ease (CSS default)
 hl.curve("nxOut",    { type = "bezier", points = { { 0.2, 0.0 }, { 0.0, 1.0 } } })   -- exits: ease-out, starts immediately
 

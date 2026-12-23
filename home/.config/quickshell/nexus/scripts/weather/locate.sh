@@ -4,6 +4,7 @@
 # only while this lookup does (about 20 s), so nothing stays in memory. Used by services/Weather.qml.
 export LC_ALL=C
 d=/usr/lib/geoclue-2.0/demos
+[ -x $d/agent ] || d=/usr/libexec/geoclue-2.0/demos
 [ -x $d/agent ] && [ -x $d/where-am-i ] || exit 1
 out=$(mktemp) || exit 1
 agent=; look=

@@ -27,10 +27,4 @@ act=$(notify-send -a "$name" -i "${icon:-dialog-information}" -t 8000 -h int:tra
     -A "show=Show" "“$name” is ready" 2>/dev/null)
 [ "$act" = "show" ] || exit 0
 # Show: a minimized window comes back onto the desktop you're on, then it gets focus (follows to its desktop)
-ws=$(hyprctl clients -j | jq -r --arg a "$addr" '.[]|select(.address==$a)|.workspace.name')
-[ -n "$ws" ] || exit 0
-if [ "$ws" = "special:minimized" ]; then
-    cur=$(hyprctl activeworkspace -j | jq -r .id)
-    hyprctl dispatch "hl.dsp.window.move({ workspace = $cur, follow = false, window = \"address:$addr\" })" >/dev/null
-fi
-hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null
+hyprctl dispatch "function() if not hl.get_window('address:$addr') then return end; if NXDESK then NXDESK.leave() end; if NXMIN and NXMIN.restore('$addr') then return end; hl.dispatch(hl.dsp.focus({ window = 'address:$addr' })); hl.dispatch(hl.dsp.window.bring_to_top()) end" >/dev/null

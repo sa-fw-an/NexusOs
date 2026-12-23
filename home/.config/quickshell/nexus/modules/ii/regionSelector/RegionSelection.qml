@@ -57,7 +57,8 @@ PanelWindow {
     property bool contentRegionOpacity: Config.options.regionSelector.targetRegions.contentRegionOpacity
 
     // Vars for indicators
-    readonly property var windows: [...HyprlandData.windowList].sort((a, b) => {
+    // Hyprland lists them bottom to top; the first match must be the one in front
+    readonly property var windows: [...HyprlandData.windowList].reverse().sort((a, b) => {
         // Sort floating=true windows before others
         if (a.floating === b.floating) return 0;
         return a.floating ? -1 : 1;
@@ -115,7 +116,7 @@ PanelWindow {
         const topLayers = layersOfThisMonitor?.levels["2"]
         if (!topLayers) return [];
         const nonBarTopLayers = topLayers
-            .filter(layer => !(layer.namespace.includes(":bar") || layer.namespace.includes(":verticalBar") || layer.namespace.includes(":dock")))
+            .filter(layer => !(layer.namespace === "nexus-focus" || layer.namespace.includes(":bar") || layer.namespace.includes(":verticalBar") || layer.namespace.includes(":dock")))
             .map(layer => {
             return {
                 at: [layer.x, layer.y],
@@ -307,20 +308,20 @@ PanelWindow {
     function shoot(kind, wait) {
         const fresh = wait > 0;
         const ts = Qt.formatDateTime(new Date(Date.now() + wait * 1000), "yyyy-MM-dd_HH.mm.ss");
-        const saveDir = kind === "save" || Config.options.screenSnip.savePath !== ""
-            ? (Config.options.screenSnip.savePath !== "" ? Config.options.screenSnip.savePath : "$(xdg-user-dir PICTURES)/Screenshots") : "";
-        const out = saveDir !== "" ? `${saveDir}/Screenshot_${ts}.png` : `${root.screenshotDir}/shot-${ts}.png`;
-        const outQ = saveDir !== "" ? `"${saveDir}/Screenshot_${ts}.png"` : root.q(out);
+        const ownDir = FileUtils.expandHome(Config.options.screenSnip.savePath);
+        const saveDir = ownDir !== "" ? root.q(ownDir) : kind === "save" ? '"$(xdg-user-dir PICTURES)/Screenshots"' : ""; // quoted for bash
+        const outQ = saveDir !== "" ? `${saveDir}/Screenshot_${ts}.png` : root.q(`${root.screenshotDir}/shot-${ts}.png`);
         const grab = fresh
             ? `grim -g '${Math.round(root.monitorOffsetX + root.regionX)},${Math.round(root.monitorOffsetY + root.regionY)} ${Math.round(root.regionWidth)}x${Math.round(root.regionHeight)}' ${outQ}`
             : `magick ${root.q(root.screenshotPath)} -crop ${root.pxW}x${root.pxH}+${Math.round(root.regionX * root.monitorScale)}+${Math.round(root.regionY * root.monitorScale)} +repage ${outQ}`;
         const title = kind === "save" ? Translation.tr("Screenshot saved") : Translation.tr("Screenshot copied");
-        const sub = `${root.pxW} × ${root.pxH}` + (saveDir !== "" ? "  ·  " + Translation.tr("Pictures/Screenshots") : "");
+        const sub = `${root.pxW} × ${root.pxH}` + (saveDir !== "" ? "  ·  " + (ownDir || Translation.tr("Pictures/Screenshots")) : "");
         const then = kind === "edit"
             ? `swappy -f ${outQ}`
             // image + file hint -> a popup card with the thumbnail and Open / Edit / Show in Files / Delete (Notifications.nexusActions)
             : `wl-copy < ${outQ}; notify-send -a ${root.q(Translation.tr("Screenshot"))} -i ${outQ} -h string:image-path:${outQ} -h string:x-nexus-file:${outQ} ${root.q(title)} ${root.q(sub)}`;
-        CaptureFlow.start(wait, root.screen.name, ["bash", "-c", `mkdir -p "$(dirname ${outQ})" && ${grab} && rm -f ${root.q(root.screenshotPath)} && { ${then}; }`]);
+        CaptureFlow.start(wait, root.screen.name, ["bash", "-c", `if mkdir -p "$(dirname ${outQ})" && ${grab}; then rm -f ${root.q(root.screenshotPath)}; ${then}; `
+            + `else notify-send -a ${root.q(Translation.tr("Screenshot"))} ${root.q(Translation.tr("Screenshot failed"))} ${root.q(Translation.tr("The picture could not be written."))}; fi`]);
         root.dismiss();
     }
     function startTimer(kind) { root.shoot(kind, root.delay > 0 ? root.delay : 3); }
@@ -344,8 +345,7 @@ PanelWindow {
             root.action = root.mouseButton === Qt.RightButton ? RegionSelection.SnipAction.Edit : RegionSelection.SnipAction.Copy;
         }
         
-        const screenshotDir = Config.options.screenSnip.savePath !== "" ? //
-            Config.options.screenSnip.savePath : "";
+        const screenshotDir = FileUtils.expandHome(Config.options.screenSnip.savePath);
         var screenshotAction = root.getScreenshotAction();
         const command = ScreenshotAction.getCommand(
             root.regionX * root.monitorScale, //
@@ -372,6 +372,11 @@ PanelWindow {
     }
     // the border around a recorded area goes away when the recording ends (record.sh empties its state file)
     property bool recordingSeen: false
+    Timer { // a recording that failed at once
+        interval: 3000
+        running: root.phase === RegionSelection.Phase.Post
+        onTriggered: if (!root.recordingSeen) root.dismiss()
+    }
     FileView {
         path: root.phase === RegionSelection.Phase.Post ? `${Quickshell.env("XDG_RUNTIME_DIR")}/nexus-recording` : ""
         watchChanges: true

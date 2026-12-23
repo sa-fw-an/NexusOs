@@ -211,7 +211,8 @@ SettingsPage {
                 destructive: true
                 onClicked: {
                     if (confirmClear.what === "clipboard")
-                        runner.run(["bash", "-c", "cliphist wipe; qs -c nexus ipc call cliphistService update >/dev/null 2>&1; true"], () => page.message = Translation.tr("Clipboard history cleared."));
+                        runner.run(["bash", "-c", "cliphist wipe && { qs -c nexus ipc call cliphistService update >/dev/null 2>&1; true; }"],
+                            code => page.message = code === 0 ? Translation.tr("Clipboard history cleared.") : Translation.tr("The clipboard history couldn't be cleared."));
                     else
                         runner.run(["bash", "-c", "rm -f \"$HOME/.local/share/recently-used.xbel\""], () => page.message = Translation.tr("File history cleared."));
                     confirmClear.close();
@@ -231,7 +232,7 @@ SettingsPage {
                 label: Translation.tr("Empty trash")
                 destructive: true // GNOME / macOS style an irreversible delete in red, not as the suggested action
                 onClicked: {
-                    runner.run(["gio", "trash", "--empty"], () => page.message = Translation.tr("Trash emptied."));
+                    runner.run(["gio", "trash", "--empty"], code => page.message = code === 0 ? Translation.tr("Trash emptied.") : Translation.tr("The trash couldn't be emptied."));
                     confirmTrash.close();
                 }
             }

@@ -1,4 +1,5 @@
 import QtQuick
+import qs.services
 import qs.modules.common.widgets
 import qs.modules.ii.background.widgets.kit
 
@@ -8,7 +9,7 @@ Item {
     required property Look look
     property date now: new Date()
     property bool compact: false
-    readonly property int weekStart: Qt.locale().firstDayOfWeek % 7
+    readonly property int weekStart: DateTime.calendarLocale.firstDayOfWeek % 7
     readonly property int lead: (new Date(now.getFullYear(), now.getMonth(), 1).getDay() - weekStart + 7) % 7
     readonly property int days: new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
     readonly property int rows: Math.ceil((lead + days) / 7)
@@ -22,7 +23,7 @@ Item {
             x: index * mg.cw; width: mg.cw; height: mg.ch
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            text: Qt.locale().dayName((mg.weekStart + index) % 7, Locale.ShortFormat).charAt(0)
+            text: DateTime.calendarLocale.dayName((mg.weekStart + index) % 7, Locale.ShortFormat).charAt(0)
             font.family: mg.look.font
             font.pixelSize: mg.fs
             color: mg.look.sub

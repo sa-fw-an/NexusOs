@@ -14,12 +14,14 @@
 .config/micro/colorschemes
 .config/micro/settings.json
 .config/nexusos/CREDITS.md
+.config/nexusos/GUIDE.md
 .config/nexusos/commands
 .config/nexusos/config.json
 .config/nexusos/keep.tmux.conf
 .config/nexusos/theme
 .config/nexusos/theme.json
 .config/nexusos/translations
+.config/nexusos/WHATS-NEW.md
 .config/pipewire
 .config/qt6ct
 .config/quickshell/mission
@@ -47,6 +49,7 @@
 .local/bin/nexus-mount-image
 .local/bin/nexus-paste-plain
 .local/bin/nexus-pick-image
+.local/bin/nexus-pkg
 .local/bin/nexus-qs-env
 .local/bin/nexus-qs-keeper
 .local/bin/nexus-qs-logclean
@@ -59,9 +62,12 @@
 .local/bin/nexus-versions
 .local/share/applications/localsend.desktop
 .local/share/applications/nexus-disk-image-mounter.desktop
+.local/share/applications/org.quickshell.desktop
 .local/share/color-schemes
 .local/share/fonts
 .local/share/icons/NexusOS
+.local/share/icons/NexusOS-dark
+.local/share/icons/NexusOS-light
 .local/share/icons/NexusOS-Tela
 .local/share/icons/NexusOS-Tela-dark
 .local/share/nautilus-python/extensions/nexusos.py

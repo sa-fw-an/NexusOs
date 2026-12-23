@@ -83,7 +83,12 @@ Singleton {
     // last one is old, or after a network change. Never more than maxLookups in 24 h, nothing stays running.
     // A fix from nearby Wi-Fi is good to some hundred metres; without known networks GeoClue only has the IP address
     // (25 km and more, and it can name the wrong city). So a rough fix counts only when it agrees with the saved city.
-    property bool gpsActive: Config.options.bar.weather.enableGPS
+    property bool gpsGaveUp: false // no fix came: the address-based place is used until the setting is switched again
+    readonly property bool gpsActive: Config.options.bar.weather.enableGPS && !root.gpsGaveUp
+    Connections {
+        target: Config.options.bar.weather
+        function onEnableGPSChanged() { root.gpsGaveUp = false; }
+    }
     readonly property int preciseWithin: 5000    // metres
     readonly property real sameCityWithin: 50    // km
     readonly property int maxLookups: 6
@@ -240,8 +245,8 @@ Singleton {
         if (root.useUSCS) {
             temp.wind = (data?.current?.windspeedMiles || 0) + " mph";
             temp.precip = (data?.current?.precipInches || 0) + " in";
-            temp.visib = (data?.current?.visibilityMiles || 0) + " m";
-            temp.press = (data?.current?.pressureInches || 0) + " psi";
+            temp.visib = (data?.current?.visibilityMiles || 0) + " mi";
+            temp.press = (data?.current?.pressureInches || 0) + " inHg";
             temp.temp += (data?.current?.temp_F || 0);
             temp.tempFeelsLike += (data?.current?.FeelsLikeF || 0);
             temp.temp += "°F";

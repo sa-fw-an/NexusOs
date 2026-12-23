@@ -152,7 +152,6 @@ Item {
             restSize: dockRoot.iconSize
             maxSize: dockRoot.iconPixels
             dark: dockRoot.dark
-            glyph: false
             symbol: item.kind === "trash" ? "delete" : item.kind === "desktop" ? "desktop_windows" : "apps"
             symbolWanted: dockRoot.iconsReady
             source: {

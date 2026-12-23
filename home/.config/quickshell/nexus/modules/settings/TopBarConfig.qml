@@ -56,13 +56,6 @@ SettingsPage {
             title: Translation.tr("Always show numbers")
             path: "bar.workspaces.alwaysShowNumbers"
         }
-        CfgSlider {
-            visible: !Config.options.bar.workspaces.alwaysShowNumbers
-            title: Translation.tr("Show numbers after holding Super for")
-            path: "bar.workspaces.showNumberDelay"
-            from: 0; to: 1000; stepSize: 50
-            unit: " ms"
-        }
         CfgSwitch {
             title: Translation.tr("Show app icons")
             path: "bar.workspaces.showAppIcons"

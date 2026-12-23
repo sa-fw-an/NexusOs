@@ -114,5 +114,6 @@ Singleton {
     FileView {
         id: fileOsRelease
         path: "/etc/os-release"
+        blockAllReads: true
     }
 }

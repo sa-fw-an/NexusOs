@@ -23,8 +23,15 @@ Popup {
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
-    onOpened: HyprSettings.modalCount += 1
-    onClosed: HyprSettings.modalCount = Math.max(0, HyprSettings.modalCount - 1)
+    property bool counted: false
+    function count(on) {
+        if (counted === on) return;
+        counted = on;
+        HyprSettings.modalCount += on ? 1 : -1;
+    }
+    onOpened: count(true)
+    onClosed: count(false)
+    Component.onDestruction: count(false) // the window went away with the dialog open: onClosed never came
 
     Overlay.modal: Rectangle {
         color: Qt.alpha(Appearance.m3colors.m3scrim, 0.35)

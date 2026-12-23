@@ -34,6 +34,11 @@ SettingsPage {
         p.running = true;
     }
 
+    function wiredDone(code, on, dev) {
+        page.message = code === 0 ? "" : (on ? Translation.tr("Couldn't connect “%1”.") : Translation.tr("Couldn't disconnect “%1”.")).arg(dev.connection || dev.device);
+        page.refresh();
+    }
+
     Component {
         id: runner
         Process {
@@ -99,7 +104,7 @@ SettingsPage {
                 checked: modelData.state === "connected"
                 onToggled: v => {
                     if (!v && !Network.active) confirmWired.ask(modelData);
-                    else page.run(["nmcli", "device", v ? "connect" : "disconnect", modelData.device], () => page.refresh());
+                    else page.run(["nmcli", "device", v ? "connect" : "disconnect", modelData.device], code => page.wiredDone(code, v, modelData));
                 }
             }
         }
@@ -239,7 +244,7 @@ SettingsPage {
             SettingsButton {
                 label: Translation.tr("Disconnect")
                 destructive: true
-                onClicked: { confirmWired.close(); page.run(["nmcli", "device", "disconnect", confirmWired.device.device], () => page.refresh()); }
+                onClicked: { confirmWired.close(); page.run(["nmcli", "device", "disconnect", confirmWired.device.device], code => page.wiredDone(code, false, confirmWired.device)); }
             }
         ]
     }

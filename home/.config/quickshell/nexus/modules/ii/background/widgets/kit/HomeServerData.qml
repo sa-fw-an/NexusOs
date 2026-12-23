@@ -144,7 +144,7 @@ Singleton {
     }
 
     // ---- network speeds (in-process, no fork)
-    FileView { id: netDev; path: "/proc/net/dev" }
+    FileView { id: netDev; path: "/proc/net/dev"; blockAllReads: true } // else text() is the reading before reload()
     Timer {
         interval: 5000
         repeat: true

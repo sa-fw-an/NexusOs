@@ -2,6 +2,7 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import qs.services
+import qs.services.core
 import qs.services.dashboard.recents
 import qs.modules.common
 import qs.modules.common.functions
@@ -29,7 +30,7 @@ Singleton {
     property string tab: "overview"
 
     function show(name, tabName) {
-        root.screenName = name || ActiveScreen.name;
+        root.screenName = Screens.has(name) ? name : ActiveScreen.name;
         if (tabName && root.tabs.includes(tabName)) root.tab = tabName;
         root.mapped = true;
         root.built = GlobalStates.barOpen;
@@ -136,6 +137,16 @@ Singleton {
         root.loadData();
         root.built = true;
     }
+    // its screen is gone (a display unplugged, a Remote Desktop session over): the panel went with it and can't report
+    // that it closed. Left open, it would hold back every notification pop-up.
+    Connections {
+        target: Screens
+        function onScreensChanged() {
+            if (!root.built && !root.mapped || Screens.has(root.screenName)) return;
+            root.hide();
+            root.release();
+        }
+    }
     function closed() {
         if (root.open) return;
         root.mapped = false;
@@ -240,9 +251,9 @@ Singleton {
         Quickshell.execDetached(["cp", "-f", "--", path, `${path}.broken`]);
     }
     function savePins() { root.loadData(); pinsFile.setText(JSON.stringify(root.pins, null, 1)); }
-    function fileUrl(path) { return "file://" + path.split("/").map(encodeURIComponent).join("/"); }
     function addPin(url, asKind) { root.loadData(); // asKind: known already (else told from the name)
-        let p = decodeURIComponent(FileUtils.trimFileProtocol(`${url}`));
+        let p = `${url}`; // only a URL is percent-encoded; a plain path may hold a "%" of its own
+        if (p.startsWith("file://")) p = decodeURIComponent(p.slice(7));
         if (!p || root.pins.some(x => x.path === p)) return;
         const name = p.split("/").filter(s => s.length > 0).pop() ?? p;
         const kind = asKind ? asKind : p.endsWith(".desktop") ? "app" : /\.[A-Za-z0-9]{1,6}$/.test(name) ? "file" : "folder";

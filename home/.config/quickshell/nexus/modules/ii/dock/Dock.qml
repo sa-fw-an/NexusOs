@@ -1071,12 +1071,13 @@ Scope {
                                 action: () => a.execute()
                             });
                         }
-                        const pinned = root.isPinned(it.appKey);
+                    }
+                    const pinned = root.isPinned(it.appKey);
+                    if (entry || pinned) // an app that is gone can still be unpinned
                         entries.push({
                             text: pinned ? Translation.tr("Unpin") : Translation.tr("Pin"),
                             action: () => root.setPinned(it.appId, !pinned)
                         });
-                    }
                     if (tl.length > 0) {
                         entries.push({
                             separator: true
@@ -1235,7 +1236,6 @@ Scope {
                         restSize: root.iconSize
                         maxSize: root.iconPixels
                         dark: root.dark
-                        glyph: false
                         source: root.iconFor(modelData.appId)
                         Component.onCompleted: leaveAnim.restart()
                         ParallelAnimation {
@@ -1308,7 +1308,7 @@ Scope {
             // Dragged icon follows the pointer
             Item {
                 id: ghost
-                visible: root.dragKey.length > 0
+                visible: root.dragKey.length > 0 && hoverArea.pressed // on the dock it is dragged on, not on every screen's
                 readonly property var it: root.itemByKey[root.dragKey] ?? ghost.lastIt
                 property var lastIt: null
                 onItChanged: if (it)

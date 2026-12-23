@@ -4,7 +4,8 @@
 # app for ISO/IMG files at all. udisksctl loop-setup + mount; Arch's udisks2 policy asks for the admin password once
 # (loop-setup = auth_admin_keep), through the shell's polkit dialog.
 for f in "$@"; do
-    f=${f#file://}; f=$(printf '%b' "${f//%/\\x}")
+    # only a file:// address is percent-encoded; a plain path may contain a real "%" or "\"
+    case "$f" in file://*) f=${f#file://}; f=${f//\\/\\\\}; f=$(printf '%b' "${f//%/\\x}") ;; esac
     [ -f "$f" ] || { notify-send -a Files "Couldn't open the disk image" "$f is not a file"; continue; }
     out=$(udisksctl loop-setup -r -f "$f" 2>&1) || { notify-send -a Files "Couldn't open the disk image" "${out##*: }"; continue; }
     loop=$(grep -o '/dev/loop[0-9]*' <<<"$out" | head -n 1)

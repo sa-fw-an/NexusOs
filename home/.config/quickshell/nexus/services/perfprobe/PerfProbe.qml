@@ -6,12 +6,12 @@ import qs.services.perfcount
 
 /**
  * NexusOS perf probe. Costs nothing until asked:
- *  - Frame counter (ECOSYSTEM T7: "count frames per window"): `qs -c nexus ipc call perfProbe start 30` counts the
+ *  - Frame counter ("count frames per window"): `qs -c nexus ipc call perfProbe start 30` counts the
  *    swapped frames of every window that carries a FrameTap (bar, dock, background, screen corners, desktop widgets).
  *    `... perfProbe result` → JSON [{window, frames, fps}] busiest first. Off by default: no connections, no timers.
  *  - Memory log: after every (re)load, one line "time label pss_kb rss_kb threads" in
  *    ~/.local/state/nexus-perf/shell-mem.tsv ("loaded" at start, "settled" 60 s later). Reload growth = settled(n) − settled(n−1).
- *  - Memory notice (ECOSYSTEM F18): every 10 min, VmRSS > 600 MB → one notification per 24 h suggesting a restart.
+ *  - Memory notice: every 10 min, VmRSS > 600 MB → one notification per 24 h suggesting a restart.
  *    Never restarts anything by itself.
  */
 Scope {

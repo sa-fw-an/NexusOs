@@ -349,6 +349,7 @@ function NX.hot_corner(corner, action)
         local m = hl.get_monitor_at(p.x, p.y)
         if not m then return end
         local w, h = m.width / m.scale, m.height / m.scale
+        if (m.transform or 0) % 2 == 1 then w, h = h, w end      -- a rotated screen
         local cx = hc.corner:find("left") and m.x or (m.x + w - 1)
         local cy = hc.corner:find("top") and m.y or (m.y + h - 1)
         local d = math.max(math.abs(p.x - cx), math.abs(p.y - cy))

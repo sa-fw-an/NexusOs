@@ -187,6 +187,8 @@ Item {
         if (hovered) Notifications.pauseTimeout(notif.notificationId);
         else Notifications.resumeTimeout(notif.notificationId);
     }
+    // replaced by a newer one while the pointer was on it: its time runs on
+    Component.onDestruction: if (popup && notif && hovered) Notifications.resumeTimeout(notif.notificationId)
 
     // stacked cards of the same app behind this one
     Repeater {

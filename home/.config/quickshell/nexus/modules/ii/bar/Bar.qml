@@ -278,15 +278,4 @@ Scope {
             GlobalStates.setBar(false, "user");
         }
     }
-
-    // with the bar hidden (or locked away) the Dashboard still opens, standalone, top-centre
-    // of the user's screen (with the bar up it grows out of the bar clock instead: BarContent.qml)
-    LazyLoader {
-        active: Dashboard.mapped && !GlobalStates.barOpen
-        component: DashboardPanel {
-            screen: ActiveScreen.screen
-            fromClock: false
-            anchorRect: Qt.rect((ActiveScreen.screen?.width ?? 1920) / 2 - 80, 6, 160, 28)
-        }
-    }
 }

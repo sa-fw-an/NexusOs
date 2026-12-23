@@ -15,26 +15,15 @@ Singleton {
     id: root
     property bool on: false
 
-    readonly property string dir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
-    readonly property string prevFile: `${root.dir}/nexus-gamemode.prev`
-    // while "Lighter effects on battery" is active the live values are already off: take the ones it saved
-    readonly property string applyCmd: `f='${root.prevFile}'; lp='${root.dir}/nexus-lowpower.prev'
-[ -f "$f" ] || { if [ -s "$lp" ]; then cat "$lp"; else for k in decoration:blur:enabled decoration:shadow:enabled animations:enabled; do hyprctl getoption -j "$k" | jq -r 'if .bool == null then (.int // 1) elif .bool then 1 else 0 end'; done | tr '\\n' ' '; fi > "$f.tmp" && mv -f "$f.tmp" "$f"; }
-hyprctl eval 'hl.config({ decoration = { blur = { enabled = false }, shadow = { enabled = false } }, animations = { enabled = false } })' >/dev/null`
-    readonly property string restoreCmd: `f='${root.prevFile}'
-[ -f "$f" ] || exit 0
-read -r b s a < "$f"; t() { [ "$1" = 0 ] && echo false || echo true; }
-hyprctl eval "hl.config({ decoration = { blur = { enabled = $(t $b) }, shadow = { enabled = $(t $s) } }, animations = { enabled = $(t $a) } })" >/dev/null && rm -f "$f"`
+    readonly property string prevFile: `${Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/nexus-gamemode.prev`
 
     function toggle() {
+        if (run.running) return; // a second click before the first has landed
         root.on = !root.on;
-        run.command = ["bash", "-c", root.on ? root.applyCmd : root.restoreCmd];
+        run.command = [Quickshell.shellPath("scripts/hyprland/effects.sh"), "gamemode", root.on ? "on" : "off"];
         run.running = true;
     }
-    Process {
-        id: run
-        onExited: if (!root.on && LowPower.active) LowPower.sync() // on battery: its lighter effects stay
-    }
+    Process { id: run }
     Process {
         running: true
         command: ["test", "-f", root.prevFile]

@@ -32,8 +32,9 @@ def files():
         if os.path.isfile(t):
             yield t
         elif os.path.isdir(t):
-            for d, dirs, fs in os.walk(t):
-                dirs[:] = [x for x in dirs if not x.startswith(".")] if rec else []
+            for d, dirs, fs in os.walk(t, followlinks=True):  # like the grid's `find -L`; the depth ends link loops
+                deep = os.path.relpath(d, t).count(os.sep) + (d != t)
+                dirs[:] = [x for x in dirs if not x.startswith(".")] if rec and deep < 3 else []
                 for f in fs:
                     if f.rsplit(".", 1)[-1].lower() in exts:
                         yield os.path.join(d, f)

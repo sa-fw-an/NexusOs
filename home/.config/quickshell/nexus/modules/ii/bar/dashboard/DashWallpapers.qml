@@ -321,7 +321,7 @@ Item {
                 id: previewImg
                 anchors.fill: parent
                 visible: false
-                source: preview.path !== "" ? `file://${preview.path}` : ""
+                source: FileUtils.fileUrl(preview.path)
                 sourceSize.width: 1280
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
@@ -358,7 +358,7 @@ Item {
         Card { // action bar: a card with Settings buttons
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 12 }
             height: 52
-            opacity: preview.shown && wipe.r > preview.target * 0.6 ? 1 : 0
+            opacity: preview.shown && (previewImg.status === Image.Error || wipe.r > preview.target * 0.6) ? 1 : 0
             Behavior on opacity { Anim { type: Anim.DefaultEffects } }
             RowLayout {
                 anchors.fill: parent

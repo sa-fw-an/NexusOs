@@ -2,6 +2,7 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import qs.modules.common
+import "../modules/common/sun/SunTimes.js" as Sun
 import QtQuick
 import QtQuick.Effects
 import Quickshell
@@ -128,8 +129,8 @@ Singleton {
     readonly property bool effectiveDark: (transitionActive && !committed) ? pendingDark : Appearance.m3colors.darkmode
 
     // printErrors off: a mode's cache does not exist until that mode has been generated once (readCache() returns "")
-    FileView { id: darkCache; path: `${root.modesDir}/dark/colors.json`; blockLoading: true; printErrors: false }
-    FileView { id: lightCache; path: `${root.modesDir}/light/colors.json`; blockLoading: true; printErrors: false }
+    FileView { id: darkCache; path: `${root.modesDir}/dark/colors.json`; blockAllReads: true; printErrors: false }
+    FileView { id: lightCache; path: `${root.modesDir}/light/colors.json`; blockAllReads: true; printErrors: false }
 
     function readCache(dark) {
         const v = dark ? darkCache : lightCache
@@ -275,27 +276,6 @@ Singleton {
     property var lastAutoDark: null
     property string autoDarkStatus: ""
 
-    function parseCoord(s, degDigits) { // ±DDMM[SS] / ±DDDMM[SS]
-        const sign = s[0] === "-" ? -1 : 1
-        const d = s.slice(1)
-        const deg = Number(d.slice(0, degDigits)), min = Number(d.slice(degDigits, degDigits + 2)), sec = Number(d.slice(degDigits + 2) || 0)
-        return sign * (deg + min / 60 + sec / 3600)
-    }
-    function sunTimes(date, lat, lon) { // NOAA approximation; null in polar day/night
-        const rad = Math.PI / 180
-        const start = new Date(date.getFullYear(), 0, 0)
-        const n = Math.floor((date - start) / 86400000)
-        const g = 2 * Math.PI / 365 * (n - 1)
-        const eqt = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g))
-        const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g)
-            + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g)
-        const cosH = (Math.cos(90.833 * rad) - Math.sin(lat * rad) * Math.sin(decl)) / (Math.cos(lat * rad) * Math.cos(decl))
-        if (cosH > 1 || cosH < -1) return null
-        const ha = Math.acos(cosH) / rad
-        const utcMidnight = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
-        return { sunrise: new Date(utcMidnight + (720 - 4 * (lon + ha) - eqt) * 60000),
-                 sunset: new Date(utcMidnight + (720 - 4 * (lon - ha) - eqt) * 60000) }
-    }
     function minutesOf(hhmm) {
         const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm).trim())
         return m ? (Number(m[1]) % 24) * 60 + Number(m[2]) : -1
@@ -314,7 +294,7 @@ Singleton {
             return !light
         }
         if (isNaN(root.sunLat)) return null
-        const s = root.sunTimes(now, root.sunLat, root.sunLon)
+        const s = Sun.sunTimes(now, root.sunLat, root.sunLon)
         if (!s) return null
         root.autoDarkStatus = `Sunrise ${root.fmt(s.sunrise)} · sunset ${root.fmt(s.sunset)} (${root.timeZone.split("/").pop().replace(/_/g, " ")})`
         return now < s.sunrise || now >= s.sunset
@@ -356,17 +336,14 @@ Singleton {
     }
     Process {
         id: tzProc
-        // the /etc/localtime link first, as Weather.qml (what timedated itself writes; `timedatectl`
-        // D-Bus-activates systemd-timedated at every shell start)
-        command: ["bash", "-c", "tz=$(readlink /etc/localtime 2>/dev/null | sed -n 's|.*/zoneinfo/||p'); [ -n \"$tz\" ] || tz=$(timedatectl show -p Timezone --value 2>/dev/null); echo \"$tz\"; awk -F'\\t' -v tz=\"$tz\" '$3 == tz { print $2; exit }' /usr/share/zoneinfo/zone1970.tab"]
+        command: ["bash", "-c", Sun.tzCommand]
         stdout: StdioCollector {
             onStreamFinished: {
-                const l = this.text.trim().split("\n")
-                root.timeZone = l[0] ?? ""
-                const m = /^([+-]\d{4,6})([+-]\d{5,7})$/.exec(l[1] ?? "")
-                if (m) {
-                    root.sunLat = root.parseCoord(m[1], 2)
-                    root.sunLon = root.parseCoord(m[2], 3)
+                const place = Sun.parseTz(this.text)
+                root.timeZone = place?.zone ?? ""
+                if (place) {
+                    root.sunLat = place.lat
+                    root.sunLon = place.lon
                 }
                 root.autoCheck()
             }

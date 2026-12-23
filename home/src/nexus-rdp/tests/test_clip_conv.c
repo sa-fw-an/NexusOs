@@ -38,7 +38,7 @@ int main(int argc, char **argv)
 	/* uri list -> file descriptors */
 	struct nx_clip c = { 0 };
 	size_t ln = 0;
-	uint8_t *fl = build_file_list(&c, "file:///etc/hostname\r\nfile://@HOME@/src/nexus-rdp/protocols\r\n", &ln);
+	uint8_t *fl = build_file_list(&c, "file:///etc/hostname\r\nfile:///etc/pam.d\r\n", &ln);
 	printf("files: %d entries, %zu bytes %s\n", c.nlfiles, ln, fl ? "ok" : "FAIL");
 	FILEDESCRIPTORW *list = NULL;
 	UINT32 cnt = 0;

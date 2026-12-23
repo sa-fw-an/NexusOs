@@ -2,6 +2,7 @@
 Description=NexusOS: restart the shell (qs -c nexus) when its IPC is dead (quickshell#919/#107 wedge)
 
 [Service]
+Environment=PATH=%h/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/bin:/bin:/usr/bin/site_perl:/usr/bin/vendor_perl:/usr/bin/core_perl
 Type=simple
 ExecStart=%h/.local/bin/nexus-qs-watchdog
 Restart=on-failure

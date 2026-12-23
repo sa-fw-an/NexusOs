@@ -1,0 +1,13 @@
+# In the public repository but not copied by the installers (relative to the home folder)
+.config/nexusos/DESIGN.md
+.config/nexusos/ENGINEERING.md
+.config/nexusos/lint-baseline.tsv
+.config/nexusos/shared-qml
+.config/nexusos/tests
+.config/systemd/user/nexus-rdp.service
+.config/wireplumber
+.local/bin/nexus-lint
+.local/bin/nexus-smoke
+.local/bin/nexus-token-lint
+src/nexus-brand
+src/nexus-rdp

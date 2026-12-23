@@ -37,10 +37,11 @@ jobs=${NEXUS_BUILD_JOBS:-$(jobs_for_this_machine)}
 if [ "${1:-}" = --jobs ]; then echo "$jobs"; exit 0; fi
 qt=$(dpkg-query -W -f '${Version}' libqt6core6t64 | sed 's/[+-].*//')
 want="$VERSION qt $qt"
+[ -e "$PREFIX" ] || [ ! -e "$PREFIX.old/built-for" ] || mv "$PREFIX.old" "$PREFIX"      # stopped between the two renames at the end
 if [ "${1:-}" = --if-needed ]; then
     [ -e "$MARK" ] || exit 0                                    # Quickshell comes from apt here
     [ "$(cat "$MARK")" = "$want" ] && [ -x "$PREFIX/bin/quickshell" ] && exit 0
-    echo "Qt changed: building Quickshell $VERSION again (10 to 30 minutes)"
+    echo "Building Quickshell $VERSION again, for Qt $qt (10 to 30 minutes)"
 fi
 W=$(mktemp -d "${TMPDIR:-/var/tmp}/nexus-quickshell.XXXXXX"); trap 'rm -rf "$W"' EXIT
 curl -fsSL --proto '=https' --retry 6 --retry-delay 3 --retry-all-errors -o "$W/src.tar.gz" "$URL"
@@ -53,5 +54,7 @@ cmake --build "$W/b" -j "$jobs" >> "$W/log" 2>&1 || { tail -25 "$W/log" >&2; exi
 NEW="$W/new"; DESTDIR="$NEW" cmake --install "$W/b" >> "$W/log" 2>&1
 "$NEW$PREFIX/bin/quickshell" --version
 echo "$want" > "$NEW$MARK"
-mkdir -p "${PREFIX%/*}"; rm -rf "$PREFIX.old"; [ ! -e "$PREFIX" ] || mv "$PREFIX" "$PREFIX.old"
-mv "$NEW$PREFIX" "$PREFIX"; rm -rf "$PREFIX.old"
+# the build folder can be on another disk: copy next to the old one first, then only rename
+mkdir -p "${PREFIX%/*}"; rm -rf "$PREFIX.new"; cp -a "$NEW$PREFIX" "$PREFIX.new"
+if [ -e "$PREFIX" ]; then rm -rf "$PREFIX.old"; mv "$PREFIX" "$PREFIX.old"; fi
+mv "$PREFIX.new" "$PREFIX"; rm -rf "$PREFIX.old"

@@ -33,7 +33,7 @@ DashCard {
             trailing: NotificationUtils.getFriendlyNotifTimeString(row.modelData.at)
             icon: "description"
             picture: /\.(png|jpe?g|webp|gif|bmp)$/i.test(row.modelData.name)
-            image: row.picture ? Dashboard.fileUrl(row.modelData.path) : root.iconFor ? root.iconFor({ kind: "file", name: row.modelData.name }) : ""
+            image: row.picture ? FileUtils.fileUrl(row.modelData.path) : root.iconFor ? root.iconFor({ kind: "file", name: row.modelData.name }) : ""
             actionIcon: "keep"
             actionOn: row.isPinned
             actionTip: row.isPinned ? Translation.tr("Unpin") : Translation.tr("Pin")

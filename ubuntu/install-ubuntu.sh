@@ -66,6 +66,11 @@ os() { ( . /etc/os-release; eval "echo \"\${$1:-}\"" ); }
 candidate() { LC_ALL=C apt-cache policy "$1" 2>/dev/null | sed -n 's/^  Candidate: //p' | grep -vx '(none)' || true; }
 at_least() { [ -n "$1" ] && dpkg --compare-versions "$1" ge "$2"; }
 installed() { [ "$(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null)" = installed ]; }
+version() { installed "$1" && dpkg-query -W -f '${Version}' "$1"; }
+mkstate() { # the folder for this installer's notes; remembers which parent folders were not there, for uninstall
+    local d=$STATE l=(); [ ! -d "$STATE" ] || return 0
+    while [ ! -e "$d" ]; do l+=("$d"); d=$(dirname "$d"); done; mkdir -p "$STATE"; printf '%s\n' "${l[@]}" >> "$STATE/dirs"
+}
 
 # ------------------------------------------------------------------ which system is this?
 if [ "$action" != uninstall ]; then
@@ -81,7 +86,9 @@ add_ppa() {
     sudo install -Dm644 "$D/packages/ppa-cppiber-hyprland.asc" "$PPA_KEY"
     printf 'Types: deb\nURIs: https://ppa.launchpadcontent.net/cppiber/hyprland/ubuntu\nSuites: %s\nComponents: main\nArchitectures: amd64\nSigned-By: %s\n' \
         "$(os VERSION_CODENAME)" "$PPA_KEY" | sudo tee "$PPA_LIST" >/dev/null
-    sudo tee "$PPA_PIN" >/dev/null <<'P'
+    ppa_pin | sudo tee "$PPA_PIN" >/dev/null
+}
+ppa_pin() { cat <<'P'
 # Written by the NexusOS installer: from this PPA only Hyprland and what it needs, nothing else.
 Package: hyprland hyprland-data hyprlock hypridle hyprpicker hyprsunset hyprland-guiutils xdg-desktop-portal-hyprland libhypr* libaquamarine* libudis86* libxcb-errors* libsdbus-c++* wayland-protocols
 Pin: release o=LP-PPA-cppiber-hyprland
@@ -95,8 +102,12 @@ P
 remove_ppa() { sudo rm -f "$PPA_LIST" "$PPA_KEY" "$PPA_PIN"; sudo apt-get update -qq || true; }
 undo_ppa() {
     if [ -n "$(from_ppa)" ]; then echo "The PPA stays, because some packages from it are already installed. Run the installer again to finish."
-        mkdir -p "$STATE"; mv "$before" "$STATE/installed-before-ppa"
+        [ ! -e "$before" ] || { mkstate; mv "$before" "$STATE/installed-before-ppa"; }
     else echo "Taking the PPA out again."; remove_ppa; rm -f "$before"; fi
+}
+need_sudo() { # once, before the first change: a wrong password must not stop the work halfway
+    command -v sudo >/dev/null || die "sudo is not installed. Nothing was changed."
+    sudo -v || die "sudo did not accept you: only an administrator of this computer can install packages. Nothing was changed."
 }
 from_ppa() { # installed packages whose installed version is the PPA's: "name version"
     local f; f=$(apt-get indextargets --format '$(FILENAME)' 'Created-By: Packages' 2>/dev/null | grep 'cppiber_hyprland' | head -1)
@@ -108,11 +119,14 @@ from_ppa() { # installed packages whose installed version is the PPA's: "name ve
 # ------------------------------------------------------------------ uninstall
 if [ "$action" = uninstall ]; then
     [ -d "$STATE" ] || die "NexusOS is not installed here ($STATE is missing)."
+    [ $dry = 1 ] || [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || die "you are using NexusOS now, and it would write its files again. Log out, choose another desktop or a text console (Ctrl+Alt+F3), and run this there."
     say "Removing NexusOS files and restoring yours"
     [ ! -x "$HOME/.local/bin/nexus-keep" ] || run "$HOME/.local/bin/nexus-keep" --off || true     # its lines in ~/.profile
-    if [ -s "$STATE/gsettings" ] && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
-        while IFS=$'\t' read -r k v; do run gsettings set org.gnome.desktop.interface "$k" "$v" || true; done < "$STATE/gsettings"
-    fi
+    run systemctl --user stop nexus-qs-watchdog.service nexus-qs-keeper.service nexus-drive-automount.service nexus-qs-logclean.timer 2>/dev/null || true
+    if [ -s "$STATE/gsettings" ]; then while IFS=$'\t' read -r k v; do
+        if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then run gsettings set org.gnome.desktop.interface "$k" "$v" || true
+        else echo "  no desktop session here; to put this setting back, run in one: gsettings set org.gnome.desktop.interface $k \"$v\""; fi
+    done < "$STATE/gsettings"; fi
     if [ -s "$STATE/downloads" ]; then while read -r f; do case "$f" in "$HOME"/*) run rm -rf -- "$f" ;; esac; done < "$STATE/downloads"; fi
     NEXUS_SAVED="$HOME/nexusos-removed-$(date +%Y%m%d-%H%M%S)"; export NEXUS_SAVED
     moved=0
@@ -137,7 +151,7 @@ if [ "$action" = uninstall ]; then
         say "Removing the package source ppa:cppiber/hyprland"
         if [ $dry = 1 ]; then echo "  would remove $PPA_LIST, $PPA_KEY and $PPA_PIN"; else remove_ppa; fi
     fi
-    pk=""; [ -s "$STATE/packages-added" ] && pk=$(tr '\n' ' ' < "$STATE/packages-added")
+    pk=""; if [ -s "$STATE/packages-added" ]; then while read -r p; do ! installed "$p" || pk+="$p "; done < "$STATE/packages-added"; fi
     python3 -I "$D/lib/files.py" uninstall "$HOME" "$STATE" "${dryflag[@]}"
     run rm -rf -- "$DL"
     if [ $dry = 0 ]; then
@@ -185,7 +199,7 @@ if [ "$action" != check ] && [ -s "$STATE/choices" ]; then read_choices "$STATE/
 if [ "$action" = doctor ]; then say "Looking for missing parts"; doctor && exit 0 || exit 1; fi
 
 if [ "$action" = update ]; then
-    if git -C "$D" rev-parse --is-inside-work-tree >/dev/null 2>&1; then 
+    if git -C "$D" ls-files --error-unmatch install-ubuntu.sh >/dev/null 2>&1; then      # not: a copy inside some other repository
         run git -C "$D" pull --ff-only || die "git pull failed; nothing was changed."
         # the new version of this script does the rest
         args=(install); [ $dry = 0 ] || args+=(--dry-run); [ $yes = 0 ] || args+=(--yes); [ -z "$preset" ] || args+=(--preset "$preset")
@@ -220,9 +234,11 @@ if [ -d "$D/../home/.config/hypr" ]; then
     "$D/make-tree.sh" "$D/../home" "$TREE" >/dev/null || die "the files to install could not be prepared (see above). Nothing was changed."
 fi
 [ -d "$TREE/.config/hypr" ] || die "neither ../home nor tree/ is there: this copy of NexusOS is not complete. Nothing was changed."
+# would the files fit? Known before any package is installed
+filesplan=$(python3 -I "$D/lib/files.py" install "$TREE" "$HOME" "$STATE" --dry-run) || die "the files cannot be copied into your home folder (see above)."
 if [ $ppa = 0 ]; then
     lacking() { ! at_least "$(candidate hyprland)" 0.56 || { [ "$release" != 26.04 ] && ! at_least "$(candidate quickshell)" 0.3; }; }
-    if lacking && [ $dry = 0 ]; then sudo apt-get update || true; fi
+    if lacking && [ $dry = 0 ]; then need_sudo; sudo apt-get update || true; fi
     if lacking; then die "apt does not offer Hyprland 0.56 and Quickshell 0.3. Run 'sudo apt-get update' and check that 'universe' is enabled. Nothing was changed."; fi
 fi
 
@@ -254,9 +270,10 @@ plugins=0; [ "${C[plugins]}" = yes ] && [ "$release" != 26.10 ] && plugins=1
 if [ $ppa = 1 ] && [ $dry = 0 ]; then
     say "Adding ppa:cppiber/hyprland"
     before=$(mktemp); dpkg-query -W -f '${db:Status-Status} ${Package}\n' | sed -n 's/^installed //p' > "$before"
-    ppa_new=1; add_ppa; sudo apt-get update || die "the package lists could not be updated."
+    need_sudo; ppa_new=1; add_ppa; sudo apt-get update || die "the package lists could not be updated."
     at_least "$(candidate hyprland)" 0.56 || die "the PPA offers no Hyprland 0.56 or newer."
 fi
+if [ $dry = 0 ] && [ -e "$PPA_LIST" ] && ! ppa_pin | cmp -s - "$PPA_PIN"; then need_sudo; ppa_pin | sudo tee "$PPA_PIN" >/dev/null; fi     # changed in this version
 buildqs=0; [ "$release" = 26.04 ] && [ -z "$(candidate quickshell)" ] && buildqs=1
 need=() opt=() group=""
 while read -r l; do
@@ -273,7 +290,9 @@ while read -r l; do
 done < "$D/packages/ubuntu.txt"
 sim() { LC_ALL=C apt-get -s -qq install --no-remove --no-install-recommends "$@" 2>&1; }
 missing=(); for p in "${need[@]}"; do installed "$p" || missing+=("$p"); done
-[ $ppa = 0 ] || missing+=(hyprland)      # also when an older one is installed
+# also when one is installed that is too old
+at_least "$(version hyprland || true)" 0.56 || missing+=(hyprland)
+[ $buildqs = 1 ] || at_least "$(version quickshell || true)" 0.3 || missing+=(quickshell)
 if ! out=$(sim "${need[@]}"); then
     printf '%s\n' "$out" | grep -E '^E:|Depends|Conflicts|not (going|installable)' | head -20 >&2 || true
     if [ $ppa = 1 ] && [ $dry = 1 ]; then echo "  (this can only be checked once the PPA is there)"; else die "apt cannot install the packages without removing something (see above)."; fi
@@ -284,41 +303,44 @@ if [ ${#new[@]} -gt 0 ]; then
     else for p in "${new[@]}"; do if sim "${need[@]}" "${missing[@]}" "$p" >/dev/null; then missing+=("$p"); else echo "  skipping optional package $p"; fi; done; fi
 fi
 if [ ${#missing[@]} -gt 0 ]; then mapfile -t missing < <(printf '%s\n' "${missing[@]}" | sort -u); fi
+greetd=0
+if [ -s /etc/X11/default-display-manager ] || systemctl -q is-enabled display-manager 2>/dev/null; then have_login=1; else have_login=0; fi
+if [ $have_login = 0 ]; then
+    if [ "${C[login_manager]}" = yes ]; then greetd=1
+    elif [ $dry = 0 ] && [ $yes = 0 ]; then say "This computer has no login screen"; ! ask "  Install greetd, a small text login screen, and enable it?" || greetd=1; fi
+    if [ $greetd = 1 ]; then for p in greetd tuigreet; do installed "$p" || missing+=("$p"); done; fi
+fi
 say "Plan"
 echo "  apt: ${#missing[@]} packages to add${missing[*]:+: ${missing[*]}}" | fold -s -w 110
 echo "  downloads: $(grep -vc '^#' "$D/packages/downloads.tsv") pinned files from GitHub (sha256 checked), 1 Python package from PyPI"
 [ $buildqs = 0 ] || echo "  build: Quickshell from its pinned source (10 to 30 minutes)"
 echo "  files: into $HOME (yours are backed up in $STATE)"
+printf '%s\n' "$filesplan" | sed 's/^/  /'
 if [ $dry = 0 ] && [ $yes = 0 ]; then ask "Go on?" || die "nothing was changed."; fi
 
-mkstate() { # the folder for this installer's notes; remembers which parent folders were not there, for uninstall
-    local d=$STATE l=(); [ ! -d "$STATE" ] || return 0
-    while [ ! -e "$d" ]; do l+=("$d"); d=$(dirname "$d"); done; mkdir -p "$STATE"; printf '%s\n' "${l[@]}" >> "$STATE/dirs"
-}
 if [ ${#missing[@]} -gt 0 ]; then
     say "Installing packages"
     aptyes=(); [ $yes = 1 ] && aptyes=(-y)
-    # Download first, up to 4 times: apt gives up on a file after an error like 400 that a bad proxy sends now and then.
-    get=(sudo apt-get install -o Acquire::Retries=5 -o Acquire::http::Pipeline-Depth=0 --no-remove --no-install-recommends)
-    if [ $dry = 0 ]; then
-        for n in 1 2 3 4; do
-            if "${get[@]}" -y --download-only "${missing[@]}"; then break; fi
-            [ $n = 4 ] || { echo "Some packages could not be downloaded, trying again."; sleep 5; }
-        done
-    fi
-    run "${get[@]}" "${aptyes[@]}" "${missing[@]}" || die "apt failed (see above)."
-    if [ $dry = 0 ]; then
-        mkstate; [ -z "$before" ] || mv "$before" "$STATE/installed-before-ppa"
-        for p in "${missing[@]}"; do grep -qxF "$p" "$STATE/installed-before-ppa" 2>/dev/null || echo "$p"; done >> "$STATE/packages-added"
+    get=(apt-get install -o Acquire::Retries=5 -o Acquire::http::Pipeline-Depth=0 -o DPkg::Lock::Timeout=600 --no-remove --no-install-recommends)
+    if [ $dry = 1 ]; then run sudo "${get[@]}" "${missing[@]}"
+    else
+        need_sudo; mkstate; [ -z "$before" ] || cp "$before" "$STATE/installed-before-ppa"
+        # written down first, so that a stopped install is complete here too; uninstall names only what is installed
+        for p in "${missing[@]}"; do installed "$p" || echo "$p"; done >> "$STATE/packages-added"
         sort -u -o "$STATE/packages-added" "$STATE/packages-added"
+        # Download first, up to 4 times: apt gives up on a file after an error like 400 that a bad proxy sends now and then.
+        # All in one sudo, so that a long download does not end in a second question for the password.
+        sudo sh -c 'y=$1; shift
+            for n in 1 2 3 4; do "$@" -y --download-only && break; [ $n = 4 ] || { echo "Some packages could not be downloaded, trying again."; sleep 5; }; done
+            exec "$@" $y' sh "${aptyes[*]}" "${get[@]}" "${missing[@]}" || die "apt failed (see above). Run the installer again, or: $0 uninstall"
     fi
 fi
+[ -z "$before" ] || rm -f "$before"
 ppa_new=0      # from here on packages use it: keep it, uninstall removes it
 
 # ------------------------------------------------------------------ files (checked and backed up before anything is written)
 say "Copying files"
-[ $dry = 1 ] || mkstate
-python3 -I "$D/lib/files.py" install "$TREE" "$HOME" "$STATE" "${dryflag[@]}"
+if [ $dry = 1 ]; then echo "  would do what the plan says"; else mkstate; python3 -I "$D/lib/files.py" install "$TREE" "$HOME" "$STATE"; fi
 # what the desktop writes while it runs (to-do list, notes, chats, caches): uninstall moves it to nexusos-removed-DATE
 if [ $dry = 0 ] && [ ! -e "$STATE/runtime" ]; then
     for f in .local/share/nexus .local/state/{quickshell,nexus,nexus-perf,nexusos} .config/kdeglobals .config/nexusos/{capture.json,spotlight.json,desktop-names,a11y-off,actions,ai} \
@@ -343,10 +365,10 @@ say "Downloading what apt does not have"
 if [ $dry = 1 ]; then grep -v '^#' "$D/packages/downloads.tsv" | awk -F'\t' '{print "  would fetch " $1 " " $2 "  " $4}'
 else
     mkdir -p "$DL"; newdir "$FONTS"; newdir "$HOME/.local/bin"; newdir "$HOME/.local/share/themes"
-    t=$(mktemp -d)
+    t=$(mktemp -d)      # "own" always comes before the copying: a half copied file is then replaced, not taken for yours
     if mine "$HOME/.local/bin/matugen"; then
         f=$(fetch matugen) || die "matugen could not be downloaded; run the installer again."
-        tar -xzf "$f" -C "$t" --no-same-owner; install -m755 "$t/matugen" "$HOME/.local/bin/matugen"; own "$HOME/.local/bin/matugen"
+        own "$HOME/.local/bin/matugen"; tar -xzf "$f" -C "$t" --no-same-owner; install -m755 "$t/matugen" "$HOME/.local/bin/matugen"
     fi
     if [ "${C[extra_apps]}" = yes ] && mine "$HOME/.local/bin/localsend"; then
         ls="$HOME/.local/share/nexusos/localsend"; newdir "${ls%/*}"
@@ -366,11 +388,11 @@ else
     f=$(fetch adw-gtk3) || die "the GTK theme could not be downloaded; run the installer again."
     mkdir "$t/gtk"; tar -xJf "$f" -C "$t/gtk" --no-same-owner
     for n in adw-gtk3 adw-gtk3-dark; do
-        th="$HOME/.local/share/themes/$n"; if mine "$th"; then rm -rf "$th"; cp -r "$t/gtk/$n" "$th"; own "$th"; fi
+        th="$HOME/.local/share/themes/$n"; if mine "$th"; then own "$th"; rm -rf "$th"; cp -r "$t/gtk/$n" "$th"; fi
     done
     fc-cache -f "$HOME/.local/share/fonts"
-    if mine "$VENV"; then
-        own "$VENV"; python3 -m venv --system-site-packages "$VENV"
+    if ! "$VENV/bin/python3" -c 'import materialyoucolor' 2>/dev/null && mine "$VENV"; then      # missing, half made, or of an older Python
+        own "$VENV"; rm -rf "$VENV"; python3 -m venv --system-site-packages "$VENV"
         "$VENV/bin/pip" install -q --disable-pip-version-check --no-deps --only-binary :all: --require-hashes -r "$D/packages/python.txt" \
             || die "the Python colour library could not be installed; run the installer again."
     fi
@@ -382,8 +404,8 @@ if [ $buildqs = 1 ]; then
     if [ $dry = 1 ]; then echo "  would build it into $QS"
     elif ! mine "$HOME/.local/bin/quickshell"; then echo "  ~/.local/bin/quickshell is yours: using that one"
     else
-        newdir "${QS%/*}"; own "$QS"; own "$QS.old"
-        if [ -e "$QS" ]; then "$HOME/.local/bin/nexus-build-quickshell" --if-needed; else "$HOME/.local/bin/nexus-build-quickshell"; fi \
+        newdir "${QS%/*}"; own "$QS"; own "$QS.old"; own "$QS.new"
+        if [ -e "$QS/built-for" ]; then "$HOME/.local/bin/nexus-build-quickshell" --if-needed; else "$HOME/.local/bin/nexus-build-quickshell"; fi \
             || die "Quickshell could not be built, and the desktop does not work without it. Run the installer again, or uninstall."
         while read -r f; do
             to="$HOME/.local/${f#"$QS"/}"; mine "$to" || continue
@@ -392,16 +414,26 @@ if [ $buildqs = 1 ]; then
     fi
 fi
 
+if [ $buildqs = 0 ] && [ $dry = 0 ] && [ -e "$QS/built-for" ]; then      # built on 26.04, before Ubuntu was upgraded: apt's is used now
+    while read -r f; do if [ -L "$f" ] && [[ $(readlink "$f") = "$QS"/* ]]; then rm -f "$f"; fi; done < "$STATE/downloads"
+    rm -rf "$QS"
+fi
+
 # ------------------------------------------------------------------ Hyprland plugins, built for the installed version
+PL="$HOME/.local/lib/hypr"
 if [ $plugins = 1 ]; then
-    say "Building the Hyprland plugins"
+    say "Building the Hyprland plugins"; built=0
+    [ $dry = 1 ] || { newdir "$PL"; own "$PL/.built-for"; rm -f "$PL/.built-for"; }
     for p in hyprbars snapdrag xdgminimize; do
         if [ $dry = 1 ]; then echo "  would build $p"; continue; fi
-        s="$HOME/src/nexus-hyprplugins/$p"; rm -f "$s/$p.so"
-        if make -C "$s" -s >"$DL/$p.log" 2>&1; then
-            newdir "$HOME/.local/lib/hypr"; install -m755 "$s/$p.so" "$HOME/.local/lib/hypr/lib$p.so"; own "$s/$p.so"; own "$HOME/.local/lib/hypr/lib$p.so"; echo "  $p built"
+        s="$HOME/src/nexus-hyprplugins/$p"; own "$s/$p.so"; rm -f "$s/$p.so"
+        if ! mine "$PL/lib$p.so"; then echo "  ~/.local/lib/hypr/lib$p.so is yours: using that one"
+        elif make -C "$s" -s >"$DL/$p.log" 2>&1; then own "$PL/lib$p.so"; install -m755 "$s/$p.so" "$PL/lib$p.so"; echo "  $p built"; built=$((built + 1))
         else echo "  $p did not build (log: $DL/$p.log): the desktop works without it"; fi
     done
+    [ $built != 3 ] || "$HOME/.local/bin/nexus-pkg" version hyprland > "$PL/.built-for"      # nexus-update builds them again when this changes
+elif [ $dry = 0 ]; then      # switched off, or a release where they do not work: those of an earlier install must not be loaded
+    for f in "$PL"/{libhyprbars.so,libsnapdrag.so,libxdgminimize.so,.built-for}; do if [ -e "$f" ] && mine "$f"; then rm -f "$f"; fi; done
 fi
 
 # ------------------------------------------------------------------ first colours and wallpaper
@@ -436,22 +468,21 @@ fi
 
 # ------------------------------------------------------------------ login
 say "Logging in"
-if [ -s /etc/X11/default-display-manager ] || systemctl -q is-enabled display-manager 2>/dev/null; then
-    echo "  You already have a login screen: choose \"Hyprland\" there (not the uwsm-managed entry)."
-else
-    echo "  There is no login screen. You can log in on a text console and run: start-hyprland"
-    if [ "${C[login_manager]}" = yes ] || { [ $dry = 0 ] && [ $yes = 0 ] && ask "  Install greetd, a small text login screen, and enable it?"; }; then
-        run sudo apt-get install --no-remove --no-install-recommends -y greetd tuigreet
-        if [ $dry = 0 ]; then
-            if [ -e /etc/greetd/config.toml ] && [ ! -e /etc/greetd/config.toml.before-nexusos ]; then sudo cp -a /etc/greetd/config.toml /etc/greetd/config.toml.before-nexusos; fi
-            user=$(getent passwd _greetd greeter | head -1 | cut -d: -f1)
-            printf '[terminal]\nvt = 7\n\n[default_session]\ncommand = "tuigreet --time --remember --cmd start-hyprland"\nuser = "%s"\n' "${user:-_greetd}" | sudo tee /etc/greetd/config.toml >/dev/null
-            touch "$STATE/greetd-enabled"; systemctl get-default > "$STATE/default-target" 2>/dev/null || true
-            sudo systemctl enable greetd; sudo systemctl set-default graphical.target
-        fi
-    fi
-fi
+login_screen() {
+    if [ -e /etc/greetd/config.toml ] && [ ! -e /etc/greetd/config.toml.before-nexusos ]; then sudo cp -a /etc/greetd/config.toml /etc/greetd/config.toml.before-nexusos || return 1; fi
+    local user; user=$(getent passwd _greetd greeter | head -1 | cut -d: -f1) || true      # getent fails when one of the two is not there
+    [ -e "$STATE/greetd-enabled" ] || systemctl get-default > "$STATE/default-target" 2>/dev/null || true
+    touch "$STATE/greetd-enabled"
+    printf '[terminal]\nvt = 7\n\n[default_session]\ncommand = "tuigreet --time --remember --cmd start-hyprland"\nuser = "%s"\n' "${user:-_greetd}" | sudo tee /etc/greetd/config.toml >/dev/null \
+        && sudo systemctl enable greetd && sudo systemctl set-default graphical.target
+}
+if [ $have_login = 1 ]; then echo "  You already have a login screen: choose \"Hyprland\" there (not the uwsm-managed entry)."
+elif [ $greetd = 0 ]; then echo "  There is no login screen. You can log in on a text console and run: start-hyprland"
+elif [ $dry = 1 ]; then echo "  would set up the login screen greetd"
+elif login_screen; then echo "  The login screen greetd starts at the next boot."
+else echo "  The login screen could not be set up. Run the installer again; until then log in on a text console and run: start-hyprland"; fi
 if [ $dry = 1 ]; then say "Dry run: nothing was changed"; exit 0; fi
 say "Looking for missing parts"
+[ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || echo "  Log out and in again to use the new version everywhere."
 if doctor; then say "Done. Your own settings go in ~/.config/nexusos/my. Uninstall: $D/install-ubuntu.sh uninstall"
 else say "Installed, but the parts above are missing. Run the installer again, or: $D/install-ubuntu.sh doctor"; exit 2; fi

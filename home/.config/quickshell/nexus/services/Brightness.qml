@@ -72,6 +72,11 @@ Singleton {
             const e = root.monitorCache[i];
             if (root.monitors.indexOf(e.mon) < 0) { root.monitorCache.splice(i, 1); e.mon.destroy(); }
         }
+        root.detectDdc();
+    }
+
+    function detectDdc() {
+        if (ddcProc.running) { ddcProc.again = true; return; } // displays changed meanwhile: start over when it is done
         ddcMonitors = [];
         ddcProc.running = true;
     }
@@ -89,7 +94,9 @@ Singleton {
     Process {
         id: ddcProc
 
-        command: ["ddcutil", "detect", "--brief"]
+        property bool again: false
+        // through sh: a program that isn't installed never sends onExited, and the panel's brightness is read after it
+        command: ["sh", "-c", "exec ddcutil detect --brief"]
         stdout: SplitParser {
             splitMarker: "\n\n"
             onRead: data => {
@@ -102,7 +109,10 @@ Singleton {
                 }
             }
         }
-        onExited: root.ddcDetectFinished()
+        onExited: {
+            if (ddcProc.again) { ddcProc.again = false; Qt.callLater(root.detectDdc); }
+            else root.ddcDetectFinished();
+        }
     }
 
     Process {
@@ -231,7 +241,7 @@ Singleton {
         // Division by 100 is to normalize to [0, 1]
         return (6.600135 + 216.360356 * Math.pow(Math.E, -0.0811129189 * x)) / 100.0;
     }
-    // T10, end-4/dots-hyprland#2828: the grim | magick pipeline below only exists while
+    // end-4/dots-hyprland#2828: the grim | magick pipeline below only exists while
     // light.antiFlashbang.enable is on (default off; the shader variant in HyprlandAntiFlashbangShader
     // is the supported one). Guarded at the trigger as well, and at most one capture per second.
     readonly property bool antiFlashbangPipeline: Config.options.light.antiFlashbang.enable && Appearance.m3colors.darkmode

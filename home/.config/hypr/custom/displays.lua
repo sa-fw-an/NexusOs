@@ -17,6 +17,7 @@ NXD = {
     sig = nil,          -- connected set last handled
     gen = 0,
     ws_home = {},       -- workspace id -> key of the display it belongs on
+    pos = {},           -- key -> where a display without a saved layout was last
 }
 
 local UI_FILE = HOME .. "/.config/hypr/custom/displays-ui.lua"
@@ -65,10 +66,11 @@ function NXD.set_key(list)
 end
 
 -- Scale for a display without saved settings: Hyprland's "auto" (from the static rule) unless the
--- display reports no physical size (projectors, some TVs, virtual outputs), then 100%.
+-- display reports no physical size (projectors, some TVs, virtual outputs), then 100%. The built-in panel: 100%,
+-- "auto" from 192 dpi.
 local function default_scale(e)
-    if e.internal then return 1 end
     if (e.m.physical_width or 0) <= 0 then return 1 end
+    if e.internal then return e.m.width / (e.m.physical_width / 25.4) < 192 and 1 or "auto" end
     return (e.m.scale and e.m.scale > 0) and e.m.scale or "auto"
 end
 NXD.default_scale = default_scale
@@ -157,19 +159,34 @@ function NXD.plan(list, opts)
             if keep then
                 r.position = string.format("%dx%d", e.m.x, e.m.y)
                 if not s.mode then r.mode = string.format("%dx%d@%.2f", e.m.width, e.m.height, e.m.refresh_rate or 60) end
-                if not per[e.key] then r.scale, r.transform = e.m.scale, e.m.transform or 0 end
+                if not per[e.key] then r.scale, r.transform = e.internal and default_scale(e) or e.m.scale, e.m.transform or 0 end
+                NXD.pos[e.key] = { x = e.m.x, y = e.m.y }
             end
             rules[#rules + 1] = { e = e, r = r, new = not keep }
         end
         -- place new ones (in key order) after the existing ones
+        local function free(x0, w)
+            for _, m in ipairs(okv and all or {}) do
+                local mine = false
+                for _, it in ipairs(rules) do mine = mine or (it.new and it.e.name == m.name) end
+                if not mine and m.name ~= "FALLBACK" and x0 < m.x + logical_w(m) and m.x < x0 + w then return false end
+            end
+            return true
+        end
         local x = right
         for _, it in ipairs(rules) do
             if it.new then
-                it.r.position = string.format("%dx%d", x, top)
                 -- its final width is known only once the mode is set: use the current one
                 local m = it.e.m
-                x = x + logical_w({ width = m.width, height = m.height, transform = it.r.transform,
+                local w = logical_w({ width = m.width, height = m.height, transform = it.r.transform,
                     scale = type(it.r.scale) == "number" and it.r.scale or m.scale })
+                local was = NXD.pos[it.e.key]
+                if was and free(was.x, w) then      -- the panel after the lid opens: back where it was
+                    it.r.position = string.format("%dx%d", was.x, was.y)
+                else
+                    it.r.position = string.format("%dx%d", x, top)
+                    x = x + w
+                end
             end
         end
     end
@@ -306,14 +323,16 @@ end
 function NXD.lid(closed)
     NXD.lid_closed = closed
     NXD.input_wake()
+    local on = {}       -- what is on now stays where it is (without a saved layout the others were laid out anew)
+    for _, e in ipairs(NXD.connected()) do if e.m.enabled then on[e.name] = true end end
     if closed then
         if NXD.has_external() then
-            NXD.apply()     -- panel off, externals stay (clamshell)
+            NXD.apply({ previous = on })     -- panel off, externals stay (clamshell)
         else
             NXD.blank_if_lid_closed()
         end
     else
-        NXD.apply()         -- panel back on with the saved layout
+        NXD.apply({ previous = on })         -- panel back on with the saved layout
         later(250, function()
             for _, e in ipairs(NXD.connected()) do
                 if e.internal then hl.dispatch(hl.dsp.dpms({ action = "enable", monitor = e.name })) end

@@ -27,12 +27,13 @@ def desktop_dirs():
     return dirs
 
 def entries():
-    out = {}
+    out, seen = {}, set()
     for d in desktop_dirs():
         for path in glob.glob(os.path.join(d, "*.desktop")):
             did = os.path.basename(path)
-            if did in out:
+            if did in seen:  # a copy in an earlier folder counts, also one that hides the app
                 continue
+            seen.add(did)
             cp = configparser.ConfigParser(interpolation=None, strict=False)
             try:
                 cp.read(path, encoding="utf-8")
@@ -83,8 +84,12 @@ def main():
         cat, did = sys.argv[2], sys.argv[3]
         if cat == "terminal":
             path = os.path.expanduser("~/.config/xdg-terminals.list")
+            rest = []
+            if os.path.exists(path):
+                with open(path) as f:
+                    rest = [l for l in f.read().splitlines() if l.strip().split(":")[0] != did]
             with open(path + ".tmp", "w") as f:
-                f.write(did + "\n")
+                f.write("\n".join([did] + rest) + "\n")
             os.replace(path + ".tmp", path)
         else:
             subprocess.run(["xdg-mime", "default", did] + CATEGORIES[cat], check=True)

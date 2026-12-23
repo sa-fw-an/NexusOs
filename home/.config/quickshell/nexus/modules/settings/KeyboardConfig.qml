@@ -10,6 +10,7 @@ import qs.modules.settings.components
 SettingsPage {
     id: page
     title: Translation.tr("Keyboard")
+    Component.onCompleted: HyprSettings.refreshLive() // a mouse or keyboard plugged in since
 
     readonly property var hs: HyprSettings
 
@@ -176,7 +177,7 @@ SettingsPage {
         }
         SettingsSwitchRow {
             title: Translation.tr("Num Lock on startup")
-            subtitle: Translation.tr("On this laptop Num Lock turns U, I, O, J, K, L and M into number keys.")
+            subtitle: Translation.tr("On a laptop without a number pad, Num Lock turns letters into number keys.")
             checked: page.hs.value("input.numlock_by_default", false)
             onToggled: v => page.hs.set("input.numlock_by_default", v)
         }

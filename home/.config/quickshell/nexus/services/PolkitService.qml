@@ -11,9 +11,9 @@ Singleton {
     property alias active: polkitAgent.isActive
     property alias flow: polkitAgent.flow
     property bool interactionAvailable: false
-    // lock2: the last answer was refused ("Sorry, that didn't work", GNOME Shell polkitAgent); cleared on the next try
+    // the last answer was refused ("Sorry, that didn't work", GNOME Shell polkitAgent); cleared on the next try
     property bool failed: false
-    // lock2: polkit-1's PAM stack asks for a fingerprint first (pam_fprintd): it needs no typed answer and says so only
+    // polkit-1's PAM stack asks for a fingerprint first (pam_fprintd): it needs no typed answer and says so only
     // in the supplementary message ("Place your finger on the fingerprint reader"), which the dialog never showed
     // the state below is a snapshot written only from signal handlers, never a binding on the flow.
     // After a hot reload takes over the polkit listener, the OLD PolkitAgent keeps its flow binding to the shared

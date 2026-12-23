@@ -55,7 +55,7 @@ Item {
             // only once the window has its real size: a load at 0x0 (a layer window before its
             // first configure) decodes a 1 px image, i.e. a flat colour
             source: (root.wallpaper && root.targetSize.width >= 64 && root.targetSize.height >= 64)
-                ? (root.wallpaper.startsWith("/") ? "file://" + root.wallpaper : root.wallpaper) : ""
+                ? (root.wallpaper.startsWith("/") ? FileUtils.fileUrl(root.wallpaper) : root.wallpaper) : ""
             sourceSize: Qt.size(small.width, small.height)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true // cache: true -> instant for the second user (curtain and lock share it)

@@ -12,7 +12,7 @@ import qs.modules.common.widgets.surface
 Item {
     id: root
     readonly property bool usePasswordChars: !PolkitService.flow?.responseVisible ?? true
-    // lock2: the dialog itself holds focus while the field is disabled (fingerprint step, a check in progress), so
+    // the dialog itself holds focus while the field is disabled (fingerprint step, a check in progress), so
     // Esc still cancels: a disabled field drops focus and Esc went nowhere
     focus: true
     Component.onCompleted: if (!inputField.enabled) root.forceActiveFocus()
@@ -42,7 +42,7 @@ Item {
             inputField.text = "";
             if (PolkitService.responseRequired) inputField.forceActiveFocus(); else root.forceActiveFocus();
         }
-        // lock2: the password prompt comes after the fingerprint try: focus the field when it does
+        // the password prompt comes after the fingerprint try: focus the field when it does
         function onResponseRequiredChanged() { if (PolkitService.responseRequired) inputField.forceActiveFocus(); else root.forceActiveFocus(); }
     }
 
@@ -138,7 +138,7 @@ Item {
                 color: Appearance.colors.colSubtext
             }
 
-            // lock2: what PAM says besides the prompt (fingerprint: "Place your finger on the fingerprint reader",
+            // what PAM says besides the prompt (fingerprint: "Place your finger on the fingerprint reader",
             // "Failed to match fingerprint"), and a refused password. GNOME Shell polkitAgent shows both.
             RowLayout {
                 Layout.fillWidth: true
@@ -165,7 +165,7 @@ Item {
                 id: inputField
                 Layout.fillWidth: true
                 focus: true
-                // lock2: nothing to type while PAM waits for the finger (Enter went nowhere)
+                // nothing to type while PAM waits for the finger (Enter went nowhere)
                 enabled: PolkitService.interactionAvailable && PolkitService.responseRequired
                 placeholderText: PolkitService.cleanPrompt
                 echoMode: root.usePasswordChars ? TextInput.Password : TextInput.Normal

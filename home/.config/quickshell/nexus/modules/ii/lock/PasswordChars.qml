@@ -92,7 +92,7 @@ StyledFlickable {
                             target: materialShape
                             properties: "opacity"
                             to: 1
-                            duration: Appearance.animation.motion.effect(50) // motion tokens
+                            duration: Appearance.animation.motion.effect(50)
                             easing.type: Appearance.animation.elementMoveFast.type
                             easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
                         }

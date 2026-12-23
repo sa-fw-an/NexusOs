@@ -1,0 +1,4 @@
+# Copied on Arch in addition to ubuntu/overlay/payload.txt (relative to the home folder)
+.config/nexusos/GUIDE.md
+.config/nexusos/WHATS-NEW.md
+.local/share/applications/org.quickshell.desktop

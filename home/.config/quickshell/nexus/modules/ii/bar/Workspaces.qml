@@ -131,7 +131,8 @@ ButtonMouseArea {
         root.wheelAccumulated += ScrollUtils.valueDelta(event);
         const step = touchpad ? 60 : 120;
         if (Math.abs(root.wheelAccumulated) < step) return;
-        Hyprland.dispatch(root.wheelAccumulated > 0 ? `hl.dsp.focus({workspace = "r-1"})` : `hl.dsp.focus({workspace = "r+1"})`);
+        // like SUPER+scroll and a click on a dot: "r+1" skips the desktops that are on another screen
+        Hyprland.dispatch(`hl.dsp.focus({workspace = "${root.wheelAccumulated > 0 ? "-1" : "+1"}", on_current_monitor = true})`);
         root.wheelAccumulated = 0;
         root.wheelCooldown = true;
         wheelDebounce.restart();

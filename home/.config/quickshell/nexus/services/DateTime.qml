@@ -36,6 +36,10 @@ Singleton {
         function onDateChanged() { root.now = clock.date; }
     }
     Component.onCompleted: root.now = clock.date
+    readonly property var calendarLocale: {
+        const l = Config.options?.calendar.locale ?? "auto";
+        return l === "auto" || l === "" ? Qt.locale() : Qt.locale(l.replace("-", "_"));
+    }
     property string time: Qt.locale().toString(root.now, Config.options?.time.format ?? "hh:mm") ?? ""
     property string shortDate: Qt.locale().toString(root.now, Config.options?.time.shortDateFormat ?? "dd/MM") ?? ""
     property string date: Qt.locale().toString(root.now, Config.options?.time.dateWithYearFormat ?? "dd/MM/yyyy") ?? ""
@@ -79,5 +83,6 @@ Singleton {
         id: fileUptime
 
         path: "/proc/uptime"
+        blockAllReads: true // text() right after reload() would be the reading before it
     }
 }

@@ -118,7 +118,7 @@ Scope {
                 property var galleryRef: null
                 Keys.onPressed: event => {
                     // type-to-search (DMS CcWidgetLibrary): printable keys go to the search field
-                    if (event.text.length === 1 && event.text > " " && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                    if (event.text.length === 1 && event.text > " " && event.text !== "\x7f" && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
                         searchField.text += event.text;
                         searchField.forceActiveFocus();
                         event.accepted = true;

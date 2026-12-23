@@ -2,7 +2,7 @@
 # Run INSIDE a container where NexusOS is installed (KEEP=1 tests/run-containers.sh), as that user; needs xvfb.
 # Hyprland checks its config (no compositor is started); every shell config must load and stay up for some seconds
 # on a virtual X server. That says nothing about a real screen, GPU or Wayland-only parts.
-set -u; bad=0; export PATH="$HOME/.local/bin:$PATH"
+set -u; bad=0; export LC_ALL=C.UTF-8 PATH="$HOME/.local/bin:$PATH"
 W=$(mktemp -d); export XDG_RUNTIME_DIR="$W/rt"; mkdir -m 700 "$W/rt"
 # Hyprland's check mode crashes on any hl.timer call (it has no event loop), so the check uses a copy without timers
 { echo 'hl.timer = function() return { set_enabled = function() end } end'; cat ~/.config/hypr/hyprland.lua; } > ~/.config/hypr/check-tmp.lua
@@ -13,8 +13,21 @@ for c in nexus spotlight mission; do
     timeout 9 qs -c $c > "$W/$c" 2>&1; rc=$?
     if [ $rc = 124 ] && grep -q 'Configuration Loaded' "$W/$c"; then echo "$c: loaded, ran until stopped"; else echo "$c: FAIL (exit $rc)"; tail -5 "$W/$c"; bad=1; fi
 done
+# the effect types load (most are only used in parts that open later)
+E=~/.config/quickshell/nexus/check-tmp.qml
+{ echo 'import QtQuick'; echo 'import Quickshell'; echo 'import qs.modules.common.effects'; echo 'ShellRoot {'
+  for f in ~/.config/quickshell/nexus/modules/common/effects/[A-Z]*.qml; do grep -q '^pragma Singleton' "$f" || echo "    Component { $(basename "$f" .qml) {} }"; done; echo '}'; } > "$E"
+timeout 6 qs -p "$E" > "$W/fx" 2>&1; rm -f "$E"
+if grep -q 'Configuration Loaded' "$W/fx"; then echo "effects: loaded"; else echo "effects: FAIL"; tail -5 "$W/fx"; bad=1; fi
+# Qt apps: the icon theme named in qt6ct.conf is there, its links resolve, and Qt finds an icon that the system themes do not have
+T=$(sed -n 's/^icon_theme=//p' ~/.config/qt6ct/qt6ct.conf); I=~/.local/share/icons
+b=$(find "$I"/NexusOS* -xtype l | wc -l)
+i=$(comm -23 <(find "$I/$T"/scalable/ -name '*.svg' -printf '%f\n' | sed 's/\.svg$//' | sort -u) <(find /usr/share/icons -name '*.*' -printf '%f\n' | sed 's/\.[a-z]*$//' | sort -u) | grep -m1 '^[a-z-]*$')
+icon() { printf 'import QtQuick\nimport Quickshell\nShellRoot { Component.onCompleted: console.log("icon", Quickshell.hasThemeIcon("%s")) }\n' "$1" > "$W/icon.qml"
+    QT_QPA_PLATFORMTHEME=qt6ct timeout 5 qs -p "$W/icon.qml" 2>&1 | grep -oE 'icon (true|false)'; }
+if [ -s "$I/$T/index.theme" ] && [ "$b" = 0 ] && [ -n "$i" ] && [ "$(icon "$i")" = "icon true" ] && [ "$(icon no-such-icon-here)" = "icon false" ]; then echo "icons: $T found by Qt ($i), all links resolve"
+else echo "icons: FAIL (theme $T, $b broken links, icon '$i': $(icon "$i"))"; bad=1; fi
 # open every Settings page once: each must put a new page object on the screen
-export LC_ALL=C.UTF-8
 settings() { timeout 20 qs -c nexus ipc call settings "$@" 2>/dev/null < /dev/null | tail -1; }
 timeout 400 qs -c nexus > "$W/s" 2>&1 & S=$!; sleep 9; n=0 old=""
 while read -r p; do

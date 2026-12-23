@@ -749,8 +749,10 @@ static void encode_and_send(struct nx_mon *m, const struct nx_frame *f, bool for
 		if (ready[i] && s->peers[i]->need_idr[m->idx])
 			idr = true;
 	}
-	if (!any)
+	if (!any) {
+		m->missed = true; /* nx_session_kick sends the picture once a peer can take it */
 		return; /* nobody can take it: drop before encoding (reference chain intact) */
+	}
 	uint8_t *bs;
 	size_t len;
 	uint64_t t0 = nx_now_us();
@@ -775,6 +777,8 @@ static void encode_and_send(struct nx_mon *m, const struct nx_frame *f, bool for
 		NX_ERR("%s: encode failed", m->name);
 		return;
 	}
+	bool full = idr || m->missed; /* this frame's damage does not cover what a dropped one changed */
+	m->missed = false;
 	uint64_t t1 = nx_now_us();
 	for (int i = 0; i < s->npeers; i++) {
 		struct nx_peer *p = s->peers[i];
@@ -782,12 +786,12 @@ static void encode_and_send(struct nx_mon *m, const struct nx_frame *f, bool for
 			p->need_idr[m->idx] = true;
 			continue;
 		}
-		nx_peer_send_frame(p, m->idx, bs, len, idr, idr ? NULL : f->damage, idr ? 0 : f->ndamage);
+		nx_peer_send_frame(p, m->idx, bs, len, idr, full ? NULL : f->damage, full ? 0 : f->ndamage);
 		if (idr)
 			p->need_idr[m->idx] = false;
 	}
 	m->need_idr = false;
-	refine_add(m, idr ? NULL : f->damage, idr ? 0 : f->ndamage);
+	refine_add(m, full ? NULL : f->damage, full ? 0 : f->ndamage);
 	{
 		long area = 0;
 		for (int i = 0; i < f->ndamage; i++)
@@ -849,9 +853,9 @@ void nx_session_kick(struct nx_session *s)
 		for (int j = 0; j < s->npeers; j++)
 			if (peer_ready(s, s->peers[j]) && s->peers[j]->need_idr[i])
 				want_idr = true;
-		if (want_idr && m->have_frame && m->last && m->last->width == m->l.w &&
+		if ((want_idr || m->missed) && m->have_frame && m->last && m->last->width == m->l.w &&
 		    m->last->height == m->l.h)
-			encode_and_send(m, m->last, true);
+			encode_and_send(m, m->last, want_idr);
 		if (m->cap && !m->cap_pending && any_ready(s)) {
 			m->cap_pending = true;
 			nx_capture_request(m->cap);

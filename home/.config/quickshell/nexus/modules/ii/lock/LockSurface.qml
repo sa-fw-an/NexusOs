@@ -32,8 +32,6 @@ import Quickshell.Services.Mpris
 MouseArea {
     id: root
     required property LockContext context
-    property bool active: false
-    property bool showInputField: active || context.currentText.length > 0
     readonly property bool requirePasswordToPower: Config.options.lock.security.requirePasswordToPower
 
     property string screenName: ""
@@ -145,10 +143,8 @@ MouseArea {
     // in the password field's placeholder for a moment (no extra layout).
     property string fingerNotice: ""
     property bool fingerNoticeIsError: false
-    // Caps Lock warning (noctalia LockScreenPanel + LockKeysService): the LEDs are read only
-    // while this surface's password UI is up on an awake screen
+    // Caps Lock warning (noctalia LockScreenPanel + LockKeysService); the key binds keep LockKeys current
     readonly property bool capsOn: root.preview ? root.previewState === "caps" : LockKeys.capsLock
-    ServiceRef { service: LockKeys; active: !root.preview && root.active && HyprlandData.screensOn }
     Timer {
         id: fingerNoticeTimer
         interval: 2600
@@ -349,7 +345,7 @@ MouseArea {
         }
     }
 
-    // ---- lock2: volume / brightness feedback while locked ---------------------------------------
+    // ---- volume / brightness feedback while locked ---------------------------------------
     // The volume and brightness keys work on the lock screen (keybinds.lua `locked = true`), but the OSD is a
     // layer surface under the session lock and the island hides, so nothing showed what a key did. GNOME Shell
     // shows its OSD over the lock screen; the same value OSD is drawn here, at the top of the password screen.
@@ -739,7 +735,7 @@ MouseArea {
         IconToolbarButton {
             id: powerButton
             activeFocusOnTab: true // P4 keyboard note: Tab reaches the power popover
-            // P4-K4: the keyboard focus ring is RippleButton's FocusRing (visualFocus: Tab only, not on click)
+            // the keyboard focus ring is RippleButton's FocusRing (visualFocus: Tab only, not on click)
             text: "power_settings_new"
             toggled: root.powerMenuOpen || (!root.preview && root.context.targetAction !== LockContext.ActionEnum.Unlock)
             onClicked: {

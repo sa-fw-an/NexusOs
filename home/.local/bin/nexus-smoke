@@ -166,20 +166,27 @@ if [ -n "$lay" ] && [ -n "$mon" ]; then
 fi
 
 # 7. services
-for s in sshd cloudflared NetworkManager; do
+# a computer that is also a server (always on, reached over ssh and a tunnel) has this file; others skip those rows
+server=0; [ -e "$HOME/.local/state/nexus/server-mode" ] && server=1
+svcs="NetworkManager"; [ "$server" = 1 ] && svcs="sshd cloudflared NetworkManager"
+for s in $svcs; do
     st=$(systemctl is-active "$s" 2>/dev/null)
     [ "$st" = active ] && row PASS "svc:$s" "active" || row FAIL "svc:$s" "$st"
 done
 st=$(systemctl --user is-active nexus-rdp 2>/dev/null)
-[ "$st" = active ] && row PASS "svc:nexus-rdp(user)" "active" || row FAIL "svc:nexus-rdp(user)" "$st"
+if [ "$(systemctl --user show nexus-rdp -p LoadState --value 2>/dev/null)" = not-found ]; then row PASS "svc:nexus-rdp(user)" "not installed"
+else [ "$st" = active ] && row PASS "svc:nexus-rdp(user)" "active" || row FAIL "svc:nexus-rdp(user)" "$st"; fi
 # fprintd is D-Bus activated (static): healthy = loaded and not failed
 read -r fl fa < <(systemctl show fprintd -p LoadState -p ActiveState --value | tr '\n' ' ')
-[ "$fl" = loaded ] && [ "$fa" != failed ] && row PASS "svc:fprintd" "$fa (dbus-activated)" || row FAIL "svc:fprintd" "$fl/$fa"
+if [ "$fl" = not-found ]; then row PASS "svc:fprintd" "not installed"
+else [ "$fl" = loaded ] && [ "$fa" != failed ] && row PASS "svc:fprintd" "$fa (dbus-activated)" || row FAIL "svc:fprintd" "$fl/$fa"; fi
+if [ "$server" = 1 ]; then
 nm=""; for t in sleep suspend hibernate hybrid-sleep suspend-then-hibernate; do
     [ "$(systemctl is-enabled $t.target 2>/dev/null)" = masked ] || nm+=" $t"; done
 [ -z "$nm" ] && row PASS "sleep-masked" "all 5 sleep targets masked" || row FAIL "sleep-masked" "not masked:$nm"
 wd=$(systemctl show -p RuntimeWatchdogUSec --value)
 [ -n "$wd" ] && [ "$wd" != 0 ] && [ "$wd" != infinity ] && row PASS "watchdog" "RuntimeWatchdog=$wd" || row FAIL "watchdog" "RuntimeWatchdog=$wd"
+fi
 fl=$( { systemctl --failed --plain --no-legend; systemctl --user --failed --plain --no-legend; } 2>/dev/null | awk '{print $1}' | tr '\n' ' ')
 [ -z "$fl" ] && row PASS "failed-units" "none" || row FAIL "failed-units" "$fl"
 

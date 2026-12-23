@@ -11,6 +11,8 @@ local function origin(ws)
     return n and tonumber(n) or nil
 end
 
+local still = require("custom.still")
+
 -- run fn(monitor) for every screen, then give the focus back to the screen that had it
 local function each_monitor(fn)
     local mons = hl.get_monitors() or {}
@@ -31,7 +33,7 @@ function NXDESK.shown()
     return false
 end
 
-function NXDESK.show()
+local function show()
     if NXDESK.shown() then return end
     local w = hl.get_active_window()
     NXDESK.window = w and w.address or nil
@@ -44,10 +46,10 @@ function NXDESK.show()
         end
     end)
 end
+function NXDESK.show() return still(show) end
 
 -- back to the real desktops; does nothing while the desktop is not shown
-function NXDESK.leave()
-    if not NXDESK.shown() then return false end
+local function leave()
     each_monitor(function(m)
         local n = origin(m.active_workspace)
         if n then hl.dispatch(hl.dsp.focus({ workspace = n, on_current_monitor = true })) end
@@ -58,6 +60,10 @@ function NXDESK.leave()
         hl.dispatch(hl.dsp.focus({ window = "address:" .. a }))
     end
     return true
+end
+function NXDESK.leave()
+    if not NXDESK.shown() then return false end
+    return still(leave)
 end
 
 function NXDESK.toggle()
@@ -71,7 +77,7 @@ function NXDESK.on_open(w)
     local target = "address:" .. w.address
     hl.dispatch(hl.dsp.window.move({ workspace = n, follow = false, window = target }))
     NXDESK.leave()
-    hl.dispatch(hl.dsp.focus({ window = target }))
+    still(function() hl.dispatch(hl.dsp.focus({ window = target })) end)
 end
 if not NXDESK.hooked then
     NXDESK.hooked = true

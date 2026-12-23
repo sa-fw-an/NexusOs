@@ -20,6 +20,7 @@ import Quickshell.Hyprland
 Scope {
     id: root
     required property var screen
+    property bool widgetsHere: true // false on a Remote Desktop screen that shows none
     property bool open: false
     property real clickX: 0
     property real clickY: 0
@@ -40,7 +41,7 @@ Scope {
         { icon: "wallpaper", text: Translation.tr("Change wallpaper"), run: () => Quickshell.execDetached([root.settingsScript, "Appearance"]) },
         { icon: "monitor", text: Translation.tr("Display settings"), run: () => Quickshell.execDetached([root.settingsScript, "Displays"]) },
         { icon: "settings", text: Translation.tr("Settings"), run: () => Quickshell.execDetached([root.settingsScript]) },
-        { icon: "widgets", text: Translation.tr("Widgets"), run: () => WidgetRegistry.openStore(root.screen?.name ?? "") },
+        ...(root.widgetsHere ? [{ icon: "widgets", text: Translation.tr("Widgets"), run: () => WidgetRegistry.openStore(root.screen?.name ?? "") }] : []),
         ...(WidgetRegistry.canUndo ? [{ icon: "undo", text: WidgetRegistry.undoText, run: () => WidgetRegistry.undo() }] : []),
         { separator: true },
         { icon: MaterialThemeLoader.effectiveDark ? "light_mode" : "dark_mode",

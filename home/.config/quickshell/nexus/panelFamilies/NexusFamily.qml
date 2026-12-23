@@ -4,6 +4,7 @@ import Quickshell
 import qs.modules.common
 import qs.modules.ii.background
 import qs.modules.ii.bar
+import qs.modules.ii.bar.standalone
 import qs.modules.ii.captureBar
 import qs.modules.ii.cheatsheet
 import qs.modules.ii.displayMode
@@ -28,6 +29,7 @@ import qs.modules.ii.wallpaperSelector
 
 Scope {
     PanelLoader { extraCondition: !Config.options.bar.vertical; component: Bar {} }
+    PanelLoader { component: StandaloneDashboard {} }
     PanelLoader { component: Background {} }
     PanelLoader { component: Cheatsheet {} }
     PanelLoader { component: CaptureBar {} } // SUPER+SHIFT+5 screenshot / recording toolbar

@@ -58,16 +58,20 @@ Singleton {
     // when the laptop is plugged in. A profile picked by hand meanwhile is kept.
     readonly property bool autoPowerSaver: Config.options?.battery?.autoPowerSaver ?? true
     readonly property bool autoSaverWanted: available && autoPowerSaver && isLowAndNotCharging
-    property int savedProfile: -1
+    PersistentProperties { // a shell reload while the battery is low must not forget the profile to go back to
+        id: kept
+        reloadableId: "nexusBattery"
+        property int savedProfile: -1
+    }
     onAutoSaverWantedChanged: {
         if (autoSaverWanted) {
             if (PowerProfiles.profile !== PowerProfile.PowerSaver) {
-                root.savedProfile = PowerProfiles.profile;
+                kept.savedProfile = PowerProfiles.profile;
                 PowerProfiles.profile = PowerProfile.PowerSaver;
             }
-        } else if (root.savedProfile >= 0) {
-            if (PowerProfiles.profile === PowerProfile.PowerSaver) PowerProfiles.profile = root.savedProfile;
-            root.savedProfile = -1;
+        } else if (kept.savedProfile >= 0) {
+            if (PowerProfiles.profile === PowerProfile.PowerSaver) PowerProfiles.profile = kept.savedProfile;
+            kept.savedProfile = -1;
         }
     }
 

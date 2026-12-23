@@ -17,6 +17,7 @@ NXMIN = NXMIN or {}
 NXMIN.wait = NXMIN.wait or {}      -- address -> pending fallback timer
 NXMIN.coming = NXMIN.coming or {}  -- address -> restore announced, the window follows within 30 ms
 local LIMBO = "special:minimized"
+local still = require("custom.still")
 
 local function get(addr) return hl.get_window("address:" .. addr) end
 local function tag(addr, t) hl.dispatch(hl.dsp.window.tag({ tag = t, window = "address:" .. addr })) end
@@ -45,14 +46,14 @@ local function announce(kind, w)
         w.fullscreen or 0, table.concat(tags, ","), ((w.class or ""):gsub("[|%c]", "")), ((w.title or ""):gsub("%c", " ")) }, "|")))
 end
 
--- the plain move, without the slide when `still`
-function NXMIN.hide(addr, still)
+-- the plain move, without the slide when `quiet`
+function NXMIN.hide(addr, quiet)
     done(addr)
     local w = get(addr)
     if not w or (w.workspace and w.workspace.name == LIMBO) then return end
-    if still ~= false then tag(addr, "+nx-still") end
+    if quiet ~= false then tag(addr, "+nx-still") end
     hl.dispatch(hl.dsp.window.move({ workspace = LIMBO, follow = false, window = "address:" .. addr }))
-    later(still ~= false and 120 or 1, function() if get(addr) then tag(addr, "-nx-hid"); tag(addr, "-nx-still") end end)
+    later(quiet ~= false and 120 or 1, function() if get(addr) then tag(addr, "-nx-hid"); tag(addr, "-nx-still") end end)
 end
 
 function NXMIN.minimize(addr)
@@ -101,11 +102,10 @@ function NXMIN.restore(addr, to)
         if hid then tag(addr, "+nx-still"); tag(addr, "+nx-hid") end
         hl.dispatch(hl.dsp.window.move({ workspace = to, follow = false, window = target }))
         if peek then hl.dispatch(hl.dsp.workspace.toggle_special("minimized")) end
-        local nw = hl.get_config("cursor.no_warps")       -- the pointer stays where it is
-        hl.config({ cursor = { no_warps = true } })
-        hl.dispatch(hl.dsp.focus({ window = target }))
-        hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = target }))
-        hl.config({ cursor = { no_warps = on(nw) } })
+        still(function()
+            hl.dispatch(hl.dsp.focus({ window = target }))
+            hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = target }))
+        end)
     end
     if NXMIN.coming[addr] then return true end
     if not fly then come(false) return true end
@@ -133,7 +133,10 @@ if not NXMIN.rules then
     hl.window_rule({ name = "nexus-min-still", match = { tag = "nx-still" }, no_anim = true })
     hl.window_rule({ name = "nexus-min-hid", match = { tag = "nx-hid" }, opacity = "0 override 0 override 0 override" })
     -- through NXMIN, so running this file again updates the handler without adding a second one
-    hl.on("window.minimize", function(w, minimized) return NXMIN.on_request(w, minimized) end)
+    local maj, min = tostring(hl.version and hl.version() or ""):match("(%d+)%.(%d+)")
+    if (tonumber(maj) or 0) > 0 or (tonumber(min) or 0) >= 57 then -- the event exists since Hyprland 0.57
+        hl.on("window.minimize", function(w, minimized) return NXMIN.on_request(w, minimized) end)
+    end
 end
 function NXMIN.on_request(w, minimized)
     if not w or minimized == false then return end

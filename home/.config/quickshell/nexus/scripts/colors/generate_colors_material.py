@@ -108,7 +108,8 @@ elif args.scheme == 'scheme-vibrant':
 else:
     from materialyoucolor.scheme.scheme_tonal_spot import SchemeTonalSpot as Scheme
 # Generate
-scheme = Scheme(hct, darkmode, 0.0)
+import inspect
+scheme = Scheme(hct, darkmode, 0.0, **({'spec_version': '2021'} if 'spec_version' in inspect.signature(Scheme).parameters else {}))
 
 material_colors = {}
 term_colors = {}
@@ -137,7 +138,7 @@ if args.termscheme is not None:
         json_termscheme = f.read()
     term_source_colors = json.loads(json_termscheme)['dark' if darkmode else 'light']
 
-    primary_color_argb = hex_to_argb(material_colors['primary_paletteKeyColor'])
+    primary_color_argb = hex_to_argb(material_colors.get('primary_paletteKeyColor') or material_colors['primaryPaletteKeyColor'])
     for color, val in term_source_colors.items():
         if(args.scheme == 'monochrome') :
             term_colors[color] = val

@@ -412,6 +412,7 @@ SettingsPage {
         const st = page.copy(page.saved);
         st.monitors = Object.assign({}, st.monitors ?? {}, p.monitors);
         st.layouts = st.layouts ?? {};
+        const primaryBefore = st.layouts[page.setKey]?.primary;
         st.layouts[page.setKey] = p.layout;
         page.saved = st;
         page.pending = null;
@@ -429,11 +430,9 @@ SettingsPage {
         for (const name of Object.keys(page.hs.state.monitors ?? {})) page.hs.setMonitor(name, null);
         // Primary display: notifications pop up there (the top bar and dock show on every display)
         const prim = page.outputs.find(o => o.key === p.layout.primary);
-        if (prim && page.multi) {
+        if (prim && page.multi && p.layout.primary !== primaryBefore) {
             Config.options.notifications.monitor.enable = true;
             Config.options.notifications.monitor.name = prim.name;
-        } else if (!page.multi) {
-            Config.options.notifications.monitor.enable = false;
         }
         refreshTimer.restart();
     }
@@ -962,23 +961,8 @@ SettingsPage {
         SettingsSwitchRow {
             title: Translation.tr("Night light now")
             subtitle: Translation.tr("Turns night light on or off until the next scheduled change.")
-            checked: nightState.active
-            onToggled: v => {
-                nightState.active = v;
-                Quickshell.execDetached(["bash", "-c", `pidof hyprsunset >/dev/null || (setsid -f hyprsunset >/dev/null 2>&1; sleep 0.5); hyprctl hyprsunset temperature ${v ? Config.options.light.night.colorTemperature : 6000}`]);
-            }
-            Process {
-                id: nightState
-                property bool active: false
-                running: true
-                command: ["hyprctl", "hyprsunset", "temperature"]
-                stdout: StdioCollector {
-                    onStreamFinished: {
-                        const t = Number(text.trim());
-                        nightState.active = !isNaN(t) && t > 0 && t !== 6000;
-                    }
-                }
-            }
+            checked: Hyprsunset.temperatureActive
+            onToggled: v => Hyprsunset.toggleTemperature(v)
         }
         SettingsSwitchRow {
             title: Translation.tr("Schedule")
@@ -1040,10 +1024,7 @@ SettingsPage {
             fromLabel: Translation.tr("Warmer"); toLabel: Translation.tr("Cooler")
             formatValue: v => `${Math.round(v)} K`
             value: Config.options.light.night.colorTemperature
-            onMoved: v => {
-                Config.options.light.night.colorTemperature = Math.round(v);
-                if (nightState.active) Quickshell.execDetached(["hyprctl", "hyprsunset", "temperature", `${Math.round(v)}`]);
-            }
+            onMoved: v => Config.options.light.night.colorTemperature = Math.round(v)
         }
     }
 

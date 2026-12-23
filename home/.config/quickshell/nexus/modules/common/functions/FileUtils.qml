@@ -9,6 +9,16 @@ Singleton {
      * @param {string} str
      * @returns {string}
      */
+    // "~/Pictures" typed into a settings field: the shell expands "~" only outside quotes
+    function expandHome(path) {
+        return `${path ?? ""}`.trim().replace(/^~(?=\/|$)/, Quickshell.env("HOME"));
+    }
+
+    // a plain path as an image source or link: "#", "?" and "%" in a name are part of the name
+    function fileUrl(path) {
+        return path ? "file://" + root.trimFileProtocol(path).split("/").map(encodeURIComponent).join("/") : "";
+    }
+
     function trimFileProtocol(str) {
         let s = str;
         if (typeof s !== "string") s = str.toString(); // Convert to string if it's an url or whatever

@@ -215,7 +215,7 @@ Variants {
                     return - bgRoot.parallaxTotalPixelsY * usedFractionY;
                 }
 
-                source: bgRoot.wallpaperSafetyTriggered ? "" : bgRoot.shownWallpaper
+                source: bgRoot.wallpaperSafetyTriggered ? "" : CF.FileUtils.fileUrl(bgRoot.shownWallpaper)
                 // parallax on the motion tokens (off entirely under Reduce motion, above)
                 Behavior on x { Anim { type: Anim.SlowSpatial; baseDuration: 600 } }
                 Behavior on y { Anim { type: Anim.SlowSpatial; baseDuration: 600 } }
@@ -239,7 +239,7 @@ Variants {
                 x: bgRoot.screen.width > width ? (bgRoot.screen.width - width) / 2 : -bgRoot.parallaxTotalPixelsX * wallpaper.usedFractionX
                 y: bgRoot.screen.height > height ? (bgRoot.screen.height - height) / 2 : -bgRoot.parallaxTotalPixelsY * wallpaper.usedFractionY
                 sourceSize: Qt.size(Math.ceil(width), Math.ceil(height))
-                Binding on source { when: bgRoot.changing; value: bgRoot.wallpaperPath; restoreMode: Binding.RestoreNone }
+                Binding on source { when: bgRoot.changing; value: CF.FileUtils.fileUrl(bgRoot.wallpaperPath); restoreMode: Binding.RestoreNone }
                 opacity: 0
                 retainWhileLoading: true
                 onOnChanged: if (on && opacity === 0) nextIn.restart()
@@ -431,6 +431,7 @@ Variants {
         DesktopMenu {
             id: desktopMenu
             screen: bgRoot.modelData
+            widgetsHere: !bgRoot.remoteLite
         }
 
         // Widget right-click menu reuses the desktop menu; the Widget Store sheet lives per screen

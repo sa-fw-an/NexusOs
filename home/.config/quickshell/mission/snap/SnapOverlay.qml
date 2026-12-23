@@ -142,7 +142,11 @@ Scope {
     }
     function nums(css) { return String(css).trim().split(/\s+/).map(Number); }
     function ingest(parts) {
-        try { mons = JSON.parse(parts[0]); } catch (e) {}
+        try {
+            const l = JSON.parse(parts[0]);
+            for (const x of l) if (x.transform % 2) [x.width, x.height] = [x.height, x.width];     // hyprctl reports a rotated screen unrotated
+            mons = l;
+        } catch (e) {}
         offScreens = mons.filter(x => x.dpmsStatus === false).map(x => x.name);
         try { clients = JSON.parse(parts[1]); } catch (e) {}
         try {
@@ -323,9 +327,9 @@ Scope {
     // ---------------- placing windows ----------------
     // fs: the window is maximized (Hyprland "maximized" fullscreen) right now
     function snapTo(addr, key, frac, layout, fs, m) {
-        const unmax = `hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset" })); `;
+        const unmax = `hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", window = "address:${addr}" })); `;
         if (key === "max") {
-            Hyprland.dispatch(`function() hl.dispatch(hl.dsp.focus({ window = "address:${addr}" })); hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "set" })) end`);
+            focusStill(addr, `hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "set", window = "address:${addr}" })); `);
         } else {
             const r = fracRect(m, frac);
             Hyprland.dispatch(`function() ${fs ? unmax : ""}hl.plugin.snapdrag.place("${addr}", ${r.x}, ${r.y}, ${r.w}, ${r.h}) end`);
@@ -334,11 +338,17 @@ Scope {
         if (frac) for (const k in edgeFrac) if (edgeFrac[k].every((v, i) => Math.abs(v - frac[i]) < .001)) key = k;
         const sn = snapped; sn[addr] = { key: key, frac: frac, layout: layout }; snapped = sn;
     }
+    // focus without Hyprland moving the pointer to the middle of the window (hypr/custom/still.lua); extra runs with it.
+    // With a rect (where the window goes) the pointer does go along when it is outside: the next move would take the focus away
+    function focusStill(addr, extra, r) {
+        const over = r ? `c and c.x >= ${r.x} and c.x < ${r.x + r.w} and c.y >= ${r.y} and c.y < ${r.y + r.h}` : "true";
+        Hyprland.dispatch(`function() local c, nw = hl.get_cursor_pos(), hl.get_config("cursor.no_warps"); if ${over} then hl.config({ cursor = { no_warps = true } }) end; pcall(function() ${r ? extra : ""}hl.dispatch(hl.dsp.focus({ window = "address:${addr}" })); ${r ? "" : extra}end); hl.config({ cursor = { no_warps = nw == true or nw == 1 } }) end`);
+    }
     function restore(addr, fs, box, m) {
         const sn = snapped; delete sn[addr]; snapped = sn;
         if (fs) {
             // Hyprland puts a maximized window back where it was by itself
-            Hyprland.dispatch(`hl.dsp.window.fullscreen({ mode = "maximized", action = "unset" })`);
+            Hyprland.dispatch(`hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", window = "address:${addr}" })`);
             return;
         }
         let s = saved[addr];
@@ -500,7 +510,7 @@ Scope {
         if (!z) return endAssist(true);
         const r = z.rect;
         const sv = saved; if (!snapped[c.address]) sv[c.address] = { x: c.at[0], y: c.at[1], w: c.size[0], h: c.size[1] }; saved = sv;
-        Hyprland.dispatch(`function() hl.plugin.snapdrag.place("${c.address}", ${r.x}, ${r.y}, ${r.w}, ${r.h}); hl.dispatch(hl.dsp.focus({ window = "address:${c.address}" })) end`);
+        focusStill(c.address, `hl.plugin.snapdrag.place("${c.address}", ${r.x}, ${r.y}, ${r.w}, ${r.h}); `, r);
         const sn = snapped; sn[c.address] = { key: "assist", frac: z.frac, layout: -1 }; snapped = sn;
         const rest = assistWins.filter(w => w.address !== c.address);
         const zs = assistZones.slice(1);

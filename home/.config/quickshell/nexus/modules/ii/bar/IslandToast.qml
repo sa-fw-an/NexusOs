@@ -52,6 +52,7 @@ PanelWindow {
     }
     SequentialAnimation {
         id: swapAnim
+        onFinished: if (win.pendingEv) Qt.callLater(swapAnim.restart) // one that came in during the fade-in
         Anim { target: win; property: "contentFade"; to: 0; type: Anim.FastEffects; baseDuration: 90 }
         ScriptAction { script: { if (win.pendingEv) win.shownEv = win.pendingEv; win.pendingEv = null; } }
         Anim { target: win; property: "contentFade"; to: 1; type: Anim.FastEffects; baseDuration: 160 }

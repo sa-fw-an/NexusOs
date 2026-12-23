@@ -3,7 +3,7 @@
 #
 #   nexus-lint                 everything: QML, shell, Lua, Python, design-token leaks, secrets
 #   nexus-lint --only qml,sh   pick sections (qml sh lua py tokens secrets)
-#   nexus-lint FILE...         lint only these files (fast; use this on the laptop)
+#   nexus-lint FILE...         lint only these files (fast)
 #   nexus-lint -v              print every finding, not only errors and gated warnings
 #   nexus-lint --update-baseline   accept today's counts as the baseline (ratchet)
 #
@@ -19,7 +19,7 @@
 #   - shellcheck exclusions copied from DankMaterialShell's pre-commit (SC2164 SC2001 SC2012 SC2317);
 #   - known Quickshell .qmltypes false positives filtered the way caelestia's lint.yml does.
 #
-# Light load: runs under nice 19 / ionice idle. On the laptop prefer `nexus-lint FILE...`.
+# Light load: runs under nice 19 / ionice idle. `nexus-lint FILE...` is much lighter.
 # Env: NEXUS_LINT_ROOT (default $HOME) lints a mirror instead of the live home;
 #      NEXUS_LINT_QT_QML (default /usr/lib/qt6/qml) is where the Quickshell module lives;
 #      QMLLINT / SHELLCHECK / LUACHECK override the tool paths.
@@ -49,7 +49,7 @@ while [ $# -gt 0 ]; do
 done
 want() { case ",$ONLY," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
 
-# Be gentle with the laptop (it resets under sustained load).
+# Stay out of the way of the desktop.
 renice -n 19 $$ >/dev/null 2>&1 || true
 ionice -c 3 -p $$ >/dev/null 2>&1 || true
 

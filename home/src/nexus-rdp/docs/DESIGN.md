@@ -1,10 +1,12 @@
 # nexus-rdp: design
 
-Target: native RDP host for NexusOS (Arch, Hyprland 0.57.2 Lua config, i7-8550U / UHD 620).
+The plan the server was written from.
+
+Target: native RDP host for NexusOS (Hyprland 0.57 with its Lua config; tried on an i7-8550U with UHD 620).
 Must work lid-closed, on the lock screen, with 1–2 client monitors mapped to on-demand Hyprland headless outputs.
 The goal is feature parity with Windows' own RDP host, where Hyprland allows it.
 
-## 1. Facts verified on the laptop (2026-12-09)
+## 1. What the system offers
 
 | Item | Result |
 |---|---|
@@ -13,12 +15,11 @@ The goal is feature parity with Windows' own RDP host, where Hyprland allows it.
 | `ecosystem.enforce_permissions` | false, so screencopy needs no permission prompt |
 | FreeRDP | extra/freerdp 3.33.1 installed. `libfreerdp-server3` exports server contexts for rdpgfx, cliprdr, rdpsnd, audin, disp, rdpei, rdpdr and ainput. `libfreerdp3` exports `avc420/444_compress`, planar, progressive and `freerdp_image_copy`. Headers are in `/usr/include/freerdp3/freerdp/server/`. |
 | VAAPI | iHD 26.3.5: H264 Main/High/CB with EncSlice **and EncSliceLP** (low-power VDEnc), plus HEVC encode |
-| Toolchain | gcc, clang, meson, ninja, cmake. No Rust installed. |
+| Toolchain | gcc, clang, meson, ninja, cmake. |
 | Audio | pipewire 1.6.12 + pipewire-pulse |
 | PAM | headers present |
-
-| Lock screen (verified in the prototype) | The NexusOS Quickshell lock **does** put its lock surface on a hot-plugged headless output, and ext-image-copy-capture captures it. Virtual-keyboard input reaches the password field: `wtype` typed 3 masked chars, then erased them. Risk R2 is resolved. |
-| Security decision (user) | NLA with a separate RDP credential, initially the same as the login password. Only the NT hash is stored, in `~/.config/nexus-rdp/sam` (0600), written by `nexus-rdp-passwd`. TLS+PAM (`/etc/pam.d/nexus-rdp`, pam_unix only) stays as a fallback for non-NLA clients. |
+| Lock screen (verified in the prototype) | The NexusOS Quickshell lock **does** put its lock surface on a hot-plugged headless output, and ext-image-copy-capture captures it. Virtual-keyboard input reaches the password field: `wtype` typed 3 masked chars, then erased them. |
+| Security | NLA with a separate RDP credential. Only the NT hash is stored, in `~/.config/nexus-rdp/sam` (0600), written by `nexus-rdp-passwd`. TLS+PAM (`/etc/pam.d/nexus-rdp`, pam_unix only) stays as a fallback for non-NLA clients. |
 
 ## 2. Existing options
 
@@ -42,7 +43,7 @@ Take Hyprland-specific tricks from hypr-rdp and wayvnc.
 
 - FreeRDP's server API is C callbacks plus winpr handles (`WaitForMultipleObjects`). Every channel (rdpgfx, cliprdr, rdpsnd, audin, disp, rdpei, rdpdr) is a C struct of function pointers. Writing them in C avoids hundreds of unsafe FFI shims; Rust would need bindgen over macro-heavy headers and unsafe callback trampolines everywhere.
 - Wayland client code (wayland-scanner), libva/ffmpeg, pipewire and PAM are all C.
-- g-r-d, KRDP, weston-rdp and FreeRDP's shadow server are all C/C++, so code can be lifted directly. The incoming "refined Fedora RDP code" is most likely FreeRDP/g-r-d-style C as well (if it is Rust/IronRDP, its *modules* — capture, input, clipboard logic — still map 1:1 onto the module boundaries below).
+- g-r-d, KRDP, weston-rdp and FreeRDP's shadow server are all C/C++, so their solutions carry over directly.
 - Mitigation for C's risks: small modules, ASan builds in CI-like test runs, and a narrow attack surface (TLS+NLA before any channel parsing, which FreeRDP does).
 
 ## 4. Architecture
@@ -72,7 +73,7 @@ Take Hyprland-specific tricks from hypr-rdp and wayvnc.
 ```
 
 Module boundaries are C headers (`capture.h`, `input.h`, `encoder.h`, `clipboard.h`, `outputs.h`, `audio.h`).
-Fedora code merges by swapping or adding an implementation behind the same header. For example, a portal/PipeWire capture becomes another `capture_*.c`, and a better encoder becomes another `enc_*.c`.
+A part is replaced by another implementation behind the same header. For example, a portal/PipeWire capture becomes another `capture_*.c`, and a better encoder becomes another `enc_*.c`.
 
 ### 4.1 Capture
 - **Primary: `ext_image_copy_capture_v1`** on an `ext_output_image_capture_source`. The compositor answers `capture` only when there is damage, and reports damage rects, so an idle desktop costs 0 fps and 0 CPU. It also advertises dmabuf formats and modifiers: allocate a GBM BO (LINEAR or a VA-importable modifier) and import it into VAAPI with `vaCreateSurfaces(VA_SURFACE_ATTRIB_MEM_TYPE_DRM_PRIME_2)`. Nothing goes through the CPU.
@@ -91,7 +92,7 @@ Fedora code merges by swapping or adding an implementation behind the same heade
 - Unicode input events (mobile soft keyboards): temporarily remap a spare keycode to the keysym (the wtype trick) and press it.
 - Pointer: `zwlr_virtual_pointer_v1.motion_absolute` scaled to the output's extent (bound **to the specific headless output** via `create_virtual_pointer_with_output`, so 2 monitors map correctly). Buttons 1-5, horizontal and vertical wheel (axis_discrete/value120).
 - Touch: Hyprland has no virtual-touch protocol. Map RDPEI contact 0 to pointer events (tap = click, 2-finger scroll = axis) as a first step. Real multitouch would need a uinput device (`/dev/uinput`, needs a udev rule plus a Hyprland touch-device → output mapping).
-- Lock-screen input: virtual keyboard events go to the focused surface, and under `ext_session_lock` that is the lock surface. **Must be verified** (risk R2).
+- Lock-screen input: virtual keyboard events go to the focused surface, and under `ext_session_lock` that is the lock surface.
 
 ### 4.4 Clipboard (CLIPRDR)
 - `ext_data_control_v1`, which works without focus and on a headless setup.
@@ -102,7 +103,7 @@ Fedora code merges by swapping or adding an implementation behind the same heade
 - Delayed rendering both ways: only format lists cross the wire until the other side pastes.
 
 ### 4.5 Audio
-- Out: a PipeWire stream recording the default sink's monitor (`stream.capture.sink=true`), 48 kHz s16 stereo, sent as RDPSND with Opus if the client supports it (Windows 10+ does), else PCM. 10–20 ms packets. Optional: create a dedicated null sink "RDP" and make it the default while a client is connected, so the laptop speakers stay silent.
+- Out: a PipeWire stream recording the default sink's monitor (`stream.capture.sink=true`), 48 kHz s16 stereo, sent as RDPSND with Opus if the client supports it (Windows 10+ does), else PCM. 10–20 ms packets. Optional: create a dedicated null sink "RDP" and make it the default while a client is connected, so the speakers stay silent.
 - Mic: AUDIN (PCM 48k/44.1k) → a PipeWire `Audio/Source` virtual node "RDP Microphone", made the default source while connected.
 
 ### 4.6 Monitors and lid
@@ -110,7 +111,7 @@ Fedora code merges by swapping or adding an implementation behind the same heade
 - One GFX surface per monitor, mapped via `MapSurfaceToOutput` at the client's monitor origin.
 - DISP resize: debounce for 150 ms, apply the new mode, then `ResetGraphics` + recreate the surfaces.
 - eDP-1 off or lid closed: `hl.dispatch` moves workspaces from eDP-1 to RDP-1 on connect and back on disconnect. Optionally disable eDP-1 while connected, so windows can't land on an invisible panel.
-- On disconnect, the outputs stay for a 60 s grace period (reconnect = session persistence: same outputs, same windows), then get removed.
+- On disconnect, the outputs stay for a grace period (15 minutes) (reconnect = session persistence: same outputs, same windows), then get removed.
 
 ### 4.7 Lock screen
 - The NexusOS lock (Quickshell `WlSessionLock`) creates a lock surface for every output, including headless outputs created later. ext-image-copy-capture of a locked output shows the lock surface (Hyprland renders the lock UI as monitor content). Typing the password via the virtual keyboard unlocks.
@@ -126,7 +127,7 @@ Fedora code merges by swapping or adding an implementation behind the same heade
 
 ## 5. Latency budget (LAN)
 
-The "<1 ms" figure is the **network RTT only** (Wi-Fi MLO here, roughly 1–4 ms; wired <1 ms). Glass-to-glass:
+The "<1 ms" figure is the **network RTT only** (Wi-Fi roughly 1–4 ms; wired <1 ms). Glass-to-glass:
 
 | Stage | Typical | Notes |
 |---|---|---|
@@ -139,24 +140,11 @@ The "<1 ms" figure is the **network RTT only** (Wi-Fi MLO here, roughly 1–4 ms
 | Client present (vsync) | 0–16.7 ms (avg ~8) | Out of our control |
 | **Total** | **~15–35 ms, typical ~20 ms** | Moving the mouse feels instant because the client draws the cursor locally (pointer channel) |
 
-## 6. Phases and effort (rough, focused work)
-
-| Phase | Content | Effort |
-|---|---|---|
-| P0 prototype | listener, TLS, 1 headless output, shm capture, VAAPI AVC420, kbd/mouse, measure | 1–2 days |
-| P1 | dmabuf zero-copy, damage rects, flow control, cursor channel, NLA+SAM / PAM | 2–3 days |
-| P2 | CLIPRDR text/image, then files both ways | 3–4 days |
-| P3 | RDPSND + AUDIN via PipeWire | 2 days |
-| P4 | DISP dynamic resize + 2 monitors + workspace moves + reconnect grace | 2–3 days |
-| P5 | Lock-screen validation and fixes, Unicode input, RDPEI touch | 1–2 days |
-| P6 | AVC444v2 / progressive for text, adaptive bitrate | 2–3 days |
-| P7 | systemd user unit, Settings → Sharing toggle (QML), drive redirection (RDPDR+FUSE) | 2–3 days |
-
-## 7. Risks
+## 6. Risks
 - R1: FreeRDP server API churn between 3.x releases (Arch updates fast). Pin the API we use and rebuild on update. Test with the `sdl-freerdp3` client on every update.
-- R2: lock-screen capture and input behaviour in Hyprland 0.57 (see 4.7). Test early.
+- R2: lock-screen capture and input depend on the Hyprland version (see 4.7). Works on 0.57.
 - R3: mstsc AVC444 quirks (needs exact luma/chroma layout). g-r-d's `grd-rdp-gfx` is the reference.
 - R4: no virtual-touch protocol in Hyprland, so true multitouch requires uinput.
 - R5: iHD LP-encoder rate control is coarse on Gen9.5 (CQP is reliable, CBR less so). Tune or use EncSlice (non-LP).
 - R6: a headless output repaints only on damage: the first frame after connect must force a repaint (move the cursor, or use `hl.dispatch` to damage).
-- R7: Wi-Fi jitter dominates latency. Recommend Ethernet when the laptop is docked.
+- R7: Wi-Fi jitter dominates latency. Recommend Ethernet.

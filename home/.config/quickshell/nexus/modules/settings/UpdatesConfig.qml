@@ -8,8 +8,8 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 import qs.modules.settings.components
 
-// Updates: status and a button around ~/.local/bin/nexus-update. Checking uses `checkupdates` (no root, temporary
-// sync database); updating always opens a terminal where nexus-update asks for sudo itself. Nothing runs on its own.
+// Updates: status and a button around ~/.local/bin/nexus-update. Checking uses `nexus-pkg updates` (checkupdates on
+// Arch, a private copy of the apt lists on Ubuntu; no root); updating always opens a terminal where nexus-update asks for sudo itself. Nothing runs on its own.
 SettingsPage {
     id: page
     title: Translation.tr("Updates")
@@ -21,7 +21,8 @@ SettingsPage {
     property var pendingAur: []
     property bool checking: false
     property string checkError: ""
-    property string lastUpgrade: ""     // from /var/log/pacman.log
+    property string backend: "arch"     // nexus-pkg backend: "arch" | "ubuntu"
+    property string lastUpgrade: ""     // from the package manager's log
     property bool rebootNeeded: false   // running kernel's modules are gone (kernel upgraded)
     property bool reloginNeeded: false  // running Hyprland differs from the installed one
     property string kernelInfo: ""
@@ -49,7 +50,8 @@ SettingsPage {
                 page.pendingAur = j.pendingAur ?? [];
             } catch (e) {}
             // only check by itself when the last check is over an hour old (checking never installs anything)
-            if (Date.now() - page.lastCheck > 3600000) page.check();
+            // or no longer agrees with the bar's count
+            if (Date.now() - page.lastCheck > 3600000 || page.pending.length !== Updates.count) page.check();
         }
         onLoadFailed: page.check()
     }
@@ -59,20 +61,22 @@ SettingsPage {
 
     function readStatus() {
         runner.run(["bash", "-c", [
-            'k=$(uname -r); [ -d "/usr/lib/modules/$k" ] && echo "reboot=0" || echo "reboot=1"; echo "kernel=$k"',
+            'P="$HOME/.local/bin/nexus-pkg"; echo "backend=$("$P" backend)"',
+            '"$P" reboot-needed && echo "reboot=1" || echo "reboot=0"; echo "kernel=$(uname -r)"',
             'run=$(hyprctl version -j 2>/dev/null | jq -r ".version // .tag // empty" | sed "s/^v//")',
-            'inst=$(pacman -Q hyprland 2>/dev/null | cut -d" " -f2 | sed "s/-[0-9]*$//")',
+            'inst=$("$P" version hyprland | sed "s/-[0-9]*$//")',
             'echo "hypr=$run|$inst"',
-            'echo "last=$(grep -a "starting full system upgrade" /var/log/pacman.log 2>/dev/null | tail -1 | cut -c2-17)"'].join("; ")],
+            'echo "last=$("$P" last-upgrade)"'].join("; ")],
             (code, out) => {
                 const v = {};
                 out.trim().split("\n").forEach(l => { const i = l.indexOf("="); if (i > 0) v[l.slice(0, i)] = l.slice(i + 1); });
+                page.backend = v.backend || "arch";
                 page.rebootNeeded = v.reboot === "1";
                 page.kernelInfo = v.kernel ?? "";
                 const [run, inst] = (v.hypr ?? "|").split("|");
                 page.reloginNeeded = !!run && !!inst && !inst.startsWith(run) && !run.startsWith(inst);
                 page.hyprInfo = run && inst ? Translation.tr("running %1, installed %2").arg(run).arg(inst) : "";
-                const d = v.last ? new Date(v.last) : null; // pacman.log: 2026-12-09T23:26 (local time)
+                const d = v.last ? new Date(v.last) : null; // 2026-12-09T23:26 (local time)
                 page.lastUpgrade = d && !isNaN(d.getTime()) ? page.when(d.getTime()) : "";
             });
     }
@@ -81,7 +85,7 @@ SettingsPage {
         if (page.checking) return;
         page.checking = true;
         page.checkError = "";
-        runner.run(["bash", "-c", 'checkupdates; rc=$?; echo "@@rc=$rc"; if [ "$1" = 1 ] && command -v yay >/dev/null; then echo "@@aur"; yay -Qua 2>/dev/null; fi; exit 0', "x", page.aur ? "1" : "0"],
+        runner.run(["bash", "-c", 'P="$HOME/.local/bin/nexus-pkg"; "$P" updates; rc=$?; echo "@@rc=$rc"; if [ "$1" = 1 ]; then echo "@@aur"; "$P" updates-aur; fi; exit 0', "x", page.aur ? "1" : "0"],
             (code, out) => {
                 const lines = out.split("\n");
                 const rcLine = lines.find(l => l.startsWith("@@rc=")) ?? "@@rc=1";
@@ -90,8 +94,9 @@ SettingsPage {
                 const repo = lines.slice(0, lines.indexOf(rcLine)).filter(l => l.trim().length > 0);
                 const aurList = aurAt >= 0 ? lines.slice(aurAt + 1).filter(l => l.trim().length > 0) : [];
                 page.checking = false;
-                if (rc !== 0 && rc !== 2) { // checkupdates: 0 = updates, 2 = none, 1 = error (offline, db lock)
-                    page.checkError = Translation.tr("Couldn't check for updates. Are you online?");
+                if (rc !== 0 && rc !== 2) { // nexus-pkg updates: 0 = updates, 2 = none, 1 = error (offline, db lock)
+                    page.checkError = rc === 127 ? Translation.tr("The package pacman-contrib is needed to check for updates.")
+                        : Translation.tr("Couldn't check for updates. Are you online?");
                     return;
                 }
                 page.pending = repo;
@@ -258,6 +263,7 @@ SettingsPage {
             }
         }
         SettingsSwitchRow {
+            visible: page.backend === "arch"
             title: Translation.tr("Include AUR packages")
             subtitle: Translation.tr("Also updates packages built from the AUR (yay). Slower, and they may need a confirmation.")
             checked: page.aur

@@ -1,0 +1,139 @@
+#!/bin/bash
+# nexus-pkg: the one place NexusOS talks to the package manager.
+# The backend comes from os-release: arch (pacman/yay/checkupdates) or ubuntu (apt/dpkg).
+# The Arch branch runs exactly the commands the shell ran before this helper existed.
+#
+#   search [WORD]     names of packages that can be installed
+#   info NAME         details of an available package
+#   installed         packages you installed yourself
+#   installed-info N  details of an installed package
+#   install NAME...   install (asks for the password and confirmation)
+#   remove NAME...    remove, with the dependencies nothing else needs
+#   can-check         exit 0 if updates can be listed without root
+#   updates           "name old -> new" per line; exit 0 = updates, 2 = none, 1 = error (offline, lock)
+#   count             number of updates (same exit codes)
+#   updates-aur       the same list for AUR packages (Arch only, otherwise empty)
+#   upgrade [--gui]   upgrade everything; --gui asks through polkit instead of sudo
+#   upgrade-aur       upgrade AUR packages (Arch only)
+#   is-busy           exit 0 while a package manager is working
+#   version NAME      installed version ("kernel" = the running kernel's package on Arch, the newest installed kernel on Ubuntu)
+#   last-upgrade      time of the last upgrade, YYYY-MM-DDTHH:MM
+#   reboot-needed     exit 0 if the running kernel was replaced
+#   backend | tool | source     arch|ubuntu, pacman|apt, "Arch"|"Ubuntu"
+set -u
+
+detect() {
+    local ID="" ID_LIKE=""
+    # shellcheck disable=SC1090
+    . "${NEXUS_OS_RELEASE:-/etc/os-release}" 2>/dev/null
+    case " $ID $ID_LIKE " in
+        *" arch "*) echo arch ;;
+        " ubuntu "*) echo ubuntu ;;
+        *) if command -v pacman >/dev/null; then echo arch; return; fi
+           echo "nexus-pkg: unsupported system: ${ID:-unknown}" >&2; return 1 ;;
+    esac
+}
+# shellcheck disable=SC1090
+os_name() { ( . "${NEXUS_OS_RELEASE:-/etc/os-release}" 2>/dev/null; echo "${NAME%% *}" ); }
+
+# ------------------------------------------------------------------ Arch
+arch_search()         { if [ $# -gt 0 ]; then pacman -Ssq -- "$1"; else pacman -Slq | sort -u; fi; }
+arch_info()           { pacman -Sii "$@"; }
+arch_installed()      { pacman -Qqe; }
+arch_installed_info() { pacman -Qi "$@"; }
+arch_install()        { sudo pacman -S --needed "$@"; }
+arch_remove()         { sudo pacman -Rns "$@"; }
+arch_can_check()      { command -v checkupdates >/dev/null; }
+arch_updates()        { checkupdates; }
+arch_updates_aur()    { if command -v yay >/dev/null; then yay -Qua 2>/dev/null; fi; }
+arch_upgrade()        { if [ "${1:-}" = --gui ]; then pkexec pacman -Syu; else sudo pacman -Syu; fi; }
+arch_upgrade_aur()    { yay -Sua; }
+arch_is_busy()        { pidof yay paru dnf zypper apt apx xbps snap apk yum epsi pikman || ls /var/lib/pacman/db.lck; }
+# the running kernel's package: from its name when its files are gone (an upgrade removes them at once)
+arch_kernel() {
+    cat "/usr/lib/modules/$(uname -r)/pkgbase" 2>/dev/null && return
+    case "$(uname -r)" in *-zen*) echo linux-zen ;; *-rt*-lts*) echo linux-rt-lts ;; *-lts*) echo linux-lts ;; *-hardened*) echo linux-hardened ;; *-rt*) echo linux-rt ;; *) echo linux ;; esac
+}
+arch_version()        { local p=$1; [ "$p" = kernel ] && p=$(arch_kernel); pacman -Q "$p" 2>/dev/null | cut -d' ' -f2; }
+arch_last_upgrade()   { grep -a "starting full system upgrade" /var/log/pacman.log 2>/dev/null | tail -1 | cut -c2-17; }
+arch_reboot_needed()  { [ ! -d "/usr/lib/modules/$(uname -r)" ]; }
+
+# ------------------------------------------------------------------ Ubuntu
+ubuntu_search()         { apt-cache search ${1:+--names-only} -- "${1:-.}" | cut -d' ' -f1 | sort -u; }
+ubuntu_info()           { apt-cache show --no-all-versions "$@"; }
+ubuntu_installed()      { apt-mark showmanual; }
+ubuntu_installed_info() { dpkg-query -s "$@"; }
+ubuntu_install()        { sudo apt-get install "$@"; }
+ubuntu_remove()         { sudo apt-get remove --autoremove "$@"; }
+ubuntu_can_check()      { command -v apt-get >/dev/null; }
+# Like checkupdates: refresh a private copy of the package lists (no root, the system's lists stay untouched),
+# then let apt say what an upgrade would do.
+ubuntu_updates() {
+    local d="${XDG_CACHE_HOME:-$HOME/.cache}/nexus/apt" out
+    mkdir -p "$d/lists/partial" "$d/archives/partial" || return 1
+    local o=(-o "Dir::State::Lists=$d/lists" -o "Dir::Cache=$d" -o "Dir::Cache::archives=$d/archives"
+             -o Debug::NoLocking=1 -o APT::Sandbox::User= -o APT::Update::Error-Mode=any)
+    exec 8>"$d/lock"; flock -w 120 8 || return 1
+    # the system's post-update hooks may fail without root: that alone is not an error
+    if ! LC_ALL=C apt-get "${o[@]}" -qq update >/dev/null 2>"$d/error" 8>&- \
+        && { [ ! -s "$d/error" ] || grep '^E:' "$d/error" | grep -qvE 'Problem executing scripts|Sub-process returned'; }; then
+        cat "$d/error" >&2; return 1
+    fi
+    out=$(LC_ALL=C apt-get "${o[@]}" -s -qq upgrade --with-new-pkgs 2>"$d/error" 8>&-) || { cat "$d/error" >&2; return 1; }
+    # Inst NAME [OLD] (NEW Origin [arch])     (no [OLD] = a new dependency, not an update)
+    out=$(sed -nE 's/^Inst ([^ ]+) \[([^]]+)\] \(([^ ]+) .*/\1 \2 -> \3/p' <<<"$out")
+    [ -n "$out" ] || return 2
+    printf '%s\n' "$out"
+}
+ubuntu_updates_aur()    { :; }
+ubuntu_upgrade() {      # --with-new-pkgs: a new kernel or library may come in, nothing is ever removed
+    if [ "${1:-}" = --gui ]; then pkexec sh -c 'apt-get update && apt-get upgrade --with-new-pkgs'
+    else sudo apt-get update && sudo apt-get upgrade --with-new-pkgs; fi
+}
+ubuntu_upgrade_aur()    { :; }
+# apt and dpkg leave their lock files in place, so look at who holds a lock (/proc/locks), not at the files.
+ubuntu_is_busy() {
+    pidof apt apt-get aptitude dpkg && return 0
+    local f i
+    for f in ${NEXUS_DPKG_LOCKS:-/var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock}; do
+        i=$(stat -c %i "$f" 2>/dev/null) || continue
+        grep -qE "^[0-9]+: .* [0-9]+ [0-9a-f]+:[0-9a-f]+:$i " /proc/locks && { echo "$f"; return 0; }
+    done
+    return 1
+}
+ubuntu_kernels()        { dpkg-query -W -f '${db:Status-Status} ${Package}\n' 'linux-image-[0-9]*' 2>/dev/null \
+                            | sed -nE 's/^installed linux-image-(unsigned-)?([0-9].*)$/\2/p' | sort -V; }
+ubuntu_version() {
+    if [ "$1" = kernel ]; then ubuntu_kernels | tail -1; return; fi
+    # 1:0.57.2+ds-1+b1 -> 0.57.2 (the upstream version, which is what `hyprctl version` reports)
+    dpkg-query -W -f '${db:Status-Status} ${Version}\n' "$1" 2>/dev/null \
+        | sed -nE 's/^installed ([0-9]+:)?([^-]*).*/\2/p' | sed -E 's/[+~].*//'
+}
+ubuntu_last_upgrade() {
+    local d=${NEXUS_APT_LOG:-/var/log/apt} s
+    s='/^Start-Date:/{t=$2 "T" substr($3,1,5)} /^Upgrade:/{l=t} END{if(l)print l}'
+    { zcat -f "$d/history.log.1.gz" 2>/dev/null; cat "$d/history.log" 2>/dev/null; } | awk "$s"
+}
+ubuntu_reboot_needed() {
+    [ -e /run/reboot-required ] && return 0
+    local run newest; run=$(uname -r)
+    # the same flavour only (generic, lowlatency, ...), so a second kernel series does not ask for a restart for ever
+    newest=$(ubuntu_kernels | grep -E -- "-${run##*-}\$" | tail -1)
+    [ -n "$newest" ] && ubuntu_kernels | grep -qxF "$run" && [ "$newest" != "$run" ]
+}
+
+cmd=${1:-help}; [ $# -gt 0 ] && shift
+case "$cmd" in help|-h|--help) sed -n '2,/^set -u/{/^set -u/d;s/^# \{0,1\}//;p}' "$0"; exit 0 ;; esac
+B=$(detect) || exit 1
+case "$cmd" in
+    backend) echo "$B" ;;
+    tool)    [ "$B" = arch ] && echo pacman || echo apt ;;
+    source)  os_name ;;
+    count)   out=$("${B}_updates"); rc=$?; [ $rc = 1 ] && exit 1; printf '%s' "$out" | grep -c .; exit $rc ;;
+    info|installed-info|install|remove|version)
+        [ $# -gt 0 ] || { echo "nexus-pkg $cmd: which package?" >&2; exit 64; }
+        "${B}_${cmd//-/_}" "$@" ;;
+    search|installed|can-check|updates|updates-aur|upgrade|upgrade-aur|is-busy|last-upgrade|reboot-needed)
+        "${B}_${cmd//-/_}" "$@" ;;
+    *) echo "nexus-pkg: unknown command '$cmd' (nexus-pkg help)" >&2; exit 64 ;;
+esac

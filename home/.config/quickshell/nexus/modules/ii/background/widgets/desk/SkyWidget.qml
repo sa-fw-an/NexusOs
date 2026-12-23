@@ -34,7 +34,7 @@ DeskWidget {
         running: !root.preview && !root.hasData
         onTriggered: {
             if (root.hasData || (Config.options.bar.weather.city ?? "").length > 0) return;
-            if (Weather.gpsActive && !Weather.location.valid) Weather.gpsActive = false;
+            if (Weather.gpsActive && !Weather.location.valid) Weather.gpsGaveUp = true;
             Weather.getData();
         }
     }

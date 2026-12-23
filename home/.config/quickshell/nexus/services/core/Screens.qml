@@ -10,4 +10,5 @@ import Quickshell
  */
 Singleton {
     readonly property list<ShellScreen> screens: Quickshell.screens.filter(s => s && s.name && s.name !== "FALLBACK" && s.width > 0 && s.height > 0)
+    function has(name) { return screens.some(s => s.name === name); }
 }

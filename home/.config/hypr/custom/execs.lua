@@ -7,7 +7,9 @@ hl.on("hyprland.start", function() hl.exec_cmd("$HOME/.local/bin/nexus-late-star
 -- NexusOS boot splash: continue the Plymouth animation in-session, drawn above the
 -- session lock until the NexusOS lock screen is ready (ended by boot-lock-guard.sh)
 hl.layer_rule({ match = { namespace = "nexus-splash" }, above_lock = 1, no_anim = true })
-hl.on("hyprland.start", function() hl.exec_cmd("qs -c nexus-splash") end)
+if is_file_exists("/var/lib/nexus-splash/assets/static.png") then
+    hl.on("hyprland.start", function() hl.exec_cmd("qs -c nexus-splash") end)
+end
 
 -- NexusOS boot lock: the shell locks itself at session start (lock.launchOnStartup);
 -- this guard falls back to hyprlock if that lock has not engaged within ~20 s.

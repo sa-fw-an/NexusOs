@@ -176,6 +176,18 @@ Singleton {
         }
     }
 
+    // hyprsunset keeps running across a shell reload: a dimmed screen must stay adjustable
+    Process {
+        running: true
+        command: ["hyprctl", "hyprsunset", "gamma"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const g = parseFloat(text);
+                if (g > 0 && g <= 100) root.gamma = Math.round(g);
+            }
+        }
+    }
+
     function toggleTemperature(active = undefined) {
         if (root.manualActive === undefined) {
             root.manualActive = root.temperatureActive;

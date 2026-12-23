@@ -84,7 +84,7 @@
       "type": "packages",
       "key": "\u001b[34m│\u001b[0m 󰏖  Packages",
       "keyColor": "34",
-      "format": "{pacman} (pacman)\u001b[90G\u001b[34m│"
+      "format": "{?pacman}{pacman} (pacman){?}{?dpkg}{dpkg} (dpkg){?}\u001b[90G\u001b[34m│"
     },
     {
       "type": "custom",

@@ -1,0 +1,228 @@
+#!/bin/bash
+# NexusOS installer for Arch Linux. On Ubuntu it starts ubuntu/install-ubuntu.sh with the same options.
+#   ./install.sh [install] [options]    install, or update after getting a new version of this folder
+#   ./install.sh update [options]       get the new version (git pull) and install it
+#   ./install.sh check                  can this computer run it? changes nothing
+#   ./install.sh doctor                 after installing: lists what is missing
+#   ./install.sh uninstall [--dry-run]  put your old files back
+# Options:
+#   --dry-run         only show what would happen
+#   --yes             no questions: the default choices (or your last ones), and pacman does not ask either
+#   --preset FILE     take the choices from FILE (lines like "bluetooth=no"), for installs without questions together with --yes
+#   --login-manager   install greetd, a small login screen, if there is none
+# Missing packages are installed with "pacman -Syu", which also updates the system: Arch does not support anything less.
+# Never touched: disks, boot loader, kernel, drivers, SSH, network settings, package sources.
+set -euo pipefail
+D=$(cd "$(dirname "$0")" && pwd)
+if ( . "${NEXUS_OS_RELEASE:-/etc/os-release}"; [ "${ID:-}" = ubuntu ] ); then exec "$D/ubuntu/install-ubuntu.sh" "$@"; fi
+FILES="$D/ubuntu/lib/files.py"        # copies with a backup, never over a file you changed
+DOWNLOADS=("$D/packages/downloads.tsv" "$D/ubuntu/packages/downloads.tsv")
+dry=0 yes=0 action=install preset="" work="" o_lm=0
+CHOICES=(plugins bluetooth extra_apps cjk_fonts gtk_look wallpapers)
+declare -A C=([plugins]=yes [bluetooth]=yes [extra_apps]=yes [cjk_fonts]=yes [gtk_look]=yes [wallpapers]=no [login_manager]=no)
+declare -A TXT=(
+    [plugins]="Window title bars and drag-to-edge snapping (compiled here)"
+    [bluetooth]="Bluetooth"
+    [extra_apps]="More apps: text editor, picture, document and video viewer, file previews, screen reader"
+    [cjk_fonts]="Chinese, Japanese and Korean fonts"
+    [gtk_look]="Use the NexusOS theme, icons and font in GTK apps (changes GNOME too)"
+    [wallpapers]="All wallpapers in ~/Pictures/Wallpapers (off: only the default one)")
+. "$D/lib/install.sh"
+[ ! -d "$D/Wallpapers" ] || TXT[wallpapers]+=", $(du -sh "$D/Wallpapers" | cut -f1)"
+trap '[ -z "$work" ] || rm -rf "$work"' EXIT
+trap 'exit 130' INT TERM
+
+while [ $# -gt 0 ]; do case "$1" in
+    --dry-run) dry=1 ;; --yes|-y) yes=1 ;; --login-manager) o_lm=1 ;;
+    --preset) [ -f "${2:-}" ] || die "--preset needs a file."; preset=$2; shift ;;
+    install|update|check|doctor|uninstall) action=$1 ;;
+    -h|--help) sed -n '2,/^set -/{/^set -/d;s/^# \{0,1\}//;p}' "$0"; exit 0 ;;
+    *) echo "unknown option: $1 (see --help)" >&2; exit 64 ;;
+esac; shift; done
+
+# ------------------------------------------------------------------ which system is this?
+[ "$(id -u)" != 0 ] || die "run this as your normal user; it asks for sudo when it needs it."
+[ -n "${HOME:-}" ] && [ -d "$HOME" ] || die "HOME is not set."
+if [ "$action" != uninstall ]; then
+    case " $(os ID) $(os ID_LIKE) " in *" arch "*) ;; *) false ;; esac && command -v pacman >/dev/null && [ "$(uname -m)" = x86_64 ] \
+        || die "NexusOS supports Arch Linux and Ubuntu 26.04, 26.10 and 27.04 on 64-bit PCs only. Nothing was changed."
+fi
+version() { pacman -Q "$1" 2>/dev/null | sed 's/^[^ ]* //;s/^[0-9]*://;s/-[^-]*$//'; }
+offered() { LC_ALL=C pacman -Si "$1" 2>/dev/null | sed -n 's/^Version *: *//p' | head -1 | sed 's/^[0-9]*://;s/-[^-]*$//'; }
+at_least() { [ -n "$1" ] && [ "$(vercmp "$1" "$2")" -ge 0 ]; }
+
+# ------------------------------------------------------------------ uninstall
+if [ "$action" = uninstall ]; then
+    [ -d "$STATE" ] || die "NexusOS is not installed here ($STATE is missing)."
+    [ $dry = 1 ] || [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || die "you are using NexusOS now, and it would write its files again. Log out, choose another desktop or a text console (Ctrl+Alt+F3), and run this there."
+    say "Removing NexusOS files and restoring yours"
+    if [ -e "$STATE/greetd-enabled" ]; then
+        echo "  The login screen greetd was set up by this installer."
+        run sudo systemctl disable greetd || true
+        if [ -e /etc/greetd/config.toml.before-nexusos ]; then run sudo mv /etc/greetd/config.toml.before-nexusos /etc/greetd/config.toml; fi
+        if [ -s "$STATE/default-target" ]; then run sudo systemctl set-default "$(cat "$STATE/default-target")" || true; fi
+    fi
+    pk=""; [ ! -s "$STATE/packages-added" ] || pk=$(pacman -Qq $(cat "$STATE/packages-added") 2>/dev/null | tr '\n' ' ') || true
+    remove_files
+    [ -z "$pk" ] || printf '\nThe packages stay. To remove the ones this installer added:\n  sudo pacman -Rns %s\n' "$pk"
+    exit 0
+fi
+
+# ------------------------------------------------------------------ doctor: what is missing?
+doctor() {
+    local bad=0 c f p v; miss() { echo "  missing: $1"; bad=1; }
+    export PATH="$HOME/.local/bin:$PATH"
+    for c in Hyprland start-hyprland hyprctl hyprlock hypridle hyprpicker qs matugen kitty fish fuzzel starship nautilus wpctl playerctl brightnessctl \
+             cliphist wl-copy grim slurp swappy wf-recorder jq fzf notify-send qalc tesseract cava btop fastfetch checkupdates; do
+        command -v "$c" >/dev/null || miss "the command $c"
+    done
+    v=$(version hyprland); at_least "$v" 0.57 || miss "Hyprland 0.57 or newer (found ${v:-none})"
+    v=$(qs --version 2>&1 | sed -nE 's/^[Qq]uickshell v?([0-9.]+).*/\1/p' | head -1); at_least "$v" 0.3 || miss "Quickshell 0.3 or newer that starts (found ${v:-none})"
+    for f in "Material Symbols Rounded" "JetBrains Mono NF" "Google Sans Flex" "Readex Pro" "Space Grotesk"; do [ -n "$(fc-list "$f")" ] || miss "the font $f"; done
+    for f in .config/hypr/hyprland.lua .config/quickshell/nexus/shell.qml .config/nexusos/config.json \
+             .local/state/quickshell/user/generated/material_colors.scss .local/state/quickshell/user/generated/colors.json; do [ -s "$HOME/$f" ] || miss "$HOME/$f"; done
+    "$VENV/bin/python3" -c 'import materialyoucolor' 2>/dev/null || miss "the Python library materialyoucolor (colours from the wallpaper)"
+    if [ "${C[plugins]}" = yes ]; then
+        for p in hyprbars snapdrag xdgminimize; do [ -e "$HOME/.local/lib/hypr/lib$p.so" ] || miss "the Hyprland plugin $p (the desktop works without it)"; done
+    fi
+    if ! command -v nmcli >/dev/null; then echo "  note: NetworkManager is not installed, so the Wi-Fi and network panels stay empty. This installer does not change networking."; fi
+    if [ "${C[bluetooth]}" = yes ] && ! systemctl -q is-enabled bluetooth 2>/dev/null; then echo "  note: Bluetooth is off. To turn it on: sudo systemctl enable --now bluetooth"; fi
+    [ $bad = 1 ] || echo "  nothing is missing"
+    return $bad
+}
+if [ "$action" != check ] && [ -s "$STATE/choices" ]; then read_choices "$STATE/choices"; C[login_manager]=no; fi
+if [ "$action" = doctor ]; then say "Looking for missing parts"; if doctor; then exit 0; else exit 1; fi; fi
+
+if [ "$action" = update ]; then
+    git -C "$D" ls-files --error-unmatch install.sh >/dev/null 2>&1 || die "$D is not a git clone. Get the new version yourself, then run ./install.sh in it."
+    run git -C "$D" pull --ff-only || die "git pull failed; nothing was changed."
+    # the new version of this script does the rest
+    args=(install); [ $dry = 0 ] || args+=(--dry-run); [ $yes = 0 ] || args+=(--yes); [ -z "$preset" ] || args+=(--preset "$preset"); [ $o_lm = 0 ] || args+=(--login-manager)
+    exec "$D/install.sh" "${args[@]}"
+fi
+[ -z "$preset" ] || read_choices "$preset"
+[ $o_lm = 0 ] || C[login_manager]=yes
+
+# ------------------------------------------------------------------ can it run here?
+say "Checking $(os PRETTY_NAME)"
+[ "$(os ID)" = arch ] || echo "  Arch-based system: installing as on Arch."
+for p in hyprland:0.57 quickshell:0.3; do
+    have=$(version "${p%:*}") offer=$(offered "${p%:*}")
+    if at_least "$have" "${p#*:}"; then echo "  ${p%:*} $have is installed"
+    elif at_least "$offer" "${p#*:}"; then echo "  ${p%:*} $offer can be installed"
+    elif [ -z "$offer" ]; then echo "  ${p%:*}: not in the package lists on this computer yet; pacman -Syu gets them"
+    else echo "  ${p%:*}: ${p#*:} or newer is needed, your package lists have $offer; pacman -Syu gets newer ones"; fi
+done
+if [ "$action" = check ]; then echo "  supported"; exit 0; fi
+
+# ------------------------------------------------------------------ the files to copy: home/ of this repository, made fit for this user
+if ! command -v python3 >/dev/null; then
+    [ $dry = 0 ] || { echo "  python is not installed yet, so a dry run cannot go further: sudo pacman -S python"; exit 0; }
+    die "python is missing: sudo pacman -S python. Nothing was changed."
+fi
+work=$(mktemp -d "${TMPDIR:-/var/tmp}/nexusos.XXXXXX"); TREE="$work/tree"; mkdir "$TREE"
+mapfile -t payload < <(grep -hvE '^(#|$)' "$D/ubuntu/overlay/payload.txt" "$D/packages/files.txt" | sort -u)
+gone=(); for p in "${payload[@]}"; do [ -e "$D/home/$p" ] || gone+=("$p"); done
+[ ${#gone[@]} = 0 ] || die "this copy of NexusOS is not complete, missing: ${gone[*]}. Nothing was changed."
+tar -C "$D/home" -c --exclude='*.bak*' --exclude='*.so' --exclude='*.o' --exclude=__pycache__ --exclude=hyprbars-csd \
+    --exclude=bookmarks --exclude=fish_variables -- "${payload[@]}" | tar -C "$TREE" -x --no-same-owner
+install -Dm644 "$D/ubuntu/overlay/my-README.txt" "$TREE/.config/nexusos/my/README.txt"
+python3 -I "$D/lib/neutral.py" "$TREE" "$HOME" || die "the files to install could not be prepared (see above). Nothing was changed."
+chmod -R u+rwX,go+rX,go-w "$TREE"
+# would the files fit? Known before any package is installed
+filesplan=$(python3 -I "$FILES" install "$TREE" "$HOME" "$STATE" --dry-run) || die "the files cannot be copied into your home folder (see above). Nothing was changed."
+
+# ------------------------------------------------------------------ choices and packages
+if [ $dry = 0 ] && [ $yes = 0 ] && [ -z "$preset" ] && [ -t 0 ]; then choose "${CHOICES[@]}"; fi
+conflicts() { # is something installed that this package conflicts with?
+    local c; for c in $(LC_ALL=C pacman -Si "$1" | sed -n 's/^Conflicts With *: *//p' | head -1); do
+        [ "$c" = None ] || [ -n "$(pacman -T "$c")" ] || return 0; done; return 1; }
+missing=() group=""
+while read -r l; do
+    case "$l" in ""|\#*) continue ;; "["*) group=${l//[\[\]]/}; continue ;; esac
+    [ "${C[$group]:-yes}" = yes ] || continue
+    optional=0; case "$l" in "? "*) optional=1; l=${l#\? } ;; esac
+    [ -n "$(pacman -T "${l%%=*}" || true)" ] || continue          # installed, or provided by something that is
+    l=${l#*=}
+    if [ $optional = 1 ] && [ -n "$(offered hyprland)" ]; then
+        if [ -z "$(offered "$l")" ] || conflicts "$l"; then echo "  skipping optional package $l"; continue; fi
+    fi
+    missing+=("$l")
+done < "$D/packages/desktop.txt"
+greetd=0 have_login=0
+if systemctl -q is-enabled display-manager 2>/dev/null; then have_login=1
+elif [ "${C[login_manager]}" = yes ]; then greetd=1
+elif [ $dry = 0 ] && [ $yes = 0 ]; then say "This computer has no login screen"; ! ask "  Install greetd, a small text login screen, and enable it?" || greetd=1; fi
+if [ $greetd = 1 ]; then for p in greetd greetd-tuigreet; do [ -z "$(pacman -T "$p" || true)" ] || missing+=("$p"); done; fi
+say "Plan"
+if [ ${#missing[@]} = 0 ]; then echo "  packages: nothing to add"
+else echo "  packages: a system update (pacman -Syu) with ${#missing[@]} to add: ${missing[*]}" | fold -s -w 110; fi
+echo "  downloads: 3 fonts and the cursor theme from GitHub (sha256 checked), 1 Python package from PyPI"
+echo "  files: into $HOME (yours are backed up in $STATE)"
+printf '%s\n' "$filesplan" | sed 's/^/  /'
+if [ $dry = 0 ] && [ $yes = 0 ]; then ask "Go on?" || die "nothing was changed."; fi
+if [ ${#missing[@]} -gt 0 ]; then
+    say "Installing packages"
+    noconfirm=(); [ $yes = 0 ] || noconfirm=(--noconfirm)
+    if [ $dry = 0 ]; then
+        need_sudo; mkstate      # written down first, so that a stopped install is complete here too; uninstall names only what is installed
+        for p in "${missing[@]}"; do pacman -Qq "$p" >/dev/null 2>&1 || echo "$p"; done >> "$STATE/packages-added"
+        sort -u -o "$STATE/packages-added" "$STATE/packages-added"
+    fi
+    run sudo pacman -Syu --needed "${noconfirm[@]}" "${missing[@]}" || die "pacman failed (see above). Your files were not changed. Run the installer again, or: $D/install.sh uninstall"
+fi
+if [ $dry = 0 ]; then
+    at_least "$(version hyprland)" 0.57 && at_least "$(version quickshell)" 0.3 \
+        || die "Hyprland 0.57 and Quickshell 0.3 are needed. Run 'sudo pacman -Syu', then this again. Your files were not changed."
+fi
+
+# ------------------------------------------------------------------ files (checked and backed up before anything is written)
+say "Copying files"
+if [ $dry = 1 ]; then echo "  would do what the plan says"
+else
+    mkstate; python3 -I "$FILES" install "$TREE" "$HOME" "$STATE"
+    note_runtime
+    for k in "${CHOICES[@]}"; do echo "$k=${C[$k]}"; done > "$STATE/choices"
+fi
+
+say "Downloading what the repositories do not have"
+FONT_FILES=(MaterialSymbolsRounded.ttf ReadexPro.ttf SpaceGrotesk.ttf)
+if [ $dry = 1 ]; then echo "  would fetch ${FONT_FILES[*]} Bibata-Modern-Classic materialyoucolor"
+else
+    mkdir -p "$DL"; newdir "$FONTS"; own "$FONTS"
+    for n in "${FONT_FILES[@]}"; do f=$(fetch "$n") || die "$n could not be downloaded; run the installer again."; install -m644 "$f" "$FONTS/$n"; done
+    fc-cache -f "$HOME/.local/share/fonts"
+    cur="$HOME/.local/share/icons/Bibata-Modern-Classic"
+    if [ ! -d /usr/share/icons/Bibata-Modern-Classic ] && mine "$cur"; then
+        f=$(fetch Bibata-Modern-Classic) || die "the cursor theme could not be downloaded; run the installer again."
+        rm -rf "$cur"; tar -xJf "$f" -C "${cur%/*}" --no-same-owner; own "$cur"
+    fi
+    python_colours "$D/ubuntu/packages/python.txt" || die "the Python colour library could not be installed; run the installer again."
+fi
+if [ "${C[plugins]}" = yes ]; then say "Building the Hyprland plugins"; build_plugins; elif [ $dry = 0 ]; then drop_plugins; fi
+if [ $dry = 0 ]; then
+    say "Wallpaper and colours"; first_colours
+    [ "${C[wallpapers]}" = no ] || all_wallpapers "$D/Wallpapers"
+    [ "${C[gtk_look]}" = no ] || gtk_look
+    systemctl --user daemon-reload 2>/dev/null || true
+fi
+
+# ------------------------------------------------------------------ login
+say "Logging in"
+login_screen() {
+    if [ -e /etc/greetd/config.toml ] && [ ! -e /etc/greetd/config.toml.before-nexusos ]; then sudo cp -a /etc/greetd/config.toml /etc/greetd/config.toml.before-nexusos || return 1; fi
+    [ -e "$STATE/greetd-enabled" ] || systemctl get-default > "$STATE/default-target" 2>/dev/null || true
+    touch "$STATE/greetd-enabled"
+    printf '[terminal]\nvt = 1\n\n[default_session]\ncommand = "tuigreet --time --remember --cmd start-hyprland"\nuser = "greeter"\n' | sudo tee /etc/greetd/config.toml >/dev/null \
+        && sudo systemctl enable greetd && sudo systemctl set-default graphical.target
+}
+if [ $have_login = 1 ]; then echo "  You already have a login screen: choose \"Hyprland\" there (not the uwsm-managed entry)."
+elif [ $greetd = 0 ]; then echo "  There is no login screen. You can log in on a text console and run: start-hyprland"
+elif [ $dry = 1 ]; then echo "  would set up the login screen greetd"
+elif login_screen; then echo "  The login screen greetd starts at the next boot."
+else echo "  The login screen could not be set up. Run the installer again; until then log in on a text console and run: start-hyprland"; fi
+if [ $dry = 1 ]; then say "Dry run: nothing was changed"; exit 0; fi
+say "Looking for missing parts"
+[ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || echo "  Log out and in again to use the new version everywhere."
+if doctor; then say "Done. Your own settings go in ~/.config/nexusos/my. Uninstall: $D/install.sh uninstall"
+else say "Installed, but the parts above are missing. Run the installer again, or: $D/install.sh doctor"; exit 2; fi

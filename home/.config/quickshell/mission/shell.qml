@@ -286,9 +286,13 @@ ShellRoot {
         try { root.winRadius = JSON.parse(parts[4]).int ?? 10; } catch (e) {}
         // outputs whose panel is off (DPMS): see the overlay windows' `visible` below
         root.offScreens = mons.filter(x => x.dpmsStatus === false).map(x => x.name);
+        for (const x of mons) {
+            x.activeWorkspace.id = root.deskOf(x.activeWorkspace);     // "show desktop" is on: the desktop behind it
+            if (x.transform % 2) [x.width, x.height] = [x.height, x.width];     // hyprctl reports a rotated screen unrotated
+        }
         const m = mons.find(x => x.name === root.primaryName) ?? mons.find(x => x.focused) ?? mons[0];
         root.mon = m;
-        root.activeWs = root.deskOf(m.activeWorkspace);
+        root.activeWs = m.activeWorkspace.id;
         root.allClients = cl.filter(x => x.mapped && !x.hidden && x.workspace.id > 0);
         const mini = cl.filter(x => x.mapped && x.workspace.name === "special:minimized");
         mini.sort((a, b) => a.focusHistoryID - b.focusHistoryID);
@@ -306,7 +310,7 @@ ShellRoot {
         for (const x of ws) if (x.id > 0 && x.name !== String(x.id)) names[x.id] = x.name;
         root.wsNames = names;
         const actOf = {}, mb = {};
-        for (const mm of mons) { actOf[mm.id] = root.deskOf(mm.activeWorkspace); mb[mm.id] = mm; }
+        for (const mm of mons) { actOf[mm.id] = mm.activeWorkspace.id; mb[mm.id] = mm; }
         root.monsById = mb;
         const wm = {};
         for (const x of ws) if (x.id > 0) wm[x.id] = x.monitor;
@@ -489,6 +493,7 @@ ShellRoot {
         // the layer had keyboard focus; when it unmaps Hyprland refocuses on its own (e.g. the
         // window under the cursor), so focus the chosen window again once we're gone
         // plain close: back to the window that was in front (the pointer may be over another one)
+        refocus.stay = !focusAfter;
         if (!focusAfter && (!fading || was === "switch") && origAddr && byAddr[origAddr] && !isMinimized(origAddr)) focusAfter = origAddr;
         if (focusAfter) { refocus.addr = focusAfter; refocus.restart(); focusAfter = ""; }
         shown = false; ready = false; warmed = false; springing = false; p = 0; vel = 0;
@@ -733,8 +738,19 @@ ShellRoot {
 
     // focus + raise (all windows float, so focus alone can leave it under an overlapping window)
     // (a window on its way back from the Dock is focused by NXMIN.restore; focusing it earlier would open the hidden workspace)
-    function focusLua(addr) { return `if not (NXMIN and NXMIN.coming and NXMIN.coming["${addr}"]) then if NXDESK and NXDESK.leave then NXDESK.leave() end; hl.dispatch(hl.dsp.focus({ window = "address:${addr}" })); hl.dispatch(hl.dsp.window.bring_to_top()); end; `; }
-    function focusRaise(addr) { hyprLua(focusLua(addr)); }
+    // Hyprland puts the pointer in the middle of a window that gets the focus. It stays where it is when it is over that
+    // window already, or with `stay` (closed without choosing anything); elsewhere it has to go along, because the next
+    // pointer move gives the focus to the window under it.
+    function focusLua(addr, stay) {
+        return `if not (NXMIN and NXMIN.coming and NXMIN.coming["${addr}"]) then if NXDESK and NXDESK.leave then NXDESK.leave() end; `
+            + `local w, c = hl.get_window("address:${addr}"), hl.get_cursor_pos(); local over = ${stay ? "true" : "w and c and c.x >= w.at.x and c.x < w.at.x + w.size.x and c.y >= w.at.y and c.y < w.at.y + w.size.y"}; `
+            + stillLua(`hl.dispatch(hl.dsp.focus({ window = "address:${addr}" })); hl.dispatch(hl.dsp.window.bring_to_top())`, "over") + `end; `;
+    }
+    function focusRaise(addr, stay) { hyprLua(focusLua(addr, stay)); }
+    // the pointer stays where it is while body runs (custom/still.lua), if the Lua expression `when` is true
+    function stillLua(body, when) {
+        return `do local nw = hl.get_config("cursor.no_warps"); if ${when ?? "true"} then hl.config({ cursor = { no_warps = true } }) end; pcall(function() ${body} end); hl.config({ cursor = { no_warps = nw == true or nw == 1 } }) end; `;
+    }
     // run several Hyprland actions atomically (separate dispatches may be reordered)
     function hyprLua(body) { Hyprland.dispatch(`function() ${body} end`); }
 
@@ -775,8 +791,8 @@ ShellRoot {
         const act = m?.activeWorkspace?.id ?? activeWs;
         const show = newId(act === id ? nb : act);
         if (show !== act) {
-            lua += `hl.dispatch(hl.dsp.focus({ workspace = ${show} })); `;
-            if (monName !== mon?.name && mon?.name) lua += `hl.dispatch(hl.dsp.focus({ monitor = "${mon.name}" })); `;
+            const back = monName !== mon?.name && mon?.name ? `hl.dispatch(hl.dsp.focus({ monitor = "${mon.name}" }))` : "";
+            lua += stillLua(`hl.dispatch(hl.dsp.focus({ workspace = ${show} })); ` + back);
         }
         hyprLua(lua);
         refetch.restart();
@@ -916,7 +932,7 @@ if KIND == "ws" then
 elseif KIND == "mon" then
   tmon = mon(ARG)
   if not tmon or not tmon.active_workspace then return end
-  tid = tmon.active_workspace.id
+  tid = tonumber((tmon.active_workspace.name or ""):match("^nx%-desktop%-(%d+)")) or tmon.active_workspace.id
 else
   tmon = mon(ARG) or src
   local used = {}
@@ -938,7 +954,9 @@ local function area(m)
   local r = type(m.reserved) == "table" and m.reserved or {}
   local l, t, rr, b = r[1] or r.left or 0, r[2] or r.top or 0, r[3] or r.right or 0, r[4] or r.bottom or 0
   local s = (m.scale and m.scale > 0) and m.scale or 1
-  return m.x + l, m.y + t, m.width / s - l - rr, m.height / s - t - b
+  local mw, mh = m.width, m.height
+  if (m.transform or 0) % 2 == 1 then mw, mh = mh, mw end
+  return m.x + l, m.y + t, mw / s - l - rr, mh / s - t - b
 end
 local sx, sy, sW, sH = area(src)
 local tx, ty, tW, tH = area(n.monitor)
@@ -1993,7 +2011,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
     property var lastPtr: null
     property var kbdPtr: null         // pointer position when the keyboard took the highlight (see the card's onPositionChanged)
     property string focusAfter: ""
-    Timer { id: refocus; interval: 40; property string addr: ""; onTriggered: root.focusRaise(addr) }
+    Timer { id: refocus; interval: 40; property string addr: ""; property bool stay: false; onTriggered: root.focusRaise(addr, stay) }
 
     function toplevelFor(addr) {
         const vals = ToplevelManager.toplevels.values;

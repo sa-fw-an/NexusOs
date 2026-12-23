@@ -95,52 +95,6 @@ SettingsPage {
     }
 
     SettingsGroup {
-        title: Translation.tr("Cheat sheet")
-        description: Translation.tr("The shortcut overview (Super+/).")
-        SettingsRow {
-            title: Translation.tr("Super key symbol")
-            belowContent: Flow {
-                Layout.fillWidth: true
-                spacing: Appearance.spacing.xs
-                Repeater {
-                    model: ["󰖳", "", "󰨡", "", "󰌽", "󰣇", "", "", "", "", "", "󱄛", "", "", "", "⌘", "󰀲", "󰟍", ""]
-                    delegate: Rectangle {
-                        id: glyph
-                        required property string modelData
-                        readonly property bool active: Config.options.cheatsheet.superKey === modelData
-                        width: 40
-                        height: 36
-                        radius: Appearance.rounding.verysmall
-                        color: active ? Appearance.colors.colSecondaryContainer : gm.containsMouse ? Appearance.colors.colLayer1Hover : Appearance.colors.colLayer1
-                        border.width: active ? 0 : 1
-                        border.color: Qt.alpha(Appearance.colors.colOutlineVariant, 0.8)
-                        StyledText {
-                            anchors.centerIn: parent
-                            text: glyph.modelData
-                            font.family: Appearance.font.family.iconNerd
-                            font.pixelSize: 18
-                            color: glyph.active ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
-                        }
-                        MouseArea {
-                            id: gm
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: Config.options.cheatsheet.superKey = glyph.modelData
-                        }
-                    }
-                }
-            }
-        }
-        CfgSwitch { title: Translation.tr("Mac-style modifier symbols"); subtitle: Translation.tr("For example ⌃ for Ctrl and ⇧ for Shift."); path: "cheatsheet.useMacSymbol" }
-        CfgSwitch { title: Translation.tr("Symbols for function keys"); path: "cheatsheet.useFnSymbol" }
-        CfgSwitch { title: Translation.tr("Symbols for mouse buttons"); path: "cheatsheet.useMouseSymbol" }
-        CfgSwitch { title: Translation.tr("Separate key caps"); subtitle: Translation.tr("Shows Ctrl + A instead of Ctrl A."); path: "cheatsheet.splitButtons" }
-        CfgSlider { title: Translation.tr("Key text size"); path: "cheatsheet.fontSize.key"; from: 8; to: 30; stepSize: 1; unit: " px" }
-        CfgSlider { title: Translation.tr("Description text size"); path: "cheatsheet.fontSize.comment"; from: 8; to: 30; stepSize: 1; unit: " px" }
-    }
-
-    SettingsGroup {
         title: Translation.tr("Services")
         CfgSlider {
             title: Translation.tr("Song recognition gives up after")

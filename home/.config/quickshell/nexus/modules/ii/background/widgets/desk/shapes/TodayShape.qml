@@ -17,7 +17,7 @@ Item {
     readonly property int year: now.getFullYear()
     readonly property int month: now.getMonth()
     readonly property int today: now.getDate()
-    readonly property int weekStart: Qt.locale().firstDayOfWeek % 7          // 0 = Sunday
+    readonly property int weekStart: DateTime.calendarLocale.firstDayOfWeek % 7          // 0 = Sunday
     readonly property int lead: (new Date(year, month, 1).getDay() - weekStart + 7) % 7
     readonly property int daysInMonth: new Date(year, month + 1, 0).getDate()
     readonly property var cells: {
@@ -27,7 +27,7 @@ Item {
         while (a.length % 7) a.push(0);
         return a;
     }
-    readonly property var dayNames: { const n = []; for (let i = 0; i < 7; i++) n.push(Qt.locale().dayName((weekStart + i) % 7, Locale.NarrowFormat)); return n; }
+    readonly property var dayNames: { const n = []; for (let i = 0; i < 7; i++) n.push(DateTime.calendarLocale.dayName((weekStart + i) % 7, Locale.NarrowFormat)); return n; }
     readonly property var todos: Todo.list.filter(x => !x.done).slice(0, 3)
     implicitWidth: 284
     implicitHeight: 290 + (todos.length > 0 ? todoPill.height + 10 : 0)

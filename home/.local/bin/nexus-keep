@@ -4,24 +4,30 @@
 #   nexus-keep NAME       a second, separate session
 #   nexus-keep --on | --off | --status    do it for every interactive SSH login (off by default)
 # From another computer, without the switch:  ssh -t user@host .local/bin/nexus-keep
-# --on adds one marked block to ~/.zprofile, which only login shells read: "ssh host command", scp, rsync, sftp
-# never get there. --off takes the block out again. For one plain login while it is on:  ssh -t user@host zsh
-P=${ZDOTDIR:-$HOME}/.zprofile
+# --on adds one marked block to ~/.profile (zsh: ~/.zprofile), which only login shells read: "ssh host command", scp, rsync, sftp
+# never get there. --off takes the block out again. For one plain login while it is on:  ssh -t user@host bash
+case "$(getent passwd "$(id -un)" | cut -d: -f7)" in
+*/zsh) P=${ZDOTDIR:-$HOME}/.zprofile ;;
+*/bash) for P in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do [ ! -e "$P" ] || break; done ;;
+*) P= ;;
+esac
 B='# >>> nexus-keep >>>' E='# <<< nexus-keep <<<'
 strip() { sed "/^$B\$/,/^$E\$/d" "$P"; }
 case "${1:-}" in
 --status) grep -qxF "$B" "$P" 2>/dev/null && echo on || echo off; exit ;;
 --on)
     command -v tmux >/dev/null || { echo "tmux is not installed" >&2; exit 1; }
-    case "$(getent passwd "$(id -un)" | cut -d: -f7)" in */zsh) ;; *) echo "The login shell is not zsh" >&2; exit 1 ;; esac
+    [ -n "$P" ] || { echo "The login shell is not bash or zsh" >&2; exit 1; }
     grep -qxF "$B" "$P" 2>/dev/null && exit 0
     if [ -s "$P" ] && [ -n "$(tail -c1 "$P")" ]; then echo >> "$P"; fi
     cat >> "$P" <<EOF
 $B
 # if the session can't start, the normal shell opens
-if [[ -o interactive && -n \$SSH_TTY && -z \$TMUX && -z \$ZSH_EXECUTION_STRING && -t 0 && -t 1 && -x ~/.local/bin/nexus-keep ]]; then
-  ~/.local/bin/nexus-keep && exit
-fi
+case \$- in *i*)
+  if [ -n "\$SSH_TTY" ] && [ -z "\$TMUX\$ZSH_EXECUTION_STRING\$BASH_EXECUTION_STRING" ] && [ -t 0 ] && [ -t 1 ] && [ -x ~/.local/bin/nexus-keep ]; then
+    ~/.local/bin/nexus-keep && exit
+  fi ;;
+esac
 $E
 EOF
     exit ;;

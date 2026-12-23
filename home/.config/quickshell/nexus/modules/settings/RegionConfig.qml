@@ -70,8 +70,8 @@ SettingsPage {
             subtitle: Translation.tr("First day of the week and date names in the calendar.")
             path: "calendar.locale"
             comboWidth: 280
-            options: ["en-GB", "en-US", "de-DE", "fr-FR", "es-ES", "it-IT", "pt-BR", "nl-NL", "sv-SE", "pl-PL", "ru-RU", "ja-JP", "zh-CN", "ko-KR", "hi-IN", "ar-SA"]
-                .map(c => ({ label: `${Qt.locale(c.replace("-", "_")).nativeLanguageName} (${Qt.locale(c.replace("-", "_")).nativeTerritoryName})`, value: c }))
+            options: [{ label: Translation.tr("Automatic"), value: "auto" }].concat(["en-GB", "en-US", "de-DE", "fr-FR", "es-ES", "it-IT", "pt-BR", "nl-NL", "sv-SE", "pl-PL", "ru-RU", "ja-JP", "zh-CN", "ko-KR", "hi-IN", "ar-SA"]
+                .map(c => ({ label: `${Qt.locale(c.replace("-", "_")).nativeLanguageName} (${Qt.locale(c.replace("-", "_")).nativeTerritoryName})`, value: c })))
         }
         SettingsRow { // also sets the with-year format (DateTime.date), which stayed dd/MM/yyyy after picking 12/31
             title: Translation.tr("Short date")

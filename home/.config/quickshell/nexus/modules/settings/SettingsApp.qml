@@ -513,8 +513,7 @@ Item {
                     onTextChanged: root.searchCursor = 0
                     onAccepted: {
                         const r = root.searchResults[0];
-                        if (r && r.row) root.jumpTo(r.index, r.row);
-                        else if (r) root.currentPage = r.index;
+                        root.activateEntry(r);
                     }
                 }
 

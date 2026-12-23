@@ -5,6 +5,7 @@ After=graphical-session.target
 PartOf=graphical-session.target
 
 [Service]
+Environment=PATH=%h/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/bin:/bin:/usr/bin/site_perl:/usr/bin/vendor_perl:/usr/bin/core_perl
 Type=simple
 ExecStart=%h/.local/bin/nexus-qs-keeper
 Restart=on-failure

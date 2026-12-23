@@ -21,7 +21,7 @@ MouseArea {
     Accessible.role: Accessible.Button
     Accessible.onPressAction: root.openMonitor()
     cursorShape: Qt.PointingHandCursor
-    function openMonitor() { Quickshell.execDetached(["missioncenter"]); }
+    function openMonitor() { Quickshell.execDetached(["bash", "-c", `command -v missioncenter >/dev/null && exec missioncenter; ${Config.options.apps.taskManager}`]); }
     onClicked: if (!Config.options.bar.tooltips.clickToShow) root.openMonitor() // there a click shows the details
     Accessible.name: [!root.hideCpu ? Translation.tr("Processor %1").arg(ResourceUsage.cpuText) : "",
         !root.hideMemory ? Translation.tr("Memory %1").arg(ResourceUsage.memoryText) : ""].filter(s => s).join(", ")
