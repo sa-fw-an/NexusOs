@@ -1,0 +1,29 @@
+#!/bin/bash
+# make-tree.sh [SOURCE_HOME [OUTPUT]]: build what the installer copies, from the repository's home/.
+#   allowlist (overlay/payload.txt) -> overlay/ubuntu_overlay.py -> privacy check
+# SOURCE_HOME is ../home by default, OUTPUT is tree/. The installer runs this itself. After a change in home/, run it before
+# committing: it stops if an edit no longer fits, or if a path in the allowlist is missing.
+set -euo pipefail
+D=$(cd "$(dirname "$0")" && pwd); SRC=$(cd "${1:-$D/../home}" && pwd); OUT=${2:-$D/tree}
+NEW="$OUT.new"; rm -rf "$NEW"; mkdir -p "$NEW"; trap 'rm -rf "$NEW"' EXIT
+mapfile -t P < <(grep -vE '^(#|$)' "$D/overlay/payload.txt")
+# parts NexusOS also works without: they may be missing
+maybe=" .config/nexusos/config.json .config/nexusos/WHATS-NEW.md .config/nexusos/keep.tmux.conf .local/bin/nexus-keep "
+have=() gone=(); for p in "${P[@]}"; do if [ -e "$SRC/$p" ]; then have+=("$p"); elif [[ $maybe != *" $p "* ]]; then gone+=("$p"); fi; done
+[ ${#gone[@]} = 0 ] || { echo "make-tree: not in $SRC: ${gone[*]}" >&2; exit 1; }
+tar -C "$SRC" -c --exclude='*.bak*' --exclude='*.pre-*' --exclude='*.next' --exclude='*.so' --exclude='*.o' --exclude=__pycache__ --exclude=.git \
+    --exclude=backup-original --exclude=hyprbars-csd --exclude='icons.v*' --exclude=revert.sh --exclude=bookmarks --exclude=fish_variables \
+    --exclude='mpvpaper_thumbnails' --exclude=clip-pins.json -- "${have[@]}" | tar -C "$NEW" -x --no-same-owner
+python3 -I "$D/overlay/ubuntu_overlay.py" "$NEW"
+cat "$D/overlay/credits.md" >> "$NEW/.config/nexusos/CREDITS.md"
+install -m755 "$D/overlay/nexus-build-quickshell" "$NEW/.local/bin/"
+install -Dm644 "$D/overlay/my-README.txt" "$NEW/.config/nexusos/my/README.txt"
+chmod -R u+rwX,go+rX,go-w "$NEW"      # the same modes a git clone gives
+# nothing of one person's computer may be left: home paths, private addresses, keys
+if find "$NEW" -lname "*/home/*" | grep . \
+   || grep -rnIE --exclude='*.svg' '/home/[a-z][a-z0-9_-]*/[.A-Z]|192\.168\.[0-9]' "$NEW" \
+   || grep -rnIE 'sk-(proj|or|ant)-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|gsk_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|BEGIN [A-Z ]*PRIVATE KEY' "$NEW"; then
+    echo "make-tree: personal data in the tree (lines above); nothing was replaced" >&2; exit 1
+fi
+rm -rf "$OUT"; mv "$NEW" "$OUT"
+echo "built from $SRC: $(find "$OUT" -type f | wc -l) files, $(du -sh "$OUT" | cut -f1)"

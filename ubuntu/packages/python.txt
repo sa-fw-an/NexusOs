@@ -1,0 +1,5 @@
+# from PyPI, x86_64 wheels only; pip refuses anything with another hash
+materialyoucolor==3.1.0 \
+    --hash=sha256:f6947c3a4c0cd9c98ca5479f88fcc20d0f2b46f56fd1f1c908bb89d118facb27 \
+    --hash=sha256:a6d593565d13d7bf8f606ab01266f57f89a6da79c5532d3b218795e73a1f79d2 \
+    --hash=sha256:a0f14c3f383fd3302520a00de2b8dfc57b3683b20993553d5f46e8017c7adc0d

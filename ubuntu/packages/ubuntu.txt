@@ -1,0 +1,213 @@
+# apt packages for NexusOS on Ubuntu, mapped from the Arch lists (see MAPPING.md). One per line.
+# "?" in front: optional, skipped when this release does not have it or something installed conflicts with it.
+# [bluetooth] [extra_apps] [cjk_fonts] [plugins] are choices; [quickshell-build] is for releases without a quickshell package.
+# The [plugins] group is only installed where the Hyprland plugins can be built (Hyprland 0.57 or newer).
+
+[desktop]
+hyprland
+xwayland
+hyprlock
+hypridle
+hyprpicker
+hyprsunset
+hyprland-guiutils
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+quickshell
+qt6-wayland
+qt6ct
+kde-style-breeze
+qt6-svg-plugins
+qt6-image-formats-plugins
+qml6-module-org-kde-kirigami
+qml6-module-org-kde-syntaxhighlighting
+qml6-module-qt-labs-folderlistmodel
+qml6-module-qt-labs-synchronizer
+qml6-module-qt5compat-graphicaleffects
+qml6-module-qtcore
+qml6-module-qtmultimedia
+qml6-module-qtpositioning
+qml6-module-qtqml
+qml6-module-qtqml-models
+qml6-module-qtquick-controls
+qml6-module-qtquick-dialogs
+qml6-module-qtquick-effects
+qml6-module-qtquick-layouts
+qml6-module-qtquick-particles
+qml6-module-qtquick-shapes
+qml6-module-qtquick-templates
+qml6-module-qtquick-window
+dbus-bin
+dbus-user-session
+polkitd
+pkexec
+gnome-keyring
+upower
+udisks2
+gvfs-backends
+accountsservice
+at-spi2-core
+xdg-user-dirs
+xdg-utils
+xdg-terminal-exec
+desktop-file-utils
+
+[sound]
+pipewire-audio
+pipewire-pulse
+pipewire-bin
+wireplumber
+rtkit
+pulseaudio-utils
+playerctl
+cava
+sound-theme-freedesktop
+
+[tools]
+bc
+brightnessctl
+cliphist
+curl
+ffmpeg
+fzf
+grim
+imagemagick
+inotify-tools
+iproute2
+jq
+libglib2.0-bin
+libgtk-3-bin
+libnotify-bin
+libsecret-tools
+micro
+procps
+psmisc
+qalc
+qrencode
+rfkill
+slurp
+swappy
+sysvinit-utils
+tesseract-ocr
+tesseract-ocr-eng
+wf-recorder
+wl-clipboard
+wlogout
+wtype
+ydotool
+xz-utils
+python3
+python3-venv
+python3-gi
+python3-click
+python3-loguru
+python3-numpy
+python3-opencv
+python3-pil
+python3-tqdm
+gir1.2-gtk-3.0
+gir1.2-gnomedesktop-4.0
+gsettings-desktop-schemas
+dconf-gsettings-backend
+
+[apps]
+btop
+fastfetch
+fish
+fuzzel
+kitty
+nautilus
+starship
+tmux
+? ddcutil
+? gir1.2-adw-1
+? gir1.2-gtk-4.0
+? python3-nautilus
+? ffmpegthumbnailer
+? power-profiles-daemon
+? geoclue-2.0
+? geoclue-2-demo
+
+[bluetooth]
+? bluez
+
+[extra_apps]
+? loupe
+? papers
+? gnome-sushi
+? libayatana-appindicator3-1
+? libayatana-ido3-0.4-0
+? libegl1
+? libgles2
+? gnome-text-editor
+? mpv
+? orca
+
+[look]
+adwaita-icon-theme
+bibata-cursor-theme
+breeze-icon-theme
+papirus-icon-theme
+fontconfig
+fonts-noto-core
+fonts-noto-color-emoji
+
+[cjk_fonts]
+? fonts-noto-cjk
+
+[plugins]
+hyprland-dev
+g++
+make
+pkgconf
+libpixman-1-dev
+libinput-dev
+libudev-dev
+libxkbcommon-dev
+libcairo2-dev
+libpango1.0-dev
+libdrm-dev
+libgl-dev
+libgles-dev
+libwayland-dev
+libxcb-composite0-dev
+libxcb-errors-dev
+libxcb-icccm4-dev
+libxcb-res0-dev
+libxcb-xfixes0-dev
+libaquamarine-dev
+libhyprcursor-dev
+libhyprgraphics-dev
+libhyprlang-dev
+libhyprutils-dev
+
+[plugins-ppa]
+glslang-dev
+liblua5.4-dev
+
+[quickshell-build]
+cmake
+g++
+ninja-build
+pkgconf
+spirv-tools
+libcli11-dev
+libdrm-dev
+libegl-dev
+libgbm-dev
+libglib2.0-dev
+libjemalloc-dev
+libpam0g-dev
+libpipewire-0.3-dev
+libpolkit-agent-1-dev
+libpolkit-gobject-1-dev
+libwayland-bin
+libwayland-dev
+libxcb1-dev
+qt6-base-dev
+qt6-base-private-dev
+qt6-declarative-dev
+qt6-declarative-private-dev
+qt6-shadertools-dev
+qt6-svg-dev
+wayland-protocols

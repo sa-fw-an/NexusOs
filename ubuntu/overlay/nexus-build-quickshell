@@ -1,0 +1,57 @@
+#!/bin/bash
+# nexus-build-quickshell [--if-needed | --jobs]: build the pinned Quickshell release into ~/.local (no root).
+# Only for Ubuntu releases without a quickshell package (26.04 LTS). Quickshell uses private Qt interfaces, so it has
+# to be built again whenever Qt changes: nexus-update runs this with --if-needed after every system upgrade.
+# Method (options, packages) after LinuxBeginnings/Ubuntu-Hyprland install-scripts/quickshell.sh, GPL-3.0.
+set -euo pipefail
+VERSION=0.3.2
+# the commit of the v0.3.2 tag, the same on git.outfoxxed.me and on this mirror
+COMMIT=4f508be500dea6e5732cc3d50382a0048b17e7b1
+SHA256=6806c64680b8058918f3c79d9af0603e99004601bc49bd1828029335673774c6
+URL="https://github.com/quickshell-mirror/quickshell/archive/$COMMIT.tar.gz"
+PREFIX="$HOME/.local/share/nexusos/quickshell"; MARK="$PREFIX/built-for"      # links in ~/.local/bin: the installer
+# One compiler per 1.5 GB of free memory and not more than the processors: the build runs out of memory otherwise.
+# /proc/meminfo and nproc do not show the limits of a container or systemd slice, so those (cgroup v2) are read too.
+# NEXUS_BUILD_JOBS=N sets the number yourself.
+jobs_for_this_machine() {
+    local kb n g m used q p
+    kb=$(awk '/^MemAvailable/{print $2}' /proc/meminfo); n=$(nproc)
+    g=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)
+    while :; do
+        m=$(cat "$g/memory.max" 2>/dev/null || echo max)
+        if [ "$m" != max ]; then      # what is left under the limit; the file cache does not count as used
+            used=$(awk '$1=="anon"||$1=="shmem"||$1=="unevictable"{s+=$2} END{printf "%d", s/1024}' "$g/memory.stat" 2>/dev/null || echo 0)
+            m=$((m / 1024 - used)); [ "$m" -ge "$kb" ] || kb=$m
+        fi
+        read -r q p < <(cat "$g/cpu.max" 2>/dev/null || echo max 1) || true
+        if [ "${q:-max}" != max ]; then q=$((q / p)); [ "$q" -ge "$n" ] || n=$q; fi
+        case "$g" in /sys/fs/cgroup|/sys/fs/cgroup/) break ;; esac
+        g=${g%/*}
+    done
+    m=$((kb / 1500000)); [ "$m" -le "$n" ] || m=$n
+    [ "$m" -ge 1 ] || m=1
+    echo "$m"
+}
+jobs=${NEXUS_BUILD_JOBS:-$(jobs_for_this_machine)}
+[[ $jobs =~ ^[1-9][0-9]*$ ]] || { echo "NEXUS_BUILD_JOBS must be a number above 0" >&2; exit 64; }
+if [ "${1:-}" = --jobs ]; then echo "$jobs"; exit 0; fi
+qt=$(dpkg-query -W -f '${Version}' libqt6core6t64 | sed 's/[+-].*//')
+want="$VERSION qt $qt"
+if [ "${1:-}" = --if-needed ]; then
+    [ -e "$MARK" ] || exit 0                                    # Quickshell comes from apt here
+    [ "$(cat "$MARK")" = "$want" ] && [ -x "$PREFIX/bin/quickshell" ] && exit 0
+    echo "Qt changed: building Quickshell $VERSION again (10 to 30 minutes)"
+fi
+W=$(mktemp -d "${TMPDIR:-/var/tmp}/nexus-quickshell.XXXXXX"); trap 'rm -rf "$W"' EXIT
+curl -fsSL --proto '=https' --retry 6 --retry-delay 3 --retry-all-errors -o "$W/src.tar.gz" "$URL"
+echo "$SHA256  $W/src.tar.gz" | sha256sum -c --status >/dev/null 2>&1 || { echo "Quickshell source: wrong sha256, refused" >&2; exit 1; }
+tar -xzf "$W/src.tar.gz" -C "$W"; S="$W/quickshell-$COMMIT"
+cmake -S "$S" -B "$W/b" -G Ninja -Wno-dev -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+    -DINSTALL_QML_PREFIX=share/nexusos/quickshell-qml -DDISTRIBUTOR="NexusOS installer" -DGIT_REVISION="$COMMIT" \
+    -DCRASH_HANDLER=OFF > "$W/log" 2>&1 || { tail -25 "$W/log" >&2; exit 1; }
+cmake --build "$W/b" -j "$jobs" >> "$W/log" 2>&1 || { tail -25 "$W/log" >&2; exit 1; }
+NEW="$W/new"; DESTDIR="$NEW" cmake --install "$W/b" >> "$W/log" 2>&1
+"$NEW$PREFIX/bin/quickshell" --version
+echo "$want" > "$NEW$MARK"
+mkdir -p "${PREFIX%/*}"; rm -rf "$PREFIX.old"; [ ! -e "$PREFIX" ] || mv "$PREFIX" "$PREFIX.old"
+mv "$NEW$PREFIX" "$PREFIX"; rm -rf "$PREFIX.old"

@@ -1,0 +1,9 @@
+# Choices for an unattended install:  ./install-ubuntu.sh --yes --preset preset.example
+# Copy this file and change yes/no. A line you leave out keeps its default (the value shown here).
+plugins=yes          # window title bars, drag-to-edge snapping (not possible on Ubuntu 26.10)
+bluetooth=yes
+extra_apps=yes       # text editor, video player, file previews, LocalSend, screen reader
+cjk_fonts=yes        # Chinese, Japanese, Korean
+gtk_look=yes         # NexusOS theme, icons and font in GTK apps and GNOME
+use_ppa=no           # Ubuntu 26.04 needs yes: allows ppa:cppiber/hyprland, a package source not made by Ubuntu
+login_manager=no     # yes: install and enable greetd if there is no login screen
