@@ -7,6 +7,7 @@ import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.common.motion
+import qs.modules.ii.dock.preview
 import QtQuick
 import QtQuick.Effects
 import Qt.labs.folderlistmodel
@@ -17,7 +18,7 @@ import Quickshell.Hyprland
 import qs.services.perfcount
 
 /**
- * macOS-style dock: frosted glass, cosine magnification anchored at the cursor,
+ * macOS-style dock: flat box, optional cosine magnification anchored at the cursor (off by default),
  * running dots, minimized windows, launch bounce, drag-to-reorder, smart auto-hide.
  */
 Scope {
@@ -36,7 +37,7 @@ Scope {
         const fit = Math.floor(avail / (apps * 1.05 + seps * 0.3 + 0.22));
         return Math.max(24, Math.min(root.nominalIconSize, fit));
     }
-    readonly property real maxScale: Math.max(1, Math.min(2.2, Config.options?.dock.magnification ?? 1.6))
+    readonly property real maxScale: Math.max(1, Math.min(2.2, Config.options?.dock.magnification ?? 1))
     readonly property bool visibleByDefault: Config.options?.dock.pinnedOnStartup ?? true
     readonly property bool smartHide: Config.options?.dock.smartHide ?? true
     readonly property bool hoverToReveal: Config.options?.dock.hoverToReveal ?? true
@@ -121,6 +122,11 @@ Scope {
         }
         return res;
     }
+
+    property string previewTest: ""
+    property int previewTestLive: -1
+    signal previewQuery(var out)
+    function previewStates() { const out = []; previewQuery(out); return out; }
 
     // Drag state (only one drag at a time across screens)
     property string dragKey: ""
@@ -238,7 +244,25 @@ Scope {
 
     // Full-colour icons resolved like a freedesktop icon lookup over the GTK icon theme (NexusOS → Papirus) and
     // its Inherits chain down to hicolor and /usr/share/pixmaps: scalable first, then the largest bitmap.
-    property var themeIcons: ({})
+    // The index stays one text ("\n/folder\nname.svg\nother.png\n/folder2..."): a JS map of 15 000 paths took several MB.
+    // A name occurs once; lookups are remembered in iconHits.
+    property string iconIndexText: ""
+    property var iconHits: ({})
+    function indexedIcon(name) {
+        const list = root.iconIndexText;
+        if (!list || !name) return "";
+        const known = root.iconHits[name];
+        if (known !== undefined) return known;
+        let at = list.indexOf(`\n${name}.svg\n`);
+        if (at < 0) at = list.indexOf(`\n${name}.png\n`);
+        let path = "";
+        if (at >= 0) {
+            const dir = list.lastIndexOf("\n/", at) + 1;
+            path = `${list.slice(dir, list.indexOf("\n", dir))}/${list.slice(at + 1, list.indexOf("\n", at + 1))}`;
+        }
+        root.iconHits[name] = path;
+        return path;
+    }
     property bool iconsReady: false
     Timer {
         // Never wait on the index for more than a moment
@@ -265,17 +289,12 @@ Scope {
     Process {
         id: iconIndex
         running: true
-        environment: ({ NX_FIRST: '{ n = substr($NF, 1, length($NF) - 4); if (n != "" && !(n in s)) { s[n] = 1; print } }' })
+        environment: ({ NX_FIRST: '{ n = substr($NF, 1, length($NF) - 4); if (n != "" && !(n in s)) { s[n] = 1; f = $NF; sub("/[^/]*$", ""); if ($0 != d) { d = $0; print d } print f } }' })
         command: ["sh", "-c", "{ " + root.iconIndexScript + "; } | awk -F/ \"$NX_FIRST\""]
         stdout: StdioCollector {
             onStreamFinished: {
-                const m = {};
-                for (const path of text.split("\n")) {
-                    const name = path.slice(path.lastIndexOf("/") + 1, -4);
-                    if (name.length > 0 && !(name in m))
-                        m[name] = path;
-                }
-                root.themeIcons = m;
+                root.iconHits = {};
+                root.iconIndexText = `\n${text}\n`;
                 root.iconsReady = true;
             }
         }
@@ -299,6 +318,9 @@ Scope {
         target: "dock"
         function reindexIcons(): string { root.reindexIcons(); return "reindexing"; }
         function iconTheme(): string { return root.iconThemeName; }
+        // testing aid: hover an app without a pointer ("" = leave); live = the tile under it (-1 = none)
+        function preview(app: string, live: int): string { root.previewTestLive = live; root.previewTest = app ? "app:" + app.toLowerCase() : ""; return root.previewTest; }
+        function previewState(): string { return JSON.stringify(root.previewStates()); }
     }
     Timer {
         id: themeCheckDelay
@@ -325,16 +347,21 @@ Scope {
     function themedIcon(name, fallback) {
         if (!root.iconsReady)
             return "";
-        if (!name)
-            return Quickshell.iconPath(fallback);
-        if (name.startsWith("/"))
+        if (name?.startsWith("/"))
             return "file://" + name;
-        const p = root.themeIcons[name];
-        return p ? "file://" + p : Quickshell.iconPath(name, fallback);
+        // Only icons that exist (iconPath(.., true) is "" for a missing one): the plain call draws Qt's magenta
+        // squares. With nothing left DockIcon draws a symbol.
+        for (const n of [name, fallback, "application-x-executable"]) {
+            if (!n) continue;
+            const p = root.indexedIcon(n);
+            const found = p ? "file://" + p : Quickshell.iconPath(n, true);
+            if (found) return found;
+        }
+        return "";
     }
     function iconNameFor(appId) {
         const entryIcon = DesktopEntries.heuristicLookup(appId)?.icon ?? "";
-        if (entryIcon.length > 0 && (entryIcon.startsWith("/") || entryIcon in root.themeIcons))
+        if (entryIcon.length > 0 && (entryIcon.startsWith("/") || root.indexedIcon(entryIcon) !== ""))
             return entryIcon;
         return AppSearch.guessIcon(appId);
     }
@@ -674,7 +701,9 @@ Scope {
                 return false;
             }
             readonly property bool wantHidden: root.visibleByDefault ? (root.smartHide && overlapped) : (root.hoverToReveal || wsWindows.length > 0)
-            readonly property bool engaged: hoverArea.containsMouse || hoverArea.pressed || menu.open || root.dragKey.length > 0
+            readonly property bool engaged: hoverArea.containsMouse || hoverArea.pressed || menu.open || previewOpen || root.dragKey.length > 0
+            readonly property bool previewOpen: preview.item?.open ?? false
+            readonly property real inputTop: hitArea.y // where the dock itself starts taking the pointer
             property bool hidden: false
 
             function reevaluate() {
@@ -817,6 +846,9 @@ Scope {
                 Region {
                     item: menuHit
                 }
+                Region {
+                    item: preview.item?.hitItem ?? null
+                }
             }
             Item {
                 id: hitArea
@@ -886,6 +918,7 @@ Scope {
                         return;
                     }
                     pressKey = win.hoverKey;
+                    preview.item?.dismiss();
                 }
                 onCanceled: {
                     root.dragKey = "";
@@ -1161,9 +1194,19 @@ Scope {
                     property string text: ""
                     property real cx: 0
                     property real bottomY: 0
-                    readonly property bool shown: target !== null && !menu.open && win.amp > 0.3
+                    readonly property bool shown: target !== null && !menu.open && !win.previewOpen && settled
+                    // a short rest on the icon first, so sweeping along the dock flashes no labels (this waited for
+                    // the magnification to grow before, which never happens with magnification off)
+                    property bool settled: false
+                    Timer {
+                        interval: 120
+                        running: tooltip.target !== null && !tooltip.settled
+                        onTriggered: tooltip.settled = true
+                    }
                     onTargetChanged: if (target)
-                        text = root.labelFor(target)
+                        text = root.labelFor(target);
+                    else
+                        settled = false
                     Binding on cx {
                         when: tooltip.target !== null
                         value: win.mapX(tooltip.centre)
@@ -1273,6 +1316,32 @@ Scope {
 
             DockMenu {
                 id: menu
+            }
+
+            // Window previews above the hovered app. Loaded on the first hover of a running app, then kept: DMS
+            // measured about 2 MB retained each time a preview was created and destroyed per hover.
+            Loader {
+                id: preview
+                anchors.fill: parent
+                property bool wanted: false
+                active: wanted
+                Connections {
+                    target: win
+                    enabled: !preview.wanted
+                    function onHoverKeyChanged() { if (win.hoverKey.startsWith("app:")) preview.wanted = true; }
+                }
+                Connections {
+                    target: root
+                    function onPreviewTestChanged() { if (root.previewTest) preview.wanted = true; }
+                    function onPreviewQuery(out) { if (preview.item) out.push(preview.item.state()); }
+                }
+                sourceComponent: DockWindowPreview {
+                    dock: win
+                    dockRoot: root
+                    testKey: root.previewTest
+                    testLive: root.previewTestLive
+                    blocked: menu.open || root.dragKey.length > 0 || win.hidden || !win.visible
+                }
             }
         }
     }

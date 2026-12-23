@@ -3,6 +3,7 @@ import qs
 import qs.modules.common
 import qs.services
 import qs.services.core
+import qs.modules.ii.captureBar.flow
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -19,7 +20,25 @@ Scope {
     property var selectionMode: RegionSelection.SelectionMode.RectCorners
     // NexusOS: the overlay opens on the screen you're on only (one frozen frame, not one per output)
     property string onScreen: ""
-    function openHere() { root.onScreen = ActiveScreen.name; GlobalStates.regionSelectorOpen = true; }
+    // set by the capture toolbar only: where the picture goes ("folder" | "clipboard") and its timer
+    property string saveTo: ""
+    property int delay: 0
+    function openHere(saveTo = "", delay = 0) {
+        root.saveTo = saveTo;
+        root.delay = delay;
+        root.onScreen = ActiveScreen.name;
+        GlobalStates.regionSelectorOpen = true;
+    }
+    Connections {
+        target: CaptureFlow
+        function onAreaRequested(record, sound, saveTo, delay) {
+            root.action = !record ? RegionSelection.SnipAction.Copy
+                : sound ? RegionSelection.SnipAction.RecordWithSound : RegionSelection.SnipAction.Record;
+            root.selectionMode = RegionSelection.SelectionMode.RectCorners;
+            GlobalStates.regionSelectorOpen = false;
+            root.openHere(saveTo, delay);
+        }
+    }
     
     Variants {
         model: Screens.screens // NexusOS: no FALLBACK/zero-size screens (quickshell#919)
@@ -33,6 +52,8 @@ Scope {
                 onDismiss: root.dismiss()
                 action: root.action
                 selectionMode: root.selectionMode
+                saveTo: root.saveTo
+                delay: root.delay
             }
         }
     }

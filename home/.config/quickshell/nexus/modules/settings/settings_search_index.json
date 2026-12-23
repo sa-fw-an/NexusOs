@@ -1789,38 +1789,6 @@
  {
   "page": "Desktop",
   "group": "Analog clock",
-  "label": "Style from the wallpaper",
-  "description": "Uses Gemini to pick a style that suits the wallpaper. Needs a Gemini API key.",
-  "keywords": [
-   "analog",
-   "api",
-   "background",
-   "bg",
-   "clock",
-   "desktop",
-   "from",
-   "gemini",
-   "image",
-   "key",
-   "lockscreen",
-   "login",
-   "needs",
-   "pick",
-   "picture",
-   "security",
-   "style",
-   "suits",
-   "that",
-   "the",
-   "time",
-   "uses",
-   "wallpaper",
-   "workspace"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Analog clock",
   "label": "Softer shape",
   "description": "Uses the older sine-wave outline.",
   "keywords": [
@@ -1896,37 +1864,34 @@
   "page": "Desktop",
   "group": "Weather",
   "label": "Use my location",
-  "description": "Falls back to the city below, then to your time zone.",
+  "description": "",
   "keywords": [
-   "back",
-   "below",
-   "city",
    "desktop",
-   "falls",
    "location",
-   "the",
-   "then",
-   "time",
    "use",
    "weather",
-   "workspace",
-   "your",
-   "zone"
+   "workspace"
   ]
  },
  {
   "page": "Desktop",
   "group": "Weather",
-  "label": "City",
-  "description": "Leave empty to use your time zone (%1).",
+  "label": "Saved city",
+  "description": "Used when your location is not found. Leave empty to use your time zone (%1).",
   "keywords": [
    "city",
    "desktop",
    "empty",
+   "found",
    "leave",
+   "location",
+   "not",
+   "saved",
    "time",
    "use",
+   "used",
    "weather",
+   "when",
    "workspace",
    "your",
    "zone"
@@ -3357,23 +3322,16 @@
   "page": "Notifications",
   "group": "",
   "label": "Do Not Disturb",
-  "description": "Notifications are kept in the list but don't pop up.",
+  "description": "",
   "keywords": [
    "alert",
    "alerts",
-   "are",
-   "but",
    "disturb",
    "dnd",
-   "don't",
-   "kept",
-   "list",
    "not",
    "notif",
    "notifications",
-   "notifs",
-   "pop",
-   "the"
+   "notifs"
   ]
  },
  {
@@ -3652,110 +3610,126 @@
  },
  {
   "page": "Search",
-  "group": "Launcher",
+  "group": "Desktop grid search",
   "label": "Typo-tolerant matching",
   "description": "Finds results despite typos, but may miss acronyms.",
   "keywords": [
    "acronyms",
    "but",
+   "desktop",
    "despite",
    "finds",
-   "launcher",
+   "grid",
    "matching",
    "may",
    "miss",
    "results",
    "search",
    "typo-tolerant",
-   "typos"
+   "typos",
+   "workspace"
   ]
  },
  {
   "page": "Search",
-  "group": "Launcher",
+  "group": "Desktop grid search",
   "label": "Web search address",
   "description": "",
   "keywords": [
    "address",
-   "launcher",
+   "desktop",
+   "grid",
    "search",
-   "web"
+   "web",
+   "workspace"
   ]
  },
  {
   "page": "Search",
-  "group": "Launcher prefixes",
+  "group": "Desktop grid prefixes",
   "label": "Actions",
   "description": "",
   "keywords": [
    "actions",
-   "launcher",
+   "desktop",
+   "grid",
    "prefixes",
-   "search"
+   "search",
+   "workspace"
   ]
  },
  {
   "page": "Search",
-  "group": "Launcher prefixes",
+  "group": "Desktop grid prefixes",
   "label": "Clipboard",
   "description": "",
   "keywords": [
    "clipboard",
    "copy",
+   "desktop",
+   "grid",
    "history",
-   "launcher",
    "paste",
    "prefixes",
-   "search"
+   "search",
+   "workspace"
   ]
  },
  {
   "page": "Search",
-  "group": "Launcher prefixes",
+  "group": "Desktop grid prefixes",
   "label": "Emoji",
   "description": "",
   "keywords": [
+   "desktop",
    "emoji",
-   "launcher",
+   "grid",
    "prefixes",
-   "search"
+   "search",
+   "workspace"
   ]
  },
  {
   "page": "Search",
-  "group": "Launcher prefixes",
+  "group": "Desktop grid prefixes",
   "label": "Math",
   "description": "",
   "keywords": [
-   "launcher",
+   "desktop",
+   "grid",
    "math",
    "prefixes",
-   "search"
+   "search",
+   "workspace"
   ]
  },
  {
   "page": "Search",
-  "group": "Launcher prefixes",
+  "group": "Desktop grid prefixes",
   "label": "Shell command",
   "description": "",
   "keywords": [
    "command",
-   "launcher",
+   "desktop",
+   "grid",
    "prefixes",
    "search",
-   "shell"
+   "shell",
+   "workspace"
   ]
  },
  {
   "page": "Search",
-  "group": "Launcher prefixes",
+  "group": "Desktop grid prefixes",
   "label": "Web search",
   "description": "",
   "keywords": [
-   "launcher",
+   "desktop",
+   "grid",
    "prefixes",
    "search",
-   "web"
+   "web",
+   "workspace"
   ]
  },
  {
@@ -4872,6 +4846,35 @@
  {
   "page": "Power",
   "group": "Power saving",
+  "label": "Automatic power saver",
+  "description": "Turns Power Saver on when the battery is low, and back off when you plug in.",
+  "keywords": [
+   "and",
+   "automatic",
+   "back",
+   "battery",
+   "charge",
+   "charging",
+   "low",
+   "off",
+   "plug",
+   "power",
+   "reboot",
+   "restart",
+   "saver",
+   "saving",
+   "shutdown",
+   "sleep",
+   "suspend",
+   "the",
+   "turns",
+   "when",
+   "you"
+  ]
+ },
+ {
+  "page": "Power",
+  "group": "Power saving",
   "label": "Screen blank",
   "description": "Turn the screen off after this long without activity.",
   "keywords": [
@@ -5830,6 +5833,29 @@
  {
   "page": "Accessibility",
   "group": "Seeing",
+  "label": "On/off shapes",
+  "description": "Adds I and O marks to switches in apps, so on and off don't rely on colour.",
+  "keywords": [
+   "accessibility",
+   "adds",
+   "and",
+   "apps",
+   "color",
+   "colour",
+   "don't",
+   "hue",
+   "marks",
+   "off",
+   "rely",
+   "seeing",
+   "shapes",
+   "switches",
+   "tint"
+  ]
+ },
+ {
+  "page": "Accessibility",
+  "group": "Seeing",
   "label": "Reduce motion",
   "description": "Removes movement in the shell, windows and apps; short fades stay.",
   "keywords": [
@@ -5883,6 +5909,42 @@
    "super",
    "the",
    "zoom"
+  ]
+ },
+ {
+  "page": "Accessibility",
+  "group": "Reading time",
+  "label": "Show notifications for",
+  "description": "How long pop-ups and their glances in the top bar stay. Pointing at a pop-up keeps it open.",
+  "keywords": [
+   "accessibility",
+   "alert",
+   "alerts",
+   "and",
+   "bar",
+   "for",
+   "glances",
+   "how",
+   "keeps",
+   "long",
+   "notif",
+   "notifications",
+   "notifs",
+   "open",
+   "panel",
+   "pointing",
+   "pop-up",
+   "pop-ups",
+   "reading",
+   "show",
+   "statusbar",
+   "stay",
+   "taskbar",
+   "the",
+   "their",
+   "time",
+   "top",
+   "topbar"
   ]
  },
  {
@@ -6729,7 +6791,7 @@
   "page": "Updates",
   "group": "Options",
   "label": "Check for updates automatically",
-  "description": "The top bar shows when updates are waiting. Nothing is installed without you.",
+  "description": "The top bar shows how many updates are waiting. Nothing is installed without you.",
   "keywords": [
    "are",
    "automatically",
@@ -6738,7 +6800,9 @@
    "check",
    "day",
    "for",
+   "how",
    "installed",
+   "many",
    "nothing",
    "options",
    "packages",
@@ -6752,7 +6816,6 @@
    "updates",
    "upgrade",
    "waiting",
-   "when",
    "without",
    "you"
   ]
@@ -7266,6 +7329,38 @@
   ]
  },
  {
+  "page": "Sharing",
+  "group": "Remote desktop (RDP)",
+  "label": "Connect from outside your network",
+  "description": "Run this on the other computer, then connect its remote desktop app to localhost:13389. It needs cloudflared.",
+  "keywords": [
+   "app",
+   "cloudflared",
+   "computer",
+   "connect",
+   "connection",
+   "desktop",
+   "from",
+   "internet",
+   "its",
+   "localhost",
+   "needs",
+   "network",
+   "other",
+   "outside",
+   "rdp",
+   "remote",
+   "run",
+   "sharing",
+   "the",
+   "then",
+   "this",
+   "vnc",
+   "workspace",
+   "your"
+  ]
+ },
+ {
   "page": "Advanced",
   "group": "Configuration file",
   "label": "config.json",
@@ -7324,6 +7419,38 @@
  {
   "page": "Advanced",
   "group": "AI",
+  "label": "Desktop clock style from the wallpaper",
+  "description": "Uses Gemini to pick a style that suits the wallpaper. Needs a Gemini API key.",
+  "keywords": [
+   "advanced",
+   "api",
+   "background",
+   "bg",
+   "clock",
+   "desktop",
+   "from",
+   "gemini",
+   "image",
+   "key",
+   "lockscreen",
+   "login",
+   "needs",
+   "pick",
+   "picture",
+   "security",
+   "style",
+   "suits",
+   "that",
+   "the",
+   "time",
+   "uses",
+   "wallpaper",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Advanced",
+  "group": "AI",
   "label": "Translate the shell",
   "description": "Generates a translation with Gemini. Takes about 2 minutes and needs a Gemini API key.",
   "keywords": [
@@ -7347,21 +7474,26 @@
  {
   "page": "Advanced",
   "group": "Content",
-  "label": "Anime content",
-  "description": "Anime wallpaper sources and similar extras.",
+  "label": "“Homework” folder in the wallpaper picker",
+  "description": "Lists Pictures/homework next to your other folders.",
   "keywords": [
    "advanced",
-   "and",
-   "anime",
    "background",
    "bg",
    "content",
-   "extras",
+   "folder",
+   "folders",
+   "homework",
    "image",
+   "lists",
+   "next",
+   "other",
+   "picker",
    "picture",
-   "similar",
-   "sources",
-   "wallpaper"
+   "pictures",
+   "the",
+   "wallpaper",
+   "your"
   ]
  },
  {

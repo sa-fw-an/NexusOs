@@ -22,7 +22,8 @@ def nearest(primary):
 def main():
     p = os.path.expanduser("~/.local/state/quickshell/user/generated/colors.json")
     try:
-        primary = json.load(open(p))["primary"]
+        c = json.load(open(p))
+        primary = c.get("primary_fixed_dim") or c["primary"]  # the same in light and dark, so the accent is too
     except Exception as e:
         print(f"nexus-accent: no palette ({e})", file=sys.stderr); return 1
     want = nearest(primary)

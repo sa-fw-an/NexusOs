@@ -173,10 +173,19 @@ Singleton {
         path: `${Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/nexus-displays-status.json`
         watchChanges: true
         printErrors: false
-        onFileChanged: { lidLook.restart(); lidLookLate.restart(); }
+        onFileChanged: { lidLook.step = 0; lidLook.restart(); }
     }
-    Timer { id: lidLook; interval: 700; onTriggered: Hyprland.refreshMonitors() } // displays.lua turns DPMS on 250 ms after the write
-    Timer { id: lidLookLate; interval: 2500; onTriggered: Hyprland.refreshMonitors() }
+    // displays.lua turns DPMS on 250 ms after the write: look right after that, so values are fresh within a second of
+    // a wake, and twice more for a slow panel
+    Timer {
+        id: lidLook
+        property int step: 0
+        interval: [330, 500, 1700][step] ?? 330
+        onTriggered: {
+            Hyprland.refreshMonitors();
+            if (step < 2) { step++; restart(); }
+        }
+    }
 
     Timer {
         id: flushTimer

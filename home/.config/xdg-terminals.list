@@ -1,0 +1,3 @@
+# NexusOS: terminal for xdg-terminal-exec (GLib/GIO uses it for Terminal=true apps: micro, btop, nvtop
+# opened from Files, the browser or the portal). Pattern: Omarchy default/xdg-terminal-exec.
+kitty.desktop

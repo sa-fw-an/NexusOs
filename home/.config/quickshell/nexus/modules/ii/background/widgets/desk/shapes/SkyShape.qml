@@ -91,7 +91,7 @@ Item {
         OrbitPlace { cx: 100; cy: 100; radius: 100; angle: 320
             visible: k.hasData
             RimBubble { id: tempB; clickable: false; size: 62; shape: MaterialShape.Shape.Pentagon
-                label: (k.w.temp ?? "").replace("°C", "°").replace("°F", "°")
+                label: `${k.w?.temp || ""}`.replace("°C", "°").replace("°F", "°")
                 fill: Kit.c.colTertiaryContainer; inkColor: Kit.c.colOnTertiaryContainer
                 tip: k.hasData ? `feels ${k.w.tempFeelsLike} · humidity ${k.w.humidity} · wind ${k.w.wind}` : "" } }
     }

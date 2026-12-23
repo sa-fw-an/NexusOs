@@ -17,4 +17,4 @@ for p in $(pgrep -x qs); do
 done
 # NexusOS: the per-request Hyprland socket close (normal end of reply) logged a warning every time; the
 # QT_LOGGING_RULES pragma in shell.qml is applied too late to silence it.
-exec nice -n 4 ionice -c 2 -n 7 -- qs -c mission --log-rules "quickshell.io.socket.warning=false"
+exec nice -n 4 ionice -c 2 -n 7 -- "$HOME/.local/bin/nexus-qs-env" qs -c mission --log-rules "quickshell.io.socket.warning=false"

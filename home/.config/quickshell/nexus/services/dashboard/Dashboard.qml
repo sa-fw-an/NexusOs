@@ -31,6 +31,7 @@ Singleton {
         root.screenName = name || ActiveScreen.name;
         if (tabName && root.tabs.includes(tabName)) root.tab = tabName;
         root.mapped = true;
+        root.built = GlobalStates.barOpen;
         root.open = true;
         root.loadData();
     }
@@ -84,7 +85,7 @@ Singleton {
     // re-created half-styled when the bar comes back after unlock; it only opens on request
     Connections {
         target: GlobalStates
-        function onScreenLockedChanged() { if (GlobalStates.screenLocked) { root.open = false; root.mapped = false; } }
+        function onScreenLockedChanged() { if (GlobalStates.screenLocked) { root.open = false; root.release(); } }
         // NexusOS: the old ii sidebars are off by default (sidebar.right.enable / sidebar.left.enable);
         // everything that still opens them (bar icons, screen corners, island, timer pill) opens the
         // Dashboard instead. The flag is put straight back, so the next toggle works the same way.
@@ -99,13 +100,47 @@ Singleton {
             root.toggle(ActiveScreen.name);
         }
         // Night server's full-screen scene takes over: never two full-screen layers stacked
-        function onNightServerChanged() { if (GlobalStates.nightServer) { root.open = false; root.mapped = false; root.wallPreview = ""; } }
+        function onNightServerChanged() { if (GlobalStates.nightServer) { root.open = false; root.release(); root.wallPreview = ""; } }
     }
     function toggle(name) {
         if (root.open && (!name || name === root.screenName)) root.hide();
         else root.show(name);
     }
-    function closed() { if (!root.open) root.mapped = false; }
+    // ---- the panel is built once, in idle time, in the background, and stays built. Hidden, its window is unmapped
+    // and its content invisible, which stops every poll, timer and animation in it.
+    property bool built: false
+    readonly property bool mayBuild: (Config.ready ?? false) && GlobalStates.barOpen && !GlobalStates.screenLocked && !GlobalStates.nightServer
+    Timer { // after login, a reload or an unlock, once the rest has settled
+        running: root.mayBuild && !root.built
+        interval: 5000
+        onTriggered: root.build(ActiveScreen.name)
+    }
+    function build(name) {
+        if (root.built) return;
+        if (!root.mapped) root.screenName = name || ActiveScreen.name;
+        root.loadData();
+        root.built = true;
+    }
+    function closed() {
+        if (root.open) return;
+        root.mapped = false;
+        if (!GlobalStates.barOpen) root.release();
+    }
+    // the pointer rests on a bar clock: build now if that has not happened yet, or has for another screen
+    function hint(on, name) {
+        if (!on || root.mapped || !root.mayBuild) return;
+        if (root.built && name && name !== root.screenName) root.release();
+        root.build(name);
+    }
+    function release() {
+        if (root.open) return;
+        root.built = false;
+        root.mapped = false;
+    }
+    Connections { // the panel belongs to the bar it drops from
+        target: GlobalStates
+        function onBarOpenChanged() { root.release(); }
+    }
 
     IpcHandler {
         target: "dashboard"
@@ -146,7 +181,7 @@ Singleton {
             return "live palette (the Dashboard uses the shell theme; switch the theme to check light mode)";
         }
         function status(): string {
-            return JSON.stringify({ open: root.open, mapped: root.mapped, screen: root.screenName, tab: root.tab,
+            return JSON.stringify({ open: root.open, mapped: root.mapped, built: root.built, screen: root.screenName, tab: root.tab,
                 pins: root.pins.length, kanban: root.kanban.map(c => c.items.length) });
         }
     }

@@ -95,6 +95,7 @@ SettingsPage {
                     return;
                 }
                 page.pending = repo;
+                Updates.setCount(repo.length); // the bar, the notice and this page agree
                 page.pendingAur = aurList;
                 page.lastCheck = Date.now();
                 page.save();
@@ -240,7 +241,7 @@ SettingsPage {
         // (GNOME Software "Automatic updates" / macOS "Check for updates")
         CfgSwitch {
             title: Translation.tr("Check for updates automatically")
-            subtitle: Translation.tr("The top bar shows when updates are waiting. Nothing is installed without you.")
+            subtitle: Translation.tr("The top bar shows how many updates are waiting. Nothing is installed without you.")
             path: "updates.enableCheck"
         }
         CfgCombo {

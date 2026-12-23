@@ -21,6 +21,38 @@ Singleton {
 
     function load() {}
 
+    // The notice goes away when there is nothing left to install, and a newer notice takes the place of the older
+    // ones (GNOME Software gs-update-monitor.c: gs_application_withdraw_notification "updates-available"). Done here
+    // and not with `notify-send -r`: entries read back from disk have no server id left to replace.
+    property bool counted: false // a real count has come in since the start
+    function withdrawNotices(keepId) {
+        Notifications.list.filter(n => n?.appName === "Updates" && n.notificationId !== keepId).map(n => n.notificationId)
+            .forEach(id => Notifications.discardNotification(id));
+    }
+    Connections {
+        target: Notifications
+        function onInitDone() { if (root.counted && root.count === 0) root.withdrawNotices(-1); }
+        function onNotify(notification) { if (notification?.appName === "Updates") root.withdrawNotices(notification.notificationId); }
+    }
+    // Packages changed (nexus-update, pacman, yay): count again once the log has been quiet for a while
+    FileView {
+        path: root.available ? "/var/log/pacman.log" : ""
+        preload: false
+        watchChanges: true
+        printErrors: false
+        onFileChanged: recount.restart()
+    }
+    Timer {
+        id: recount
+        interval: 30000
+        onTriggered: { checkUpdatesProc.fresh = true; root.refresh(); }
+    }
+    function setCount(n) { // also called by Settings > Updates, so both show the same number
+        root.count = n;
+        root.counted = true;
+        if (n === 0) root.withdrawNotices(-1);
+    }
+
     // the count was only shown by the unused Windows-style bar, so updates went unnoticed. GNOME Software /
     // macOS: a notification when updates are waiting, at most once a day when there are more than at the last
     // notice, else once a week; "Open Updates" opens Settings > Updates (which runs nexus-update in a terminal).
@@ -29,8 +61,8 @@ Singleton {
 read -r last cnt < "$f" 2>/dev/null; now=$(date +%s); age=$(( now - \${last:-0} ))
 [ $age -ge 86400 ] && { [ "$1" -gt "\${cnt:-0}" ] || [ $age -ge 604800 ]; } || exit 0
 echo "$now $1" > "$f"
-a=$(notify-send -a Updates -i system-software-update -A open="Open Updates" "Software updates available" "$2")
-[ "$a" = open ] && qs -c nexus ipc call settings page Updates >/dev/null`, "upd", `${n}`,
+# the hint adds the "Open Updates" button (Notifications.nexusActions): -A left a notify-send waiting for days
+notify-send -a Updates -i system-software-update -h string:x-nexus-settings:Updates "Software updates available" "$2"`, "upd", `${n}`,
             n === 1 ? Translation.tr("1 package can be updated.") : Translation.tr("%1 packages can be updated.").arg(n)]);
     }
     function refresh() {
@@ -61,15 +93,19 @@ a=$(notify-send -a Updates -i system-software-update -A open="Open Updates" "Sof
 
     Process {
         id: checkUpdatesProc
+        property bool fresh: false // skip the stored count once
+        environment: ({ NEXUS_FRESH: checkUpdatesProc.fresh ? "1" : "" })
+        onExited: checkUpdatesProc.fresh = false
         // NexusOS: a shell reload re-ran checkupdates (network + pacman db copy) every time; reuse a result
         // younger than 10 min from ~/.cache/nexus/updates-count (the periodic timer is >= that interval).
-        command: ["bash", "-c", "f=\"${XDG_CACHE_HOME:-$HOME/.cache}/nexus/updates-count\"; if [ -s \"$f\" ] && [ $(( $(date +%s) - $(stat -c %Y \"$f\") )) -lt 600 ]; then cat \"$f\"; else mkdir -p \"${f%/*}\"; out=$(checkupdates); rc=$?; if [ $rc -eq 1 ]; then cat \"$f\" 2>/dev/null; exit 1; fi; n=$(printf '%s' \"$out\" | grep -c .); echo \"$n\" > \"$f.tmp\" && mv \"$f.tmp\" \"$f\"; echo \"$n\"; fi"]
+        command: ["bash", "-c", "f=\"${XDG_CACHE_HOME:-$HOME/.cache}/nexus/updates-count\"; if [ -z \"$NEXUS_FRESH\" ] && [ -s \"$f\" ] && [ $(( $(date +%s) - $(stat -c %Y \"$f\") )) -lt 600 ]; then cat \"$f\"; else mkdir -p \"${f%/*}\"; out=$(checkupdates); rc=$?; if [ $rc -eq 1 ]; then cat \"$f\" 2>/dev/null; exit 1; fi; n=$(printf '%s' \"$out\" | grep -c .); echo \"$n\" > \"$f.tmp\" && mv \"$f.tmp\" \"$f\"; echo \"$n\"; fi"]
         // offline / db lock (checkupdates exit 1) cached "0 updates" for 10 min; now the last count stays
         stdout: StdioCollector {
             onStreamFinished: {
                 const n = parseInt(text.trim());
-                if (!isNaN(n)) root.count = n;
-                if (!isNaN(n)) root.maybeNotify(n);
+                if (isNaN(n)) return;
+                root.setCount(n);
+                root.maybeNotify(n);
             }
         }
     }

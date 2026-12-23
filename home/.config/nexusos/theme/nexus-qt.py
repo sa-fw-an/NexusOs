@@ -115,17 +115,37 @@ def kdeglobals():
     w(["Colors:Tooltip"], "BackgroundNormal", c["inverse_surface"])
     w(["Colors:Tooltip"], "BackgroundAlternate", c["inverse_surface"])
     w(["Colors:Tooltip"], "ForegroundNormal", c["inverse_on_surface"])
-    for grp in (["Colors:Window"], ["Colors:View"], ["Colors:Button"], ["Colors:Header"]):
-        w(grp, "ForegroundNormal", c["on_surface"])
-        w(grp, "ForegroundInactive", c["outline"])
     w(["Colors:Selection"], "BackgroundNormal", c["secondary_container"])
     w(["Colors:Selection"], "ForegroundNormal", c["on_secondary_container"])
-    for grp in (["Colors:Window"], ["Colors:View"], ["Colors:Button"], ["Colors:Selection"], ["Colors:Header"]):
-        w(grp, "DecorationFocus", c["primary"])
-        w(grp, "DecorationHover", c["primary"])
+    w(["Colors:Selection"], "DecorationFocus", c["primary"])
+    w(["Colors:Selection"], "DecorationHover", c["primary"])
+    # every other text role too (link, visited, error, ...): nothing else writes them since Plasma left, so they
+    # kept the colours of an old dark palette, in light mode as well. Roles as in DankMaterialShell
+    # matugen/templates/kcolorscheme.colors; link / visited as in the qt6ct palette above.
+    for grp in (["Colors:Window"], ["Colors:View"], ["Colors:Button"], ["Colors:Header"], ["Colors:Header", "Inactive"],
+                ["Colors:Complementary"]):
+        for key, role in (("ForegroundNormal", "on_surface"), ("ForegroundInactive", "outline"),
+                          ("ForegroundActive", "primary"), ("ForegroundLink", "primary"), ("ForegroundVisited", "tertiary"),
+                          ("ForegroundNegative", "error"), ("ForegroundNeutral", "secondary"),
+                          ("ForegroundPositive", "tertiary"), ("DecorationFocus", "primary"), ("DecorationHover", "primary")):
+            w(grp, key, c[role])
+    w(["Colors:Selection"], "BackgroundAlternate", c["secondary_container"])
+    for key in ("Active", "Inactive", "Link", "Visited", "Neutral", "Positive"):
+        w(["Colors:Selection"], "Foreground" + key, c["on_secondary_container"])
+    w(["Colors:Selection"], "ForegroundNegative", c["error"])
+    for key in ("Active", "Inactive", "Link", "Visited", "Neutral", "Positive"):
+        w(["Colors:Tooltip"], "Foreground" + key, c["inverse_primary"] if key != "Inactive" else c["inverse_on_surface"])
+    w(["Colors:Tooltip"], "ForegroundNegative", c["error_container"])  # the tooltip is the inverse surface
+    for key in ("DecorationFocus", "DecorationHover"):
+        w(["Colors:Tooltip"], key, c["inverse_primary"])
+    w(["ColorEffects:Disabled"], "Color", c["on_surface_variant"])
+    w(["ColorEffects:Inactive"], "Color", c["outline"])
     w(["WM"], "activeBackground", bg)
     w(["WM"], "inactiveBackground", bg)
     w(["WM"], "activeForeground", c["on_surface_variant"])
+    w(["WM"], "inactiveForeground", c["outline"])
+    w(["WM"], "activeBlend", c["on_surface"])
+    w(["WM"], "inactiveBlend", c["on_surface_variant"])
     buf = io.StringIO()
     cp.write(buf, space_around_delimiters=False)
     return write_if_changed(path, buf.getvalue())

@@ -17,6 +17,7 @@ import qs.modules.common.widgets
 import qs.modules.common.widgets.surface
 import qs.modules.common.functions as CF
 import qs.modules.settings.components
+import qs.modules.settings.components.pages
 
 
 Item {
@@ -80,24 +81,39 @@ Item {
             const i = root.pageIndex(e.page);
             if (i < 0) continue;
             const inLabel = label.toLowerCase().includes(q) ? 0 : 1; // label matches first
-            rows.push({ index: i, page: root.pages[i], row: label, rank: inLabel });
+            rows.push({ index: i, page: root.pages[i], row: label, group: e.group ? Translation.tr(e.group) : "", rank: inLabel });
         }
         rows.sort((a, b) => a.rank - b.rank);
         return list.concat(rows.slice(0, 40));
     }
     // jump to one setting: open its page, scroll the row into view, flash its ring
     property string pendingRow: ""
-    function jumpTo(pageIdx, label) {
+    property string pendingGroup: "" // two rows of a page can share a name ("Position"): then the group decides
+    function jumpTo(pageIdx, label, group = "") {
         root.pendingRow = label;
+        root.pendingGroup = group;
         if (root.currentPage !== pageIdx) root.currentPage = pageIdx;
         rowFinder.restart();
     }
-    function findRow(item, label, depth) {
+    function groupOf(row) {
+        let p = row.parent;
+        while (p && p.headerSuffix === undefined) p = p.parent;
+        return p?.title ?? "";
+    }
+    // qs -c nexus ipc call settings row <page> <group> <label>, as written in settings_search_index.json (English)
+    function showRow(page, group, label) {
+        const i = root.pageIndex(page);
+        if (i < 0) return "unknown page";
+        if (root.settingsIndex.length > 0 && !root.settingsIndex.some(e => e.page === root.pages[i].name && e.label === label && (!group || e.group === group))) return "unknown row";
+        root.jumpTo(i, Translation.tr(label), group ? Translation.tr(group) : "");
+        return "ok";
+    }
+    function findRow(item, label, depth, group = "") {
         if (!item || depth > 40) return null;
-        if (item.isSettingsRow === true && item.title === label && item.visible) return item;
+        if (item.isSettingsRow === true && item.title === label && item.visible && (!group || root.groupOf(item) === group)) return item;
         const kids = item.contentItem && item.contentItem !== item ? [item.contentItem].concat(Array.from(item.children)) : Array.from(item.children);
         for (const k of kids) {
-            const r = root.findRow(k, label, depth + 1);
+            const r = root.findRow(k, label, depth + 1, group);
             if (r) return r;
         }
         return null;
@@ -110,8 +126,8 @@ Item {
         property var lastFlashed: null
         onRunningChanged: if (running) tries = 0
         onTriggered: {
-            const page = pageLoader.item;
-            const row = page && pageLoader.status === Loader.Ready && pageLoader.opacity > 0.5 ? root.findRow(page, root.pendingRow, 0) : null;
+            const page = root.pageLoader?.item;
+            const row = page && root.pageLoader.status === Loader.Ready && root.pageLoader.opacity > 0.5 ? (root.findRow(page, root.pendingRow, 0, root.pendingGroup) ?? (rowFinder.tries > 8 ? root.findRow(page, root.pendingRow, 0) : null)) : null;
             if (row && page.contentItem) {
                 const y = row.mapToItem(page.contentItem, 0, 0).y;
                 page.contentY = Math.max(0, Math.min(Math.max(0, page.contentHeight - page.height), y - page.height / 3));
@@ -133,7 +149,7 @@ Item {
     }
     // Flat sidebar rows: { kind: "section", section } | { kind: "page", index, page, sectionId, depth }
     readonly property var navEntries: {
-        if (root.searching) return root.searchResults.map(e => ({ kind: "page", index: e.index, page: e.page, sectionId: "", depth: 0, row: e.row ?? "" }));
+        if (root.searching) return root.searchResults.map(e => ({ kind: "page", index: e.index, page: e.page, sectionId: "", depth: 0, row: e.row ?? "", group: e.group ?? "" }));
         const out = [];
         root.navGroups.forEach(g => {
             if (g.section) out.push({ kind: "section", section: g.section, holds: g.pages.map(e => e.index) });
@@ -143,9 +159,15 @@ Item {
     }
     // Pages reachable with the arrow keys, top to bottom
     readonly property var visibleOrder: root.searching ? root.searchResults.map(e => e.index)
-        : root.navGroups.reduce((acc, g) => acc.concat(!g.section || root.expanded[g.section.id] ? g.pages.map(e => e.index) : []), [])
+        : root.navGroups.reduce((acc, g) => acc.concat(!g.section || root.isExpanded(g.section.id) ? g.pages.map(e => e.index) : []), [])
 
+    // groups opened because their page was opened (search, a link): for this window only, never saved
+    property var autoExpanded: ({})
+    function isExpanded(id) { return root.autoExpanded[id] ?? root.expanded[id] ?? false; }
     function setExpanded(id, value) {
+        const auto = Object.assign({}, root.autoExpanded);
+        delete auto[id];
+        root.autoExpanded = auto;
         const e = Object.assign({}, root.expanded);
         e[id] = value;
         root.expanded = e;
@@ -153,7 +175,7 @@ Item {
     }
     function revealCurrent() {
         const sec = root.sectionOf(root.currentPage);
-        if (sec && !root.expanded[sec]) root.setExpanded(sec, true);
+        if (sec && !root.isExpanded(sec)) root.autoExpanded = Object.assign({}, root.autoExpanded, { [sec]: true });
     }
     onCurrentPageChanged: root.revealCurrent()
 
@@ -186,7 +208,8 @@ Item {
     currentPage: Math.max(0, root.pageIndex(root.initialPage))
     // Asked to close (Esc / close button); the hosting window decides what that means.
     signal closeRequested()
-    readonly property Item pageItem: pageLoader.item
+    property Loader pageLoader: slotA // the page on screen
+    readonly property Item pageItem: root.pageLoader?.item ?? null
 
     // ---------------------------------------------------------------- window controls
     property bool maximized: false
@@ -253,7 +276,7 @@ Item {
     property int searchCursor: 0
     function activateEntry(e) {
         if (!e) return;
-        if (e.row) root.jumpTo(e.index, e.row);
+        if (e.row) root.jumpTo(e.index, e.row, e.group ?? "");
         else root.currentPage = e.index;
     }
 
@@ -591,8 +614,8 @@ Item {
                                 required property int index
                                 readonly property var entry: se.modelData
                                 readonly property bool isSection: se.entry.kind === "section"
-                                readonly property bool open: se.isSection ? (root.expanded[se.entry.section.id] ?? false)
-                                    : (!se.entry.sectionId || (root.expanded[se.entry.sectionId] ?? false))
+                                readonly property bool open: se.isSection ? root.isExpanded(se.entry.section.id)
+                                    : (!se.entry.sectionId || root.isExpanded(se.entry.sectionId))
                                 readonly property bool holdsCurrent: se.isSection && se.entry.holds.includes(root.currentPage)
                                 readonly property bool isRow: !se.isSection && (se.entry.row ?? "") !== ""
                                 readonly property bool selected: root.searching && navFlick.activeFocus ? se.index === root.searchCursor
@@ -669,7 +692,7 @@ Item {
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
                                             if (se.isSection) root.setExpanded(se.entry.section.id, !se.open);
-                                            else if (se.isRow) root.jumpTo(se.entry.index, se.entry.row);
+                                            else if (se.isRow) root.activateEntry(se.entry);
                                             else root.currentPage = se.entry.index;
                                         }
                                     }
@@ -697,75 +720,79 @@ Item {
                 radius: Appearance.rounding.windowRounding - root.contentPadding
                 clip: true
 
-                Loader {
-                    id: pageLoader
+                // Two slots: the next page is built while the old one fades out, not after it. Then they swap.
+                Item {
+                    id: pages
                     anchors.fill: parent
-                    // Pages are built incrementally so the window (sidebar) shows at once and the shell stays responsive
-                    asynchronous: true
-                    opacity: 0
-
-                    active: Config.ready
-                    Component.onCompleted: {
-                        source = root.pages[root.currentPage].component
-                    }
-                    onStatusChanged: {
-                        if (status === Loader.Ready) {
-                            // a slow page (Wallpaper) that finished loading during the 90 ms fade-out
-                            // stopped that fade before it swapped the source, so the nav showed the new page and the
-                            // content stayed on the old one. Only show the page the nav has selected.
-                            const want = String(root.pages[root.currentPage]?.component ?? "");
-                            const have = String(source);
-                            if (want && have !== want && !have.endsWith("/" + want)) {
-                                if (!switchOut.running) source = want;
-                                return;
-                            }
+                    readonly property Loader spare: root.pageLoader === slotA ? slotB : slotA
+                    property bool faded: false // the old page is gone, the new one may come in
+                    function urlOf(i) { return Qt.resolvedUrl(root.pages[i]?.component ?? ""); }
+                    function change() {
+                        const want = pages.urlOf(root.currentPage);
+                        switchIn.stop();
+                        pages.faded = false;
+                        if (root.pageLoader.source == want) { // back to the page that was just leaving
                             switchOut.stop();
+                            pages.spare.source = "";
                             switchIn.restart();
+                            return;
                         }
+                        switchOut.restart();
+                        pages.spare.source = want;
                     }
-
+                    function swap() {
+                        const next = pages.spare;
+                        if (!pages.faded || next.status === Loader.Loading || next.source != pages.urlOf(root.currentPage)) return;
+                        const old = root.pageLoader;
+                        next.anchors.topMargin = 8;
+                        root.pageLoader = next;
+                        old.opacity = 0;
+                        old.source = "";
+                        switchIn.restart();
+                    }
                     Connections {
                         target: root
-                        function onCurrentPageChanged() {
-                            switchIn.stop();
-                            switchOut.restart();
-                        }
+                        function onCurrentPageChanged() { pages.change(); }
                     }
+
+                    PageSlot { // the first page is built with the window, so it never opens empty
+                        id: slotA
+                        current: root.pageLoader === slotA
+                        onFinished: pages.swap()
+                        active: Config.ready
+                        property bool first: true
+                        asynchronous: !first
+                        Component.onCompleted: source = pages.urlOf(root.currentPage)
+                        onLoaded: if (first) { first = false; if (root.pageLoader === slotA) opacity = 1; }
+                    }
+                    // later pages are built in small steps so the shell stays responsive
+                    PageSlot { id: slotB; current: root.pageLoader === slotB; onFinished: pages.swap(); active: Config.ready; asynchronous: true }
 
                     SequentialAnimation {
                         id: switchOut
                         // M3 fade-through (out 90 ms, in 210 ms) on the motion tokens: the fades are
                         // effects (Reduce motion keeps them short and linear), the 8 px rise is movement.
                         Anim {
-                            target: pageLoader
+                            target: root.pageLoader
                             properties: "opacity"
                             to: 0
                             type: Anim.FastEffects
                             baseDuration: 90
                         }
-                        PropertyAction {
-                            target: pageLoader
-                            property: "anchors.topMargin"
-                            value: 8
-                        }
-                        PropertyAction {
-                            target: pageLoader
-                            property: "source"
-                            value: root.pages[root.currentPage].component
-                        }
+                        ScriptAction { script: { pages.faded = true; pages.swap(); } }
                     }
 
                     ParallelAnimation {
                         id: switchIn
                         Anim {
-                            target: pageLoader
+                            target: root.pageLoader
                             properties: "opacity"
                             to: 1
                             type: Anim.DefaultEffects
                             baseDuration: 210
                         }
                         Anim {
-                            target: pageLoader
+                            target: root.pageLoader
                             properties: "anchors.topMargin"
                             to: 0
                             type: Anim.EmphasizedDecel
@@ -781,7 +808,7 @@ Item {
                     anchors.rightMargin: Appearance.spacing.m // keep the scrollbar crisp
                     height: 28
                     radius: parent.radius
-                    opacity: (pageLoader.item?.contentY ?? 0) > 2 ? 1 : 0
+                    opacity: (root.pageLoader?.item?.contentY ?? 0) > 2 ? 1 : 0
                     visible: opacity > 0
                     Behavior on opacity {
                         Anim { type: Anim.DefaultEffects }

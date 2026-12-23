@@ -56,6 +56,21 @@ Singleton {
     property real backgroundTransparency: root.style.glass ? 0 : Config?.options.appearance.transparency.enable ? Config?.options.appearance.transparency.automatic ? autoBackgroundTransparency : Config?.options.appearance.transparency.backgroundTransparency : 0
     property real contentTransparency: Config?.options.appearance.transparency.automatic ? autoContentTransparency : Config?.options.appearance.transparency.contentTransparency
 
+    // `ink` mixed towards black in 5 % steps until it reads at 4.5:1 (WCAG AA) on all `surfaces`.
+    // A translucent surface (Glass) counts as if it lay on mid grey.
+    function readableInk(ink: color, surfaces: var): color {
+        const channel = v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        const luminance = (r, g, b) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+        const darkest = Math.min(...surfaces.map(s => {
+            const c = Qt.color(s), under = 0.5 * (1 - c.a);
+            return luminance(c.r * c.a + under, c.g * c.a + under, c.b * c.a + under);
+        }));
+        const from = Qt.color(ink);
+        for (let k = 1; k > 0; k -= 0.05)
+            if ((darkest + 0.05) / (luminance(from.r * k, from.g * k, from.b * k) + 0.05) >= 4.5) return Qt.rgba(from.r * k, from.g * k, from.b * k, 1);
+        return Qt.rgba(0, 0, 0, 1);
+    }
+
     m3colors: QtObject {
         property bool darkmode: true
         property bool transparent: false
@@ -131,54 +146,64 @@ Singleton {
     }
 
     colors: QtObject {
-        property color colSubtext: m3colors.m3outline
+        // Small grey text. Dark: the palette's outline. Light: outline is too pale for text, so it is darkened just enough
+        // for 4.5:1 on every surface it is used on, hover included (same steps as preset_theme.py readable())
+        property color colSubtext: m3colors.darkmode ? m3colors.m3outline : root.readableInk(m3colors.m3outline, [
+            m3colors.m3background, m3colors.m3surfaceContainerLow, m3colors.m3surfaceContainer, m3colors.m3surfaceContainerHigh, m3colors.m3surfaceContainerHighest,
+            ColorUtils.mix(m3colors.m3surfaceContainerLow, m3colors.m3onSurfaceVariant, 0.92), ColorUtils.mix(m3colors.m3surfaceContainer, m3colors.m3onSurface, 0.90)])
         // Layer 0
         property color colLayer0Base: ColorUtils.mix(m3colors.m3background, m3colors.m3primary, Config.options.appearance.extraBackgroundTint ? 0.99 : 1)
         property color colLayer0: ColorUtils.transparentize(colLayer0Base, root.backgroundTransparency)
         property color colOnLayer0: m3colors.m3onBackground
-        property color colLayer0Hover: ColorUtils.transparentize(ColorUtils.mix(colLayer0, colOnLayer0, 0.9, root.contentTransparency))
-        property color colLayer0Active: ColorUtils.transparentize(ColorUtils.mix(colLayer0, colOnLayer0, 0.8, root.contentTransparency))
+        // Hover / press on any layer: the content colour at 8 % / 12 % over whatever is underneath (M3 state layers, as
+        // widgets/HoverLayer.qml), so they show on every surface, light or dark, whatever the transparency settings
+        readonly property color colStateHover: Qt.alpha(m3colors.m3onSurface, 0.08)
+        readonly property color colStateActive: Qt.alpha(m3colors.m3onSurface, 0.12)
+        property color colLayer0Hover: colStateHover
+        property color colLayer0Active: colStateActive
         property color colLayer0Border: ColorUtils.mix(root.m3colors.m3outlineVariant, colLayer0, 0.4)
         // Layer 1
         property color colLayer1Base: m3colors.m3surfaceContainerLow
         property color colLayer1: root.style.glass ? m3colors.m3surfaceContainerLow : ColorUtils.solveOverlayColor(colLayer0Base, colLayer1Base, 1 - root.contentTransparency);
         property color colOnLayer1: m3colors.m3onSurfaceVariant;
         property color colOnLayer1Inactive: ColorUtils.mix(colOnLayer1, colLayer1, 0.45);
-        property color colLayer1Hover: ColorUtils.transparentize(ColorUtils.mix(colLayer1, colOnLayer1, 0.92), root.contentTransparency)
-        property color colLayer1Active: ColorUtils.transparentize(ColorUtils.mix(colLayer1, colOnLayer1, 0.85), root.contentTransparency);
+        property color colLayer1Hover: colStateHover
+        property color colLayer1Active: colStateActive
+        readonly property color colLayer1MixHover: ColorUtils.transparentize(ColorUtils.mix(colLayer1, colOnLayer1, 0.92), root.contentTransparency) // only mixed into the filled roles below
+        readonly property color colLayer1MixActive: ColorUtils.transparentize(ColorUtils.mix(colLayer1, colOnLayer1, 0.85), root.contentTransparency)
         // Layer 2
         property color colLayer2Base: m3colors.m3surfaceContainer
         property color colLayer2: root.style.glass ? m3colors.m3surfaceContainer : ColorUtils.solveOverlayColor(colLayer1Base, colLayer2Base, 1 - root.contentTransparency)
-        property color colLayer2Hover: ColorUtils.solveOverlayColor(colLayer1Base, ColorUtils.mix(colLayer2Base, colOnLayer2, 0.90), 1 - root.contentTransparency)
-        property color colLayer2Active: ColorUtils.solveOverlayColor(colLayer1Base, ColorUtils.mix(colLayer2Base, colOnLayer2, 0.80), 1 - root.contentTransparency);
+        property color colLayer2Hover: colStateHover
+        property color colLayer2Active: colStateActive
         property color colLayer2Disabled: ColorUtils.solveOverlayColor(colLayer1Base, ColorUtils.mix(colLayer2Base, m3colors.m3background, 0.8), 1 - root.contentTransparency);
         property color colOnLayer2: m3colors.m3onSurface;
         property color colOnLayer2Disabled: ColorUtils.mix(colOnLayer2, m3colors.m3background, 0.4);
         // Layer 3
         property color colLayer3Base: m3colors.m3surfaceContainerHigh
         property color colLayer3: ColorUtils.solveOverlayColor(colLayer2Base, colLayer3Base, 1 - root.contentTransparency)
-        property color colLayer3Hover: ColorUtils.solveOverlayColor(colLayer2Base, ColorUtils.mix(colLayer3Base, colOnLayer3, 0.90), 1 - root.contentTransparency)
-        property color colLayer3Active: ColorUtils.solveOverlayColor(colLayer2Base, ColorUtils.mix(colLayer3Base, colOnLayer3, 0.80), 1 - root.contentTransparency);
+        property color colLayer3Hover: colStateHover
+        property color colLayer3Active: colStateActive
         property color colOnLayer3: m3colors.m3onSurface;
         // Layer 4
         property color colLayer4Base: m3colors.m3surfaceContainerHighest
         property color colLayer4: ColorUtils.solveOverlayColor(colLayer3Base, colLayer4Base, 1 - root.contentTransparency)
-        property color colLayer4Hover: ColorUtils.solveOverlayColor(colLayer3Base, ColorUtils.mix(colLayer4Base, colOnLayer4, 0.90), 1 - root.contentTransparency)
-        property color colLayer4Active: ColorUtils.solveOverlayColor(colLayer3Base, ColorUtils.mix(colLayer4Base, colOnLayer4, 0.80), 1 - root.contentTransparency);
+        property color colLayer4Hover: colStateHover
+        property color colLayer4Active: colStateActive
         property color colOnLayer4: m3colors.m3onSurface;
         // Primary
         property color colPrimary: m3colors.m3primary
         property color colOnPrimary: m3colors.m3onPrimary
-        property color colPrimaryHover: ColorUtils.mix(colors.colPrimary, colLayer1Hover, 0.87)
-        property color colPrimaryActive: ColorUtils.mix(colors.colPrimary, colLayer1Active, 0.7)
+        property color colPrimaryHover: ColorUtils.mix(colors.colPrimary, colLayer1MixHover, 0.87)
+        property color colPrimaryActive: ColorUtils.mix(colors.colPrimary, colLayer1MixActive, 0.7)
         property color colPrimaryContainer: m3colors.m3primaryContainer
         property color colPrimaryContainerHover: ColorUtils.mix(colors.colPrimaryContainer, colors.colOnPrimaryContainer, 0.9)
         property color colPrimaryContainerActive: ColorUtils.mix(colors.colPrimaryContainer, colors.colOnPrimaryContainer, 0.8)
         property color colOnPrimaryContainer: m3colors.m3onPrimaryContainer
         // Secondary
         property color colSecondary: m3colors.m3secondary
-        property color colSecondaryHover: ColorUtils.mix(m3colors.m3secondary, colLayer1Hover, 0.85)
-        property color colSecondaryActive: ColorUtils.mix(m3colors.m3secondary, colLayer1Active, 0.4)
+        property color colSecondaryHover: ColorUtils.mix(m3colors.m3secondary, colLayer1MixHover, 0.85)
+        property color colSecondaryActive: ColorUtils.mix(m3colors.m3secondary, colLayer1MixActive, 0.4)
         property color colOnSecondary: m3colors.m3onSecondary
         property color colSecondaryContainer: m3colors.m3secondaryContainer
         property color colSecondaryContainerHover: ColorUtils.mix(m3colors.m3secondaryContainer, m3colors.m3onSecondaryContainer, 0.90)
@@ -186,11 +211,11 @@ Singleton {
         property color colOnSecondaryContainer: m3colors.m3onSecondaryContainer
         // Tertiary
         property color colTertiary: m3colors.m3tertiary
-        property color colTertiaryHover: ColorUtils.mix(m3colors.m3tertiary, colLayer1Hover, 0.85)
-        property color colTertiaryActive: ColorUtils.mix(m3colors.m3tertiary, colLayer1Active, 0.4)
+        property color colTertiaryHover: ColorUtils.mix(m3colors.m3tertiary, colLayer1MixHover, 0.85)
+        property color colTertiaryActive: ColorUtils.mix(m3colors.m3tertiary, colLayer1MixActive, 0.4)
         property color colTertiaryContainer: m3colors.m3tertiaryContainer
         property color colTertiaryContainerHover: ColorUtils.mix(m3colors.m3tertiaryContainer, m3colors.m3onTertiaryContainer, 0.90)
-        property color colTertiaryContainerActive: ColorUtils.mix(m3colors.m3tertiaryContainer, colLayer1Active, 0.54)
+        property color colTertiaryContainerActive: ColorUtils.mix(m3colors.m3tertiaryContainer, colLayer1MixActive, 0.54)
         property color colOnTertiary: m3colors.m3onTertiary
         property color colOnTertiaryContainer: m3colors.m3onTertiaryContainer
         // Surface
@@ -214,8 +239,8 @@ Singleton {
         // NexusOS shared status roles: success = tertiary hue moved to green, error = m3error
         property color colSuccess: Qt.hsla(0.36, Math.max(0.35, m3colors.m3tertiary.hslSaturation), m3colors.m3tertiary.hslLightness, 1)
         property color colError: m3colors.m3error
-        property color colErrorHover: ColorUtils.mix(m3colors.m3error, colLayer1Hover, 0.85)
-        property color colErrorActive: ColorUtils.mix(m3colors.m3error, colLayer1Active, 0.7)
+        property color colErrorHover: ColorUtils.mix(m3colors.m3error, colLayer1MixHover, 0.85)
+        property color colErrorActive: ColorUtils.mix(m3colors.m3error, colLayer1MixActive, 0.7)
         property color colOnError: m3colors.m3onError
         property color colErrorContainer: m3colors.m3errorContainer
         property color colErrorContainerHover: ColorUtils.mix(m3colors.m3errorContainer, m3colors.m3onErrorContainer, 0.90)

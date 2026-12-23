@@ -59,14 +59,48 @@ NEXUS_BAR_APPLY(NEXUS_BAR)
 -- 1. apps with their own client-side header (GTK4/libadwaita: all org.gnome.* apps, Mission Center, SongRec;
 --    Brave uses the system title bar (Preferences browser.custom_chrome_frame = false), so it gets THIS bar with the
 --    three working buttons; its own minimize/maximize/close could not match the Settings glyphs)
-hl.window_rule({ name = "nexus-nobar-csd", match = { class = "^(org\\.gnome\\..*|io\\.missioncenter\\.MissionCenter|re\\.fossplant\\.songrec)$" }, ["hyprbars:no_bar"] = true })
+--    swappy (the screenshot editor) is a GTK3 window with its own header bar.
+--    Every no_bar rule also sets the tag nx-nobar (keep each rule on ONE line, Mission reads them): `hyprctl clients -j`
+--    then tells the screenshot code and Mission which windows have no bar above them.
+hl.window_rule({ name = "nexus-nobar-csd", match = { class = "^(org\\.gnome\\..*|io\\.missioncenter\\.MissionCenter|re\\.fossplant\\.songrec|swappy)$" }, ["hyprbars:no_bar"] = true, tag = "+nx-nobar" })
 -- 2. small helper popups / pickers / auth prompts, and apps that draw their own chrome (Steam)
-hl.window_rule({ name = "nexus-nobar-dialogs", match = { class = "^(xdg-desktop-portal-gtk|org.freedesktop.impl.portal.desktop.kde|polkit-kde-authentication-agent-1|hyprpolkitagent|gcr-prompter|pinentry-.*)$" }, ["hyprbars:no_bar"] = true })
-hl.window_rule({ name = "nexus-nobar-more", match = { class = "^(hyprland-share-picker|xdg-desktop-portal-hyprland|org.kde.polkit-kde-authentication-agent-1|polkit-gnome-authentication-agent-1|lxqt-policykit-agent|nm-openconnect-auth-dialog|steam|steamwebhelper)$" }, ["hyprbars:no_bar"] = true })
+hl.window_rule({ name = "nexus-nobar-dialogs", match = { class = "^(xdg-desktop-portal-gtk|org.freedesktop.impl.portal.desktop.kde|polkit-kde-authentication-agent-1|hyprpolkitagent|gcr-prompter|pinentry-.*)$" }, ["hyprbars:no_bar"] = true, tag = "+nx-nobar" })
+hl.window_rule({ name = "nexus-nobar-more", match = { class = "^(hyprland-share-picker|xdg-desktop-portal-hyprland|org.kde.polkit-kde-authentication-agent-1|polkit-gnome-authentication-agent-1|lxqt-policykit-agent|nm-openconnect-auth-dialog|steam|steamwebhelper)$" }, ["hyprbars:no_bar"] = true, tag = "+nx-nobar" })
 -- 3. browser picture-in-picture video and anything really fullscreen (video, games)
-hl.window_rule({ name = "nexus-nobar-pip", match = { title = "^(Picture[- ]in[- ][Pp]icture)$" }, ["hyprbars:no_bar"] = true })
-hl.window_rule({ name = "nexus-nobar-sharebar", match = { title = ".*is sharing (a window|your screen).*" }, ["hyprbars:no_bar"] = true })
-hl.window_rule({ name = "nexus-nobar-picker", match = { class = "^(nexus-pick-image)$" }, ["hyprbars:no_bar"] = true })
+hl.window_rule({ name = "nexus-nobar-pip", match = { title = "^(Picture[- ]in[- ][Pp]icture)$" }, ["hyprbars:no_bar"] = true, tag = "+nx-nobar" })
+hl.window_rule({ name = "nexus-nobar-sharebar", match = { title = ".*is sharing (a window|your screen).*" }, ["hyprbars:no_bar"] = true, tag = "+nx-nobar" })
+hl.window_rule({ name = "nexus-nobar-picker", match = { class = "^(nexus-pick-image)$" }, ["hyprbars:no_bar"] = true, tag = "+nx-nobar" })
 hl.window_rule({ name = "nexus-nobar-fullscreen", match = { fullscreen_state_internal = 2 }, ["hyprbars:no_bar"] = true })
 -- 4. NexusOS Settings draws the reference header itself (icon + title, maximize, close)
-hl.window_rule({ name = "nexus-nobar-settings", match = { class = "^(org.quickshell)$", title = "^(Settings)$" }, ["hyprbars:no_bar"] = true })
+hl.window_rule({ name = "nexus-nobar-settings", match = { class = "^(org.quickshell)$", title = "^(Settings)$" }, ["hyprbars:no_bar"] = true, tag = "+nx-nobar" })
+-- 5. Any other libadwaita / libhandy app: those toolkits always draw their own header, so no hand-kept list is needed.
+--    (Plain GTK is not enough: a GTK window without a header bar asks for ours. The compiled change that covers those too waits in ~/src/nexus-hyprplugins/hyprbars-csd.)
+--    The library names are read once per app from /proc/<pid>/maps when its first window opens; browsers and Electron
+--    never load them.
+hl.window_rule({ name = "nexus-nobar-adw", match = { tag = "nx-csd" }, ["hyprbars:no_bar"] = true })
+NXBAR = NXBAR or { seen = {} }
+function NXBAR.own_header(pid)
+    local f = io.open("/proc/" .. pid .. "/maps", "r")
+    if not f then return nil end
+    local maps = f:read("a") or ""
+    f:close()
+    if maps == "" then return nil end
+    return (maps:find("/libadwaita-1.so", 1, true) or maps:find("/libhandy-1.so", 1, true)) ~= nil
+end
+function NXBAR.on_open(w)
+    if not w or w.xwayland or not w.pid or w.pid <= 0 then return end
+    local hb = hl.plugin.hyprbars
+    local class = w.initial_class or w.class or ""
+    local own = NXBAR.seen[class]
+    if hb and hb.client_decorated then own = hb.client_decorated("address:" .. w.address) end -- exact, for any toolkit
+    if own == nil or class == "" then
+        own = NXBAR.own_header(w.pid)
+        if own == nil then return end
+        if class ~= "" then NXBAR.seen[class] = own end
+    end
+    if own then hl.dispatch(hl.dsp.window.tag({ tag = "+nx-csd", window = "address:" .. w.address })) end
+end
+if not NXBAR.hooked then
+    NXBAR.hooked = true
+    hl.on("window.open", function(w) return NXBAR.on_open(w) end)
+end

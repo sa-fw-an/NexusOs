@@ -124,11 +124,6 @@ SettingsPage {
             options: [{ label: Translation.tr("Hidden"), value: "hide" }, { label: Translation.tr("Bubble"), value: "bubble" }, { label: Translation.tr("Border"), value: "border" }, { label: Translation.tr("Rectangle"), value: "rect" }]
         }
         CfgSwitch {
-            title: Translation.tr("Style from the wallpaper")
-            subtitle: Translation.tr("Uses Gemini to pick a style that suits the wallpaper. Needs a Gemini API key.")
-            path: "background.widgets.clock.cookie.aiStyling"
-        }
-        CfgSwitch {
             title: Translation.tr("Softer shape")
             subtitle: Translation.tr("Uses the older sine-wave outline.")
             path: "background.widgets.clock.cookie.useSineCookie"
@@ -143,15 +138,10 @@ SettingsPage {
     // ---------------------------------------------------------------- weather & parallax
     SettingsGroup {
         title: Translation.tr("Weather")
-        CfgSwitch { title: Translation.tr("Weather on the desktop"); path: "background.widgets.weather.enable" }
-        CfgCombo {
-            visible: Config.options.background.widgets.weather.enable
-            title: Translation.tr("Position")
-            path: "background.widgets.weather.placementStrategy"
-            options: page.placement
-        }
-        CfgSwitch { title: Translation.tr("Use my location"); subtitle: Translation.tr("Falls back to the city below, then to your time zone."); path: "bar.weather.enableGPS" }
-        CfgText { title: Translation.tr("City"); subtitle: Translation.tr("Leave empty to use your time zone (%1).").arg((MaterialThemeLoader.timeZone || "local").split("/").pop().replace(/_/g, " ")); path: "bar.weather.city"; placeholder: Translation.tr("City name") }
+        CfgSwitch { title: Translation.tr("Use my location"); subtitle: !Config.options.bar.weather.enableGPS ? Translation.tr("Off. The weather is for the city below.")
+                : Weather.placeFound ? Translation.tr("%1, found automatically.").arg(Weather.placeName)
+                : Translation.tr("No sure location, so the saved city is used."); path: "bar.weather.enableGPS" }
+        CfgText { title: Translation.tr("Saved city"); subtitle: Translation.tr("Used when your location is not found. Leave empty to use your time zone (%1).").arg((MaterialThemeLoader.timeZone || "local").split("/").pop().replace(/_/g, " ")); path: "bar.weather.city"; placeholder: Translation.tr("City name") }
         CfgSegmented {
             title: Translation.tr("Units")
             path: "bar.weather.useUSCS"
@@ -174,14 +164,14 @@ SettingsPage {
         }
         CfgSwitch {
             title: Translation.tr("Hide duplicates in the bar")
-            subtitle: Translation.tr("Bar resources and weather step aside while a Vitals, Server status or Sky widget shows them.")
+            subtitle: Translation.tr("Bar resources and weather step aside while a System or Weather widget shows them.")
             path: "background.widgets.dedupeBar"
         }
         CfgSwitch { title: Translation.tr("Cookie pulse"); subtitle: Translation.tr("Cookie widgets breathe with the bass while music plays."); path: "background.widgets.cookiePulse" }
         CfgSegmented {
             title: Translation.tr("Default style")
             path: "background.widgets.skin"
-            options: [{ label: Translation.tr("Cookie"), value: "cookie" }, { label: Translation.tr("Ink"), value: "ink" }]
+            options: [{ label: Translation.tr("Flat"), value: "flat" }, { label: Translation.tr("Ink"), value: "ink" }, { label: Translation.tr("Cookie"), value: "cookie" }]
         }
         CfgText {
             title: Translation.tr("Tunnel hostname")
@@ -239,7 +229,7 @@ SettingsPage {
             subtitle: Translation.tr("Icons grow under the pointer.")
             path: "dock.magnification"
             factor: 100
-            from: 100; to: 220; stepSize: 10; defaultValue: 160
+            from: 100; to: 220; stepSize: 10; defaultValue: 100
             fromLabel: Translation.tr("Off"); toLabel: Translation.tr("Large")
             formatValue: v => v <= 101 ? Translation.tr("Off") : `${Math.round(v)}%`
         }

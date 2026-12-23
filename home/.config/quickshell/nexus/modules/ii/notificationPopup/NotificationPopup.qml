@@ -1,5 +1,6 @@
 import qs
 import qs.modules.common
+import qs.modules.common.motion
 import qs.modules.common.widgets
 import qs.modules.common.widgets.notifications
 import qs.services
@@ -54,7 +55,33 @@ Scope {
         onVisibleChanged: if (!visible) { showAll = false; expanded = {}; }
 
         readonly property var groupKeys: Notifications.popupAppNameList
-        readonly property var shownKeys: showAll ? groupKeys : groupKeys.slice(0, maxGroups)
+        // delta-8: the card being replied to keeps its place and its delegate (with the text typed so far) when more arrive
+        property string replyEntry: ""
+        readonly property string replyKey: replyEntry.split("|").slice(2).join("|")
+        Connections {
+            target: Notifications
+            function onReplyingIdChanged() {
+                root.replyEntry = Notifications.replyingId === -1 ? "" : root.entries.find(e => e.startsWith(`${Notifications.replyingId}|`)) ?? "";
+            }
+        }
+        readonly property var shownKeys: {
+            if (showAll) return groupKeys;
+            const top = groupKeys.slice(0, maxGroups);
+            return replyEntry === "" || top.includes(replyKey) || !groupKeys.includes(replyKey) ? top : top.slice(0, maxGroups - 1).concat([replyKey]);
+        }
+        // the keyboard, only while replying; the focus grab gives it back on a click elsewhere (as in CaptureBar.qml)
+        WlrLayershell.keyboardFocus: Notifications.replyFocus && visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        property bool grabArmed: false
+        Timer { interval: 120; running: Notifications.replyFocus && root.visible; onTriggered: root.grabArmed = true }
+        HyprlandFocusGrab {
+            windows: [root]
+            active: Notifications.replyFocus && root.visible && root.grabArmed
+            onCleared: Notifications.replyFocus = false
+        }
+        Connections {
+            target: Notifications
+            function onReplyFocusChanged() { if (!Notifications.replyFocus) root.grabArmed = false; }
+        }
         // an expanded group shows its 5 newest cards; the rest count into "N more"
         readonly property int maxExpanded: 5
         readonly property int hiddenCount: groupKeys.slice(shownKeys.length)
@@ -67,7 +94,15 @@ Scope {
             for (const k of shownKeys) {
                 const g = Notifications.popupGroupsByAppName[k];
                 if (!g) continue;
-                const ns = g.notifications.slice().sort((a, b) => b.time - a.time);
+                let ns = g.notifications.slice().sort((a, b) => b.time - a.time);
+                if (replyEntry !== "" && k === replyKey) {
+                    out.push(replyEntry);
+                    const id = parseInt(replyEntry), stacked = parseInt(replyEntry.split("|")[1]);
+                    // the ones already behind it stay counted on its chip; newer ones get their own card
+                    const at = ns.find(n => n.notificationId === id)?.time ?? 0;
+                    ns = ns.filter(n => n.notificationId !== id && (stacked === 0 || n.time > at));
+                    if (ns.length === 0) continue;
+                }
                 // "id|stack|app" strings: a changed stack count re-creates the card (it pops again)
                 if (expanded[k]) ns.slice(0, root.maxExpanded).forEach(n => out.push(`${n.notificationId}|0|${k}`));
                 else out.push(`${ns[0].notificationId}|${ns.length - 1}|${k}`);
@@ -84,8 +119,8 @@ Scope {
             width: Appearance.sizes.notificationPopupWidth - 8
             spacing: Appearance.spacing.s
 
-            // stacking: the cards below glide to their new slot (spring), instant with reduce motion
-            move: Transition { enabled: !Appearance.reduceMotion; SpringAnimation { property: "y"; spring: 4; damping: 0.34; epsilon: 0.3 } }
+            // stacking: the cards below glide to their new slot, instant with reduce motion
+            move: Transition { enabled: !Appearance.reduceMotion; Anim { property: "y"; type: Anim.EmphasizedDecel; baseDuration: 220 } }
 
             Repeater {
                 model: ScriptModel { values: root.entries }

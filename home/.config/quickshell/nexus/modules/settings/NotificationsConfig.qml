@@ -7,6 +7,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.settings.components
+import qs.modules.settings.components.time
 
 SettingsPage {
     id: page
@@ -21,7 +22,9 @@ SettingsPage {
     property var historyApps: []
     property var monitors: []
     readonly property var muted: Config.options.notifications.mutedApps ?? []
-    readonly property var apps: [...new Set([...page.historyApps, ...page.muted])].filter(a => a && a.length > 0).sort((a, b) => a.localeCompare(b))
+    // delta-4: timed mutes ("Mute for 1 hour" on a notification); { app: until }
+    readonly property var timed: (Config.options.notifications.mutedUntil ?? []).filter(m => m?.until > Date.now()).reduce((o, m) => { o[m.app] = m.until; return o; }, {})
+    readonly property var apps: [...new Set([...page.historyApps, ...page.muted, ...Object.keys(page.timed)])].filter(a => a && a.length > 0).sort((a, b) => a.localeCompare(b))
 
     // Do Not Disturb lives in the running shell
     Process {
@@ -71,12 +74,14 @@ SettingsPage {
         const list = page.muted.filter(a => a !== app);
         if (mute) list.push(app);
         Config.options.notifications.mutedApps = list;
+        if (page.timed[app]) Config.options.notifications.mutedUntil = Config.options.notifications.mutedUntil.filter(m => m?.app !== app);
     }
 
     SettingsGroup {
         SettingsSwitchRow {
             title: Translation.tr("Do Not Disturb")
-            subtitle: Translation.tr("Notifications are kept in the list but don't pop up.")
+            subtitle: page.dnd && Config.options.notifications.dndUntil > 0 ? Translation.tr("On until %1.").arg(DateTime.untilText(Config.options.notifications.dndUntil))
+                : Translation.tr("Notifications are kept in the list but don't pop up.")
             checked: page.dnd
             onToggled: v => page.setDnd(v)
         }
@@ -84,14 +89,15 @@ SettingsPage {
         CfgSwitch {
             title: Translation.tr("Turn on automatically")
             subtitle: Config.options.notifications.schedule.enable
-                ? Translation.tr("On from %1 to %2. Turning it off by hand lasts until the next start.").arg(Config.options.notifications.schedule.from).arg(Config.options.notifications.schedule.to)
+                ? Translation.tr("On from %1 to %2. Turning it off by hand lasts until the next start.").arg(quietFrom.shown(Config.options.notifications.schedule.from)).arg(quietFrom.shown(Config.options.notifications.schedule.to))
                 : Translation.tr("Do Not Disturb on a schedule, for example at night.")
             path: "notifications.schedule.enable"
         }
         SettingsRow {
             visible: Config.options.notifications.schedule.enable
             title: Translation.tr("From")
-            QuietTimeField {
+            TimeField {
+                id: quietFrom
                 value: Config.options.notifications.schedule.from
                 onCommitted: v => Config.options.notifications.schedule.from = v
             }
@@ -100,7 +106,7 @@ SettingsPage {
                 font.pixelSize: Appearance.font.pixelSize.smallie
                 color: Appearance.colors.colSubtext
             }
-            QuietTimeField {
+            TimeField {
                 value: Config.options.notifications.schedule.to
                 onCommitted: v => Config.options.notifications.schedule.to = v
             }
@@ -160,26 +166,11 @@ SettingsPage {
             delegate: SettingsSwitchRow {
                 required property string modelData
                 title: modelData
-                subtitle: checked ? Translation.tr("Pop-ups on") : Translation.tr("Pop-ups off, still shown in the list")
-                checked: !page.muted.includes(modelData)
+                subtitle: checked ? Translation.tr("Pop-ups on") : page.timed[modelData] ? Translation.tr("Pop-ups off until %1").arg(DateTime.untilText(page.timed[modelData]))
+                    : Translation.tr("Pop-ups off, still shown in the list")
+                checked: !page.muted.includes(modelData) && !page.timed[modelData]
                 onToggled: v => page.setMuted(modelData, !v)
             }
-        }
-    }
-
-    component QuietTimeField: SettingsTextField { // same as DisplaysConfig's night-light TimeField
-        id: tf
-        property string value
-        signal committed(string v)
-        implicitWidth: 92
-        text: value
-        horizontalAlignment: Text.AlignHCenter
-        inputMask: "99:99"
-        wrapMode: TextEdit.NoWrap
-        onEditingFinished: {
-            const m = text.match(/^(\d{2}):(\d{2})$/);
-            if (m && Number(m[1]) < 24 && Number(m[2]) < 60) tf.committed(text);
-            else text = value;
         }
     }
 }

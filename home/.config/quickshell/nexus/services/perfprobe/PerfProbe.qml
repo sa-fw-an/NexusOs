@@ -24,6 +24,7 @@ Scope {
     property real t1: 0
     function start(seconds) {
         FrameCounter.counts = ({});
+        FrameCounter.times = ({});
         probe.t0 = Date.now(); probe.t1 = 0; FrameCounter.running = true;
         stopTimer.interval = Math.max(1, seconds) * 1000; stopTimer.restart();
         return `counting frames of tapped windows for ${seconds} s`;
@@ -83,6 +84,12 @@ Scope {
         function start(seconds: int): string { return probe.start(seconds); }
         function stop(): void { probe.stop(); }
         function result(): string { return probe.result(); }
+        // gaps in ms between the frames of the windows whose name starts with `name` ("-" = pause over 200 ms)
+        function gaps(name: string): string {
+            const k = Object.keys(FrameCounter.times).find(x => x.startsWith(name));
+            const t = k ? FrameCounter.times[k] : [];
+            return t.map((x, i) => i === 0 ? String(x) : x - t[i - 1] > 200 ? "- " + x : String(x - t[i - 1])).join(" ");
+        }
         function memory(): string { probe.sample(""); return JSON.stringify(probe.lastMem); } // previous sample; refreshed now
     }
 }

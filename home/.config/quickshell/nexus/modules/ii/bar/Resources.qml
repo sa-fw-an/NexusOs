@@ -4,6 +4,7 @@ import qs.services
 import qs.services.core
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 
 MouseArea {
     id: root
@@ -17,9 +18,13 @@ MouseArea {
     implicitHeight: Appearance.sizes.barHeight
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
     // named for AT-SPI / Orca (the bar exposed only unnamed frames; GNOME Shell panel buttons name themselves)
-    Accessible.role: Accessible.StaticText
-    Accessible.name: [!root.hideCpu ? Translation.tr("Processor %1%").arg(Math.round(ResourceUsage.cpuUsage * 100)) : "",
-        !root.hideMemory ? Translation.tr("Memory %1%").arg(Math.round(ResourceUsage.memoryUsedPercentage * 100)) : ""].filter(s => s).join(", ")
+    Accessible.role: Accessible.Button
+    Accessible.onPressAction: root.openMonitor()
+    cursorShape: Qt.PointingHandCursor
+    function openMonitor() { Quickshell.execDetached(["missioncenter"]); }
+    onClicked: if (!Config.options.bar.tooltips.clickToShow) root.openMonitor() // there a click shows the details
+    Accessible.name: [!root.hideCpu ? Translation.tr("Processor %1").arg(ResourceUsage.cpuText) : "",
+        !root.hideMemory ? Translation.tr("Memory %1").arg(ResourceUsage.memoryText) : ""].filter(s => s).join(", ")
     // hover / press layer like the rest of the bar (caelestia StateLayer); passive hover
     HoverHandler { id: stateHover }
     HoverLayer {
@@ -42,6 +47,7 @@ MouseArea {
             iconName: "memory"
             visible: !root.hideMemory
             percentage: ResourceUsage.memoryUsedPercentage
+            known: ResourceUsage.ready
             warningThreshold: Config.options.bar.resources.memoryWarningThreshold
         }
 
@@ -49,11 +55,14 @@ MouseArea {
             iconName: "swap_horiz"
             visible: !root.hideMemory
             percentage: ResourceUsage.swapUsedPercentage
+            known: ResourceUsage.ready
             // an empty or missing swap is noise ("0" next to RAM whenever no media plays); the
             // swap gauge appears once swap is in use (GNOME System Monitor / macOS iStat show swap only when used)
-            shown: ResourceUsage.swapTotal > 0 && percentage >= 0.01 && (Config.options.bar.resources.alwaysShowSwap ||
-                (MprisController.activePlayer?.trackTitle == null) ||
-                root.alwaysShowAllResources)
+            // It is in the popup at any level; in the bar only while high (in at 60 %, out under 50 %, so it does not blink)
+            property bool high: false
+            readonly property real level: known ? percentage : -1
+            onLevelChanged: if (level >= 0.6) high = true; else if (level >= 0 && level < 0.5) high = false
+            shown: known && ResourceUsage.swapTotal > 0 && percentage >= 0.01 && (high || Config.options.bar.resources.alwaysShowSwap || root.alwaysShowAllResources)
             Layout.leftMargin: shown ? 6 : 0
             warningThreshold: Config.options.bar.resources.swapWarningThreshold
         }
@@ -62,6 +71,7 @@ MouseArea {
             iconName: "planner_review"
             visible: !root.hideCpu
             percentage: ResourceUsage.cpuUsage
+            known: ResourceUsage.cpuReady
             shown: Config.options.bar.resources.alwaysShowCpu || 
                 !(MprisController.activePlayer?.trackTitle?.length > 0) ||
                 root.alwaysShowAllResources

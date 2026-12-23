@@ -3,6 +3,7 @@ import qs.modules.common
 import qs.modules.common.motion
 import qs.modules.common.functions
 import qs.modules.common.widgets
+import qs.modules.common.widgets.notifications.reply
 import qs.services
 import QtQuick
 import Quickshell
@@ -40,8 +41,11 @@ Item {
     signal stackClicked()
     signal dismissed()
 
-    readonly property bool urgent: parseInt(notif?.urgency ?? "1") >= NotificationUrgency.Critical
-    readonly property var buttons: (notif?.actions ?? []).filter(a => a.identifier !== "default" && (a.text ?? "") !== "")
+    // delta-6: a reminder is sent as critical to stay up and pass Do Not Disturb; it isn't an alarm, so no error colours
+    readonly property bool urgent: parseInt(notif?.urgency ?? "1") >= NotificationUrgency.Critical && !(notif?.nexusReminder ?? false)
+    readonly property bool replying: root.popup && root.notif !== null && Notifications.replyingId === root.notif.notificationId
+    readonly property var buttons: (root.popup && (root.notif?.canReply ?? false) ? [{ "identifier": "inline-reply", "text": Translation.tr("Reply") }] : [])
+        .concat((notif?.actions ?? []).filter(a => a.identifier !== "default" && (a.text ?? "") !== ""))
     readonly property var defaultAction: (notif?.actions ?? []).find(a => a.identifier === "default") ?? null
     readonly property int progress: notif?.progress ?? -1
     readonly property string bodyText: NotificationUtils.processNotificationBody(notif?.body ?? "", notif?.appName || notif?.summary || "")
@@ -56,7 +60,7 @@ Item {
         // libnotify (notify-send -i NAME) sends the icon as the "image-path" hint with an empty app_icon; Quickshell
         // turns it into image://icon/NAME. That is the app's icon, not a picture (DMS/mako: icon slot): try it as is,
         // then through its desktop entry (com.microsoft.VSCode -> Icon=vscode).
-        const hintIcon = root.imageIsIcon ? root.imageIconName : "";
+        const hintIcon = root.imageIsIcon && !root.imageIsPicture ? root.imageIconName : "";
         const hintEntryIcon = hintIcon ? (DesktopEntries.heuristicLookup(hintIcon)?.icon ?? "") : "";
         for (const name of [a, hintIcon, hintEntryIcon, entryIcon]) {
             if (!name) continue;
@@ -71,7 +75,9 @@ Item {
     // It is the sender's icon: it goes in the icon cookie above (iconSource), never in the picture slot.
     readonly property bool imageIsIcon: (notif?.image ?? "").startsWith("image://icon/")
     readonly property string imageIconName: imageIsIcon ? decodeURIComponent(notif.image.slice(13).split("?")[0]) : ""
-    readonly property string imageSource: imageIsIcon ? "" : (notif?.image ?? "")
+    // delta-2: our file notifications (screenshots, recordings) send the picture as an absolute path: a thumbnail, not an icon
+    readonly property bool imageIsPicture: imageIsIcon && imageIconName.startsWith("/") && (notif?.nexusFile ?? "") !== ""
+    readonly property string imageSource: imageIsPicture ? "file://" + imageIconName : imageIsIcon ? "" : (notif?.image ?? "")
     // progress said once: a body that is only the percentage is hidden (the bar shows it);
     // a body with real text keeps it and the bar drops its label
     readonly property bool bodyIsProgress: progress >= 0
@@ -90,7 +96,7 @@ Item {
     property bool leaving: false
     Behavior on dx {
         enabled: !root.dragging && !root.leaving && !Appearance.reduceMotion
-        SpringAnimation { spring: 4.5; damping: 0.32; epsilon: 0.25 }
+        Anim { type: Anim.EmphasizedDecel; baseDuration: 220 } // back home, no overshoot
     }
     Anim { // shared motion (modules/common/motion/Anim.qml): accelerate off the edge
         id: flyOut
@@ -104,25 +110,29 @@ Item {
         target: root.popup ? root.notif : null
         function onExitingChanged() {
             if (!root.notif?.exiting || root.leaving) return;
-            enterSlide.stop();
             root.leaving = true;
-            flyOut.discardAfter = false;
-            flyOut.to = root.width + 48;
-            flyOut.restart();
+            enterAnim.stop();
+            leaveAnim.restart();
         }
     }
-    // caelestia-style entrance (port of caelestia-dots/shell modules/notifications/Notification.qml): a new
-    // popup slides in from the screen edge on emphasized decelerate, fading in with the swipe opacity below.
-    // A card re-created for a grown stack only pops (it is already on screen).
-    Anim {
-        id: enterSlide
-        target: root; property: "dx"; to: 0
-        type: Anim.EmphasizedDecel; baseDuration: 320
+    // A new popup comes in from the right edge: a short slide and a fade, at its final size; a timed-out one leaves
+    // the same way. A card re-created for a grown stack is already on screen and just shows.
+    property real appear: 1 // opacity
+    property real slide: 0  // px to the right of its place
+    readonly property int slideFrom: 32
+    ParallelAnimation {
+        id: enterAnim
+        Anim { target: root; property: "appear"; to: 1; type: Anim.DefaultEffects }
+        Anim { target: root; property: "slide"; to: 0; type: Anim.StandardSmall; baseDuration: 220; curve: Appearance.animationCurves.expressiveEffects }
     }
-    onDraggingChanged: if (dragging) enterSlide.stop()
+    ParallelAnimation {
+        id: leaveAnim
+        Anim { target: root; property: "appear"; to: 0; type: Anim.DefaultEffects; baseDuration: 150; curve: [0.3, 0.3, 0.7, 1, 1, 1] }
+        Anim { target: root; property: "slide"; to: root.slideFrom; type: Anim.EmphasizedAccel; baseDuration: 150 }
+    }
     function dismiss(dir) {
         if (leaving) return;
-        enterSlide.stop();
+        enterAnim.complete();
         leaving = true;
         flyOut.discardAfter = true;
         flyOut.to = (dir < 0 ? -1 : 1) * (width + 48);
@@ -133,16 +143,11 @@ Item {
         if (root.notif) Notifications.discardNotification(root.notif.notificationId);
     }
 
-    // -------- entrance: a little spring pop the first time the card shows
-    property real pop: 0.92
-    scale: pop
-    Behavior on pop { enabled: !Appearance.reduceMotion; SpringAnimation { spring: 3.5; damping: 0.26; epsilon: 0.002 } }
     Component.onCompleted: {
-        pop = 1;
-        if (popup && stackCount === 0 && !Appearance.reduceMotion) {
-            enterSlide.from = Math.max(root.width, Appearance.sizes.notificationPopupWidth) + 24;
-            enterSlide.restart();
-        }
+        if (!popup || stackCount !== 0) return;
+        appear = 0;
+        slide = Appearance.reduceMotion ? 0 : slideFrom;
+        enterAnim.restart();
     }
 
     // -------- relative time ("now", "5 m" ...), ticking only while visible
@@ -192,7 +197,7 @@ Item {
         Rectangle {
             required property int index
             z: -1 - index
-            x: root.dx + 10 * (index + 1)
+            x: root.dx + root.slide + 10 * (index + 1)
             width: root.width - 20 * (index + 1)
             y: box.height - 24 + 8 * (index + 1)
             height: 24
@@ -200,26 +205,25 @@ Item {
             color: ColorUtils.mix(root.popup ? Appearance.m3colors.m3surfaceContainerHighest : Appearance.colors.colLayer3, Appearance.m3colors.m3background, 0.85 - 0.25 * index)
             border.width: 1
             border.color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.3)
-            opacity: 1 - Math.min(1, Math.abs(root.dx) / root.width)
+            opacity: root.appear * (1 - Math.min(1, Math.abs(root.dx) / root.width))
         }
     }
 
     Rectangle {
         id: box
-        x: root.dx
+        x: root.dx + root.slide
         width: root.width
         // lock2: grows while the right-click menu is open: a 1-line card is shorter than the menu, which then
         // hung out of the card, outside the popup window's input mask (its lower rows could not be clicked)
         height: Math.max(content.height + root.pad * 2, root.menuOpen ? cardMenu.height + 12 : 0)
         radius: Appearance.rounding.card // the shared card token (Settings group)
-        opacity: 1 - 0.8 * Math.min(1, Math.abs(root.dx) / Math.max(1, root.width))
+        opacity: root.appear * (1 - 0.8 * Math.min(1, Math.abs(root.dx) / Math.max(1, root.width)))
         // popups float over anything: opaque surface roles (the theme's layer colours carry transparency)
         readonly property color base: root.popup ? Appearance.m3colors.m3surfaceContainerHigh : Appearance.colors.colLayer2
         color: root.urgent ? ColorUtils.mix(base, Appearance.m3colors.m3errorContainer, 0.75) : base
         border.width: 1
         border.color: root.urgent ? ColorUtils.transparentize(Appearance.m3colors.m3error, 0.4)
                                   : Appearance.colors.colCardBorder
-        Behavior on height { enabled: root.visible && !Appearance.reduceMotion; SpringAnimation { spring: 4; damping: 0.34; epsilon: 0.3 } }
 
         // card body: click = default action (or just hide the popup), drag = swipe, middle click = dismiss
         MouseArea {
@@ -227,7 +231,7 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-            cursorShape: root.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+            cursorShape: root.dragging ? Qt.ClosedHandCursor : root.popup || root.defaultAction || expandBtn.visible ? Qt.PointingHandCursor : Qt.ArrowCursor
             property real startX: 0
             property real lastX: 0
             property double lastT: 0
@@ -253,7 +257,7 @@ Item {
                 if (!root.dragging) return;
                 root.dragging = false;
                 if (Math.abs(root.dx) > root.width * 0.35 || Math.abs(vel) > 1.1) root.dismiss(root.dx !== 0 ? root.dx : vel);
-                else root.dx = 0;   // spring back
+                else root.dx = 0;   // glide back
             }
             onClicked: ev => {
                 if (moved) return;
@@ -267,8 +271,10 @@ Item {
                     return;
                 }
                 if (root.menuOpen) { root.menuOpen = false; return; }
+                if (root.replying) return;
                 if (root.defaultAction) Notifications.attemptInvokeAction(root.notif.notificationId, "default");
                 else if (root.popup) Notifications.timeoutNotification(root.notif.notificationId);
+                else if (expandBtn.visible) root.expanded = !root.expanded; // in a list: nothing to open, so show the whole text
             }
         }
 
@@ -456,7 +462,7 @@ Item {
                             height: parent.height; radius: Appearance.rounding.unsharpen
                             width: parent.width * Math.max(0, Math.min(100, root.progress)) / 100
                             color: Appearance.colors.colPrimary
-                            Behavior on width { enabled: root.visible && !Appearance.reduceMotion; SpringAnimation { spring: 3; damping: 0.4; epsilon: 0.3 } }
+                            Behavior on width { enabled: root.visible && !Appearance.reduceMotion; Anim { type: Anim.StandardSmall } }
                         }
                     }
                     StyledText {
@@ -470,6 +476,12 @@ Item {
                         color: Appearance.colors.colSubtext
                     }
                 }
+                Loader { // delta-8: the reply line takes the place of the buttons
+                    active: root.replying
+                    visible: active
+                    width: parent.width
+                    sourceComponent: ReplyField { notif: root.notif }
+                }
                 // actions as Settings buttons (flat box, radius verysmall)
                 // uiport: caelestia Notification.qml ButtonRow (fillWidth) - one or two actions share the row in
                 // equal widths, so the row reads as one control; three or more keep their natural widths and wrap
@@ -477,8 +489,9 @@ Item {
                     id: actionFlow
                     readonly property bool equal: root.buttons.length > 0 && root.buttons.length <= 2
                     readonly property real equalWidth: (width - spacing * (root.buttons.length - 1)) / Math.max(1, root.buttons.length)
-                    visible: root.buttons.length > 0
-                    width: parent.width
+                    visible: root.buttons.length > 0 && !root.replying
+                    // below the thumbnail the row uses its column too, so Open / Edit / Show in Files / Delete fit on one line
+                    width: parent.width + (thumb.visible && y >= thumb.height ? thumb.width + 12 : 0)
                     spacing: Appearance.spacing.s
                     topPadding: Appearance.spacing.xs
                     Repeater {
@@ -542,33 +555,20 @@ Item {
             id: cardMenu
             visible: root.menuOpen
             z: 10
-            width: 184
+            width: 200
             height: menuCol.implicitHeight + 8
             radius: Appearance.rounding.small
             color: Appearance.m3colors.m3surfaceContainerHighest
             border.width: 1
             border.color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.5)
-            readonly property string plainText: {
-                // lock2: markup bodies carry entities and <br>: copy what the card shows ("&amp;" -> "&")
-                const b = (root.notif?.body ?? "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "")
-                    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;|&apos;/g, "'")
-                    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").trim();
-                const t = root.notif?.summary ?? "";
-                return b ? (t ? `${t}\n${b}` : b) : t;
-            }
             readonly property var items: [
-                { id: "copy", icon: "content_copy", text: Translation.tr("Copy text") },
-                { id: "mute", icon: "notifications_off", text: Translation.tr("Mute %1").arg(root.notif?.appName || Translation.tr("app")) },
-                { id: "dismiss", icon: "close", text: Translation.tr("Dismiss") }
+                { icon: "content_copy", label: Translation.tr("Copy text"), act: () => Quickshell.clipboardText = Notifications.plainText(root.notif) },
+                ...Notifications.muteEntries(root.notif?.appName ?? ""), // delta-4: for 1 h / 4 h / always
+                { icon: "close", label: Translation.tr("Dismiss"), act: () => root.dismiss(1) }
             ]
-            function run(id) {
+            function run(entry) {
                 root.menuOpen = false;
-                if (id === "copy") Quickshell.clipboardText = cardMenu.plainText;
-                else if (id === "mute") {
-                    const app = root.notif?.appName ?? "";
-                    const list = (Config.options.notifications.mutedApps ?? []).slice();
-                    if (app && !list.includes(app)) { list.push(app); Config.options.notifications.mutedApps = list; }
-                } else if (id === "dismiss") root.dismiss(1);
+                entry.act();
             }
             Column {
                 id: menuCol
@@ -578,32 +578,34 @@ Item {
                     model: cardMenu.items
                     Rectangle {
                         required property var modelData
+                        readonly property bool isHeader: modelData.header !== undefined // the app a mute acts on
                         width: menuCol.width
-                        height: 36
+                        height: isHeader ? 28 : 36
                         radius: Appearance.rounding.verysmall
-                        color: itemMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
+                        color: !isHeader && itemMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
                         MaterialSymbol {
                             x: 10
                             anchors.verticalCenter: parent.verticalCenter
-                            text: modelData.icon; iconSize: 18
+                            text: modelData.icon ?? ""; iconSize: 18
                             color: Appearance.colors.colOnLayer1
                         }
                         StyledText {
-                            x: 38
-                            width: parent.width - 46
+                            x: parent.isHeader ? 10 : 38
+                            width: parent.width - x - 8
                             anchors.verticalCenter: parent.verticalCenter
                             elide: Text.ElideRight
-                            text: modelData.text
-                            font.pixelSize: Appearance.font.pixelSize.small
-                            color: Appearance.colors.colOnLayer1
+                            text: modelData.header ?? modelData.label
+                            font.pixelSize: parent.isHeader ? Appearance.font.pixelSize.smaller : Appearance.font.pixelSize.small
+                            font.weight: parent.isHeader ? Font.Medium : Font.Normal
+                            color: parent.isHeader ? Appearance.colors.colSubtext : Appearance.colors.colOnLayer1
                         }
                         MouseArea {
                             id: itemMouse
                             anchors.fill: parent
                             hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
+                            cursorShape: parent.isHeader ? Qt.ArrowCursor : Qt.PointingHandCursor
                             onContainsMouseChanged: root.menuHovered = containsMouse
-                            onClicked: cardMenu.run(modelData.id)
+                            onClicked: if (!parent.isHeader) cardMenu.run(modelData)
                         }
                     }
                 }

@@ -8,15 +8,16 @@ Item {
     required property string iconName
     required property double percentage
     property int warningThreshold: 100
+    property bool known: true
     implicitHeight: resourceProgress.implicitHeight
     implicitWidth: Appearance.sizes.verticalBarWidth
 
-    property bool warning: percentage * 100 >= warningThreshold
+    property bool warning: known && percentage * 100 >= warningThreshold
 
     ClippedFilledCircularProgress {
         id: resourceProgress
         anchors.centerIn: parent
-        value: percentage
+        value: root.known ? percentage : 0
         enableAnimation: false
         colPrimary: root.warning ? Appearance.colors.colError : Appearance.colors.colOnSecondaryContainer
         accountForLightBleeding: !root.warning

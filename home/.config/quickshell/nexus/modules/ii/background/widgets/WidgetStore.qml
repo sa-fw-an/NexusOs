@@ -12,7 +12,7 @@ import qs.modules.ii.background.widgets.kit
 
 /**
  * NexusOS Widget Store: a bottom sheet listing every registry widget with a live preview
- * (instantiated in preview mode: no polling, not interactive). Drag a card onto the desktop
+ * (instantiated in preview mode: real values, not interactive). Drag a card onto the desktop
  * to place it there, or press Add. The rest of the desktop stays usable (input mask = sheet),
  * so placed widgets can be dragged / right-clicked while the store is open.
  * One per screen (owned by Background.qml); opens on WidgetRegistry.storeScreen.
@@ -22,8 +22,16 @@ Scope {
     id: store
     required property var screen
     readonly property bool shown: WidgetRegistry.storeOpen && WidgetRegistry.storeScreen === (screen?.name ?? "")
-    property string previewSkin: WidgetRegistry.globalSkin()
+    readonly property string previewSkin: WidgetRegistry.skinName(null)
     onShownChanged: if (!shown) unmapDelay.restart()
+    // Finished previews are kept as small pictures ({ key: { url, at, grab } }), so opening again shows them at
+    // once and builds nothing; one older than a minute is built again behind its picture.
+    property var pictures: ({})
+    function pictureKey(type) { return `${type} ${store.previewSkin} ${Kit.c.colPrimary} ${Kit.c.colCard} ${Kit.paper}`; }
+    function keepPicture(type, item) {
+        const key = store.pictureKey(type);
+        item.grabToImage(r => { store.pictures = Object.assign({}, store.pictures, { [key]: { url: r.url, at: Date.now(), grab: r } }); });
+    }
     Timer { id: unmapDelay; interval: 220 }
 
     Connections {
@@ -53,6 +61,16 @@ Scope {
             }
             onQueryChanged: { if (root.galleryRef) { root.galleryRef.currentIndex = 0; root.galleryRef.positionViewAtBeginning(); } }
 
+            // The sheet comes first: it slides in once its first frame is up. Then the previews are built one at a time
+            // (asynchronous, as caelestia components/AnimLoader.qml), each after the fade of the one before, so a
+            // slow frame never falls into a movement.
+            readonly property real openedAt: Date.now()
+            property bool entered: false
+            property int built: 0
+            Timer { interval: 16; running: true; onTriggered: win.entered = true }
+            Timer { interval: Kit.slow + 60; running: win.entered && win.built === 0; onTriggered: win.built = 1 }
+            Timer { interval: Kit.fast + 40; repeat: true; running: win.built > 0 && win.built < WidgetRegistry.entries.length; onTriggered: win.built++ }
+
             // dragging state
             property var dragEntry: null
             property real dragX: 0
@@ -66,14 +84,12 @@ Scope {
                 if (e.legacy) {
                     WidgetRegistry.addInstance(e.id, 0, 0);
                 } else {
-                    WidgetRegistry.addInstance(e.id, ghost.x, ghost.y);
+                    WidgetRegistry.addInstance(e.id, Math.max(0, ghost.x), Math.max(0, ghost.y), store.screen?.name ?? "");
                 }
             }
             function addDefault(e) {
                 if (e.legacy) { WidgetRegistry.addInstance(e.id, 0, 0); return; }
-                const n = WidgetRegistry.countOf(e.id) + WidgetRegistry.instances.length;
-                const off = (n * 28) % 196;
-                WidgetRegistry.addInstance(e.id, Math.max(16, (win.width - e.defaultWidth) / 2 + off - 98), 72 + off);
+                WidgetRegistry.addInstance(e.id, -1, 0, store.screen?.name ?? ""); // the first free place, top right
             }
 
             Item {
@@ -104,8 +120,8 @@ Scope {
                     width: Math.min(parent.width - 48, 1240)
                     height: 360
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: parent.height - height - 96 + (store.shown ? 0 : 40) // clear of the dock
-                    opacity: store.shown ? 1 : 0
+                    y: parent.height - height - 96 + (store.shown && win.entered ? 0 : 40) // clear of the dock
+                    opacity: store.shown && win.entered ? 1 : 0
                     Behavior on y { NumberAnimation { duration: Kit.slow; easing.type: Easing.OutCubic } }
                     Behavior on opacity { NumberAnimation { duration: Kit.med; easing.type: Easing.OutCubic } }
                     radius: Appearance.rounding.windowRounding
@@ -126,7 +142,7 @@ Scope {
                             icon: "widgets"
                             // every string goes through Translation.tr, like Settings (they were raw English)
                             title: Translation.tr("Widgets")
-                            subtitle: Translation.tr("Drag a card onto the desktop or press Add. Right-click a widget to change its style or size, or remove it.")
+                            subtitle: Translation.tr("Drag one onto the desktop, or press Add. Right-click a widget to change its size or style.")
                             SearchField { // uiport (DMS CcWidgetLibrary search): Esc clears, then closes; Enter adds the current card
                                 id: searchField
                                 implicitWidth: 220
@@ -144,6 +160,11 @@ Scope {
                                     else return;
                                     event.accepted = true;
                                 }
+                            }
+                            SettingsButton { // undo for Remove
+                                visible: WidgetRegistry.lastRemoved !== null
+                                label: Translation.tr("Put back %1").arg(WidgetRegistry.entry(WidgetRegistry.lastRemoved?.type)?.name ?? "")
+                                onClicked: WidgetRegistry.restoreRemoved()
                             }
                             SettingsSegmented { // skin switch (also the global default)
                                 options: WidgetRegistry.skins.map(k => ({ label: k.name, value: k.id }))
@@ -168,6 +189,7 @@ Scope {
                             orientation: ListView.Horizontal
                             spacing: 12
                             clip: true
+                            cacheBuffer: win.built > 5 ? 1300 : 0 // off-screen cards once the sheet is at rest; they stay built while scrolling
                             model: win.shownEntries
                             currentIndex: 0
                             highlightMoveDuration: Kit.med
@@ -207,8 +229,10 @@ Scope {
                                 required property var modelData
                                 required property int index
                                 readonly property bool current: gallery.currentIndex === index
+                                readonly property var picture: store.pictures[store.pictureKey(modelData.id)] ?? null
+                                readonly property bool fresh: picture !== null && !pv.made && win.openedAt - picture.at < 60000
                                 readonly property int count: WidgetRegistry.countOf(modelData.id)
-                                width: 236
+                                width: 260
                                 height: gallery.height
                                 // uiport: hover = tonal fill + outline (no 1.02 scale: it blurred the live previews);
                                 // keyboard current = 2 px primary; press = corners tighten (DMS CcTile bodyRadius)
@@ -249,6 +273,14 @@ Scope {
                                         radius: Appearance.rounding.verysmall
                                         color: Appearance.m3colors.m3surfaceContainerLowest
                                         clip: true
+                                        Image {
+                                            anchors.fill: parent
+                                            anchors.margins: 8
+                                            visible: pv.opacity < 1
+                                            source: cardItem.picture?.url ?? ""
+                                            fillMode: Image.PreserveAspectFit
+                                            mipmap: true
+                                        }
                                         Loader {
                                             id: pv
                                             readonly property string instanceUid: ""
@@ -256,7 +288,13 @@ Scope {
                                             readonly property var previewConfig: ({ size: "m", skin: store.previewSkin })
                                             readonly property var bgScreen: null
                                             readonly property bool desktopShown: false
-                                            active: !!cardItem.modelData.component
+                                            active: !!cardItem.modelData.component && !cardItem.fresh && (win.built > cardItem.index || made)
+                                            property bool made: false
+                                            asynchronous: true
+                                            onLoaded: { made = true; keep.restart(); }
+                                            Timer { id: keep; interval: 1500; onTriggered: if (pv.item && store.shown) store.keepPicture(cardItem.modelData.id, pv.item) }
+                                            opacity: status === Loader.Ready ? 1 : 0
+                                            Behavior on opacity { NumberAnimation { duration: Kit.fast; easing.type: Easing.OutCubic } }
                                             sourceComponent: cardItem.modelData.component
                                             readonly property real fit: item ? Math.min(1, (parent.width - 16) / Math.max(1, item.width), (parent.height - 16) / Math.max(1, item.height)) : 1
                                             x: item ? (parent.width - item.width * fit) / 2 : 0
@@ -303,11 +341,12 @@ Scope {
                                         Layout.fillWidth: true
                                         text: cardItem.modelData.description
                                         font.pixelSize: Appearance.font.pixelSize.smallie
-                                        color: Appearance.colors.colSubtext
+                                        color: Appearance.colors.colOnSurfaceVariant
+                                        verticalAlignment: Text.AlignTop
                                         wrapMode: Text.Wrap
-                                        maximumLineCount: 3
+                                        maximumLineCount: 2
                                         elide: Text.ElideRight
-                                        Layout.preferredHeight: 52
+                                        Layout.preferredHeight: 34
                                         // a cut description shows in full on hover
                                         HoverHandler { id: descHover }
                                         PopupToolTip { extraVisibleCondition: descText.truncated && descHover.hovered; text: cardItem.modelData.description }
@@ -400,6 +439,15 @@ Scope {
                     id: ghostHolder
                     anchors.fill: parent
                     visible: win.dragEntry !== null
+                    Rectangle { // where it lands
+                        readonly property var to: ghost.item && win.dragY + ghost.height / 2 <= sheet.y ? WidgetRegistry.snap(ghost.x, ghost.y, ghost.width, ghost.height, win.width, win.height) : null
+                        visible: to !== null
+                        x: to?.x ?? 0; y: to?.y ?? 0; width: to?.w ?? 0; height: to?.h ?? 0
+                        radius: ghost.item?.look.radius ?? 0
+                        color: Qt.alpha(Appearance.colors.colPrimary, 0.14)
+                        border.width: 1
+                        border.color: Qt.alpha(Appearance.colors.colPrimary, 0.7)
+                    }
                     Loader {
                         id: ghost
                         readonly property string instanceUid: ""

@@ -16,20 +16,23 @@ import Quickshell
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.widgets.states
 import qs.modules.common.functions
 import qs.modules.settings.components
+import qs.modules.ii.bar.dashboard.pickers
 
 ApplicationWindow {
     id: root
     property string firstRunFilePath: FileUtils.trimFileProtocol(`${Directories.state}/user/first_run.txt`)
     property string firstRunFileContent: "This file is just here to confirm you've been greeted :>"
     property bool showNextTime: false
+    property bool finished: false // "Get started" or "Skip setup"; Esc and closing the window are not: it comes back at the next login
     property int step: 0
-    readonly property int stepCount: 5
+    readonly property int stepCount: 7
     readonly property var hs: HyprSettings
 
     visible: true
-    title: "Welcome to NexusOS"
+    title: Translation.tr("Welcome to NexusOS")
     minimumWidth: 640
     minimumHeight: 520
     width: 760
@@ -40,7 +43,7 @@ ApplicationWindow {
         // The shell shows this app at login while the first-run file is missing
         if (root.showNextTime)
             Quickshell.execDetached(["rm", "-f", root.firstRunFilePath]);
-        else
+        else if (root.finished)
             Quickshell.execDetached(["bash", "-c", `mkdir -p "$(dirname '${StringUtils.shellSingleQuoteEscape(root.firstRunFilePath)}')" && echo '${StringUtils.shellSingleQuoteEscape(root.firstRunFileContent)}' > '${StringUtils.shellSingleQuoteEscape(root.firstRunFilePath)}'`]);
         Qt.quit();
     }
@@ -75,7 +78,7 @@ ApplicationWindow {
             Loader {
                 id: stepLoader
                 anchors.fill: parent
-                sourceComponent: [welcomeStep, styleStep, touchpadStep, keysStep, doneStep][root.step]
+                sourceComponent: [welcomeStep, styleStep, touchpadStep, wifiStep, placeStep, keysStep, doneStep][root.step]
                 opacity: 1
                 onSourceComponentChanged: fadeIn.restart()
                 NumberAnimation {
@@ -96,7 +99,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             spacing: Appearance.spacing.s
             SettingsButton {
-                label: "Back"
+                label: Translation.tr("Back")
                 opacity: root.step > 0 ? 1 : 0
                 enabled: root.step > 0
                 onClicked: root.step--
@@ -120,11 +123,16 @@ ApplicationWindow {
             }
             Item { Layout.fillWidth: true }
             SettingsButton {
-                label: root.step === root.stepCount - 1 ? "Get started" : "Continue"
+                visible: root.step < root.stepCount - 1
+                label: Translation.tr("Skip setup")
+                onClicked: { root.finished = true; root.close(); }
+            }
+            SettingsButton {
+                label: root.step === root.stepCount - 1 ? Translation.tr("Get started") : Translation.tr("Continue")
                 suggested: true
                 onClicked: {
                     if (root.step < root.stepCount - 1) root.step++;
-                    else root.close();
+                    else { root.finished = true; root.close(); }
                 }
             }
         }
@@ -169,7 +177,7 @@ ApplicationWindow {
             StyledText {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                text: "Welcome to NexusOS"
+                text: Translation.tr("Welcome to NexusOS")
                 font.family: Appearance.font.family.title
                 font.pixelSize: 32
                 font.variableAxes: Appearance.font.variableAxes.title
@@ -178,7 +186,7 @@ ApplicationWindow {
             StyledText {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                text: "Let's set up a few things. It takes about a minute,\nand you can change everything later in Settings."
+                text: Translation.tr("Let's set up a few things. It takes about a minute,\nand you can change everything later in Settings.")
                 wrapMode: Text.Wrap
                 font.pixelSize: Appearance.font.pixelSize.small
                 color: Appearance.colors.colSubtext
@@ -193,14 +201,14 @@ ApplicationWindow {
         ColumnLayout {
             spacing: Appearance.spacing.l
             StepTitle {
-                title: "Choose a style"
-                subtitle: "Colors come from your wallpaper unless you pick an accent."
+                title: Translation.tr("Choose a style")
+                subtitle: Translation.tr("Colours come from your wallpaper unless you pick an accent.")
             }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Appearance.spacing.l
                 Repeater {
-                    model: [{ dark: false, label: "Light" }, { dark: true, label: "Dark" }]
+                    model: [{ dark: false, label: Translation.tr("Light") }, { dark: true, label: Translation.tr("Dark") }]
                     delegate: ColumnLayout {
                         id: opt
                         required property var modelData
@@ -208,6 +216,15 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: Appearance.spacing.s
                         Rectangle {
+                            id: styleCard
+                            function pick() { if (!opt.active) root.runSwitchwall(`--mode ${opt.modelData.dark ? "dark" : "light"} --noswitch`); }
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.RadioButton
+                            Accessible.name: opt.modelData.label
+                            Accessible.checked: opt.active
+                            Accessible.onPressAction: styleCard.pick()
+                            Keys.onPressed: event => { if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { styleCard.pick(); event.accepted = true; } }
+                            FocusRing { show: styleCard.activeFocus; baseRadius: styleCard.radius; z: 2 }
                             Layout.fillWidth: true
                             implicitHeight: 130
                             radius: Appearance.rounding.small
@@ -227,7 +244,7 @@ ApplicationWindow {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: if (!opt.active) root.runSwitchwall(`--mode ${opt.modelData.dark ? "dark" : "light"} --noswitch`)
+                                onClicked: styleCard.pick()
                             }
                         }
                         StyledText {
@@ -241,20 +258,28 @@ ApplicationWindow {
             }
             SettingsGroup {
                 SettingsRow {
-                    title: "Accent color"
+                    title: Translation.tr("Accent colour")
                     belowContent: Flow {
                         Layout.fillWidth: true
                         spacing: Appearance.spacing.m
                         Repeater {
                             model: [
-                                { c: "", n: "Wallpaper" }, { c: "#3584e4", n: "Blue" }, { c: "#2190a4", n: "Teal" }, { c: "#3a944a", n: "Green" },
-                                { c: "#c88800", n: "Yellow" }, { c: "#ed5b00", n: "Orange" }, { c: "#e62d42", n: "Red" },
-                                { c: "#d56199", n: "Pink" }, { c: "#9141ac", n: "Purple" }
+                                { c: "", n: Translation.tr("Wallpaper") }, { c: "#3584e4", n: Translation.tr("Blue") }, { c: "#2190a4", n: Translation.tr("Teal") }, { c: "#3a944a", n: Translation.tr("Green") },
+                                { c: "#c88800", n: Translation.tr("Yellow") }, { c: "#ed5b00", n: Translation.tr("Orange") }, { c: "#e62d42", n: Translation.tr("Red") },
+                                { c: "#d56199", n: Translation.tr("Pink") }, { c: "#9141ac", n: Translation.tr("Purple") }
                             ]
                             delegate: Rectangle {
                                 id: sw
                                 required property var modelData
                                 readonly property bool active: (Config.options.appearance.palette.accentColor ?? "").toLowerCase() === modelData.c
+                                function pick() { root.runSwitchwall(sw.modelData.c ? `--noswitch --color '${sw.modelData.c}'` : "--noswitch --color clear"); }
+                                activeFocusOnTab: true
+                                Accessible.role: Accessible.RadioButton
+                                Accessible.name: sw.modelData.n
+                                Accessible.checked: sw.active
+                                Accessible.onPressAction: sw.pick()
+                                Keys.onPressed: event => { if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { sw.pick(); event.accepted = true; } }
+                                FocusRing { show: sw.activeFocus; baseRadius: 16 }
                                 width: 32
                                 height: 32
                                 radius: 16
@@ -271,7 +296,7 @@ ApplicationWindow {
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.runSwitchwall(sw.modelData.c ? `--noswitch --color '${sw.modelData.c}'` : "--noswitch --color clear")
+                                    onClicked: sw.pick()
                                 }
                             }
                         }
@@ -288,13 +313,13 @@ ApplicationWindow {
         ColumnLayout {
             spacing: Appearance.spacing.l
             StepTitle {
-                title: "Touchpad"
-                subtitle: "Pick what feels natural. You'll find more options in Settings › Mouse & Touchpad."
+                title: Translation.tr("Touchpad")
+                subtitle: Translation.tr("Pick what feels natural. You'll find more options in Settings › Mouse & Touchpad.")
             }
             SettingsGroup {
                 SettingsSwitchRow {
-                    title: "Natural scrolling"
-                    subtitle: "Scrolling moves the content, not the view."
+                    title: Translation.tr("Natural scrolling")
+                    subtitle: Translation.tr("Scrolling moves the content, not the view.")
                     checked: root.hs.value("input.touchpad.natural_scroll", true)
                     onToggled: v => {
                         root.hs.set("input.touchpad.natural_scroll", v);
@@ -302,14 +327,14 @@ ApplicationWindow {
                     }
                 }
                 SettingsSwitchRow {
-                    title: "Tap to click"
+                    title: Translation.tr("Tap to click")
                     checked: root.hs.value("input.touchpad.tap_to_click", true)
                     onToggled: v => root.hs.set("input.touchpad.tap_to_click", v)
                 }
                 SettingsSliderRow {
-                    title: "Scroll speed"
+                    title: Translation.tr("Scroll speed")
                     from: 0.1; to: 1.5; defaultValue: 1
-                    fromLabel: "Slower"; toLabel: "Faster"
+                    fromLabel: Translation.tr("Slower"); toLabel: Translation.tr("Faster")
                     formatValue: v => `${Math.round(v * 100)}%`
                     value: root.hs.value("input.touchpad.scroll_factor", 1)
                     onMoved: v => root.hs.set("input.touchpad.scroll_factor", Math.round(v * 100) / 100)
@@ -319,24 +344,87 @@ ApplicationWindow {
         }
     }
 
-    // ---------------------------------------------------------------- 4. essentials
+    // ---------------------------------------------------------------- 4. Wi-Fi (GNOME Initial Setup: Network)
+    Component {
+        id: wifiStep
+        ColumnLayout {
+            spacing: Appearance.spacing.l
+            Component.onCompleted: Network.rescanWifi()
+            StepTitle {
+                title: Translation.tr("Wi-Fi")
+                subtitle: Network.active ? Translation.tr("Connected to %1.").arg(Network.active.ssid)
+                    : Network.ethernet ? Translation.tr("Connected by cable. You can join a Wi-Fi network too.")
+                    : !Network.wifiEnabled ? Translation.tr("Wi-Fi is off.")
+                    : Translation.tr("Choose a network, or continue without one.")
+            }
+            SettingsButton {
+                visible: !Network.wifiEnabled
+                label: Translation.tr("Turn Wi-Fi on")
+                onClicked: Network.enableWifi(true)
+            }
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                StyledFlickable {
+                    visible: Network.wifiEnabled
+                    width: parent.width
+                    height: wifiList.implicitHeight <= parent.height ? wifiList.implicitHeight : wifiList.wholeRows(parent.height)
+                    clip: true
+                    contentHeight: wifiList.implicitHeight
+                    WifiList { id: wifiList; width: parent.width }
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- 5. place (GNOME Initial Setup: Time Zone / Privacy)
+    Component {
+        id: placeStep
+        ColumnLayout {
+            spacing: Appearance.spacing.l
+            StepTitle {
+                title: Translation.tr("Your place")
+                subtitle: Translation.tr("Used for the weather. Change it later in Settings › Desktop.")
+            }
+            SettingsGroup {
+                CfgSwitch {
+                    title: Translation.tr("Use my location")
+                    subtitle: Translation.tr("When it is off or not found, the city below is used.")
+                    path: "bar.weather.enableGPS"
+                }
+                CfgText {
+                    title: Translation.tr("City")
+                    path: "bar.weather.city"
+                    placeholder: Translation.tr("City name")
+                }
+                CfgSegmented {
+                    title: Translation.tr("Units")
+                    path: "bar.weather.useUSCS"
+                    options: [{ label: Translation.tr("Celsius"), value: false }, { label: Translation.tr("Fahrenheit"), value: true }]
+                }
+            }
+            Item { Layout.fillHeight: true }
+        }
+    }
+
+    // ---------------------------------------------------------------- 6. essentials
     Component {
         id: keysStep
         ColumnLayout {
             spacing: Appearance.spacing.l
             StepTitle {
-                title: "Get around"
-                subtitle: "A few shortcuts and gestures worth knowing."
+                title: Translation.tr("Get around")
+                subtitle: Translation.tr("A few shortcuts and gestures worth knowing.")
             }
             SettingsGroup {
                 Repeater {
                     model: [
-                        { t: "Search apps, files and more", k: ["Super", "Space"] },
-                        { t: "See all windows (Mission Control)", k: ["Super", "Tab"] },
-                        { t: "Switch windows", k: ["Alt", "Tab"] },
-                        { t: "Close a window", k: ["Super", "Q"] },
-                        { t: "Open Settings", k: ["Super", "I"] },
-                        { t: "All shortcuts", k: ["Super", "/"] }
+                        { t: Translation.tr("Search apps, files and more"), k: ["Super", "Space"] },
+                        { t: Translation.tr("See all windows (Mission Control)"), k: ["Super", "Tab"] },
+                        { t: Translation.tr("Switch windows"), k: ["Alt", "Tab"] },
+                        { t: Translation.tr("Close a window"), k: ["Super", "Q"] },
+                        { t: Translation.tr("Open Settings"), k: ["Super", "I"] },
+                        { t: Translation.tr("All shortcuts"), k: ["Super", "/"] }
                     ]
                     delegate: SettingsRow {
                         required property var modelData
@@ -347,20 +435,20 @@ ApplicationWindow {
                 }
                 SettingsRow {
                     minHeight: 48
-                    title: "Switch desktops"
-                    subtitle: "Swipe left or right with three or four fingers."
+                    title: Translation.tr("Switch desktops")
+                    subtitle: Translation.tr("Swipe left or right with three or four fingers.")
                 }
                 SettingsRow {
                     minHeight: 48
-                    title: "Mission Control"
-                    subtitle: "Swipe up with four fingers."
+                    title: Translation.tr("Mission Control")
+                    subtitle: Translation.tr("Swipe up with four fingers.")
                 }
             }
             Item { Layout.fillHeight: true }
         }
     }
 
-    // ---------------------------------------------------------------- 5. done
+    // ---------------------------------------------------------------- 7. done
     Component {
         id: doneStep
         ColumnLayout {
@@ -375,7 +463,7 @@ ApplicationWindow {
             StyledText {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                text: "You're all set"
+                text: Translation.tr("You're all set")
                 font.family: Appearance.font.family.title
                 font.pixelSize: 32
                 font.variableAxes: Appearance.font.variableAxes.title
@@ -384,7 +472,7 @@ ApplicationWindow {
             StyledText {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                text: "Everything else lives in Settings (Super+I)."
+                text: Translation.tr("Everything else lives in Settings (Super+I).")
                 font.pixelSize: Appearance.font.pixelSize.small
                 color: Appearance.colors.colSubtext
             }
@@ -392,7 +480,7 @@ ApplicationWindow {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: Appearance.spacing.s
                 SettingsButton {
-                    label: "Open Settings"
+                    label: Translation.tr("Open Settings")
                     onClicked: Quickshell.execDetached([Quickshell.shellPath("scripts/settings/open.sh")])
                 }
             }
@@ -405,7 +493,7 @@ ApplicationWindow {
                     onClicked: root.showNextTime = checked
                 }
                 StyledText {
-                    text: "Show this again at the next login"
+                    text: Translation.tr("Show this again at the next login")
                     font.pixelSize: Appearance.font.pixelSize.smallie
                     color: Appearance.colors.colSubtext
                 }

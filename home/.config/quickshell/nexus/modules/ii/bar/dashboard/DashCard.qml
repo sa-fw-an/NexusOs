@@ -11,17 +11,8 @@ Rectangle {
     id: root
     property string title: ""
     property real pad: 16
-    property int order: -1 // >= 0: staggered entrance (45 ms per step), like the lock screen's
-    transform: Translate { id: rise; y: 0 }
-    Component.onCompleted: if (root.order >= 0) { root.opacity = 0; rise.y = 14; enter.start(); }
-    SequentialAnimation {
-        id: enter
-        PauseAnimation { duration: Math.max(0, root.order) * 45 }
-        ParallelAnimation {
-            Anim { target: root; property: "opacity"; to: 1; type: Anim.DefaultEffects }
-            Anim { target: rise; property: "y"; to: 0; easing.bezierCurve: Appearance.animationCurves.expressiveDefaultSpatial; type: Anim.StandardLarge }
-        }
-    }
+    property real titleX: root.pad // a card whose content is a list has a small pad; its title still lines up with its neighbours
+    property int order: -1 // place in the tab; the cards arrive together with the panel, not one after another
     default property alias content: inner.data
     readonly property real contentTop: root.title !== "" ? 40 : root.pad
     radius: Appearance.rounding.card
@@ -91,7 +82,7 @@ Rectangle {
     StyledText {
         visible: root.title !== ""
         // Terminal (boxFrames): btop-style title on the top border in the accent colour
-        x: Appearance.style.boxFrames ? 10 : root.pad
+        x: Appearance.style.boxFrames ? 10 : root.titleX
         y: Appearance.style.boxFrames ? -height / 2 : 14
         text: Appearance.style.boxFrames ? `┤ ${root.title.toLowerCase()} ├` : root.title
         color: Appearance.style.boxFrames ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1

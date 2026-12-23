@@ -17,6 +17,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Widgets
 import qs.snap
+import qs.wall
 
 ShellRoot {
     id: root
@@ -36,6 +37,17 @@ ShellRoot {
     // ---------------- state ----------------
     property bool shown: false        // layer surface mapped
     property bool ready: false        // data fetched + first captures in
+    // the first frames of an opening build the cards and the blurred backdrop, which costs 40-80 ms. They are drawn
+    // almost transparent, over the untouched desktop, and the motion starts when they are done
+    // (GNOME overview prepares, then animates). So the clock and the dock never vanish before anything moves.
+    property bool warmed: false
+    FrameAnimation {
+        property int n: 0
+        running: root.ready && !root.warmed
+        onRunningChanged: n = 0
+        onTriggered: if (++n >= 3) root.warmed = true
+    }
+    Timer { interval: 150; running: root.ready && !root.warmed; onTriggered: root.warmed = true }   // no frame ticks: panel off
     property real p: 0                // 0 = windows at real place, 1 = spread
     property real vel: 0
     property real target: 0
@@ -144,6 +156,8 @@ ShellRoot {
         onLoadFailed: root.noBarRules = []
     }
     function noBar(c) {
+        // tags set by termbar.lua (apps that draw their own header); hyprctl marks rule-set tags with a "*"
+        if ((c.tags ?? []).some(t => /^nx-(csd|nobar)\*?$/.test(t))) return true;
         if (!noBarRules.length) return noBarClass.test(c.class ?? "") || noBarTitle(c);
         return noBarRules.some(r => (!r.cls || r.cls.test(c.class ?? "")) && (!r.title || r.title.test(c.title ?? "")));
     }
@@ -282,13 +296,8 @@ ShellRoot {
         // cards still flying into a tile stay in the model (with their last data) until they land
         for (const a in root.flyHold) if (!ba[a]) ba[a] = root.flyHold[a];
         root.byAddr = ba;
-        // thumbnails of closed windows go (they were kept for the daemon's lifetime), at most 40 kept
-        {
-            const t = root.thumbs, keys = Object.keys(t);
-            let gone = keys.filter(a => !ba[a]);
-            if (keys.length - gone.length > 40) gone = gone.concat(keys.filter(a => ba[a]).slice(0, keys.length - gone.length - 40));
-            if (gone.length) { for (const a of gone) delete t[a]; root.thumbs = t; root.thumbsRev++; }
-        }
+        // thumbnails of closed windows go (they were kept for the daemon's lifetime); finish() keeps at most 12
+        root.dropThumbs(Object.keys(root.thumbs).filter(a => !ba[a]));
         root.allWsIds = ws.filter(x => x.id > 0).map(x => x.id);
         const names = {};
         for (const x of ws) if (x.id > 0 && x.name !== String(x.id)) names[x.id] = x.name;
@@ -346,7 +355,25 @@ ShellRoot {
     // instantly on the next open until the live capture arrives
     property var thumbs: ({})
     property int thumbsRev: 0
-    function storeThumb(addr, res) { const t = thumbs; t[addr] = res; thumbs = t; thumbsRev++; }
+    function storeThumb(addr, res) {
+        const t = thumbs, old = t[addr];
+        t[addr] = res; thumbs = t; thumbsRev++;
+        // a grab result is a small JS object holding a whole image: the collector never sees that memory, so the
+        // replaced ones piled up (about 10 MB per open with 22 windows). Free them right away.
+        if (old) old.destroy();
+    }
+    function dropThumbs(gone) {
+        if (!gone.length) return;
+        const t = thumbs, old = gone.map(a => t[a]);
+        for (const a of gone) delete t[a];
+        thumbs = t; thumbsRev++;
+        for (const r of old) r?.destroy();
+    }
+    // while closed: only the 12 most recently used windows keep a picture (the others are captured on the next open)
+    function trimThumbs() {
+        const used = a => byAddr[a]?.focusHistoryID ?? 1e9;
+        dropThumbs(Object.keys(thumbs).sort((a, b) => used(a) - used(b)).slice(12));
+    }
     function allCaptured() { return capturedCount >= clients.length; }
 
     // ---------------- layout: rows, preserve relative size, no overlap ----------------
@@ -415,12 +442,18 @@ ShellRoot {
     function open() {
         if (shown && target === 1 && !fading) return;
         if (!shown) prepare();
-        target = 1; vel = 0;
+        else if (fading) {            // reopened while fading out: turn round from where it is
+            fadeAnim.stop(); fading = false; clickedAddr = ""; focusAfter = "";
+            fadeInAnim.restart();
+            refetch.restart();
+        }
+        target = 1;                   // the speed is kept, so a close turned into an open does not hitch
         if (ready) springing = true;
     }
     function prepare() {
         pickPrimary();
         ready = false; fading = false; fadeOpacity = Tokens.reduceMotion ? 0 : 1; capturedCount = 0; haveData = false;
+        warmed = false;
         restoreAddr = ""; minGrid = {}; lastPtr = null; kbdSel = ""; closeTo = "";
         clickedAddr = ""; dragAddr = ""; dropTarget = -1; dropScreen = "";
         p = 0; vel = 0; clients = []; grid = {}; flyHold = {};
@@ -449,8 +482,9 @@ ShellRoot {
         // plain close: back to the window that was in front (the pointer may be over another one)
         if (!focusAfter && !fading && mode === "mc" && origAddr && byAddr[origAddr] && !isMinimized(origAddr)) focusAfter = origAddr;
         if (focusAfter) { refocus.addr = focusAfter; refocus.restart(); focusAfter = ""; }
-        shown = false; ready = false; springing = false; p = 0; vel = 0;
+        shown = false; ready = false; warmed = false; springing = false; p = 0; vel = 0;
         clients = []; grid = {}; fading = false; fadeOpacity = 1;
+        trimThumbs();
     }
     function activate(addr) {
         clickedAddr = addr; focusAfter = addr;
@@ -592,6 +626,11 @@ ShellRoot {
     // closingSet: windows whose card is fading out; the window is closed when the fade ends (closeNow).
     // If it is still there 1.5 s later (e.g. an unsaved-changes dialog), the card comes back.
     property var closingSet: ({})
+    // "kitty — ~, minimized" / "Files — Downloads, Desktop 2": what a screen reader says for a window
+    function a11yWindow(c) {
+        return labelFor(c, false).replace(/\s+/g, " ")
+            + (c?.workspace?.name === "special:minimized" ? ", minimized" : c?.workspace && c.workspace.id !== activeWs ? ", " + deskName(c.workspace.id) : "");
+    }
     function closeCard(a) {
         if (!a || closingSet[a]) return;
         // a new object: re-assigning the same (mutated) object to a var property notifies nobody, and closingOut never flipped
@@ -843,6 +882,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
     NumberAnimation {
         id: fadeAnim
         target: root; property: "fadeOpacity"; to: 0
+        onStarted: fadeInAnim.stop()
         duration: Tokens.reduceMotion ? Tokens.reducedFade : Tokens.ms(220)
         easing.type: Easing.BezierSpline; easing.bezierCurve: Tokens.curves.emphasizedAccel
         onFinished: root.finish()
@@ -862,7 +902,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
     property int jank: 0
     property real maxDt: 0
     FrameAnimation {
-        running: root.ready && (root.springing || root.tracking)
+        running: root.warmed && (root.springing || root.tracking)
         onRunningChanged: {
             if (running) { root.frames = 0; root.springT0 = Date.now(); root.jank = 0; root.maxDt = 0; }
             else if (root.debug) {
@@ -899,8 +939,9 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             }
             // Settings > Animation speed: durations scale by motionScale, so stiffness scales by 1 / scale^2
             const sp = Math.max(0.25, Tokens.motionScale);
-            const k = (opening ? 190 : 230) / (sp * sp);
-            const z = opening ? 0.78 : 1.0;
+            // opening about 250 ms (M3 spatial spring damping 0.9), closing about 230 ms without overshoot
+            const k = (opening ? 760 : 1200) / (sp * sp);
+            const z = opening ? 0.9 : 1.0;
             const cdamp = 2 * z * Math.sqrt(k);
             let x = root.p, v = root.vel;
             const steps = 4, h = dt / steps;
@@ -1219,6 +1260,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             exclusionMode: ExclusionMode.Ignore
             mask: root.shown ? null : noInput
             Region { id: noInput }
+            WallHold { id: wallHold; wallpaper: root.wallpaper; zoom: root.parallaxZoom }
             WlrLayershell.layer: root.shown ? WlrLayer.Overlay : WlrLayer.Background
             WlrLayershell.namespace: "mission"
             WlrLayershell.keyboardFocus: root.shown && win.primary ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -1226,7 +1268,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             Connections {
                 target: content.Window.window
                 function onFrameSwapped() {
-                    if (win.primary && root.shown && !root.swapped && root.ready) {
+                    if (win.primary && root.shown && !root.swapped && root.warmed) {
                         root.swapped = true;
                         if (root.debug) console.log("mission: first visible frame", Date.now() - root.t0, "ms after open, p", root.p.toFixed(3));
                     }
@@ -1235,9 +1277,20 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             Item {
                 id: content
                 anchors.fill: parent
-                opacity: root.ready ? root.fadeOpacity : 0
+                opacity: !root.ready ? 0 : root.warmed ? root.fadeOpacity : 0.004
                 visible: root.shown && win.primary
                 focus: win.primary
+                // a11y (as the bar, dock and Spotlight): cards, desktops and buttons have names, and the window the
+                // keyboard is on is announced, since keyboard focus itself stays on this item
+                Accessible.role: Accessible.Pane
+                Accessible.name: root.mode === "switch" ? "Window switcher" : "Mission Control"
+                Accessible.description: root.mode === "switch" ? "" : "Type to search windows"
+                Accessible.focusable: true
+                readonly property string a11yCur: {
+                    const a = win.primary && root.shown ? (root.mode === "switch" ? root.selAddr : root.kbdSel) : "";
+                    return a && root.byAddr[a] ? root.a11yWindow(root.byAddr[a]) : "";
+                }
+                onA11yCurChanged: if (a11yCur.length > 0) Accessible.announce(a11yCur)
                 Keys.onEscapePressed: root.mode === "switch" ? root.switchCancel() : root.close()   // back to the original window
                 Keys.onPressed: ev => root.handleKey(ev)
                 // pointer position for hit-testing (valid from the pointer-enter, no motion needed)
@@ -1251,7 +1304,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                 readonly property int reservedTop: root.mon?.reserved?.[1] ?? 0
 
                 // --- background: sharp wallpaper (matches desktop at p=0) -> blurred + dimmed
-                Backdrop { anchors.fill: parent; m: root.mon; ws: root.activeWs; pc: content.pc }
+                Backdrop { anchors.fill: parent; wall: wallHold; m: root.mon; ws: root.activeWs; pc: content.pc }
 
                 MouseArea {
                     anchors.fill: parent
@@ -1278,6 +1331,8 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                         Row {
                             id: deskRow
                             spacing: 18
+                            Accessible.role: Accessible.PageTabList
+                            Accessible.name: "Desktops"
                             Repeater {
                                 // ScriptModel keeps the delegates of unchanged desktops (a plain array re-creates every
                                 // tile, and its thumbnails, on each refetch, also in the middle of a drag)
@@ -1297,6 +1352,11 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                                     property real ddy: 0
                                     width: 176; height: 99 + 30
                                     z: dragging ? 50 : 0
+                                    Accessible.role: Accessible.PageTab
+                                    Accessible.name: deskText.text.replace(/\s+/g, " ") + (deskText.topCl ? "" : ", empty")
+                                    Accessible.selectable: true
+                                    Accessible.selected: isActive
+                                    Accessible.onPressAction: root.gotoWs(modelData)
                                     opacity: st
                                     transform: Translate { x: desk.ddx; y: desk.ddy - 18 * (1 - desk.st) }
 
@@ -1307,7 +1367,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                                         color: "transparent"
                                         border.width: desk.hot ? 3 : desk.isActive ? 2 : 1
                                         border.color: desk.hot || desk.isActive ? root.colPrimary : Qt.rgba(root.colOnSurface.r, root.colOnSurface.g, root.colOnSurface.b, 0.18)
-                                        scale: desk.dragging ? 0.92 : desk.hot ? 1.05 : 1
+                                        scale: desk.dragging ? 0.92 : 1
                                         Behavior on scale { enabled: !Tokens.reduceMotion; SpringAnimation { spring: 4; damping: 0.32; epsilon: 0.002 } }
                                         Behavior on border.width { Anim { type: Anim.FastEffects } }
                                         ClippingRectangle {
@@ -1374,6 +1434,9 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                                             opacity: show ? 1 : 0
                                             scale: show ? 1 : 0.6
                                             visible: opacity > 0
+                                            Accessible.role: Accessible.Button
+                                            Accessible.name: "Close " + root.deskName(desk.modelData)
+                                            Accessible.onPressAction: root.closeDesktop(desk.modelData)
                                             Behavior on opacity { Anim { type: Anim.FastEffects } }
                                             Behavior on scale { Anim { type: Anim.StandardSmall; baseDuration: 120 } }
                                             Rectangle {
@@ -1433,6 +1496,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                                             }
                                         }
                                         Text {
+                                            id: deskText
                                             anchors.verticalCenter: parent.verticalCenter
                                             // (macOS: "Desktop 1"): the desktop's name, else "Desktop N", then the app in
                                             // front on it; an empty desktop simply has no app part (never the word "Empty")
@@ -1456,6 +1520,9 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                                 readonly property int dropWs: 0
                                 readonly property Item frame: plusBox
                                 width: 99; height: 129
+                                Accessible.role: Accessible.Button
+                                Accessible.name: "New desktop"
+                                Accessible.onPressAction: root.addDesktop()
                                 readonly property real st: root.stag(content.pc, root.workspaces.length, root.workspaces.length + 1)
                                 opacity: st
                                 transform: Translate { y: -18 * (1 - plusItem.st) }
@@ -1467,8 +1534,6 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                                     color: hot ? Qt.tint(root.colSurfaceHigh, Qt.rgba(root.colPrimary.r, root.colPrimary.g, root.colPrimary.b, 0.25)) : Qt.rgba(root.colSurfaceHigh.r, root.colSurfaceHigh.g, root.colSurfaceHigh.b, 0.72)
                                     border.width: hot ? 2 : 1
                                     border.color: hot ? root.colPrimary : Qt.rgba(root.colOnSurface.r, root.colOnSurface.g, root.colOnSurface.b, 0.22)
-                                    scale: hot ? 1.05 : 1
-                                    Behavior on scale { enabled: !Tokens.reduceMotion; SpringAnimation { spring: 4; damping: 0.32; epsilon: 0.002 } }
                                     Behavior on color { CAnim { baseDuration: 120 } }
                                     Text {
                                         anchors.centerIn: parent
@@ -1538,6 +1603,11 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                                 id: allToggle
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 24; height: 24; radius: 6
+                                Accessible.role: Accessible.CheckBox
+                                Accessible.name: "All screens"
+                                Accessible.checkable: true
+                                Accessible.checked: root.allScreens
+                                Accessible.onPressAction: root.setAllScreens(!root.allScreens)
                                 color: root.allScreens ? root.colPrimary
                                      : allMouse.containsMouse ? Qt.rgba(root.colOnSurface.r, root.colOnSurface.g, root.colOnSurface.b, 0.12) : "transparent"
                                 Behavior on color { CAnim { baseDuration: 140 } }
@@ -1645,6 +1715,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             // another screen while Mission Control is open: its own desktop spread out, and a drop target
             SideView {
                 anchors.fill: parent
+                wall: wallHold
                 visible: root.shown && !win.primary
                 m: win.smon
                 screenName: win.modelData.name
@@ -1741,6 +1812,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
     // out the same way, live enough (one capture per open), click a window to go to it, and a drop target
     component SideView: Item {
         id: sv
+        property WallHold wall: null
         property var m: null
         property string screenName: ""
         readonly property real pc: Math.min(1, Math.max(0, root.p))
@@ -1749,8 +1821,8 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                                                .sort((a, b) => b.focusHistoryID - a.focusHistoryID) : []
         readonly property var gridMap: root.computeGrid(wins, false, m, true)
         readonly property bool hot: root.dropScreen === screenName || root.pulseScreen === screenName
-        opacity: root.ready ? root.fadeOpacity : 0
-        Backdrop { anchors.fill: parent; m: sv.m; ws: sv.wsId; pc: sv.pc }
+        opacity: !root.ready ? 0 : root.warmed ? root.fadeOpacity : 0.004
+        Backdrop { anchors.fill: parent; wall: sv.wall; m: sv.m; ws: sv.wsId; pc: sv.pc }
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -1811,6 +1883,9 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         readonly property real ry: cl.at[1] - (m?.y ?? 0) - (hasBar ? root.barH : 0)
         readonly property real rw: Math.max(1, cl.size[0])
         readonly property real rh: cl.size[1] + (hasBar ? root.barH : 0)
+        Accessible.role: Accessible.Button
+        Accessible.name: root.a11yWindow(cl)
+        Accessible.onPressAction: root.activate(modelData)
         readonly property var g: gridMap[modelData]
         readonly property real pp: Math.max(0, root.p)
         readonly property real s: (rw + ((g?.w ?? rw) - rw) * pp) / rw
@@ -1884,6 +1959,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
     // the bar), blurred + dimmed when spread
     component Backdrop: Item {
         id: bd
+        property WallHold wall: null
         property var m: null
         property int ws: 1
         property real pc: 0
@@ -1892,8 +1968,8 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         // offset by the workspace fraction (centered when workspace parallax is off)
         Item {
             id: geo
-            readonly property real natW: Math.max(1, wallSharp.implicitWidth)
-            readonly property real natH: Math.max(1, wallSharp.implicitHeight)
+            readonly property real natW: bd.wall?.natW ?? 1
+            readonly property real natH: bd.wall?.natH ?? 1
             readonly property real sc: Math.max(bd.width / natW, bd.height / natH) * root.parallaxZoom
             readonly property real gw: natW * sc
             readonly property real gh: natH * sc
@@ -1908,17 +1984,18 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             readonly property real gx: gw > bd.width ? -(gw - bd.width) * fx : (bd.width - gw) / 2
             readonly property real gy: gh > bd.height ? -(gh - bd.height) * fy : (bd.height - gh) / 2
         }
-        // below the reserved bar area: opaque from the start (covers the real windows)
+        // below the reserved bar area: covers the real windows. It fades in over the first part of the spread (and out at
+        // the end of the close), so the desktop clock and the dock fade with the motion instead of blinking off
+        readonly property real cover: Math.min(1, bd.pc / 0.2)
         Item {
             y: bd.reservedTop; width: parent.width; height: parent.height - y
             clip: true
+            opacity: bd.cover
             visible: bd.pc < 1
-            Image {
-                id: wallSharp
+            ShaderEffect {
                 x: geo.gx; y: geo.gy - bd.reservedTop; width: geo.gw; height: geo.gh
-                source: root.wallpaper
-                sourceSize.width: Math.round(bd.width * root.parallaxZoom)
-                smooth: true
+                property var source: bd.wall?.texture ?? null
+                visible: bd.wall?.ready ?? false
             }
         }
         // the real top bar stays visible at p=0 and gets covered as we spread
@@ -1927,17 +2004,17 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             clip: true
             opacity: bd.pc
             visible: bd.pc > 0 && bd.pc < 1
-            Image {
+            ShaderEffect {
                 x: geo.gx; y: geo.gy; width: geo.gw; height: geo.gh
-                source: root.wallpaper
-                sourceSize.width: Math.round(bd.width * root.parallaxZoom)
+                property var source: bd.wall?.texture ?? null
+                visible: bd.wall?.ready ?? false
             }
         }
-        Rectangle { y: bd.reservedTop; width: parent.width; height: parent.height - y; color: root.colSurface; visible: wallSharp.status !== Image.Ready }
+        Rectangle { y: bd.reservedTop; width: parent.width; height: parent.height - y; color: root.colSurface; opacity: bd.cover; visible: !(bd.wall?.ready ?? false) }
         // blurred copy, rendered once into a cached layer, faded in by opacity only
         Item {
             anchors.fill: parent
-            opacity: bd.pc
+            opacity: root.warmed ? bd.pc : 1   // drawn once while warming up (the whole surface is next to invisible then)
             visible: opacity > 0
             layer.enabled: true
             Image {
@@ -2024,6 +2101,9 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         required property string modelData
         required property int index
         readonly property string dropMon: modelData
+        Accessible.role: Accessible.Button
+        Accessible.name: root.screenLabel(m)
+        Accessible.onPressAction: if (wsId > 0) root.gotoWs(wsId)
         readonly property Item frame: scrFrame
         readonly property var m: root.monByName(modelData)
         readonly property int wsId: m?.activeWorkspace?.id ?? -1
@@ -2039,8 +2119,6 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             color: "transparent"
             border.width: scr.hot ? 3 : 1
             border.color: scr.hot ? root.colPrimary : Qt.rgba(root.colOnSurface.r, root.colOnSurface.g, root.colOnSurface.b, 0.18)
-            scale: scr.hot ? 1.05 : 1
-            Behavior on scale { enabled: !Tokens.reduceMotion; SpringAnimation { spring: 4; damping: 0.32; epsilon: 0.002 } }
             Behavior on border.width { Anim { type: Anim.FastEffects } }
             ClippingRectangle {
                 anchors.fill: parent
@@ -2118,6 +2196,14 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         // not on this desktop (switcher: other desktops / minimized): no real place to fly from, fade instead
         readonly property bool foreign: isMin || cl.workspace?.id !== root.activeWs
         readonly property bool selected: root.mode === "switch" && root.selAddr === addr
+        Accessible.role: Accessible.Button
+        Accessible.name: root.a11yWindow(cl)
+        Accessible.selectable: true
+        Accessible.selected: selected || root.kbdSel === addr
+        Accessible.onPressAction: {
+            if (root.mode === "switch") { root.selAddr = addr; root.switchCommit(); }
+            else root.activate(addr);
+        }
         // staggered: cards arrive one after another in reading order (spring-driven p, so it stays physical)
         readonly property int rank: { const o = root.readingOrder(); const i = o.indexOf(addr); return i < 0 ? 0 : i; }
         readonly property real pp: foreign ? 1 : Math.max(0, root.stag(root.p, rank, root.clients.length))
@@ -2135,7 +2221,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         Behavior on gw { enabled: root.ready && !root.tracking; Anim { type: Anim.StandardSmall; baseDuration: 280 } }
 
         readonly property real s: (rw + (gw - rw) * pp) / rw
-        readonly property bool hovered: cardMouse.containsMouse && root.p > 0.9 && !dragging && !flying
+        readonly property bool hovered: cardMouse.containsMouse && root.p > 0.9 && !(root.springing && root.target === 1) && !dragging && !flying   // not for a card sliding past the pointer
         property bool dragging: false
         property real dragDX: 0
         property real dragDY: 0
@@ -2176,7 +2262,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         opacity: (foreign ? Math.min(1, Math.max(0, root.p)) * (isMin && !selected && !hovered ? 0.6 : 1) : 1) * flyOpacity * closeK
 
         // shrink while dragging toward the strip
-        readonly property real restScale: (card.hovered || card.selected ? 1.03 : 1) * (card.foreign ? 0.92 + 0.08 * Math.min(1, Math.max(0, root.p)) : 1)
+        readonly property real restScale: (card.foreign ? 0.92 + 0.08 * Math.min(1, Math.max(0, root.p)) : 1)
         transform: Scale {
             origin.x: card.width / 2; origin.y: card.height / 2
             xScale: (card.flying ? card.flyScale : card.dragging ? card.dragScale : card.restScale) * (0.9 + 0.1 * card.closeK)
@@ -2272,12 +2358,14 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                     function grabThumb() {
                         if (!hasContent) return;
                         const a = card.addr;
-                        grabToImage(r => root.storeThumb(a, r), Qt.size(Math.round(card.rw / 3), Math.round(card.cl.size[1] / 3)));
+                        grabToImage(r => root.storeThumb(a, r), Qt.size(Math.round(card.rw / 4), Math.round(card.cl.size[1] / 4)));
                     }
                     Connections {
                         target: root
-                        function onSpringingChanged() { if (!root.springing && root.p >= 0.99) Qt.callLater(shot.grabThumb); }
+                        function onSpringingChanged() { if (!root.springing && root.p >= 0.99) thumbTimer.restart(); }
                     }
+                    // one after another once settled, never into a close
+                    Timer { id: thumbTimer; interval: 80 + 40 * card.rank; onTriggered: if (root.target === 1 && !root.fading && !root.springing) shot.grabThumb() }
                     property bool rearm: false
                     captureSource: rearm ? null : root.toplevelFor(card.addr)
                     // hyprland can fail a capture (e.g. window mid-resize); quickshell then stops. Re-arm.
@@ -2377,6 +2465,11 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         readonly property var g: root.minGrid[modelData]
         readonly property real pc: Math.min(1, Math.max(0, root.p))
         visible: !!g && !!cl
+        Accessible.role: Accessible.Button
+        Accessible.name: cl ? root.a11yWindow(cl) : ""
+        Accessible.selectable: true
+        Accessible.selected: root.kbdSel === modelData
+        Accessible.onPressAction: root.restore(modelData)
         // drag it onto a desktop or screen to restore it there
         property bool dragging: false
         property real dragDX: 0
@@ -2392,7 +2485,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         height: g?.h ?? 0
         opacity: pc * (mcMouse.containsMouse || dragging || root.kbdSel === modelData ? 1 : 0.72) * gone * closeK
         Behavior on x { enabled: !mc.dragging && mc.dragDX === 0; Anim { type: Anim.StandardSmall; baseDuration: 240 } }
-        scale: mc.dragging ? 0.8 : mcMouse.containsMouse ? 1.06 : 1
+        scale: mc.dragging ? 0.8 : 1
         Connections {
             target: root
             function onFlyRequest(a, tx, ty) { if (a === mc.modelData) { mc.gone = 0; mcBack.restart(); } }

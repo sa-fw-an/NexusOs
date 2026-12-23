@@ -22,7 +22,9 @@ ContentPage {
         const kids = Array.from(root.contentData);
         for (const k of kids) {
             if (!k || !k.visible || k.title === undefined || !k.title || k.y === undefined) continue;
-            if (k.y + 20 + 8 < root.contentY + 40) t = k.title; // 20 = column top margin, 40 = sticky bar height
+            // 20 = column top margin, 40 = sticky bar height. Only while part of its own group is still below the bar:
+            // the next group's heading then takes over (iOS / GNOME list headers)
+            if (k.y + 20 + 8 < root.contentY + 40) t = k.y + 20 + k.height > root.contentY + 40 + 16 ? k.title : "";
         }
         if (t !== root.stickyTitle) root.stickyTitle = t;
     }
@@ -78,37 +80,7 @@ ContentPage {
             }`, root, "settingsSticky");
     }
 
-    // Staggered entrance of the page's groups (like the clock / lock screen): each child fades and rises in
-    // 40 ms after the previous one. Off when motion is reduced (Appearance.motionScale = 0).
-    // P2-MS-02/35: lengths and curve from the motion tokens (slowEffects fade, fastSpatial rise, emphasized decelerate).
-    Component.onCompleted: { root.makeSticky(); Qt.callLater(root.enter); }
-    function enter() {
-        const scale = Appearance.motionScale ?? 1;
-        if (scale <= 0) return;
-        const m = Appearance.animation.motion, curve = Array.from(Appearance.animationCurves.emphasizedDecel).join(", ");
-        const kids = Array.from(root.contentData).filter(k => k && k.visible === true && k.opacity !== undefined);
-        kids.slice(0, 8).forEach((k, i) => {
-            try {
-                const anim = Qt.createQmlObject(`import QtQuick
-                    SequentialAnimation {
-                        property Item target
-                        property Translate shift: Translate { y: 14 }
-                        PropertyAction { target: target; property: "opacity"; value: 0 }
-                        PauseAnimation { duration: ${Math.round(i * 40 * scale)} }
-                        ParallelAnimation {
-                            NumberAnimation { target: target; property: "opacity"; to: 1; duration: ${m.scaled(m.slowEffects)}; easing.type: Easing.BezierSpline; easing.bezierCurve: [${curve}] }
-                            NumberAnimation { target: shift; property: "y"; to: 0; duration: ${m.scaled(m.fastSpatial)}; easing.type: Easing.BezierSpline; easing.bezierCurve: [${curve}] }
-                        }
-                        onFinished: { target.transform = []; destroy(); }
-                    }`, root, "settingsEnter");
-                anim.target = k;
-                k.transform = [anim.shift];
-                anim.start();
-            } catch (e) {
-                k.opacity = 1;
-            }
-        });
-    }
+    Component.onCompleted: root.makeSticky()
 
     ColumnLayout {
         Layout.fillWidth: true

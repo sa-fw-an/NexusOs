@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Reminders: a notification at a set time (Spotlight: "remind 20 check the oven").
+  nexus-reminder add <minutes | HH:MM | @epoch> [text]   nexus-reminder list [--json]
+  nexus-reminder cancel <id>|all                         nexus-reminder restore   (at login)
+After Omarchy's bin/omarchy-reminder (MIT): one transient systemd user timer each. Different here: the reminder is
+saved in ~/.local/share/nexus/reminders, so it comes back after a restart; one that came due while the laptop was off
+or asleep is shown at the next login or wake-up; the notification waits for the desktop if it is restarting."""
+import datetime, json, os, pathlib, re, subprocess, sys, time
+
+DIR = pathlib.Path(os.environ.get("XDG_DATA_HOME") or pathlib.Path.home() / ".local/share") / "nexus/reminders"
+
+
+def clock(t):
+    try:
+        cfg = json.loads((pathlib.Path.home() / ".config/nexusos/config.json").read_text())
+        ap = "ap" in cfg.get("time", {}).get("format", "").lower()
+    except (OSError, ValueError):
+        ap = False
+    d = datetime.datetime.fromtimestamp(t)
+    s = d.strftime("%-I:%M %p" if ap else "%H:%M")
+    return s if d.date() == datetime.date.today() else d.strftime("%a %-d %b, ") + s
+
+
+def path(i):
+    if not re.fullmatch(r"[0-9]+-[0-9]+", i):
+        sys.exit(f"nexus-reminder: no reminder {i}")
+    return DIR / f"{i}.json"
+
+
+def load(i):
+    try:
+        r = json.loads(path(i).read_text())
+        return {"id": i, "at": int(r["at"]), "text": str(r["text"])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def pending():
+    return sorted(filter(None, (load(p.stem) for p in DIR.glob("[0-9]*-[0-9]*.json"))), key=lambda r: r["at"])
+
+
+def arm(r):
+    # wall-clock time (not --on-active): a monotonic timer stands still while the laptop sleeps
+    when = f"--on-calendar=@{r['at']}" if r["at"] > time.time() + 1 else "--on-active=2"
+    return subprocess.run(["systemd-run", "--user", "--quiet", "--collect", when, "--timer-property=AccuracySec=1s",
+                           f"--unit=nexus-reminder-{r['id']}", os.path.realpath(__file__), "fire", r["id"]]).returncode == 0
+
+
+def notify(title, body, *extra):
+    return subprocess.run(["notify-send", "-a", "Reminder", "-i", "alarm-symbolic", *extra, "--", title, body],
+                          stderr=subprocess.DEVNULL).returncode == 0
+
+
+def add(when, text):
+    now = time.time()
+    if m := re.fullmatch(r"@(\d{1,12})", when):
+        at = int(m[1])
+    elif re.fullmatch(r"\d{1,6}", when):
+        at = int(now + int(when) * 60)
+    elif (m := re.fullmatch(r"(\d{1,2}):(\d\d)", when)) and int(m[1]) < 24 and int(m[2]) < 60:
+        d = datetime.datetime.now().replace(hour=int(m[1]), minute=int(m[2]), second=0, microsecond=0)
+        at = int((d if d.timestamp() > now else d + datetime.timedelta(days=1)).timestamp())
+    else:
+        sys.exit(__doc__)
+    if at <= now:
+        sys.exit("nexus-reminder: that time has passed")
+    DIR.mkdir(parents=True, exist_ok=True)
+    r = {"id": f"{at}-{time.time_ns() % 10**9}", "at": at, "text": " ".join(text.split()) or "Reminder"}
+    tmp = DIR / f".{r['id']}"
+    tmp.write_text(json.dumps(r, ensure_ascii=False))
+    tmp.rename(path(r["id"]))
+    if not arm(r):
+        path(r["id"]).unlink()
+        notify("Couldn't set the reminder", r["text"])
+        sys.exit(1)
+    notify("Reminder set", f"{clock(at)}", "-h", "int:transient:1")
+    print(r["id"])
+
+
+def fire(i):
+    for _ in range(300):  # the desktop may be restarting: up to 10 minutes, then the next login shows it
+        r = load(i)
+        if r is None:
+            return  # cancelled meanwhile
+        late = time.time() - r["at"] > 120
+        if notify(r["text"], f"{'Was due ' if late else ''}{clock(r['at'])}", "-u", "critical", "-t", "0",
+                  "-h", "string:x-nexus-reminder:1"):
+            path(i).unlink(missing_ok=True)
+            return
+        time.sleep(2)
+    sys.exit(1)
+
+
+def cancel(i):
+    for r in pending() if i == "all" else [{"id": i}]:
+        path(r["id"]).unlink(missing_ok=True)
+        subprocess.run(["systemctl", "--user", "--quiet", "stop", f"nexus-reminder-{r['id']}.timer"], stderr=subprocess.DEVNULL)
+
+
+match sys.argv[1:]:
+    case ["add", when, *text]:
+        add(when, " ".join(text))
+    case ["list"]:
+        for r in pending():
+            print(r["id"], clock(r["at"]), r["text"], sep="\t")
+    case ["list", "--json"]:
+        print(json.dumps(pending(), ensure_ascii=False))
+    case ["cancel", i]:
+        cancel(i)
+    case ["fire", i]:
+        fire(i)
+    case ["restore"]:
+        for r in pending():
+            u = f"nexus-reminder-{r['id']}"
+            if subprocess.run(["systemctl", "--user", "--quiet", "is-active", f"{u}.timer", f"{u}.service"]).returncode:
+                arm(r)
+    case _:
+        sys.exit(__doc__)

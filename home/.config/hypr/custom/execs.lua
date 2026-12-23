@@ -2,7 +2,7 @@
 -- Spotlight (qs -c spotlight, ~/.config/quickshell/spotlight)
 -- NexusOS perf: started once the login burst has settled (>= 8 s, CPU < 40 %), not with everything else.
 -- Not niced: apps launched from Spotlight inherit its priority.
-hl.on("hyprland.start", function() hl.exec_cmd("$HOME/.local/bin/nexus-late-start 8 qs -c spotlight") end)
+hl.on("hyprland.start", function() hl.exec_cmd("$HOME/.local/bin/nexus-late-start 8 $HOME/.local/bin/nexus-qs-env qs -c spotlight") end)
 
 -- NexusOS boot splash: continue the Plymouth animation in-session, drawn above the
 -- session lock until the NexusOS lock screen is ready (ended by boot-lock-guard.sh)

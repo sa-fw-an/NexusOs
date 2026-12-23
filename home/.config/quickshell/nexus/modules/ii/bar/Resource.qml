@@ -8,12 +8,13 @@ Item {
     required property string iconName
     required property double percentage
     property int warningThreshold: 100
+    property bool known: true // false: no reading yet, "--" and an empty ring
     property bool shown: true
     clip: true
     visible: width > 0 && height > 0
     implicitWidth: resourceRowLayout.x < 0 ? 0 : resourceRowLayout.implicitWidth
     implicitHeight: Appearance.sizes.barHeight
-    property bool warning: percentage * 100 >= warningThreshold
+    property bool warning: known && percentage * 100 >= warningThreshold
 
     RowLayout {
         id: resourceRowLayout
@@ -27,7 +28,7 @@ Item {
             id: resourceCircProg
             Layout.alignment: Qt.AlignVCenter
             lineWidth: Appearance.rounding.unsharpen
-            value: percentage
+            value: root.known ? percentage : 0
             implicitSize: 20
             colPrimary: root.warning ? Appearance.colors.colError : Appearance.colors.colOnSecondaryContainer
             accountForLightBleeding: !root.warning
@@ -51,21 +52,19 @@ Item {
 
         Item {
             Layout.alignment: Qt.AlignVCenter
-            implicitWidth: fullPercentageTextMetrics.width
+            // a fixed slot, so a changing value never moves its neighbours; at 100 the full ring says the rest
+            implicitWidth: Math.ceil(Math.max(slot99.advanceWidth, slot100.advanceWidth))
             implicitHeight: percentageText.implicitHeight
 
-            TextMetrics {
-                id: fullPercentageTextMetrics
-                text: "100"
-                font.pixelSize: Appearance.font.pixelSize.small
-            }
+            TextMetrics { id: slot99; text: "99%"; font: percentageText.font }
+            TextMetrics { id: slot100; text: "100"; font: percentageText.font }
 
             StyledText {
                 id: percentageText
                 anchors.centerIn: parent
                 color: Appearance.colors.colOnLayer1
-                font.pixelSize: Appearance.font.pixelSize.small
-                text: `${Math.round(percentage * 100).toString()}`
+                font.pixelSize: Appearance.font.pixelSize.smallie
+                text: !root.known ? "--" : percentage >= 0.995 ? "100" : `${Math.round(percentage * 100)}%`
             }
         }
 

@@ -44,6 +44,14 @@ RippleButton {
             : root.destructive ? Appearance.m3colors.m3error : Appearance.colors.colOnLayer1
     }
 
+    Rectangle { // the box edge, as on SettingsSegmented: on a card the fill alone is nearly the same colour (1.05:1)
+        anchors.fill: parent
+        visible: !root.suggested && !root.activeFocus
+        color: "transparent"
+        radius: root.buttonRadius
+        border.width: 1
+        border.color: Appearance.colors.colOutlineVariant
+    }
     Rectangle {
         anchors.fill: parent
         visible: root.activeFocus

@@ -22,6 +22,7 @@ MouseArea {
             Layout.alignment: Qt.AlignHCenter
             iconName: "memory"
             percentage: ResourceUsage.memoryUsedPercentage
+            known: ResourceUsage.ready
             warningThreshold: Config.options.bar.resources.memoryWarningThreshold
         }
 
@@ -29,6 +30,7 @@ MouseArea {
             Layout.alignment: Qt.AlignHCenter
             iconName: "swap_horiz"
             percentage: ResourceUsage.swapUsedPercentage
+            known: ResourceUsage.ready
             warningThreshold: Config.options.bar.resources.swapWarningThreshold
         }
 
@@ -36,6 +38,7 @@ MouseArea {
             Layout.alignment: Qt.AlignHCenter
             iconName: "planner_review"
             percentage: ResourceUsage.cpuUsage
+            known: ResourceUsage.cpuReady
             warningThreshold: Config.options.bar.resources.cpuWarningThreshold
         }
 

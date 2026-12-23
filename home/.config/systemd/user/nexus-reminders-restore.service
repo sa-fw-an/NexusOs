@@ -1,0 +1,10 @@
+[Unit]
+Description=NexusOS: set the saved reminders again after a restart (nexus-reminder)
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/nexus-reminder restore
+
+[Install]
+WantedBy=graphical-session.target

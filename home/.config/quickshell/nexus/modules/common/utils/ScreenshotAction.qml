@@ -72,6 +72,9 @@ Singleton {
                 // word, and a failure left the crop behind in /tmp. Now: copy only real text, say so otherwise, always clean up.
                 return ["bash", "-c", `${cropInPlace} && t=$(tesseract '${StringUtils.shellSingleQuoteEscape(screenshotPath)}' stdout -l $(tesseract --list-langs 2>/dev/null | awk 'NR>1{print $1}' | tr '\\n' '+' | sed 's/\\+$/\\n/') 2>/dev/null); `
                     + `if [ -n "$(printf '%s' "$t" | tr -d '[:space:]')" ]; then printf '%s' "$t" | wl-copy; `
+                    // the first line shows what was copied (Omarchy omarchy-capture-text-extraction); escaped, as the body is markup
+                    + `l=$(printf '%s\\n' "$t" | grep -m1 '[^[:space:]]' | cut -c1-100 | sed 's/&/\\&amp;/g; s/</\\&lt;/g; s/>/\\&gt;/g'); `
+                    + `notify-send -a Shell -i edit-copy --hint=int:transient:1 -- 'Text copied' "$l"; `
                     + `else notify-send -a Shell -i edit-find 'No text found' 'Nothing readable in that area. The clipboard is unchanged.' --hint=int:transient:1; fi; `
                     + `${cleanup}`]
             case ScreenshotAction.Action.Record:

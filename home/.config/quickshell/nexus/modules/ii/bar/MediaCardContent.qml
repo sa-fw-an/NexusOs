@@ -155,26 +155,41 @@ Item {
                 }
 
                 Row { // idle state: start a player right here. P4-15 (caelestia dashboard Media: a fixed button row):
-                    // one row of icon buttons with the name as a tooltip, never wrapping
+                    // one row, never wrapping: icon and name while they fit (the first ones), else the icon with the name as a tooltip
                     Layout.topMargin: Appearance.spacing.s
                     visible: win.idle && win.launchableApps.length > 0
+                    id: startRow
                     spacing: Appearance.spacing.s
+                    readonly property var apps: win.launchableApps.slice(0, 4)
+                    readonly property bool named: startRow.apps.length <= 3 && startNames.advanceWidth + startRow.apps.length * 44 + (startRow.apps.length - 1) * startRow.spacing <= startRow.parent.width
+                    TextMetrics { id: startNames; font.family: Appearance.font.family.main; font.pixelSize: Appearance.font.pixelSize.smallie; text: startRow.apps.map(a => a.name).join("") }
                     Repeater {
-                        model: win.launchableApps.slice(0, 4)
+                        model: startRow.apps
                         delegate: Rectangle {
                             id: startApp
                             required property var modelData
                             implicitHeight: Appearance.sizes.controlHeight
-                            implicitWidth: Appearance.sizes.controlHeight
+                            implicitWidth: startRow.named ? startIcon.width + startName.implicitWidth + 22 : Appearance.sizes.controlHeight
                             radius: Appearance.rounding.verysmall
                             color: startMouse.pressed ? Appearance.colors.colSecondaryContainerActive
                                 : startMouse.containsMouse ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colSecondaryContainer
                             Behavior on color { CAnim { baseDuration: Appearance.animation.motion.fastEffects } }
                             MaterialSymbol {
-                                anchors.centerIn: parent
+                                id: startIcon
+                                anchors.verticalCenter: parent.verticalCenter
+                                x: startRow.named ? 8 : (parent.width - width) / 2
                                 text: startApp.modelData.icon
                                 fill: 1
                                 iconSize: 20
+                                color: Appearance.colors.colOnSecondaryContainer
+                            }
+                            StyledText {
+                                id: startName
+                                visible: startRow.named
+                                anchors.verticalCenter: parent.verticalCenter
+                                x: startIcon.x + startIcon.width + 4
+                                text: startApp.modelData.name
+                                font.pixelSize: Appearance.font.pixelSize.smallie
                                 color: Appearance.colors.colOnSecondaryContainer
                             }
                             MouseArea {
@@ -184,7 +199,7 @@ Item {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: MediaIsland.launch(startApp.modelData)
                             }
-                            PopupToolTip { extraVisibleCondition: startMouse.containsMouse; text: Translation.tr("Open %1").arg(startApp.modelData.name) }
+                            PopupToolTip { extraVisibleCondition: startMouse.containsMouse && !startRow.named; text: Translation.tr("Open %1").arg(startApp.modelData.name) }
                         }
                     }
                 }
@@ -589,10 +604,7 @@ Item {
             anchors.fill: parent
             radius: width / 2
             color: btnMouse.pressed ? ColorUtils.transparentize(win.colText, 0.84) : (btnMouse.containsMouse || btn.toggled) ? win.colHover : "transparent"
-            scale: btnMouse.containsMouse || btn.toggled ? 1 : 0.7
-            Behavior on scale {
-                animation: Appearance.animation.clickBounce.numberAnimation.createObject(this)
-            }
+            Behavior on color { CAnim { baseDuration: Appearance.animation.motion.fastEffects } }
         }
         MaterialSymbol {
             anchors.centerIn: parent
@@ -621,10 +633,7 @@ Item {
             implicitSize: 56
             shape: play.playing ? MaterialShape.Shape.Cookie7Sided : MaterialShape.Shape.Circle
             color: playMouse.pressed ? ColorUtils.mix(win.colAccent, win.colOnAccent, 0.8) : playMouse.containsMouse ? ColorUtils.mix(win.colAccent, win.colOnAccent, 0.9) : win.colAccent
-            scale: playMouse.pressed ? 0.9 : playMouse.containsMouse ? 1.06 : 1
-            Behavior on scale {
-                animation: Appearance.animation.clickBounce.numberAnimation.createObject(this)
-            }
+            Behavior on color { CAnim { baseDuration: Appearance.animation.motion.fastEffects } }
         }
         MaterialSymbol {
             anchors.centerIn: parent

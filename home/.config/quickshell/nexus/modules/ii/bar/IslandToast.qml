@@ -9,6 +9,7 @@ import qs.modules.common.motion
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
+import qs.services.perfcount
 import QtQuick.Layouts
 import QtQuick.Shapes
 import Quickshell
@@ -23,6 +24,7 @@ import Quickshell.Wayland
  */
 PanelWindow {
     id: win
+    FrameTap { name: "island" } // perfProbe frame counter
 
     property rect pillRect: Qt.rect(0, 0, 120, 28)
     readonly property var ev: DynamicIsland.current
@@ -105,16 +107,16 @@ PanelWindow {
         }
     }
     // Motion: shared Anim (modules/common/motion/Anim.qml; M3 expressive tokens, obeys reduce motion)
-    Anim { id: openAnim; target: win; property: "p"; to: 1; type: Anim.DefaultSpatial }
+    Anim { id: openAnim; target: win; property: "p"; to: 1; type: Anim.EmphasizedDecel; baseDuration: 260 }
     Anim {
         id: closeAnim
         target: win; property: "p"; to: 0; type: Anim.EmphasizedAccel; baseDuration: 220
         onFinished: DynamicIsland.closed()
     }
 
-    // width follows the event (spring) while open
+    // width follows the event while open
     property real animCapW: capW
-    Behavior on animCapW { Anim { type: Anim.DefaultSpatial; baseDuration: 300 } }
+    Behavior on animCapW { Anim { type: Anim.EmphasizedDecel; baseDuration: 220 } }
 
     readonly property color colBadge: {
         switch (shownEv?.accent) {

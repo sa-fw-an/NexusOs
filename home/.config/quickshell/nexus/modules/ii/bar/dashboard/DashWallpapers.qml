@@ -153,9 +153,13 @@ Item {
             id: grid
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.leftMargin: -Appearance.spacing.s // the cells' own margin: the pictures line up with the search row
+            Layout.rightMargin: -Appearance.spacing.s
             clip: true
             cellWidth: Math.floor(width / 4)
-            cellHeight: Math.floor(cellWidth * 0.66)
+            // whole rows only, about 3:2 each: no row is cut at the top or the bottom
+            readonly property int fitRows: Math.max(1, Math.round(height / Math.max(1, cellWidth * 0.66)))
+            cellHeight: Math.max(1, Math.floor(height / fitRows))
             model: Wallpapers.folderModel
             boundsBehavior: Flickable.StopAtBounds
             // (GNOME Background / macOS Wallpaper grids): Tab into the grid, arrows move, Enter previews

@@ -47,7 +47,7 @@ SettingsPage {
         SettingsRow {
             title: Translation.tr("Active screen edges")
             subtitle: Translation.tr("Always on: drag windows against the top and side edges to resize them. Snap layouts has no switch for it.")
-            enabled: false
+            dimmed: false // says how it is; nothing to switch
         }
     }
 
@@ -91,7 +91,7 @@ SettingsPage {
         SettingsRow {
             title: Translation.tr("New desktops")
             subtitle: Translation.tr("New desktops are created as you need them and removed when empty.")
-            enabled: false
+            dimmed: false // says how it is; nothing to switch
             StyledText {
                 text: Translation.tr("Dynamic")
                 font.pixelSize: Appearance.font.pixelSize.small

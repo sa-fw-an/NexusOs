@@ -29,6 +29,13 @@ StyledPopup {
             value: ""
         }
 
+        StyledText {
+            visible: Weather.hasData
+            text: Weather.placeText
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            color: Appearance.colors.colSubtext
+        }
+
         Repeater {
             model: Weather.hasData ? [
                 { icon: "thermostat", label: Translation.tr("Now"), value: `${Weather.data.temp} · ${Translation.tr("feels like %1").arg(Weather.data.tempFeelsLike)}` },

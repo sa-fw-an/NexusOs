@@ -7,7 +7,7 @@ import qs.modules.common.widgets
 import qs.modules.common.motion
 
 // NexusOS power menu button (SessionScreen.qml): a big round tonal button - circle at rest, a cookie
-// under the pointer / keyboard focus (MaterialShape morph), red with a 3 s countdown ring while armed,
+// under the pointer / keyboard focus (MaterialShape morph), a red 3 s countdown ring while armed,
 // a muted cookie with a tooltip when disabled.
 ColumnLayout {
     id: pc
@@ -35,8 +35,8 @@ ColumnLayout {
             shape: (pc.disabled || pc.focused || pc.hovered || pc.armed) ? pc.item.shape : MaterialShape.Shape.Circle
             // (M3 disabled spec): a disabled button keeps its container (was surfaceContainerHigh at 0.55,
             // invisible on the scrim) and only its content drops to 0.38
-            color: pc.armed ? Appearance.colors.colError
-                : (pc.focused || pc.hovered) && !pc.disabled ? Appearance.colors.colPrimaryContainer : Appearance.colors.colSecondaryContainer
+            // armed: a normal button; the ring, the label and the message carry the error colour
+            color: (pc.focused || pc.hovered) && !pc.disabled && !pc.armed ? Appearance.colors.colPrimaryContainer : Appearance.colors.colSecondaryContainer
             Behavior on color { CAnim { baseDuration: Appearance.animation.motion.defaultEffects } }
         }
         MaterialSymbol {
@@ -47,7 +47,7 @@ ColumnLayout {
             scale: pc.pressed ? 0.9 : 1
             Behavior on scale { Anim { type: Anim.FastSpatial } }
             opacity: pc.disabled ? 0.38 : 1
-            color: pc.armed ? Appearance.colors.colOnError
+            color: pc.armed ? Appearance.colors.colError
                 : (pc.focused || pc.hovered) && !pc.disabled ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSecondaryContainer
         }
         Shape { // 3 s countdown ring

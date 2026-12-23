@@ -16,7 +16,7 @@ printf -- '---- nexus-qs-run: starting qs -c %s (wrapper pid %s)\n' "$cfg" "$$" 
 # quickshell.io.socket warns PeerClosedError at the end of every Hyprland request-socket reply (HyprlandData,
 # Dock, FocusMode): ~190 lines/hour of noise. Same rule mission already passes as --log-rules; env keeps argv as is.
 export QT_LOGGING_RULES="${QT_LOGGING_RULES:+$QT_LOGGING_RULES;}quickshell.io.socket.warning=false"
-qs -c "$cfg" "$@" >&3 2>&3 &
+"$HOME/.local/bin/nexus-qs-env" qs -c "$cfg" "$@" >&3 2>&3 &
 QP=$!
 wait "$QP"; rc=$?
 # 128+N = killed by signal N, only for real signal numbers (1-64); 255 is qs's own error exit (-1), not "signal 127"

@@ -19,6 +19,7 @@
 
 #include "barDeco.hpp"
 #include "globals.hpp"
+#include "csd.hpp"
 
 extern "C" {
 #include <lua.h>
@@ -178,6 +179,13 @@ int setLuaTitle(lua_State* L) {
     return 0;
 }
 
+// NexusOS: hl.plugin.hyprbars.client_decorated(window) -> boolean, for the no_bar tag in custom/termbar.lua
+int luaClientDecorated(lua_State* L) {
+    const auto WINDOW = Config::Lua::Bindings::Internal::windowFromLuaSelectorOrObject(L, 1, "hl.plugin.hyprbars.client_decorated");
+    lua_pushboolean(L, WINDOW && clientDrawsTitleBar(WINDOW));
+    return 1;
+}
+
 APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     PHANDLE = handle;
 
@@ -245,6 +253,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "add_button", ::newLuaButton);
     HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "set_title", ::setLuaTitle);
     HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "clear_buttons", ::clearLuaButtons);
+    HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "client_decorated", ::luaClientDecorated);
 
     static auto P4 = Event::bus()->m_events.config.preReload.listen([&] { onPreConfigReload(); });
     static auto P5 = Event::bus()->m_events.config.reloaded.listen([&] { onConfigReloaded(); });

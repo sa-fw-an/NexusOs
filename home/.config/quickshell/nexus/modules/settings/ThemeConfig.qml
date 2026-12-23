@@ -7,6 +7,7 @@ import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.widgets.states
 import qs.modules.common.functions
 import qs.modules.settings.components
 
@@ -809,10 +810,6 @@ SettingsPage {
                     shape: MaterialShape.Shape.Cookie9Sided
                     familyOverride: sc.st.shape ?? "cookie"
                     color: Appearance.m3colors.m3primaryContainer
-                    rotation: scMouse.containsMouse && sc.st.shape === "cookie" ? 30 : 0
-                    scale: scMouse.containsMouse ? 1.08 : 1
-                    Behavior on rotation { Anim { type: Anim.DefaultSpatial } }
-                    Behavior on scale { Anim { type: Anim.FastSpatial } }
                 }
                 StyledText {
                     anchors.left: chip.right
@@ -893,13 +890,14 @@ SettingsPage {
                 implicitSize: 38
                 shape: MaterialShape.Shape.Cookie9Sided
                 color: sw.swatchColor
-                scale: swMouse.pressed ? 0.9 : swMouse.containsMouse || sw.active ? 1 : 0.92
                 rotation: sw.active ? 20 : 0
-                Behavior on scale {
-                    Anim { type: Anim.StandardSmall }
-                }
                 Behavior on rotation {
                     Anim { type: Anim.Standard }
+                }
+                HoverLayer {
+                    radius: width / 2
+                    hovered: swMouse.containsMouse
+                    pressed: swMouse.pressed
                 }
             }
             MaterialSymbol {

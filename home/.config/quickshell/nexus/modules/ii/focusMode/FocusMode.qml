@@ -55,14 +55,16 @@ Scope {
     function apply(enable) {
         if (enable) {
             if (saved.on) { // restored after a reload: only re-assert DND
-                if (saved.setDnd) Notifications.silent = true;
+                if (saved.setDnd) { Notifications.focusHold = true; Notifications.silent = true; }
                 root.pollNow();
                 return;
             }
             saved.on = true;
             saved.setDnd = false;
             if (Config.options.focusMode?.dnd ?? true) {
-                saved.savedSilent = Notifications.silent;
+                // delta-4: a timed Do Not Disturb is not "on" to restore: its own end time decides (dndUntil)
+                saved.savedSilent = Notifications.silent && (Notifications.dndUntil === 0 || Notifications.quietInWindow);
+                Notifications.focusHold = true;
                 Notifications.silent = true;
                 saved.setDnd = true;
             }
@@ -76,7 +78,8 @@ Scope {
             if (!saved.on) return;
             saved.on = false;
             // restore whenever Focus mode changed DND, whatever the option says now
-            if (saved.setDnd) Notifications.silent = saved.savedSilent;
+            Notifications.focusHold = false;
+            if (saved.setDnd) Notifications.silent = saved.savedSilent || Notifications.dndUntil > Date.now();
             saved.setDnd = false;
             if (saved.startedPomodoro && TimerService.pomodoroRunning) TimerService.togglePomodoro();
             saved.startedPomodoro = false;

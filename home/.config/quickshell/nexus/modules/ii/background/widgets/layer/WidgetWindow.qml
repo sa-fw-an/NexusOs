@@ -86,6 +86,25 @@ PanelWindow {
         id: canvas
         width: win.sw
         height: win.sh
+        Item { // frame times of a simulated drag (desktopWidgets dragStats)
+            id: probe
+            visible: false
+            Connections {
+                target: probe.Window.window
+                enabled: win.w?.simDrag ?? false
+                function onFrameSwapped() { WidgetRegistry.dragFrames.push(Date.now()); }
+            }
+        }
+        Rectangle { // where the widget lands when it is dropped now
+            readonly property var to: win.w && win.full ? WidgetRegistry.snap(win.w.x, win.w.y, win.w.width, win.w.height, win.sw, win.sh) : null
+            visible: win.dragging && to !== null
+            x: to?.x ?? 0; y: to?.y ?? 0
+            width: to?.w ?? 0; height: to?.h ?? 0
+            radius: win.w?.look.radius ?? 0
+            color: Qt.alpha(Appearance.colors.colPrimary, 0.14)
+            border.width: 1
+            border.color: Qt.alpha(Appearance.colors.colPrimary, 0.7)
+        }
         RegistryWidgetLoader {
             id: loader
             instanceUid: win.uid

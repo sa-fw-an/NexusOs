@@ -33,7 +33,9 @@ notify_mounted() { # dev  mountpoint  drive-object
     [[ -n $label ]] || label=$(strval "$(prop "$drive" org.freedesktop.UDisks2.Drive Model)")
     [[ -n $label ]] || label="USB drive"
     size=$(lsblk -dno SIZE "$dev" 2>/dev/null | tr -d ' ')
-    a=$(notify-send -a Files -i drive-removable-media -A open=Open -A eject=Eject \
+    # Eject needs this process, so it waits, but not for ever: after an hour INT makes notify-send close its
+    # notification and exit (its buttons would do nothing without the process)
+    a=$(timeout -s INT 3600 notify-send -a Files -i drive-removable-media -A open=Open -A eject=Eject \
         "$label connected" "${size:+$size · }${mp}")
     case "$a" in
         open) xdg-open "$mp" ;;
@@ -93,7 +95,7 @@ handle_block_device() {
     fi
     if cleartext=$(prop "$path" org.freedesktop.UDisks2.Encrypted CleartextDevice); then
         if [[ $cleartext == 'o "/"' ]]; then
-            ( a=$(notify-send -a Files -i drive-removable-media -A open="Open in Files" \
+            ( a=$(timeout -s INT 3600 notify-send -a Files -i drive-removable-media -A open="Open in Files" \
                 "Encrypted drive connected" "Open it in Files to enter its passphrase.")
               [[ $a == open ]] && nautilus --new-window >/dev/null 2>&1 ) &
         fi

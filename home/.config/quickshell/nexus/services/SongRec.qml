@@ -82,7 +82,7 @@ Singleton {
         id: musicReconizedProc
         running: false
         command: [
-            "notify-send",
+            "timeout", "-s", "INT", "600", "notify-send", // INT: notify-send closes its notification, then exits
             Translation.tr("Music Recognized"), 
             root.recognizedTrack.title + " - " + root.recognizedTrack.subtitle, 
             "-A", "Shazam",

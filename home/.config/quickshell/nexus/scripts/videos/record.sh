@@ -80,9 +80,5 @@ len=""
 img=()
 [[ -s "$thumb" ]] && img=(-i "$thumb" -h "string:image-path:$thumb")
 dir_label="${RECORDING_DIR/#$HOME\//}"
-a=$(notify-send -a "Screen recording" "${img[@]}" -A open=Open -A show="Show in Files" \
-    "Recording saved" "$dir_label$len")
-case "$a" in
-    open) xdg-open "$file" ;;
-    show) nautilus --select "$file" ;;
-esac
+# the shell adds Open / Show in Files / Delete from the hint and runs them (services/Notifications.qml)
+notify-send -a "Screen recording" "${img[@]}" -h "string:x-nexus-file:$file" "Recording saved" "$dir_label$len"

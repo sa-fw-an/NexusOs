@@ -88,7 +88,7 @@ StyledOverlayWidget {
         ColumnLayout {
             spacing: Appearance.spacing.xxs
             StyledText {
-                text: (resourceSummary.history[resourceSummary.history.length - 1] * 100).toFixed(1) + "%"
+                text: ResourceUsage.cpuReady && resourceSummary.history.length > 0 ? (resourceSummary.history[resourceSummary.history.length - 1] * 100).toFixed(1) + "%" : "--"
                 font {
                     family: Appearance.font.family.numbers
                     variableAxes: Appearance.font.variableAxes.numbers

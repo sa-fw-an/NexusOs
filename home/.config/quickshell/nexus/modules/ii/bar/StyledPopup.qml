@@ -8,7 +8,9 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import qs.modules.common.motion
+import qs.modules.common.panelmotion
 import QtQuick
+import qs.services.perfcount
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
@@ -22,7 +24,7 @@ LazyLoader {
 
     // (DMS PopoutHoverDismiss: grace timer + hover-body tracking; HIG: help tags appear after a
     // short delay): opens after 400 ms of hover (at once with click-to-show), closes 150 ms after the
-    // pointer leaves, and not while the pointer is on the popup itself. It fades in on FastEffects.
+    // pointer leaves, and not while the pointer is on the popup itself. It fades in and out (PanelMotion).
     readonly property bool wanted: !!hoverTarget && hoverTarget.containsMouse
     property bool popupHovered: false
     property bool shown: false
@@ -46,11 +48,13 @@ LazyLoader {
         interval: 150
         onTriggered: if (!root.wanted && !root.popupHovered) root.shown = false
     }
-    onShownChanged: if (!shown) popupHovered = false
-    active: shown
+    onShownChanged: { if (shown) loaded = true; else popupHovered = false; }
+    property bool loaded: false // set when it shows, cleared when its fade out has ended
+    active: loaded
 
     component: PanelWindow {
         id: popupWindow
+        FrameTap { name: "popup" } // perfProbe frame counter
         color: "transparent"
 
         // glitch fix (Caelestia / DMS: one fixed surface, input-masked to the panel): the surface covers the whole
@@ -59,8 +63,15 @@ LazyLoader {
         // a frame of the old buffer in the new geometry plus a second pop-in on top of our own fade.
         anchors { top: true; bottom: true; left: true; right: true }
 
-        mask: Region {
-            item: popupBackground
+        mask: root.shown ? openMask : passThrough
+        Region { id: openMask; item: popupBackground }
+        Region { id: passThrough } // while it fades out
+        PanelMotion {
+            id: motion
+            wanted: root.shown
+            enterMs: 150
+            exitMs: 110
+            onClosed: if (!root.shown) root.loaded = false
         }
 
         exclusionMode: ExclusionMode.Ignore
@@ -76,6 +87,7 @@ LazyLoader {
 
         StyledRectangularShadow {
             target: popupBackground
+            opacity: motion.fade
         }
 
         Rectangle {
@@ -108,10 +120,8 @@ LazyLoader {
 
             border.width: 1
             border.color: Appearance.colors.colCardBorder
-            opacity: 0
-            Component.onCompleted: opacity = 1
-            Behavior on opacity { Anim { type: Anim.FastEffects } }
-            HoverHandler { onHoveredChanged: root.popupHovered = hovered }
+            opacity: motion.fade
+            HoverHandler { enabled: root.shown; onHoveredChanged: root.popupHovered = hovered && root.shown }
         }
     }
 }

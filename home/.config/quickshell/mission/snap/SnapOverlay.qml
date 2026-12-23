@@ -402,6 +402,12 @@ Scope {
         root.previewHideReq();
         linger();
     }
+    // [x, y, w, h] as fractions -> words, for screen readers ("Layout 2: left, 67 percent wide")
+    function zoneName(f, l, z) {
+        const h = f[2] > .99 ? "" : f[0] < .01 ? "left" : f[0] + f[2] > .99 ? "right" : "middle";
+        const v = f[3] > .99 ? "" : f[1] < .01 ? "top" : f[1] + f[3] > .99 ? "bottom" : "centre";
+        return "Layout " + (l + 1) + ": " + ([v, h].filter(x => x).join(" ") || "full screen") + ", " + Math.round(f[2] * 100) + " percent wide";
+    }
     function pickHover(l, z) {
         hoverL = l; hoverZ = z;
         if (l < 0) { root.previewHideReq(); return; }
@@ -690,6 +696,10 @@ Scope {
                                     height: (modelData[1] + modelData[3]) * thumb.height - (modelData[1] + modelData[3] < .999 ? g : 0) - y
                                     radius: Tokens.radius.unsharpenmore
                                     color: hot ? root.cAccent : root.cTile
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: root.zoneName(modelData, thumb.index, index)
+                                    Accessible.selected: hot
+                                    Accessible.onPressAction: if (root.mode === "pick") root.pickApply(thumb.index, index)
                                     Behavior on color { CAnim { baseDuration: Tokens.motion.fastEffects } }
                                     MouseArea {
                                         anchors.fill: parent
@@ -746,6 +756,10 @@ Scope {
                                 readonly property bool hot: cardMouse.containsMouse || root.assistSel === index
                                 readonly property var entry: DesktopEntries.heuristicLookup(modelData.class ?? "")
                                 readonly property string icon: entry?.icon ? Quickshell.iconPath(entry.icon, true) : ""
+                                Accessible.role: Accessible.Button
+                                Accessible.name: modelData.title || modelData.class
+                                Accessible.selected: hot
+                                Accessible.onPressAction: root.assistPick(modelData)
                                 width: assist.cardW
                                 height: assist.cardH
                                 Rectangle {

@@ -2,6 +2,7 @@ import qs.modules.common.motion
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 
@@ -20,16 +21,32 @@ SettingsRow {
 
     minHeight: 92
 
-    // current value next to the title ("Off", "1.5×", "60%"); hidden when the row brings its own (CfgSlider)
-    StyledText {
-        visible: (root.control?.length ?? 1) <= 1
-        text: root.formatValue(slider.value)
-        font.pixelSize: Appearance.font.pixelSize.small
-        font.weight: Font.Medium
-        color: Appearance.colors.colPrimary
+    // reset, then the current value, next to the title ("Off", "1.5×", "60%"); the value is hidden when the row brings its
+    // own (CfgSlider). The track below always has the full width.
+    RowLayout {
+        spacing: Appearance.spacing.xs
+        HeaderIconButton { // Noctalia NValueSlider `showReset`: shown when the value is off its default
+            visible: root.showReset
+            implicitWidth: 24
+            implicitHeight: 24
+            opacity: root.atDefault ? 0 : 1
+            enabled: !root.atDefault && root.enabled
+            icon: "restore"
+            iconSize: 18
+            iconColor: Appearance.colors.colSubtext
+            tooltip: Translation.tr("Reset to default")
+            onClicked: root.moved(root.defaultValue)
+            Behavior on opacity { Anim { type: Anim.FastEffects } }
+        }
+        StyledText {
+            visible: (root.control?.length ?? 1) <= 1
+            text: root.formatValue(slider.value)
+            font.pixelSize: Appearance.font.pixelSize.small
+            font.weight: Font.Medium
+            color: Appearance.colors.colPrimary
+        }
     }
 
-    // reset to the default value (Noctalia NValueSlider `showReset`): shown when the value is off its default
     property bool showReset: !isNaN(root.defaultValue)
     readonly property bool atDefault: isNaN(root.defaultValue)
         || Math.abs(slider.value - root.defaultValue) <= (root.stepSize > 0 ? root.stepSize / 2 : Math.abs(root.to - root.from) / 1000)
@@ -65,17 +82,6 @@ SettingsRow {
             }
             Keys.onLeftPressed: { slider.decrease(); root.moved(slider.value); }
             Keys.onRightPressed: { slider.increase(); root.moved(slider.value); }
-        }
-        HeaderIconButton { // keeps its place (opacity, not visible) so the slider never changes width
-            visible: root.showReset
-            opacity: root.atDefault ? 0 : 1
-            enabled: !root.atDefault && root.enabled
-            icon: "restore"
-            iconSize: 18
-            iconColor: Appearance.colors.colSubtext
-            tooltip: "Reset to default"
-            onClicked: root.moved(root.defaultValue)
-            Behavior on opacity { Anim { type: Anim.FastEffects } }
         }
         },
         RowLayout {

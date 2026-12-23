@@ -142,7 +142,7 @@ SettingsPage {
         SettingsRow {
             title: Translation.tr("Usage indicators")
             subtitle: Translation.tr("An icon appears in the top bar while an app uses the microphone, camera or screen sharing.")
-            enabled: false
+            dimmed: false // says how it is; nothing to switch
             StyledText {
                 text: Translation.tr("Always on")
                 font.pixelSize: Appearance.font.pixelSize.small

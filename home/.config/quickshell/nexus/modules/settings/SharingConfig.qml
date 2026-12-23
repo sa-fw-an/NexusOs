@@ -1,8 +1,8 @@
 import qs.services
+import qs.modules.common
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import qs.modules.common.widgets
 import qs.modules.settings.components
 
 SettingsPage {
@@ -11,27 +11,48 @@ SettingsPage {
 
     property string hostname: ""
     property bool sshActive: false
-    property bool sshEnabled: false
+    property string sshUnit: "sshd" // Debian and Ubuntu call it ssh
     property bool sshInstalled: true
     property string ip: ""
     property string message: ""
-    property string nameMessage: "" // was shown in the Secure Shell group
+    // kept terminals (nexus-keep: tmux for interactive SSH logins)
+    property bool keepInstalled: false
+    property bool keepAvailable: false
+    property bool keepOn: false
+    readonly property string keepCommand: `ssh -t ${Quickshell.env("USER")}@${page.ip || page.hostname} .local/bin/nexus-keep`
+    property string nameMessage: ""
     // Remote desktop (nexus-rdp user service)
     readonly property string rdpBin: Quickshell.env("HOME") + "/.local/bin/"
     property bool rdpInstalled: false
     property bool rdpActive: false
     property bool rdpHasPassword: false
     property string rdpMessage: ""
+    readonly property string tunnelHost: Config.options.sharing.rdpTunnelHostname.trim()
+    readonly property string tunnelCommand: `cloudflared access rdp --hostname ${page.tunnelHost} --url rdp://localhost:13389`
 
+    property bool sendInstalled: false
     Runner { id: runner }
     function refresh() {
-        runner.run(["bash", "-c", "hostnamectl --static; systemctl is-active sshd; systemctl is-enabled sshd; ip -4 -o addr show scope global | awk '{print $4}' | cut -d/ -f1 | head -1"], (c, out) => {
+        runner.run(["bash", "-c", "hostnamectl --static; u=sshd; [ \"$(systemctl show -p LoadState --value sshd)\" = loaded ] || u=ssh; echo \"$u $(systemctl show -p LoadState --value $u)\"; systemctl is-active $u; ip -4 -o addr show scope global | awk '{print $4}' | cut -d/ -f1 | head -1"], (c, out) => {
             const l = out.split("\n");
             page.hostname = l[0].trim();
-            page.sshActive = l[1].trim() === "active";
-            page.sshEnabled = l[2].trim() === "enabled";
-            page.sshInstalled = !/not-found|No such/.test(l[2]);
+            const [unit, load] = (l[1] ?? "").trim().split(" ");
+            page.sshInstalled = load === "loaded";
+            if (page.sshInstalled) page.sshUnit = unit;
+            page.sshActive = (l[2] ?? "").trim() === "active";
             page.ip = (l[3] ?? "").trim();
+        });
+    }
+    readonly property Timer sendCheck: Timer {
+        interval: 0; running: true
+        onTriggered: runner.run(["sh", "-c", "command -v localsend"], code => page.sendInstalled = code === 0)
+    }
+    function refreshKeep() {
+        runner.run(["bash", "-c", "command -v tmux >/dev/null && echo yes || echo no; test -x \"$1\" && \"$1\" --status", "x", page.rdpBin + "nexus-keep"], (c, out) => {
+            const l = out.split("\n");
+            page.keepAvailable = l[0].trim() === "yes";
+            page.keepInstalled = c === 0;
+            page.keepOn = (l[1] ?? "").trim() === "on";
         });
     }
     function setRdp(on) {
@@ -57,7 +78,7 @@ SettingsPage {
             page.rdpHasPassword = (l[2] ?? "").trim() === "yes";
         });
     }
-    Component.onCompleted: { refresh(); refreshRdp(); }
+    Component.onCompleted: { refresh(); refreshKeep(); refreshRdp(); }
 
     SettingsGroup {
         SettingsRow {
@@ -92,11 +113,33 @@ SettingsPage {
             enabled: page.sshInstalled
             checked: page.sshActive
             onToggled: v => {
-                if (v) runner.run(["systemctl", "enable", "--now", "sshd"], code => {
+                if (v) runner.run(["systemctl", "enable", "--now", page.sshUnit], code => {
                     page.message = code === 0 ? "" : Translation.tr("Remote login couldn't be turned on.");
                     page.refresh();
                 });
                 else confirmOff.open();
+            }
+        }
+        SettingsSwitchRow {
+            title: Translation.tr("Keep terminals running")
+            visible: page.keepInstalled
+            subtitle: !page.keepAvailable ? Translation.tr("tmux isn't installed.")
+                : Translation.tr("If the connection drops, your next login continues where you left off. Commands and file copies over SSH are not affected.")
+            enabled: page.keepAvailable
+            checked: page.keepOn
+            onToggled: v => runner.run([page.rdpBin + "nexus-keep", v ? "--on" : "--off"], code => {
+                page.message = code === 0 ? "" : Translation.tr("This setting couldn't be changed.");
+                page.refreshKeep();
+            })
+        }
+        SettingsRow {
+            visible: page.keepInstalled && page.keepAvailable && !page.keepOn && page.sshActive
+            title: Translation.tr("Keep a single terminal running")
+            subtitle: Translation.tr("Run this on the other computer. Run it again to come back.") + "\n" + page.keepCommand
+            SettingsButton {
+                label: copiedKeep.running ? Translation.tr("Copied") : Translation.tr("Copy command")
+                onClicked: { Quickshell.clipboardText = page.keepCommand; copiedKeep.restart(); }
+                Timer { id: copiedKeep; interval: 2000 }
             }
         }
         SettingsRow {
@@ -132,16 +175,48 @@ SettingsPage {
                 placeholderText: page.rdpHasPassword ? Translation.tr("Change password") : Translation.tr("New password")
                 onAccepted: page.saveRdpPassword()
             }
-            SettingsButton { // Enter was the only way to save it (mouse first)
+            SettingsButton {
                 label: Translation.tr("Save")
                 enabled: rdpPw.text.length > 0
                 onClicked: page.saveRdpPassword()
+            }
+        }
+        CfgText {
+            visible: page.rdpInstalled
+            title: Translation.tr("Tunnel address for remote desktop")
+            subtitle: Translation.tr("The Cloudflare host name that leads to this computer's port 3389. Leave it empty if you have none.")
+            path: "sharing.rdpTunnelHostname"
+            placeholder: "rdp.example.com"
+        }
+        SettingsRow {
+            title: Translation.tr("Connect from outside your network")
+            subtitle: Translation.tr("Run this on the other computer, then connect its remote desktop app to localhost:13389. It needs cloudflared.") + "\n" + page.tunnelCommand
+            visible: page.rdpInstalled && page.tunnelHost.length > 0
+            SettingsButton {
+                id: copyTunnel
+                label: copiedTimer.running ? Translation.tr("Copied") : Translation.tr("Copy command")
+                onClicked: { Quickshell.clipboardText = page.tunnelCommand; copiedTimer.restart(); }
+                Timer { id: copiedTimer; interval: 2000 }
             }
         }
         SettingsRow {
             visible: page.rdpMessage.length > 0
             title: page.rdpMessage
             minHeight: 44
+        }
+    }
+
+    // LocalSend runs only while its window is open: no start at login, no service
+    SettingsGroup {
+        title: Translation.tr("Nearby devices")
+        visible: page.sendInstalled
+        SettingsRow {
+            title: Translation.tr("Send and receive files with LocalSend")
+            subtitle: Translation.tr("For phones and computers on the same network that have LocalSend. This laptop can be found and can receive only while the LocalSend window is open. In Files, right-click a file and choose Send to a nearby device.")
+            SettingsButton {
+                label: Translation.tr("Open")
+                onClicked: Quickshell.execDetached(["localsend"])
+            }
         }
     }
 
@@ -176,7 +251,10 @@ SettingsPage {
                 label: Translation.tr("Turn off")
                 destructive: true // cuts off SSH sessions, so red like GNOME's destructive actions
                 onClicked: {
-                    runner.run(["systemctl", "disable", "--now", "sshd"], () => page.refresh());
+                    runner.run(["systemctl", "disable", "--now", page.sshUnit], code => {
+                        page.message = code === 0 ? "" : Translation.tr("Remote login couldn't be turned off.");
+                        page.refresh();
+                    });
                     confirmOff.close();
                 }
             }

@@ -115,8 +115,8 @@ SettingsPage {
     }
 
     SettingsGroup {
-        title: Translation.tr("Launcher")
-        description: Translation.tr("The search in the shell's overview (Super).")
+        title: Translation.tr("Desktop grid search")
+        description: Translation.tr("The search field above the desktop grid.")
         CfgSwitch {
             title: Translation.tr("Typo-tolerant matching")
             subtitle: Translation.tr("Finds results despite typos, but may miss acronyms.")
@@ -126,7 +126,7 @@ SettingsPage {
     }
 
     SettingsGroup {
-        title: Translation.tr("Launcher prefixes")
+        title: Translation.tr("Desktop grid prefixes")
         description: Translation.tr("Type one of these first to search only that kind of result.")
         CfgText { title: Translation.tr("Actions"); path: "search.prefix.action"; fieldWidth: 80 }
         CfgText { title: Translation.tr("Clipboard"); path: "search.prefix.clipboard"; fieldWidth: 80 }

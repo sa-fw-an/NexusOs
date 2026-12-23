@@ -70,7 +70,7 @@ SettingsPage {
             title: Translation.tr("Calendar")
             subtitle: Translation.tr("First day of the week and date names in the calendar.")
             path: "calendar.locale"
-            comboWidth: 220
+            comboWidth: 280
             options: ["en-GB", "en-US", "de-DE", "fr-FR", "es-ES", "it-IT", "pt-BR", "nl-NL", "sv-SE", "pl-PL", "ru-RU", "ja-JP", "zh-CN", "ko-KR", "hi-IN", "ar-SA"]
                 .map(c => ({ label: `${Qt.locale(c.replace("-", "_")).nativeLanguageName} (${Qt.locale(c.replace("-", "_")).nativeTerritoryName})`, value: c }))
         }

@@ -7,6 +7,7 @@ import qs.modules.common.widgets.surface
 import qs.modules.common.widgets.states
 import qs.modules.common.motion
 import qs.modules.common.functions
+import qs.modules.ii.captureBar.flow
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -24,6 +25,8 @@ import Quickshell.Hyprland
  * so recordings started by SUPER+SHIFT+R are seen too).
  * Look and window: DisplayModePanel (fixed full-screen overlay surface input-masked to the box, focus grab,
  * Esc / click outside closes). Backend: capture.sh (grim / slurp / wl-copy) and scripts/videos/record.sh.
+ * The Selection modes open the area selector (regionSelector), the same one as Shift+Print; the timer is
+ * flow/CaptureFlow (visible countdown with Cancel; the toolbar shortcut cancels it too).
  */
 Scope {
     id: root
@@ -69,24 +72,58 @@ Scope {
         root.open = true;
     }
     function hide() { root.open = false; root.optionsOpen = false; }
-    function toggle() { root.open ? root.hide() : root.show(); }
+    function toggle() { CaptureFlow.counting ? CaptureFlow.cancel() : root.open ? root.hide() : root.show(); }
     function choose(i) { root.sel = i; opts.mode = i; }
 
-    function go() {
+    function go(timer = opts.timer, saveTo = opts.saveTo) {
         if (root.recording) { root.stopRecording(); return; }
         const m = root.modes[root.sel];
         if (!m) return;
         const script = Quickshell.shellPath("modules/ii/captureBar/capture.sh");
         const scr = root.targetScreen?.name ?? ActiveScreen.name;
         root.hide();
-        if (m.record) {
-            Quickshell.execDetached(["bash", script, "record", m.id, opts.sound ? "1" : "0", `${opts.timer}`]);
-            root.recStart = Date.now() + opts.timer * 1000;
+        if (m.id === "selection") {
+            areaSoon.record = m.record;
+            areaSoon.timer = timer;
+            areaSoon.saveTo = saveTo;
+            areaSoon.restart();
+        } else if (m.id === "window") {
+            pick.scr = scr;
+            pick.timer = timer;
+            pick.saveTo = saveTo;
+            pick.running = true; // which window first, then the timer (macOS)
+        } else if (m.record) {
+            CaptureFlow.start(timer, scr, ["bash", script, "record", m.id, opts.sound ? "1" : "0"]);
+            root.recStart = Date.now() + timer * 1000;
             recPoll.start();
         } else {
-            Quickshell.execDetached(["bash", script, "shot", m.id, opts.saveTo, `${opts.timer}`, scr]);
+            CaptureFlow.start(timer, scr, ["bash", script, "shot", m.id, saveTo, scr]);
         }
     }
+    Timer { // the selector freezes the screen as it opens: let the toolbar fade out first
+        id: areaSoon
+        property bool record: false
+        property int timer: 0
+        property string saveTo: ""
+        interval: 350
+        onTriggered: CaptureFlow.areaRequested(areaSoon.record, opts.sound, areaSoon.saveTo, areaSoon.timer)
+    }
+    Process {
+        id: pick
+        property string scr: ""
+        property int timer: 0
+        property string saveTo: ""
+        command: ["bash", Quickshell.shellPath("modules/ii/captureBar/capture.sh"), "pick"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const address = text.trim();
+                if (address.length > 0) // empty = Esc
+                    CaptureFlow.start(pick.timer, pick.scr, ["env", "CAPTURE_NOWAIT=1", "bash",
+                        Quickshell.shellPath("modules/ii/captureBar/capture.sh"), "shot", "window", pick.saveTo, pick.scr, address]);
+            }
+        }
+    }
+    CaptureCountdown {}
     function stopRecording() {
         root.hide();
         Quickshell.execDetached(["bash", Directories.recordScriptPath]); // record.sh stops a running wf-recorder
@@ -124,6 +161,14 @@ Scope {
         function toggle(): void { root.toggle(); }
         function open(): void { root.show(); }
         function close(): void { root.hide(); }
+        function cancel(): void { CaptureFlow.cancel(); }
+        // mode index 0-4, seconds to wait, "folder" | "clipboard": the toolbar's Capture button for scripts
+        function start(mode: int, timer: int, saveTo: string): void {
+            if (GlobalStates.screenLocked || !root.modes[mode]) return;
+            root.openedOn = ActiveScreen.name;
+            root.sel = mode;
+            root.go(timer, saveTo);
+        }
         // what a capture would do, without capturing (test hook): mode index 0-4
         function plan(mode: int): string {
             const m = root.modes[mode];
@@ -131,7 +176,7 @@ Scope {
             return `${m.record ? "record" : "shot"} ${m.id} saveTo=${opts.saveTo} timer=${opts.timer} sound=${opts.sound} screen=${root.targetScreen?.name ?? ""} recording=${root.recording}`;
         }
         function status(): string {
-            return JSON.stringify({ open: root.open, mode: root.sel, options: root.optionsOpen, recording: root.recording, saveTo: opts.saveTo, timer: opts.timer, sound: opts.sound });
+            return JSON.stringify({ open: root.open, mode: root.sel, options: root.optionsOpen, recording: root.recording, saveTo: opts.saveTo, timer: opts.timer, sound: opts.sound, countdown: CaptureFlow.left });
         }
     }
     GlobalShortcut {
@@ -141,7 +186,7 @@ Scope {
     }
     Connections {
         target: GlobalStates
-        function onScreenLockedChanged() { if (GlobalStates.screenLocked) root.hide(); }
+        function onScreenLockedChanged() { if (GlobalStates.screenLocked) { root.hide(); CaptureFlow.cancel(); } }
     }
     Timer { id: fadeOut; interval: 140 }
     onOpenChanged: root.open ? recPoll.start() : fadeOut.restart()

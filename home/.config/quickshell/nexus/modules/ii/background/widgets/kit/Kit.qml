@@ -56,6 +56,8 @@ Singleton {
         property color colTooltip: "#2e3036"
         property color colOnTooltip: "#eff0f7"
         property color colOnSurfaceVariant: "#44474e"
+        property color colCard: "#ededf4"
+        property color colCardBorder: "#d3d4dc"
         property color colLayer2: "#e7e8ee"
         property color colLayer2Hover: "#dfe0e6"
     }

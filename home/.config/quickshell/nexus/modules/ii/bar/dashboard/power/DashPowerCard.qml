@@ -84,12 +84,18 @@ Rectangle {
                 Accessible.role: Accessible.StaticText
                 Accessible.name: text
             }
-            StyledText {
-                visible: Battery.available && Battery.health > 0
-                text: Translation.tr("Health %1%").arg(Math.round(Battery.health))
-                color: Battery.health < 60 ? Appearance.m3colors.m3error : Appearance.colors.colSubtext
-                font.pixelSize: Appearance.font.pixelSize.smaller
-            }
+        }
+        StyledText { // what "health" means, in words; red only once the battery is worn enough to replace
+            Layout.fillWidth: true
+            Layout.topMargin: -4
+            Layout.leftMargin: 18 + Appearance.spacing.s
+            visible: Battery.available && Battery.health > 0
+            readonly property bool worn: Battery.health < 40
+            text: worn ? Translation.tr("Holds %1% of its original charge. Time to replace it.").arg(Math.round(Battery.health))
+                : Translation.tr("Holds %1% of its original charge").arg(Math.round(Battery.health))
+            wrapMode: Text.Wrap
+            color: worn ? Appearance.m3colors.m3error : Appearance.colors.colSubtext
+            font.pixelSize: Appearance.font.pixelSize.smaller
         }
 
         Rectangle { // the segmented row (SettingsSegmented look, stretched)

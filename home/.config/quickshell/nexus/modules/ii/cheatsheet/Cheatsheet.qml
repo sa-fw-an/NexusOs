@@ -5,6 +5,7 @@ import qs.modules.common.widgets
 import qs.modules.common.widgets.surface
 import qs.modules.common.functions
 import qs.modules.common.motion
+import qs.modules.common.panelmotion
 import qs.modules.common.shortcuts
 import QtQuick
 import QtQuick.Layouts
@@ -22,14 +23,21 @@ import Quickshell.Hyprland
  * Media, Screens); "... 1".."... 10" and "... Left/Right/Up/Down" variants collapse into one row; the
  * same action on two combos is one row with "or".
  * Clock language: a centred panel, category icons in cookies, key caps as small rounded pills.
- * Type to filter, Esc closes. Opens on the active screen. Nothing exists or runs while closed (Loader).
+ * Type to filter, Esc closes. Opens on the active screen. Built in the background at its first use, once the binds are
+ * known, and then kept: hidden it has no window and nothing runs in it.
  */
 Scope {
     id: root
 
-    function toggle() { if (loader.active) loader.active = false; else open(); }
-    function open() { screenName = ActiveScreen.name; loader.active = true; }
-    function close() { loader.active = false; }
+    property bool wanted: false // the open state
+    property bool built: false
+    property bool sheetReady: false
+    property var rows: []
+    property string bindsText: ""
+    function toggle() { if (root.wanted) root.close(); else root.open(); }
+    function open() { if (!root.wanted) screenName = ActiveScreen.name; root.wanted = true; bindsProc.running = true; }
+    function close() { root.wanted = false; }
+    onWantedChanged: GlobalStates.cheatsheetOpen = root.wanted
     property string screenName: ""
 
     // ---------- bind data -> categories ----------
@@ -37,7 +45,7 @@ Scope {
         { id: "windows",  name: Translation.tr("Windows"),        icon: "select_window" },
         { id: "desktops", name: Translation.tr("Desktops"),       icon: "view_carousel" },
         { id: "launch",   name: Translation.tr("Launch"),         icon: "rocket_launch" },
-        { id: "extras",   name: Translation.tr("NexusOS extras"), icon: "auto_awesome" },
+        { id: "extras",   name: Translation.tr("System and tools"), icon: "auto_awesome" },
         { id: "media",    name: Translation.tr("Media"),          icon: "music_note" },
         { id: "screens",  name: Translation.tr("Screens"),        icon: "desktop_windows" },
     ]
@@ -113,23 +121,49 @@ Scope {
         return rowOrder.map(k => rows[k]);
     }
 
-    Loader {
-        id: loader
-        active: false
-        onActiveChanged: GlobalStates.cheatsheetOpen = active
+    Process { // on every opening; the rows are only remade when the binds have changed
+        id: bindsProc
+        command: ["hyprctl", "binds", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (text !== root.bindsText) {
+                    try { root.rows = root.build(JSON.parse(text)); root.bindsText = text; } catch (e) { console.log("cheatsheet: bad binds json", e); }
+                }
+                root.built = true;
+            }
+        }
+    }
 
-        sourceComponent: PanelWindow {
+    LazyLoader {
+        activeAsync: root.built
+        onItemChanged: root.sheetReady = true // every row exists now
+
+        component: PanelWindow {
             id: win
-            visible: true
+            visible: motion.mapped
+            // from the screen: a hidden window has another size, and the columns must not change with it
+            readonly property real sw: win.screen?.width ?? 1920
+            readonly property real sh: win.screen?.height ?? 1080
             screen: Quickshell.screens.find(s => s.name === root.screenName) ?? ActiveScreen.screen
             anchors { top: true; bottom: true; left: true; right: true }
             exclusiveZone: 0
             color: "transparent"
             WlrLayershell.namespace: "quickshell:cheatsheet"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            WlrLayershell.keyboardFocus: root.wanted ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            mask: root.wanted ? null : passThrough
+            Region { id: passThrough }
 
-            property var rows: []
+            readonly property var rows: root.rows
+            PanelMotion {
+                id: motion
+                wanted: root.wanted && root.sheetReady
+                onClosed: { search.text = ""; cardsFlick.contentY = 0; } // the next opening starts afresh
+            }
+            Connections {
+                target: root
+                function onWantedChanged() { if (root.wanted) search.forceActiveFocus(); }
+            }
             property string filter: ""
             readonly property var shown: {
                 const q = filter.trim().toLowerCase();
@@ -138,37 +172,26 @@ Scope {
                     || r.combos.some(c => c.join(" ").toLowerCase().includes(q)));
             }
 
-            Process {
-                running: true
-                command: ["hyprctl", "binds", "-j"]
-                stdout: StdioCollector {
-                    onStreamFinished: { try { win.rows = root.build(JSON.parse(text)); } catch (e) { console.log("cheatsheet: bad binds json", e); } }
-                }
-            }
-
             // dim + click outside closes
             Rectangle {
                 anchors.fill: parent
                 color: Appearance.m3colors.m3scrim
-                opacity: 0.35 * panel.appear
+                opacity: 0.35 * motion.fade
                 MouseArea { anchors.fill: parent; onClicked: root.close() }
             }
 
             // ---- the panel
             Rectangle {
                 id: panel
-                property real appear: 0
-                Component.onCompleted: appear = 1
-                Behavior on appear { Anim { type: Anim.Standard } }
                 // keep clear of the bar (top) and the dock (bottom): centred in the space between them
                 readonly property real topReserve: Appearance.sizes.barHeight + 8
                 readonly property real bottomReserve: (Config.options?.dock?.height ?? 60) + 32
                 anchors.centerIn: parent
-                anchors.verticalCenterOffset: (topReserve - bottomReserve) / 2 + 16 * (1 - appear)
-                opacity: appear
-                scale: 0.97 + 0.03 * appear
-                width: Math.min(win.width - 80, 1180)
-                height: Math.min(win.height - topReserve - bottomReserve - 32, header.height + cardsFlick.contentHeight + 24 * 2 + 16)
+                anchors.verticalCenterOffset: (topReserve - bottomReserve) / 2
+                opacity: motion.fade
+                transform: Translate { y: 16 * motion.shift }
+                width: Math.min(win.sw - 80, 1180)
+                height: Math.min(win.sh - topReserve - bottomReserve - 32, header.height + cardsFlick.contentHeight + 24 * 2 + 16)
                 radius: Appearance.rounding.windowRounding // a window, like Settings
                 color: Appearance.m3colors.m3surfaceContainerLow
                 border.width: 1
@@ -186,7 +209,7 @@ Scope {
                     rightPadding: 0
                     icon: "keyboard"
                     title: Translation.tr("Keyboard shortcuts")
-                    subtitle: Translation.tr("%1 shortcuts · live from your Hyprland config").arg(win.rows.length)
+                    subtitle: Translation.tr("%1 shortcuts · your current keys").arg(win.rows.length)
                     SearchField {
                         id: search
                         Layout.preferredWidth: 300

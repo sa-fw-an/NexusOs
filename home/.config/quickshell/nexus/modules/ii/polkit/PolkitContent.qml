@@ -6,6 +6,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.motion
+import qs.modules.common.panelmotion
 import qs.modules.common.widgets.surface
 
 Item {
@@ -22,12 +23,20 @@ Item {
         }
     }
 
+    property bool details: false
     function submit() {
         if (!PolkitService.responseRequired || !PolkitService.interactionAvailable) return;
         PolkitService.submit(inputField.text);
     }
     Connections {
         target: PolkitService
+        // a new request while the last dialog was still fading out uses the same field
+        function onActiveChanged() {
+            if (!PolkitService.active) return;
+            root.details = false;
+            inputField.text = "";
+            if (inputField.enabled) inputField.forceActiveFocus(); else root.forceActiveFocus();
+        }
         function onInteractionAvailableChanged() {
             if (!PolkitService.interactionAvailable) return;
             inputField.text = "";
@@ -41,11 +50,9 @@ Item {
         id: bg
         anchors.fill: parent
         color: Appearance.colors.colScrim
-        opacity: dialog.on ? 1 : 0
-        Behavior on opacity {
-            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-        }
+        opacity: motion.fade
     }
+    PanelMotion { id: motion; wanted: PolkitService.active }
 
     // NexusOS: the Settings dialog look (SettingsDialog): card surface, title + description, SettingsTextField,
     // SettingsButtons. Behaviour unchanged (same field, submit / cancel / Esc, focus on new interaction).
@@ -59,14 +66,8 @@ Item {
         color: Appearance.m3colors.m3surfaceContainerHigh
         border.width: 1
         border.color: Appearance.colors.colCardBorder
-        // symmetric enter (EmphasizedDecel) and exit (EmphasizedAccel) on the motion tokens
-        property bool entered: false
-        readonly property bool on: entered && PolkitService.active
-        Component.onCompleted: entered = true
-        opacity: on ? 1 : 0
-        scale: on ? 1 : 0.97
-        Behavior on opacity { Anim { type: PolkitService.active ? Anim.EmphasizedDecel : Anim.EmphasizedAccel } }
-        Behavior on scale { Anim { type: PolkitService.active ? Anim.EmphasizedDecel : Anim.EmphasizedAccel } }
+        opacity: motion.fade
+        transform: Translate { y: 12 * motion.shift }
 
         ColumnLayout {
             id: dialogColumn
@@ -90,7 +91,8 @@ Item {
                 StyledText {
                     id: titleText
                     Layout.fillWidth: true
-                    text: Translation.tr("Authentication")
+                    text: PolkitService.title
+                    wrapMode: Text.Wrap
                     font.family: Appearance.font.family.title
                     font.pixelSize: Appearance.font.pixelSize.title
                     font.variableAxes: Appearance.font.variableAxes.title
@@ -105,6 +107,34 @@ Item {
                 text: PolkitService.cleanMessage
                 wrapMode: Text.Wrap
                 font.pixelSize: Appearance.font.pixelSize.smallie
+                color: Appearance.colors.colSubtext
+            }
+
+            RowLayout { // whose password, and the raw action for those who want it
+                Layout.fillWidth: true
+                Layout.topMargin: -8
+                visible: PolkitService.actionId.length > 0
+                spacing: Appearance.spacing.s
+                StyledText {
+                    Layout.fillWidth: true
+                    text: PolkitService.account.length > 0 ? Translation.tr("Account: %1").arg(PolkitService.account) : ""
+                    elide: Text.ElideRight
+                    font.pixelSize: Appearance.font.pixelSize.smallie
+                    color: Appearance.colors.colOnLayer0
+                }
+                SettingsButton {
+                    label: root.details ? Translation.tr("Hide details") : Translation.tr("Details")
+                    onClicked: root.details = !root.details
+                }
+            }
+            StyledText {
+                Layout.fillWidth: true
+                Layout.topMargin: -8
+                visible: root.details && PolkitService.actionId.length > 0
+                text: PolkitService.actionId
+                wrapMode: Text.WrapAnywhere
+                font.family: Appearance.font.family.monospace
+                font.pixelSize: Appearance.font.pixelSize.smaller
                 color: Appearance.colors.colSubtext
             }
 

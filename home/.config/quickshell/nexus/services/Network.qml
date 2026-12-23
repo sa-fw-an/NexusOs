@@ -55,13 +55,34 @@ Singleton {
                         : "signal_wifi_bad"
 
     // Control
-    function enableWifi(enabled = true): void {
+    // This laptop is used over SSH and Remote Desktop: turning Wi-Fi off cuts them, and nobody far away can turn it on
+    // again. So "off" needs a second, deliberate step, whoever asks. Not when a cable carries the connection or
+    // when there is no connection to lose.
+    readonly property bool remoteAtRisk: !root.ethernet && (root.active !== null || root.networkName !== ""
+        || (root.wifiStatus !== "disconnected" && root.wifiStatus !== "disabled"))
+    readonly property string dropText: Translation.tr("SSH and Remote Desktop will drop, and only someone at this laptop can bring them back.")
+    property bool offAsked: false // waiting for the second step
+    property double offAskedAt: 0
+    Timer { id: offTimer; interval: 6000; onTriggered: root.offAsked = false }
+    // false = nothing happened yet: ask, then call it again (or with confirmed = true)
+    function enableWifi(enabled = true, confirmed = false): bool {
+        if (!enabled && !confirmed && root.remoteAtRisk) {
+            if (!root.offAsked) {
+                root.offAsked = true;
+                root.offAskedAt = Date.now();
+                offTimer.restart();
+                return false;
+            }
+            if (Date.now() - root.offAskedAt < 400) return false; // a double click is not a second step
+        }
+        root.offAsked = false;
         const cmd = enabled ? "on" : "off";
         enableWifiProc.exec(["nmcli", "radio", "wifi", cmd]);
+        return true;
     }
 
-    function toggleWifi(): void {
-        enableWifi(!wifiEnabled);
+    function toggleWifi(): bool {
+        return enableWifi(!wifiEnabled);
     }
 
     function rescanWifi(): void {

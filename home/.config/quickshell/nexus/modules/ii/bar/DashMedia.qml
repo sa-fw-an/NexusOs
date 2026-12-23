@@ -4,8 +4,10 @@ import qs.services.media
 import qs.services.dashboard
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.widgets.surface
 import qs.modules.common.functions
 import qs.modules.ii.bar.dashboard
+import qs.modules.ii.bar.dashboard.media
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Services.Pipewire
@@ -93,39 +95,7 @@ Item {
                                 font.pixelSize: Appearance.font.pixelSize.smaller
                             }
                         }
-                        Rectangle { // per-app volume
-                            id: bar
-                            Layout.fillWidth: true
-                            implicitHeight: 8
-                            radius: 4
-                            color: Appearance.colors.colSecondaryContainer
-                            Rectangle {
-                                height: parent.height
-                                radius: 4
-                                width: Math.max(8, parent.width * Math.min(1, appRow.modelData.audio?.volume ?? 0))
-                                color: Appearance.colors.colPrimary
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                anchors.topMargin: -6
-                                anchors.bottomMargin: -6
-                                cursorShape: Qt.PointingHandCursor
-                                function setAt(x) { if (appRow.modelData.audio) appRow.modelData.audio.volume = Math.max(0, Math.min(1, x / bar.width)); }
-                                onPressed: ev => setAt(ev.x)
-                                onPositionChanged: ev => { if (pressed) setAt(ev.x); }
-                                // the wheel nudges it 5 % a notch, like the bar's volume
-                                property real wheelAcc: 0 // per 120 notch, so a touchpad doesn't jump (DashVSlider)
-                                onWheel: ev => {
-                                    const a = appRow.modelData.audio;
-                                    if (!a) return;
-                                    wheelAcc += ev.angleDelta.y;
-                                    const steps = Math.trunc(wheelAcc / 120);
-                                    if (steps === 0) return;
-                                    wheelAcc -= steps * 120;
-                                    a.volume = Math.max(0, Math.min(1, a.volume + 0.05 * steps));
-                                }
-                            }
-                        }
+                        VolumeBar { Layout.fillWidth: true; audio: appRow.modelData.audio }
                     }
                 }
             }
@@ -157,8 +127,34 @@ Item {
                         color: Appearance.colors.colOnSurfaceVariant
                         font.pixelSize: Appearance.font.pixelSize.smallie
                     }
+                    RowLayout { // the volume of the device in use (GNOME Settings Sound, DankMaterialShell AudioTab)
+                        id: devVolume
+                        readonly property var audio: (devCard.modelData.sink ? Audio.sink : Audio.source)?.audio ?? null
+                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                        height: 28
+                        visible: devCard.devices.length > 0 && devVolume.audio !== null
+                        spacing: Appearance.spacing.s
+                        HeaderIconButton {
+                            implicitWidth: 28; implicitHeight: 28; iconSize: 18
+                            readonly property bool muted: devVolume.audio?.muted ?? false
+                            icon: devCard.modelData.sink ? (muted ? "volume_off" : "volume_up") : (muted ? "mic_off" : "mic")
+                            iconColor: muted ? Appearance.colors.colError : Appearance.colors.colOnSurfaceVariant
+                            tooltip: muted ? Translation.tr("Unmute") : Translation.tr("Mute")
+                            onClicked: if (devVolume.audio) devVolume.audio.muted = !muted
+                        }
+                        VolumeBar { Layout.fillWidth: true; audio: devVolume.audio }
+                        StyledText {
+                            Layout.preferredWidth: 40
+                            horizontalAlignment: Text.AlignRight
+                            text: `${Math.round((devVolume.audio?.volume ?? 0) * 100)}%`
+                            color: Appearance.colors.colOnSurfaceVariant
+                            font.family: Appearance.font.family.numbers
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                        }
+                    }
                     ListView {
                         anchors.fill: parent
+                        anchors.bottomMargin: devVolume.visible ? devVolume.height + Appearance.spacing.s : 0
                         clip: true
                         spacing: Appearance.spacing.xs
                         boundsBehavior: Flickable.StopAtBounds

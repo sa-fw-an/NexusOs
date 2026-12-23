@@ -5,6 +5,7 @@ import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.services
 import qs.modules.common.motion
+import qs.modules.ii.captureBar.flow
 import QtQuick
 import QtQuick.Shapes
 import QtQuick.Controls
@@ -33,10 +34,12 @@ PanelWindow {
     // TODO: Ask: sidebar AI
     enum SnipAction { Copy, Edit, Search, CharRecognition, Record, RecordWithSound } 
     enum SelectionMode { RectCorners, Circle }
-    enum Phase { Select, Post, Review, Countdown }
+    enum Phase { Select, Post, Review }
     property var action: RegionSelection.SnipAction.Copy
     property var selectionMode: RegionSelection.SelectionMode.RectCorners
     property var phase: RegionSelection.Phase.Select
+    property string saveTo: ""  // "folder" | "clipboard" from the capture toolbar, else ""
+    property int delay: 0       // its timer (s)
     signal dismiss()
 
     // Styles
@@ -82,13 +85,29 @@ PanelWindow {
     property list<point> points: []
     property var mouseButton: null
     property var imageRegions: []
+    property int barHeight: 0
+    Process {
+        running: true
+        command: ["hyprctl", "getoption", "plugin:hyprbars:bar_height", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: { try { root.barHeight = JSON.parse(text).int ?? 0; } catch (e) { root.barHeight = 0; } }
+        }
+    }
+    // tags set by ~/.config/hypr/custom/termbar.lua on windows without the title bar (same test in capture.sh)
+    function titleBarHeight(w) {
+        const tags = Array.isArray(w.tags) ? w.tags : [];
+        return w.fullscreen === 2 || tags.some(t => /^nx-(nobar|csd)\*?$/.test(t)) ? 0 : root.barHeight;
+    }
     readonly property list<var> windowRegions: RegionFunctions.filterWindowRegionsByLayers(
         root.windows.filter(w => w.workspace.id === root.activeWorkspaceId),
         root.layerRegions
     ).map(window => {
+        // the compositor draws the title bar above the window's own area: it belongs to the picture
+        const top = window.at[1] - root.monitorOffsetY;
+        const bar = Math.max(0, Math.min(root.titleBarHeight(window), top));
         return {
-            at: [window.at[0] - root.monitorOffsetX, window.at[1] - root.monitorOffsetY],
-            size: [window.size[0], window.size[1]],
+            at: [window.at[0] - root.monitorOffsetX, top - bar],
+            size: [window.size[0], window.size[1] + bar],
             class: window.class,
             title: window.title,
         }
@@ -261,12 +280,14 @@ PanelWindow {
 
     // ---------------- NexusOS screenshot flow (Copy / Edit actions) ----------------
     // select (drag, click a window, or click empty space for the whole screen) -> review: rounded cut-out,
-    // size pill, toolbar (Copy, Save, Edit, Window, Screen, 3 s timer) -> act. Other actions snip at once.
+    // size pill, toolbar (Copy, Save, Edit, Window, Screen, timer) -> act. Other actions snip at once.
     readonly property bool isShot: root.action === RegionSelection.SnipAction.Copy || root.action === RegionSelection.SnipAction.Edit
     readonly property bool hasRegion: root.regionWidth > 2 && root.regionHeight > 2
     readonly property int pxW: Math.round(root.regionWidth * root.monitorScale)
     readonly property int pxH: Math.round(root.regionHeight * root.monitorScale)
-    property int countdown: 0
+    readonly property string primaryKind: root.saveTo === "folder" ? "save" : "copy" // Enter and the filled button
+    // the toolbar's timer applies to whichever button is used
+    function act(kind) { root.delay > 0 ? root.startTimer(kind) : root.shoot(kind, 0); }
     function clampRegion() {
         root.regionX = Math.max(0, Math.min(root.regionX, root.screen.width - 1));
         root.regionY = Math.max(0, Math.min(root.regionY, root.screen.height - 1));
@@ -284,9 +305,10 @@ PanelWindow {
         root.clampRegion();
     }
     function q(p) { return "'" + StringUtils.shellSingleQuoteEscape(p) + "'"; }
-    // kind: "copy" | "save" | "edit"; fresh: capture the live screen now (timer) instead of cropping the frozen frame
-    function shoot(kind, fresh) {
-        const ts = Qt.formatDateTime(new Date(), "yyyy-MM-dd_HH.mm.ss");
+    // kind: "copy" | "save" | "edit"; wait: seconds until the live screen is captured, 0 = crop the frozen frame now
+    function shoot(kind, wait) {
+        const fresh = wait > 0;
+        const ts = Qt.formatDateTime(new Date(Date.now() + wait * 1000), "yyyy-MM-dd_HH.mm.ss");
         const saveDir = kind === "save" || Config.options.screenSnip.savePath !== ""
             ? (Config.options.screenSnip.savePath !== "" ? Config.options.screenSnip.savePath : "$(xdg-user-dir PICTURES)/Screenshots") : "";
         const out = saveDir !== "" ? `${saveDir}/Screenshot_${ts}.png` : `${root.screenshotDir}/shot-${ts}.png`;
@@ -298,34 +320,19 @@ PanelWindow {
         const sub = `${root.pxW} × ${root.pxH}` + (saveDir !== "" ? "  ·  " + Translation.tr("Pictures/Screenshots") : "");
         const then = kind === "edit"
             ? `swappy -f ${outQ}`
-            // image + "Open" action -> NexusOS shows it as a popup card with the thumbnail and an Open button
-            : `wl-copy < ${outQ}; a=$(notify-send -a ${root.q(Translation.tr("Screenshot"))} -i ${outQ} -h string:image-path:${outQ} -A open=${root.q(Translation.tr("Open"))} ${root.q(title)} ${root.q(sub)}); [ "$a" = open ] && xdg-open ${outQ}`;
-        Quickshell.execDetached(["bash", "-c", `mkdir -p "$(dirname ${outQ})" && ${grab} && rm -f ${root.q(root.screenshotPath)} && { ${then}; }`]);
+            // image + file hint -> a popup card with the thumbnail and Open / Edit / Show in Files / Delete (Notifications.nexusActions)
+            : `wl-copy < ${outQ}; notify-send -a ${root.q(Translation.tr("Screenshot"))} -i ${outQ} -h string:image-path:${outQ} -h string:x-nexus-file:${outQ} ${root.q(title)} ${root.q(sub)}`;
+        CaptureFlow.start(wait, root.screen.name, ["bash", "-c", `mkdir -p "$(dirname ${outQ})" && ${grab} && rm -f ${root.q(root.screenshotPath)} && { ${then}; }`]);
         root.dismiss();
     }
-    property string pendingKind: "copy"
-    function startTimer(kind) {
-        root.pendingKind = kind;
-        root.countdown = 3;
-        root.phase = RegionSelection.Phase.Countdown;
-        tick.restart();
-    }
-    Timer {
-        id: tick
-        interval: 1000; repeat: true
-        onTriggered: {
-            root.countdown--;
-            if (root.countdown <= 0) { stop(); afterHide.restart(); }   // hide the cookie, then capture live
-        }
-    }
-    Timer { id: afterHide; interval: 180; onTriggered: root.shoot(root.pendingKind, true) }
+    function startTimer(kind) { root.shoot(kind, root.delay > 0 ? root.delay : 3); }
 
     // Execution after selection
     function snip() {
         // Validity check
         if (root.regionWidth <= 0 || root.regionHeight <= 0) {
-            console.warn("[Region Selector] Invalid region size, skipping snip.");
-            root.dismiss();
+            root.dismiss(); // a plain click on nothing
+            return;
         }
 
         // Clamp region to screen bounds
@@ -351,12 +358,30 @@ PanelWindow {
             screenshotAction, //
             screenshotDir
         )
-        Quickshell.execDetached(command);
-        if (root.action == RegionSelection.SnipAction.Record || root.action == RegionSelection.SnipAction.RecordWithSound) {
+        if (root.isRecording) {
+            // wf-recorder takes layout coordinates, not this screen's pixels
+            const area = `${Math.round(root.monitorOffsetX + root.regionX)},${Math.round(root.monitorOffsetY + root.regionY)} ${Math.round(root.regionWidth)}x${Math.round(root.regionHeight)}`;
+            const rec = [Directories.recordScriptPath, "--region", area];
+            if (root.action === RegionSelection.SnipAction.RecordWithSound) rec.push("--sound");
+            CaptureFlow.start(root.delay, root.screen.name, rec);
+            if (root.delay > 0) { root.dismiss(); return; }
             root.phase = RegionSelection.Phase.Post
             root.selectionMode = RegionSelection.SelectionMode.RectCorners
         } else {
+            Quickshell.execDetached(command);
             root.dismiss();
+        }
+    }
+    // the border around a recorded area goes away when the recording ends (record.sh empties its state file)
+    property bool recordingSeen: false
+    FileView {
+        path: root.phase === RegionSelection.Phase.Post ? `${Quickshell.env("XDG_RUNTIME_DIR")}/nexus-recording` : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            if (text().trim().length > 0) root.recordingSeen = true;
+            else if (root.recordingSeen) root.dismiss();
         }
     }
 
@@ -366,7 +391,6 @@ PanelWindow {
             case RegionSelection.Phase.Select: return mouseArea;
             case RegionSelection.Phase.Review: return mouseArea;
             case RegionSelection.Phase.Post: return null;
-            case RegionSelection.Phase.Countdown: return null;
         }
     }
 
@@ -380,15 +404,15 @@ PanelWindow {
         focus: root.visible
         Keys.onPressed: (event) => { // Esc to close
             if (event.key === Qt.Key_Escape) {
-                tick.stop();
                 root.dismiss();
             } else if (root.phase === RegionSelection.Phase.Review) {
-                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.shoot("copy", false);
-                else if (event.key === Qt.Key_S && (event.modifiers & Qt.ControlModifier)) root.shoot("save", false);
-                else if (event.key === Qt.Key_E) root.shoot("edit", false);
+                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.act(root.primaryKind);
+                else if (event.key === Qt.Key_C && (event.modifiers & Qt.ControlModifier)) root.act("copy");
+                else if (event.key === Qt.Key_S && (event.modifiers & Qt.ControlModifier)) root.act("save");
+                else if (event.key === Qt.Key_E) root.act("edit");
                 else if (event.key === Qt.Key_W) root.selectWindow();
                 else if (event.key === Qt.Key_F) root.selectScreen();
-                else if (event.key === Qt.Key_T) root.startTimer("copy");
+                else if (event.key === Qt.Key_T) root.startTimer(root.primaryKind);
             }
         }
     }
@@ -729,21 +753,21 @@ PanelWindow {
                 spacing: Appearance.spacing.xs
                 Repeater {
                     model: [
-                        { id: "copy", icon: "content_copy", label: Translation.tr("Copy"), tip: "Enter" },
-                        { id: "save", icon: "save", label: Translation.tr("Save"), tip: "Ctrl S" },
+                        { id: "copy", icon: "content_copy", label: Translation.tr("Copy"), tip: root.primaryKind === "copy" ? "Enter" : "Ctrl C" },
+                        { id: "save", icon: "save", label: Translation.tr("Save"), tip: root.primaryKind === "save" ? "Enter" : "Ctrl S" },
                         { id: "edit", icon: "edit", label: Translation.tr("Edit"), tip: "E" },
                         { id: "|" },
                         { id: "window", icon: "select_window", label: Translation.tr("Window"), tip: "W" },
                         { id: "screen", icon: "fullscreen", label: Translation.tr("Screen"), tip: "F" },
                         { id: "|" },
-                        { id: "timer", icon: "timer", label: Translation.tr("3 s"), tip: "T" },
+                        { id: "timer", icon: "timer", label: root.delay > 0 ? Translation.tr("%1 s").arg(root.delay) : Translation.tr("3 s"), tip: "T" },
                     ]
                     delegate: Item {
                         id: btn
                         required property var modelData
                         required property int index
                         readonly property bool sep: modelData.id === "|"
-                        readonly property bool primary: modelData.id === "copy"
+                        readonly property bool primary: modelData.id === root.primaryKind
                         width: sep ? 9 : btnRow.implicitWidth + 24
                         height: 40
                         anchors.verticalCenter: parent.verticalCenter
@@ -788,10 +812,10 @@ PanelWindow {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 const id = btn.modelData.id;
-                                if (id === "copy" || id === "save" || id === "edit") root.shoot(id, false);
+                                if (id === "copy" || id === "save" || id === "edit") root.act(id);
                                 else if (id === "window") root.selectWindow();
                                 else if (id === "screen") root.selectScreen();
-                                else if (id === "timer") root.startTimer("copy");
+                                else if (id === "timer") root.startTimer(root.primaryKind);
                             }
                         }
                         StyledToolTip {
@@ -802,37 +826,5 @@ PanelWindow {
                 }
             }
         }
-
-        // 3 s timer: a cookie counting down where the toolbar was (outside the region, hidden before the capture)
-        MaterialCookie {
-            id: countCookie
-            z: 30
-            visible: root.phase === RegionSelection.Phase.Countdown && root.countdown > 0
-            sides: 12
-            implicitSize: 72
-            x: shotBar.x + shotBar.width / 2 - width / 2
-            y: shotBar.y + shotBar.height / 2 - height / 2
-            color: Appearance.colors.colPrimaryContainer
-            SequentialAnimation {
-                id: beatAnim
-                Anim { target: countCookie; property: "scale"; to: 1.22; type: Anim.StandardSmall; baseDuration: 90 }
-                SpringAnimation { target: countCookie; property: "scale"; to: 1; spring: 5; damping: 0.25; epsilon: 0.005 }
-            }
-            rotation: (3 - root.countdown) * 30
-            Behavior on rotation { enabled: !Appearance.reduceMotion; SpringAnimation { spring: 3; damping: 0.35 } }
-            Connections {
-                target: root
-                function onCountdownChanged() { (!Appearance.reduceMotion && beatAnim.restart()); }
-            }
-            StyledText {
-                anchors.centerIn: parent
-                rotation: -parent.rotation
-                text: root.countdown
-                font.pixelSize: 30
-                font.weight: Font.Bold
-                color: Appearance.colors.colOnPrimaryContainer
-            }
-        }
-        
     }
 }

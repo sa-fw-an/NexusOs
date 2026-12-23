@@ -38,7 +38,11 @@ Singleton {
     function load () {} // For forcing initialization
     
     function openFallbackPicker(darkMode = Appearance.m3colors.darkmode) {
-        Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", darkMode ? "dark" : "light"]);
+        // one picker at a time: a second request brings the open one to the front (-o: what the script starts and
+        // leaves running does not hold the lock)
+        Quickshell.execDetached(["sh", "-c", `flock -n -o -E 75 "$XDG_RUNTIME_DIR/nexus-wallpaper-picker.lock" "$1" --mode "$2"
+            [ $? -eq 75 ] && hyprctl dispatch 'hl.dsp.focus({ window = "title:^(Choose wallpaper)$" })'`,
+            "nexus", Directories.wallpaperSwitchScriptPath, darkMode ? "dark" : "light"]);
     }
 
     function apply(path, darkMode = Appearance.m3colors.darkmode) {

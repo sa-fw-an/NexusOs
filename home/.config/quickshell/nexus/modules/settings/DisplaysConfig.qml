@@ -12,6 +12,7 @@ import qs.services.core
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.settings.components
+import qs.modules.settings.components.time
 import "../common/sun/SunTimes.js" as Sun
 
 // Displays: arrangement of several displays (GNOME / macOS style), per-display mode, scale and
@@ -777,7 +778,6 @@ SettingsPage {
             enabled: !page.pending
             belowContent: DisplayModeTiles {
                 Layout.fillWidth: true
-                tileHeight: 108
                 tileColor: Appearance.colors.colLayer1
                 selectedIndex: page.modeHover
                 onHovered: i => page.modeHover = i
@@ -986,8 +986,8 @@ SettingsPage {
             title: Translation.tr("Schedule")
             subtitle: !Config.options.light.night.automatic ? Translation.tr("Off")
                 : (Config.options.light.night.schedule === "sun" && nightSun.sunset !== "")
-                    ? Translation.tr("On from sunset (%1) to sunrise (%2)").arg(nightSun.sunset).arg(nightSun.sunrise)
-                    : Translation.tr("On from %1 to %2").arg(Config.options.light.night.from).arg(Config.options.light.night.to)
+                    ? Translation.tr("On from sunset (%1) to sunrise (%2)").arg(nightFrom.shown(nightSun.sunset)).arg(nightFrom.shown(nightSun.sunrise))
+                    : Translation.tr("On from %1 to %2").arg(nightFrom.shown(Config.options.light.night.from)).arg(nightFrom.shown(Config.options.light.night.to))
             checked: Config.options.light.night.automatic
             onToggled: v => Config.options.light.night.automatic = v
             // gap-nightlight-sun: today's sunset / sunrise at the time zone's reference city (SunTimes.js, NOAA)
@@ -1022,6 +1022,7 @@ SettingsPage {
             visible: Config.options.light.night.automatic && Config.options.light.night.schedule !== "sun"
             title: Translation.tr("Times")
             TimeField {
+                id: nightFrom
                 value: Config.options.light.night.from
                 onCommitted: v => Config.options.light.night.from = v
             }
@@ -1045,22 +1046,6 @@ SettingsPage {
                 Config.options.light.night.colorTemperature = Math.round(v);
                 if (nightState.active) Quickshell.execDetached(["hyprctl", "hyprsunset", "temperature", `${Math.round(v)}`]);
             }
-        }
-    }
-
-    component TimeField: SettingsTextField {
-        id: tf
-        property string value
-        signal committed(string v)
-        implicitWidth: 92
-        text: value
-        horizontalAlignment: Text.AlignHCenter
-        inputMask: "99:99"
-        wrapMode: TextEdit.NoWrap
-        onEditingFinished: {
-            const m = text.match(/^(\d{2}):(\d{2})$/);
-            if (m && Number(m[1]) < 24 && Number(m[2]) < 60) tf.committed(text);
-            else text = value;
         }
     }
 

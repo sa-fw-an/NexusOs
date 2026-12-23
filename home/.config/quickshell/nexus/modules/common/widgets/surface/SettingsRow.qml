@@ -21,6 +21,7 @@ FocusScope {
     property bool dimmed: !root.enabled
     property real minHeight: 56
     property bool showBelow: true
+    property bool wrapTitle: false // names from outside: show them whole instead of cutting them
     // optional (used outside Settings, e.g. the Dashboard pickers): leading icon, row tint, text colours
     property string icon: ""
     property color iconColor: Appearance.colors.colOnLayer1
@@ -42,29 +43,20 @@ FocusScope {
     // `appear` is our own multiplier, so callers' opacity / dimmed bindings stay intact.
     property real appear: 1
     property bool _settled: false
-    Timer { interval: 600; running: true; onTriggered: root._settled = true }
+    // as properties: the default property is the row's control slot, which takes items ("Cannot find member data")
+    readonly property Timer _settleTimer: Timer { interval: 600; running: true; onTriggered: root._settled = true }
     onVisibleChanged: {
         if (root.visible && root._settled) {
             root.appear = 0;
-            appearAnim.restart();
+            root._appearAnim.restart();
         }
     }
-    Anim { id: appearAnim; target: root; property: "appear"; to: 1; type: Anim.DefaultEffects }
+    readonly property Anim _appearAnim: Anim { target: root; property: "appear"; to: 1; type: Anim.DefaultEffects }
 
-    readonly property bool firstInGroup: {
-        const kids = root.parent ? root.parent.children : [];
-        for (let i = 0; i < kids.length; i++) {
-            if (kids[i].visible && kids[i].isSettingsRow) return kids[i] === root;
-        }
-        return true;
-    }
-    readonly property bool lastInGroup: {
-        const kids = root.parent ? root.parent.children : [];
-        for (let i = kids.length - 1; i >= 0; i--) {
-            if (kids[i].visible && kids[i].isSettingsRow) return kids[i] === root;
-        }
-        return true;
-    }
+    // by position: rows made by a Repeater arrive after the others, so "first child" was decided too early and the line
+    // between the first two rows was missing
+    readonly property bool firstInGroup: root.y < 2
+    readonly property bool lastInGroup: root.y + root.height > (root.parent?.height ?? 0) - 2
     readonly property real cornerRadius: Appearance.rounding.card
 
     // the ring is the row's own keyboard focus: not when a control inside it has focus (that control draws
@@ -161,7 +153,7 @@ FocusScope {
             rightMargin: Appearance.spacing.l
         }
         spacing: Appearance.spacing.s
-        opacity: (root.dimmed ? 0.45 : 1) * root.appear
+        opacity: root.appear
 
         RowLayout {
             Layout.fillWidth: true
@@ -172,6 +164,7 @@ FocusScope {
                 Layout.rightMargin: -4
                 text: root.icon
                 iconSize: 20
+                opacity: root.dimmed ? 0.6 : 1
                 color: root.iconColor
             }
             ColumnLayout {
@@ -183,9 +176,12 @@ FocusScope {
                     Layout.fillWidth: true
                     visible: root.title.length > 0
                     text: root.title
-                    elide: Text.ElideRight
+                    textFormat: Text.PlainText // names from outside (networks, devices) are never markup
+                    elide: root.wrapTitle ? Text.ElideNone : Text.ElideRight
+                    wrapMode: root.wrapTitle ? Text.Wrap : Text.NoWrap
                     font.pixelSize: Appearance.font.pixelSize.small
-                    color: root.titleColor
+                    // dimmed: the control fades, the words stay readable (5:1 or better in both modes; 0.45 opacity gave 2:1)
+                    color: root.dimmed ? root.subtitleColor : root.titleColor
                 }
                 StyledText {
                     Layout.fillWidth: true
@@ -198,6 +194,7 @@ FocusScope {
             }
             RowLayout {
                 id: controlSlot
+                opacity: root.dimmed ? 0.6 : 1
                 Layout.fillWidth: !titleColumn.visible
                 Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
                 spacing: Appearance.spacing.s
@@ -205,12 +202,14 @@ FocusScope {
             MaterialSymbol {
                 visible: root.showChevron
                 text: "chevron_right"
+                opacity: root.dimmed ? 0.6 : 1
                 iconSize: 20
                 color: Appearance.colors.colSubtext
             }
         }
         ColumnLayout {
             id: belowSlot
+            opacity: root.dimmed ? 0.6 : 1
             Layout.fillWidth: true
             visible: children.length > 0 && root.showBelow
             spacing: Appearance.spacing.s

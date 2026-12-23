@@ -3,19 +3,27 @@
 # Guards against Quickshell's zero-output / post-resume wedge (quickshell#919, #107): qs pegs a core,
 # IPC stops answering, and nothing inside qs can recover. Pattern from the NexusOS ecosystem research
 # (T17), see ~/.config/nexusos/CREDITS.md.
-#   every 30 s (cheap liveness, builtins only, no forks): is the shell process alive, is it
+#   every 15 s (cheap liveness, builtins only, no forks): is the shell process alive, is it
 #     stopped (state T), and how much CPU did it use? The IPC ping (`qs -c nexus ipc call lock isLocked`,
 #     5 s timeout, a whole qs client ~52 ms CPU) only runs when the shell looks wrong (pegged > 50 % of a core =
 #     the #919 wedge, stopped, or gone), after a failed ping, or every 3 min as a safety net (deadlock at 0 % CPU).
-#   2 consecutive failures -> `qs -c nexus kill`, then relaunch via `hyprctl dispatch hl.dsp.exec_cmd`
+#   2 consecutive failures -> save evidence (nexus-freeze-capture, at most 4 s), end the process, relaunch via
+#     `hyprctl dispatch hl.dsp.exec_cmd`. The second check comes after 5 s when the shell is also pegging a core;
+#     otherwise after 30 s, because a shell that is only starved (swapping, resume) recovers by itself.
+#   the process is ended with SIGXCPU: it leaves a core with every thread's stack (coredumpctl) and Quickshell does
+#     not catch it (it catches SIGABRT and would start its own crash window). SIGKILL follows if it does not end.
 #   a healthy answer of "true" (session locked) is never acted on; only a dead IPC is
 #   at most 3 restarts per hour, 90 s grace after each; every action is logged (journal + file)
 # Run as a systemd user service (nexus-qs-watchdog.service). `nexus-qs-watchdog --once` = one check.
 set -u
-INTERVAL=${NEXUS_WD_INTERVAL:-30}
+INTERVAL=${NEXUS_WD_INTERVAL:-15}
+RETRY=${NEXUS_WD_RETRY:-30}              # second check when the shell does not answer but is not busy either
 SAFETY=${NEXUS_WD_SAFETY:-180}          # max seconds between IPC pings while the shell looks healthy
 QSARGS=${NEXUS_WD_QS:-"-c nexus"}       # test: NEXUS_WD_QS="-p /tmp/x/shell.qml" (word-split on purpose)
-CFGMATCH=${NEXUS_WD_CFG:-/quickshell/nexus/shell.qml}
+CFGMATCH=${NEXUS_WD_CFG:-"$HOME/.config/quickshell/nexus/shell.qml"}   # full path: test copies end the same way
+RUN=${NEXUS_WD_RUN:-'$HOME/.local/bin/nexus-qs-run'}      # expanded by the launching shell
+FREEZES=${NEXUS_WD_FREEZES:-"$HOME/.local/state/nexus/freezes"}
+CAPTURE="$HOME/.local/bin/nexus-freeze-capture"
 DRYRUN=${NEXUS_WD_DRYRUN:-0}            # 1 = log "would restart", act on nothing (tests)
 LOG=${NEXUS_WD_LOG:-"$HOME/.cache/nexus/qs-watchdog.log"}
 mkdir -p "$(dirname "$LOG")"
@@ -37,24 +45,33 @@ ping_qs() { # prints true/false on success
     case "$out" in true|false) echo "$out"; return 0;; esac
     return 1
 }
+gone() { # wait up to $2 x 0.2 s for the process to end
+    local i; for ((i = 0; i < $2; i++)); do kill -0 "$1" 2>/dev/null || return 0; nap 0.2; done
+    ! kill -0 "$1" 2>/dev/null
+}
 restart_qs() {
-    local why=$1 was_locked=$2 pid
+    local why=$1 was_locked=$2 pid dir=""
     pid=$(qs_pid)
     if [ "$DRYRUN" = 1 ]; then log "DRYRUN would restart ($why; pid=${pid:-none}; locked=$was_locked)"; return; fi
     log "ACTION restart nexus ($why; pid=${pid:-none}; last lock state=$was_locked)"
     if [ -n "$pid" ]; then
-        timeout 10 qs -c nexus kill >/dev/null 2>&1 || true
-        for _ in 1 2 3 4 5 6; do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
-        if kill -0 "$pid" 2>/dev/null; then log "ACTION SIGTERM $pid"; kill -TERM "$pid" 2>/dev/null; sleep 4; fi
-        if kill -0 "$pid" 2>/dev/null; then log "ACTION SIGKILL $pid"; kill -KILL "$pid" 2>/dev/null; sleep 1; fi
+        # in its own unit: this service is limited to 10 % CPU and 64 MB
+        printf -v dir '%s/%(%Y%m%d-%H%M%S)T-pid%s' "$FREEZES" -1 "$pid"
+        timeout -k 1 4 systemd-run --user --quiet --collect --wait -p RuntimeMaxSec=3 \
+            -E HYPRLAND_INSTANCE_SIGNATURE="$HYPRLAND_INSTANCE_SIGNATURE" "$CAPTURE" take "$pid" "$dir" "$why" >/dev/null 2>&1
+        log "ACTION SIGXCPU $pid (evidence: $dir)"
+        kill -XCPU "$pid" 2>/dev/null
+        gone "$pid" 30 || { log "ACTION SIGKILL $pid"; kill -KILL "$pid" 2>/dev/null; gone "$pid" 10; }
     fi
     # through nexus-qs-run: exit code + a rotating log of the shell's output survive the next exit
-    if timeout 5 hyprctl dispatch 'hl.dsp.exec_cmd("$HOME/.local/bin/nexus-qs-run")' >/dev/null 2>&1; then
+    if timeout 5 hyprctl dispatch 'hl.dsp.exec_cmd("'"$RUN"'")' >/dev/null 2>&1; then
         log "ACTION relaunched via hyprctl dispatch exec_cmd"
     else
         log "ACTION hyprctl dispatch failed; launching directly"
-        setsid -f "$HOME/.local/bin/nexus-qs-run" >/dev/null 2>&1 < /dev/null
+        setsid -f bash -c "exec $RUN" >/dev/null 2>&1 < /dev/null
     fi
+    [ -n "$dir" ] && [ -d "$dir" ] && systemd-run --user --quiet --collect --no-block -p RuntimeMaxSec=60 -p Nice=19 \
+        "$CAPTURE" stack "$pid" "$dir" >/dev/null 2>&1
     if [ "$was_locked" = true ]; then
         # the session was locked: put the lock back (Hyprland keeps the session locked meanwhile,
         # allow_session_lock_restore lets the new instance take over)
@@ -72,7 +89,7 @@ find_hypr() { local p a; for p in /proc/[0-9]*; do read -r a < "$p/comm" 2>/dev/
 proc_cpu() { local f; read -r -a f < "/proc/$1/stat" 2>/dev/null || return 1; PSTATE=${f[2]}; CPU=$(( f[13] + f[14] )); }
 
 fails=0; last_state=unknown; restarts=(); grace_until=0
-HP=""; QP=""; LASTCPU=0; lastping=0
+HP=""; QP=""; LASTCPU=0; LASTT=0; lastping=0
 log "start (interval ${INTERVAL}s, safety ping every ${SAFETY}s, target: qs $QSARGS${DRYRUN:+, dryrun=$DRYRUN})"
 while :; do
     printf -v now '%(%s)T' -1
@@ -86,7 +103,8 @@ while :; do
         comm_is "$QP" qs || { QP=$(qs_pid); LASTCPU=0; }     # forks only when the pid is unknown/changed
         if [ -z "$QP" ]; then need=1; why="no shell process"
         elif proc_cpu "$QP"; then
-            busy=$(( LASTCPU > 0 ? (CPU - LASTCPU) * 100 / (HZ * INTERVAL) : 0 )); LASTCPU=$CPU
+            dt=$((now - LASTT)); [ "$dt" -gt 0 ] || dt=1
+            busy=$(( LASTCPU > 0 ? (CPU - LASTCPU) * 100 / (HZ * dt) : 0 )); LASTCPU=$CPU; LASTT=$now
             if [ "$PSTATE" = T ] || [ "$PSTATE" = t ]; then need=1; why="process stopped"
             elif [ "$busy" -ge 50 ]; then need=1; why="pegged ${busy}% of a core"
             fi
@@ -117,5 +135,7 @@ while :; do
     fi
     [ "${1:-}" = --once ] && exit 0
     # the process is simply gone (not hung): confirm and relaunch after 5 s instead of a full interval
-    if [ "$fails" -gt 0 ] && [ "$why" = "no shell process" ]; then nap 5; else nap "$INTERVAL"; fi
+    # frozen and busy: check again soon; silent but not busy: give it longer
+    if [ "$fails" -eq 0 ]; then nap "$INTERVAL"
+    else case "$why" in "no shell process"|pegged*) nap 5;; *) nap "$RETRY";; esac; fi
 done

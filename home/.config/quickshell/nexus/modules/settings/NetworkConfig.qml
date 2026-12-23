@@ -97,7 +97,10 @@ SettingsPage {
                 subtitle: modelData.state === "connected" ? Translation.tr("Connected") : modelData.state === "unavailable" ? Translation.tr("Cable unplugged") : Translation.tr("Disconnected")
                 enabled: modelData.state !== "unavailable"
                 checked: modelData.state === "connected"
-                onToggled: v => page.run(["nmcli", "device", v ? "connect" : "disconnect", modelData.device], () => page.refresh())
+                onToggled: v => {
+                    if (!v && !Network.active) confirmWired.ask(modelData);
+                    else page.run(["nmcli", "device", v ? "connect" : "disconnect", modelData.device], () => page.refresh());
+                }
             }
         }
     }
@@ -224,6 +227,22 @@ SettingsPage {
         }
     }
 
+    SettingsDialog { // the cable is the only connection: disconnecting it cuts whoever is far away
+        id: confirmWired
+        property var device: null
+        function ask(d) { confirmWired.device = d; confirmWired.open(); }
+        title: Translation.tr("Disconnect the cable connection?")
+        description: Network.dropText
+        buttons: [
+            Item { Layout.fillWidth: true },
+            SettingsButton { label: Translation.tr("Cancel"); onClicked: confirmWired.close() },
+            SettingsButton {
+                label: Translation.tr("Disconnect")
+                destructive: true
+                onClicked: { confirmWired.close(); page.run(["nmcli", "device", "disconnect", confirmWired.device.device], () => page.refresh()); }
+            }
+        ]
+    }
     SettingsDialog {
         id: confirmVpnRemove
         property var vpn: null

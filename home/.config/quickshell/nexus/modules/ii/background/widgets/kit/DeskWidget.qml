@@ -5,6 +5,7 @@ import qs.services
 import qs.services.pulse
 import qs.modules.common
 import qs.modules.ii.background.widgets
+import qs.modules.ii.background.widgets.tile
 
 /**
  * Base for NexusOS desktop widgets that live as instances (background.widgets.instances).
@@ -12,7 +13,8 @@ import qs.modules.ii.background.widgets
  * Handles: placement + 16 px edge margin, S/M/L size, skin, right-click menu, polling
  * registration (only while visible, desktop not covered, output awake, not a store preview).
  *
- * Subclass: set `card` (a HomeCard), `polls` (["server"], ["net"]...), put content as children.
+ * Subclass: set `type`, `icon`, `title`, `body` (a Component drawn inside the shared Tile),
+ * optionally `cookie` (the cookie style's shape) and `polls` (["server"], ["net"]...).
  */
 AbstractBackgroundWidget {
     id: root
@@ -40,11 +42,12 @@ AbstractBackgroundWidget {
     opacity: Appearance.style.glass && !root.desktopShown && !root.preview ? 0.18 : 1
     Behavior on opacity { NumberAnimation { duration: Appearance.animation.motion.effect(240); easing.type: Easing.OutCubic } }
     readonly property string skin: (inst.skin ?? "").length > 0 ? inst.skin
-        : (Appearance.style?.widgetSkin ?? "").length > 0 ? Appearance.style.widgetSkin : (Config.options.background.widgets.skin ?? "cookie")
-    // size: "s" / "m" / "l" scale the card; sizes listed in layoutSizes switch to another layout instead
-    readonly property string sizeName: inst.size ?? "m"
-    property var layoutSizes: []
-    readonly property real k: layoutSizes.includes(sizeName) ? 1 : sizeName === "s" ? 0.85 : sizeName === "l" ? 1.2 : 1
+        : (Appearance.style?.widgetSkin ?? "").length > 0 ? Appearance.style.widgetSkin : WidgetRegistry.globalSkin()
+    // size: "s" / "m" / "l" = grid cells (WidgetRegistry.boxOf). The box never follows the content.
+    readonly property string sizeName: WidgetRegistry.sizeOf(type, inst.size)
+    readonly property bool small: sizeName === "s"
+    readonly property bool large: sizeName === "l"
+    readonly property var box: WidgetRegistry.boxOf(type, sizeName, skin)
 
     // placement: per-screen layout from the registry (edge-anchored, 16 px margin, no overlaps; RDP
     // outputs are smaller). Falls back to the plain clamp until the registry has a slot for it.
@@ -55,27 +58,64 @@ AbstractBackgroundWidget {
     targetX: placeX()
     targetY: placeY()
     property bool animReady: false
-    animateXPos: animReady && !pressed
-    animateYPos: animReady && !pressed
+    animateXPos: animReady && !pressed && !simDrag
+    animateYPos: animReady && !pressed && !simDrag
     Timer { interval: 600; running: true; onTriggered: root.animReady = true }
 
-    // size: content is drawn at 1x and scaled (text uses QtRendering so it stays crisp)
-    default property alias content: holder.data
-    implicitWidth: holder.childrenRect.width * k
-    implicitHeight: holder.childrenRect.height * k
-    Item {
-        id: holder
-        width: childrenRect.width
-        height: childrenRect.height
-        scale: root.k
-        transformOrigin: Item.TopLeft
-        Behavior on scale { NumberAnimation { duration: Kit.slow; easing.type: Easing.OutCubic } }
+    // One card for every widget (tile/Tile.qml); the cookie style shows the widget's own cookie shape,
+    // fitted to the same grid box.
+    property string type: ""
+    property string icon: ""
+    property string title: ""
+    property string trailing: ""
+    property string level: ""
+    property bool header: true
+    property Component body: null
+    property Component cookie: null
+    readonly property Look look: Look { ink: root.skin === "ink" }
+    readonly property bool useCookie: skin === "cookie" && cookie !== null
+    readonly property Item card: frame.item
+    implicitWidth: box.w
+    implicitHeight: box.h
+    Loader {
+        id: frame
+        anchors.fill: parent
+        sourceComponent: root.useCookie ? cookieFrame : tileFrame
+        onLoaded: if (root.live) item.enter()
+    }
+    Component {
+        id: tileFrame
+        Tile {
+            look: root.look
+            icon: root.icon
+            title: root.title
+            trailing: root.trailing
+            level: root.level
+            header: root.header
+            interactive: !root.preview
+            body: root.body
+            onMenuRequested: (x, y) => root.openMenu(x, y)
+        }
+    }
+    Component {
+        id: cookieFrame
+        Item {
+            id: cf
+            function enter() { art.item?.enter?.(); }
+            property size natural: Qt.size(260, 260)
+            Loader {
+                id: art
+                anchors.centerIn: parent
+                sourceComponent: root.cookie
+                onLoaded: { cf.natural = Qt.size(item.implicitWidth, item.implicitHeight); if ("live" in item) item.live = Qt.binding(() => root.live); }
+                scale: Math.min(cf.width / cf.natural.width, cf.height / cf.natural.height)
+            }
+        }
     }
 
     // interaction: exactly the cookie clock's drag (AbstractBackgroundWidget / AbstractWidget):
     // MouseArea drag.target follows the pointer 1:1, the press lifts it to 1.05 (base `scale`), the
-    // x/y Behaviors are off while pressed, and on release it snaps to the 8 px grid (inside the 16 px
-    // edge) with the shell's move spring. The host window never moves its origin (see WidgetWindow).
+    // x/y Behaviors are off while pressed, and on release it snaps to the widget grid with the shell's move spring. The host window never moves its origin (see WidgetWindow).
     enabled: !preview
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     draggable: !preview && !foldAway && !(pressedButtons & Qt.RightButton)
@@ -88,7 +128,13 @@ AbstractBackgroundWidget {
     // release; simulateDrag also marks it as dragged (the host surface goes full screen, as in a real drag)
     readonly property bool simHold: !preview && WidgetRegistry.simHoldUid === uid && uid !== ""
     readonly property bool simDrag: simHold && WidgetRegistry.simHoldDrag
-    onSimHoldChanged: if (!simHold) root.dropped()
+    property real simT: 0
+    onSimHoldChanged: {
+        if (simHold && WidgetRegistry.simHoldDrag) { pressPos = Qt.point(x, y); simAnim.duration = WidgetRegistry.simMs; simAnim.restart(); }
+        else if (!simHold) { if (simAnim.duration > 0) { simAnim.stop(); simAnim.duration = 0; dropPending = true; commitDrop(); } else root.dropped(); }
+    }
+    NumberAnimation { id: simAnim; target: root; property: "simT"; from: 0; to: 1; duration: 0 }
+    onSimTChanged: if (simAnim.running) { x = pressPos.x + (WidgetRegistry.simTo.x - pressPos.x) * simT; y = pressPos.y + (WidgetRegistry.simTo.y - pressPos.y) * simT; }
     scale: (draggable && (containsPress || simHold)) ? 1.05 : 1
     readonly property real hostOffX: host?.hostOffsetX ?? 0
     readonly property real hostOffY: host?.hostOffsetY ?? 0
@@ -110,38 +156,28 @@ AbstractBackgroundWidget {
         dropPending = false;
         const moved = Math.abs(x - pressPos.x) + Math.abs(y - pressPos.y) >= 1;
         if (moved && uid) {
-            const tx = Math.max(edge, Math.min(scaledScreenWidth - width - edge, Math.round(x / 8) * 8));
-            const ty = Math.max(edge, Math.min(scaledScreenHeight - height - edge, Math.round(y / 8) * 8));
+            const c = WidgetRegistry.snap(x, y, width, height, scaledScreenWidth, scaledScreenHeight);
             // stored in this screen's frame (refW / refH), so other screens can anchor it
-            WidgetRegistry.updateInstance(uid, { x: tx, y: ty, refW: Math.round(scaledScreenWidth), refH: Math.round(scaledScreenHeight) });
+            WidgetRegistry.updateInstance(uid, { x: c.x, y: c.y, refW: Math.round(scaledScreenWidth), refH: Math.round(scaledScreenHeight) });
         }
         rebind();          // x/y animate from the drop point to the snapped place (move spring)
         root.dropped();
     }
     onClicked: mouse => {
         if (mouse.button !== Qt.RightButton || preview) return;
-        const s = root.mapToItem(null, mouse.x, mouse.y);
+        openMenu(mouse.x, mouse.y);
+    }
+    function openMenu(x, y) {
+        const s = root.mapToItem(null, x, y);
         WidgetRegistry.requestMenu(uid, screenName, s.x + hostOffX, s.y + hostOffY);
     }
 
-    onWidthChanged: if (!preview && uid && width > 0) WidgetRegistry.reportSize(uid, width, height)
-    onHeightChanged: if (!preview && uid && height > 0) WidgetRegistry.reportSize(uid, width, height)
-
-    // card hookup
-    property Item card: null
     property var polls: []
-    Connections {
-        target: root.card
-        ignoreUnknownSignals: true
-        function onRemoveRequested() { WidgetRegistry.removeInstance(root.uid); }
-        function onSettingsRequested() { WidgetRegistry.openSettings(); }
-    }
-    onSkinChanged: if (card) card.skin = skin
     // replay the entrance after an unlock (GlobalStates.justUnlocked from the lock screen)
     Connections {
         target: GlobalStates
         ignoreUnknownSignals: true
-        function onJustUnlocked() { if (root.live && root.card) root.card.enter(); }
+        function onJustUnlocked() { if (root.live) root.card?.enter(); }
     }
 
     // ---- Focus mode / night server: fold into a small cookie at the nearest side edge, paused.
@@ -184,7 +220,8 @@ AbstractBackgroundWidget {
     }
     property bool live: false
     property bool registered: false
-    function updateLive() { live = !preview && visible && desktopShown && outputAwake && !foldAway; }
+    function updateLive() { live = visible && (preview || (desktopShown && outputAwake && !foldAway)); }
+    // (a store preview is live too, so it shows real values while the sheet is open)
     onVisibleChanged: updateLive()
     onDesktopShownChanged: updateLive()
     onOutputAwakeChanged: { updateLive(); if (outputAwake) { wakeSnap = true; wakeSnapTimer.restart(); } } // + P4-49
@@ -204,7 +241,6 @@ AbstractBackgroundWidget {
         if (live && card) card.enter();
     }
     Component.onCompleted: {
-        if (card) card.skin = skin;
         if (!preview) HomeServerData.widgetCount += 1;
         updateLive();
     }

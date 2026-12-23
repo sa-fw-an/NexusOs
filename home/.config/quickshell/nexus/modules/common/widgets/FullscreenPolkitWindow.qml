@@ -5,6 +5,7 @@ import qs.services.core
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.modules.common.panelmotion
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -14,18 +15,14 @@ Scope {
     required property Component contentComponent
     
     // (caelestia modules/session/Wrapper.qml): kept loaded while the dialog plays its exit; input
-    // passes through meanwhile (the content reads `PolkitService.active` to play enter / exit)
-    property bool closing: false
+    // passes through meanwhile. One flag, set by a request and cleared only when the exit has played
+    property bool loaded: PolkitService.active
     Connections {
         target: PolkitService
-        function onActiveChanged() {
-            if (!PolkitService.active && !Appearance.reduceMotion) { root.closing = true; closeTimer.restart(); }
-            else { closeTimer.stop(); root.closing = false; }
-        }
+        function onActiveChanged() { if (PolkitService.active) root.loaded = true; }
     }
-    Timer { id: closeTimer; interval: Appearance.animation.motion.scaled(Appearance.animation.motion.exit) + 30; onTriggered: root.closing = false }
     Loader {
-        active: PolkitService.active || root.closing
+        active: root.loaded
         sourceComponent: Variants {
             model: Screens.screens // NexusOS: no FALLBACK/zero-size screens (quickshell#919)
             delegate: PanelWindow {
@@ -48,6 +45,11 @@ Scope {
                 WlrLayershell.layer: WlrLayer.Overlay
                 exclusionMode: ExclusionMode.Ignore
 
+                PanelMotion {
+                    id: motion
+                    wanted: PolkitService.active
+                    onClosed: if (!PolkitService.active) root.loaded = false
+                }
                 Loader {
                     anchors.fill: parent
                     sourceComponent: root.contentComponent

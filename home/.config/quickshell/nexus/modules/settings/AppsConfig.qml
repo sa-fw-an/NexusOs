@@ -130,7 +130,7 @@ SettingsPage {
         SettingsRow {
             title: Translation.tr("Started by NexusOS")
             subtitle: Translation.tr("Spotlight, Mission Control, the desktop shell and system services always start.")
-            enabled: false
+            dimmed: false // says how it is; nothing to switch
         }
     }
 

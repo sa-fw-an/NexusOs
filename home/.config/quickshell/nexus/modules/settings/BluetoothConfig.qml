@@ -68,7 +68,7 @@ SettingsPage {
         if (d.state === BluetoothDeviceState.Connecting) return Translation.tr("Connecting…");
         if (d.state === BluetoothDeviceState.Disconnecting) return Translation.tr("Disconnecting…");
         if (d.pairing) return Translation.tr("Pairing…");
-        if (d.connected) return d.batteryAvailable ? Translation.tr("Connected · Battery %1%").arg(Math.round(d.battery * 100)) : Translation.tr("Connected");
+        if (d.connected) return BluetoothStatus.batteryOf(d) > 0 ? Translation.tr("Connected · Battery %1%").arg(BluetoothStatus.batteryOf(d)) : Translation.tr("Connected");
         if (d.paired) return Translation.tr("Not connected");
         return "";
     }

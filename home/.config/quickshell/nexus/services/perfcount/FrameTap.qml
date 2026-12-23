@@ -9,7 +9,7 @@ Item {
     width: 0
     height: 0
     Connections {
-        target: tap.Window.window
+        target: FrameCounter.running ? tap.Window.window : null // only while counting: with Qt 6.11 this crashed the shell at startup
         enabled: FrameCounter.running
         function onFrameSwapped() { FrameCounter.hit(tap.name + " " + (tap.Window.window?.screen?.name ?? "")); }
     }

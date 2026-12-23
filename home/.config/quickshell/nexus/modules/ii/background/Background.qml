@@ -388,7 +388,9 @@ Variants {
         Connections {
             target: WidgetRegistry
             function onMenuRequested(uid, screenName, x, y) {
-                if (screenName === bgRoot.modelData.name) desktopMenu.popupWith(x, y, WidgetRegistry.menuEntriesFor(uid));
+                if (screenName !== bgRoot.modelData.name) return;
+                if (uid === "desktop") desktopMenu.popup(x, y); // `desktopWidgets menuOn desktop <screen> x y`: the wallpaper's own menu
+                else desktopMenu.popupWith(x, y, WidgetRegistry.menuEntriesFor(uid));
             }
             function onMenuCloseRequested() { desktopMenu.close(); }
         }

@@ -126,7 +126,7 @@ SettingsPage {
         SettingsRow {
             title: Translation.tr("Sleep")
             subtitle: Translation.tr("Server mode is on: the laptop never sleeps or hibernates, on battery or charger, so SSH and Remote Desktop always respond.")
-            enabled: false
+            dimmed: false // says how it is; nothing to switch
             StyledText {
                 text: Translation.tr("Never")
                 font.pixelSize: Appearance.font.pixelSize.small
@@ -136,7 +136,7 @@ SettingsPage {
         SettingsRow {
             title: Translation.tr("When the battery is almost empty")
             subtitle: Translation.tr("Shuts down cleanly at 2% to protect the battery.")
-            enabled: false
+            dimmed: false // says how it is; nothing to switch
             StyledText {
                 text: Translation.tr("Shut down")
                 font.pixelSize: Appearance.font.pixelSize.small
@@ -146,7 +146,7 @@ SettingsPage {
         SettingsRow {
             title: Translation.tr("When the lid is closed")
             subtitle: Translation.tr("Everything keeps running. With an external display connected, it is used alone.")
-            enabled: false
+            dimmed: false // says how it is; nothing to switch
             StyledText {
                 text: Translation.tr("Screen off")
                 font.pixelSize: Appearance.font.pixelSize.small

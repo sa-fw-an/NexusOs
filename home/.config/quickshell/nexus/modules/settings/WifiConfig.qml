@@ -6,6 +6,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.settings.components
+import qs.modules.ii.bar.dashboard.pickers
 import qs.modules.settings.wifiShare
 
 SettingsPage {
@@ -66,19 +67,20 @@ SettingsPage {
     function connect(ssid, password, hidden) {
         page.errorText = "";
         page.busySsid = ssid;
-        let script = 'nmcli --wait 25 dev wifi connect "$SSID"';
-        if (password) script += ' password "$PSK"';
-        if (hidden) script += ' hidden yes';
-        page.run(["bash", "-c", script], { SSID: ssid, PSK: password ?? "" }, (code, out) => {
-            page.busySsid = "";
-            if (code !== 0) {
-                page.errorText = out.includes("Secrets were required") || out.includes("password")
-                    ? Translation.tr("Couldn't connect to “%1”. Check the password.").arg(ssid) : Translation.tr("Couldn't connect to “%1”.").arg(ssid);
-                if (!password) passwordDialog.ask(ssid);
-            }
-            page.refreshSaved();
-            Network.update();
-        });
+        joiner.join(ssid, password ?? "", !!hidden);
+    }
+    WifiJoiner { // shared with the Dashboard: the password goes over stdin, never on a command line
+        id: joiner
+        onJoined: page.joinDone()
+        onFailed: (ssid, reason) => {
+            page.errorText = reason === "password" ? Translation.tr("Couldn't connect to “%1”. Check the password.").arg(ssid) : Translation.tr("Couldn't connect to “%1”.").arg(ssid);
+            if (reason === "password") passwordDialog.ask(ssid);
+            page.joinDone();
+        }
+    }
+    function joinDone() {
+        page.busySsid = "";
+        page.refreshSaved();
     }
 
     // gap-wifi-qr: "Share network" QR (GNOME Settings Share Network). Also callable over IPC for tests:
@@ -162,16 +164,16 @@ SettingsPage {
             subtitle: page.airplane ? Translation.tr("Airplane mode is on.") : page.net.active ? Translation.tr("Connected to %1").arg(page.net.active.ssid) : (page.net.wifiEnabled ? Translation.tr("Not connected") : Translation.tr("Off"))
             enabled: !page.airplane
             checked: page.net.wifiEnabled
-            onToggled: v => Network.enableWifi(v)
+            onToggled: v => page.guarded(!v, Translation.tr("Turn Wi-Fi off?"), Translation.tr("Turn off"), () => Network.enableWifi(v, true))
         }
         SettingsSwitchRow {
             title: Translation.tr("Airplane mode")
             subtitle: Translation.tr("Turns off Wi-Fi and Bluetooth.")
             checked: page.airplane
-            onToggled: v => page.run(["rfkill", v ? "block" : "unblock", "all"], {}, () => {
+            onToggled: v => page.guarded(v, Translation.tr("Turn airplane mode on?"), Translation.tr("Turn on"), () => page.run(["rfkill", v ? "block" : "unblock", "all"], {}, () => {
                 rfkillProc.running = true;
                 Network.update();
-            })
+            }))
         }
     }
 
@@ -227,9 +229,9 @@ SettingsPage {
                 clickable: true
                 onClicked: {
                     if (modelData.active) detailsDialog.show(modelData.ssid);
-                    else if (page.isSaved(modelData.ssid)) page.activateSaved(modelData.ssid);
+                    else if (page.isSaved(modelData.ssid)) page.guarded(true, Translation.tr("Switch to “%1”?").arg(modelData.ssid), Translation.tr("Switch"), () => page.activateSaved(modelData.ssid), Translation.tr("SSH and Remote Desktop will drop."));
                     else if (modelData.isSecure) passwordDialog.ask(modelData.ssid);
-                    else page.connect(modelData.ssid, "", false);
+                    else page.guarded(true, Translation.tr("Switch to “%1”?").arg(modelData.ssid), Translation.tr("Switch"), () => page.connect(modelData.ssid, "", false), Translation.tr("SSH and Remote Desktop will drop."));
                 }
                 MaterialSymbol {
                     visible: netRow.modelData.isSecure
@@ -333,7 +335,46 @@ SettingsPage {
         }
     }
 
+    Process { // the password goes over stdin (hotspot.sh)
+        id: hotspotStart
+        property string secret: ""
+        function start(ssid, password) {
+            if (hotspotStart.running) return;
+            page.errorText = "";
+            hotspotStart.secret = password;
+            hotspotStart.environment = { SSID: ssid };
+            hotspotStart.stdinEnabled = true;
+            hotspotStart.running = true;
+        }
+        command: ["bash", Quickshell.shellPath("modules/ii/bar/dashboard/pickers/hotspot.sh")]
+        onStarted: { hotspotStart.write(hotspotStart.secret + "\n"); hotspotStart.secret = ""; hotspotStart.stdinEnabled = false; }
+        onExited: code => {
+            if (code !== 0) page.errorText = Translation.tr("Couldn't start the hotspot.");
+            page.refreshSaved();
+            Network.update();
+        }
+    }
+
     // ---------------------------------------------------------------- dialogs
+    // what cuts the current connection asks first, unless nobody can be cut off (Network.remoteAtRisk)
+    function guarded(cuts, title, label, act, text) {
+        if (!cuts || !Network.remoteAtRisk) { act(); return; }
+        dropDialog.act = act;
+        dropDialog.label = label;
+        dropDialog.title = title;
+        dropDialog.description = text ?? Network.dropText;
+        dropDialog.open();
+    }
+    SettingsDialog {
+        id: dropDialog
+        property var act: null
+        property string label: ""
+        buttons: [
+            Item { Layout.fillWidth: true },
+            SettingsButton { label: Translation.tr("Cancel"); onClicked: dropDialog.close() },
+            SettingsButton { label: dropDialog.label; destructive: true; onClicked: { dropDialog.close(); dropDialog.act?.(); } }
+        ]
+    }
     SettingsDialog {
         id: passwordDialog
         property string ssid: ""
@@ -343,7 +384,7 @@ SettingsPage {
             passwordDialog.open();
         }
         title: Translation.tr("Authentication required")
-        description: Translation.tr("Enter the password for “%1”.").arg(ssid)
+        description: Translation.tr("Enter the password for “%1”.").arg(ssid) + (Network.remoteAtRisk ? " " + Translation.tr("SSH and Remote Desktop will drop when it connects.") : "")
         onOpened: pwField.forceActiveFocus()
         SettingsTextField {
             id: pwField
@@ -378,7 +419,7 @@ SettingsPage {
     SettingsDialog {
         id: hiddenDialog
         title: Translation.tr("Hidden network")
-        description: Translation.tr("Connect to a network that doesn't show its name.")
+        description: Translation.tr("Connect to a network that doesn't show its name.") + (Network.remoteAtRisk ? " " + Translation.tr("SSH and Remote Desktop will drop when it connects.") : "")
         onOpened: {
             hiddenSsid.text = "";
             hiddenPw.text = "";
@@ -530,8 +571,9 @@ SettingsPage {
             SettingsButton {
                 label: Translation.tr("Disconnect")
                 onClicked: {
-                    Network.disconnectWifiNetwork();
+                    const ssid = detailsDialog.ssid;
                     detailsDialog.close();
+                    page.guarded(true, Translation.tr("Disconnect from “%1”?").arg(ssid), Translation.tr("Disconnect"), () => Network.disconnectWifiNetwork());
                 }
             },
             SettingsButton {
@@ -553,7 +595,7 @@ SettingsPage {
     SettingsDialog {
         id: hotspotDialog
         title: Translation.tr("Wi-Fi hotspot")
-        description: Translation.tr("Other devices can connect to this laptop. Turning on the hotspot disconnects you from your current Wi-Fi network.")
+        description: Translation.tr("Other devices can connect to this laptop. Turning on the hotspot disconnects you from your current Wi-Fi network.") + (Network.remoteAtRisk ? " " + Translation.tr("SSH and Remote Desktop will drop.") : "")
         onOpened: {
             hsName.text = "NexusOS hotspot";
             hsPw.text = "";
@@ -579,11 +621,8 @@ SettingsPage {
                 suggested: true
                 enabled: hsName.text.length > 0 && hsPw.text.length >= 8
                 onClicked: {
-                    page.run(["bash", "-c", 'nmcli dev wifi hotspot ssid "$SSID" password "$PSK"'], { SSID: hsName.text, PSK: hsPw.text }, (code) => {
-                        if (code !== 0) page.errorText = Translation.tr("Couldn't start the hotspot.");
-                        page.refreshSaved();
-                        Network.update();
-                    });
+                    hotspotStart.start(hsName.text, hsPw.text);
+                    hsPw.text = "";
                     hotspotDialog.close();
                 }
             }

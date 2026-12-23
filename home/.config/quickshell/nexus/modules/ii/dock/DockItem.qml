@@ -3,6 +3,7 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.widgets.states
 import qs.modules.common.motion
 import QtQuick
 import QtQuick.Effects
@@ -57,8 +58,8 @@ Item {
     Accessible.description: item.focusedApp ? Translation.tr("Open, focused") : item.isRunning ? Translation.tr("Open") : ""
     Accessible.onPressAction: if (!item.isSep) dock.activate(item.key, Qt.LeftButton)
 
-    // hover: a gentle lift on a spring; press: a quick squeeze (both settle and stop: nothing loops)
-    property real lift: hovered && !pressed && !dragged ? Math.round(dockRoot.iconSize * 0.08) : 0
+    // hover: a flat box (hoverBox); with magnification on also a gentle lift on a spring; press: a quick squeeze (both settle and stop: nothing loops)
+    property real lift: dockRoot.maxScale > 1.001 && hovered && !pressed && !dragged ? Math.round(dockRoot.iconSize * 0.08) : 0
     Behavior on lift { Anim { type: Anim.FastSpatial } }
     property real squeeze: pressed ? 0.88 : 1
     Behavior on squeeze { Anim { type: item.pressed ? Anim.EmphasizedAccel : Anim.FastSpatial; baseDuration: item.pressed ? 90 : Appearance.animation.motion.fastSpatial } }
@@ -130,6 +131,16 @@ Item {
         opacity: item.appear * 0.7
     }
 
+    // hover: the bar's flat box, colour only (with magnification on, the growing icon is the feedback)
+    HoverLayer {
+        visible: !item.isSep
+        anchors.fill: parent
+        anchors.margins: -3
+        radius: Appearance.rounding.small
+        hovered: item.hovered && !item.dragged && item.dockRoot.maxScale <= 1.001
+        pressed: item.pressed && item.dockRoot.maxScale <= 1.001
+    }
+
     // ------------------------------------------------------------------ visual
     Item {
         id: visual
@@ -155,6 +166,8 @@ Item {
             maxSize: dockRoot.iconPixels
             dark: dockRoot.dark
             glyph: false
+            symbol: item.kind === "trash" ? "delete" : "apps"
+            symbolWanted: dockRoot.iconsReady
             source: {
                 switch (item.kind) {
                 case "app":

@@ -27,6 +27,8 @@ Rectangle {
     signal clicked()
     property bool hasMore: false // a chevron at the right (and right-click) opens a picker
     signal moreClicked()
+    property bool hasMenu: false // delta-5: right-click and the Menu key ask for a menu instead of the picker
+    signal menuRequested(real x, real y)
     // the chevron appears on hover (right-click works any time), so titles keep their full width at rest
     readonly property bool moreShown: root.hasMore && (mouse.containsMouse || moreMouse.containsMouse)
     // uiport (DMS CcTile.qml bodyRadius): pressed = the corners tighten (card 12 -> 8) instead of scaling the
@@ -38,6 +40,7 @@ Rectangle {
     Keys.onPressed: event => {
         if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && (event.modifiers & Qt.ShiftModifier) && root.hasMore) root.moreClicked();
         else if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.clicked();
+        else if (root.hasMenu && (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier)))) root.menuRequested(24, root.height);
         else if (event.key === Qt.Key_Menu && root.hasMore) root.moreClicked();
         else return;
         event.accepted = true;
@@ -112,7 +115,7 @@ Rectangle {
         hoverEnabled: true
         cursorShape: root.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onClicked: ev => { if (ev.button === Qt.RightButton && root.hasMore) root.moreClicked(); else if (ev.button === Qt.LeftButton) root.clicked(); }
+        onClicked: ev => { if (ev.button === Qt.RightButton && root.hasMenu) root.menuRequested(ev.x, ev.y); else if (ev.button === Qt.RightButton && root.hasMore) root.moreClicked(); else if (ev.button === Qt.LeftButton) root.clicked(); }
     }
     Rectangle { // chevron: opens the picker
         visible: root.moreShown

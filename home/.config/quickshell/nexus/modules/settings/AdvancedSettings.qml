@@ -56,6 +56,12 @@ SettingsPage {
             path: "ai.systemPrompt"
             wide: true
         }
+        CfgSwitch {
+            visible: Config.options.policies.ai !== 0
+            title: Translation.tr("Desktop clock style from the wallpaper")
+            subtitle: Translation.tr("Uses Gemini to pick a style that suits the wallpaper. Needs a Gemini API key.")
+            path: "background.widgets.clock.cookie.aiStyling"
+        }
         SettingsRow {
             visible: Config.options.policies.ai !== 0
             title: Translation.tr("Translate the shell")
@@ -90,11 +96,11 @@ SettingsPage {
 
     SettingsGroup {
         title: Translation.tr("Content")
-        CfgSegmented {
-            title: Translation.tr("Anime content")
-            subtitle: Translation.tr("Anime wallpaper sources and similar extras.")
-            path: "policies.weeb"
-            options: [{ label: Translation.tr("Off"), value: 0 }, { label: Translation.tr("On"), value: 1 }, { label: Translation.tr("Hidden"), value: 2 }]
+        SettingsSwitchRow { // the only thing this policy still changes (WallpaperSelectorContent)
+            title: Translation.tr("“Homework” folder in the wallpaper picker")
+            subtitle: Translation.tr("Lists Pictures/homework next to your other folders.")
+            checked: Config.options.policies.weeb === 1
+            onToggled: v => Config.options.policies.weeb = v ? 1 : 0
         }
     }
 

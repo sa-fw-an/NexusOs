@@ -9,6 +9,7 @@ StyledPopup {
 
     // Helper function to format KB to GB
     function formatKB(kb) {
+        if (!ResourceUsage.ready) return "--";
         return (kb / (1024 * 1024)).toFixed(1) + " GB";
     }
 
@@ -33,7 +34,7 @@ StyledPopup {
                 }
                 StyledPopupValueRow {
                     icon: "check_circle"
-                    label: Translation.tr("Free")
+                    label: Translation.tr("Available")
                     value: root.formatKB(ResourceUsage.memoryFree)
                 }
                 StyledPopupValueRow {
@@ -79,14 +80,14 @@ StyledPopup {
 
             StyledPopupHeaderRow {
                 icon: "planner_review"
-                label: Translation.tr("CPU")
+                label: Translation.tr("Processor")
             }
             Column {
                 spacing: Appearance.spacing.xs
                 StyledPopupValueRow {
                     icon: "bolt"
                     label: Translation.tr("Usage")
-                    value: `${Math.round(ResourceUsage.cpuUsage * 100)}%`
+                    value: ResourceUsage.cpuText
                 }
             }
         }

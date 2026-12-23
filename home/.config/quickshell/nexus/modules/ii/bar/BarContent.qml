@@ -230,6 +230,7 @@ Item { // Bar content region
                         z: 10
                         cursorShape: Qt.PointingHandCursor
                         onPressed: Dashboard.toggle(root.screen?.name ?? "")
+                        HoverHandler { onHoveredChanged: Dashboard.hint(hovered, root.screen?.name ?? "") }
                     }
                 }
 
@@ -349,7 +350,7 @@ Item { // Bar content region
                                 : BluetoothStatus.enabled ? Translation.tr("Bluetooth on") : Translation.tr("Bluetooth off"));
                         if (Audio.sink?.audio?.muted ?? false) p.push(Translation.tr("Sound muted"));
                         if (Audio.source?.audio?.muted ?? false) p.push(Translation.tr("Microphone muted"));
-                        if (Notifications.silent) p.push(Translation.tr("Do not disturb"));
+                        if (Notifications.silent) p.push(Notifications.dndText);
                         else if (Notifications.unread > 0) p.push(Translation.tr("%1 unread").arg(Notifications.unread));
                         return p.join(" · ");
                     }
@@ -513,6 +514,39 @@ Item { // Bar content region
                 }
             }
 
+            RippleButton { // updates waiting (DankMaterialShell SystemUpdate): icon and number, only while there are some
+                id: updatesButton
+                visible: Updates.count > 0
+                Layout.alignment: Qt.AlignVCenter
+                Layout.fillWidth: false
+                implicitWidth: updatesRow.implicitWidth + 8 * 2
+                implicitHeight: updatesRow.implicitHeight + 5 * 2
+                buttonRadius: Appearance.rounding.small
+                colBackground: ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
+                colBackgroundHover: Appearance.colors.colLayer1Hover
+                colRipple: Appearance.colors.colLayer1Active
+                readonly property string label: Updates.count === 1 ? Translation.tr("1 update available") : Translation.tr("%1 updates available").arg(Updates.count)
+                onClicked: Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "settings", "open", "Updates"])
+                Accessible.name: updatesButton.label
+                PopupToolTip {
+                    extraVisibleCondition: updatesButton.hovered
+                    anchorEdges: Config.options.bar.bottom ? Edges.Top : Edges.Bottom
+                    text: updatesButton.label
+                }
+                RowLayout {
+                    id: updatesRow
+                    anchors.centerIn: parent
+                    spacing: Appearance.spacing.xs
+                    MaterialSymbol { text: "system_update_alt"; iconSize: Appearance.font.pixelSize.larger; color: Appearance.colors.colOnLayer0 }
+                    StyledText {
+                        text: Updates.count
+                        font.family: Appearance.font.family.numbers
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        color: Appearance.colors.colOnLayer0
+                    }
+                }
+            }
+
             SysTray {
                 visible: root.useShortenedForm === 0
                 Layout.fillWidth: false
@@ -572,7 +606,11 @@ Item { // Bar content region
     // media label steps aside (the Dashboard shows both); they fade back on close
     readonly property bool dashHere: Dashboard.open && Dashboard.screenName === (root.screen?.name ?? "")
     LazyLoader {
-        active: Dashboard.mapped && Dashboard.screenName === (root.screen?.name ?? "")
+        id: dashLoader
+        readonly property bool here: Dashboard.screenName === (root.screen?.name ?? "")
+        readonly property bool wantedNow: here && Dashboard.mapped
+        activeAsync: here && Dashboard.built // built in the background, in small steps, and kept
+        onWantedNowChanged: if (wantedNow) active = true // opened before that was done: finish it now
         component: DashboardPanel {
             screen: root.screen
             anchorRect: {

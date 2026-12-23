@@ -25,7 +25,7 @@ Item {
         property int delay: 0
         PropertyAction { target: rb; property: "scale"; value: 0 }
         PauseAnimation { duration: popIn.delay }
-        NumberAnimation { target: rb; property: "scale"; to: 1; duration: Appearance.animation.motion.scaled(320); easing.type: Easing.OutBack; easing.overshoot: 2 }
+        NumberAnimation { target: rb; property: "scale"; to: 1; duration: Appearance.animation.motion.scaled(320); easing.type: Easing.OutCubic }
     }
 
     // hairline outline: the same shape 1 px larger, behind the bubble (ShapeCanvas borders draw a box)
@@ -43,11 +43,12 @@ Item {
         anchors.fill: parent
         implicitSize: rb.size
         shape: rb.shape
-        color: rb.fill
+        color: m.containsMouse && rb.clickable ? Kit.mix(rb.inkColor, rb.fill, 0.12) : rb.fill // hover: a fill, no growing
+        Behavior on color { ColorAnimation { duration: Kit.fast } }
         rotation: m.pressed ? 18 : 0
-        Behavior on rotation { NumberAnimation { duration: Appearance.animation.motion.scaled(220); easing.type: Easing.OutBack } }
+        Behavior on rotation { NumberAnimation { duration: Appearance.animation.motion.scaled(180); easing.type: Easing.OutCubic } }
     }
-    StyledDropShadow { target: s; scale: m.containsMouse ? 1.08 : 1; Behavior on scale { NumberAnimation { duration: Appearance.animation.motion.scaled(180); easing.type: Easing.OutCubic } } }
+    StyledDropShadow { target: s; }
     Column {
         anchors.centerIn: parent
         anchors.verticalCenterOffset: rb.caption.length > 0 ? 1 : 0
@@ -77,8 +78,6 @@ Item {
         text: rb.glyph
         iconSize: Math.round(rb.size * 0.46)
         color: rb.inkColor
-        scale: m.containsMouse ? 1.08 : 1
-        Behavior on scale { NumberAnimation { duration: Appearance.animation.motion.scaled(180); easing.type: Easing.OutCubic } }
     }
     MouseArea {
         id: m

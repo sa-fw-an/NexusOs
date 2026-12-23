@@ -2,10 +2,11 @@ pragma ComponentBehavior: Bound
 
 import qs.services
 import qs.modules.common
-import qs.modules.common.widgets
+import qs.modules.common.menu
+import qs.modules.common.motion
+import qs.services.perfcount
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import Quickshell
 
 PopupWindow {
@@ -17,6 +18,7 @@ PopupWindow {
     signal menuClosed
     signal menuOpened(qsWindow: var) // Correct type is QsWindow, but QML does not like that
 
+    FrameTap { name: "menu" } // perfProbe frame counter
     color: "transparent"
     property real padding: Appearance.sizes.elevationMargin
 
@@ -55,14 +57,8 @@ PopupWindow {
                 stackView.pop();
         }
 
-        StyledRectangularShadow {
-            target: popupBackground
-            opacity: popupBackground.opacity
-        }
-
-        Rectangle {
+        MenuSurface {
             id: popupBackground
-            readonly property real padding: Appearance.spacing.xs
             anchors {
                 left: parent.left
                 right: parent.right
@@ -72,26 +68,12 @@ PopupWindow {
                 margins: root.padding
             }
 
-            color: Appearance.colors.colLayer0
-            radius: Appearance.rounding.windowRounding
-            border.width: 1
-            border.color: Appearance.colors.colLayer0Border
-            clip: true
-
             opacity: 0
             Component.onCompleted: opacity = 1
             implicitWidth: stackView.implicitWidth + popupBackground.padding * 2
             implicitHeight: stackView.implicitHeight + popupBackground.padding * 2
 
-            Behavior on opacity {
-                animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-            }
-            Behavior on implicitHeight {
-                animation: Appearance.animation.elementResize.numberAnimation.createObject(this)
-            }
-            Behavior on implicitWidth {
-                animation: Appearance.animation.elementResize.numberAnimation.createObject(this)
-            }
+            Behavior on opacity { Anim { type: Anim.FastEffects; baseDuration: 150 } }
 
             StackView {
                 id: stackView
@@ -120,20 +102,14 @@ PopupWindow {
         }
     }
 
-    component SubMenu: ColumnLayout {
+    component SubMenu: MenuColumn {
         id: submenu
         required property QsMenuHandle handle
         property bool isSubMenu: false
-        property bool shown: false
-        opacity: shown ? 1 : 0
-
-        Behavior on opacity {
-            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-        }
-
-        Component.onCompleted: shown = true
-        StackView.onActivating: shown = true
-        StackView.onDeactivating: shown = false
+        focus: true
+        Keys.onEscapePressed: root.close()
+        Keys.onLeftPressed: if (submenu.isSubMenu) stackView.pop()
+        Keys.onRightPressed: if (submenu.current?.submenu) submenu.activateCurrent()
         StackView.onRemoved: destroy()
 
         QsMenuOpener {
@@ -141,117 +117,31 @@ PopupWindow {
             menu: submenu.handle
         }
 
-        spacing: 0
-
-        Loader {
-            Layout.fillWidth: true
-            visible: submenu.isSubMenu
-            active: visible
-            sourceComponent: RippleButton {
-                id: backButton
-                buttonRadius: popupBackground.radius - popupBackground.padding
-                horizontalPadding: 12
-                implicitWidth: contentItem.implicitWidth + horizontalPadding * 2
-                implicitHeight: 36
-
-                downAction: () => stackView.pop()
-
-                contentItem: RowLayout {
-                    anchors {
-                        verticalCenter: parent.verticalCenter
-                        left: parent.left
-                        right: parent.right
-                        leftMargin: backButton.horizontalPadding
-                        rightMargin: backButton.horizontalPadding
-                    }
-                    spacing: Appearance.spacing.s
-                    MaterialSymbol {
-                        iconSize: 20
-                        text: "chevron_left"
-                    }
-                    StyledText {
-                        Layout.fillWidth: true
-                        text: Translation.tr("Back")
-                    }
-                }
-            }
+        MenuRow {
+            shown: submenu.isSubMenu
+            icon: "chevron_left"
+            text: Translation.tr("Back")
+            onActivated: stackView.pop()
         }
-        RippleButton {
+        MenuRow {
             id: pinEntry
-            buttonRadius: popupBackground.radius - popupBackground.padding
-            horizontalPadding: 12
-            implicitWidth: contentItem.implicitWidth + horizontalPadding * 2
-            implicitHeight: 36
-            Layout.topMargin: 0
-            Layout.bottomMargin: 0
-            Layout.fillWidth: true
-
-            visible: root.trayItemId !== undefined && root.trayItemId.length > 0 && stackView.depth === 1
-            releaseAction: () => TrayService.togglePin(root.trayItemId);
-
-            contentItem: RowLayout {
-                anchors {
-                    verticalCenter: parent.verticalCenter
-                    left: parent.left
-                    right: parent.right
-                    leftMargin: pinEntry.horizontalPadding
-                    rightMargin: pinEntry.horizontalPadding
-                }
-                spacing: Appearance.spacing.s
-
-                MaterialSymbol {
-                    iconSize: 18
-                    text: "push_pin"
-                }
-
-                StyledText {
-                    Layout.fillWidth: true
-                    text: TrayService.isPinned(root.trayItemId) ? Translation.tr("Unpin") : Translation.tr("Pin")
-                }
-            }
+            shown: !submenu.isSubMenu && root.trayItemId.length > 0
+            icon: "push_pin"
+            text: TrayService.isPinned(root.trayItemId) ? Translation.tr("Unpin") : Translation.tr("Pin")
+            onActivated: TrayService.togglePin(root.trayItemId)
         }
-
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 1
-            color: Appearance.colors.colOutlineVariant // the same hairline as the app's own separators (was a strong subtext line)
-            visible: pinEntry.visible || submenu.isSubMenu // under Pin, or under Back in a submenu
-            Layout.topMargin: Appearance.spacing.xs
-            Layout.bottomMargin: Appearance.spacing.xs
+        MenuRow {
+            separator: true
+            shown: (pinEntry.shown || submenu.isSubMenu) && menuOpener.children.values.length > 0
         }
 
         Repeater {
-            id: menuEntriesRepeater
-            property bool iconColumnNeeded: {
-                for (let i = 0; i < menuOpener.children.values.length; i++) {
-                    if (menuOpener.children.values[i].icon.length > 0)
-                        return true;
-                }
-                return false;
-            }
-            property bool specialInteractionColumnNeeded: {
-                for (let i = 0; i < menuOpener.children.values.length; i++) {
-                    if (menuOpener.children.values[i].buttonType !== QsMenuButtonType.None)
-                        return true;
-                }
-                return false;
-            }
             model: menuOpener.children
             delegate: SysTrayMenuEntry {
                 required property QsMenuEntry modelData
-                forceIconColumn: menuEntriesRepeater.iconColumnNeeded
-                forceSpecialInteractionColumn: menuEntriesRepeater.specialInteractionColumnNeeded
                 menuEntry: modelData
-
-                buttonRadius: popupBackground.radius - popupBackground.padding
-
                 onDismiss: root.close()
-                onOpenSubmenu: handle => {
-                    stackView.push(subMenuComponent.createObject(null, {
-                        handle: handle,
-                        isSubMenu: true
-                    }));
-                }
+                onOpenSubmenu: handle => stackView.push(subMenuComponent.createObject(null, { handle: handle, isSubMenu: true }))
             }
         }
     }

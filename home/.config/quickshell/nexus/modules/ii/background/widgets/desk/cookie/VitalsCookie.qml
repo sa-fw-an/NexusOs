@@ -15,6 +15,9 @@ Item {
     property real ram: 0
     property real disk: 0
     property real temp: 0
+    property bool cpuKnown: true
+    property bool ramKnown: true
+    property bool diskKnown: true
     property bool live: true
     // calm until 75 °C, warming to 90 °C, error container above 90 °C
     readonly property real heat: Math.max(0, Math.min(1, (temp - 75) / 15))
@@ -31,8 +34,8 @@ Item {
         size: 108
         sides: 6
         value: v.disk
-        numeral: `${Math.round(v.disk * 100)}`
-        unit: "%"
+        numeral: v.diskKnown ? `${Math.round(v.disk * 100)}` : "--"
+        unit: v.diskKnown ? "%" : ""
         label: Translation.tr("Disk")
         fill: Kit.c.colTertiaryContainer
         inkColor: Kit.c.colOnTertiaryContainer
@@ -44,8 +47,8 @@ Item {
         size: 126
         sides: 8
         value: v.ram
-        numeral: `${Math.round(v.ram * 100)}`
-        unit: "%"
+        numeral: v.ramKnown ? `${Math.round(v.ram * 100)}` : "--"
+        unit: v.ramKnown ? "%" : ""
         label: Translation.tr("Memory")
         fill: Kit.c.colSecondaryContainer
         inkColor: Kit.c.colOnSecondaryContainer
@@ -57,8 +60,8 @@ Item {
         size: 170
         sides: 10
         value: v.cpu
-        numeral: `${Math.round(v.cpu * 100)}`
-        unit: "%"
+        numeral: v.cpuKnown ? `${Math.round(v.cpu * 100)}` : "--"
+        unit: v.cpuKnown ? "%" : ""
         label: "CPU"
         fill: v.hot ? Kit.c.colErrorContainer : ColorUtils.mix(Kit.c.colErrorContainer, Kit.c.colPrimaryContainer, v.heat * 0.5)
         inkColor: v.hot ? Kit.c.colOnErrorContainer : Kit.c.colOnPrimaryContainer

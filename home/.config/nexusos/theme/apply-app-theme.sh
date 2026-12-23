@@ -4,8 +4,12 @@
 #   - GTK 3/4: matugen already wrote ~/.config/gtk-{3,4}.0/gtk.css (colours) which @import nexus.css (design)
 #   - folder icons: NexusOS icon theme tinted from the palette      (nexus-icons.py)
 #   - Qt: qt6ct NexusOS colour scheme + kdeglobals, aligned with the GTK layer (nexus-qt.py)
+#   - VS Code: "NexusOS Dark" / "NexusOS Light" theme extension           (nexus-vscode.py)
+#   - GNOME accent-color = the accent nearest the palette               (nexus-accent.py)
 #   - Brave: managed policy BrowserThemeColor = background, BrowserColorScheme = device
 D="$(dirname "$(readlink -f "$0")")"
 python3 "$D/nexus-icons.py" || true
 python3 "$D/nexus-qt.py" || true
+python3 "$D/nexus-vscode.py" || true
+python3 "$D/nexus-accent.py" || true
 "$D/nexus-brave.sh" || true

@@ -7,7 +7,7 @@ import QtQuick.Layouts
 
 // a small right-click menu for Dashboard items (GNOME Files bookmarks / macOS Reminders: right-click
 // gives Edit, Move, Delete). Put one in a tab filling it; open(entries, x, y) in its coordinates.
-// entry: { icon, label, act: () => {}, danger: bool }. Esc, a click outside or a choice closes it.
+// entry: { icon, label, act: () => {}, danger: bool } or { header: "Text" } (a title line, never picked). Esc, a click outside or a choice closes it.
 Item {
     id: root
     anchors.fill: parent
@@ -15,14 +15,32 @@ Item {
     visible: menu.opacity > 0
     property var entries: []
     property bool shown: false
+    property int sel: -1 // delta-2: Up / Down / Home / End move, Enter picks (GTK menu); the pointer moves it too
+    property Item back: null // focus returns to the row that opened the menu
     function open(entries, x, y) {
         root.entries = entries;
+        root.sel = -1;
+        if (!root.shown) root.back = root.Window.activeFocusItem;
         menu.x = Math.max(4, Math.min(root.width - menu.width - 4, x));
-        menu.y = Math.max(4, Math.min(root.height - menu.implicitHeight - 4, y));
+        menu.y = Math.max(4, Math.min(root.height - (entries.reduce((h, e) => h + root.rowHeight(e), 0) + 8) - 4, y)); // the new rows are not laid out yet: count them
         root.shown = true;
         menu.forceActiveFocus();
     }
-    function close() { root.shown = false; }
+    function close() {
+        root.shown = false;
+        if (menu.activeFocus) root.back?.forceActiveFocus();
+        root.back = null;
+    }
+    function rowHeight(e) { return e.header !== undefined ? 28 : 34; }
+    function step(d) { // the next entry that can be picked
+        const n = root.entries.length;
+        let i = root.sel < 0 && d < 0 ? 0 : root.sel;
+        for (let k = 0; k < n; k++) {
+            i = (i + d + n) % n;
+            if (root.entries[i].header === undefined) { root.sel = i; return; }
+        }
+    }
+    function run(entry) { root.close(); entry?.act(); }
 
     MouseArea { // click outside closes
         anchors.fill: parent
@@ -45,6 +63,16 @@ Item {
         Behavior on opacity { Anim { type: Anim.FastEffects } }
         Behavior on scale { Anim { type: Anim.FastSpatial } }
         Keys.onEscapePressed: root.close()
+        Keys.onPressed: event => {
+            const k = event.key;
+            if (k === Qt.Key_Down || k === Qt.Key_Tab) root.step(1);
+            else if (k === Qt.Key_Up || k === Qt.Key_Backtab) root.step(-1);
+            else if (k === Qt.Key_Home) { root.sel = -1; root.step(1); }
+            else if (k === Qt.Key_End) { root.sel = -1; root.step(-1); }
+            else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) { if (root.sel >= 0) root.run(root.entries[root.sel]); }
+            else return;
+            event.accepted = true;
+        }
         ColumnLayout {
             id: col
             anchors.left: parent.left
@@ -57,10 +85,25 @@ Item {
                 Item {
                     id: entry
                     required property var modelData
+                    required property int index
                     Layout.fillWidth: true
-                    implicitHeight: 34
-                    HoverLayer { hovered: eMouse.containsMouse; pressed: eMouse.pressed; radius: Appearance.rounding.verysmall }
+                    readonly property bool isHeader: entry.modelData.header !== undefined
+                    Accessible.role: entry.isHeader ? Accessible.Heading : Accessible.MenuItem
+                    Accessible.name: entry.modelData.header ?? entry.modelData.label
+                    implicitHeight: root.rowHeight(entry.modelData)
+                    StyledText {
+                        visible: entry.isHeader
+                        anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                        text: entry.modelData.header ?? ""
+                        color: Appearance.colors.colSubtext
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        font.weight: Font.Medium
+                    }
+                    HoverLayer { visible: !entry.isHeader;  hovered: eMouse.containsMouse || root.sel === entry.index; pressed: eMouse.pressed; radius: Appearance.rounding.verysmall }
                     RowLayout {
+                        visible: !entry.isHeader
                         anchors.fill: parent
                         anchors.leftMargin: 10
                         anchors.rightMargin: 10
@@ -73,7 +116,7 @@ Item {
                         StyledText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
-                            text: entry.modelData.label
+                            text: entry.modelData.label ?? ""
                             color: entry.modelData.danger ? Appearance.m3colors.m3error : Appearance.colors.colOnSurface
                             font.pixelSize: Appearance.font.pixelSize.smallie
                         }
@@ -81,9 +124,11 @@ Item {
                     MouseArea {
                         id: eMouse
                         anchors.fill: parent
+                        enabled: !entry.isHeader
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: { root.close(); entry.modelData.act(); }
+                        onContainsMouseChanged: if (containsMouse) root.sel = entry.index
+                        onClicked: root.run(entry.modelData)
                     }
                 }
             }

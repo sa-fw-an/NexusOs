@@ -33,6 +33,18 @@ Singleton {
     property list<var> pairedButNotConnectedDevices: []
     property list<var> unpairedDevices: []
 
+    // delta-7: battery of connected devices, for the Dashboard tile. DMS BatteryService.qml (MIT): a device that
+    // sleeps or hasn't reported yet says 0 %, which means "unknown", not empty. -1 = unknown.
+    function batteryOf(d) {
+        const p = d?.batteryAvailable ? Math.round(d.battery * 100) : 0;
+        return p > 0 ? Math.min(100, p) : -1;
+    }
+    function lowestOf(devices) { // { name, percent } or null
+        return devices.map(d => ({ name: d.name, percent: root.batteryOf(d) })).filter(x => x.percent > 0)
+            .reduce((a, b) => !a || b.percent < a.percent ? b : a, null);
+    }
+    property var lowestBattery: null
+
     function sync() {
         const all = Bluetooth.devices.values;
         const mine = Bluetooth.defaultAdapter?.devices.values ?? [];
@@ -40,6 +52,7 @@ Singleton {
         root.activeDeviceCount = mine.filter(d => d.connected).length;
         root.connected = all.some(d => d.connected);
         root.connectedDevices = all.filter(d => d.connected).sort(root.sortFunction);
+        root.lowestBattery = root.lowestOf(root.connectedDevices);
         root.pairedButNotConnectedDevices = all.filter(d => d.paired && !d.connected).sort(root.sortFunction);
         root.unpairedDevices = all.filter(d => !d.paired && !d.connected).sort(root.sortFunction);
     }
@@ -62,6 +75,8 @@ Singleton {
             function onConnectedChanged() { syncLater.restart(); }
             function onPairedChanged() { syncLater.restart(); }
             function onNameChanged() { syncLater.restart(); }
+            function onBatteryChanged() { syncLater.restart(); }
+            function onBatteryAvailableChanged() { syncLater.restart(); }
         }
     }
     property list<var> friendlyDeviceList: [

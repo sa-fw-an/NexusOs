@@ -21,6 +21,12 @@ Scope {
     property int keepAliveMs: 60000
     readonly property var app: loader.item?.app ?? null
     property string startPage: ""
+    // While the screen is off Hyprland never gives a shown window's buffers back. Showing the same hidden window
+    // again and again uses them all up (about 6 times); the render thread then waits for one and the whole shell
+    // freezes until the screen wakes. A show with almost no frames was probably not on a lit screen: after 2 of
+    // those in a row the window is destroyed on close, so the next open starts with new buffers.
+    // (The screen state from IPC is not used: it can be a minute old.)
+    property int unseenShows: 0
 
     function open(page: string): void {
         unloadTimer.stop();
@@ -35,6 +41,7 @@ Scope {
     }
     function close(): void {
         if (!loader.item) return;
+        if (loader.item.visible) root.unseenShows = loader.item.frames < 10 ? root.unseenShows + 1 : 0;
         loader.item.visible = false;
         unloadTimer.restart();
     }
@@ -70,11 +77,25 @@ Scope {
         }
     }
 
+    // while the window is open: compile the other pages one by one, so the first visit to each only builds it
+    Timer {
+        id: compileAhead
+        property int next: 0
+        running: root.isOpen && next < SettingsPages.list.length
+        interval: 300
+        repeat: true
+        onTriggered: root.openComponents = root.openComponents.concat([Qt.createComponent(SettingsPages.list[next++].component, Component.Asynchronous)])
+    }
+    property var openComponents: []
+
     Timer {
         id: unloadTimer
-        interval: root.keepAliveMs
+        interval: root.unseenShows >= 2 ? 1 : root.keepAliveMs
         onTriggered: {
             loader.active = false;
+            root.openComponents = [];
+            compileAhead.next = 0;
+            root.unseenShows = 0;
             Qt.callLater(() => gc());
         }
     }
@@ -100,8 +121,13 @@ Scope {
             minimumSize: Qt.size(Math.min(750, win.implicitWidth), Math.min(500, win.implicitHeight))
             color: Appearance.m3colors.m3background
             visible: true
+            property int frames: 0 // drawn since the last show
+            Connections {
+                target: settingsApp.Window.window
+                function onFrameSwapped() { win.frames++; }
+            }
             // Closed from the title bar / compositor
-            onVisibleChanged: if (!visible) root.close()
+            onVisibleChanged: if (visible) frames = 0; else root.close()
 
             SettingsApp {
                 id: settingsApp
@@ -159,6 +185,12 @@ Scope {
         function page(name: string): string {
             root.open("");
             return root.app.showPage(name) ? "ok" : "unknown page";
+        }
+        // Opens a page at one setting, scrolls to it and marks it for a moment; names as in settings_search_index.json
+        // (Spotlight's settings results). An empty group matches any.
+        function row(page: string, group: string, label: string): string {
+            root.open(page);
+            return root.app.showRow(page, group, label);
         }
         // Scriptable access to the settings backends (values are JSON). Hyprland keys ("input.follow_mouse") go to
         // HyprSettings; every other key is a shell option in config.json ("notifications.schedule.enable") and is set

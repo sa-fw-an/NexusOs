@@ -4,6 +4,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import qs.modules.common.motion
+import qs.modules.common.panelmotion
 import qs.modules.common.shortcuts
 import QtQuick
 import QtQuick.Layouts
@@ -56,29 +57,26 @@ Scope {
         Session.powerAction(id);
     }
 
-    // (caelestia modules/session/Wrapper.qml: stay loaded while the exit plays): closing keeps the
-    // screen for the exit (EmphasizedAccel), input passes through meanwhile
-    property bool closing: false
+    // caelestia modules/session/Wrapper.qml: stays loaded until the exit has played. One flag, set on open and
+    // cleared only by the exit's end (PanelMotion.closed); input passes through meanwhile
+    property bool loaded: false
     Connections {
         target: GlobalStates
         function onSessionOpenChanged() {
-            if (!GlobalStates.sessionOpen && sessionLoader.item && !Appearance.reduceMotion) { root.closing = true; closeTimer.restart(); }
-            else if (GlobalStates.sessionOpen) { closeTimer.stop(); root.closing = false; }
+            if (!GlobalStates.sessionOpen) return;
+            root.loaded = true;
+            SessionWarnings.refresh();
         }
     }
-    Timer { id: closeTimer; interval: Appearance.animation.motion.scaled(Appearance.animation.motion.exit) + 30; onTriggered: root.closing = false }
     Loader {
         id: sessionLoader
-        active: GlobalStates.sessionOpen || root.closing
-        onActiveChanged: {
-            if (sessionLoader.active) SessionWarnings.refresh();
-            else { root.preview = false; GlobalStates.sessionArm = ""; }
-        }
+        active: root.loaded
+        onActiveChanged: if (!sessionLoader.active) { root.preview = false; GlobalStates.sessionArm = ""; }
 
         Connections {
             target: GlobalStates
             function onScreenLockedChanged() {
-                if (GlobalStates.screenLocked) GlobalStates.sessionOpen = false;
+                if (GlobalStates.screenLocked) { GlobalStates.sessionOpen = false; root.loaded = false; }
             }
         }
 
@@ -95,7 +93,19 @@ Scope {
             color: "transparent"
             anchors { top: true; bottom: true; left: true; right: true }
             screen: root.focusedScreen
-            property bool entered: false
+            PanelMotion {
+                id: motion
+                wanted: GlobalStates.sessionOpen
+                onClosed: if (!GlobalStates.sessionOpen) root.loaded = false
+            }
+            // the item outlives the close: nothing may stay armed, and a reopen during the exit starts afresh
+            onLeavingChanged: {
+                if (sessionRoot.leaving) { sessionRoot.disarm(); return; }
+                sessionRoot.current = 0;
+                sessionRoot.moreOpen = false;
+                keys.forceActiveFocus();
+                sessionRoot.takeArm();
+            }
 
             // ---- state ------------------------------------------------------------------
             property int current: 0
@@ -118,6 +128,7 @@ Scope {
             }
             function disarm() { sessionRoot.armed = ""; countdown.stop(); }
             function press(id) {
+                if (sessionRoot.leaving) return;
                 const it = root.items.find(x => x.id === id) ?? { id: id, confirm: true };
                 if (it.disabled) return;
                 if (id === "more") { sessionRoot.moreOpen = !sessionRoot.moreOpen; sessionRoot.disarm(); return; }
@@ -143,7 +154,8 @@ Scope {
                 || (sessionRoot.armed !== "logout" && (RemoteSessions.ssh > 0 || RemoteSessions.rdp > 0))
             readonly property bool waiting: sessionRoot.risky && sessionRoot.armed !== ""
             // opened from the Dashboard power row with an action pre-armed (countdown + warnings)
-            Component.onCompleted: {
+            Component.onCompleted: sessionRoot.takeArm()
+            function takeArm() {
                 const id = GlobalStates.sessionArm;
                 GlobalStates.sessionArm = "";
                 const i = root.items.findIndex(x => x.id === id);
@@ -158,7 +170,7 @@ Scope {
                 from: 0; to: 1
                 duration: 3000 // motion-lint: ignore (hold-to-confirm countdown: functional timing)
                 onFinished: {
-                    if (sessionRoot.armed !== "" && sessionRoot.countdownProgress >= 1 && !sessionRoot.risky) root.act(sessionRoot.armed);
+                    if (!sessionRoot.leaving && sessionRoot.armed !== "" && sessionRoot.countdownProgress >= 1 && !sessionRoot.risky) root.act(sessionRoot.armed);
                 }
             }
 
@@ -170,8 +182,7 @@ Scope {
                 // see-through scrim left window text under the clock and labels; near-opaque like GNOME's end-session
                 // dim / the macOS shutdown sheet, the desktop still shows faintly
                 color: ColorUtils.transparentize(Appearance.m3colors.m3background, Appearance.m3colors.darkmode ? 0.12 : 0.1)
-                opacity: sessionRoot.entered && !sessionRoot.leaving ? 1 : 0
-                Behavior on opacity { Anim { type: sessionRoot.leaving ? Anim.EmphasizedAccel : Anim.EmphasizedDecel } }
+                opacity: motion.fade
             }
             MouseArea {
                 anchors.fill: parent
@@ -219,16 +230,8 @@ Scope {
                 id: content
                 anchors.centerIn: parent
                 spacing: 28
-                // enter (rise 20 px + scale + fade, EmphasizedDecel) and a matching exit (EmphasizedAccel);
-                // the rise now animates too (it was a jump)
-                readonly property bool on: sessionRoot.entered && !sessionRoot.leaving
-                Component.onCompleted: sessionRoot.entered = true
-                opacity: on ? 1 : 0
-                scale: on ? 1 : 0.96
-                transform: Translate { id: rise; y: content.on ? 0 : 20
-                    Behavior on y { Anim { type: sessionRoot.leaving ? Anim.EmphasizedAccel : Anim.EmphasizedDecel } } }
-                Behavior on opacity { Anim { type: sessionRoot.leaving ? Anim.EmphasizedAccel : Anim.EmphasizedDecel } }
-                Behavior on scale { Anim { type: sessionRoot.leaving ? Anim.EmphasizedAccel : Anim.EmphasizedDecel } }
+                opacity: motion.fade
+                transform: Translate { y: 16 * motion.shift }
 
                 ColumnLayout { // big numerals, like the clock
                     Layout.alignment: Qt.AlignHCenter
@@ -276,7 +279,7 @@ Scope {
                     implicitWidth: moreRow.implicitWidth + 32
                     implicitHeight: Appearance.sizes.headerHeight
                     radius: Appearance.rounding.card
-                    color: sessionRoot.armed === "firmware" ? Appearance.colors.colError : Appearance.colors.colCard
+                    color: Appearance.colors.colCard
                     border.width: 1
                     border.color: Appearance.colors.colCardBorder
                     RowLayout {
@@ -286,7 +289,7 @@ Scope {
                         MaterialSymbol {
                             text: "memory"
                             iconSize: 22
-                            color: sessionRoot.armed === "firmware" ? Appearance.colors.colOnError : Appearance.colors.colOnSurface
+                            color: sessionRoot.armed === "firmware" ? Appearance.colors.colError : Appearance.colors.colOnSurface
                         }
                         StyledText {
                             text: sessionRoot.armed === "firmware"
@@ -294,7 +297,7 @@ Scope {
                                     : Translation.tr("Restarting to firmware in %1 s · press again").arg(Math.max(1, Math.ceil(3 - 3 * sessionRoot.countdownProgress))))
                                 : Translation.tr("Restart to firmware")
                             font.pixelSize: Appearance.font.pixelSize.normal
-                            color: sessionRoot.armed === "firmware" ? Appearance.colors.colOnError : Appearance.colors.colOnSurface
+                            color: sessionRoot.armed === "firmware" ? Appearance.colors.colError : Appearance.colors.colOnSurface
                         }
                     }
                     MouseArea {
@@ -310,11 +313,17 @@ Scope {
                     readonly property var armedItem: root.items.find(x => x.id === sessionRoot.armed)
                     readonly property string remote: {
                         const parts = [];
-                        if (RemoteSessions.ssh > 0) parts.push(RemoteSessions.ssh === 1 ? Translation.tr("1 SSH session") : Translation.tr("%1 SSH sessions").arg(RemoteSessions.ssh));
-                        if (RemoteSessions.rdp > 0) parts.push(Translation.tr("Remote desktop"));
+                        if (cutsAll && RemoteSessions.ssh > 0) parts.push(RemoteSessions.ssh === 1 ? Translation.tr("1 SSH session") : Translation.tr("%1 SSH sessions").arg(RemoteSessions.ssh));
+                        if ((cutsAll || at === "logout") && RemoteSessions.rdp > 0) parts.push(Translation.tr("Remote desktop"));
                         return parts.length ? Translation.tr("%1 will be disconnected").arg(parts.join(" and ")) : "";
                     }
-                    visible: text.length > 0
+                    // only for the buttons that cut a session: restart, shut down, firmware and sleep cut all of them, logging
+                    // out ends Remote Desktop but not SSH, locking ends nothing. The line keeps its height, so the
+                    // buttons never move.
+                    readonly property string at: sessionRoot.armed || (root.items[sessionRoot.current]?.id ?? "")
+                    readonly property bool cutsAll: ["sleep", "restart", "shutdown", "firmware"].includes(at)
+                    Layout.preferredHeight: Math.max(implicitHeight, statusMetrics.height)
+                    FontMetrics { id: statusMetrics; font.pixelSize: Appearance.font.pixelSize.normal }
                     text: armedItem ? (sessionRoot.waiting
                             ? Translation.tr("%1? Press again to confirm · Esc to cancel").arg(armedItem.label) + (remote ? " · " + remote : "")
                             : Translation.tr("%1 in %2 s · press again to go now · Esc to cancel").arg(armedItem.label).arg(Math.max(1, Math.ceil(3 - 3 * sessionRoot.countdownProgress))))

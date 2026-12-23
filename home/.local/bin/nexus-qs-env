@@ -1,0 +1,9 @@
+#!/bin/sh
+# nexus-qs-env <command...>: run a Quickshell instance with the allocator tuned for a desktop shell.
+# Every launch point of nexus / spotlight / mission goes through this, so the setting lives here only.
+# qs links libjemalloc, whose defaults (4 arenas per CPU, 10 s decay, huge pages) keep freed memory for a long time.
+# jemalloc reads MALLOC_CONF when the process starts, so a `//@ pragma Env` line in shell.qml would be too late.
+# String copied from Omarchy bin/omarchy-launch-shell (MIT, basecamp/omarchy 832a10b).
+# A/B test: start with MALLOC_CONF already set (e.g. MALLOC_CONF=narenas:16) and it is left alone.
+export MALLOC_CONF="${MALLOC_CONF:-narenas:2,tcache_max:4096,background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:0,thp:never}"
+exec "$@"

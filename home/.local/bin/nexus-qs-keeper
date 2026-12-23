@@ -20,7 +20,7 @@ export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 LOG="$HOME/.cache/nexus/qs-keeper.log"; mkdir -p "${LOG%/*}"
 H=$HOME
 declare -A START=(
-    [spotlight]="qs -c spotlight"
+    [spotlight]="$H/.local/bin/nexus-qs-env qs -c spotlight"
     [mission]="$H/.config/quickshell/mission/start.sh"
     # snap runs inside mission (mission/snap/SnapOverlay.qml)
 )
@@ -69,7 +69,7 @@ if [ "${1:-}" = --key ]; then
     [ "$r" != "revived 0" ] && exit 0
     log "ACTION CTRL+SUPER+R full restart"
     killall qs quickshell; sleep 0.3
-    exec sh -c '"$HOME/.local/bin/nexus-qs-run" & qs -c spotlight & "$HOME/.config/quickshell/mission/start.sh" &'
+    exec sh -c '"$HOME/.local/bin/nexus-qs-run" & "$HOME/.local/bin/nexus-qs-env" qs -c spotlight & "$HOME/.config/quickshell/mission/start.sh" &'
 fi
 if [ "${1:-}" = --revive ]; then
     env_refresh; n=0

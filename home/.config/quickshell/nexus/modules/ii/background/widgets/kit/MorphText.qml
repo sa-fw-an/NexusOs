@@ -2,7 +2,7 @@ import QtQuick
 import qs.modules.common
 import qs.modules.common.widgets
 
-// Text whose value morphs on change: dips and slides out, swaps, springs back in.
+// Text whose value crossfades on change (fade out, swap, fade in with a 3 px rise).
 // Translate transform, so it is safe inside layouts and anchors. Defaults to the UI font.
 StyledText {
     id: t
@@ -23,13 +23,13 @@ StyledText {
             ScriptAction { script: { t.cooling = true; morphCooldown.restart(); } }
             ParallelAnimation {
                 NumberAnimation { target: t; property: "opacity"; to: 0; duration: Appearance.animation.motion.effect(90); easing.type: Easing.InCubic }
-                NumberAnimation { target: shift; property: "y"; to: -4; duration: Appearance.animation.motion.scaled(90); easing.type: Easing.InCubic }
+                NumberAnimation { target: shift; property: "y"; to: -3; duration: Appearance.animation.motion.scaled(90); easing.type: Easing.InCubic }
             }
             PropertyAction {}
-            PropertyAction { target: shift; property: "y"; value: 4 }
+            PropertyAction { target: shift; property: "y"; value: 3 }
             ParallelAnimation {
                 NumberAnimation { target: t; property: "opacity"; to: 1; duration: Kit.med; easing.type: Easing.OutCubic }
-                NumberAnimation { target: shift; property: "y"; to: 0; duration: Kit.slow; easing.type: Easing.OutBack; easing.overshoot: 1.6 }
+                NumberAnimation { target: shift; property: "y"; to: 0; duration: Kit.slow; easing.type: Easing.OutCubic }
             }
         }
     }

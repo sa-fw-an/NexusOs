@@ -1,128 +1,28 @@
-pragma ComponentBehavior: Bound
-
-import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.common.functions
+import qs.modules.common.menu
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 import Quickshell
-import Quickshell.Widgets
 
-RippleButton {
+// One entry of a tray app's own menu, drawn as a shared menu row
+MenuRow {
     id: root
     required property QsMenuEntry menuEntry
-    property bool forceIconColumn: false
-    property bool forceSpecialInteractionColumn: false
-    readonly property bool hasIcon: menuEntry.icon.length > 0
-    readonly property bool hasSpecialInteraction: menuEntry.buttonType !== QsMenuButtonType.None
 
     signal dismiss()
     signal openSubmenu(handle: QsMenuHandle)
 
-    colBackground: menuEntry.isSeparator ? Appearance.m3colors.m3outlineVariant : ColorUtils.transparentize(Appearance.colors.colLayer0)
-    // an entry the app greys out (dbusmenu "enabled": false, e.g. a status line or an action that
-    // is not available now) is drawn dimmed and cannot be clicked (GTK / Qt menus); it used to run anyway
-    enabled: !menuEntry.isSeparator && menuEntry.enabled
-    opacity: menuEntry.isSeparator || menuEntry.enabled ? 1 : 0.38
+    separator: root.menuEntry.isSeparator
+    text: root.menuEntry.text
+    image: root.menuEntry.icon
+    submenu: root.menuEntry.hasChildren
+    radio: root.menuEntry.buttonType === QsMenuButtonType.RadioButton
+    checked: root.menuEntry.buttonType !== QsMenuButtonType.None && root.menuEntry.checkState === Qt.Checked
+    partial: root.menuEntry.buttonType === QsMenuButtonType.CheckBox && root.menuEntry.checkState === Qt.PartiallyChecked
+    // an entry the app greys out (dbusmenu "enabled": false) is dimmed and cannot be clicked
+    enabled: root.menuEntry.enabled
 
-    horizontalPadding: 12
-    implicitWidth: contentItem.implicitWidth + horizontalPadding * 2
-    implicitHeight: menuEntry.isSeparator ? 1 : 36
-    Layout.topMargin: menuEntry.isSeparator ? 4 : 0
-    Layout.bottomMargin: menuEntry.isSeparator ? 4 : 0
-    Layout.fillWidth: true
-
-    Component.onCompleted: {
-        if (menuEntry.isSeparator) {
-            root.buttonColor = root.colBackground;
-        }
-    }
-
-    releaseAction: () => { 
-        if (menuEntry.hasChildren) {
-            root.openSubmenu(root.menuEntry);
-            return;
-        }
-        menuEntry.triggered();
-        root.dismiss(); 
-    }
-    altAction: (event) => { // Not hog right-click
-        event.accepted = false;
-    }
-
-    contentItem: RowLayout {
-        id: contentItem
-        anchors {
-            verticalCenter: parent.verticalCenter
-            left: parent.left
-            right: parent.right
-            leftMargin: root.horizontalPadding
-            rightMargin: root.horizontalPadding
-        }
-        spacing: Appearance.spacing.s
-        visible: !root.menuEntry.isSeparator
-
-        // Interaction: checkbox or radio button
-        Item {
-            visible: root.hasSpecialInteraction || root.forceSpecialInteractionColumn
-            implicitWidth: 20
-            implicitHeight: 20
-
-            Loader {
-                anchors.fill: parent
-                active: root.menuEntry.buttonType === QsMenuButtonType.RadioButton
-
-                sourceComponent: StyledRadioButton {
-                    enabled: false
-                    padding: 0
-                    checked: root.menuEntry.checkState === Qt.Checked
-                }
-            }
-
-            Loader {
-                anchors.fill: parent
-                active: root.menuEntry.buttonType === QsMenuButtonType.CheckBox && root.menuEntry.checkState !== Qt.Unchecked
-
-                sourceComponent: MaterialSymbol {
-                    text: root.menuEntry.checkState === Qt.PartiallyChecked ? "check_indeterminate_small" : "check"
-                    iconSize: 20
-                }
-            }
-        }
-
-        // Button icon
-        Item {
-            visible: root.hasIcon || root.forceIconColumn
-            implicitWidth: 20
-            implicitHeight: 20
-
-            Loader {
-                anchors.centerIn: parent
-                active: root.menuEntry.icon.length > 0
-                sourceComponent: IconImage {
-                    asynchronous: true
-                    source: root.menuEntry.icon
-                    implicitSize: 20
-                    mipmap: true
-                }
-            }
-        }
-
-        StyledText {
-            id: label
-            text: root.menuEntry.text
-            font.pixelSize: Appearance.font.pixelSize.smallie
-            Layout.fillWidth: true
-        }
-
-        Loader {
-            active: root.menuEntry.hasChildren
-
-            sourceComponent: MaterialSymbol {
-                text: "chevron_right"
-                iconSize: 20
-            }
-        }
+    onActivated: {
+        if (root.menuEntry.hasChildren) { root.openSubmenu(root.menuEntry); return; }
+        root.menuEntry.triggered();
+        root.dismiss();
     }
 }

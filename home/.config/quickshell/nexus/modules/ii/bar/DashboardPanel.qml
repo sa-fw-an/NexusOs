@@ -5,19 +5,22 @@ import qs.services.media
 import qs.services.dashboard
 import qs.modules.common
 import qs.modules.common.motion
+import qs.modules.common.panelmotion
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import qs.modules.ii.bar.dashboard
 import qs.modules.common.widgets.states
 import QtQuick
+import qs.services.perfcount
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 
 /**
- * NexusOS Dashboard: drops out of the bar clock (the clock's rectangle springs into the panel, like the
- * media island). Left icon rail with the tabs; only the active tab is loaded. Esc closes, 1-6 pick a
- * tab, Ctrl+Tab cycles. Click outside closes (focus grab). Costs nothing while closed (not loaded).
+ * NexusOS Dashboard: drops from under the bar clock, laid out at its final size; only its offset and opacity
+ * move (panelmotion/PanelMotion.qml). Left icon rail with the tabs; only the active tab is loaded. Esc closes, 1-6 pick a
+ * tab, Ctrl+Tab cycles. Click outside closes (focus grab). Built once in idle time and kept
+ * (Dashboard.built): while hidden the window is unmapped and nothing in it runs.
  */
 PanelWindow {
     id: win
@@ -28,10 +31,10 @@ PanelWindow {
     property bool fromClock: true // false when opened standalone (bar hidden): no clock to fly from
     property rect anchorRect: Qt.rect((screen?.width ?? 1920) / 2 - 80, 6, 160, 28)
     // (DMS DPopoutHost clamps the popout to the screen minus edge gaps): the panel is designed at
-    // 940 x 600; on a smaller screen (1366x768 @1.25 = 1093x614 logical) the whole body scales down to fit
+    // 940 x 648; on a smaller screen (1366x768 @1.25 = 1093x614 logical) the whole body scales down to fit
     // below the bar, instead of running off the bottom edge
     readonly property real designW: 940
-    readonly property real designH: 600
+    readonly property real designH: 648 // room for three notification rows
     readonly property real screenH: win.screen?.height ?? 1080
     readonly property real fit: Math.max(0.5, Math.min(1, (screenW - 16) / designW, (screenH - Appearance.sizes.barHeight - 6 - 12) / designH))
     readonly property real panelW: Math.round(designW * fit)
@@ -40,10 +43,6 @@ PanelWindow {
     readonly property real panelX: Math.max(8, Math.min(screenW - panelW - 8, anchorRect.x + anchorRect.width / 2 - panelW / 2))
     readonly property real panelY: Appearance.sizes.barHeight + 6
     readonly property real winX: 0 // full-screen window: a scrim dims the desktop (and its widgets) behind
-
-    property real pw: 0
-    property real ph: 0
-    function lerp(a, b, t) { return a + (b - a) * t; }
 
     readonly property var tabMeta: ({
         overview: { icon: "dashboard", name: Translation.tr("Overview") },
@@ -66,11 +65,34 @@ PanelWindow {
     WlrLayershell.namespace: "noanim"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: Dashboard.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-    mask: Region { item: inputArea } // everything below the bar (the bar stays clickable)
+    mask: Dashboard.open ? openMask : passThrough
+    Region { id: openMask; item: inputArea } // everything below the bar (the bar stays clickable)
+    Region { id: passThrough } // while it leaves
 
-    Component.onCompleted: win.animateOpen()
-    Timer { // join the focus grab once mapped
-        running: true
+    property bool ready: false // mapped only once its namespace and anchors are set
+    Component.onCompleted: win.ready = true
+    visible: win.ready && (motion.mapped || firstFrames.running)
+    // drawn once unseen (opacity PanelMotion.idle, no input, no focus) right after it was built, so fonts, icons and
+    // shaders are on the GPU before the first real opening
+    Timer { id: firstFrames; interval: 500; onRunningChanged: if (!running) win.pageWarm = false }
+    property bool pageWarm: false // the empty panel first, the page a moment later: two short steps instead of a long one
+    Timer { running: firstFrames.running; interval: 200; onTriggered: win.pageWarm = true }
+    Timer { // the page is still being built when the window is complete: wait for it, and leave a pause after it
+        running: win.ready && pageLoader.status === Loader.Ready
+        interval: 500
+        onTriggered: if (!motion.mapped) firstFrames.start()
+    }
+    FrameTap { name: "dashboard" } // perfProbe frame counter
+    PanelMotion {
+        id: motion
+        wanted: Dashboard.open
+        onClosed: { // the focus grab is held until then: dropping and taking it again within a reopen dismisses the panel
+            GlobalFocusGrab.removeDismissable(win);
+            Dashboard.closed();
+        }
+    }
+    Timer { // join the focus grab once mapped (every opening: the window outlives a close)
+        running: Dashboard.open && motion.mapped
         interval: 120
         onTriggered: if (Dashboard.open) GlobalFocusGrab.addDismissable(win)
     }
@@ -82,8 +104,7 @@ PanelWindow {
     Connections {
         target: Dashboard
         function onOpenChanged() {
-            if (Dashboard.open) win.animateOpen();
-            else win.animateClose();
+            if (Dashboard.open) keys.forceActiveFocus();
         }
     }
     // (macOS / GNOME: Esc dismisses the innermost layer first): the Wi-Fi / Bluetooth picker and the
@@ -94,51 +115,30 @@ PanelWindow {
         if (Dashboard.wallPreview !== "") { Dashboard.wallPreview = ""; return; }
         Dashboard.hide();
     }
-    function animateOpen() {
-        closeAnim.stop();
-        openAnim.restart();
-        keys.forceActiveFocus();
-    }
-    function animateClose() {
-        openAnim.stop();
-        closeAnim.restart();
-    }
-    // Motion: shared Anim (modules/common/motion/Anim.qml, M3 expressive tokens, obeys reduce motion). Width springs
-    // on the expressive spatial curve, height follows on emphasized decelerate; close accelerates away.
-    ParallelAnimation {
-        id: openAnim
-        Anim { target: win; property: "pw"; to: 1; type: Anim.DefaultSpatial; baseDuration: 260 }
-        Anim { target: win; property: "ph"; to: 1; type: Anim.EmphasizedDecel }
-    }
-    ParallelAnimation {
-        id: closeAnim
-        Anim { target: win; property: "ph"; to: 0; type: Anim.EmphasizedAccel }
-        Anim { target: win; property: "pw"; to: 0; type: Anim.EmphasizedAccel; baseDuration: 220 }
-        onFinished: Dashboard.closed()
-    }
-
     Rectangle { // scrim: quiets the desktop widgets behind the panel; click to close
         id: inputArea
         y: Appearance.sizes.barHeight
         width: parent.width
         height: parent.height - y
         color: Appearance.m3colors.m3scrim
-        opacity: 0.38 * Math.max(0, Math.min(1, win.ph))
+        opacity: 0.38 * motion.fade
         MouseArea { anchors.fill: parent; onClicked: Dashboard.hide() }
     }
 
     Rectangle {
         id: panel
-        x: win.lerp(win.anchorRect.x, win.panelX, win.pw) - win.winX
-        y: win.lerp(win.anchorRect.y, win.panelY, win.ph)
-        width: Math.max(1, win.lerp(win.anchorRect.width, win.panelW, win.pw))
-        height: Math.max(1, win.lerp(win.anchorRect.height, win.panelH, win.ph))
-        radius: win.lerp(win.anchorRect.height / 2, Appearance.rounding.windowRounding, Math.min(1, win.ph * 1.5))
+        x: win.panelX - win.winX
+        y: win.panelY
+        width: win.panelW
+        height: win.panelH
+        radius: Appearance.rounding.windowRounding
+        opacity: motion.fade
+        transform: Translate { y: -14 * motion.shift }
         // opaque, like the Settings window: surfaceContainerLow under surfaceContainer cards
-        color: ColorUtils.mix(Appearance.m3colors.m3surfaceContainer, Appearance.m3colors.m3surfaceContainerLow, Math.min(1, win.ph * 1.6))
+        color: Appearance.m3colors.m3surfaceContainerLow
         border.width: Appearance.style.border
-        border.color: Appearance.style.isDefault ? Qt.alpha(Appearance.colors.colOutlineVariant, 0.5 * Math.min(1, win.ph * 2))
-            : Qt.alpha(Appearance.colors.colCardBorder, Math.min(1, win.ph * 2))
+        border.color: Appearance.style.isDefault ? Qt.alpha(Appearance.colors.colOutlineVariant, 0.5)
+            : Appearance.colors.colCardBorder
         clip: true
 
         MouseArea { anchors.fill: parent } // clicks on the panel's own surface never reach the scrim
@@ -146,6 +146,7 @@ PanelWindow {
         Item {
             id: keys
             focus: true
+            Component.onCompleted: forceActiveFocus()
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Escape) {
                     win.goBack();
@@ -171,9 +172,8 @@ PanelWindow {
             width: win.designW
             height: win.designH
             x: (panel.width - win.designW) / 2
-            y: (1 - win.ph) * -12
-            opacity: Math.max(0, Math.min(1, (win.ph - 0.12) / 0.5))
-            scale: (0.97 + 0.03 * win.ph) * win.fit
+            scale: win.fit
+            visible: motion.mapped || firstFrames.running // hidden: every visibility-gated poll and timer inside stops
             transformOrigin: Item.Top
 
             // ---- icon rail ----
@@ -267,6 +267,7 @@ PanelWindow {
             // ---- content: only the active tab is alive ----
             Item {
                 id: page
+                visible: motion.mapped || win.pageWarm
                 anchors {
                     left: rail.right
                     right: parent.right
@@ -306,8 +307,13 @@ PanelWindow {
                         default: return overviewTab;
                         }
                     }
-                    // staggered-feeling entrance: fade + slight rise on every tab switch
-                    onLoaded: { item.opacity = 0; item.y = 8; enterAnim.restart(); }
+                    // entrance: fade + slight rise on every tab switch
+                    onLoaded: {
+                        if (!motion.mapped || motion.fade < 1) return; // it arrives with the panel
+                        item.opacity = 0;
+                        item.y = Appearance.reduceMotion ? 0 : 8;
+                        enterAnim.restart();
+                    }
                     ParallelAnimation {
                         id: enterAnim
                         Anim { target: pageLoader.item; property: "opacity"; to: 1; type: Anim.DefaultEffects }
@@ -316,27 +322,6 @@ PanelWindow {
                 }
             }
         }
-    }
-
-    // ---- shared element (#4): the bar's time flies into the Overview's cookie clock and grows ----
-    StyledText {
-        id: flyClock
-        visible: win.fromClock && Dashboard.tab === "overview" && Dashboard.open && win.ph > 0.01 && win.ph < 0.999 && win.anchorRect.x > 1
-        readonly property real t: Math.min(1, win.ph)
-        // target: centre of the clock tile (rail 80 px + page margin, first card 236 x 214)
-        readonly property real tx: win.panelX + (80 + 118) * win.fit
-        readonly property real ty: win.panelY + (16 + 107) * win.fit
-        readonly property real sx: win.anchorRect.x + Math.min(win.anchorRect.width, 110) / 2
-        readonly property real sy: win.anchorRect.y + win.anchorRect.height / 2
-        x: win.lerp(sx, tx, t) - width / 2
-        y: win.lerp(sy, ty, t) - height / 2
-        scale: win.lerp(1, 2.6 * win.fit, t)
-        opacity: t < 0.6 ? 1 : Math.max(0, 1 - (t - 0.6) / 0.4)
-        text: DateTime.time
-        color: Appearance.colors.colOnSurface
-        font.family: Appearance.font.family.expressive
-        font.weight: Font.Bold
-        font.pixelSize: Appearance.font.pixelSize.large
     }
 
     Component { id: overviewTab; DashOverview { onOpenTab: name => Dashboard.tab = name } }

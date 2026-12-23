@@ -1,0 +1,34 @@
+import QtQuick
+import qs.modules.common
+import qs.modules.ii.background.widgets.kit
+
+// Icon button on a tile: plain until hover, like the Settings header buttons. primary = filled.
+Rectangle {
+    id: b
+    required property Look look
+    property string glyph: ""
+    property bool primary: false
+    property bool inverted: false        // on the ink title strip
+    property int size: 34
+    signal activated()
+    width: size; height: size
+    radius: look.ink ? 0 : size / 2
+    color: primary ? look.accent : mouse.containsMouse ? (inverted ? Qt.alpha(Kit.paper, 0.2) : look.hover) : "transparent"
+    border.width: look.ink && !primary && !inverted ? 1 : 0
+    border.color: look.line
+    opacity: enabled ? 1 : 0.4
+    Behavior on color { ColorAnimation { duration: Kit.fast } }
+    KitIcon {
+        anchors.centerIn: parent
+        text: b.glyph
+        iconSize: Math.round(b.size * 0.6)
+        color: b.primary ? b.look.accentText : b.inverted ? Kit.paper : b.look.fg
+    }
+    MouseArea {
+        id: mouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: b.activated()
+    }
+}

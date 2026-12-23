@@ -3,6 +3,7 @@ import qs
 import qs.services
 import qs.services.network
 import qs.services.dashboard
+import qs.modules.ii.bar.dashboard.pickers
 import qs.services.shapes
 import qs.modules.common
 import qs.modules.common.widgets
@@ -16,8 +17,8 @@ import Quickshell.Bluetooth
 
 // Wi-Fi / Bluetooth picker over the Overview's right column, in the Settings look (SurfaceHeader with
 // back + rescan, SettingsRows in one card) (the old sidebar's lists, on the
-// same services). Server safety: anything that would drop the current Wi-Fi (switching networks or
-// disconnecting) needs a second tap within 3 s, because SSH and Remote Desktop ride on it.
+// same services). Server safety: anything that would drop the current Wi-Fi (switching networks,
+// disconnecting, the switch) needs a second press, because SSH and Remote Desktop ride on it.
 Rectangle {
     id: root
     property string kind: "" // "wifi" | "bt"
@@ -27,14 +28,25 @@ Rectangle {
     clip: true
     MouseArea { anchors.fill: parent } // keeps clicks off the cards underneath
 
-    property string armed: "" // the row key waiting for its confirming second tap
-    Timer { id: disarm; interval: 3000; onTriggered: root.armed = "" }
-    function arm(key) { root.armed = key; disarm.restart(); }
-    Component.onCompleted: if (kind === "wifi") Network.rescanWifi()
-
-    readonly property var wifiList: root.kind === "wifi" ? Network.friendlyWifiNetworks.filter(n => (n?.ssid ?? "") !== "") : [] // every network (the list scrolls; it stopped at 12)
-    readonly property var btList: root.kind === "bt" ? BluetoothStatus.connectedDevices.concat(BluetoothStatus.pairedButNotConnectedDevices) : [] // every paired device (was 10)
-    readonly property var items: root.kind === "wifi" ? root.wifiList : root.btList
+    readonly property bool wifi: root.kind === "wifi"
+    readonly property bool on: root.wifi ? Network.wifiEnabled : BluetoothStatus.enabled
+    property bool confirmOff: false // the switch was turned off: asked once more before it happens
+    onKindChanged: root.confirmOff = false
+    // the Wi-Fi tile asks through this card (Network.enableWifi). From here on the card asks: after Cancel the tile
+    // has to ask again. Whichever comes first, the kind or the question; an open picker takes it too.
+    function takeAsk() {
+        if (!root.wifi || !Network.offAsked) return;
+        root.confirmOff = true;
+        Network.offAsked = false;
+    }
+    onWifiChanged: if (root.wifi) { root.takeAsk(); Network.rescanWifi(); }
+    Component.onCompleted: root.takeAsk()
+    Connections { target: Network; function onOffAskedChanged() { root.takeAsk(); } }
+    function setOn(on) {
+        root.confirmOff = false;
+        if (root.wifi) Network.enableWifi(on, true);
+        else if (Bluetooth.defaultAdapter) Bluetooth.defaultAdapter.enabled = on;
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -65,81 +77,73 @@ Rectangle {
                     color: Appearance.colors.colSecondaryContainer
                 }
             }
+            StyledSwitch {
+                id: power
+                enabled: root.wifi || BluetoothStatus.available
+                checked: root.on
+                Accessible.name: root.wifi ? Translation.tr("Wi-Fi") : Translation.tr("Bluetooth")
+                onClicked: {
+                    const want = !root.on;
+                    power.checked = Qt.binding(() => root.on); // follows the hardware, not the press
+                    // off cuts the remote sessions (Wi-Fi) or the devices in use (Bluetooth): ask first
+                    if (!want && (root.wifi ? Network.remoteAtRisk : BluetoothStatus.connected)) root.confirmOff = !root.confirmOff;
+                    else root.setOn(want);
+                }
+            }
         }
 
-        Flickable {
+        Card { // the second step before turning off
+            Layout.fillWidth: true
+            visible: root.confirmOff && root.on
+            implicitHeight: offCol.implicitHeight + 24
+            ColumnLayout {
+                id: offCol
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                spacing: Appearance.spacing.s
+                StyledText {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: root.wifi ? `${Translation.tr("Turn Wi-Fi off?")} ${Network.dropText}`
+                        : Translation.tr("Turn Bluetooth off? Connected devices will stop working, including a keyboard or mouse.")
+                    color: Appearance.colors.colOnLayer1
+                    font.pixelSize: Appearance.font.pixelSize.smallie
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Appearance.spacing.s
+                    Item { Layout.fillWidth: true }
+                    SettingsButton { label: Translation.tr("Cancel"); onClicked: root.confirmOff = false }
+                    SettingsButton { label: Translation.tr("Turn off"); destructive: true; onClicked: root.setOn(false) }
+                }
+            }
+        }
+
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-            contentHeight: listCard.height
-            boundsBehavior: Flickable.StopAtBounds
-            Card { // the rows, one card (a Settings group)
-                id: listCard
+            StyledFlickable {
                 width: parent.width
-                height: rows.implicitHeight
-                visible: root.items.length > 0
-                ColumnLayout {
-                    id: rows
+                // ends on a whole network row (a scrolled list still moves under it)
+                height: root.wifi && list.item && list.height > parent.height ? list.item.wholeRows(parent.height) : parent.height
+                clip: true
+                contentHeight: list.height
+                boundsBehavior: Flickable.StopAtBounds
+                Loader {
+                    id: list
                     width: parent.width
-                    spacing: 0
-                    Repeater {
-                        model: root.items
-                        delegate: SettingsRow {
-                            id: row
-                            required property var modelData
-                            readonly property bool isWifi: root.kind === "wifi"
-                            readonly property string key: isWifi ? (modelData?.ssid ?? "") : (modelData?.address ?? modelData?.name ?? "")
-                            readonly property bool current: isWifi ? (modelData?.active ?? false) : (modelData?.connected ?? false)
-                            readonly property bool busy: isWifi ? (Network.wifiConnectTarget === modelData && !current && Network.wifiConnecting)
-                                : ((modelData?.state ?? 0) === BluetoothDeviceState.Connecting || (modelData?.state ?? 0) === BluetoothDeviceState.Disconnecting)
-                            readonly property bool armedHere: root.armed === row.key
-                            readonly property int s: row.modelData?.strength ?? 0
-                            minHeight: 52
-                            clickable: true
-                            icon: row.isWifi ? (s > 80 ? "signal_wifi_4_bar" : s > 60 ? "network_wifi_3_bar" : s > 40 ? "network_wifi_2_bar" : s > 20 ? "network_wifi_1_bar" : "signal_wifi_0_bar")
-                                : Icons.getBluetoothDeviceMaterialSymbol(row.modelData?.icon || "")
-                            iconColor: row.armedHere ? Appearance.colors.colOnErrorContainer : row.current ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
-                            tint: row.armedHere ? Appearance.colors.colErrorContainer : "transparent"
-                            titleColor: row.armedHere ? Appearance.colors.colOnErrorContainer : Appearance.colors.colOnLayer1
-                            subtitleColor: row.armedHere ? Appearance.colors.colOnErrorContainer : row.current ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
-                            title: row.isWifi ? (row.modelData?.ssid ?? "") : (row.modelData?.name || row.modelData?.deviceName || "")
-                            subtitle: row.armedHere ? (row.isWifi ? (row.current ? Translation.tr("Tap again to disconnect · SSH / RDP drop") : Translation.tr("Tap again to switch · SSH / RDP drop"))
-                                                                  : Translation.tr("Tap again to disconnect"))
-                                : row.busy ? Translation.tr("Connecting…")
-                                : row.current ? Translation.tr("Connected") : ""
-                            onClicked: {
-                                const d = row.modelData;
-                                if (!d || row.busy) return;
-                                if (row.isWifi) {
-                                    // any change while connected drops the remote sessions: confirm first
-                                    if (Network.active && !row.armedHere) { root.arm(row.key); return; }
-                                    root.armed = "";
-                                    if (row.current) Network.disconnectWifiNetwork();
-                                    else Network.connectToWifiNetwork(d);
-                                } else {
-                                    if (d.connected) {
-                                        if (!row.armedHere) { root.arm(row.key); return; }
-                                        root.armed = "";
-                                        d.disconnect();
-                                    } else d.connect();
-                                }
-                            }
-                            MaterialSymbol {
-                                visible: row.isWifi && ((row.modelData?.isSecure ?? false) || row.current)
-                                text: row.current ? "check" : "lock"
-                                iconSize: 18
-                                color: row.armedHere ? Appearance.colors.colOnErrorContainer : row.current ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
-                            }
-                        }
-                    }
+                    active: root.on
+                    height: active && item ? item.implicitHeight : 0
+                    sourceComponent: root.wifi ? wifiC : btC
                 }
+                Component { id: wifiC; WifiList {} }
+                Component { id: btC; BluetoothList {} }
             }
             StyledText { // empty state
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 24
-                visible: root.items.length === 0
-                text: root.kind === "wifi" ? (Network.wifiScanning ? Translation.tr("Scanning…") : Translation.tr("No networks found"))
-                    : (BluetoothStatus.enabled ? Translation.tr("No paired devices") : Translation.tr("Bluetooth is off"))
+                visible: !root.on || (root.wifi && Network.friendlyWifiNetworks.length === 0)
+                text: root.wifi ? (!root.on ? Translation.tr("Wi-Fi is off") : Network.wifiScanning ? Translation.tr("Scanning…") : Translation.tr("No networks found"))
+                    : BluetoothStatus.available ? Translation.tr("Bluetooth is off") : Translation.tr("No Bluetooth adapter found")
                 color: Appearance.colors.colSubtext
                 font.pixelSize: Appearance.font.pixelSize.small
             }
@@ -166,7 +170,7 @@ Rectangle {
                 StyledText {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
-                    text: root.kind === "wifi" ? Translation.tr("New secured network? Wi-Fi settings") : Translation.tr("Pair a new device in Bluetooth settings")
+                    text: root.kind === "wifi" ? Translation.tr("Wi-Fi settings") : Translation.tr("Bluetooth settings")
                     color: Appearance.colors.colOnSurfaceVariant
                     font.pixelSize: Appearance.font.pixelSize.smallie
                 }

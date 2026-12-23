@@ -46,9 +46,17 @@ Singleton {
     property real uptimeSeconds: 0
     // one duration format for every surface (macOS / Win11 use one formatter): long "5 h 38 min",
     // short "5h 38m"; with days "2 d 5 h" / "2d 5h"
-    function formatDuration(s, short) {
+    // a moment ahead, in the OS time format: "14:30", "tomorrow, 08:00", "Friday, 08:00"
+    function untilText(ms) {
+        const d = new Date(ms), day = new Date(); // local calendar days
+        const time = Qt.locale().toString(d, Config.options?.time.format ?? "hh:mm");
+        if (d.toDateString() === day.toDateString()) return time;
+        day.setDate(day.getDate() + 1);
+        return `${d.toDateString() === day.toDateString() ? Translation.tr("tomorrow") : Qt.locale().dayName(d.getDay(), Locale.LongFormat)}, ${time}`;
+    }
+    function formatDuration(s, brief) {
         const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
-        if (short) return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
+        if (brief) return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
         return d > 0 ? `${d} d ${h} h` : h > 0 ? `${h} h ${m} min` : `${m} min`;
     }
 
