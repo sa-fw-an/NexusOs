@@ -13,7 +13,7 @@ Scope {
     id: screenCorners
     // with the sidebars off, a corner opens the Dashboard on the corner's own screen
     function cornerToggle(left, screen) {
-        if (left ? Dashboard.leftSidebarOn : Dashboard.rightSidebarOn) {
+        if (left ? Dashboard.leftSidebarKeys : Dashboard.rightSidebarOn) {
             if (left) GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen;
             else GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
         } else Dashboard.toggle(screen?.name ?? "");

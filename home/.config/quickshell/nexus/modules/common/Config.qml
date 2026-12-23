@@ -105,6 +105,7 @@ Singleton {
             property JsonObject ai: JsonObject {
                 property string systemPrompt: "## Style\n- Use casual tone, don't be formal!\n- Always be brief and to the point, unless asked otherwise\n- Don't repeat the user's question\n- Be approachable: Avoid using overly complicated, domain-specific terms and provide analogies when asked to explain a concept\n\n## Context (ignore when irrelevant)\n- You are a helpful and inspiring sidebar assistant on a {DISTRO} Linux system\n- Desktop environment: {DE}\n- Current date & time: {DATETIME}\n- Focused app: {WINDOWCLASS}\n\n## Presentation\n- Use Markdown features in your response: \n  - **Bold** text to **highlight keywords** in your response\n  - **Split long information into small sections** with h2 headers and a relevant emoji at the start of it (for example `## 🐧 Linux`). Bullet points are preferred over long paragraphs, unless you're offering writing support or instructed otherwise by the user.\n- Asked to compare different options? You should firstly use a table to compare the main aspects, then elaborate or include relevant comments from online forums *after* the table. Make sure to provide a final recommendation for the user's use case!\n- Use LaTeX formatting for mathematical and scientific notations whenever appropriate. Enclose all LaTeX '$$' delimiters. NEVER generate LaTeX code in a latex block unless the user explicitly asks for it. DO NOT use LaTeX for regular documents (resumes, letters, essays, CVs, etc.).\n\nThanks!\n"
                 property string tool: "functions" // search, functions, or none
+                property list<var> agents: [] // local agents for the left sidebar; the fields are described in services/assistant/Assistant.qml
                 property list<var> extraModels: [
                     {
                         "api_format": "openai", // Most of the time you want "openai". Use "gemini" for Google's models
@@ -595,7 +596,10 @@ Singleton {
                 // the old ii sidebars are off; the Dashboard (bar clock, SUPER+N, SUPER+A) covers
                 // toggles, sliders, notifications and calendar. Set true to load them again.
                 property JsonObject right: JsonObject { property bool enable: false } // quick settings, notifications, wifi/bt lists, pomodoro, todo, mixer
-                property JsonObject left: JsonObject { property bool enable: false }  // AI chat, translator
+                property JsonObject left: JsonObject { // AI chat, local agents, translator
+                    property bool enable: false
+                    property bool replacesDashboard: true // screen corners, SUPER+A and SUPER+B open it; false: they stay with the Dashboard
+                }
                 property JsonObject translator: JsonObject {
                     property bool enable: false
                     property int delay: 300 // Delay before sending request. Reduces (potential) rate limits and lag.

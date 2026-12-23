@@ -1,4 +1,6 @@
 import qs.services
+import qs.services.assistant
+import qs.modules.ii.assistant
 import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
@@ -14,6 +16,7 @@ Item {
     property bool aiChatEnabled: Config.options.policies.ai !== 0
     property bool translatorEnabled: Config.options.sidebar.translator.enable
     property var tabButtonList: [
+        ...(Assistant.available ? [{"icon": Assistant.agent?.icon ?? "smart_toy", "name": Assistant.name}] : []),
         ...(root.aiChatEnabled ? [{"icon": "neurology", "name": Translation.tr("Intelligence")}] : []),
         ...(root.translatorEnabled ? [{"icon": "translate", "name": Translation.tr("Translator")}] : [])
     ]
@@ -39,7 +42,7 @@ Item {
         spacing: sidebarPadding
 
         Toolbar {
-            visible: tabButtonList.length > 0
+            visible: tabButtonList.length > 1
             Layout.alignment: Qt.AlignHCenter
             enableShadow: false
             ToolbarTabBar {
@@ -82,6 +85,7 @@ Item {
                 }
 
                 contentChildren: [
+                    ...(Assistant.available ? [assistant.createObject()] : []),
                     ...(root.aiChatEnabled ? [aiChat.createObject()] : []),
                     ...(root.translatorEnabled ? [translator.createObject()] : []),
                     ...((root.tabButtonList.length === 0) ? [placeholder.createObject()] : []),
@@ -89,6 +93,10 @@ Item {
             }
         }
 
+        Component {
+            id: assistant
+            AssistantPage {}
+        }
         Component {
             id: aiChat
             AiChat {}

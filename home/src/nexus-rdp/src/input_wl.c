@@ -37,6 +37,7 @@ struct nx_input {
 	int touch_n, touch_id0, t_last_y, t_last_x;
 	bool skip_next_numlock; /* Pause arrives as E1 1D + 45 */
 	uint8_t keys_down[256];
+	uint32_t key_at; /* time of the last key event from the client, repeats included */
 	uint8_t btn_down[8];
 };
 
@@ -278,10 +279,17 @@ static void key_evdev(struct nx_input *in, int key, bool down)
 		return;
 	if (!down && !in->keys_down[key])
 		return;
+	bool repeat = down && in->keys_down[key];
+	/* The client repeats a held key as more presses, with one release at the end. xkb counts presses, so
+	 * passing repeats on left SUPER (or Shift, Ctrl, Alt) on after the release. */
+	if (repeat && (key == KEY_LEFTMETA || key == KEY_RIGHTMETA || key == KEY_LEFTSHIFT || key == KEY_RIGHTSHIFT ||
+	               key == KEY_LEFTCTRL || key == KEY_RIGHTCTRL || key == KEY_LEFTALT || key == KEY_RIGHTALT))
+		return;
 	in->keys_down[key] = down;
 	zwp_virtual_keyboard_v1_key(in->kbd, ms_now(), (uint32_t)key,
 	                            down ? WL_KEYBOARD_KEY_STATE_PRESSED : WL_KEYBOARD_KEY_STATE_RELEASED);
-	xkb_state_update_key(in->state, (xkb_keycode_t)key + 8, down ? XKB_KEY_DOWN : XKB_KEY_UP);
+	if (!repeat)
+		xkb_state_update_key(in->state, (xkb_keycode_t)key + 8, down ? XKB_KEY_DOWN : XKB_KEY_UP);
 	send_mods(in);
 }
 
@@ -330,8 +338,28 @@ static int reset_keys(struct nx_input *in, int caps, int num)
 	return n;
 }
 
+/* A client that loses the focus while the Windows key is down never sends its release, and it synchronizes
+ * only when it gets the focus back. Windows still sends it the wheel meanwhile (it scrolls the window under the
+ * pointer), so scrolling would be SUPER + wheel: switch desktops. A key that is really held keeps repeating. */
+#define META_STALE_MS 1500
+static void drop_stale_meta(struct nx_input *in)
+{
+	static const int meta[2] = { KEY_LEFTMETA, KEY_RIGHTMETA };
+	uint32_t t = ms_now();
+	if ((!in->keys_down[meta[0]] && !in->keys_down[meta[1]]) || t - in->key_at < META_STALE_MS)
+		return;
+	NX_LOG("input: Windows key held without a sign of life for %u ms: released before scrolling", t - in->key_at);
+	/* SUPER pressed and released alone is a tap and opens the launcher: an unused key in between prevents that
+	 * (AutoHotkey's "menu mask key") */
+	key_evdev(in, KEY_F24, true);
+	key_evdev(in, KEY_F24, false);
+	for (int i = 0; i < 2; i++)
+		key_evdev(in, meta[i], false);
+}
+
 void nx_input_key(struct nx_input *in, uint16_t flags, uint8_t code)
 {
+	in->key_at = ms_now();
 	bool down = !(flags & KBD_FLAGS_RELEASE);
 	int key;
 	if (flags & KBD_FLAGS_EXTENDED1) { /* Pause/Break: E1 1D 45 */
@@ -550,6 +578,7 @@ void nx_input_mouse(struct nx_input *in, uint16_t flags, uint16_t x, uint16_t y)
 	if (!in->ptr)
 		return;
 	if (flags & (PTR_FLAGS_WHEEL | PTR_FLAGS_HWHEEL)) {
+		drop_stale_meta(in);
 		int rot = flags & WheelRotationMask;
 		if (rot & PTR_FLAGS_WHEEL_NEGATIVE)
 			rot -= 0x200;

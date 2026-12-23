@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import qs.services
+import qs.services.assistant
 import qs.modules.common
 import qs.modules.common.widgets
 
@@ -11,7 +12,7 @@ RippleButton {
 
     property bool aiChatEnabled: Config.options.policies.ai !== 0
     property bool translatorEnabled: Config.options.sidebar.translator.enable
-    visible: aiChatEnabled || translatorEnabled
+    visible: aiChatEnabled || translatorEnabled || Assistant.available
 
     property real buttonPadding: 5
     implicitWidth: distroIcon.width + buttonPadding * 2

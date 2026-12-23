@@ -56,6 +56,7 @@ Singleton {
     Binding { target: Notifications; property: "listShown"; value: root.open && root.tab === "overview" }
     readonly property bool rightSidebarOn: Config.options?.sidebar?.right?.enable ?? false
     readonly property bool leftSidebarOn: Config.options?.sidebar?.left?.enable ?? false
+    readonly property bool leftSidebarKeys: root.leftSidebarOn && (Config.options?.sidebar?.left?.replacesDashboard ?? true)
     // a card the Overview should draw attention to on open ("notifications" for SUPER+N)
     property string focusCard: ""
     property string pickerRequest: "" // IPC: open the Overview's Wi-Fi / Bluetooth picker
@@ -83,16 +84,22 @@ Singleton {
     LazyLoader {
         active: !root.leftSidebarOn
         component: Scope {
-            GlobalShortcut { name: "sidebarLeftToggle"; description: "Dashboard"; onPressed: root.toggle(ActiveScreen.name) }
-            GlobalShortcut { name: "sidebarLeftOpen"; onPressed: root.show(ActiveScreen.name, "overview") }
-            GlobalShortcut { name: "sidebarLeftClose"; onPressed: root.hide() }
-            GlobalShortcut { name: "sidebarLeftToggleDetach"; onPressed: root.toggle(ActiveScreen.name) }
+            GlobalShortcut { name: "assistantToggle"; description: "Dashboard"; onPressed: root.toggle(ActiveScreen.name) }
             IpcHandler {
                 target: "sidebarLeft"
                 function toggle(): void { root.toggle(ActiveScreen.name); }
                 function open(): void { root.show(ActiveScreen.name, "overview"); }
                 function close(): void { root.hide(); }
             }
+        }
+    }
+    LazyLoader {
+        active: !root.leftSidebarKeys
+        component: Scope {
+            GlobalShortcut { name: "sidebarLeftToggle"; description: "Dashboard"; onPressed: root.toggle(ActiveScreen.name) }
+            GlobalShortcut { name: "sidebarLeftOpen"; onPressed: root.show(ActiveScreen.name, "overview") }
+            GlobalShortcut { name: "sidebarLeftClose"; onPressed: root.hide() }
+            GlobalShortcut { name: "sidebarLeftToggleDetach"; onPressed: root.toggle(ActiveScreen.name) }
         }
     }
     GlobalShortcut { name: "dashboardToggle"; description: "Dashboard"; onPressed: root.toggle(ActiveScreen.name) }

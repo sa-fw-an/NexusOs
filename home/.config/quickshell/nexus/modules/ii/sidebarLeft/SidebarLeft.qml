@@ -1,5 +1,6 @@
 import qs
 import qs.services
+import qs.services.dashboard
 import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
@@ -58,14 +59,22 @@ Scope { // Scope
         else root.pin = !root.pin;
     }
 
-    Component.onCompleted: {
+    // built when the sidebar is first opened, so a closed one costs nothing
+    function build() {
+        if (root.sidebarContent) return;
         root.sidebarContent = contentComponent.createObject(null, {
             "scopeRoot": root,
         });
         sidebarLoader.item.contentParent.children = [root.sidebarContent];
     }
+    Component.onCompleted: if (GlobalStates.sidebarLeftOpen) root.build()
+    Connections {
+        target: GlobalStates
+        function onSidebarLeftOpenChanged() { if (GlobalStates.sidebarLeftOpen) root.build(); }
+    }
 
     onDetachChanged: {
+        if (!root.sidebarContent) root.build();
         if (root.detach) {
             GlobalFocusGrab.removeDismissable(sidebarLoader.item) // Remove sidebar from the focus grab system
             sidebarContent.parent = null; // Detach content from sidebar
@@ -217,7 +226,7 @@ Scope { // Scope
     }
 
     GlobalShortcut {
-        name: "sidebarLeftToggle"
+        name: "assistantToggle"
         description: "Toggles left sidebar on press"
 
         onPressed: {
@@ -225,30 +234,29 @@ Scope { // Scope
         }
     }
 
-    GlobalShortcut {
-        name: "sidebarLeftOpen"
-        description: "Opens left sidebar on press"
-
-        onPressed: {
-            GlobalStates.sidebarLeftOpen = true;
-        }
-    }
-
-    GlobalShortcut {
-        name: "sidebarLeftClose"
-        description: "Closes left sidebar on press"
-
-        onPressed: {
-            GlobalStates.sidebarLeftOpen = false;
-        }
-    }
-
-    GlobalShortcut {
-        name: "sidebarLeftToggleDetach"
-        description: "Detach left sidebar into a window/Attach it back"
-
-        onPressed: {
-            root.detach = !root.detach;
+    LazyLoader { // the Dashboard serves these names while it keeps the keys (sidebar.left.replacesDashboard)
+        active: Dashboard.leftSidebarKeys
+        component: Scope {
+            GlobalShortcut {
+                name: "sidebarLeftToggle"
+                description: "Toggles left sidebar on press"
+                onPressed: GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen
+            }
+            GlobalShortcut {
+                name: "sidebarLeftOpen"
+                description: "Opens left sidebar on press"
+                onPressed: GlobalStates.sidebarLeftOpen = true
+            }
+            GlobalShortcut {
+                name: "sidebarLeftClose"
+                description: "Closes left sidebar on press"
+                onPressed: GlobalStates.sidebarLeftOpen = false
+            }
+            GlobalShortcut {
+                name: "sidebarLeftToggleDetach"
+                description: "Detach left sidebar into a window/Attach it back"
+                onPressed: root.detach = !root.detach
+            }
         }
     }
 

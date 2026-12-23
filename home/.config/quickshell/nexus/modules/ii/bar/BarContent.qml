@@ -1,6 +1,8 @@
 import qs.modules.ii.bar.weather
 import qs.modules.ii.background.widgets
 import qs.services.dashboard
+import qs.services.assistant
+import qs.modules.ii.assistant
 import qs.services.island
 import qs.services.shapes
 import QtQuick
@@ -123,8 +125,9 @@ Item { // Bar content region
             anchors.fill: parent
             spacing: 0
 
+            AssistantButton { Layout.leftMargin: Appearance.spacing.s }
             ActiveWindow {
-                Layout.leftMargin: 10 + Appearance.rounding.screenRounding // (the hidden AI sidebar button is gone)
+                Layout.leftMargin: Assistant.available ? Appearance.spacing.s : 10 + Appearance.rounding.screenRounding
                 Layout.rightMargin: Appearance.rounding.screenRounding
                 Layout.fillWidth: true
                 Layout.fillHeight: true
