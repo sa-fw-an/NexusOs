@@ -52,7 +52,12 @@ def qt6ct():
         cp.add_section("Appearance")
     cp.set("Appearance", "color_scheme_path", scheme)
     cp.set("Appearance", "custom_palette", "true")
-    cp.set("Appearance", "icon_theme", "NexusOS")  # same icons as GTK / Settings
+    # the icons of GTK / Settings, under a name per mode so that running apps follow (nexus-icons.py mode_themes)
+    light = sum(int(c["background"].lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)) > 382
+    icons = "NexusOS-light" if light else "NexusOS-dark"
+    if not os.path.isfile(os.path.join(HOME, ".local/share/icons", icons, "index.theme")):
+        icons = "NexusOS"
+    cp.set("Appearance", "icon_theme", icons)
     # fonts = the Settings fonts (config.json appearance.fonts: main / monospace), like GTK and hyprbars
     try:
         f = json.load(open(os.path.join(HOME, ".config/nexusos/config.json"))).get("appearance", {}).get("fonts", {})
@@ -159,8 +164,15 @@ def notify_apps():
     os.unlink(tmp)
 
 
+def notify_kconfig():
+    """KConfig's own change signal: Darkly in running apps reads the menu bar and toolbar colours again."""
+    subprocess.run(["gdbus", "emit", "--session", "--object-path", "/kdeglobals", "--signal",
+                    "org.kde.kconfig.notify.ConfigChanged", "{'Colors:Header': [b'BackgroundNormal']}"], check=False)
+
+
 changed = qt6ct()
 if kdeglobals() or changed:
+    notify_kconfig()
     notify_apps()
     # palette-changed broadcast for any KDE-aware Qt app still listening (harmless otherwise)
     subprocess.run(["dbus-send", "--session", "--type=signal", "/KGlobalSettings",

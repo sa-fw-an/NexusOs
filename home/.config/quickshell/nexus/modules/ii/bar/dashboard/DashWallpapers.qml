@@ -297,9 +297,20 @@ Item {
         // keeps the toolbar + scheme chips usable on top: follows the grid's top, which moves when the folder
         // breadcrumb row shows
         anchors.topMargin: grid.y
+        // the picture and the circle's centre stay until the circle has closed; another picture waits for that
+        property string path: ""
+        property point from
+        readonly property bool shown: preview.path !== "" && preview.path === Dashboard.wallPreview
+        function follow() {
+            if (wipe.r > 0 || preview.path === Dashboard.wallPreview) return;
+            preview.from = root.wipeFrom;
+            preview.path = Dashboard.wallPreview;
+        }
+        Component.onCompleted: preview.follow()
+        Connections { target: Dashboard; function onWallPreviewChanged() { preview.follow(); } }
         visible: Dashboard.wallPreview !== "" || wipe.r > 0
         // the wipe waits for the decoded image, so it never sweeps in an empty grey disc
-        property real target: Dashboard.wallPreview !== "" && previewImg.status === Image.Ready ? Math.hypot(Math.max(root.wipeFrom.x, width - root.wipeFrom.x), Math.max(root.wipeFrom.y - anchors.topMargin, height - root.wipeFrom.y + anchors.topMargin)) : 0
+        property real target: preview.shown && previewImg.status === Image.Ready ? Math.hypot(Math.max(preview.from.x, width - preview.from.x), Math.max(preview.from.y - anchors.topMargin, height - preview.from.y + anchors.topMargin)) : 0
         MouseArea { anchors.fill: parent; enabled: Dashboard.wallPreview !== "" } // the grid underneath stays put
         ClippingRectangle {
             id: outer
@@ -310,7 +321,7 @@ Item {
                 id: previewImg
                 anchors.fill: parent
                 visible: false
-                source: Dashboard.wallPreview !== "" ? `file://${Dashboard.wallPreview}` : ""
+                source: preview.path !== "" ? `file://${preview.path}` : ""
                 sourceSize.width: 1280
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
@@ -324,10 +335,13 @@ Item {
                 Rectangle {
                     id: wipe
                     property real r: preview.target
-                    onRChanged: preview.Window.window?.update() // moving a hidden mask alone redraws nothing: the circle stopped after 3 frames
-                    Behavior on r { Anim { easing.bezierCurve: Appearance.animationCurves.emphasizedDecel; type: Anim.StandardLarge } }
-                    x: root.wipeFrom.x - r
-                    y: root.wipeFrom.y - preview.anchors.topMargin - r
+                    onRChanged: { preview.Window.window?.update(); if (r <= 0) Qt.callLater(preview.follow); } // moving a hidden mask alone redraws nothing: the circle stopped after 3 frames
+                    Behavior on r { // closes a little faster than it opens
+                        id: wipeMotion
+                        Anim { type: wipeMotion.targetValue > 0 ? Anim.StandardLarge : Anim.Standard; curve: wipeMotion.targetValue > 0 ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.standard }
+                    }
+                    x: preview.from.x - r
+                    y: preview.from.y - preview.anchors.topMargin - r
                     width: r * 2
                     height: r * 2
                     radius: r
@@ -344,7 +358,7 @@ Item {
         Card { // action bar: a card with Settings buttons
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 12 }
             height: 52
-            opacity: Dashboard.wallPreview !== "" && wipe.r > preview.target * 0.6 ? 1 : 0
+            opacity: preview.shown && wipe.r > preview.target * 0.6 ? 1 : 0
             Behavior on opacity { Anim { type: Anim.DefaultEffects } }
             RowLayout {
                 anchors.fill: parent
@@ -354,7 +368,7 @@ Item {
                 StyledText {
                     Layout.fillWidth: true
                     elide: Text.ElideMiddle
-                    text: Dashboard.wallPreview.split("/").pop()
+                    text: preview.path.split("/").pop()
                     color: Appearance.colors.colOnLayer1
                     font.pixelSize: Appearance.font.pixelSize.small
                 }
