@@ -18,6 +18,8 @@ DeskWidget {
     Component.onCompleted: if (!preview) Weather.users++
     Component.onDestruction: if (!preview) Weather.users--
     function deg(t) { return `${t ?? ""}`.replace("°C", "°").replace("°F", "°"); }
+    // whole hours, written as in the Dashboard's Weather tab
+    readonly property string hourFormat: /a/i.test(Config.options?.time.format ?? "") ? "h AP" : "HH:mm"
     readonly property var hours: (w?.hours ?? []).filter(h => h.ts > DateTime.clock.date.getTime()).slice(0, 4)
     readonly property var days: (w?.days ?? []).slice(0, 3)
     function iconAt(code, ts) {
@@ -112,7 +114,7 @@ DeskWidget {
                         spacing: 6
                         KitText {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: Qt.formatTime(new Date(hour.h?.ts ?? 0), "HH:mm")
+                            text: Qt.formatTime(new Date(hour.h?.ts ?? 0), root.hourFormat)
                             font.family: root.look.font
                             font.pixelSize: root.look.caption
                             font.features: ({ "tnum": 1 })

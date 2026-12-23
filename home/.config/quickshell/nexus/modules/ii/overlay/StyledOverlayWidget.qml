@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Qt5Compat.GraphicalEffects
+import qs.modules.common.effects
 import qs
 import qs.modules.common
 import qs.modules.common.functions

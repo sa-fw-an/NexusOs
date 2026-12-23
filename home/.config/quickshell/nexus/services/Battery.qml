@@ -126,13 +126,21 @@ Singleton {
         if (root.soundEnabled) Audio.playSystemSound("complete");
     }
 
-    // on the AC line, not the charge state: charging -> fully charged flips isPluggedIn while the charger is still in
-    onOnAcChanged: {
-        if (!root.available || !root.soundEnabled) return;
-        if (onAc) {
-            Audio.playSystemSound("power-plug")
-        } else {
-            Audio.playSystemSound("power-unplug")
+    // Follows the AC line, not the charge state. The first settled value is only remembered: UPower
+    // answers after start-up, so every shell start would otherwise sound like plugging in.
+    property bool acKnown: false
+    property bool lastOnAc: false
+    onAvailableChanged: acSettle.restart()
+    onOnAcChanged: acSettle.restart()
+    Timer {
+        id: acSettle
+        interval: 1500
+        onTriggered: {
+            if (!root.available) return;
+            const changed = root.acKnown && root.onAc !== root.lastOnAc;
+            root.acKnown = true;
+            root.lastOnAc = root.onAc;
+            if (changed && root.soundEnabled) Audio.playSystemSound(root.onAc ? "power-plug" : "power-unplug");
         }
     }
 }

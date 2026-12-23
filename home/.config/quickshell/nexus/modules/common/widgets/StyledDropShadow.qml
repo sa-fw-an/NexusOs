@@ -1,5 +1,5 @@
 import QtQuick
-import Qt5Compat.GraphicalEffects
+import qs.modules.common.effects
 import qs.modules.common
 
 DropShadow {

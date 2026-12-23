@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
+import qs.modules.common.effects
 import qs
 import qs.services
 import qs.services.media

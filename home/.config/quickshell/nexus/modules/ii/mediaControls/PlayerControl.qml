@@ -3,7 +3,7 @@ import qs.modules.common
 import qs.modules.common.models
 import qs.modules.common.widgets
 import qs.modules.common.functions
-import Qt5Compat.GraphicalEffects
+import qs.modules.common.effects
 import QtQuick
 import QtQuick.Layouts
 import Quickshell

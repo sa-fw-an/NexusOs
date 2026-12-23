@@ -6,7 +6,7 @@ import qs.modules.ii.sidebarLeft.aiChat
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
+import qs.modules.common.effects
 import Quickshell
 import Quickshell.Io
 

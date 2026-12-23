@@ -1,5 +1,5 @@
 import QtQuick
-import Qt5Compat.GraphicalEffects
+import qs.modules.common.effects
 import qs.services
 import qs.services.media
 import qs.modules.common

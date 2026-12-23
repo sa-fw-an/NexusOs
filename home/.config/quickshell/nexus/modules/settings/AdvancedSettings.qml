@@ -45,7 +45,7 @@ SettingsPage {
         title: Translation.tr("AI")
         CfgSegmented {
             title: Translation.tr("AI features")
-            subtitle: Translation.tr("The assistant in the left sidebar and other AI helpers.")
+            subtitle: Translation.tr("The assistant chat and other AI helpers.")
             path: "policies.ai"
             options: [{ label: Translation.tr("Off"), value: 0 }, { label: Translation.tr("On"), value: 1 }, { label: Translation.tr("Local only"), value: 2 }]
         }

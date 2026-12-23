@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
-import Qt5Compat.GraphicalEffects
+import qs.modules.common.effects
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets

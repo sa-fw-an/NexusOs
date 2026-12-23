@@ -485,7 +485,7 @@ ShellRoot {
         if (hasSwww) swwwQuery.running = true;   // NexusOS sets the wallpaper in config.json: no spawn per close
         if (mode === "switch") Hyprland.dispatch(`hl.dsp.submap("reset")`);
         const was = mode;
-        mode = "mc"; selAddr = ""; mru = []; pendingSwitch = ""; restoreAddr = ""; switchShown = false; switchHold.stop();
+        mode = "mc"; selAddr = ""; mru = []; pendingSwitch = ""; restoreAddr = ""; switchShown = false; switchHold.stop(); switchNote.stop(); switchGone.stop();
         // the layer had keyboard focus; when it unmaps Hyprland refocuses on its own (e.g. the
         // window under the cursor), so focus the chosen window again once we're gone
         // plain close: back to the window that was in front (the pointer may be over another one)
@@ -524,7 +524,7 @@ ShellRoot {
     property bool switchShown: false
     property bool switchBack: false
     property var switchGrid: ({ cells: {}, w: 0, h: 0, th: 0 })
-    Timer { id: switchHold; interval: 100; onTriggered: if (root.shown && root.mode === "switch" && root.mru.length) root.switchShown = true }
+    Timer { id: switchHold; interval: 100; onTriggered: if (root.shown && root.mode === "switch" && root.haveData) root.switchShown = true }
     function switchStep(dir) {
         if (debug) console.log("mission: switchStep", dir, "shown", shown, "mode", mode, "sel", selAddr);
         if (!shown || mode !== "switch" || fading) {
@@ -598,6 +598,7 @@ ShellRoot {
         if (debug) console.log("mission: switchCommit shown", shown, "mode", mode, "haveData", haveData, "sel", selAddr);
         if (!shown || mode !== "switch" || fading) return;
         if (!haveData) { pendingSwitch = "commit"; return; }
+        if (!mru.length) { switchNothing(); return; }
         const a = selAddr, c = byAddr[a];
         if (!c) { finish(); return; }
         focusAfter = a;
@@ -609,6 +610,15 @@ ShellRoot {
         Hyprland.dispatch(`hl.dsp.submap("reset")`);
         switchLeave();
     }
+    // nothing to switch to: say so for a moment, without the keyboard or the mouse
+    function switchNothing() {
+        Hyprland.dispatch(`hl.dsp.submap("reset")`);
+        switchHold.stop();
+        springing = false; tracking = false; target = 0;
+        fading = true; switchShown = true;
+        switchNote.restart();
+    }
+    Timer { id: switchNote; interval: 1200; onTriggered: if (root.shown && root.fading && root.mode === "switch") { root.switchShown = false; switchGone.restart(); } }
     function switchLeave() {
         switchHold.stop();
         springing = false; tracking = false; target = 0;
@@ -663,6 +673,10 @@ ShellRoot {
         property real t: 0                 // 0 = the window's place, 1 = the Dock icon
         property int warm: 0
         property bool going: false
+        property bool shownReal: false     // the real window has been asked to appear
+        // the last frames move the picture by less than two pixels: the real window takes over there, not after a rest
+        onTChanged: if (going && dir !== "min" && t < 0.003) showReal()
+        function showReal() { if (!shownReal) { shownReal = true; root.flightLua("reveal", f.addr); } }
         readonly property real bar: f.barH > 0 && !f.full && !root.noBar({ tags: f.tags, class: f.cls, title: f.title }) ? f.barH : 0
         readonly property real fullH: f.h + bar
         readonly property var spot: root.dockSpot(f, parent.width, parent.height)
@@ -674,10 +688,10 @@ ShellRoot {
         x: f.x + (tx - f.w / 2 - f.x) * t
         y: f.y - bar + (ty - fullH / 2 - (f.y - bar)) * t
         scale: 1 + (fit - 1) * t
-        opacity: !going ? 0.004 : t < 0.88 ? 1 : Math.max(0, (1 - t) / 0.12)
-        Component.onCompleted: { dir = f.dir; t = dir === "min" ? 0 : 1; }
+        opacity: !going ? 0.004 : Math.min(1, Math.max(0, (1 - t) / (f.dir === "min" ? 0.12 : 0.05)))
+        Component.onCompleted: { dir = f.dir; t = dir === "min" ? 0 : 1; if (dir !== "min") go(); }
         function go() {
-            going = true;
+            going = true; shownReal = false;
             if (dir === "min") root.flightLua("hide", f.addr);
             fly.to = dir === "min" ? 1 : 0;
             fly.restart();
@@ -691,16 +705,17 @@ ShellRoot {
                 if (fl.going) fl.go();
             }
         }
-        // two frames unseen: the picture is uploaded and laid out before anything moves
+        // minimize: two frames unseen, the picture must cover the window before that goes. Restore covers nothing and
+        // starts on the icon at its size, so it leaves at once (onCompleted); its content arrives on the way
         FrameAnimation { running: still.hasContent && !fl.going; onTriggered: if (++fl.warm >= 2) fl.go() }
         Timer { interval: 160; running: !fl.going; onTriggered: { root.flightLua(fl.dir === "min" ? "hide" : "reveal", fl.f.addr); root.flightDone(fl.f); } }
         Anim {
             id: fly
             target: fl; property: "t"; type: Anim.StandardSmall
             baseDuration: fl.dir === "min" ? 300 : 260
-            onFinished: { if (fl.dir !== "min") root.flightLua("reveal", fl.f.addr); landed.restart(); }
+            onFinished: { if (fl.dir !== "min") fl.showReal(); landed.restart(); }
         }
-        Timer { id: landed; interval: fl.dir === "min" ? 1 : 70; onTriggered: root.flightDone(fl.f) }   // the real window is drawn under it first
+        Timer { id: landed; interval: fl.dir === "min" ? 1 : 20; onTriggered: root.flightDone(fl.f) }   // the real window is drawn under it first
         ClippingRectangle {
             anchors.fill: parent
             radius: fl.f.full ? 0 : fl.f.radius
@@ -717,7 +732,8 @@ ShellRoot {
     }
 
     // focus + raise (all windows float, so focus alone can leave it under an overlapping window)
-    function focusLua(addr) { return `if NXDESK and NXDESK.leave then NXDESK.leave() end; hl.dispatch(hl.dsp.focus({ window = "address:${addr}" })); hl.dispatch(hl.dsp.window.bring_to_top()); `; }
+    // (a window on its way back from the Dock is focused by NXMIN.restore; focusing it earlier would open the hidden workspace)
+    function focusLua(addr) { return `if not (NXMIN and NXMIN.coming and NXMIN.coming["${addr}"]) then if NXDESK and NXDESK.leave then NXDESK.leave() end; hl.dispatch(hl.dsp.focus({ window = "address:${addr}" })); hl.dispatch(hl.dsp.window.bring_to_top()); end; `; }
     function focusRaise(addr) { hyprLua(focusLua(addr)); }
     // run several Hyprland actions atomically (separate dispatches may be reordered)
     function hyprLua(body) { Hyprland.dispatch(`function() ${body} end`); }
@@ -1452,7 +1468,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             color: "transparent"
             anchors { top: true; left: true; bottom: true; right: true }
             exclusionMode: ExclusionMode.Ignore
-            mask: root.shown ? null : noInput
+            mask: root.shown && !(root.mode === "switch" && root.fading) ? null : noInput
             Region { id: noInput }
             WallHold { id: wallHold; wallpaper: root.wallpaper; zoom: root.parallaxZoom }
             WlrLayershell.layer: root.shown || flying ? WlrLayer.Overlay : WlrLayer.Background
@@ -2718,13 +2734,21 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             id: box
             readonly property var g: root.switchGrid
             anchors.centerIn: parent
-            width: g.w; height: Math.min(g.h, sw.height * 0.8)
+            width: root.mru.length ? g.w : nothing.implicitWidth + 56; height: root.mru.length ? Math.min(g.h, sw.height * 0.8) : 64
             radius: 14
             color: root.colCardBg
             border.width: 1
             border.color: Qt.rgba(root.colOnSurface.r, root.colOnSurface.g, root.colOnSurface.b, 0.12)
             opacity: root.switchShown ? 1 : 0.004           // nearly unseen before: pictures are uploaded by the time it shows
-            visible: root.mru.length > 0
+            visible: root.haveData
+            Text {
+                id: nothing
+                anchors.centerIn: parent
+                visible: root.mru.length === 0
+                text: root.switchHere ? "No windows on this desktop" : "No open windows"
+                color: root.colOnSurface
+                font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.normal
+            }
             Behavior on opacity {
                 Anim { type: Anim.DefaultEffects; baseDuration: root.switchShown ? 120 : 90 }
             }

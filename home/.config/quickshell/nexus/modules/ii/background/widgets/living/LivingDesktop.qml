@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Particles
 import Quickshell
 import Quickshell.Wayland
-import Qt5Compat.GraphicalEffects
+import qs.modules.common.effects
 import Quickshell.Services.UPower
 import qs
 import qs.services

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Window
-import Qt5Compat.GraphicalEffects
+import qs.modules.common.effects
 import qs
 import qs.services
 import qs.modules.common

@@ -432,6 +432,9 @@ Singleton {
                 property real r: 0
                 function updateR() { win.r = (isFinite(win.maxR) ? win.maxR : 0) * root.wipeProgress; }
                 onMaxRChanged: win.updateR()
+                // the circle is an invisible mask: moving it alone does not always redraw the window, and the still picture
+                // then stood until the end and vanished without a circle
+                onRChanged: win.contentItem.Window.window?.update()
                 Component.onCompleted: win.updateR()
                 Connections {
                     target: root
@@ -446,7 +449,7 @@ Singleton {
                     captureSource: win.modelData && Quickshell.screens.includes(win.modelData) ? win.modelData : null
                     live: false
                     visible: hasContent
-                    onHasContentChanged: if (hasContent) root.screenCaptured()
+                    onHasContentChanged: if (hasContent) { captureTimeout.restart(); picture.left = 2; win.contentItem.Window.window?.update(); }
                     layer.enabled: true
                     layer.effect: MultiEffect {
                         maskEnabled: true
@@ -454,6 +457,18 @@ Singleton {
                         maskSource: holeMask
                         maskThresholdMin: 0.5
                         maskSpreadAtMin: 1.0
+                    }
+                }
+
+                // Having the picture is not showing it: without this wait the bar was recoloured one or two frames before
+                // the picture covered it. The second swap comes only after the compositor has taken the first one.
+                Connections {
+                    id: picture
+                    property int left: 0
+                    target: picture.left > 0 ? win.contentItem.Window.window : null
+                    function onFrameSwapped() {
+                        if (picture.left > 0 && --picture.left === 0) root.screenCaptured();
+                        else picture.target?.update();
                     }
                 }
 

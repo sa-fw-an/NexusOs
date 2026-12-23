@@ -4,7 +4,7 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
+import qs.modules.common.effects
 
 MouseArea {
     id: root

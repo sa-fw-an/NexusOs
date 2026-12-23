@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
+import qs.modules.common.effects
 import Quickshell
 import Quickshell.Wayland
 import qs.modules.common

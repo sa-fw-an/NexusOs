@@ -15,6 +15,7 @@ pcall(hl.plugin.load, so)
 -- Behaviour after GNOME Shell windowManager.js _minimizeWindow / _unminimizeWindow and KWin's Squash effect.
 NXMIN = NXMIN or {}
 NXMIN.wait = NXMIN.wait or {}      -- address -> pending fallback timer
+NXMIN.coming = NXMIN.coming or {}  -- address -> restore announced, the window follows within 30 ms
 local LIMBO = "special:minimized"
 
 local function get(addr) return hl.get_window("address:" .. addr) end
@@ -51,14 +52,20 @@ function NXMIN.hide(addr, still)
     if not w or (w.workspace and w.workspace.name == LIMBO) then return end
     if still ~= false then tag(addr, "+nx-still") end
     hl.dispatch(hl.dsp.window.move({ workspace = LIMBO, follow = false, window = "address:" .. addr }))
-    if still ~= false then later(120, function() if get(addr) then tag(addr, "-nx-still") end end) end
+    later(still ~= false and 120 or 1, function() if get(addr) then tag(addr, "-nx-hid"); tag(addr, "-nx-still") end end)
 end
 
 function NXMIN.minimize(addr)
     local w = addr and get(addr) or hl.get_active_window()
     if not w or not w.mapped then return end
     local a = w.address
-    if (w.workspace and w.workspace.name == LIMBO) or NXMIN.wait[a] then return end
+    if w.workspace and w.workspace.name == LIMBO then return end
+    if NXMIN.wait[a] then
+        local back = false       -- on its way back from the Dock: it turns round; already leaving: nothing to do
+        for _, t in ipairs(type(w.tags) == "table" and w.tags or {}) do back = back or t:gsub("%*$", "") == "nx-hid" end
+        if not back then return end
+        done(a)
+    end
     if not animated() or not visible(w) then return NXMIN.hide(a, false) end
     NXMIN.wait[a] = later(180, function() NXMIN.hide(a, false) end)
     announce("min", w)
@@ -66,6 +73,7 @@ end
 
 function NXMIN.reveal(addr)
     done(addr)
+    if NXMIN.coming[addr] then NXMIN.coming[addr] = "shown" return end   -- no picture after all: it comes visible
     if not get(addr) then return end
     tag(addr, "-nx-hid")
     later(120, function() if get(addr) then tag(addr, "-nx-still") end end)
@@ -88,19 +96,35 @@ function NXMIN.restore(addr, to)
     local sp = hl.get_active_special_workspace and hl.get_active_special_workspace(mon)
     local peek = sp and sp.name == LIMBO              -- the minimized windows are being shown: it is on screen already
     local fly = animated() and not peek and cur and cur.id == to
-    if fly then tag(addr, "+nx-still"); tag(addr, "+nx-hid") end
-    hl.dispatch(hl.dsp.window.move({ workspace = to, follow = false, window = target }))
-    if peek then hl.dispatch(hl.dsp.workspace.toggle_special("minimized")) end
-    local nw = hl.get_config("cursor.no_warps")       -- the pointer stays where it is
-    hl.config({ cursor = { no_warps = true } })
-    hl.dispatch(hl.dsp.focus({ window = target }))
-    hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = target }))
-    hl.config({ cursor = { no_warps = on(nw) } })
-    if fly then
-        done(addr)
-        NXMIN.wait[addr] = later(700, function() NXMIN.reveal(addr) end)
-        announce("restore", get(addr))
+    local function come(hid)
+        if not get(addr) then return end
+        if hid then tag(addr, "+nx-still"); tag(addr, "+nx-hid") end
+        hl.dispatch(hl.dsp.window.move({ workspace = to, follow = false, window = target }))
+        if peek then hl.dispatch(hl.dsp.workspace.toggle_special("minimized")) end
+        local nw = hl.get_config("cursor.no_warps")       -- the pointer stays where it is
+        hl.config({ cursor = { no_warps = true } })
+        hl.dispatch(hl.dsp.focus({ window = target }))
+        hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = target }))
+        hl.config({ cursor = { no_warps = on(nw) } })
     end
+    if NXMIN.coming[addr] then return true end
+    if not fly then come(false) return true end
+    done(addr)
+    NXMIN.wait[addr] = later(700, function() NXMIN.reveal(addr) end)
+    if not (w.monitor and mon and w.monitor.name == mon.name) then     -- it changes screens: its new place is known after the move
+        come(true)
+        announce("restore", get(addr))
+        return true
+    end
+    -- The picture needs about 30 ms to reach the screen. Window, focus and pointer change when it leaves the Dock, not
+    -- before it: else the screen twitches first and then rests.
+    NXMIN.coming[addr] = "hidden"
+    announce("restore", w)
+    later(30, function()
+        local how = NXMIN.coming[addr]
+        NXMIN.coming[addr] = nil
+        come(how == "hidden")
+    end)
     return true
 end
 

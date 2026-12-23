@@ -147,7 +147,8 @@ Singleton {
             if (iconExists(guess)) return guess;
         }
 
-        const nameSearchResults = root.fuzzyQuery(str);
+        root._prep();
+        const nameSearchResults = Fuzzy.go(str, root._c.names, { all: true, key: "name" }).map(r => r.obj.entry);
         if (nameSearchResults.length > 0) {
             const guess = nameSearchResults[0].icon
             if (iconExists(guess)) return guess;

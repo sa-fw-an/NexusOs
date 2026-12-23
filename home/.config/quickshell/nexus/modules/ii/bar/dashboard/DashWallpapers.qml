@@ -10,7 +10,7 @@ import qs.modules.common.widgets.states
 import qs.modules.common.motion
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
+import qs.modules.common.effects
 import Quickshell
 import Quickshell.Widgets
 
@@ -324,6 +324,7 @@ Item {
                 Rectangle {
                     id: wipe
                     property real r: preview.target
+                    onRChanged: preview.Window.window?.update() // moving a hidden mask alone redraws nothing: the circle stopped after 3 frames
                     Behavior on r { Anim { easing.bezierCurve: Appearance.animationCurves.emphasizedDecel; type: Anim.StandardLarge } }
                     x: root.wipeFrom.x - r
                     y: root.wipeFrom.y - preview.anchors.topMargin - r

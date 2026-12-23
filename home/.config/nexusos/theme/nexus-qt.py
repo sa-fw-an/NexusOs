@@ -10,7 +10,8 @@ Surfaces:
   Button        = surface_container_high
   Tooltip       = inverse surface (same as GTK tooltips)
 kde-material-you-colors writes kdeglobals first; this runs right after it (apply-app-theme.sh).
-qt6ct watches its config dir, so running Qt apps repaint when the files change.
+Running Qt apps: the qt6ct plugin watches only the folder ~/.config/qt6ct itself, not colors/ below it, and applies the
+files 3 s after something in that folder changed (its own fixed delay). notify_apps() makes that change.
 """
 import configparser, io, json, os, shutil, subprocess, tempfile
 
@@ -151,8 +152,16 @@ def kdeglobals():
     return write_if_changed(path, buf.getvalue())
 
 
+def notify_apps():
+    """A file that comes and goes in ~/.config/qt6ct: running Qt apps read the settings and the scheme again."""
+    fd, tmp = tempfile.mkstemp(prefix=".changed.", dir=os.path.join(HOME, ".config/qt6ct"))
+    os.close(fd)
+    os.unlink(tmp)
+
+
 changed = qt6ct()
 if kdeglobals() or changed:
+    notify_apps()
     # palette-changed broadcast for any KDE-aware Qt app still listening (harmless otherwise)
     subprocess.run(["dbus-send", "--session", "--type=signal", "/KGlobalSettings",
                     "org.kde.KGlobalSettings.notifyChange", "int32:0", "int32:0"], check=False)

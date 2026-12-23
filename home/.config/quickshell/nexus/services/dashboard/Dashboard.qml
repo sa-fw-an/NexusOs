@@ -2,6 +2,7 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import qs.services
+import qs.services.dashboard.recents
 import qs.modules.common
 import qs.modules.common.functions
 import QtQuick
@@ -34,6 +35,20 @@ Singleton {
         root.built = GlobalStates.barOpen;
         root.open = true;
         root.loadData();
+        warm.restart();
+    }
+    // Pins and Wallpapers read their lists before the first visit: a list that arrives while the page moves builds all its
+    // rows at once and holds a frame (45-58 ms). Names only, no pictures.
+    Timer {
+        id: warm
+        interval: 600
+        onTriggered: {
+            if (!root.open) return;
+            if (!Recents.loaded) Recents.refresh();
+            const cur = Config.options.background.wallpaperPath ?? "", dir = cur.slice(0, cur.lastIndexOf("/"));
+            if (root.tab !== "wallpapers" && dir.startsWith(FileUtils.trimFileProtocol(Wallpapers.defaultFolder.toString())) && dir !== Wallpapers.effectiveDirectory)
+                Wallpapers.setDirectory(dir);
+        }
     }
     function hide() { root.open = false; root.wallPreview = ""; root.focusCard = ""; }
     // the Overview lists the notifications: showing it reads them and holds the popups back

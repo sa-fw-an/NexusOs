@@ -1,7 +1,7 @@
 import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
-import Qt5Compat.GraphicalEffects
+import qs.modules.common.effects
 
 
 Item {

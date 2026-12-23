@@ -1758,6 +1758,7 @@ ShellRoot {
         return out
     }
 
+    property bool filling: false        // rows are being created for a new result list
     function setItems(out, prevKey, prevWasTop) {
         selAnim = false
         items = out
@@ -1773,7 +1774,9 @@ ShellRoot {
         }
         if (resultModel.count > out.length) resultModel.remove(out.length, resultModel.count - out.length)
         // a changed `section` role redraws the header but leaves the rows where they were: lay out again now
+        filling = true
         list.forceLayout()
+        filling = false
         // never preselect Restart Wi-Fi / Toggle remote desktop unless typed in full (then it is the Top Hit)
         // never preselect a dangerous command, nor a "Did you mean" guess while anything else is listed
         let idx = out.findIndex(it => !it.danger && !it.typo)
@@ -1923,6 +1926,8 @@ ShellRoot {
     function typeText(text) { hide(); runAfterClose(["sh", "-c", 'wtype -- "$1" || wl-copy -- "$1"', "sh", text]) }
     function cleanNum(v) { return (v ?? "").replace(/−/g, "-") }
     function flash(t) { toast = t; toastTimer.restart() }
+    // typing leaves up to 10 MB of used-up script memory: collected once (10 ms), a while after closing
+    Timer { interval: 20000; running: !root.open && !root.shown; onTriggered: gc() }
     Timer { id: toastTimer; interval: 1400; onTriggered: root.toast = "" }
     Timer { id: confirmTimer; interval: 4000; onTriggered: root.confirmKey = "" }
 
@@ -2659,8 +2664,8 @@ ShellRoot {
                             color: root.cSel
                             visible: list.currentIndex >= 0 && root.cur?.kind !== "info"
                         }
-                        // rows added to the end fade in (rows are otherwise updated in place, so nothing jumps)
-                        add: Transition { enabled: root.animateHeight; Anim { property: "opacity"; from: 0; to: 1; type: Anim.DefaultEffects } }
+                        // no `add` transition: the view keeps the place a row had when its transition began, so a header
+                        // that changed in the same pass left two rows on top of each other. New rows fade in by themselves (rowIn)
                         section.property: "section"
                         section.delegate: Item {
                             required property string section
@@ -2684,6 +2689,9 @@ ShellRoot {
 
                         delegate: Item {
                             id: row
+                            // rows added to the end fade in (rows are otherwise updated in place, so nothing jumps)
+                            Component.onCompleted: if (root.filling && root.animateHeight) rowIn.start()
+                            Anim { id: rowIn; target: row; property: "opacity"; from: 0; to: 1; type: Anim.DefaultEffects }
                             required property int index
                             required property string key
                             required property string title

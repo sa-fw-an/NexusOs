@@ -66,6 +66,7 @@ class CHyprBar : public IHyprWindowDecoration {
     bool                       m_bWindowSizeChanged = false;
     bool                       m_hidden             = false;
     bool                       m_bTitleColorChanged = false;
+    std::optional<CHyprColor>  m_lastTitleColor; // NexusOS: the colour m_pTextTex was drawn with
     bool                       m_bButtonHovered     = false;
     bool                       m_bBarHovered        = false;
     bool                       m_bLastEnabledState  = false;
@@ -81,6 +82,7 @@ class CHyprBar : public IHyprWindowDecoration {
     Vector2D                   cursorRelativeToBar();
 
     void                       renderPass(Render::CRenderContext& ctx, PHLMONITOR, float const& a);
+    CHyprColor                 titleColor();
     void                       renderBarTitle(const Vector2D& bufferSize, const float scale);
     void renderBarButtons(Render::CRenderContext& ctx, CBox* barBox, const float scale, const float a);
     void renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, const float scale, const float a);

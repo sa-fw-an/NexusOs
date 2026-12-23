@@ -2,7 +2,7 @@ import qs.modules.common
 import qs.modules.common.functions
 import QtQuick
 import QtQuick.Shapes
-import Qt5Compat.GraphicalEffects
+import qs.modules.common.effects
 
 Item {
     id: root

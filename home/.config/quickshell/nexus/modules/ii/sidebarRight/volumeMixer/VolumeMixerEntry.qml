@@ -6,7 +6,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.Pipewire
-import Qt5Compat.GraphicalEffects
+import qs.modules.common.effects
 
 Item {
     id: root

@@ -358,8 +358,11 @@ bool CHyprBar::doButtonPress(Config::INTEGER barPadding, Config::INTEGER barButt
     return false;
 }
 
+CHyprColor CHyprBar::titleColor() {
+    return m_bForcedTitleColor.value_or(configColor(g_pGlobalState->config.textColor->value()));
+}
+
 void CHyprBar::renderBarTitle(const Vector2D& bufferSize, const float scale) {
-    const auto COLORVAL         = g_pGlobalState->config.textColor->value();
     const auto SIZE             = g_pGlobalState->config.barTextSize->value();
     const auto WEIGHT           = g_pGlobalState->config.barTextWeight->value();
     const auto FONT             = g_pGlobalState->config.barTextFont->value();
@@ -378,13 +381,15 @@ void CHyprBar::renderBarTitle(const Vector2D& bufferSize, const float scale) {
     const int  paddingTotal      = scaledBarPadding * 2 + scaledButtonsSize + (ALIGN != "left" ? scaledButtonsSize : 0);
     const int  maxWidth          = std::clamp(sc<int>(bufferSize.x - paddingTotal), 0, INT_MAX);
 
+    const CHyprColor COLOR = titleColor();
+    m_lastTitleColor       = COLOR;
+
     if (m_szLastTitle.empty() || maxWidth < 1) {
         m_pTextTex = nullptr;
         return;
     }
 
-    const CHyprColor COLOR = m_bForcedTitleColor.value_or(configColor(COLORVAL));
-    m_pTextTex             = g_pHyprRenderer->renderText(m_szLastTitle, COLOR, scaledSize, false, FONT, maxWidth, WEIGHT.m_value);
+    m_pTextTex = g_pHyprRenderer->renderText(m_szLastTitle, COLOR, scaledSize, false, FONT, maxWidth, WEIGHT.m_value);
 }
 
 size_t CHyprBar::getVisibleButtonCount(Config::INTEGER barButtonPadding, Config::INTEGER barPadding, const Vector2D& bufferSize, const float scale) {
@@ -627,7 +632,8 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
     const int  SCALEDTEXTSIZE = std::round(g_pGlobalState->config.barTextSize->value() * pMonitor->m_scale);
     const auto TITLE          = m_forcedTitle.value_or(PWINDOW->metadata().title());
     if (ENABLETITLE &&
-        (m_szLastTitle != TITLE || m_bWindowSizeChanged || !m_pTextTex || m_pTextTex->m_texID == 0 || m_bTitleColorChanged || m_iLastScaledTextSize != SCALEDTEXTSIZE)) {
+        (m_szLastTitle != TITLE || m_bWindowSizeChanged || !m_pTextTex || m_pTextTex->m_texID == 0 || m_bTitleColorChanged ||
+         m_lastTitleColor != titleColor() /* NexusOS: col.text changed without a config reload (light/dark switch) */ || m_iLastScaledTextSize != SCALEDTEXTSIZE)) {
         m_szLastTitle = TITLE;
         renderBarTitle(BARBUF, pMonitor->m_scale);
         m_iLastScaledTextSize = SCALEDTEXTSIZE;

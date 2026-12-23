@@ -20,6 +20,23 @@ local MAXIMIZE = [[hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximize
 
 -- (Re)applies colours and buttons. Buttons are created with fixed colours, so they are rebuilt on every
 -- palette change (clear_buttons). Buttons are added right-to-left: close, maximize, minimize.
+-- Titles of windows that are already open: hyprbars draws a title once and keeps the picture, so a new col.text alone
+-- leaves the old colour (pale on white after switching to light). A changed title_color rule makes it draw again,
+-- also on desktops that are not visible. One rule per colour, only the current one is on. Not needed with the plugin
+-- in ~/src/nexus-hyprplugins/hyprbars, which compares the colour itself; harmless with it.
+NXBAR_TITLES = NXBAR_TITLES or {} -- global: running this file again must not forget which rule is on
+local function redraw_titles(color)
+    for k, rule in pairs(NXBAR_TITLES) do
+        if k ~= color and rule:is_enabled() then rule:set_enabled(false) end
+    end
+    local rule = NXBAR_TITLES[color]
+    if not rule or rule:is_enabled() == nil then -- nil: a config reload dropped it
+        rule = hl.window_rule({ name = "nexus-bar-title-" .. color:gsub("%W", ""), match = { class = ".*" }, ["hyprbars:title_color"] = color })
+        NXBAR_TITLES[color] = rule
+    end
+    rule:set_enabled(true)
+end
+
 function NEXUS_BAR_APPLY(c)
     local hb = hl.plugin and hl.plugin.hyprbars
     if not hb or not c then return end
@@ -29,6 +46,7 @@ function NEXUS_BAR_APPLY(c)
     local bar = c.bar
     if st and st.bar_alpha and bar then bar = (bar:gsub("%x%x%)$", st.bar_alpha .. ")")) end
     hl.config({ plugin = { hyprbars = { bar_color = bar, ["col.text"] = c.text } } })
+    if NEXUS_BAR_READY and c.text then redraw_titles(c.text) end
     if st and st.shadow_ink and c.text then
         hl.config({ decoration = { shadow = { color = (c.text:gsub("%x%x%)$", "e6)")) } } })
     end
@@ -52,7 +70,9 @@ hl.config({ plugin = { hyprbars = {
     icon_on_hover = false,
     on_double_click = MAXIMIZE,
 } } })
+NEXUS_BAR_READY = false -- while the config loads everything is drawn new anyway
 NEXUS_BAR_APPLY(NEXUS_BAR)
+NEXUS_BAR_READY = true
 
 -- Windows WITHOUT the compositor bar (keep in sync: ~/.config/quickshell/mission/shell.qml noBarClass)
 -- 1. apps with their own client-side header (GTK4/libadwaita: all org.gnome.* apps, Mission Center, SongRec;

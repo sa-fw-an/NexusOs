@@ -28,10 +28,22 @@ Scope {
     // Finished previews are kept as small pictures ({ key: { url, at, grab } }), so opening again shows them at
     // once and builds nothing; one older than a minute is built again behind its picture.
     property var pictures: ({})
-    function pictureKey(type) { return `${type} ${store.previewSkin} ${Kit.c.colPrimary} ${Kit.c.colCard} ${Kit.paper}`; }
+    readonly property string look: `${store.previewSkin} ${Kit.c.colPrimary} ${Kit.c.colCard} ${Kit.paper}`
+    function pictureKey(type) { return `${type} ${store.look}`; }
     function keepPicture(type, item) {
-        const key = store.pictureKey(type);
-        item.grabToImage(r => { store.pictures = Object.assign({}, store.pictures, { [key]: { url: r.url, at: Date.now(), grab: r } }); });
+        const key = store.pictureKey(type), look = store.look;
+        item.grabToImage(r => {
+            // The collector does not see the size of a grab, so replaced pictures and those in other colours
+            // are let go here; before, every change of theme or skin kept a full set.
+            const kept = {}, gone = [];
+            for (const [k, pic] of Object.entries(store.pictures)) {
+                if (k !== key && k.endsWith(` ${look}`)) kept[k] = pic;
+                else gone.push(pic.grab);
+            }
+            kept[key] = { url: r.url, at: Date.now(), grab: r };
+            store.pictures = kept;
+            for (const g of gone) g.destroy();
+        });
     }
     Timer { id: unmapDelay; interval: 220 }
 

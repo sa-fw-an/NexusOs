@@ -34,7 +34,7 @@ SettingsPage {
         title: Translation.tr("Language")
         SettingsRow {
             title: Translation.tr("Shell language")
-            subtitle: Translation.tr("Language of the top bar, sidebars and other shell parts.")
+            subtitle: Translation.tr("Language of the top bar, the Dashboard and other shell parts.")
             SettingsComboBox { // languages by their own name (Qt.locale(code).nativeLanguageName), not codes like he_HE
                 options: [{ label: Translation.tr("Same as the system"), value: "auto" }].concat((Translation.allAvailableLanguages ?? []).map(l => ({ label: page.localeName(l), value: l })))
                 current: Config.options.language.ui

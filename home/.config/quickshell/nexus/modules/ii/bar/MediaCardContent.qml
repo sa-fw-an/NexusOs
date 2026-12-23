@@ -4,7 +4,7 @@ import qs.services.media
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
-import Qt5Compat.GraphicalEffects
+import qs.modules.common.effects
 import qs.modules.common.motion
 import QtQuick
 import QtQuick.Layouts

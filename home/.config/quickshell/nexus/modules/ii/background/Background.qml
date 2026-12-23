@@ -9,7 +9,7 @@ import qs.modules.common.widgets
 import qs.modules.common.widgets.widgetCanvas
 import qs.modules.common.functions as CF
 import QtQuick
-import Qt5Compat.GraphicalEffects
+import qs.modules.common.effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
