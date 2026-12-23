@@ -5,13 +5,12 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.widgets.states
 import qs.modules.common.motion
-import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.UPower
 
-// Dashboard power card (gap-dash-power): battery status on one line, the power mode as a flat segmented row.
+// Dashboard power card: battery status on one line, the power mode as a flat segmented row.
 // Reference: DankMaterialShell Modules/DBar/Popouts/BatteryPowerProfile.qml ("segments" style: one button group
 // bound to PowerProfileWatcher, Accessible.Grouping "Power profile", RadioButton cells, Left / Right step + apply)
 // and BatteryPopoutContent.qml (percent + state + health). GNOME 49 Quick Settings: "Plugged in, not charging".
@@ -130,8 +129,8 @@ Rectangle {
                         required property var modelData
                         required property int index
                         readonly property bool active: cell.index === root.current
-                        // share the width by content (GNOME / DMS segmented rows), so "Performance"
-                        // no longer runs past the box; the icon steps aside when a long translation still won't fit
+                        // share the width by content (GNOME / DMS segmented rows), so "Performance" fits the box; the
+                        // icon steps aside when a long translation still won't fit
                         readonly property bool roomy: cell.width >= segIcon.width + segLabel.implicitWidth + 4 + 12
                         Layout.fillWidth: true
                         Layout.fillHeight: true

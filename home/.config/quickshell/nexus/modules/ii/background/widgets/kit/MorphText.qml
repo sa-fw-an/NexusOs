@@ -10,7 +10,7 @@ StyledText {
     renderType: Text.QtRendering // stays crisp when a widget is scaled (S / L sizes)
     font.family: Kit.fontUi
     transform: Translate { id: shift; y: 0 }
-    // NexusOS (T7, caelestia#2376): live numerals change every 2-5 s; a 0.5 s morph each time kept the
+    // T7, caelestia#2376: live numerals change every 2-5 s; a 0.5 s morph each time kept the
     // widget surfaces rendering ~25 % of the time. Morph at most once per 60 s; changes in between snap.
     // (the frame counter still measured 2.5 frames/s on an idle Server widget at a 10 s cooldown:
     // one ~25-frame morph every 10 s from the CPU % numeral.)

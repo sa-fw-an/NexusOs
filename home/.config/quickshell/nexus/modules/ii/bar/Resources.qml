@@ -33,7 +33,7 @@ MouseArea {
         hovered: stateHover.hovered
         pressed: root.pressed
     }
-    ServiceRef { service: ResourceUsage; active: root.visible } // NexusOS: poll only while shown (also covers the popup)
+    ServiceRef { service: ResourceUsage; active: root.visible } // poll only while shown (also covers the popup)
 
     RowLayout {
         id: rowLayout

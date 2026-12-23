@@ -10,7 +10,12 @@ NestableObject {
     required property HyprlandMonitor monitor
     readonly property var liveMonitorData: HyprlandData.monitors.find(m => m.id === monitor?.id)
     readonly property Toplevel activeWindow: ToplevelManager.activeToplevel
-    readonly property int activeWorkspace: monitor?.activeWorkspace?.id ?? 1
+    // while the desktop is shown (custom/showdesktop.lua) an empty "nx-desktop-<n>" is active: that is still desktop n
+    readonly property int activeWorkspace: {
+        const ws = monitor?.activeWorkspace;
+        const n = /^nx-desktop-(\d+)$/.exec(ws?.name ?? "");
+        return n ? parseInt(n[1]) : ws?.id ?? 1;
+    }
     readonly property bool currentWorkspaceNotFake: activeWindow?.activated ?? false // Active empty workspace = fake. At least, that's how I like to call it.
     readonly property int fakeWorkspace: currentWorkspaceNotFake ? -9999 : activeWorkspace
     readonly property int shownCount: C.Config.options.bar.workspaces.shown

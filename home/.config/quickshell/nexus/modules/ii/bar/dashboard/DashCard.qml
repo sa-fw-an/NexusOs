@@ -1,8 +1,5 @@
-import qs.services.dashboard
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions
-import qs.modules.common.motion
 import QtQuick
 import QtQuick.Effects
 

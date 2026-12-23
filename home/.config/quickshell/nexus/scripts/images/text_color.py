@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Disclaimer: This script was ai-generated and went through minimal revision.
 
 import cv2
 import numpy as np

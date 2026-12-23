@@ -1,17 +1,19 @@
 
 
--- NexusOS: Mac/Windows-style free windows. Every app opens floating, centered, a comfortable size;
+-- Mac/Windows-style free windows. Every app opens floating, centered, a comfortable size;
 -- drag it anywhere by its title bar (or SUPER + drag anywhere on it). SUPER+ALT+Space tiles one again.
 hl.window_rule({ name = "nexus-float-all", match = { class = ".*" }, float = true })
 -- The default size is only for normal app windows: apps with their own size in hyprland/rules.lua (pavucontrol,
--- nm-connection-editor, KDE portal, Zotero), auth prompts / pickers, modal dialogs (keep the size they ask for)
--- picture-in-picture (25 %, bottom-right) and the browser's "… is sharing your screen" bar are excluded (hunt-apps:
--- the sharing bar was blown up to 62 % x 68 % and centred).
+-- nm-connection-editor, KDE portal, Zotero), auth prompts / pickers, modal dialogs (keep the size they ask for),
+-- picture-in-picture (25 %, bottom-right) and the browser's "… is sharing your screen" bar are excluded.
 -- windows keep the size they ask for, capped to the screen (GNOME/mutter and macOS honour the client's
 -- size; Hyprland wiki window_w/window_h size expressions). Only windows that ask for a tiny or no size (under
--- 100 x 60) get the 62 % x 68 % default; before, every non-modal dialog was blown up to it.
+-- 100 x 60) get the 62 % x 68 % default.
 hl.window_rule({ name = "nexus-float-size", match = { class = "negative:^(pavucontrol|org\\.pulseaudio\\.pavucontrol|nm-connection-editor|org\\.freedesktop\\.impl\\.portal\\.desktop\\.kde|Zotero|xdg-desktop-portal-gtk|xdg-desktop-portal-hyprland|hyprland-share-picker|hyprpolkitagent|polkit-.*|org\\.kde\\.polkit-kde-authentication-agent-1|lxqt-policykit-agent|gcr-prompter|pinentry-.*|nm-openconnect-auth-dialog)$", title = "negative:^(([Pp]icture[-\\s]?[Ii]n[-\\s]?[Pp]icture).*|.*is sharing (a window|your screen).*)$", modal = false }, size = { "(window_w<100||window_h<60)?(monitor_w*0.62):min(window_w,monitor_w*0.94)", "(window_w<100||window_h<60)?(monitor_h*0.68):min(window_h,monitor_h*0.9)" } })
--- hunt only X11 apps are centred by rule. Hyprland already centres every new Wayland window in the work
+-- Quick preview (Space in Files): it maps tiny and grows later, which a floating window here does not follow,
+-- so it opens at a comfortable size in the middle, like Quick Look.
+hl.window_rule({ name = "nexus-preview", match = { class = "^(org\\.gnome\\.NautilusPreviewer)$" }, size = { "monitor_w*0.6", "monitor_h*0.72" }, center = true })
+-- only X11 apps are centred by rule. Hyprland already centres every new Wayland window in the work
 -- area (after the size rule) and puts a dialog over the middle of its PARENT (GNOME/mutter, macOS); this rule on
 -- every window had moved each dialog to the middle of the screen, away from the window it belongs to.
 hl.window_rule({ name = "nexus-float-center", match = { xwayland = true, title = "negative:^(([Pp]icture[-\\s]?[Ii]n[-\\s]?[Pp]icture).*|.*is sharing (a window|your screen).*)$" }, center = true })
@@ -40,7 +42,7 @@ for _, ns in ipairs({
     "quickshell:popup",            -- bar hover cards (StyledPopup: own fade, fixed full-screen surface)
     "quickshell:onScreenDisplay",  -- OSD: own drawer slide out of the bar
     "quickshell:notificationPopup", -- cards slide / spring in themselves
-    "quickshell:cheatsheet",       -- own scrim fade + card scale (was "slide bottom" on a full-screen surface)
+    "quickshell:cheatsheet",       -- own scrim fade + card scale
     "nexus-focus",                 -- focus-mode scrim: own fade + hole morph
     "nexus-night-server",          -- own scene fade
     "nexus-widget-store",          -- own sheet slide
@@ -51,7 +53,7 @@ for _, ns in ipairs({
     hl.layer_rule({ name = "nexus-noanim-" .. ns:gsub("[^%w]", "-"), match = { namespace = "^" .. ns .. "$" }, no_anim = true })
 end
 
--- hunt window manners (dialogs follow / stay above their parent, attention, bell, minimized restore)
+-- window manners (dialogs follow / stay above their parent, attention, bell, minimized restore)
 if is_file_exists(HOME .. "/.config/hypr/custom/wm.lua") then
     require("custom.wm")
 end

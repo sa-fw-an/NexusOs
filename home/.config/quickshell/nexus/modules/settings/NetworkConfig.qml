@@ -16,7 +16,7 @@ SettingsPage {
     property string proxyMode: "none"
     property string proxyHost: ""
     property int proxyPort: 0
-    property string proxyUrl: "" // the saved autoconfig URL was never read back, so the field was always empty
+    property string proxyUrl: "" // the saved autoconfig URL
     property string message: ""
 
     Component.onCompleted: refresh()

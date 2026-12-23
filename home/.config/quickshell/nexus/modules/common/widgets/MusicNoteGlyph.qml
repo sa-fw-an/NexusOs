@@ -2,7 +2,7 @@ import qs.modules.common
 import QtQuick
 
 /**
- * NexusOS: the "nothing playing / no cover art" music-note glyph, shared by the Dashboard's
+ * the "nothing playing / no cover art" music-note glyph, shared by the Dashboard's
  * now-playing tile, the media island and the desktop Beat widget, so it looks the same everywhere.
  * A filled Material Symbol (fill 1), centred in its box; optionally on a sine-cookie disc.
  *

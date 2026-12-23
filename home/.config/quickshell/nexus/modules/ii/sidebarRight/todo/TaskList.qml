@@ -1,7 +1,6 @@
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
-import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -27,8 +26,6 @@ Item {
         delegate: Item {
             id: todoItem
             required property var modelData
-            property bool pendingDoneToggle: false
-            property bool pendingDelete: false
             property bool enableHeightAnimation: false
 
             implicitHeight: todoItemRectangle.implicitHeight

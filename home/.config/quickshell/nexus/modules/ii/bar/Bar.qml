@@ -21,7 +21,7 @@ Scope {
     Variants {
         // For each monitor
         model: {
-            const screens = Screens.screens; // NexusOS: no FALLBACK/zero-size screens (quickshell#919)
+            const screens = Screens.screens; // no FALLBACK/zero-size screens (quickshell#919)
             const list = Config.options.bar.screenList;
             if (!list || list.length === 0)
                 return screens;
@@ -94,7 +94,7 @@ Scope {
                 MouseArea  {
                     id: hoverRegion
                     hoverEnabled: true
-                    // NexusOS: arrive after an unlock (the bar is created by the unlock; GlobalStates.justUnlocked)
+                    // arrive after an unlock (the bar is created by the unlock; GlobalStates.justUnlocked)
                     transform: Translate { id: unlockArrive }
                     Component.onCompleted: if (Date.now() - GlobalStates.lastUnlockAt < 1000) unlockArriveAnim.restart()
                     ParallelAnimation {
@@ -245,7 +245,7 @@ Scope {
         function open(): void {
             GlobalStates.setBar(true, "ipc")
         }
-        // NexusOS: read-only state for scripts (nexus-smoke): {"open":bool,"hiddenBy":"ipc"|"user"|"","hiddenForS":n}
+        // read-only state for scripts (nexus-smoke): {"open":bool,"hiddenBy":"ipc"|"user"|"","hiddenForS":n}
         function state(): string {
             return JSON.stringify({ open: GlobalStates.barOpen, hiddenBy: GlobalStates.barHiddenBy,
                 hiddenForS: GlobalStates.barHiddenAt > 0 ? Math.round((Date.now() - GlobalStates.barHiddenAt) / 1000) : 0 });
@@ -279,7 +279,7 @@ Scope {
         }
     }
 
-    // NexusOS: with the bar hidden (or locked away) the Dashboard still opens, standalone, top-centre
+    // with the bar hidden (or locked away) the Dashboard still opens, standalone, top-centre
     // of the user's screen (with the bar up it grows out of the bar clock instead: BarContent.qml)
     LazyLoader {
         active: Dashboard.mapped && !GlobalStates.barOpen

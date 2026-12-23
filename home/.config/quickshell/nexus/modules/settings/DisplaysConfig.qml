@@ -37,7 +37,8 @@ SettingsPage {
     property string selectedKey: ""
     property real brightness: -1
     // inside the shell the slider drives the Brightness service (the keys, OSD and quick settings use
-    // it). Writing brightnessctl directly left the service on the old value: the next brightness key jumped back.
+    // it). Writing brightnessctl directly would leave the service on a stale value: the next brightness key jumps
+    // back.
     readonly property var backlight: SettingsPages.inShell ? (Brightness.monitors.find(m => m.internal && m.ready) ?? null) : null
 
     // Draft arrangement for the connected set (what the canvas shows; applied with "Apply")
@@ -372,9 +373,6 @@ SettingsPage {
     }
 
     // ---------------------------------------------------------------- Lua
-    function luaStr(s) {
-        return JSON.stringify(s);
-    }
     function applyLua(layout, monitors) {
         return `if NXD then NXD.apply({ layout = ${page.hs.luaValue(layout)}, monitors = ${page.hs.luaValue(monitors)} }) end`;
     }
@@ -490,7 +488,7 @@ SettingsPage {
         onTriggered: page.identifying = false
     }
     Variants {
-        model: Screens.screens // NexusOS: no FALLBACK/zero-size screens (quickshell#919)
+        model: Screens.screens // no FALLBACK/zero-size screens (quickshell#919)
         PanelWindow {
             id: idWin
             required property var modelData
@@ -990,7 +988,7 @@ SettingsPage {
                     : Translation.tr("On from %1 to %2").arg(nightFrom.shown(Config.options.light.night.from)).arg(nightFrom.shown(Config.options.light.night.to))
             checked: Config.options.light.night.automatic
             onToggled: v => Config.options.light.night.automatic = v
-            // gap-nightlight-sun: today's sunset / sunrise at the time zone's reference city (SunTimes.js, NOAA)
+            // today's sunset / sunrise at the time zone's reference city (SunTimes.js, NOAA)
             Process {
                 id: nightSun
                 property string sunset: ""

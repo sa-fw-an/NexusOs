@@ -1,16 +1,13 @@
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
-import Quickshell.Services.UPower
 import qs
 import qs.services
 import qs.services.core
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions
 
 Scope {
     id: bar
@@ -19,7 +16,7 @@ Scope {
     Variants {
         // For each monitor
         model: {
-            const screens = Screens.screens; // NexusOS: no FALLBACK/zero-size screens (quickshell#919)
+            const screens = Screens.screens; // no FALLBACK/zero-size screens (quickshell#919)
             const list = Config.options.bar.screenList;
             if (!list || list.length === 0)
                 return screens;
@@ -224,7 +221,7 @@ Scope {
         function open(): void {
             GlobalStates.setBar(true, "ipc")
         }
-        // NexusOS: read-only state for scripts (nexus-smoke): {"open":bool,"hiddenBy":"ipc"|"user"|"","hiddenForS":n}
+        // read-only state for scripts (nexus-smoke): {"open":bool,"hiddenBy":"ipc"|"user"|"","hiddenForS":n}
         function state(): string {
             return JSON.stringify({ open: GlobalStates.barOpen, hiddenBy: GlobalStates.barHiddenBy,
                 hiddenForS: GlobalStates.barHiddenAt > 0 ? Math.round((Date.now() - GlobalStates.barHiddenAt) / 1000) : 0 });

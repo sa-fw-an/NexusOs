@@ -1,18 +1,10 @@
 pragma ComponentBehavior: Bound
-import qs
 import qs.services
 import qs.services.media
 import qs.modules.common
-import qs.modules.common.motion
 import qs.modules.common.panelmotion
-import qs.modules.common.models
-import qs.modules.common.widgets
-import qs.modules.common.functions
-import Qt5Compat.GraphicalEffects
 import QtQuick
 import qs.services.perfcount
-import QtQuick.Layouts
-import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Services.Mpris
@@ -40,9 +32,8 @@ PanelWindow {
     readonly property real screenW: win.screen?.width ?? 1920
     // the card opens on the bar's centre (with the island capsule), just under the pill
     readonly property real cardX: Math.max(8, Math.min(win.screenW - cardW - 8, win.screenW / 2 - cardW / 2))
-    // glitch fix (Caelestia drawer pattern): a fixed full-screen surface, input-masked to the island. The old
-    // surface followed the pill and the card height, so it was resized while the card grew and showed one frame
-    // of a clipped card at the wrong place
+    // Caelestia drawer pattern: a fixed full-screen surface, input-masked to the island. A surface that follows the
+    // card is resized while it grows and shows a frame of a clipped card at the wrong place
     readonly property real winX: 0
     readonly property real cardY: Appearance.sizes.barHeight + 6
 

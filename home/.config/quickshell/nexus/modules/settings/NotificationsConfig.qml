@@ -22,7 +22,7 @@ SettingsPage {
     property var historyApps: []
     property var monitors: []
     readonly property var muted: Config.options.notifications.mutedApps ?? []
-    // delta-4: timed mutes ("Mute for 1 hour" on a notification); { app: until }
+    // timed mutes ("Mute for 1 hour" on a notification); { app: until }
     readonly property var timed: (Config.options.notifications.mutedUntil ?? []).filter(m => m?.until > Date.now()).reduce((o, m) => { o[m.app] = m.until; return o; }, {})
     readonly property var apps: [...new Set([...page.historyApps, ...page.muted, ...Object.keys(page.timed)])].filter(a => a && a.length > 0).sort((a, b) => a.localeCompare(b))
 
@@ -85,7 +85,7 @@ SettingsPage {
             checked: page.dnd
             onToggled: v => page.setDnd(v)
         }
-        // gap-notif-quiet (Windows 11 "Turn on do not disturb automatically"): a daily window, every day / weekdays / weekends
+        // Windows 11 "Turn on do not disturb automatically": a daily window, every day / weekdays / weekends
         CfgSwitch {
             title: Translation.tr("Turn on automatically")
             subtitle: Config.options.notifications.schedule.enable
@@ -118,7 +118,7 @@ SettingsPage {
             options: [{ label: Translation.tr("Every day"), value: "every" }, { label: Translation.tr("Weekdays"), value: "weekdays" },
                 { label: Translation.tr("Weekends"), value: "weekends" }]
         }
-        CfgSwitch { // the lock glance chip (count only); was a disabled "not available" row that contradicted it
+        CfgSwitch { // the lock glance chip (count only)
             title: Translation.tr("Notifications on the lock screen")
             subtitle: Translation.tr("Show how many notifications are waiting.")
             path: "lock.widgets.notifications"

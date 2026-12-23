@@ -137,7 +137,6 @@ Rectangle {
         }
 
         anchors.fill: parent
-        // implicitHeight: tabStack.implicitHeight
         spacing: Appearance.spacing.l
 
         // Navigation rail
@@ -192,7 +191,6 @@ Rectangle {
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            // implicitHeight: tabStack.implicitHeight
 
             Loader {
                 id: tabStack

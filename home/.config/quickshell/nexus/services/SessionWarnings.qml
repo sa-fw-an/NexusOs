@@ -1,7 +1,5 @@
 pragma Singleton
 
-import qs.modules.common
-import qs.modules.common.functions
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -31,7 +29,7 @@ Singleton {
 
     Process {
         id: detectDownloadProc
-        // lock2: no `curl`: the shell itself (weather, favicons, AI, media art) and scripts run curl all the time, so
+        // no `curl`: the shell itself (weather, favicons, AI, media art) and scripts run curl all the time, so
         // the warning showed for nothing. Downloaders + partial browser downloads only.
         command: ["bash", "-c", "pidof wget aria2c yt-dlp || ls ~/Downloads | grep -qE '\\.(crdownload|part)$'"]
         onExited: (exitCode, exitStatus) => {

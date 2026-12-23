@@ -7,7 +7,7 @@ import qs.modules.common.widgets
 // hover colLayer1Hover; `danger` (close) hovers errorContainer.
 Rectangle {
     id: root
-    // gap-a11y-names (DMS dux-qml-common DFab / SettingsDropdownRow: every control names itself for AT-SPI / Orca)
+    // (DMS dux-qml-common DFab / SettingsDropdownRow: every control names itself for AT-SPI / Orca)
     Accessible.role: Accessible.Button
     Accessible.name: root.tooltip !== "" ? root.tooltip : root.icon.replace(/_/g, " ")
     Accessible.focusable: true
@@ -16,6 +16,7 @@ Rectangle {
     property string tooltip: ""
     property bool danger: false
     property real iconSize: 20
+    property real fill: 0
     property color iconColor: Appearance.colors.colOnLayer0
     readonly property bool hovered: mouse.containsMouse
     signal clicked()
@@ -41,6 +42,7 @@ Rectangle {
         anchors.centerIn: parent
         text: root.icon
         iconSize: root.iconSize
+        fill: root.fill
         color: root.danger && mouse.containsMouse ? Appearance.colors.colOnErrorContainer : root.iconColor
     }
     Rectangle { // keyboard focus ring

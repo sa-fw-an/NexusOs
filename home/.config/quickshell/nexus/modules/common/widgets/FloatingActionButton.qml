@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 import qs.modules.common
 import qs.modules.common.widgets
 
@@ -45,7 +44,7 @@ RippleButton {
             sourceComponent: Revealer {
                 visible: root.expanded || implicitWidth > 0
                 reveal: root.expanded
-                implicitHeight: buttonText.implicitHeight // NexusOS: explicit height (childrenRect + anchored child was a binding loop)
+                implicitHeight: buttonText.implicitHeight // explicit height (childrenRect + an anchored child is a binding loop)
                 implicitWidth: reveal ? (buttonText.implicitWidth + root.elementSpacing + contentRowLayout.horizontalMargins) : 0
                 StyledText {
                     id: buttonText

@@ -5,7 +5,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
-import Qt.labs.synchronizer
 
 Item {
     id: root
@@ -18,11 +17,6 @@ Item {
         ...(root.aiChatEnabled ? [{"icon": "neurology", "name": Translation.tr("Intelligence")}] : []),
         ...(root.translatorEnabled ? [{"icon": "translate", "name": Translation.tr("Translator")}] : [])
     ]
-    property int tabCount: swipeView.count
-
-    function focusActiveItem() {
-        swipeView.currentItem.forceActiveFocus()
-    }
 
     Keys.onPressed: (event) => {
         if (event.modifiers === Qt.ControlModifier) {
@@ -52,7 +46,7 @@ Item {
                 id: tabBar
                 Layout.alignment: Qt.AlignHCenter
                 tabButtonList: root.tabButtonList
-                // NexusOS: synced imperatively both ways (two mutual bindings were a binding loop)
+                // synced imperatively both ways (two mutual bindings were a binding loop)
                 Connections {
                     target: swipeView
                     function onCurrentIndexChanged() { if (tabBar.currentIndex !== swipeView.currentIndex) tabBar.setCurrentIndex(swipeView.currentIndex); }

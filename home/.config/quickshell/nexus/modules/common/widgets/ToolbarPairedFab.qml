@@ -15,7 +15,7 @@ Item {
     }
     implicitWidth: fabWidget.implicitWidth
     implicitHeight: fabWidget.implicitHeight
-    // NexusOS: a sibling of the button (inside a Loader it could not anchor to it: no shadow, and
+    // a sibling of the button (inside a Loader it could not anchor to it: no shadow, and
     // "Cannot anchor to an item that isn't a parent or sibling" in the log)
     StyledRectangularShadow {
         visible: root.enableShadow

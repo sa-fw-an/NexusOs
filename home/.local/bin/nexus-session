@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""nexus-session: opens the apps of the last session again, on their desktops and in their places.
+  nexus-session restore [--file F]   run once at the start of the desktop (custom/session.lua), then ends
+  nexus-session plan [--file F]      only prints what would be opened
+  nexus-session on | off | status    the switch in Settings > Multitasking; off also deletes the saved list
+
+Apps are started from their menu entry, never from a remembered command line. Terminals, games, NexusOS' own
+windows and LocalSend (it would start receiving) stay closed. One start per app: several windows of the same app
+come back only if the app itself reopens them. Ideas from hypr-session-restore by UpayanChatterjee and by VX1D (MIT).
+"""
+import configparser, glob, json, os, re, select, socket, subprocess, sys, time
+
+STATE = os.path.expanduser("~/.local/state/nexus/session")
+ON, LIST, STAMP = (os.path.join(STATE, n) for n in ("on", "windows", "restored"))
+NEVER = re.compile(r"^(org\.nexus\..*|nexus-.*|org\.quickshell|localsend.*|org\.localsend.*|xdg-desktop-portal.*)$", re.I)
+GAP, WAIT = 2.0, 45.0  # seconds between two starts; how long to wait for the last windows
+
+
+def hypr(*a):
+    try:
+        return subprocess.run(["hyprctl", *a], capture_output=True, text=True, timeout=8).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def clients():
+    try:
+        return json.loads(hypr("clients", "-j"))
+    except ValueError:
+        return []
+
+
+def read(path):
+    out = []
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                p = line.rstrip("\n").split("\t")
+                if len(p) == 8:
+                    try:
+                        ws, x, y, w, h, fl, mx = map(int, p[1:])
+                    except ValueError:
+                        continue
+                    out.append(dict(cls=p[0], ws=ws, x=x, y=y, w=w, h=h, floating=fl == 1, maximized=mx == 1))
+    except OSError:
+        pass
+    return out
+
+
+def entries():
+    """menu entries by lower-case id and StartupWMClass; the user's own folder wins"""
+    dirs = [os.path.expanduser("~/.local/share")] + (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
+    byid, byclass = {}, {}
+    for d in dirs:
+        root = os.path.join(d, "applications")
+        for p in sorted(glob.glob(root + "/**/*.desktop", recursive=True)):
+            did = os.path.relpath(p, root).replace("/", "-")[:-8]
+            if did.lower() in byid:
+                continue
+            c = configparser.RawConfigParser(strict=False, interpolation=None)
+            c.optionxform = str
+            try:
+                c.read(p, encoding="utf-8")
+                e = dict(c["Desktop Entry"])
+            except (configparser.Error, KeyError, UnicodeDecodeError, OSError):
+                continue
+            e["id"] = did
+            byid[did.lower()] = e
+            if e.get("StartupWMClass"):
+                byclass.setdefault(e["StartupWMClass"].lower(), e)
+    return byid, byclass
+
+
+def usable(e):
+    cats = (e.get("Categories") or "").split(";")
+    return (e.get("Type", "Application") == "Application" and e.get("Hidden", "false") != "true"
+            and e.get("NoDisplay", "false") != "true" and e.get("Terminal", "false") != "true"
+            and not {"TerminalEmulator", "Game"} & set(cats))
+
+
+def plan(path):
+    byid, byclass = entries()
+    out = []
+    for w in read(path):
+        c = w["cls"].lower()
+        e = None if NEVER.match(w["cls"]) else byid.get(c) or byclass.get(c)
+        if e and usable(e):
+            out.append({**w, "app": e["id"]})
+    return out
+
+
+def place(addr, w):
+    """put a new window where it was; the size and place are kept inside the screen it opened on"""
+    me = next((c for c in clients() if c["address"] == addr), None)
+    if not me:
+        return
+    sel = f'window = "address:{addr}"'
+    if me["workspace"]["id"] != w["ws"]:
+        hypr("dispatch", f'hl.dsp.window.move({{ workspace = {w["ws"]}, follow = false, {sel} }})')
+        me = next((c for c in clients() if c["address"] == addr), me)
+    if w["floating"] and me["floating"] and not me["fullscreen"]:
+        try:
+            mon = next(m for m in json.loads(hypr("monitors", "-j")) if m["id"] == me["monitor"])
+        except (StopIteration, ValueError):
+            return
+        turned = mon.get("transform", 0) % 2
+        mw, mh = (mon["height"], mon["width"]) if turned else (mon["width"], mon["height"])
+        mw, mh = int(mw / mon["scale"]), int(mh / mon["scale"])
+        ww, hh = max(120, min(w["w"], mw)), max(80, min(w["h"], mh))
+        x, y = max(0, min(w["x"], mw - ww)), max(0, min(w["y"], mh - hh))
+        hypr("dispatch", f"hl.dsp.window.resize({{ x = {ww}, y = {hh}, {sel} }})")
+        hypr("dispatch", f'hl.dsp.window.move({{ x = {mon["x"] + x}, y = {mon["y"] + y}, {sel} }})')
+    if w["maximized"] and not me["fullscreen"]:
+        hypr("dispatch", f'hl.dsp.window.fullscreen({{ mode = "maximized", action = "set", {sel} }})')
+
+
+def restore(path):
+    todo = plan(path)
+    if not todo:
+        return
+    s = socket.socket(socket.AF_UNIX)
+    s.connect(f"{os.environ['XDG_RUNTIME_DIR']}/hypr/{os.environ['HYPRLAND_INSTANCE_SIGNATURE']}/.socket2.sock")
+    there = [c["class"].lower() for c in clients()]
+    starts = []
+    for w in todo:
+        if w["cls"].lower() not in there and w["app"] not in [a for a, _ in starts]:
+            starts.append((w["app"], w["ws"]))
+    wait_for = [w for w in todo if w["cls"].lower() not in there]
+    buf, due, next_start = b"", [], time.monotonic()
+    end = next_start + WAIT + GAP * len(starts)
+    while time.monotonic() < end and (wait_for or due):
+        now = time.monotonic()
+        if starts and now >= next_start:
+            app, ws = starts.pop(0)
+            hypr("dispatch", f'hl.dsp.exec_cmd([[gtk-launch "{app}"]], {{ workspace = "{ws} silent" }})')
+            next_start = now + GAP
+        for d in [d for d in due if d[0] <= now]:
+            due.remove(d)
+            place(d[1], d[2])
+        if not select.select([s], [], [], 0.1)[0]:
+            continue
+        data = s.recv(65536)
+        if not data:
+            break
+        *lines, buf = (buf + data).split(b"\n")
+        for ln in lines:
+            if not ln.startswith(b"openwindow>>"):
+                continue
+            addr, _ws, cls, _title = (ln[12:].decode("utf-8", "replace").split(",", 3) + [""] * 4)[:4]
+            w = next((w for w in wait_for if w["cls"].lower() == cls.lower()), None)
+            if w:
+                wait_for.remove(w)
+                due.append((time.monotonic() + 0.3, "0x" + addr, w))  # after the open rules and cascade.lua (60 ms)
+
+
+def main():
+    a = sys.argv[1:]
+    cmd = a[0] if a else "status"
+    path = a[a.index("--file") + 1] if "--file" in a else LIST
+    if cmd == "status":
+        print("on" if os.path.exists(ON) else "off")
+    elif cmd == "on":
+        os.makedirs(STATE, mode=0o700, exist_ok=True)
+        open(ON, "w").close()
+        hypr("eval", "if NXSESSION then NXSESSION.last = nil; NXSESSION.save() end")
+    elif cmd == "off":
+        for p in (ON, LIST, STAMP):
+            if os.path.exists(p):
+                os.remove(p)
+    elif cmd == "plan":
+        for w in plan(path):
+            print(json.dumps(w))
+    elif cmd == "restore":
+        try:
+            if "--file" not in a:
+                # a session that ended within 5 minutes of the last restore may have been brought down by it
+                if not os.path.exists(ON) or os.path.exists(STAMP) and 0 <= time.time() - os.path.getmtime(STAMP) < 300:
+                    return
+                open(STAMP, "w").close()
+            restore(path)
+        finally:
+            if "--file" not in a:
+                hypr("eval", "if NXSESSION then NXSESSION.resume() end")
+    else:
+        sys.exit(__doc__)
+
+
+main()

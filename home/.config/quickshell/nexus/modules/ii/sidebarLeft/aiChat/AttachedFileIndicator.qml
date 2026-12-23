@@ -6,7 +6,6 @@ import Qt5Compat.GraphicalEffects
 import Quickshell.Io
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.services
 
 Rectangle {
     id: root

@@ -16,7 +16,6 @@ Singleton {
         const combined = new Set([...root.availableLanguages, ...root.availableGeneratedLanguages]);
         return Array.from(combined).sort();
     }
-    property bool isScanning: scanLanguagesProcess?.running ?? false
     property bool isLoading: false
     property string translationKeepSuffix: "/*keep*/"
     property string translationsDir: Quickshell.shellPath("translations")
@@ -30,7 +29,7 @@ Singleton {
 
         return Qt.locale().name;
     }
-    // (omarchy Commons/I18n.qml `rightToLeft`): true for right-to-left languages (he, ar, fa, ur…).
+    // omarchy Commons/I18n.qml `rightToLeft`: true for right-to-left languages (he, ar, fa, ur…).
     // Windows bind LayoutMirroring to it (Bar, Dashboard, notification popup, Settings).
     readonly property bool rightToLeft: Qt.locale(root.languageCode.replace(/\..*$/, "")).textDirection === Qt.RightToLeft
 
@@ -51,7 +50,6 @@ Singleton {
     }
 
     onLanguageCodeChanged: {
-        print("[Translation] Language changed to", root.languageCode);
         translationFileView.languageCode = root.languageCode;
         generatedTranslationFileView.languageCode = root.languageCode;
         translationFileView.reread();
@@ -87,7 +85,6 @@ Singleton {
         
         // Normal cases
         var translation = root.translations[key] || root.generatedTranslations[key] || key;
-        // print(key, "-> [", root.translations[key], root.generatedTranslations[key], key, "] ->", translation);
         if (translation.endsWith(root.translationKeepSuffix)) {
             translation = translation.substring(0, translation.length - root.translationKeepSuffix.length).trim();
         }

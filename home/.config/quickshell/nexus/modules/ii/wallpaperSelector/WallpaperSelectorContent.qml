@@ -8,7 +8,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import Quickshell
-import Quickshell.Io
 
 MouseArea {
     id: root
@@ -126,8 +125,6 @@ MouseArea {
         color: Appearance.colors.colLayer0
         radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
 
-        property int calculatedRows: Math.ceil(grid.count / grid.columns)
-
         implicitWidth: gridColumnLayout.implicitWidth
         implicitHeight: gridColumnLayout.implicitHeight
 
@@ -198,14 +195,7 @@ MouseArea {
                                 icon: "wallpaper",
                                 name: "Wallpapers",
                                 path: `${Directories.pictures}/Wallpapers`
-                            },
-                            ...(Config.options.policies.weeb === 1 ? [
-                                    {
-                                        icon: "favorite",
-                                        name: "Homework",
-                                        path: `${Directories.pictures}/homework`
-                                    }
-                                ] : []),]
+                            }]
                         delegate: RippleButton {
                             id: quickDirButton
                             required property var modelData

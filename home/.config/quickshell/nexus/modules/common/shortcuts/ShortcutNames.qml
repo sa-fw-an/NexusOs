@@ -38,7 +38,6 @@ Singleton {
         "Window: Fullscreen spoof": "Fake fullscreen",
         "Window: Send to scratchpad": "Send window to scratchpad",
         "Workspace: Toggle scratchpad": "Show scratchpad",
-        "Workspace grid overview": "Desktop grid",
         "Clipboard history (Spotlight)": "Clipboard history",
         "Switch windows (back)": "Switch windows backwards",
         "Spotlight: all apps": "All apps",
@@ -46,7 +45,7 @@ Singleton {
     })
     function label(description) {
         const d = (description ?? "").trim();
-        // leftovers3: the numbered / left-right variants say "desktop" like Mission Control, the bar and the Cheatsheet
+        // the numbered / left-right variants say "desktop" like Mission Control, the bar and the Cheatsheet
         // (GNOME: "Switch to workspace on the left")
         const ws = /^(Workspace: Focus|Window: Send to workspace) (\d+|left|right)$/i.exec(d);
         if (ws) {

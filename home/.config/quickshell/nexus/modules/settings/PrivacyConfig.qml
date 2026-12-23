@@ -17,7 +17,7 @@ SettingsPage {
     Component.onCompleted: runner.run(["gsettings", "get", "org.gnome.desktop.privacy", "remember-recent-files"], (c, out) => page.rememberRecent = out.trim() !== "false")
 
     readonly property var lockOptions: [
-        // leftovers3: the same steps as Power > Screen blank ("Never" is the Automatic screen lock switch above)
+        // the same steps as Power > Screen blank ("Never" is the Automatic screen lock switch above)
         { label: Translation.tr("1 minute"), value: 60 }, { label: Translation.tr("2 minutes"), value: 120 }, { label: Translation.tr("3 minutes"), value: 180 },
         { label: Translation.tr("5 minutes"), value: 300 }, { label: Translation.tr("10 minutes"), value: 600 }, { label: Translation.tr("15 minutes"), value: 900 },
         { label: Translation.tr("20 minutes"), value: 1200 }, { label: Translation.tr("30 minutes"), value: 1800 }, { label: Translation.tr("1 hour"), value: 3600 }
@@ -67,7 +67,6 @@ SettingsPage {
         }
         CfgSwitch {
             title: Translation.tr("Use Hyprlock")
-            // the NexusOS lock screen has fingerprint unlock too, so that was no reason to switch
             subtitle: Translation.tr("Locks with Hyprlock instead of the NexusOS lock screen. The look and glance settings below don't apply to it.")
             path: "lock.useHyprlock"
         }
@@ -190,18 +189,6 @@ SettingsPage {
             visible: page.message.length > 0
             title: page.message
             minHeight: 44
-        }
-    }
-
-    SettingsGroup {
-        title: Translation.tr("Work safety")
-        CfgSwitch {
-            title: Translation.tr("Hide unsafe images in clipboard history")
-            path: "workSafety.enable.clipboard"
-        }
-        CfgSwitch {
-            title: Translation.tr("Hide unsafe wallpapers")
-            path: "workSafety.enable.wallpaper"
         }
     }
 

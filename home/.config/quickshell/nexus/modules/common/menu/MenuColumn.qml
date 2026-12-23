@@ -1,5 +1,4 @@
 import QtQuick
-import qs.modules.common
 
 // Rows of a shell menu, with the one highlighted row and the keyboard (GTK / Qt menus: arrows and Tab move over
 // the enabled rows and wrap, Home / End, Return / Enter / Space run the row). Children: MenuRow, or a Repeater of them.

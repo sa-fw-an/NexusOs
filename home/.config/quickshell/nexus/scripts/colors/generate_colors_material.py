@@ -151,7 +151,7 @@ if args.termscheme is not None:
             if darkmode:
                 harmonized = boost_chroma_tone(harmonized, 1, 1 + args.term_fg_boost)
             else:
-                # NexusOS: light terminal. The light base colours are pastels; cap their tone so text stays
+                # light terminal. The light base colours are pastels; cap their tone so text stays
                 # readable on the light background (normal colours ~5:1, bright ones ~4:1, fg ~12:1).
                 hct_ = Hct.from_int(harmonized)
                 cap = {"term7": 22, "term8": 50}.get(color, 46 if int(color[4:]) >= 9 else 40)
@@ -161,7 +161,7 @@ if args.termscheme is not None:
     # colour 0 ("black"): the background in dark mode, a real dark grey in light mode (so black text shows)
     term_colors['termBlack'] = term_colors.get('term0') if darkmode else argb_to_hex(
         Hct.from_hct(Hct.from_int(hex_to_argb(term_colors.get('term7', '#333034'))).hue, 8, 25).to_int())
-    term_colors['termOpacity'] = '0.88' if darkmode else '0.97'  # NexusOS: placeholder only; applycolor.sh sets kitty's opacity by mode
+    term_colors['termOpacity'] = '0.88' if darkmode else '0.97'  # placeholder only; applycolor.sh sets kitty's opacity by mode
 
 if args.debug == False:
     print(f"$darkmode: {darkmode};")

@@ -2,7 +2,6 @@ import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 
 Item {
     id: root
@@ -13,8 +12,6 @@ Item {
     property alias font: tooltipTextObject.font
     implicitWidth: tooltipTextObject.implicitWidth + 2 * root.horizontalPadding
     implicitHeight: tooltipTextObject.implicitHeight + 2 * root.verticalPadding
-
-    property bool isVisible: backgroundRectangle.implicitHeight > 0
 
     Rectangle {
         id: backgroundRectangle

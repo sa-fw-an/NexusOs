@@ -47,9 +47,8 @@ Item {
             const p = pill.mapToItem(null, 0, 0);
             return Qt.rect(p.x, p.y, pill.width, pill.height);
         }
-        // glitch fix: no pill to grow out of -> grow out of the bar's centre, where the capsule / card settle.
-        // The middle of the (left) bar group was an empty spot ~300 px off, so the island seemed to jump in from
-        // the side and shrink back into nothing there.
+        // no pill to grow out of -> grow out of the bar's centre, where the capsule / card settle (the middle of this
+        // left bar group is ~300 px off).
         const g = root.parent ?? root;
         const c = g.mapToItem(null, g.width / 2, g.height / 2);
         const sw = root.QsWindow.window?.width ?? 0;

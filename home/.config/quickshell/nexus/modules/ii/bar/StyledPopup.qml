@@ -6,12 +6,9 @@ import qs.services
 import qs.modules.ii.background.widgets
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions
-import qs.modules.common.motion
 import qs.modules.common.panelmotion
 import QtQuick
 import qs.services.perfcount
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 
@@ -28,10 +25,10 @@ LazyLoader {
     readonly property bool wanted: !!hoverTarget && hoverTarget.containsMouse
     property bool popupHovered: false
     property bool shown: false
-    // (macOS / Win11: a tooltip closes when anything opens over it): any overlay hides the popup at
+    // macOS / Win11: a tooltip closes when anything opens over it: any overlay hides the popup at
     // once, and it comes back only after the pointer leaves and enters again
     readonly property bool overlayUp: Dashboard.open || GlobalStates.sessionOpen || GlobalStates.cheatsheetOpen
-        || MediaIsland.open || DynamicIsland.current !== null || GlobalStates.overviewOpen || GlobalStates.screenLocked
+        || MediaIsland.open || DynamicIsland.current !== null || GlobalStates.screenLocked
         || HyprlandData.spotlightOpen || WidgetRegistry.storeOpen // Spotlight (own process, seen by its layer) + Widget Store
     property bool needsReenter: false
     onOverlayUpChanged: if (overlayUp) { openDelay.stop(); closeGrace.stop(); shown = false; needsReenter = true; }
@@ -57,10 +54,9 @@ LazyLoader {
         FrameTap { name: "popup" } // perfProbe frame counter
         color: "transparent"
 
-        // glitch fix (Caelestia / DMS: one fixed surface, input-masked to the panel): the surface covers the whole
-        // screen and never changes size. It used to be sized to the card and placed with margins, so every content
-        // change (live values, a longer line) resized and moved the layer surface, which the compositor showed as
-        // a frame of the old buffer in the new geometry plus a second pop-in on top of our own fade.
+        // Caelestia / DMS: one fixed surface, input-masked to the panel. It covers the whole screen and never changes
+        // size: resizing or moving a layer surface shows a frame of the old buffer in the new geometry and a second
+        // pop-in on top of our own fade.
         anchors { top: true; bottom: true; left: true; right: true }
 
         mask: root.shown ? openMask : passThrough
@@ -94,7 +90,7 @@ LazyLoader {
             id: popupBackground
             // a small Settings card (RULES-consistency): card surface, card radius + border, 12 px inset
             readonly property real margin: Appearance.spacing.m
-            // same placement as the old margin-placed window: under a top bar (over a bottom bar) centred on the
+            // placement: under a top bar (over a bottom bar) centred on the
             // hover target, or beside a vertical bar; clamped to the screen
             readonly property bool vbar: Config.options.bar.vertical
             readonly property bool atEnd: Config.options.bar.bottom

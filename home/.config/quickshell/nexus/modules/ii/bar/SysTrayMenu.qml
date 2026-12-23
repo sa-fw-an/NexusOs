@@ -69,11 +69,14 @@ PopupWindow {
             }
 
             opacity: 0
-            Component.onCompleted: opacity = 1
+            scale: Appearance.reduceMotion ? 1 : 0.94 // grows from the edge that faces its icon
+            transformOrigin: Config.options.bar.vertical ? (Config.options.bar.bottom ? Item.Right : Item.Left) : Config.options.bar.bottom ? Item.Bottom : Item.Top
+            Component.onCompleted: { opacity = 1; scale = 1; }
             implicitWidth: stackView.implicitWidth + popupBackground.padding * 2
             implicitHeight: stackView.implicitHeight + popupBackground.padding * 2
 
             Behavior on opacity { Anim { type: Anim.FastEffects; baseDuration: 150 } }
+            Behavior on scale { Anim { type: Anim.EmphasizedDecel; baseDuration: 180 } }
 
             StackView {
                 id: stackView

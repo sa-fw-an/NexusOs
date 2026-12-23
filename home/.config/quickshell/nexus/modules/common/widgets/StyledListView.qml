@@ -10,8 +10,6 @@ ListView {
     id: root
     spacing: Appearance.spacing.xs
     property real removeOvershoot: 20 // Account for gaps and bouncy animations
-    property int dragIndex: -1
-    property real dragDistance: 0
     property bool popin: true
     property bool animateAppearance: true
     property bool animateMovement: false
@@ -21,11 +19,6 @@ ListView {
     property real touchpadScrollFactor: Config?.options.interactions.scrolling.touchpadScrollFactor ?? 100
     property real mouseScrollFactor: Config?.options.interactions.scrolling.mouseScrollFactor ?? 50
     property real mouseScrollDeltaThreshold: Config?.options.interactions.scrolling.mouseScrollDeltaThreshold ?? 120
-
-    function resetDrag() {
-        root.dragIndex = -1
-        root.dragDistance = 0
-    }
 
     maximumFlickVelocity: 3500
     boundsBehavior: Flickable.DragOverBounds
@@ -127,11 +120,11 @@ ListView {
 
     remove: Transition {
         animations: animateAppearance ? [
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
+            Appearance?.animation.elementMoveExit.numberAnimation.createObject(this, {
                 property: "x",
                 to: root.width + root.removeOvershoot,
             }),
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
+            Appearance?.animation.elementMoveFast.numberAnimation.createObject(this, {
                 property: "opacity",
                 to: 0,
             })

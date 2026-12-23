@@ -7,7 +7,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.settings.components
 
-// "Share network" (gap-wifi-qr): a QR code a phone camera can join from, plus the name and password in clear.
+// "Share network": a QR code a phone camera can join from, plus the name and password in clear.
 // Reference: GNOME Settings Wi-Fi "Share Network" dialog (panels/network/net-device-wifi.c + cc-qr-code.c:
 // payload "WIFI:S:<ssid>;T:<WPA|SAE|WEP|nopass>;P:<psk>;H:true;;" with \ ; , : " escaped, password shown under
 // the code) and KDE plasma-nm "Share" QR. Rendering: libqrencode's CLI (`qrencode -t SVG`), payload on stdin.

@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 
 import Quickshell
 import Quickshell.Bluetooth
-import Quickshell.Io
 import QtQuick
 
 Singleton {
@@ -11,7 +10,7 @@ Singleton {
 
     readonly property bool available: Bluetooth.adapters.values.length > 0
     readonly property bool enabled: Bluetooth.defaultAdapter?.enabled ?? false
-    // (hunt-reloadwarn pattern, see DateTime.qml): the device state below is a snapshot written only from
+    // pattern, see DateTime.qml: the device state below is a snapshot written only from
     // signal handlers, never a binding on the native device lists. During a hot reload the old singleton outlives its
     // interrupted engine; a device change in that gap re-ran the bindings there ("Unable to assign [undefined]").
     property BluetoothDevice firstActiveDevice: null
@@ -33,7 +32,7 @@ Singleton {
     property list<var> pairedButNotConnectedDevices: []
     property list<var> unpairedDevices: []
 
-    // delta-7: battery of connected devices, for the Dashboard tile. DMS BatteryService.qml (MIT): a device that
+    // battery of connected devices, for the Dashboard tile. DMS BatteryService.qml (MIT): a device that
     // sleeps or hasn't reported yet says 0 %, which means "unknown", not empty. -1 = unknown.
     function batteryOf(d) {
         const p = d?.batteryAvailable ? Math.round(d.battery * 100) : 0;

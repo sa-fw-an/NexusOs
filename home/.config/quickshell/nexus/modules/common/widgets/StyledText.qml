@@ -21,7 +21,7 @@ Text {
     color: Appearance?.m3colors.m3onBackground ?? "black"
     linkColor: Appearance?.m3colors.m3primary
 
-    // motion tokens (was a literal 150 ms on InSine / OutSine): out on emphasized-accelerate,
+    // motion tokens: out on emphasized-accelerate,
     // in on emphasized-decelerate, fastEffects length each half, motion speed and Reduce motion apply.
     component Anim: NumberAnimation {
         property bool exiting: false
@@ -31,60 +31,27 @@ Text {
         easing.bezierCurve: exiting ? Appearance.animationCurves.emphasizedAccel : Appearance.animationCurves.emphasizedDecel
     }
 
-    Component.onCompleted: {
-        textAnimationBehavior.originalX = root.x;
-        textAnimationBehavior.originalY = root.y;
-    }
+    // moves an offset, never x / y: the item may be laid out again meanwhile
+    property real changeX: 0
+    property real changeY: 0
+    transform: Translate { x: root.changeX; y: root.changeY }
 
     Behavior on text {
-        id: textAnimationBehavior
-        property real originalX: root.x
-        property real originalY: root.y
         enabled: root.animateChange
 
         SequentialAnimation {
-            alwaysRunToEnd: true
             ParallelAnimation {
-                Anim {
-                    property: "x"
-                    to: textAnimationBehavior.originalX - root.animationDistanceX
-                    exiting: true
-                }
-                Anim {
-                    property: "y"
-                    to: textAnimationBehavior.originalY - root.animationDistanceY
-                    exiting: true
-                }
-                Anim {
-                    property: "opacity"
-                    to: 0
-                    exiting: true
-                }
+                Anim { property: "changeX"; to: -root.animationDistanceX; exiting: true }
+                Anim { property: "changeY"; to: -root.animationDistanceY; exiting: true }
+                Anim { property: "opacity"; to: 0; exiting: true }
             }
-            PropertyAction {} // Tie the text update to this point (we don't want it to happen during the first slide+fade)
-            PropertyAction {
-                target: root
-                property: "x"
-                value: textAnimationBehavior.originalX + root.animationDistanceX
-            }
-            PropertyAction {
-                target: root
-                property: "y"
-                value: textAnimationBehavior.originalY + root.animationDistanceY
-            }
+            PropertyAction {} // the text itself changes here, while nothing is visible
+            PropertyAction { target: root; property: "changeX"; value: root.animationDistanceX }
+            PropertyAction { target: root; property: "changeY"; value: root.animationDistanceY }
             ParallelAnimation {
-                Anim {
-                    property: "x"
-                    to: textAnimationBehavior.originalX
-                }
-                Anim {
-                    property: "y"
-                    to: textAnimationBehavior.originalY
-                }
-                Anim {
-                    property: "opacity"
-                    to: 1
-                }
+                Anim { property: "changeX"; to: 0 }
+                Anim { property: "changeY"; to: 0 }
+                Anim { property: "opacity"; to: 1 }
             }
         }
     }

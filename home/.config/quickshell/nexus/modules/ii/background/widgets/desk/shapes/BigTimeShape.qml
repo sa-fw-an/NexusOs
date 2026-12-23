@@ -1,11 +1,7 @@
 import QtQuick
-import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
-import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions
 import qs.modules.ii.background.widgets
 import qs.modules.ii.background.widgets.kit
 import qs.modules.ii.background.widgets.desk.cookie

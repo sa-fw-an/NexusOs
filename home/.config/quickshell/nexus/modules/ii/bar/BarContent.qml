@@ -7,7 +7,6 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
-import Quickshell.Services.UPower
 import qs
 import qs.services
 import qs.services.media
@@ -107,7 +106,7 @@ Item { // Bar content region
         onScrollDown: Brightness.decreaseBrightness(root.brightnessMonitor) // this bar's screen
         onScrollUp: Brightness.increaseBrightness(root.brightnessMonitor)
         onMovedAway: GlobalStates.osdBrightnessOpen = false
-        // NexusOS: clicking the top-left title does nothing (no AI/anime sidebar)
+        // clicking the top-left title does nothing (no AI/anime sidebar)
 
         // Visual content
         ScrollHint {
@@ -148,11 +147,11 @@ Item { // Bar content region
             id: leftCenterGroup
             anchors.verticalCenter: parent.verticalCenter
             implicitWidth: root.centerSideModuleWidth
-            // NexusOS: keeps its slot (no workspace jump) but fades out while it has nothing to show
+            // keeps its slot (no workspace jump) but fades out while it has nothing to show
             opacity: (resourcesGroup.visible || root.pillWanted) ? 1 : 0
             Behavior on opacity { Anim { type: Anim.DefaultEffects; baseDuration: 200 } }
 
-            // (DMS FadePresence: kept while it fades; caelestia ActiveWindow: Behavior on the size):
+            // DMS FadePresence: kept while it fades; caelestia ActiveWindow: Behavior on the size: 
             // both spacers always fill, the pill's width animates 0 <-> its width and it fades, so the
             // resources glide instead of jumping when playback starts / stops or the title changes
             Item { Layout.fillWidth: true }
@@ -224,7 +223,7 @@ Item { // Bar content region
                     showDate: (Config.options.bar.verbose && root.useShortenedForm < 2)
                     Layout.alignment: Qt.AlignVCenter
                     Layout.fillWidth: true
-                    MouseArea { // NexusOS: the clock opens the Dashboard (the rest of the group: sidebar)
+                    MouseArea { // the clock opens the Dashboard (the rest of the group: sidebar)
                         id: clockMouse
                         anchors.fill: parent
                         z: 10
@@ -276,7 +275,7 @@ Item { // Bar content region
         onScrollUp: Audio.incrementVolume();
         onMovedAway: GlobalStates.osdVolumeOpen = false;
         onPressed: event => {
-            if (event.button === Qt.LeftButton) root.togglePanel();
+            if (event.button === Qt.LeftButton) root.togglePanel(); 
         }
 
         // Visual content
@@ -319,7 +318,7 @@ Item { // Bar content region
                     animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
                 }
 
-                onPressed: root.togglePanel()
+                onPressed: root.togglePanel() 
                 // the status button read as an unnamed button in Orca; its words are the hover tip's
                 Accessible.name: Translation.tr("Quick settings")
                 Accessible.description: statusTip.text
@@ -359,7 +358,7 @@ Item { // Bar content region
                 RowLayout {
                     id: indicatorsRowLayout
                     anchors.centerIn: parent
-                    property real realSpacing: 16 // 4/8 px grid (was 15)
+                    property real realSpacing: 16 // 4/8 px grid
                     spacing: 0
 
                     Revealer {
@@ -437,7 +436,7 @@ Item { // Bar content region
                             function onBeat() { beatAnim.restart(); }
                         }
                         // hover only (NoButton), so a click on the cookie opens the Dashboard like the rest
-                        // of the button (it used to swallow the click); the tip opens under the bar in plain words
+                        // of the button; the tip opens under the bar in plain words
                         // instead of raw systemd states ("SSH active · Tunnel inactive")
                         MouseArea { id: heartMouse; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; acceptedButtons: Qt.NoButton }
                         PopupToolTip {
@@ -486,7 +485,7 @@ Item { // Bar content region
                 colBackgroundHover: Appearance.colors.colLayer1Hover
                 colRipple: Appearance.colors.colLayer1Active
                 onClicked: Quickshell.execDetached(["bash", Directories.recordScriptPath])
-                Accessible.name: Translation.tr("Stop recording")
+                Accessible.name: Translation.tr("Stop recording") 
                 PopupToolTip {
                     extraVisibleCondition: recButton.hovered
                     anchorEdges: Config.options.bar.bottom ? Edges.Top : Edges.Bottom
@@ -562,7 +561,7 @@ Item { // Bar content region
             // Weather
             Loader {
                 Layout.leftMargin: Appearance.spacing.xs
-                active: Config.options.bar.weather.enable && !(WidgetRegistry.shows?.("weather") ?? false) // NexusOS: no duplicate of the desktop Sky widget
+                active: Config.options.bar.weather.enable && !(WidgetRegistry.shows?.("weather") ?? false) // no duplicate of the desktop Sky widget
 
                 sourceComponent: BarGroup {
                     WeatherBar {}
@@ -571,7 +570,7 @@ Item { // Bar content region
         }
     }
 
-    // NexusOS: after an unlock the bar groups rise in, staggered 60 ms (left, middle, right)
+    // after an unlock the bar groups rise in, staggered 60 ms (left, middle, right)
     Component.onCompleted: if (Date.now() - (GlobalStates.lastUnlockAt ?? 0) < 1000) unlockEntrance.start()
     ParallelAnimation {
         id: unlockEntrance

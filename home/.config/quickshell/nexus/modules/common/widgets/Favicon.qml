@@ -1,6 +1,4 @@
 import qs.modules.common
-import qs.modules.common.widgets
-import qs.services
 import qs.modules.common.functions
 import Qt5Compat.GraphicalEffects
 import QtQuick
@@ -24,7 +22,7 @@ IconImage {
     Process {
         id: faviconDownloadProcess
         running: false
-        // C02 (security): URL, path and user agent as positional arguments (no shell splicing)
+        // security: URL, path and user agent as positional arguments (no shell splicing)
         command: ["bash", "-c", '[ -f "$2" ] || curl -s -L --max-time 15 -H "User-Agent: $3" -- "$1" -o "$2"', "favicon", root.faviconUrl, root.faviconFilePath, root.downloadUserAgent]
         onExited: (exitCode, exitStatus) => {
             root.urlToLoad = root.faviconFilePath

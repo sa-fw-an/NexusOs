@@ -4,6 +4,7 @@ import qs.services
 import qs.services.core
 import qs.modules.common
 import qs.modules.common.functions
+import "logic/lockLogic.js" as Logic
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -57,12 +58,13 @@ Scope {
                 if (Persistent.ready) Persistent.states.screenLocked = GlobalStates.screenLocked;
                 if (GlobalStates.screenLocked) {
                     root.everLocked = true;
-                    lockContext.reset();
-                    lockContext.resetFinger();
-                    lockContext.tryFingerUnlock();
+                    lockContext.beginLock(root.restoredFailures);
+                    root.restoredFailures = 0;
+                    if (Persistent.ready) Persistent.states.lockFingerFailures = lockContext.fingerFailures;
                 }
             }
         }
+        onFingerFailuresChanged: if (Persistent.ready && GlobalStates.screenLocked) Persistent.states.lockFingerFailures = lockContext.fingerFailures
 
         onUnlocked: (targetAction) => {
             // Perform the target action if it's not just unlocking
@@ -77,30 +79,26 @@ Scope {
                 return;
             }
 
-            if (GlobalStates.screenUnlocking) return; // already on its way out (finger + password at once)
-
-            // Unlock the keyring if configured to do so
-            if (Config.options.lock.security.unlockKeyring) root.unlockKeyring(); // Async
-
-            // NexusOS: the lock UI plays its exit (scale/fade up and away, LockSurface) for
-            // releaseTimer.interval, then the lock is released and the desktop layer's own unlock
-            // motion (blur zooming out, the cookie clock flying home) plays as before.
-            if (!GlobalStates.screenLocked || !(Config.options.lock.animations ?? true)) {
-                root.finishUnlock();
-                return;
+            // Unlock the keyring if configured to do so. Only with a typed password: a finger has none to give, and
+            // unlock.sh would restart the keyring daemon for nothing. Its data is read again either way.
+            if (Config.options.lock.security.unlockKeyring) {
+                if (lockContext.grantedBy === "password") root.unlockKeyring(); // Async
+                else KeyringStorage.fetchKeyringData();
             }
-            GlobalStates.screenUnlocking = true;
-            releaseTimer.restart();
+
+            // NexusOS: the lock UI plays its exit (scale/fade up and away, LockSurface) for exitMs, then the lock is
+            // released and the desktop layer's own unlock motion (blur zooming out, the cookie clock flying home)
+            // plays as before.
+            lockContext.startRelease(root.exitMs);
         }
+        onReleased: root.finishUnlock()
     }
 
-    Timer {
-        id: releaseTimer
-        interval: 220
-        onTriggered: root.finishUnlock()
-    }
+    // Same time as LockSurface's exit; no exit to wait for without animations
+    readonly property int exitMs: (Config.options.lock.animations ?? true) && !Appearance.reduceMotion
+        ? Math.max(60, Appearance.animation.motion.scaled(220)) : 0
+    property int restoredFailures: 0 // wrong fingers before a shell restart on a locked screen
     function finishUnlock() {
-        releaseTimer.stop();
         GlobalStates.lastUnlockAt = Date.now();
         // Unlock the screen before exiting, or the compositor will display a
         // fallback lock you can't interact with.
@@ -129,7 +127,9 @@ Scope {
             Quickshell.execDetached(["bash", "-c", "pidof hyprlock || hyprlock"]);
             return;
         }
-        if (GlobalStates.screenLocked || curtainLockTimer.running) return;
+        const what = Logic.onLockRequest(GlobalStates.screenLocked, GlobalStates.screenUnlocking, curtainLockTimer.running);
+        if (what === "relock") lockContext.beginLock(); // asked to lock while the lock was leaving: it stays
+        if (what !== "lock") return;
         if (!withCurtain) {   // session start: nothing on screen to hide yet
             GlobalStates.lockRevealed = true;
             GlobalStates.screenLocked = true;
@@ -345,6 +345,7 @@ Scope {
 
         onPressed: {
             lockContext.shouldReFocus();
+            lockContext.someoneIsHere(); // (hypridle calls this after a suspend)
         }
     }
 
@@ -362,6 +363,8 @@ Scope {
         // shell was restarted while the screen was locked.
         if ((Config.options.lock.launchOnStartup && Persistent.isNewHyprlandInstance)
                 || Persistent.states.screenLocked) {
+            root.restoredFailures = Logic.restoredFailures(Persistent.states.screenLocked,
+                Persistent.states.lockFingerFailures, lockContext.fingerMaxFailures);
             root.lock(false);
             desktopGateTimer.start();
         } else {

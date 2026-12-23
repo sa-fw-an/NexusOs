@@ -27,7 +27,6 @@ Item {
     property var pages: SettingsPages.list
     property var sections: SettingsPages.sections
     property int currentPage
-    readonly property var currentPageData: root.pages[root.currentPage] ?? ({})
 
     // ---------------------------------------------------------------- sidebar model
     // Expanded groups, remembered in <state>/user/settings-sidebar.json
@@ -217,10 +216,10 @@ Item {
         root.maximized = !root.maximized;
         Hyprland.dispatch(`hl.dsp.window.fullscreen({ mode = "maximized", action = "${root.maximized ? "set" : "unset"}" })`);
     }
-    // Minimize = the NexusOS minimize (SUPER+H, custom/keybinds.lua): move the window to special:minimized.
+    // Minimize = the NexusOS minimize (SUPER+H, custom/minimize.lua): the window flies into its Dock icon.
     // The header button is a click in this window, so it is the active window (like toggleMaximize).
     function minimize() {
-        Hyprland.dispatch(`hl.dsp.window.move({ workspace = "special:minimized", follow = false })`);
+        Hyprland.dispatch(`function() if NXMIN then NXMIN.minimize() else hl.dispatch(hl.dsp.window.move({ workspace = "special:minimized", follow = false })) end end`);
     }
 
     Connections {
@@ -255,8 +254,8 @@ Item {
         sequences: [StandardKey.Find]
         onActivated: navSearch.forceActiveFocus()
     }
-    // Ctrl+PgUp / Ctrl+PgDown walk the sidebar order (GNOME Settings / browser tabs). Was
-    // currentPage +-1 over the raw list: it landed on the hidden System overview and only worked with focus in the panes.
+    // Ctrl+PgUp / Ctrl+PgDown walk the sidebar order (GNOME Settings / browser tabs), not the raw page list, which
+    // has hidden pages.
     readonly property var pageOrder: root.navGroups.reduce((acc, g) => acc.concat(g.pages.map(e => e.index)), [])
     function stepPage(d) {
         const o = root.pageOrder;
@@ -271,8 +270,8 @@ Item {
         sequences: ["Ctrl+PgUp"]
         onActivated: root.stepPage(-1)
     }
-    // keyboard cursor over the search results (pages and single settings). The old arrows walked
-    // page indexes, so "Page › setting" rows were unreachable and duplicates of one page stuck the cursor.
+    // keyboard cursor over the search results (pages and single settings). It walks rows, not page indexes: one page
+    // can appear in several rows.
     property int searchCursor: 0
     function activateEntry(e) {
         if (!e) return;
@@ -370,8 +369,7 @@ Item {
                             });
                     }
                     Component.onCompleted: pc.refresh()
-                    // the card kept the old name, picture and device name after changing them in Users or
-                    // Sharing; it re-reads them whenever you move to another page
+                    // name, picture and device name can change in Users or Sharing: re-read them on every page change
                     Connections {
                         target: root
                         function onCurrentPageChanged() { pc.refresh(); }
@@ -530,7 +528,7 @@ Item {
                     activeFocusOnTab: true
                     ScrollBar.vertical: StyledScrollBar {}
 
-                    // edge fades when more items are above / below (the nav was cut with no cue).
+                    // edge fades when more items are above / below.
                     // parent: navFlick keeps them still while the content scrolls.
                     Rectangle {
                         parent: navFlick
@@ -562,8 +560,8 @@ Item {
                             root.activateEntry(root.navEntries[root.searchCursor]);
                             return;
                         }
-                        // every page, like Ctrl+PgDown: pages in a collapsed section were unreachable from the
-                        // keyboard (landing on one expands its section: revealCurrent)
+                        // every page, like Ctrl+PgDown: landing on a page in a collapsed section expands it
+                        // (revealCurrent)
                         const order = root.pageOrder;
                         if (!order.length) return;
                         const at = order.indexOf(root.currentPage);

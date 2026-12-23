@@ -18,7 +18,6 @@ PanelWindow {
 
     // Window props
     visible: false
-    // color: Appearance.colors.colLayer0
     color: "black"
     WlrLayershell.namespace: "quickshell:regionSelector"
     WlrLayershell.layer: WlrLayer.Overlay

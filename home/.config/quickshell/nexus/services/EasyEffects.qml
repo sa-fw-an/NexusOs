@@ -1,8 +1,6 @@
-import qs.modules.common
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Services.Pipewire
 pragma Singleton
 pragma ComponentBehavior: Bound
 
@@ -14,10 +12,6 @@ Singleton {
 
     property bool available: false
     property bool active: false
-
-    function fetchAvailability() {
-        fetchAvailabilityProc.running = true
-    }
 
     function fetchActiveState() {
         fetchActiveStateProc.running = true

@@ -53,7 +53,6 @@ Singleton {
     property var ctx: ({ outputs: [], saved: { monitors: {}, layouts: {} }, lid: false })
     readonly property var outputs: ctx.outputs
     readonly property var physical: root.outputs.filter(o => !o.virtual)
-    readonly property var internalOutput: root.physical.find(o => o.internal) ?? null
     readonly property var externals: root.physical.filter(o => !o.internal)
     readonly property bool hasExternal: root.externals.length > 0
     readonly property bool lidClosed: ctx.lid

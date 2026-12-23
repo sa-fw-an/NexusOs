@@ -1,4 +1,4 @@
--- NexusOS: crisp, Mac-like motion.
+-- crisp, Mac-like motion.
 -- Springs are near-critically damped (zeta ~0.95): they start fast, settle softly with no visible
 -- wobble and are ~90% done in ~150 ms, fully settled in ~250 ms. They are velocity-aware, so an
 -- interrupted animation (e.g. reopening a closing window) stays fluid.

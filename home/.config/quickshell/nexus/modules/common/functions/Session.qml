@@ -29,18 +29,13 @@ Singleton {
         Quickshell.execDetached(["pkill", "-i", "Hyprland"]);
     }
 
-    function launchTaskManager() {
-        Quickshell.execDetached(["bash", "-c", `${Config.options.apps.taskManager}`]);
-    }
-
     function hibernate() {
         Quickshell.execDetached(["bash", "-c", `systemctl hibernate || loginctl hibernate`]);
     }
 
-    // lock2: restart / shut down no longer kill every window first. systemd sends the same SIGTERM to them as part
-    // of the shutdown, but the old order killed them even when the shutdown was then refused (an inhibitor, a
-    // polkit "no"): every window gone, the laptop still up, and nothing said why. Now a refusal is said in a
-    // notification and the windows stay (GNOME / KDE: the session ends only once the request is accepted).
+    // restart / shut down don't kill the windows first: systemd sends them SIGTERM as part of the shutdown, and the
+    // request can still be refused (an inhibitor, a polkit "no"). A refusal is said in a notification and the windows
+    // stay (GNOME / KDE: the session ends only once the request is accepted).
     function failNote(what) {
         return ` || notify-send -a NexusOS -u critical -i dialog-error "${what} didn't go through" "The system refused it (another user, an app blocking it, or no permission). Your windows are still open."`;
     }

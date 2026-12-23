@@ -1,0 +1,72 @@
+"""NexusOS entries in the right-click menu of Files (nautilus-python, GPL-2.0-or-later).
+Only decides which entries show; the work is done by separate programs that end when their window closes."""
+import json, os, subprocess
+import gi
+gi.require_version("Nautilus", "4.1")
+from gi.repository import GObject, Nautilus
+
+BIN = os.path.expanduser("~/.local/bin")
+HOME = os.path.expanduser("~")
+SEND = "/usr/bin/localsend"
+
+
+def _words():
+    lang = "auto"
+    try:
+        with open(HOME + "/.config/nexusos/config.json", encoding="utf-8") as f:
+            lang = json.load(f).get("language", {}).get("ui", "auto")
+    except (OSError, ValueError, AttributeError):
+        pass
+    if lang == "auto":
+        lang = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "en_US").split(".")[0]
+    out = {}
+    for d in ("/.config/nexusos/translations/", "/.config/quickshell/nexus/translations/"):
+        try:
+            with open(HOME + d + os.path.basename(lang) + ".json", encoding="utf-8") as f:
+                out.update(json.load(f))
+        except (OSError, ValueError):
+            pass
+    return out
+
+
+_tr = _words()
+
+
+def tr(s):
+    return (_tr.get(s) or s).replace("/*keep*/", "").strip()
+
+
+def run(*cmd):
+    subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def paths(files):
+    out = [f.get_location().get_path() for f in files]
+    return [p for p in out if p] if all(out) else []
+
+
+class NexusMenu(GObject.GObject, Nautilus.MenuProvider):
+    def _versions(self, name, path):
+        # snapshots exist for the home folder; inside a snapshot there is nothing older to show
+        if not (path == HOME or path.startswith(HOME + "/")) or "/.snapshots/" in path:
+            return []
+        item = Nautilus.MenuItem(name=name, label=tr("Previous versions"), tip=tr("Older versions of this file or folder"))
+        item.connect("activate", lambda *_: run(BIN + "/nexus-versions", path))
+        return [item]
+
+    def _send(self, ps):
+        # LocalSend opens with these files and ends, with its network port, when its window closes
+        if not ps or not os.access(SEND, os.X_OK):
+            return []
+        item = Nautilus.MenuItem(name="NexusMenu::send", label=tr("Send to a nearby device"),
+                                 tip=tr("Opens LocalSend with the selected files"))
+        item.connect("activate", lambda *_: run(SEND, *ps))
+        return [item]
+
+    def get_file_items(self, *args):
+        ps = paths(args[-1])
+        return (self._versions("NexusMenu::versions", ps[0]) if len(ps) == 1 else []) + self._send(ps)
+
+    def get_background_items(self, *args):
+        ps = paths([args[-1]])
+        return self._versions("NexusMenu::versions_here", ps[0]) if ps else []

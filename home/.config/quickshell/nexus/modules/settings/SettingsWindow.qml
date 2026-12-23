@@ -111,7 +111,7 @@ Scope {
             Binding { target: win.contentItem; property: "LayoutMirroring.childrenInherit"; value: true }
             readonly property alias app: settingsApp
             title: root.windowTitle
-            // (GNOME Settings: default size clamped to the work area): at most 1100 x 750, and at most
+            // GNOME Settings: default size clamped to the work area: at most 1100 x 750, and at most
             // 80 % x 85 % of the focused screen in logical pixels (1536 x 960 at scale 1.25 cut the nav off)
             readonly property var mon: Hyprland.focusedMonitor
             readonly property real logicalW: mon ? mon.width / (mon.scale || 1) : 1920
@@ -158,7 +158,7 @@ Scope {
         r.obj[r.leaf] = v;
         return "ok (config)";
     }
-    // C03 (as HyprlandData.ingest): a malformed IPC argument logs one warning instead of throwing out of the handler
+    // as HyprlandData.ingest: a malformed IPC argument logs one warning instead of throwing out of the handler
     function ipcJson(text) {
         try {
             return { ok: true, v: JSON.parse(text) };
@@ -194,7 +194,7 @@ Scope {
         }
         // Scriptable access to the settings backends (values are JSON). Hyprland keys ("input.follow_mouse") go to
         // HyprSettings; every other key is a shell option in config.json ("notifications.schedule.enable") and is set
-        // on Config.options, the same object the Settings rows write (these were rejected and lost).
+        // on Config.options, the same object the Settings rows write.
         function setOption(key: string, value: string): string {
             const p = root.ipcJson(value);
             if (!p.ok) return "bad JSON";

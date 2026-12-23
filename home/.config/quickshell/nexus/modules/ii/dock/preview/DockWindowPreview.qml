@@ -6,7 +6,6 @@
 // NexusOS changes: drawn inside the dock surface (as DockMenu), a flat card without blur; one still per window,
 // live only for the tile under the pointer; tiles are keyed by window; only open windows are ever captured.
 pragma ComponentBehavior: Bound
-import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -118,7 +117,10 @@ Item {
         acceptedButtons: Qt.NoButton
     }
 
-    StyledRectangularShadow { target: card; opacity: card.opacity; visible: card.visible }
+    StyledRectangularShadow {
+        target: card; opacity: card.opacity; visible: card.visible
+        transform: Scale { origin.x: card.centre - card.x; origin.y: card.height; xScale: card.grow; yScale: card.grow }
+    }
 
     Rectangle {
         id: card
@@ -132,9 +134,15 @@ Item {
         border.width: 1
         border.color: Appearance.colors.colCardBorder
 
-        opacity: root.open && root.revealed ? 1 : 0
+        // grows out of its icon, as the dock menu does
+        readonly property bool up: root.open && root.revealed
+        property real grow: up ? 1 : 0.94
+        Behavior on grow { id: growMove; Anim { type: Anim.EmphasizedDecel; baseDuration: growMove.targetValue === 1 ? 180 : 110 } }
+        transform: Scale { origin.x: card.centre - card.x; origin.y: card.height; xScale: card.grow; yScale: card.grow }
+
+        opacity: up ? 1 : 0
         visible: opacity > 0
-        Behavior on opacity { Anim { type: Anim.FastEffects } }
+        Behavior on opacity { id: fade; Anim { type: Anim.FastEffects; baseDuration: fade.targetValue === 1 ? 150 : 110 } }
         // closed: the tiles, and with them every picture, go; the card itself stays for the next hover
         onVisibleChanged: if (!visible && !root.open) { root.shownKey = ""; root.revealed = false; }
 
@@ -297,14 +305,14 @@ Item {
                 }
             }
 
-            RippleButton { // more windows than fit: the overview shows them all (as the dock menu)
+            RippleButton { // more windows than fit: Mission Control shows them all (as the dock menu)
                 visible: root.more > 0
                 implicitWidth: 64
                 width: 64
                 height: root.titleHeight + root.extent + root.pad
                 buttonRadius: Appearance.rounding.verysmall
                 Accessible.name: Translation.tr("%1 more windows").arg(root.more)
-                releaseAction: () => { root.dismiss(); GlobalStates.overviewOpen = true; }
+                releaseAction: () => { root.dismiss(); root.dockRoot.openMission(); }
                 contentItem: StyledText {
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter

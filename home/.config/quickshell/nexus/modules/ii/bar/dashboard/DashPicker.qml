@@ -1,14 +1,12 @@
 pragma ComponentBehavior: Bound
 import qs
 import qs.services
-import qs.services.network
 import qs.services.dashboard
 import qs.modules.ii.bar.dashboard.pickers
 import qs.services.shapes
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.widgets.surface
-import qs.modules.common.functions
 import qs.modules.common.widgets.states
 import QtQuick
 import QtQuick.Layouts
@@ -16,8 +14,8 @@ import Quickshell
 import Quickshell.Bluetooth
 
 // Wi-Fi / Bluetooth picker over the Overview's right column, in the Settings look (SurfaceHeader with
-// back + rescan, SettingsRows in one card) (the old sidebar's lists, on the
-// same services). Server safety: anything that would drop the current Wi-Fi (switching networks,
+// back + rescan, SettingsRows in one card). Server safety: anything that would drop the current Wi-Fi (switching
+// networks,
 // disconnecting, the switch) needs a second press, because SSH and Remote Desktop ride on it.
 Rectangle {
     id: root
@@ -148,8 +146,8 @@ Rectangle {
                 font.pixelSize: Appearance.font.pixelSize.small
             }
         }
-        // (GNOME Quick Settings "Wi-Fi Settings" / "Bluetooth Settings" row): the footnote was plain text,
-        // so the way to a password prompt or to pairing was not clickable, and Bluetooth had none at all
+        // GNOME Quick Settings "Wi-Fi Settings" / "Bluetooth Settings" row: the way to a password prompt or to
+        // pairing
         Rectangle {
             id: moreLink
             Layout.fillWidth: true

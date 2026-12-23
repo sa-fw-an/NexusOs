@@ -15,7 +15,6 @@ import qs.modules.ii.mediaControls
 import qs.modules.ii.notificationPopup
 import qs.modules.ii.onScreenDisplay
 import qs.modules.ii.onScreenKeyboard
-import qs.modules.ii.overview
 import qs.modules.ii.polkit
 import qs.modules.ii.regionSelector
 import qs.modules.ii.screenCorners
@@ -31,7 +30,7 @@ Scope {
     PanelLoader { extraCondition: !Config.options.bar.vertical; component: Bar {} }
     PanelLoader { component: Background {} }
     PanelLoader { component: Cheatsheet {} }
-    PanelLoader { component: CaptureBar {} } // gap-capture: SUPER+SHIFT+5 screenshot / recording toolbar
+    PanelLoader { component: CaptureBar {} } // SUPER+SHIFT+5 screenshot / recording toolbar
     PanelLoader { component: DisplayModePanel {} }
     PanelLoader { extraCondition: Config.options.dock.enable; component: Dock {} }
     PanelLoader { component: FocusMode {} }
@@ -42,14 +41,13 @@ Scope {
     PanelLoader { component: OnScreenDisplay {} }
     PanelLoader { component: OnScreenKeyboard {} }
     PanelLoader { component: Overlay {} }
-    PanelLoader { component: Overview {} }
     PanelLoader { component: Polkit {} }
     PanelLoader { component: RegionSelector {} }
     PanelLoader { component: ScreenCorners {} }
     PanelLoader { component: ScreenTranslator {} }
     PanelLoader { component: SessionScreen {} }
-    PanelLoader { extraCondition: Config.options.sidebar.left?.enable ?? false; component: SidebarLeft {} } // NexusOS: off by default
-    PanelLoader { extraCondition: Config.options.sidebar.right?.enable ?? false; component: SidebarRight {} } // NexusOS: Dashboard instead
+    PanelLoader { extraCondition: Config.options.sidebar.left?.enable ?? false; component: SidebarLeft {} } // off by default
+    PanelLoader { extraCondition: Config.options.sidebar.right?.enable ?? false; component: SidebarRight {} } // Dashboard instead
     PanelLoader { extraCondition: Config.options.bar.vertical; component: VerticalBar {} }
     PanelLoader { component: WallpaperSelector {} }
 }

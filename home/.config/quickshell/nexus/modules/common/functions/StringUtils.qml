@@ -29,10 +29,6 @@ Singleton {
      * @param { string } url
      * @returns { string | null }
      */
-    function getBaseUrl(url) {
-        const match = url.match(/^(https?:\/\/[^\/]+)(\/.*)?$/);
-        return match ? match[1] : null;
-    }
 
     /**
      * Escapes single quotes in shell commands
@@ -41,7 +37,6 @@ Singleton {
      */
     function shellSingleQuoteEscape(str) {
         return String(str)
-        // .replace(/\\/g, '\\\\')
         .replace(/'/g, "'\\''");
     }
 
@@ -144,7 +139,6 @@ Singleton {
                 });
             }
         }
-        // console.log(JSON.stringify(result, null, 2));
         return result;
     }
 
@@ -163,25 +157,6 @@ Singleton {
      * @param { number } maxLen
      * @returns { string }
      */
-    function wordWrap(str, maxLen) {
-        if (!str)
-            return "";
-        let words = str.split(" ");
-        let lines = [];
-        let current = "";
-        for (let i = 0; i < words.length; ++i) {
-            if ((current + (current.length > 0 ? " " : "") + words[i]).length > maxLen) {
-                if (current.length > 0)
-                    lines.push(current);
-                current = words[i];
-            } else {
-                current += (current.length > 0 ? " " : "") + words[i];
-            }
-        }
-        if (current.length > 0)
-            lines.push(current);
-        return lines.join("\n");
-    }
 
     /**
      * Cleans up a music title by removing bracketed and special characters.
@@ -228,11 +203,6 @@ Singleton {
      * @param { string } str
      * @returns { string }
      */
-    function escapeHtml(str) {
-        if (typeof str !== 'string')
-            return str;
-        return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    }
 
     /**
      * Cleans a cliphist entry by removing leading digits and tab.
@@ -264,12 +234,6 @@ Singleton {
      * @param { string } prefix
      * @returns { string }
      */
-    function cleanPrefix(str, prefix) {
-        if (str.startsWith(prefix)) {
-            return str.slice(prefix.length);
-        }
-        return str;
-    }
 
     /**
      * Removes the first matching prefix from the string if present.
@@ -277,22 +241,5 @@ Singleton {
      * @param { string[] } prefixes
      * @returns { string }
      */
-    function cleanOnePrefix(str, prefixes) {
-        for (let i = 0; i < prefixes.length; ++i) {
-            if (str.startsWith(prefixes[i])) {
-                return str.slice(prefixes[i].length);
-            }
-        }
-        return str;
-    }
 
-    function toTitleCase(str) {
-        // Replace "-" and "_" with space, then capitalize each word
-        return str.replace(/[-_]/g, " ").replace(
-            /\w\S*/g,
-            function(txt) {
-            return txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase();
-            }
-        );
-    }
 }

@@ -16,7 +16,7 @@ Item {
     property string label: ""
     property real numeralScale: 0.30
     property color fill: Kit.c.colPrimaryContainer
-    // C14: was `onFill` (an on+Capital name is read as a signal handler); glyph/text colour on the fill
+    // glyph/text colour on the fill (not `onFill`: an on+Capital name is read as a signal handler)
     property color inkColor: Kit.c.colOnPrimaryContainer
     property bool spin: Config.options.background.widgets.clock.cookie.constantlyRotate
     property bool live: true
@@ -60,7 +60,7 @@ Item {
         // the wave depth follows the load, in half-pixel steps: the outline is re-tessellated only
         // when the step changes (never per frame); a cheap scale "breath" carries the motion instead
         amplitude: Math.round((blob.size / 60 + blob.size / 22 * Math.min(1, Math.max(0, blob.value))) * 2) / 2
-        // NexusOS (T7): breathe only on a meaningful change (>= 2 px of wave), not on every sample
+        // T7: breathe only on a meaningful change (>= 2 px of wave), not on every sample
         property real breathedAt: amplitude
         onAmplitudeChanged: if (Math.abs(amplitude - breathedAt) >= 2) { breathedAt = amplitude; breath.restart(); }
         Behavior on color { ColorAnimation { duration: Appearance.animation.motion.effect(260); easing.type: Easing.OutCubic } }

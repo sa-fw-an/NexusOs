@@ -7,7 +7,7 @@ import qs.modules.common.widgets
 // `password: true` hides the text and shows a reveal button (DMS DTextField showPasswordToggle / passwordVisible).
 TextField {
     id: root
-    // gap-a11y-names (DMS dux-qml-common DFab / SettingsDropdownRow: every control names itself for AT-SPI / Orca)
+    // (DMS dux-qml-common DFab / SettingsDropdownRow: every control names itself for AT-SPI / Orca)
     Accessible.name: root.placeholderText
     Accessible.passwordEdit: root.password && !root.passwordVisible
     property bool password: false

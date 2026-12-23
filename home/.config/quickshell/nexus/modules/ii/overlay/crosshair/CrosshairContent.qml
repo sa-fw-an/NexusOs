@@ -124,8 +124,6 @@ Item {
     property real outerLineTotalSize: (outerLineTotalOffset + root.outerLineLength + root.borderWidth) * 2
     implicitWidth: Math.max(centerDotTotalSize, innerLineTotalSize, outerLineTotalSize) + 2 // 2 for pixel correction
     implicitHeight: implicitWidth
-    // width: implicitWidth
-    // height: implicitHeight
 
     Rectangle {
         id: centerDot

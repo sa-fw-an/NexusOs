@@ -1,0 +1,3 @@
+#!/bin/sh
+# Show the desktop; again: bring the windows back (custom/showdesktop.lua)
+exec hyprctl eval "NXDESK.toggle()" >/dev/null

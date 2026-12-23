@@ -1,5 +1,5 @@
 #!/bin/bash
-# NexusOS RAM pass: /run/user/1000 is RAM. Remove Quickshell runtime dirs (logs) of instances that
+# /run/user/1000 is RAM. Remove Quickshell runtime dirs (logs) of instances that
 # no longer run and are older than 1 hour; the live ones are never touched.
 set -euo pipefail
 rt="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/quickshell"

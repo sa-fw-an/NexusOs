@@ -71,11 +71,11 @@ SettingsPage {
             defaultValue: 1
             fromLabel: Translation.tr("Faster")
             toLabel: Translation.tr("Slower")
-            // was "100% duration" (a duration under a speed title read backwards); now plain words
+            // plain words: a duration in % under a speed title reads backwards
             formatValue: v => Math.abs(v - 1) < 0.01 ? Translation.tr("Normal")
                 : v < 1 ? Translation.tr("%1× faster").arg(Number((1 / v).toFixed(1))) : Translation.tr("%1× slower").arg(Number(v.toFixed(2)))
             value: Config.options.appearance.motion?.scale ?? 1
-            onMoved: v => page.hs.setAnimationScale(v) // P2: shell + Hyprland (windows, workspaces) at one tempo
+            onMoved: v => page.hs.setAnimationScale(v) // shell + Hyprland (windows, workspaces) at one tempo
         }
         SettingsSwitchRow {
             title: Translation.tr("Reduce motion")

@@ -4,7 +4,7 @@ local home_dir = os.getenv("HOME")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 
 -- Applications
--- NexusOS: dedupe. This runs on every config reload and hl.env changes our own environment, so
+-- dedupe. This runs on every config reload and hl.env changes our own environment, so
 -- plain prepending grew the list each reload (hundreds of entries made GTK4 apps hang at startup
 -- scanning icon themes).
 do
@@ -17,8 +17,7 @@ end
 
 -- Themes
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
-hl.env("QT_QPA_PLATFORMTHEME", "qt6ct") -- NexusOS: was "kde" (Plasma removed)
--- hl.env("XDG_MENU_PREFIX", "plasma-") -- NexusOS: Plasma removed
+hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 
 -- Virtual environment
 hl.env("NEXUS_VIRTUAL_ENV", home_dir .. "/.local/state/quickshell/.venv")

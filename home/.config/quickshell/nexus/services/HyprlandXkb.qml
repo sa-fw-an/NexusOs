@@ -65,9 +65,6 @@ Singleton {
                     
                     return false;
                 });
-                // console.log("[HyprlandXkb] Found line:", foundLine);
-                // console.log("[HyprlandXkb] Layout:", root.currentLayoutName, "| Code:", root.currentLayoutCode);
-                // console.log("[HyprlandXkb] Cached layout codes:", JSON.stringify(root.cachedLayoutCodes, null, 2));
             }
         }
     }
@@ -91,8 +88,6 @@ Singleton {
                 if (!hyprlandKeyboard) return;
                 root.layoutCodes = `${hyprlandKeyboard.layout ?? ""}`.split(",").filter(c => c.length > 0);
                 root.currentLayoutName = hyprlandKeyboard.active_keymap ?? "";
-                // console.log("[HyprlandXkb] Fetched | Layouts (multiple: " + (root.layoutCodes.length > 1) + "): "
-                //     + root.layoutCodes.join(", ") + " | Active: " + root.currentLayoutName);
             }
         }
     }

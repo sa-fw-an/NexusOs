@@ -1,0 +1,2 @@
+module qs.modules.common.functions
+singleton Session 1.0 Session.qml

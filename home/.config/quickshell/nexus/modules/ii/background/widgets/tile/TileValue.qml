@@ -1,5 +1,4 @@
 import QtQuick
-import qs.modules.common
 import qs.modules.ii.background.widgets.kit
 
 // A number with its unit on the same baseline, and an optional small icon before it.

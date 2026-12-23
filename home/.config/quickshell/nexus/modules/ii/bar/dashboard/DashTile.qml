@@ -1,4 +1,3 @@
-import qs.services.dashboard
 import qs.services.shapes
 import qs.modules.common
 import qs.modules.common.widgets
@@ -11,7 +10,7 @@ import QtQuick.Layouts
 // Toggle tile: a card (token radius / colour / border) with the icon in a tonal cookie, title + subtitle. On = primary container.
 Rectangle {
     id: root
-    // gap-a11y-names (DMS dux-qml-common DFab / SettingsDropdownRow: every control names itself for AT-SPI / Orca)
+    // (DMS dux-qml-common DFab / SettingsDropdownRow: every control names itself for AT-SPI / Orca)
     Accessible.role: Accessible.Button
     Accessible.name: root.title
     Accessible.description: root.subtitle
@@ -27,14 +26,14 @@ Rectangle {
     signal clicked()
     property bool hasMore: false // a chevron at the right (and right-click) opens a picker
     signal moreClicked()
-    property bool hasMenu: false // delta-5: right-click and the Menu key ask for a menu instead of the picker
+    property bool hasMenu: false // right-click and the Menu key ask for a menu instead of the picker
     signal menuRequested(real x, real y)
     // the chevron appears on hover (right-click works any time), so titles keep their full width at rest
     readonly property bool moreShown: root.hasMore && (mouse.containsMouse || moreMouse.containsMouse)
-    // uiport (DMS CcTile.qml bodyRadius): pressed = the corners tighten (card 12 -> 8) instead of scaling the
+    // DMS CcTile.qml bodyRadius: pressed = the corners tighten (card 12 -> 8) instead of scaling the
     // whole tile, so the text stays pixel-sharp; hover: the off cookie starts to form
     implicitHeight: 56
-    // (DMS FocusNavigation / FocusRing): Tab reaches the tile, Space / Enter toggles it, the menu
+    // DMS FocusNavigation / FocusRing: Tab reaches the tile, Space / Enter toggles it, the menu
     // key (or Shift+Enter) opens its picker; a 2 px primary ring shows keyboard focus only
     activeFocusOnTab: true
     Keys.onPressed: event => {
@@ -63,7 +62,7 @@ Rectangle {
         anchors.leftMargin: Appearance.spacing.s
         anchors.rightMargin: root.moreShown ? 30 : 12
         spacing: Appearance.spacing.s
-        Item { // uiport (DMS CcMetrics icon box ~36): 4 px more for the title; a cut title shows as a tooltip
+        Item { // DMS CcMetrics icon box ~36: 4 px more for the title; a cut title shows as a tooltip
             implicitWidth: 36
             implicitHeight: 36
             MaterialShape {
@@ -127,7 +126,7 @@ Rectangle {
         MaterialSymbol { anchors.centerIn: parent; text: "chevron_right"; iconSize: 18; color: root.on ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSurfaceVariant }
         MouseArea { id: moreMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.moreClicked() }
     }
-    PopupToolTip { // uiport (DMS CcTile: an elided title keeps its full text): full title when it doesn't fit
+    PopupToolTip { // DMS CcTile: an elided title keeps its full text: full title when it doesn't fit
         extraVisibleCondition: mouse.containsMouse && titleText.truncated
         text: root.subtitle !== "" ? `${root.title} · ${root.subtitle}` : root.title
     }

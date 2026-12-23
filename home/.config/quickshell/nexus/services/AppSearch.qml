@@ -1,6 +1,5 @@
 pragma Singleton
 
-import qs.modules.common
 import qs.modules.common.functions
 import Quickshell
 
@@ -10,8 +9,6 @@ import Quickshell
  */
 Singleton {
     id: root
-    property bool sloppySearch: Config.options?.search.sloppy ?? false
-    property real scoreThreshold: 0.2
     property var substitutions: ({
         "code-url-handler": "visual-studio-code",
         "Code": "visual-studio-code",
@@ -41,7 +38,7 @@ Singleton {
     ]
 
     // Deduped list to fix double icons.
-    // NexusOS (end-4/dots-hyprland#3508, see CREDITS.md): O(n) dedup with a Set (was O(n^2) findIndex),
+    // end-4/dots-hyprland#3508, see CREDITS.md: O(n) dedup with a Set,
     // and fuzzy preparation is lazy: built on the first search after `list` changes, not eagerly on
     // every DesktopEntries rescan.
     readonly property list<DesktopEntry> list: {
@@ -66,27 +63,7 @@ Singleton {
         root._c.icons = l.map(a => ({ name: Fuzzy.prepare(`${a.icon} `), entry: a }));
         root._c.preppedFor = g;
     }
-    function getPreppedNames() { root._prep(); return root._c.names; }
     function getPreppedIcons() { root._prep(); return root._c.icons; }
-
-    function fuzzyQuery(search: string): var {
-        if (root.sloppySearch) {
-            const results = list.map(obj => ({
-                entry: obj,
-                score: Levendist.computeScore(obj.name.toLowerCase(), search.toLowerCase())
-            })).filter(item => item.score > root.scoreThreshold)
-                .sort((a, b) => b.score - a.score)
-            return results
-                .map(item => item.entry)
-        }
-
-        return Fuzzy.go(search, root.getPreppedNames(), {
-            all: true,
-            key: "name"
-        }).map(r => {
-            return r.obj.entry
-        });
-    }
 
     function iconExists(iconName) {
         if (!iconName || iconName.length == 0) return false;
@@ -106,7 +83,7 @@ Singleton {
         return str.toLowerCase().replace(/_/g, "-");
     }
 
-    // NexusOS: guessIcon is called from bindings in every dock/bar/overview item: memoize per class
+    // guessIcon is called from bindings in every dock/bar/overview item: memoize per class
     // name until the app list changes (the fuzzy fallbacks below are O(n) each)
     function guessIcon(str) {
         if (!str || str.length == 0) return "image-missing";

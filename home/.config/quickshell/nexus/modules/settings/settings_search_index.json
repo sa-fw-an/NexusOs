@@ -1839,30 +1839,6 @@
  {
   "page": "Desktop",
   "group": "Weather",
-  "label": "Weather on the desktop",
-  "description": "",
-  "keywords": [
-   "desktop",
-   "the",
-   "weather",
-   "workspace"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Weather",
-  "label": "Position",
-  "description": "",
-  "keywords": [
-   "desktop",
-   "position",
-   "weather",
-   "workspace"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Weather",
   "label": "Use my location",
   "description": "",
   "keywords": [
@@ -1941,7 +1917,7 @@
   "page": "Desktop",
   "group": "Desktop widgets",
   "label": "Hide duplicates in the bar",
-  "description": "Bar resources and weather step aside while a Vitals, Server status or Sky widget shows them.",
+  "description": "Bar resources and weather step aside while a System or Weather widget shows them.",
   "keywords": [
    "and",
    "aside",
@@ -1953,18 +1929,15 @@
    "hide",
    "panel",
    "resources",
-   "server",
    "shows",
-   "sky",
-   "status",
    "statusbar",
    "step",
+   "system",
    "taskbar",
    "the",
    "them",
    "topbar",
    "visible",
-   "vitals",
    "weather",
    "while",
    "widget",
@@ -2087,30 +2060,6 @@
    "with",
    "workspace",
    "workspaces"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Wallpaper movement",
-  "label": "Move when sidebars open",
-  "description": "",
-  "keywords": [
-   "background",
-   "bg",
-   "desktop",
-   "image",
-   "move",
-   "movement",
-   "open",
-   "panel",
-   "picture",
-   "sidebars",
-   "statusbar",
-   "taskbar",
-   "topbar",
-   "wallpaper",
-   "when",
-   "workspace"
   ]
  },
  {
@@ -2256,6 +2205,30 @@
  {
   "page": "Desktop",
   "group": "Dock",
+  "label": "Show desktop",
+  "description": "An icon next to the Trash that shows the desktop. Click it again to bring the windows back.",
+  "keywords": [
+   "again",
+   "back",
+   "bring",
+   "click",
+   "desktop",
+   "dock",
+   "icon",
+   "next",
+   "show",
+   "shows",
+   "taskbar",
+   "that",
+   "the",
+   "trash",
+   "windows",
+   "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Dock",
   "label": "Tint app icons",
   "description": "",
   "keywords": [
@@ -2270,280 +2243,36 @@
  },
  {
   "page": "Desktop",
-  "group": "Desktop grid",
-  "label": "Desktop grid",
-  "description": "",
-  "keywords": [
-   "desktop",
-   "grid",
-   "workspace"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Desktop grid",
-  "label": "Size",
-  "description": "",
-  "keywords": [
-   "desktop",
-   "grid",
-   "size",
-   "workspace"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Desktop grid",
-  "label": "Rows",
-  "description": "",
-  "keywords": [
-   "desktop",
-   "grid",
-   "rows",
-   "workspace"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Desktop grid",
-  "label": "Columns",
-  "description": "",
-  "keywords": [
-   "columns",
-   "desktop",
-   "grid",
-   "workspace"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Desktop grid",
-  "label": "Centre app icons",
-  "description": "",
-  "keywords": [
-   "app",
-   "centre",
-   "desktop",
-   "grid",
-   "icons",
-   "workspace"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Desktop grid",
-  "label": "Horizontal order",
-  "description": "",
-  "keywords": [
-   "desktop",
-   "grid",
-   "horizontal",
-   "order",
-   "workspace"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Desktop grid",
-  "label": "Vertical order",
-  "description": "",
-  "keywords": [
-   "desktop",
-   "grid",
-   "order",
-   "vertical",
-   "workspace"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Sidebars",
-  "label": "Quick settings style",
-  "description": "",
-  "keywords": [
-   "desktop",
-   "panel",
-   "quick",
-   "settings",
-   "sidebars",
-   "statusbar",
-   "style",
-   "taskbar",
-   "topbar",
-   "workspace"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Sidebars",
-  "label": "Tile columns",
-  "description": "",
-  "keywords": [
-   "columns",
-   "desktop",
-   "panel",
-   "sidebars",
-   "statusbar",
-   "taskbar",
-   "tile",
-   "topbar",
-   "workspace"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Sidebars",
-  "label": "Sliders in quick settings",
-  "description": "",
-  "keywords": [
-   "desktop",
-   "panel",
-   "quick",
-   "settings",
-   "sidebars",
-   "sliders",
-   "statusbar",
-   "taskbar",
-   "topbar",
-   "workspace"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Sidebars",
-  "label": "Brightness slider",
-  "description": "",
-  "keywords": [
-   "backlight",
-   "bright",
-   "brightness",
-   "desktop",
-   "dim",
-   "panel",
-   "sidebars",
-   "slider",
-   "statusbar",
-   "taskbar",
-   "topbar",
-   "workspace"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Sidebars",
-  "label": "Volume slider",
-  "description": "",
-  "keywords": [
-   "audio",
-   "desktop",
-   "loudness",
-   "panel",
-   "sidebars",
-   "slider",
-   "sound",
-   "speaker",
-   "statusbar",
-   "taskbar",
-   "topbar",
-   "volume",
-   "workspace"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Sidebars",
-  "label": "Microphone slider",
-  "description": "",
-  "keywords": [
-   "desktop",
-   "input",
-   "mic",
-   "microphone",
-   "panel",
-   "sidebars",
-   "slider",
-   "statusbar",
-   "taskbar",
-   "topbar",
-   "workspace"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Sidebars",
-  "label": "Translator",
-  "description": "",
-  "keywords": [
-   "desktop",
-   "panel",
-   "sidebars",
-   "statusbar",
-   "taskbar",
-   "topbar",
-   "translator",
-   "workspace"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Sidebars",
-  "label": "Keep the right sidebar ready",
-  "description": "Opens faster, uses about 15 MB more memory.",
-  "keywords": [
-   "about",
-   "desktop",
-   "faster",
-   "keep",
-   "memory",
-   "more",
-   "opens",
-   "panel",
-   "ready",
-   "right",
-   "sidebar",
-   "sidebars",
-   "statusbar",
-   "taskbar",
-   "the",
-   "topbar",
-   "uses",
-   "workspace"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Open sidebars from screen corners",
+  "group": "Open the Dashboard from screen corners",
   "label": "Corner areas",
   "description": "",
   "keywords": [
    "areas",
    "corner",
    "corners",
+   "dashboard",
    "desktop",
    "display",
    "from",
    "monitor",
    "open",
-   "panel",
    "radius",
    "rounded",
    "screen",
-   "sidebars",
-   "statusbar",
-   "taskbar",
-   "topbar",
+   "the",
    "workspace"
   ]
  },
  {
   "page": "Desktop",
-  "group": "Open sidebars from screen corners",
+  "group": "Open the Dashboard from screen corners",
   "label": "Open on hover",
   "description": "Otherwise click the corner.",
   "keywords": [
    "click",
    "corner",
    "corners",
+   "dashboard",
    "desktop",
    "display",
    "from",
@@ -2551,48 +2280,39 @@
    "monitor",
    "open",
    "otherwise",
-   "panel",
    "radius",
    "rounded",
    "screen",
-   "sidebars",
-   "statusbar",
-   "taskbar",
    "the",
-   "topbar",
    "workspace"
   ]
  },
  {
   "page": "Desktop",
-  "group": "Open sidebars from screen corners",
+  "group": "Open the Dashboard from screen corners",
   "label": "Open on hover at the very corner",
   "description": "",
   "keywords": [
    "corner",
    "corners",
+   "dashboard",
    "desktop",
    "display",
    "from",
    "hover",
    "monitor",
    "open",
-   "panel",
    "radius",
    "rounded",
    "screen",
-   "sidebars",
-   "statusbar",
-   "taskbar",
    "the",
-   "topbar",
    "very",
    "workspace"
   ]
  },
  {
   "page": "Desktop",
-  "group": "Open sidebars from screen corners",
+  "group": "Open the Dashboard from screen corners",
   "label": "Corner vertical offset",
   "description": "Ignores the corner when the pointer arrives along the top edge.",
   "keywords": [
@@ -2600,6 +2320,7 @@
    "arrives",
    "corner",
    "corners",
+   "dashboard",
    "desktop",
    "display",
    "edge",
@@ -2608,17 +2329,12 @@
    "monitor",
    "offset",
    "open",
-   "panel",
    "pointer",
    "radius",
    "rounded",
    "screen",
-   "sidebars",
-   "statusbar",
-   "taskbar",
    "the",
    "top",
-   "topbar",
    "vertical",
    "when",
    "workspace"
@@ -2626,33 +2342,29 @@
  },
  {
   "page": "Desktop",
-  "group": "Open sidebars from screen corners",
+  "group": "Open the Dashboard from screen corners",
   "label": "Use the bottom corners",
   "description": "",
   "keywords": [
    "bottom",
    "corners",
+   "dashboard",
    "desktop",
    "display",
    "from",
    "monitor",
    "open",
-   "panel",
    "radius",
    "rounded",
    "screen",
-   "sidebars",
-   "statusbar",
-   "taskbar",
    "the",
-   "topbar",
    "use",
    "workspace"
   ]
  },
  {
   "page": "Desktop",
-  "group": "Open sidebars from screen corners",
+  "group": "Open the Dashboard from screen corners",
   "label": "Scroll to change brightness and volume",
   "description": "",
   "keywords": [
@@ -2663,6 +2375,7 @@
    "brightness",
    "change",
    "corners",
+   "dashboard",
    "desktop",
    "dim",
    "display",
@@ -2670,95 +2383,81 @@
    "loudness",
    "monitor",
    "open",
-   "panel",
    "radius",
    "rounded",
    "screen",
    "scroll",
-   "sidebars",
    "sound",
    "speaker",
-   "statusbar",
-   "taskbar",
-   "topbar",
+   "the",
    "volume",
    "workspace"
   ]
  },
  {
   "page": "Desktop",
-  "group": "Open sidebars from screen corners",
+  "group": "Open the Dashboard from screen corners",
   "label": "Show the corner areas",
   "description": "",
   "keywords": [
    "areas",
    "corner",
    "corners",
+   "dashboard",
    "desktop",
    "display",
    "from",
    "monitor",
    "open",
-   "panel",
    "radius",
    "rounded",
    "screen",
    "show",
-   "sidebars",
-   "statusbar",
-   "taskbar",
    "the",
-   "topbar",
    "workspace"
   ]
  },
  {
   "page": "Desktop",
-  "group": "Open sidebars from screen corners",
+  "group": "Open the Dashboard from screen corners",
   "label": "Area width",
   "description": "",
   "keywords": [
    "area",
    "corners",
+   "dashboard",
    "desktop",
    "display",
    "from",
    "monitor",
    "open",
-   "panel",
    "radius",
    "rounded",
    "screen",
-   "sidebars",
-   "statusbar",
-   "taskbar",
-   "topbar",
+   "the",
    "width",
    "workspace"
   ]
  },
  {
   "page": "Desktop",
-  "group": "Open sidebars from screen corners",
+  "group": "Open the Dashboard from screen corners",
   "label": "Area height",
   "description": "",
   "keywords": [
    "area",
    "corners",
+   "dashboard",
    "desktop",
    "display",
    "from",
    "height",
    "monitor",
    "open",
-   "panel",
    "radius",
    "rounded",
    "screen",
-   "sidebars",
-   "statusbar",
-   "taskbar",
-   "topbar",
+   "the",
    "workspace"
   ]
  },
@@ -2831,36 +2530,6 @@
    "desktop",
    "floating",
    "image",
-   "overlay",
-   "widget",
-   "workspace"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Widget overlay",
-  "label": "Crosshair",
-  "description": "A code in Valorant's format.",
-  "keywords": [
-   "code",
-   "crosshair",
-   "desktop",
-   "format",
-   "overlay",
-   "valorant's",
-   "widget",
-   "workspace"
-  ]
- },
- {
-  "page": "Desktop",
-  "group": "Widget overlay",
-  "label": "Design a crosshair",
-  "description": "",
-  "keywords": [
-   "crosshair",
-   "design",
-   "desktop",
    "overlay",
    "widget",
    "workspace"
@@ -3207,6 +2876,46 @@
  },
  {
   "page": "Multitasking",
+  "group": "After a restart",
+  "label": "Reopen windows after a restart",
+  "description": "Opens the apps you had open again, on the same desktops and in the same places. What was open inside them comes back only if the app remembers it. Terminals and games stay closed.",
+  "keywords": [
+   "after",
+   "again",
+   "and",
+   "app",
+   "apps",
+   "back",
+   "closed",
+   "comes",
+   "desktops",
+   "games",
+   "had",
+   "inside",
+   "multitasking",
+   "only",
+   "open",
+   "opens",
+   "places",
+   "remembers",
+   "reopen",
+   "restart",
+   "same",
+   "stay",
+   "terminals",
+   "the",
+   "them",
+   "virtual",
+   "was",
+   "what",
+   "windows",
+   "workspace",
+   "workspaces",
+   "you"
+  ]
+ },
+ {
+  "page": "Multitasking",
   "group": "Desktops",
   "label": "Desktops shown in the top bar",
   "description": "%1, set in Top bar",
@@ -3293,29 +3002,25 @@
  {
   "page": "Multitasking",
   "group": "App switching",
-  "label": "Include windows from the current desktop only",
-  "description": "Not available yet: the Alt+Tab switcher always lists windows from every desktop.",
+  "label": "Only windows of this desktop",
+  "description": "Alt+Tab leaves out windows on other desktops.",
   "keywords": [
    "alt",
-   "always",
    "app",
-   "available",
-   "current",
    "desktop",
-   "every",
-   "from",
-   "include",
-   "lists",
+   "desktops",
+   "leaves",
    "multitasking",
-   "not",
    "only",
-   "switcher",
+   "other",
+   "out",
    "switching",
    "tab",
-   "the",
+   "this",
+   "virtual",
    "windows",
    "workspace",
-   "yet"
+   "workspaces"
   ]
  },
  {
@@ -3606,130 +3311,6 @@
    "light mode",
    "search",
    "spotlight"
-  ]
- },
- {
-  "page": "Search",
-  "group": "Desktop grid search",
-  "label": "Typo-tolerant matching",
-  "description": "Finds results despite typos, but may miss acronyms.",
-  "keywords": [
-   "acronyms",
-   "but",
-   "desktop",
-   "despite",
-   "finds",
-   "grid",
-   "matching",
-   "may",
-   "miss",
-   "results",
-   "search",
-   "typo-tolerant",
-   "typos",
-   "workspace"
-  ]
- },
- {
-  "page": "Search",
-  "group": "Desktop grid search",
-  "label": "Web search address",
-  "description": "",
-  "keywords": [
-   "address",
-   "desktop",
-   "grid",
-   "search",
-   "web",
-   "workspace"
-  ]
- },
- {
-  "page": "Search",
-  "group": "Desktop grid prefixes",
-  "label": "Actions",
-  "description": "",
-  "keywords": [
-   "actions",
-   "desktop",
-   "grid",
-   "prefixes",
-   "search",
-   "workspace"
-  ]
- },
- {
-  "page": "Search",
-  "group": "Desktop grid prefixes",
-  "label": "Clipboard",
-  "description": "",
-  "keywords": [
-   "clipboard",
-   "copy",
-   "desktop",
-   "grid",
-   "history",
-   "paste",
-   "prefixes",
-   "search",
-   "workspace"
-  ]
- },
- {
-  "page": "Search",
-  "group": "Desktop grid prefixes",
-  "label": "Emoji",
-  "description": "",
-  "keywords": [
-   "desktop",
-   "emoji",
-   "grid",
-   "prefixes",
-   "search",
-   "workspace"
-  ]
- },
- {
-  "page": "Search",
-  "group": "Desktop grid prefixes",
-  "label": "Math",
-  "description": "",
-  "keywords": [
-   "desktop",
-   "grid",
-   "math",
-   "prefixes",
-   "search",
-   "workspace"
-  ]
- },
- {
-  "page": "Search",
-  "group": "Desktop grid prefixes",
-  "label": "Shell command",
-  "description": "",
-  "keywords": [
-   "command",
-   "desktop",
-   "grid",
-   "prefixes",
-   "search",
-   "shell",
-   "workspace"
-  ]
- },
- {
-  "page": "Search",
-  "group": "Desktop grid prefixes",
-  "label": "Web search",
-  "description": "",
-  "keywords": [
-   "desktop",
-   "grid",
-   "prefixes",
-   "search",
-   "web",
-   "workspace"
   ]
  },
  {
@@ -6622,62 +6203,6 @@
   ]
  },
  {
-  "page": "Screen lock & privacy",
-  "group": "Work safety",
-  "label": "Hide unsafe images in clipboard history",
-  "description": "",
-  "keywords": [
-   "autohide",
-   "clipboard",
-   "copy",
-   "display",
-   "hidden",
-   "hide",
-   "history",
-   "images",
-   "lock",
-   "lockscreen",
-   "login",
-   "monitor",
-   "paste",
-   "privacy",
-   "safety",
-   "screen",
-   "security",
-   "unsafe",
-   "visible",
-   "work"
-  ]
- },
- {
-  "page": "Screen lock & privacy",
-  "group": "Work safety",
-  "label": "Hide unsafe wallpapers",
-  "description": "",
-  "keywords": [
-   "autohide",
-   "background",
-   "bg",
-   "display",
-   "hidden",
-   "hide",
-   "image",
-   "lock",
-   "lockscreen",
-   "login",
-   "monitor",
-   "picture",
-   "privacy",
-   "safety",
-   "screen",
-   "security",
-   "unsafe",
-   "visible",
-   "wallpapers",
-   "work"
-  ]
- },
- {
   "page": "Fingerprint",
   "group": "Fingerprints",
   "label": "Checking the sensor…",
@@ -6925,6 +6450,89 @@
    "upgrade",
    "when",
    "you"
+  ]
+ },
+ {
+  "page": "Recovery",
+  "group": "Previous versions of files",
+  "label": "Last copy of your home folder",
+  "description": "",
+  "keywords": [
+   "copy",
+   "files",
+   "folder",
+   "home",
+   "last",
+   "previous",
+   "recovery",
+   "versions",
+   "your"
+  ]
+ },
+ {
+  "page": "Recovery",
+  "group": "Previous versions of files",
+  "label": "Or start from Files",
+  "description": "Right-click a file or folder and choose Previous versions. To find a deleted file, do it on the folder it was in.",
+  "keywords": [
+   "and",
+   "choose",
+   "deleted",
+   "file",
+   "files",
+   "find",
+   "folder",
+   "from",
+   "previous",
+   "recovery",
+   "right-click",
+   "start",
+   "the",
+   "versions",
+   "was"
+  ]
+ },
+ {
+  "page": "Recovery",
+  "group": "Previous versions of files",
+  "label": "This is not a backup",
+  "description": "The copies are on this laptop's own disk. They don't help if the disk breaks or the laptop is lost.",
+  "keywords": [
+   "are",
+   "backup",
+   "breaks",
+   "copies",
+   "disk",
+   "don't",
+   "files",
+   "help",
+   "laptop",
+   "laptop's",
+   "lost",
+   "not",
+   "own",
+   "previous",
+   "recovery",
+   "the",
+   "they",
+   "this",
+   "versions"
+  ]
+ },
+ {
+  "page": "Recovery",
+  "group": "Go back to an earlier state",
+  "label": "Saved states of the system",
+  "description": "",
+  "keywords": [
+   "back",
+   "earlier",
+   "recovery",
+   "saved",
+   "state",
+   "states",
+   "system",
+   "the"
   ]
  },
  {
@@ -7299,6 +6907,45 @@
  },
  {
   "page": "Sharing",
+  "group": "Remote login (SSH)",
+  "label": "Keep terminals running",
+  "description": "",
+  "keywords": [
+   "keep",
+   "login",
+   "remote",
+   "running",
+   "sharing",
+   "ssh",
+   "terminals"
+  ]
+ },
+ {
+  "page": "Sharing",
+  "group": "Remote login (SSH)",
+  "label": "Keep a single terminal running",
+  "description": "Run this on the other computer. Run it again to come back.",
+  "keywords": [
+   "again",
+   "back",
+   "come",
+   "computer",
+   "keep",
+   "login",
+   "other",
+   "remote",
+   "run",
+   "running",
+   "sharing",
+   "single",
+   "ssh",
+   "terminal",
+   "the",
+   "this"
+  ]
+ },
+ {
+  "page": "Sharing",
   "group": "Remote desktop (RDP)",
   "label": "Remote desktop",
   "description": "",
@@ -7358,6 +7005,45 @@
    "vnc",
    "workspace",
    "your"
+  ]
+ },
+ {
+  "page": "Sharing",
+  "group": "Nearby devices",
+  "label": "Send and receive files with LocalSend",
+  "description": "For phones and computers on the same network that have LocalSend. This laptop can be found and can receive only while the LocalSend window is open. In Files, right-click a file and choose Send to a nearby device.",
+  "keywords": [
+   "and",
+   "can",
+   "choose",
+   "computers",
+   "connection",
+   "device",
+   "devices",
+   "file",
+   "files",
+   "for",
+   "found",
+   "have",
+   "internet",
+   "laptop",
+   "localsend",
+   "nearby",
+   "network",
+   "only",
+   "open",
+   "phones",
+   "receive",
+   "right-click",
+   "same",
+   "send",
+   "sharing",
+   "that",
+   "the",
+   "this",
+   "while",
+   "window",
+   "with"
   ]
  },
  {
@@ -7469,31 +7155,6 @@
    "translate",
    "translation",
    "with"
-  ]
- },
- {
-  "page": "Advanced",
-  "group": "Content",
-  "label": "“Homework” folder in the wallpaper picker",
-  "description": "Lists Pictures/homework next to your other folders.",
-  "keywords": [
-   "advanced",
-   "background",
-   "bg",
-   "content",
-   "folder",
-   "folders",
-   "homework",
-   "image",
-   "lists",
-   "next",
-   "other",
-   "picker",
-   "picture",
-   "pictures",
-   "the",
-   "wallpaper",
-   "your"
   ]
  },
  {

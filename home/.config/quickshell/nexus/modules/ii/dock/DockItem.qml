@@ -1,5 +1,4 @@
 pragma ComponentBehavior: Bound
-import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -58,34 +57,22 @@ Item {
     Accessible.description: item.focusedApp ? Translation.tr("Open, focused") : item.isRunning ? Translation.tr("Open") : ""
     Accessible.onPressAction: if (!item.isSep) dock.activate(item.key, Qt.LeftButton)
 
-    // hover: a flat box (hoverBox); with magnification on also a gentle lift on a spring; press: a quick squeeze (both settle and stop: nothing loops)
+    // hover: a flat box (hoverBox); with magnification on also a gentle lift; press: a small squeeze that comes back to size, never past it
     property real lift: dockRoot.maxScale > 1.001 && hovered && !pressed && !dragged ? Math.round(dockRoot.iconSize * 0.08) : 0
     Behavior on lift { Anim { type: Anim.FastSpatial } }
-    property real squeeze: pressed ? 0.88 : 1
-    Behavior on squeeze { Anim { type: item.pressed ? Anim.EmphasizedAccel : Anim.FastSpatial; baseDuration: item.pressed ? 90 : Appearance.animation.motion.fastSpatial } }
+    property real squeeze: pressed ? 0.92 : 1
+    // (direction from targetValue: it is set before the animation starts, item.pressed may still be the old one here)
+    Behavior on squeeze { id: squeezeMove; Anim { type: squeezeMove.targetValue < 1 ? Anim.EmphasizedAccel : Anim.EmphasizedDecel; baseDuration: squeezeMove.targetValue < 1 ? 90 : 200 } }
 
-    // Launch: one springy hop at a time (up, then a soft bounce on landing) until the window appears
+    // Launch: one small lift and back (Windows gives one small dip); nothing repeats while the app loads
     property real bounceY: 0
-    // (omarchy DockWindow: `running: launching && !Style.reduceMotion`): no looping hop under
+    // omarchy DockWindow: `running: launching && !Style.reduceMotion`: no lift under
     // Reduce motion; the running dot pulses instead (launchPulse below)
-    SequentialAnimation on bounceY {
-        running: item.launching && !Appearance.reduceMotion
-        loops: Animation.Infinite
-        alwaysRunToEnd: true
-        NumberAnimation {
-            to: dockRoot.iconSize * 0.4
-            duration: Appearance.animation.motion.scaled(260)
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: Appearance.animationCurves.emphasizedDecel
-        }
-        NumberAnimation {
-            to: 0
-            duration: Appearance.animation.motion.scaled(520)
-            easing.type: Easing.OutBounce // motion-lint: ignore (launch landing bounce, scaled, off under Reduce motion)
-        }
-        PauseAnimation {
-            duration: Appearance.animation.motion.scaled(220)
-        }
+    onLaunchingChanged: if (launching && !Appearance.reduceMotion) launchLift.restart()
+    SequentialAnimation {
+        id: launchLift
+        Anim { target: item; property: "bounceY"; to: item.dockRoot.iconSize * 0.16; type: Anim.EmphasizedDecel; baseDuration: 200 }
+        Anim { target: item; property: "bounceY"; to: 0; type: Anim.StandardLarge }
     }
     property real launchPulse: 1
     SequentialAnimation on launchPulse {
@@ -166,7 +153,7 @@ Item {
             maxSize: dockRoot.iconPixels
             dark: dockRoot.dark
             glyph: false
-            symbol: item.kind === "trash" ? "delete" : "apps"
+            symbol: item.kind === "trash" ? "delete" : item.kind === "desktop" ? "desktop_windows" : "apps"
             symbolWanted: dockRoot.iconsReady
             source: {
                 switch (item.kind) {
@@ -175,6 +162,8 @@ Item {
                     return dockRoot.iconFor(item.info?.appId ?? "");
                 case "launcher":
                     return dockRoot.themedIcon("nexus-applications", "applications-all");
+                case "desktop":
+                    return dockRoot.themedIcon("user-desktop", "show-desktop");
                 case "trash":
                     return dockRoot.themedIcon(dockRoot.trashFull ? "user-trash-full" : "user-trash", "user-trash");
                 }
@@ -186,7 +175,7 @@ Item {
         ScreencopyView {
             id: thumb
             visible: item.kind === "min" && hasContent
-            // NexusOS crashfix: capture only toplevels still in ToplevelManager (a closed one keeps a null wlr handle;
+            // capture only toplevels still in ToplevelManager (a closed one keeps a null wlr handle;
             // capturing it sends a null arg to hyprland_toplevel_export and kills the Wayland connection)
             captureSource: {
                 const t = item.kind === "min" ? (item.info?.toplevel ?? null) : null;

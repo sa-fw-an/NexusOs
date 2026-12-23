@@ -18,7 +18,7 @@ SettingsPage {
     readonly property var myDevices: devices.filter(d => d.paired || d.connected).sort(BluetoothStatus.sortFunction)
     readonly property var nearby: devices.filter(d => !d.paired && !d.connected && !/^([0-9A-Fa-f]{2}[-:]){5}[0-9A-Fa-f]{2}$/.test(d.name)).sort(BluetoothStatus.sortFunction)
 
-    // (after caelestia NetworkList / BluetoothPairing): loading vs empty states, per-row progress,
+    // after caelestia NetworkList / BluetoothPairing: loading vs empty states, per-row progress,
     // a visible error when a connect or pair falls back, and a confirm before Remove.
     property string errorText: ""
     readonly property bool discovering: page.adapter?.discovering ?? false
@@ -216,7 +216,7 @@ SettingsPage {
                     iconSize: 20
                     color: Appearance.colors.colSubtext
                 }
-                SettingsButton { // an action is a button (was plain primary text)
+                SettingsButton { // an action is a button
                     visible: !nearRow.modelData.pairing
                     label: Translation.tr("Pair")
                     onClicked: nearRow.clicked()

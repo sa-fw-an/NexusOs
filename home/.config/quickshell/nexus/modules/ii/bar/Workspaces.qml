@@ -30,7 +30,7 @@ ButtonMouseArea {
     property real workspaceIconSizeShrinked: workspaceButtonWidth * 0.55
     property real workspaceIconOpacityShrinked: 1
     property real workspaceIconMarginShrinked: -4
-    property int workspaceIndexInGroup: (monitor?.activeWorkspace?.id - 1) % wsModel.shownCount
+    property int workspaceIndexInGroup: (wsModel.activeWorkspace - 1) % wsModel.shownCount
     property real specialTextSize: workspaceButtonWidth * 0.5
 
     Layout.alignment: vertical ? Qt.AlignHCenter : Qt.AlignVCenter
@@ -69,9 +69,15 @@ ButtonMouseArea {
         PopupToolTip {
             id: hoverTip
             extraVisibleCondition: root.containsMouse && root.hoverIndex >= 0 && root.hoverIndex < wsModel.shownCount
-            text: hoverCell.appName ? Translation.tr("Desktop %1 · %2").arg(hoverCell.wsId).arg(hoverCell.appName) : Translation.tr("Desktop %1").arg(hoverCell.wsId)
+            text: root.cellText(hoverCell.wsId, hoverCell.appName)
             anchorEdges: Config.options.bar.bottom ? Edges.Top : Edges.Bottom
         }
+    }
+
+    // "Desktop 3 · Firefox", or with a name "Mail · Firefox"
+    function cellText(id: int, app: string): string {
+        const name = HyprlandData.shortDeskName(id);
+        return app && app !== name ? `${name} · ${app}` : name;
     }
 
     // the strip is one MouseArea, so Orca saw nothing here. One invisible tab per cell (GNOME Shell's
@@ -90,8 +96,7 @@ ButtonMouseArea {
             width: root.vertical ? root.barThickness : root.workspaceButtonWidth
             height: root.vertical ? root.workspaceButtonWidth : root.barThickness
             Accessible.role: Accessible.PageTab
-            Accessible.name: app ? Translation.tr("Desktop %1 · %2").arg(wsId).arg(app)
-                : (wsModel.occupied[index] ? Translation.tr("Desktop %1").arg(wsId) : Translation.tr("Desktop %1, empty").arg(wsId))
+            Accessible.name: app || wsModel.occupied[index] ? root.cellText(wsId, app) : Translation.tr("%1, empty").arg(HyprlandData.deskName(wsId))
             Accessible.selectable: true
             Accessible.selected: wsModel.activeWorkspace === wsId
             Accessible.onPressAction: Hyprland.dispatch(`hl.dsp.focus({workspace = ${wsId}, on_current_monitor = true})`)
@@ -110,7 +115,7 @@ ButtonMouseArea {
         if (mouse.button == Qt.LeftButton)
             switchWorkspaceToHovered();
         else if (mouse.button == Qt.RightButton)
-            GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
+            Hyprland.dispatch(`hl.dsp.event("mc:toggle")`);
         else if (mouse.button == Qt.BackButton) 
             toggleSpecial()
     }
@@ -396,9 +401,6 @@ ButtonMouseArea {
                 root.superPressAndHeld = false;
             }
         }
-        function onSuperReleaseMightTriggerChanged() {
-            superPressAndHeldTimer.stop();
-        }
     }
 
     component WorkspaceLayout: Box {
@@ -436,7 +438,7 @@ ButtonMouseArea {
             return false;
         }
 
-        // (GNOME 49 workspace indicator: occupied vs empty by fill; WCAG 3:1 non-text):
+        // GNOME 49 workspace indicator: occupied vs empty by fill; WCAG 3:1 non-text: 
         // an occupied desktop is a filled dot, an empty one an outline ring in colOutline (3:1 in both modes)
         readonly property bool occupiedHere: wsModel.occupied[wsNum.index] && wsNum.wsId !== wsModel.fakeWorkspace
         FadeLoader {

@@ -5,10 +5,6 @@ import qs.services
 import qs.services.dashboard
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
-import Quickshell
-import Quickshell.Wayland
-import Quickshell.Hyprland
 
 RoundCorner {
     id: cornerWidget

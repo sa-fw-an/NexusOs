@@ -1,5 +1,6 @@
 import qs
 import qs.modules.common
+import "logic/lockLogic.js" as Logic
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -14,6 +15,63 @@ Scope {
     signal shouldReFocus()
     signal unlocked(targetAction: var)
     signal failed()
+    signal released()          // the exit has played: LockScreen lets go of the session lock
+    signal fingerRetry()       // the sensor could not read that touch: not a try, touch again
+
+    // ---- who may unlock ------------------------------------------------------
+    // One number per lock. Each check is stamped with the number it was started under, and grant() refuses an
+    // answer for any other lock, so a late success can never open a later lock (Logic.mayGrant).
+    property int lockEpoch: 0
+    property int fingerTicket: 0
+    property int passwordTicket: 0
+    property int releaseTicket: 0
+
+    // A new lock (or a lock request while an unlock was playing): nothing from before counts any more
+    function beginLock(failures = 0) {
+        releaseTimer.stop();
+        root.releaseTicket = 0;
+        root.lockEpoch += 1;
+        GlobalStates.screenUnlocking = false;
+        root.reset();
+        root.resetFinger();
+        root.fingerFailures = failures;
+        root.tryFingerUnlock();
+    }
+
+    // The only way in. ticket: the lock this answer belongs to.
+    function grant(ticket, action, how) {
+        if (!Logic.mayGrant(ticket, root.lockEpoch, GlobalStates.screenLocked, GlobalStates.screenUnlocking)) {
+            console.warn(`[LockContext] ${how} success ignored: for lock ${ticket}, now ${root.lockEpoch} locked=${GlobalStates.screenLocked} unlocking=${GlobalStates.screenUnlocking}`);
+            return false;
+        }
+        const opens = action === LockContext.ActionEnum.Unlock;
+        if (opens) root.releaseTicket = root.lockEpoch;
+        if (opens && how === "finger") GlobalStates.lastFingerprintUnlock = Date.now(); // NexusOS Dynamic Island says so after the unlock
+        root.grantedBy = how;
+        root.unlocked(action);
+        return true;
+    }
+    property string grantedBy: "" // finger | password
+
+    // The lock UI leaves for `ms`, then released(); a lock request meanwhile cancels it (beginLock)
+    function startRelease(ms) {
+        if (!Logic.mayGrant(root.releaseTicket, root.lockEpoch, GlobalStates.screenLocked, GlobalStates.screenUnlocking)) return;
+        GlobalStates.screenUnlocking = true;
+        root.stopFingerPam();
+        pam.abort();
+        if (ms > 0) { releaseTimer.interval = ms; releaseTimer.restart(); }
+        else root.finishRelease();
+    }
+    function finishRelease() {
+        const ok = GlobalStates.screenLocked && GlobalStates.screenUnlocking && root.releaseTicket > 0 && root.releaseTicket === root.lockEpoch;
+        root.releaseTicket = 0;
+        if (ok) root.released();
+        else GlobalStates.screenUnlocking = false;
+    }
+    Timer {
+        id: releaseTimer
+        onTriggered: root.finishRelease()
+    }
 
     // These properties are in the context and not individual lock surfaces
     // so all surfaces can share the same state.
@@ -33,24 +91,22 @@ Scope {
     property bool fingerprintCheckCached: true // first check after a (re)load may use the cache
     onFingerprintsConfiguredChanged: {
         console.info(`[LockContext] fingerprintsConfigured=${fingerprintsConfigured} locked=${GlobalStates.screenLocked}`);
-        if (fingerprintsConfigured && GlobalStates.screenLocked) { resetFinger(); tryFingerUnlock(); }
     }
 
     // ---- Fingerprint UI state (LockSurface reads these) ----------------------
     // Settings › Fingerprint › "Use fingerprint to unlock the screen"
     readonly property bool fingerprintUnlockAllowed: Config.options?.lock?.fingerprint?.unlock ?? true
     readonly property bool fingerprintEnabled: fingerprintsConfigured && fingerprintUnlockAllowed
-    onFingerprintEnabledChanged: if (!fingerprintEnabled) stopFingerPam();
+    onFingerprintEnabledChanged: if (fingerprintEnabled) tryFingerUnlock(); else stopFingerPam(); // (the tries already used stay used)
     readonly property bool fingerScanning: fingerPam.active   // the sensor is listening
-    property bool fingerSucceeded: false    // matched; the unlock follows a short beat later
+    property bool fingerSucceeded: false    // matched; the check shows while the lock leaves
     readonly property int fingerTriesLeft: Math.max(0, fingerMaxFailures - fingerFailures)
     // idle | scanning | success | lockedOut
     readonly property string fingerState: fingerSucceeded ? "success"
         : !fingerprintEnabled ? "idle"
         : fingerFailures >= fingerMaxFailures ? "lockedOut"
         : fingerScanning ? "scanning" : "idle"
-    // A counted failed try. realTouch: a finger was read but didn't match (vs. a sensor error).
-    signal fingerFailed(bool realTouch)
+    signal fingerFailed() // a counted try: a finger was read and didn't match
     // Safety net: whenever the screen is locked, make sure a fingerprint scan is
     // running (covers every way the lock can come up: boot, SUPER+L, idle, lid).
     // Only ticks while locked; retries still respect the back-off.
@@ -67,6 +123,35 @@ Scope {
     onPhysicalAwakeChanged: {
         console.info(`[LockContext] physical screens ${physicalAwake ? "awake" : "asleep"}: fingerprint ${physicalAwake ? "may listen" : "stops"}`);
         if (!physicalAwake) stopFingerPam();
+        else root.fingerErrorStreak = 0; // (the timer below starts it at once)
+    }
+    // A key, the mouse, the lid or the end of a suspend: someone is here. Don't wait for the next look at the
+    // screens, nor for the pause after a sensor error (DMS retries on resume and lid open the same way).
+    property real lastScreenLook: 0
+    property real lastEarlyRetry: 0
+    function someoneIsHere() {
+        if (!GlobalStates.screenLocked || !root.fingerprintEnabled) return;
+        const now = Date.now();
+        if (!root.physicalAwake) {
+            if (now - root.lastScreenLook < 500) return;
+            root.lastScreenLook = now;
+            Hyprland.refreshMonitors();
+        } else if (fingerRetryTimer.running && root.fingerErrorStreak > 0 && now - root.lastEarlyRetry > 30000) {
+            root.lastEarlyRetry = now; // once in 30 s (noctalia): a hot sensor must cool down
+            root.tryFingerUnlock();
+        }
+    }
+    // displays.lua rewrites this file on every lid switch and lights the panel 250 ms after it opens
+    FileView {
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/nexus-displays-status.json`
+        watchChanges: true
+        printErrors: false
+        onFileChanged: { reload(); if (GlobalStates.screenLocked) lidWake.restart(); }
+    }
+    Timer {
+        id: lidWake
+        interval: 400
+        onTriggered: root.someoneIsHere()
     }
     Timer {
         interval: 3000
@@ -80,8 +165,7 @@ Scope {
         running: GlobalStates.screenLocked && root.fingerprintEnabled && root.physicalAwake
         triggeredOnStart: true
         onTriggered: {
-            if (!fingerPam.active && !fingerRetryTimer.running && root.fingerFailures < root.fingerMaxFailures)
-                root.tryFingerUnlock();
+            if (!fingerRetryTimer.running) root.tryFingerUnlock();
         }
     }
     // A locked session with fingerprints not yet detected (fprintd still starting
@@ -119,14 +203,24 @@ Scope {
         root.clearText();
         root.unlockInProgress = false;
         root.failureReason = "";
+        root.grantedBy = "";
+        pam.abort(); // a password check still running belongs to the lock that is over
         stopFingerPam();
+        root.fingerSucceeded = false;
+        passwordClearTimer.stop();
     }
 
     Timer {
         id: passwordClearTimer
         interval: 10000
+        // 10 s after the last key: only what was typed goes. The sensor keeps listening and a check keeps running.
         onTriggered: {
-            root.reset();
+            if (pam.active || GlobalStates.screenUnlocking) { restart(); return; }
+            root.resetTargetAction();
+            root.clearText();
+            root.unlockInProgress = false;
+            root.failureReason = "";
+            stop();
         }
     }
 
@@ -143,10 +237,23 @@ Scope {
         // NexusOS: Enter on an empty field does nothing (GNOME / macOS). PAM would fail it, and pam_faillock
         // counts that as a wrong password: three stray Enters locked the account for 10 minutes.
         if (root.currentText.length === 0 || root.unlockInProgress) return;
+        if (!GlobalStates.screenLocked || GlobalStates.screenUnlocking) return;
         root.alsoInhibitIdle = alsoInhibitIdle;
         root.pamLastMessage = "";
         root.unlockInProgress = true;
-        pam.start();
+        root.passwordTicket = root.lockEpoch;
+        if (!pam.start()) root.unlockInProgress = false;
+    }
+    Timer { // a password check that never answers must not leave the field dead (DMS passwdActiveTimeout)
+        interval: 30000
+        running: pam.active
+        onTriggered: {
+            console.warn("[LockContext] password check gave no answer in 30 s: stopped");
+            pam.abort();
+            root.unlockInProgress = false;
+            root.clearText();
+            root.shouldReFocus();
+        }
     }
 
     // NexusOS: fingerprint retries back off and stop after a few failures.
@@ -155,19 +262,23 @@ Scope {
     // 5 wrong fingers per lock, then password only (resets the next time the screen locks)
     readonly property int fingerMaxFailures: 5
     property real fingerStartedAt: 0
-    // Only a finger that was read and didn't match counts as a try. pam_fprintd says
-    // "Failed to match fingerprint" for exactly that; anything else ending the
-    // conversation (daemon not ready, device busy/error) is retried with back-off.
+    // Only a finger that was read and didn't match counts as a try. With max-tries=1 pam_fprintd returns
+    // PAM_MAXTRIES for exactly that (its message "Failed to match fingerprint" is translated, so it is only a
+    // second sign); anything else ending the conversation (daemon not ready, device busy/error) is retried
+    // with back-off.
     property bool fingerMismatchSeen: false
     property string fingerLastMessage: ""
     property int fingerErrorStreak: 0
 
     function tryFingerUnlock() {
-        if (!root.fingerprintEnabled || fingerPam.active || root.fingerSucceeded || !root.physicalAwake) return;
-        if (root.fingerFailures >= root.fingerMaxFailures) return; // password only now
+        if (!Logic.mayListen({ locked: GlobalStates.screenLocked, unlocking: GlobalStates.screenUnlocking,
+            enabled: root.fingerprintEnabled, awake: root.physicalAwake, active: fingerPam.active,
+            succeeded: root.fingerSucceeded, failures: root.fingerFailures, max: root.fingerMaxFailures })) return;
+        fingerRetryTimer.stop();
         root.fingerStartedAt = Date.now();
         root.fingerMismatchSeen = false;
         root.fingerLastMessage = "";
+        root.fingerTicket = root.lockEpoch;
         const ok = fingerPam.start();
         console.info(`[LockContext] fingerPam start ok=${ok} failures=${root.fingerFailures} errorStreak=${root.fingerErrorStreak}`);
     }
@@ -192,17 +303,6 @@ Scope {
         }
     }
 
-    // Matched: let the lock show the check for a beat, then unlock.
-    Timer {
-        id: fingerUnlockBeat
-        interval: 380
-        onTriggered: {
-            if (GlobalStates.screenLocked) root.unlocked(root.targetAction);
-            stopFingerPam();
-            root.fingerSucceeded = false;
-        }
-    }
-
     Process {
         id: fingerprintCheckProc
         running: true
@@ -220,13 +320,14 @@ Scope {
         }
         onExited: (exitCode, exitStatus) => {
             const out = fingerprintOutputCollector.text;
-            const found = exitCode === 0 && out.includes("Fingerprints for user");
+            const seen = Logic.enrolled(exitCode, out, root.fingerprintsConfigured);
+            const found = seen.enrolled && seen.sure;
             console.info(`[LockContext] fprintd-list exit=${exitCode} enrolled=${found} try=${root.fingerprintCheckTries}`
                 + (found ? "" : ` out="${(out + fingerprintErrorCollector.text).trim().replace(/\s+/g, " ").slice(0, 160)}"`));
-            root.fingerprintsConfigured = found;
+            root.fingerprintsConfigured = seen.enrolled;
             // Not found: fprintd may still be starting / the sensor not probed yet (boot),
             // or polkit not ready. Re-check a few times, and keep re-checking while locked.
-            if (!found && (root.fingerprintCheckTries < 5 || GlobalStates.screenLocked)) {
+            if (!seen.sure && (root.fingerprintCheckTries < 5 || GlobalStates.screenLocked)) {
                 fingerprintRecheck.interval = root.fingerprintCheckTries < 5 ? 3000 : 10000;
                 fingerprintRecheck.restart();
             }
@@ -249,8 +350,8 @@ Scope {
         // pam_unix won't send any important messages so all we need is the completion status.
         onCompleted: result => {
             if (result == PamResult.Success) {
-                root.unlocked(root.targetAction);
-                stopFingerPam();
+                root.grant(root.passwordTicket, root.targetAction, "password");
+                if (!GlobalStates.screenUnlocking) root.unlockInProgress = false; // refused, or a power action
             } else {
                 const msg = root.pamLastMessage;
                 const mins = msg.match(/(\d+)\s+minutes?\s+left/);
@@ -275,6 +376,8 @@ Scope {
         onPamMessage: {
             root.fingerLastMessage = this.message;
             if (this.message.includes("Failed to match")) root.fingerMismatchSeen = true;
+            // other errors inside a conversation are "place / remove your finger again": a bad read, not a try
+            else if (this.messageIsError) root.fingerRetry();
         }
 
         onCompleted: result => {
@@ -282,29 +385,19 @@ Scope {
             if (result == PamResult.Success) {
                 console.info(`[LockContext] fingerPam matched after ${took} ms`);
                 root.fingerErrorStreak = 0;
-                root.fingerSucceeded = true;
-                fingerUnlockBeat.restart();
-                GlobalStates.lastFingerprintUnlock = Date.now(); // NexusOS Dynamic Island (after the unlock is on its way)
+                root.fingerSucceeded = true; // the check shows while the lock leaves: no waiting for it
+                const opens = root.targetAction === LockContext.ActionEnum.Unlock;
+                if (!root.grant(root.fingerTicket, root.targetAction, "finger") || !opens) root.fingerSucceeded = false;
                 return;
             }
-            let reason;
-            if (root.fingerMismatchSeen) {
-                // a real wrong finger: count it and listen again right away
-                reason = "no-match";
-                root.fingerErrorStreak = 0;
+            const end = Logic.classify({ noMatch: root.fingerMismatchSeen || result == PamResult.MaxTries, took: took,
+                timeoutMs: 600000, streak: root.fingerErrorStreak }); // timeout=600 in pam/fprintd.conf
+            const reason = end.reason;
+            root.fingerErrorStreak = end.streak;
+            fingerRetryTimer.interval = end.retryMs;
+            if (end.counts) {
                 root.fingerFailures += 1;
-                fingerRetryTimer.interval = 400;
-                root.fingerFailed(true);
-            } else if (took > 590000) {
-                // nobody touched the sensor for 10 min: not a failed try, just listen again
-                reason = "timeout";
-                root.fingerErrorStreak = 0;
-                fingerRetryTimer.interval = 500;
-            } else {
-                // daemon/device error or not ready: doesn't count; growing pause (max 30 s) so it can't spin
-                reason = "error";
-                root.fingerErrorStreak += 1;
-                fingerRetryTimer.interval = Math.min(30000, 1000 * Math.pow(2, root.fingerErrorStreak));
+                root.fingerFailed();
             }
             console.info(`[LockContext] fingerPam ended result=${result} reason=${reason} took=${took} ms failures=${root.fingerFailures}/${root.fingerMaxFailures} msg="${root.fingerLastMessage}" retryIn=${fingerRetryTimer.interval}`);
             if (root.fingerFailures < root.fingerMaxFailures && GlobalStates.screenLocked && root.physicalAwake)

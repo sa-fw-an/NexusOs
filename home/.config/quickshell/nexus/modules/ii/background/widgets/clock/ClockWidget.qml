@@ -6,25 +6,49 @@ import qs.services.pulse
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
-import qs.modules.common.widgets.widgetCanvas
 import qs.modules.ii.background.widgets
+import qs.modules.ii.background.widgets.place
 
 AbstractBackgroundWidget {
     id: root
 
-    // NexusOS drag: follow the pointer 1:1 (the springy x/y Behavior made the clock trail and
-    // overshoot while dragged); on release snap to the 8 px grid with the short spring.
-    animateXPos: !root.pressed
-    animateYPos: !root.pressed
-    Connections { target: root; function onReleased() { Qt.callLater(root.nexusSnap); } }
-    function nexusSnap() {
-        if (root.placementStrategy !== "free") return;
-        const sx = Math.max(0, Math.min(root.scaledScreenWidth - root.width, Math.round(root.x / 8) * 8));
-        const sy = Math.max(0, Math.min(root.scaledScreenHeight - root.height, Math.round(root.y / 8) * 8));
-        if (sx === root.x && sy === root.y) return;
-        root.x = sx; root.y = sy;
-        root.targetX = sx; root.targetY = sy;
-        root.configEntry.x = sx; root.configEntry.y = sy;
+    // Moved like the cards (place/Grab.qml), but not on their grid: it stays where it is dropped and sticks to
+    // the margins, the middle of the screen and card edges. It follows the pointer 1:1; an outline shows the
+    // place when it will land somewhere else (an edge, or the nearest free place). Right click or Esc puts it back.
+    draggable: false
+    scale: 1
+    cursorShape: held ? Qt.ClosedHandCursor : placementStrategy === "free" ? Qt.OpenHandCursor : Qt.ArrowCursor
+    property bool held: false
+    property var land: null
+    readonly property bool elsewhere: land !== null && Math.abs(land.x - grab.itemX) + Math.abs(land.y - grab.itemY) > 2
+    animateXPos: !held
+    animateYPos: !held
+    acceptedButtons: held ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton // a right click opens the desktop menu, as before
+    function stopMove() { grab.cancel(); }
+    onHeldChanged: WidgetRegistry.clockHeld = held ? root : null
+    Component.onDestruction: if (WidgetRegistry.clockHeld === root) WidgetRegistry.clockHeld = null
+    function publishSize() { if (!GlobalStates.screenLocked && width > 40 && height > 40) WidgetRegistry.clockSize = Qt.size(width, height); }
+    onWidthChanged: publishSize()
+    onHeightChanged: publishSize()
+    Grab {
+        id: grab
+        area: root
+        space: root.parent
+        armed: root.placementStrategy === "free" && !GlobalStates.screenLocked
+        onStarted: root.held = true
+        onMoved: root.land = WidgetRegistry.clockPlace(itemX, itemY, root.width, root.height, root.scaledScreenWidth, root.scaledScreenHeight)
+        onDropped: { if (root.land) WidgetRegistry.moveClock(root.land.x, root.land.y); root.held = false; root.land = null; }
+        onCancelled: { root.held = false; root.land = null; }
+    }
+    Rectangle {
+        visible: root.held && root.land !== null && root.elsewhere
+        parent: root.parent
+        x: root.land?.x ?? 0; y: root.land?.y ?? 0
+        width: root.width; height: root.height
+        radius: Appearance.rounding.windowRounding
+        color: Qt.alpha(Appearance.colors.colPrimary, 0.22)
+        border.width: 2
+        border.color: Appearance.colors.colPrimary
     }
 
     configEntryName: "clock"
@@ -37,8 +61,8 @@ AbstractBackgroundWidget {
     readonly property bool shouldShow: (!Config.options.background.widgets.clock.showOnlyWhenLocked || GlobalStates.screenLocked)
     property bool wallpaperSafetyTriggered: false
     needsColText: clockStyle === "digital"
-    x: forceCenter ? ((root.screenWidth - root.width) / 2) : targetX
-    y: forceCenter ? ((root.screenHeight - root.height) / 2) : targetY
+    x: forceCenter ? ((root.screenWidth - root.width) / 2) : held ? grab.itemX : targetX
+    y: forceCenter ? ((root.screenHeight - root.height) / 2) : held ? grab.itemY : targetY
     visibleWhenLocked: true
 
     property var textHorizontalAlignment: {

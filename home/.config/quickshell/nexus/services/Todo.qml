@@ -70,14 +70,13 @@ Singleton {
         path: Qt.resolvedUrl(root.filePath)
         onLoaded: {
             const fileContents = todoFileView.text()
-            try { // C03: a truncated file must not throw (keeps the list empty, file untouched)
+            try { // a truncated file must not throw (keeps the list empty, file untouched)
                 const l = JSON.parse(fileContents);
                 root.list = Array.isArray(l) ? l : [];
             } catch (e) {
                 console.warn("[To Do] unreadable todo file:", e);
                 return;
             }
-            console.log("[To Do] File loaded")
         }
         onLoadFailed: (error) => {
             if(error == FileViewError.FileNotFound) {

@@ -1,4 +1,4 @@
--- NexusOS: the minimize button of apps that draw their own header (GTK/libadwaita, Chromium CSD) works like
+-- the minimize button of apps that draw their own header (GTK/libadwaita, Chromium CSD) works like
 -- SUPER+H and the termbar's minimize: the window goes to special:minimized.
 -- Hyprland itself neither offers minimize to xdg apps nor handles their request; the xdgminimize plugin
 -- (~/src/nexus-hyprplugins/xdgminimize, rebuilt by nexus-update) advertises the capability and forwards
@@ -6,9 +6,112 @@
 local so = os.getenv("HOME") .. "/.local/lib/hypr/libxdgminimize.so"
 pcall(hl.plugin.load, so)
 
-hl.on("window.minimize", function(w, minimized)
+-- One way in and out for every minimize button, key and list (bar button, SUPER+H, app header, Dock, Alt+Tab, Mission):
+--   NXMIN.minimize(address)   the window flies into its Dock icon
+--   NXMIN.restore(address)    it comes back from there onto the desktop you are on, already focused
+-- The picture that flies is drawn by Mission's overlay (quickshell/mission/shell.qml, "flights"), which asks for the
+-- real window to go (NXMIN.hide) or to appear (NXMIN.reveal) once its picture covers it. Without an answer in time the
+-- window is moved the plain way, so nothing depends on the overlay running.
+-- Behaviour after GNOME Shell windowManager.js _minimizeWindow / _unminimizeWindow and KWin's Squash effect.
+NXMIN = NXMIN or {}
+NXMIN.wait = NXMIN.wait or {}      -- address -> pending fallback timer
+local LIMBO = "special:minimized"
+
+local function get(addr) return hl.get_window("address:" .. addr) end
+local function tag(addr, t) hl.dispatch(hl.dsp.window.tag({ tag = t, window = "address:" .. addr })) end
+local function later(ms, fn) return hl.timer(fn, { timeout = ms, type = "oneshot" }) end
+local function done(addr)
+    local t = NXMIN.wait[addr]
+    if t then t:set_enabled(false) end
+    NXMIN.wait[addr] = nil
+    return t ~= nil
+end
+local function on(v) return v == true or v == 1 end
+
+-- can the overlay show it? animations on, and the window's desktop is the one on its screen
+local function visible(w)
+    local ws, m = w.workspace, w.monitor
+    return ws and m and not ws.special and m.active_workspace and m.active_workspace.id == ws.id
+end
+local function animated() return on(hl.get_config("animations.enabled")) end
+
+local function announce(kind, w)
+    local m, tags = w.monitor, {}
+    for _, t in ipairs(type(w.tags) == "table" and w.tags or {}) do tags[#tags + 1] = (t:gsub("[|%c]", "")) end
+    hl.dispatch(hl.dsp.event(table.concat({ "mini:" .. kind, w.address, m.name,
+        math.floor(w.at.x - m.x), math.floor(w.at.y - m.y), math.floor(w.size.x), math.floor(w.size.y),
+        tonumber(hl.get_config("plugin.hyprbars.bar_height")) or 0, tonumber(hl.get_config("decoration.rounding")) or 0,
+        w.fullscreen or 0, table.concat(tags, ","), ((w.class or ""):gsub("[|%c]", "")), ((w.title or ""):gsub("%c", " ")) }, "|")))
+end
+
+-- the plain move, without the slide when `still`
+function NXMIN.hide(addr, still)
+    done(addr)
+    local w = get(addr)
+    if not w or (w.workspace and w.workspace.name == LIMBO) then return end
+    if still ~= false then tag(addr, "+nx-still") end
+    hl.dispatch(hl.dsp.window.move({ workspace = LIMBO, follow = false, window = "address:" .. addr }))
+    if still ~= false then later(120, function() if get(addr) then tag(addr, "-nx-still") end end) end
+end
+
+function NXMIN.minimize(addr)
+    local w = addr and get(addr) or hl.get_active_window()
+    if not w or not w.mapped then return end
+    local a = w.address
+    if (w.workspace and w.workspace.name == LIMBO) or NXMIN.wait[a] then return end
+    if not animated() or not visible(w) then return NXMIN.hide(a, false) end
+    NXMIN.wait[a] = later(180, function() NXMIN.hide(a, false) end)
+    announce("min", w)
+end
+
+function NXMIN.reveal(addr)
+    done(addr)
+    if not get(addr) then return end
+    tag(addr, "-nx-hid")
+    later(120, function() if get(addr) then tag(addr, "-nx-still") end end)
+end
+
+function NXMIN.restore(addr, to)
+    local w = addr and get(addr)
+    if w and NXMIN.wait[addr] and w.workspace and w.workspace.name ~= LIMBO then   -- changed your mind before it had left
+        done(addr)
+        announce("restore", w)
+        return true
+    end
+    if not w or not w.workspace or w.workspace.name ~= LIMBO then return false end
+    if NXDESK and NXDESK.leave then pcall(NXDESK.leave) end      -- "show desktop" is on: back to the real one first
+    local mon = hl.get_active_monitor()
+    local cur = hl.get_active_workspace()
+    to = to or (cur and cur.id)
+    if not to or to < 1 then return false end
+    local target = "address:" .. addr
+    local sp = hl.get_active_special_workspace and hl.get_active_special_workspace(mon)
+    local peek = sp and sp.name == LIMBO              -- the minimized windows are being shown: it is on screen already
+    local fly = animated() and not peek and cur and cur.id == to
+    if fly then tag(addr, "+nx-still"); tag(addr, "+nx-hid") end
+    hl.dispatch(hl.dsp.window.move({ workspace = to, follow = false, window = target }))
+    if peek then hl.dispatch(hl.dsp.workspace.toggle_special("minimized")) end
+    local nw = hl.get_config("cursor.no_warps")       -- the pointer stays where it is
+    hl.config({ cursor = { no_warps = true } })
+    hl.dispatch(hl.dsp.focus({ window = target }))
+    hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = target }))
+    hl.config({ cursor = { no_warps = on(nw) } })
+    if fly then
+        done(addr)
+        NXMIN.wait[addr] = later(700, function() NXMIN.reveal(addr) end)
+        announce("restore", get(addr))
+    end
+    return true
+end
+
+if not NXMIN.rules then
+    NXMIN.rules = true
+    hl.window_rule({ name = "nexus-min-still", match = { tag = "nx-still" }, no_anim = true })
+    hl.window_rule({ name = "nexus-min-hid", match = { tag = "nx-hid" }, opacity = "0 override 0 override 0 override" })
+    -- through NXMIN, so running this file again updates the handler without adding a second one
+    hl.on("window.minimize", function(w, minimized) return NXMIN.on_request(w, minimized) end)
+end
+function NXMIN.on_request(w, minimized)
     if not w or minimized == false then return end
-    local ws = w.workspace
-    if ws and ws.name == "special:minimized" then return end
-    hl.dispatch(hl.dsp.window.move({ workspace = "special:minimized", follow = false, window = "address:" .. w.address }))
-end)
+    NXMIN.minimize(w.address)
+end

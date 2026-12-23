@@ -11,8 +11,8 @@ Process {
     required property string sourceUrl;
     property string downloadUserAgent: Config.options?.networking.userAgent ?? ""
     
-    // C02 (ENGINEERING.md: positional args, never interpolate into `bash -c`): the path, URL and user agent are
-    // passed as $1..$3 of a fixed script, so a quote in a URL can no longer break out of the command.
+    // ENGINEERING.md: positional args, never interpolate into `bash -c`: the path, URL and user agent are
+    // passed as $1..$3 of a fixed script, so a quote in a URL cannot break out of the command.
     running: true
     command: ["bash", "-c",
         'ua=(); [ -n "$3" ] && ua=(-A "$3"); mkdir -p "$(dirname -- "$1")"; { [ -f "$1" ] || curl -sSL --proto =http,https "${ua[@]}" -o "$1" --url "$2"; } && file -- "$1"',

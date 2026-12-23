@@ -1,5 +1,5 @@
 #!/bin/sh
-# NexusOS perf: start a non-critical login component after the login burst has settled.
+# start a non-critical login component after the login burst has settled.
 #   nexus-late-start [--nice N] <min-delay-s> <command...>
 # Only delays while the Hyprland session is young (< 120 s, i.e. at login); later calls (profile
 # switches, manual restarts) start at once. "Settled" = system CPU busy < 40 % over one second,

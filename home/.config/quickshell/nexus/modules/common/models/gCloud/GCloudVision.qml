@@ -4,14 +4,12 @@ import qs.modules.common.functions
 import qs.modules.common.utils
 import qs.services
 import qs.modules.common
-import ".."
 
 GCloudApi {
     id: root
 
     readonly property string imageBase64FilePath: `${Directories.screenshotTemp}/vision_base64.txt`
     readonly property string payloadFilePath: `${Directories.screenshotTemp}/vision_payload.json`
-    property string uploadEndpoint: "https://uguu.se/upload"
 
     property bool tokenReady: GoogleCloud.tokenReady
     property bool onlineImageReady: false

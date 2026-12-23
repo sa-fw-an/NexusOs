@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NexusOS capture toolbar backend (gap-capture). Called by CaptureBar.qml after the toolbar has closed.
+# NexusOS capture toolbar backend. Called by CaptureBar.qml after the toolbar has closed.
 #   capture.sh shot <screen|window|active> <folder|clipboard> [output name] [window address]
 #   capture.sh pick                      click a window: prints its address (Esc prints nothing)
 #   capture.sh record screen <sound 0|1>

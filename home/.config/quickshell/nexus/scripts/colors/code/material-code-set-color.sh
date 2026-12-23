@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NexusOS: only for the Material Code extension; without it this just added an unknown key to settings.json.
+# only for the Material Code extension; without it this just added an unknown key to settings.json.
 # The palette reaches VS Code through ~/.config/nexusos/theme/nexus-vscode.py.
 compgen -G "$HOME/.*/extensions/*material-code*" >/dev/null || exit 0
 COLOR_FILE_PATH="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/user/generated/color.txt"

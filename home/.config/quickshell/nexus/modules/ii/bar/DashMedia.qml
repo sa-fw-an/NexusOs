@@ -1,18 +1,18 @@
 pragma ComponentBehavior: Bound
 import qs.services
-import qs.services.media
 import qs.services.dashboard
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.widgets.surface
-import qs.modules.common.functions
 import qs.modules.ii.bar.dashboard
 import qs.modules.ii.bar.dashboard.media
+import qs.modules.ii.bar.dashboard.listen
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Services.Pipewire
 
-// Media tab: the island's card (same component) + a small mixer: every app playing sound and the outputs.
+// Media tab: the island's card (same component), what was played lately, the outputs and inputs, and a small mixer: every
+// app playing sound, or the players to start while nothing plays.
 Item {
     id: root
     PwObjectTracker { objects: Audio.outputAppNodes.concat(Audio.outputDevices).concat(Audio.inputDevices) }
@@ -38,75 +38,19 @@ Item {
                     id: media
                     anchors.fill: parent
                     live: Dashboard.open
+                    showStart: false
                     showOutputPicker: false // one output list, the Output card on the right
                 }
             }
-            DashCard {
-                order: 1
-                Layout.fillWidth: true
-                Layout.fillHeight: true // fills the space under the card (was ~55 % empty)
-                title: Translation.tr("Apps playing")
-                StyledText {
-                    anchors.centerIn: parent
-                    visible: Audio.outputAppNodes.length === 0
-                    text: Translation.tr("No app is making sound")
-                    color: Appearance.colors.colOnSurfaceVariant
-                    font.pixelSize: Appearance.font.pixelSize.smallie
-                }
-                ListView {
-                    anchors.fill: parent
-                    clip: true
-                    spacing: Appearance.spacing.s
-                    model: Audio.outputAppNodes
-                    delegate: ColumnLayout {
-                        id: appRow
-                        required property var modelData
-                        width: ListView.view.width
-                        spacing: Appearance.spacing.xs
-                        RowLayout {
-                            Layout.fillWidth: true
-                            StyledText {
-                                Layout.fillWidth: true
-                                elide: Text.ElideRight
-                                text: Audio.appNodeDisplayName(appRow.modelData)
-                                color: Appearance.colors.colOnSurface
-                                font.pixelSize: Appearance.font.pixelSize.smallie
-                            }
-                            MaterialSymbol { // (GNOME Settings › Sound, pavucontrol): mute one app
-                                id: muteBtn
-                                readonly property bool muted: appRow.modelData.audio?.muted ?? false
-                                text: muted ? "volume_off" : "volume_up"
-                                iconSize: 16
-                                color: muted ? Appearance.colors.colError : Appearance.colors.colOnSurfaceVariant
-                                MouseArea {
-                                    id: muteMouse
-                                    anchors.fill: parent
-                                    anchors.margins: -4
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: if (appRow.modelData.audio) appRow.modelData.audio.muted = !muteBtn.muted
-                                }
-                                PopupToolTip { extraVisibleCondition: muteMouse.containsMouse; text: muteBtn.muted ? Translation.tr("Unmute") : Translation.tr("Mute") }
-                            }
-                            StyledText {
-                                text: `${Math.round((appRow.modelData.audio?.volume ?? 0) * 100)}%`
-                                color: Appearance.colors.colOnSurfaceVariant
-                                font.family: Appearance.font.family.numbers
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                            }
-                        }
-                        VolumeBar { Layout.fillWidth: true; audio: appRow.modelData.audio }
-                    }
-                }
-            }
+            RecentlyPlayed { order: 1; Layout.fillWidth: true; Layout.fillHeight: true }
         }
 
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: Appearance.spacing.m
-            // (GNOME Quick Settings / macOS Control Center Sound): outputs AND inputs; every device is
-            // listed (the list scrolls; it used to stop silently at four)
+            // GNOME Quick Settings / macOS Control Center Sound: outputs AND inputs; every device is
+            // listed (the list scrolls)
             Repeater {
                 model: [
                     { title: Translation.tr("Output"), sink: true, order: 2 },
@@ -118,7 +62,8 @@ Item {
                     readonly property var devices: devCard.modelData.sink ? Audio.outputDevices : Audio.inputDevices
                     order: devCard.modelData.order
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
+                    Layout.preferredHeight: devCard.contentTop + devCard.pad + Math.max(1, Math.min(4, devCard.devices.length)) * (Appearance.sizes.fieldHeight + Appearance.spacing.xs)
+                        + (devVolume.visible ? devVolume.height + Appearance.spacing.xs : 0) // as high as its rows; more than 4 scroll
                     title: devCard.modelData.title
                     StyledText {
                         anchors.centerIn: parent
@@ -192,6 +137,59 @@ Item {
                     }
                 }
             }
+            DashCard {
+                order: 4
+                visible: Audio.outputAppNodes.length > 0
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                title: Translation.tr("Apps playing")
+                ListView {
+                    anchors.fill: parent
+                    clip: true
+                    spacing: Appearance.spacing.s
+                    model: Audio.outputAppNodes
+                    delegate: ColumnLayout {
+                        id: appRow
+                        required property var modelData
+                        width: ListView.view.width
+                        spacing: Appearance.spacing.xs
+                        RowLayout {
+                            Layout.fillWidth: true
+                            StyledText {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                text: Audio.appNodeDisplayName(appRow.modelData)
+                                color: Appearance.colors.colOnSurface
+                                font.pixelSize: Appearance.font.pixelSize.smallie
+                            }
+                            MaterialSymbol { // GNOME Settings › Sound, pavucontrol: mute one app
+                                id: muteBtn
+                                readonly property bool muted: appRow.modelData.audio?.muted ?? false
+                                text: muted ? "volume_off" : "volume_up"
+                                iconSize: 16
+                                color: muted ? Appearance.colors.colError : Appearance.colors.colOnSurfaceVariant
+                                MouseArea {
+                                    id: muteMouse
+                                    anchors.fill: parent
+                                    anchors.margins: -4
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: if (appRow.modelData.audio) appRow.modelData.audio.muted = !muteBtn.muted
+                                }
+                                PopupToolTip { extraVisibleCondition: muteMouse.containsMouse; text: muteBtn.muted ? Translation.tr("Unmute") : Translation.tr("Mute") }
+                            }
+                            StyledText {
+                                text: `${Math.round((appRow.modelData.audio?.volume ?? 0) * 100)}%`
+                                color: Appearance.colors.colOnSurfaceVariant
+                                font.family: Appearance.font.family.numbers
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                            }
+                        }
+                        VolumeBar { Layout.fillWidth: true; audio: appRow.modelData.audio }
+                    }
+                }
+            }
+            PlayersCard { order: 4; visible: Audio.outputAppNodes.length === 0; Layout.fillWidth: true; Layout.fillHeight: true }
         }
     }
 }

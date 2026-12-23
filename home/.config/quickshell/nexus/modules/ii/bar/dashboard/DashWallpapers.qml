@@ -1,5 +1,4 @@
 pragma ComponentBehavior: Bound
-import qs
 import qs.services
 import qs.services.dashboard
 import qs.modules.common
@@ -28,7 +27,7 @@ Item {
     ]
     readonly property string scheme: Config.options.appearance.palette.type
     readonly property string current: Config.options.background.wallpaperPath ?? ""
-    // (Win11 Personalisation / our Settings › Wallpaper): open in the current wallpaper's folder,
+    // Win11 Personalisation / our Settings › Wallpaper: open in the current wallpaper's folder,
     // with a breadcrumb row, and scroll the current image into view
     readonly property string wallRoot: FileUtils.trimFileProtocol(`${Directories.pictures}/Wallpapers`)
     readonly property string currentDir: root.current.substring(0, root.current.lastIndexOf("/"))
@@ -162,7 +161,7 @@ Item {
             cellHeight: Math.max(1, Math.floor(height / fitRows))
             model: Wallpapers.folderModel
             boundsBehavior: Flickable.StopAtBounds
-            // (GNOME Background / macOS Wallpaper grids): Tab into the grid, arrows move, Enter previews
+            // GNOME Background / macOS Wallpaper grids: Tab into the grid, arrows move, Enter previews
             // (or opens a folder), Backspace goes up a folder
             activeFocusOnTab: true
             keyNavigationEnabled: true
@@ -204,7 +203,7 @@ Item {
                     color: Appearance.colors.colOnSurfaceVariant
                     font.pixelSize: Appearance.font.pixelSize.small
                 }
-                // (GNOME Background "Add picture…" / macOS "Add folder"): an empty folder is a dead end
+                // GNOME Background "Add picture…" / macOS "Add folder": an empty folder is a dead end
                 // without a way to put pictures in it
                 SettingsButton {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -273,7 +272,7 @@ Item {
                         visible: opacity > 0
                         Behavior on opacity { Anim { type: Anim.FastEffects } }
                     }
-                    HoverLayer { // (was an instant 0.08 veil)
+                    HoverLayer { 
                         radius: 0
                         hovered: wMouse.containsMouse
                         pressed: wMouse.pressed
@@ -295,8 +294,8 @@ Item {
     Item {
         id: preview
         anchors.fill: parent
-        // keeps the toolbar + scheme chips usable on top. hunt-dash2: follows the grid's top (was a fixed 92 px,
-        // so with the folder breadcrumb row showing, the preview covered the scheme chips it says stay usable)
+        // keeps the toolbar + scheme chips usable on top: follows the grid's top, which moves when the folder
+        // breadcrumb row shows
         anchors.topMargin: grid.y
         visible: Dashboard.wallPreview !== "" || wipe.r > 0
         // the wipe waits for the decoded image, so it never sweeps in an empty grey disc

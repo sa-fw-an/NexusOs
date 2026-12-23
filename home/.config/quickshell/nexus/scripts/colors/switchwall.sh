@@ -18,7 +18,7 @@ LOCK_FILE="$STATE_DIR/user/generated/.switchwall.lock"
 VENV_DIR="$(eval echo "${NEXUS_VIRTUAL_ENV:-$STATE_DIR/.venv}")"
 
 handle_kde_material_you_colors() {
-    # NexusOS: Plasma is gone (Qt colours come from qt6ct via nexus-qt.py); kde-material-you-colors needs
+    # Plasma is gone (Qt colours come from qt6ct via nexus-qt.py); kde-material-you-colors needs
     # plasma-apply-colorscheme, so only run it when that still exists.
     command -v plasma-apply-colorscheme >/dev/null || return 0
     # Check if Qt app theming is enabled in config
@@ -45,7 +45,7 @@ handle_kde_material_you_colors() {
 pre_process() {
     local mode_flag="$1"
     # Set GNOME color-scheme if mode_flag is dark or light
-    # NexusOS: the light/dark mode lives ONLY in gsettings (color-scheme + gtk-theme; GTK reads them through the
+    # the light/dark mode lives ONLY in gsettings (color-scheme + gtk-theme; GTK reads them through the
     # settings portal). gtk-{3,4}.0/settings.ini carry no theme/prefer-dark keys, so light really reaches GTK3.
     # Written only when changed (omarchy-theme-set-gnome set_if_changed), so a repeat switch triggers no app restyle.
     set_if_changed() { [[ "$(gsettings get "$1" "$2" 2>/dev/null)" == "'$3'" ]] || gsettings set "$1" "$2" "$3"; }
@@ -71,12 +71,12 @@ post_process() {
     local screen_height="$2"
     local wallpaper_path="$3"
 
-    # NexusOS: Qt colours first, then align GTK/Qt/icons with the NexusOS app theme (~/.config/nexusos/theme)
+    # Qt colours first, then align GTK/Qt/icons with the NexusOS app theme (~/.config/nexusos/theme)
     { handle_kde_material_you_colors; "$XDG_CONFIG_HOME/nexusos/theme/apply-app-theme.sh"; } 9>&- &
     "$SCRIPT_DIR/code/material-code-set-color.sh" 9>&- &
 }
 
-# ---------------------------------------------------------------- NexusOS: per-mode palette cache
+# ---------------------------------------------------------------- per-mode palette cache
 read_config() { # one jq call for everything the cache key / fast path needs
     local IFS=$'\x1f'
     read -r CFG_WALL CFG_TYPE CFG_ACCENT CFG_APPS CFG_FORCEDARK CFG_HARMONY CFG_THRESH CFG_BOOST CFG_PRESET < <(jq -r '
@@ -136,7 +136,7 @@ save_cache() { # copy the live outputs of the mode just generated into its cache
     printf '%s\n' "$key" > "$C/key"
 }
 
-# ---------------------------------------------------------------- NexusOS: colour presets
+# ---------------------------------------------------------------- colour presets
 # appearance.palette.source = "preset" + appearance.palette.preset = <id from presets.json>: colours come from the
 # preset (fixed surfaces + accents, per light/dark mode) instead of the wallpaper; a new wallpaper keeps them.
 # Rendered through matugen (`matugen json`) + generate_colors_material.py, so every app recolours as usual.
@@ -239,7 +239,7 @@ fast_mode_switch() { # mode-only change with a valid cache: copy cached files, n
         [[ -f "$C/tpl/$name" ]] || continue
         [[ -f "$out" && "$(<"$C/tpl/$name")" == "$(<"$out")" ]] && continue # unchanged: don't trigger reloads
         mkdir -p "${out%/*}"
-        # NexusOS: atomic + durable (tmp, fsync, rename): a crash mid-write must never leave a NUL-padded file
+        # atomic + durable (tmp, fsync, rename): a crash mid-write must never leave a NUL-padded file
         if command -v nexus-atomic-write >/dev/null; then nexus-atomic-write "$out" < "$C/tpl/$name"; else cp "$C/tpl/$name" "$out.tmp" && mv -f "$out.tmp" "$out"; fi
     done < <(list_templates)
     cp "$C/material_colors.scss" "$STATE_DIR/user/generated/material_colors.scss"
@@ -362,7 +362,7 @@ switch() {
 
     # Start Gemini auto-categorization if enabled
     aiStylingEnabled=$(jq -r '.background.widgets.clock.cookie.aiStyling' "$SHELL_CONFIG_FILE")
-    # NexusOS: a colour/mode-only change (--noswitch, same wallpaper) does no wallpaper work at all
+    # a colour/mode-only change (--noswitch, same wallpaper) does no wallpaper work at all
     local same_wall=""
     if [[ -n "$noswitch_flag" && "$imgpath" == "$(jq -r '.background.wallpaperPath' "$SHELL_CONFIG_FILE" 2>/dev/null)" ]]; then
         same_wall=1
@@ -479,7 +479,7 @@ switch() {
     fi
     [[ -n "$type_flag" ]] && matugen_args+=(--type "$type_flag") && generate_colors_material_args+=(--scheme "$type_flag")
     generate_colors_material_args+=(--termscheme "$terminalscheme" --blend_bg_fg)
-    # NexusOS: no --cache here. color.txt is matugen's kde_colors template (source colour); generate_colors_material.py
+    # no --cache here. color.txt is matugen's kde_colors template (source colour); generate_colors_material.py
     # wrote its OWN quantised colour over it on this path only, so the per-mode caches disagreed and a
     # dark -> light -> dark round trip swapped color.txt / tpl/kde_colors.
 
@@ -519,7 +519,7 @@ switch() {
 
     post_process
 
-    # NexusOS: cache this mode's outputs and precompute the other mode in the background, so the next
+    # cache this mode's outputs and precompute the other mode in the background, so the next
     # light/dark toggle is a file copy. Skipped for a one-off explicit --type (not saved in the config).
     if [[ -z "$type_given" ]]; then
         read_config
@@ -550,7 +550,7 @@ main() {
         local color="$1"
         jq --arg color "$color" '.appearance.palette.accentColor = $color' "$SHELL_CONFIG_FILE" > "$SHELL_CONFIG_FILE.tmp" && mv "$SHELL_CONFIG_FILE.tmp" "$SHELL_CONFIG_FILE"
     }
-    # NexusOS: where colours come from: auto (wallpaper), accent (accentColor), preset (palette.preset)
+    # where colours come from: auto (wallpaper), accent (accentColor), preset (palette.preset)
     set_palette_source() { # source [preset]
         jq --arg s "$1" --arg p "${2-}" '.appearance.palette.source = $s
             | .appearance.palette.preset = (if $s == "preset" then $p else "" end)' \
@@ -633,7 +633,7 @@ main() {
 
     # ask for the wallpaper BEFORE taking the lock. The picker waits on the user, and while it held
     # the lock every light/dark toggle and palette change queued behind it (then ran unlocked after 60 s).
-    # Cancel = no change (it used to go on with an empty path).
+    # Cancel = no change.
     if [[ -z "$imgpath" && -z "$color_given" && -z "$noswitch_flag" ]]; then
         cd "$(xdg-user-dir PICTURES)/Wallpapers/showcase" 2>/dev/null || cd "$(xdg-user-dir PICTURES)/Wallpapers" 2>/dev/null || cd "$(xdg-user-dir PICTURES)" || exit 1
         imgpath="$($HOME/.local/bin/nexus-pick-image 'Choose wallpaper' "$PWD")"
@@ -641,7 +641,7 @@ main() {
         image_given=1
     fi
 
-    # NexusOS: one run at a time (repeated clicks queue up; the last one wins)
+    # one run at a time (repeated clicks queue up; the last one wins)
     mkdir -p "$STATE_DIR/user/generated"
     exec 9>"$LOCK_FILE"
     flock -w 60 9
@@ -655,7 +655,7 @@ main() {
         fi
     fi
 
-    # NexusOS: a colour preset is active (only "auto" follows the wallpaper)
+    # a colour preset is active (only "auto" follows the wallpaper)
     palette_source="$(get_palette_source)"
     PRESET_ACTIVE=""
     if [[ "$palette_source" == "preset" ]]; then

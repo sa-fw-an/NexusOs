@@ -8,7 +8,6 @@ RippleButton {
     id: button
 
     required default property Item content
-    property bool extraActiveCondition: false
     property string tip: ""
     // named for AT-SPI / Orca (the bar exposed only unnamed frames; GNOME Shell panel buttons name themselves)
     Accessible.name: button.tip

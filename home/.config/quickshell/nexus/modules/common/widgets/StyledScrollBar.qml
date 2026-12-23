@@ -2,7 +2,6 @@ import qs.modules.common.motion
 import QtQuick
 import QtQuick.Controls
 import qs.modules.common
-import qs.modules.common.functions
 
 ScrollBar {
     id: root
@@ -20,7 +19,7 @@ ScrollBar {
         
         opacity: root.policy === ScrollBar.AlwaysOn || (root.active && root.size < 1.0) ? 0.5 : 0
         Behavior on opacity {
-            Anim { type: Anim.SlowEffects } // (was 350 ms literal)
+            Anim { type: Anim.SlowEffects } 
         }
     }
 }

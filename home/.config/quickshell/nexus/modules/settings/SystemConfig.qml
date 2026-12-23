@@ -1,6 +1,5 @@
 import QtQuick
 import qs.services
-import qs.modules.common.widgets
 import qs.modules.settings.components
 
 SettingsPage {

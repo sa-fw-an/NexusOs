@@ -1,5 +1,5 @@
 #!/bin/bash
-# NexusOS (custom/wm.lua): attention for windows that ask for it, GNOME style.
+# custom/wm.lua: attention for windows that ask for it, GNOME style.
 #   nexus-attention.sh <address> <class>   "“App” is ready" notification; Show brings the window to you
 #   nexus-attention.sh --bell              system bell sound (sound theme), if event sounds are on
 if [ "$1" = "--bell" ]; then

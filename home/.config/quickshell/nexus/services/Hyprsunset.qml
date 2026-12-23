@@ -4,7 +4,6 @@ import QtQuick
 import qs.modules.common
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import "../modules/common/sun/SunTimes.js" as Sun
 
 /**
@@ -18,7 +17,7 @@ Singleton {
 
     readonly property real gammaLowerLimit: 25
 
-    // gap-nightlight-sun: schedule "sun" = sunset to sunrise (GNOME Night Light), times from SunTimes.js (NOAA)
+    // schedule "sun" = sunset to sunrise (GNOME Night Light), times from SunTimes.js (NOAA)
     // at the time zone's reference city; "custom" = the from / to fields
     readonly property string schedule: Config.options?.light?.night?.schedule ?? "custom"
     property real sunLat: NaN
@@ -108,7 +107,6 @@ Singleton {
 
     onShouldBeOnChanged: ensureState()
     function ensureState() {
-        // console.log("[Hyprsunset] Ensuring state:", root.shouldBeOn, "Automatic mode:", root.automatic);
         if (!root.automatic || root.manualActive !== undefined)
             return;
         if (root.shouldBeOn) {
@@ -140,14 +138,12 @@ Singleton {
     function enableTemperature() {
         root.temperatureActive = true;
 
-        // console.log("[Hyprsunset] Enabling");
         root.startHyprsunset();
         Quickshell.execDetached(["bash", "-c", `hyprctl hyprsunset temperature ${root.colorTemperature}`]);
     }
 
     function disableTemperature() {
         root.temperatureActive = false;
-        // console.log("[Hyprsunset] Disabling");
         Quickshell.execDetached(["bash", "-c", `hyprctl hyprsunset temperature ${root.defaultColorTemperature}`]);
     }
 
@@ -176,7 +172,6 @@ Singleton {
                     root.temperatureActive = false;
                 else
                     root.temperatureActive = (output != root.defaultColorTemperature); // 6000 is the default when off
-                // console.log("[Hyprsunset] Fetched state:", output, "->", root.temperatureActive);
             }
         }
     }

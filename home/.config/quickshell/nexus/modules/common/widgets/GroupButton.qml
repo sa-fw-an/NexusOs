@@ -106,7 +106,7 @@ Button {
             if (event.button != Qt.LeftButton) return;
             root.click()
         }
-        onCanceled: () => { // C16: canceled() has no argument
+        onCanceled: () => { // canceled() has no argument
             root.down = false
         }
 

@@ -95,16 +95,6 @@ SettingsPage {
     }
 
     SettingsGroup {
-        title: Translation.tr("Content")
-        SettingsSwitchRow { // the only thing this policy still changes (WallpaperSelectorContent)
-            title: Translation.tr("“Homework” folder in the wallpaper picker")
-            subtitle: Translation.tr("Lists Pictures/homework next to your other folders.")
-            checked: Config.options.policies.weeb === 1
-            onToggled: v => Config.options.policies.weeb = v ? 1 : 0
-        }
-    }
-
-    SettingsGroup {
         title: Translation.tr("Cheat sheet")
         description: Translation.tr("The shortcut overview (Super+/).")
         SettingsRow {

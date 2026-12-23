@@ -11,18 +11,6 @@ Singleton {
      * @param {string} color2 - The color to take hue from.
      * @returns {Qt.rgba} The resulting color.
      */
-    function colorWithHueOf(color1, color2) {
-        var c1 = Qt.color(color1);
-        var c2 = Qt.color(color2);
-
-        // Qt.color hsvHue/hsvSaturation/hsvValue/alpha return 0-1
-        var hue = c2.hsvHue;
-        var sat = c1.hsvSaturation;
-        var val = c1.hsvValue;
-        var alpha = c1.a;
-
-        return Qt.hsva(hue, sat, val, alpha);
-    }
 
     /**
      * Returns a color with the saturation of color2 and the hue/value/alpha of color1.
@@ -31,17 +19,6 @@ Singleton {
      * @param {string} color2 - The color to take saturation from.
      * @returns {Qt.rgba} The resulting color.
      */
-    function colorWithSaturationOf(color1, color2) {
-        var c1 = Qt.color(color1);
-        var c2 = Qt.color(color2);
-
-        var hue = c1.hsvHue;
-        var sat = c2.hsvSaturation;
-        var val = c1.hsvValue;
-        var alpha = c1.a;
-
-        return Qt.hsva(hue, sat, val, alpha);
-    }
 
     /**
      * Returns a color with the given lightness and the hue, saturation, and alpha of the input color (using HSL).
@@ -62,10 +39,6 @@ Singleton {
      * @param {string} color2 - The color to take lightness from.
      * @returns {Qt.rgba} The resulting color.
      */
-    function colorWithLightnessOf(color1, color2) {
-        var c2 = Qt.color(color2);
-        return colorWithLightness(color1, c2.hslLightness);
-    }
 
     /**
      * Adapts color1 to the accent (hue and saturation) of color2 using HSL, keeping lightness and alpha from color1.
@@ -131,10 +104,6 @@ Singleton {
      * @param {string} color - The color to check (any Qt.color-compatible string).
      * @returns {boolean} True if dark, false otherwise.
      */
-    function isDark(color) {
-        var c = Qt.color(color);
-        return c.hslLightness < 0.5;
-    }
 
     /**
      * Clamps a value to the inclusive range [0, 1].

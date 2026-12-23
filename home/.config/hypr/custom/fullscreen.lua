@@ -1,4 +1,4 @@
--- NexusOS: macOS-style fullscreen spaces.  Loaded from custom/general.lua.
+-- macOS-style fullscreen spaces.  Loaded from custom/general.lua.
 --
 -- Hyprland allows one fullscreen window per workspace, so fullscreening a second window on the same
 -- desktop un-fullscreens the first. Here a window that enters real fullscreen (SUPER+F, F11, an app

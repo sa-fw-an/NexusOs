@@ -1,5 +1,5 @@
 
--- NexusOS: accessibility (AT-SPI) is ON so Orca and other assistive tools can read apps. Settings → Accessibility →
+-- accessibility (AT-SPI) is ON so Orca and other assistive tools can read apps. Settings → Accessibility →
 -- "Screen reader support" off creates ~/.config/nexusos/a11y-off, which restores the old per-app opt-out.
 if is_file_exists(HOME .. "/.config/nexusos/a11y-off") then
     hl.env("NO_AT_BRIDGE", "1")
@@ -23,11 +23,11 @@ hl.on("hyprland.start", function() hl.exec_cmd("swaybg -m fill -i /var/lib/nexus
 -- let Plymouth exit. Scoped sudo rule: /etc/sudoers.d/zz-nexus-plymouth-handoff
 hl.on("hyprland.start", function() hl.exec_cmd("sh -c 'sleep 0.3; sudo -n /usr/bin/plymouth quit --retain-splash'") end)
 
--- NexusOS: Qt apps use qt6ct + Darkly with the NexusOS palette (no Plasma); colours written by
+-- Qt apps use qt6ct + Darkly with the NexusOS palette (no Plasma); colours written by
 -- ~/.config/nexusos/theme/nexus-qt.py into ~/.config/qt6ct/colors/NexusOS.conf
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 
--- NexusOS: cursor theme for apps (XWayland and Qt apps read these; without them they fell back to the
+-- cursor theme for apps (XWayland and Qt apps read these; without them they fell back to the
 -- default X cursor at another size). Settings → Accessibility → Cursor size updates them live.
 hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")
 hl.env("XCURSOR_SIZE", "24")

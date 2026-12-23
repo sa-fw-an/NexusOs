@@ -1,6 +1,5 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
-import qs
 import qs.modules.common
 import QtQuick
 import Quickshell
@@ -14,8 +13,8 @@ Singleton {
     property var clock: SystemClock {
         id: clock
         precision: {
-            // NexusOS: seconds only when the user asked for them. Locked used to force per-second ticks,
-            // but the lock clock shows h:mm (second hand only with time.secondPrecision): 1 wakeup/s for nothing.
+            // seconds only when the user asked for them. The lock clock shows h:mm too, so it needs no per-second
+            // wakeups either.
             if (Config.options.time.secondPrecision)
                 return SystemClock.Seconds;
             return SystemClock.Minutes;
@@ -72,7 +71,7 @@ Singleton {
             root.uptimeSeconds = uptimeSeconds;
             const formatted = root.formatDuration(uptimeSeconds, true);
             uptime = formatted;
-            interval = 60000; // NexusOS perf: minute resolution
+            interval = 60000; // minute resolution
         }
     }
 

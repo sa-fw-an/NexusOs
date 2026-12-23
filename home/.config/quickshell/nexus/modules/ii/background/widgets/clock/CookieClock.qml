@@ -5,8 +5,6 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
-import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import Quickshell.Io
 
 import qs.modules.ii.background.widgets.clock.dateIndicator
@@ -21,8 +19,8 @@ Item {
 
     property color colShadow: Appearance.colors.colShadow
     property color colBackground: Appearance.colors.colPrimaryContainer
-    // the Ink style turns primaryContainer into solid ink (paper-on-ink in dark mode), so the accent
-    // hands/marks were pale on pale; there the face draws in its own on-colour instead
+    // the Ink style turns primaryContainer into solid ink (paper-on-ink in dark mode), so the accent hands/marks
+    // would be pale on pale; there the face draws in its own on-colour instead
     readonly property bool inkFace: Appearance.style.ink
     readonly property color colInk: Appearance.colors.colOnPrimaryContainer
     property color colOnBackground: root.inkFace ? ColorUtils.mix(root.colInk, Appearance.colors.colPrimaryContainer, 0.35)
@@ -53,7 +51,6 @@ Item {
     function setClockPreset(category) {
         if (!Config.options.background.widgets.clock.cookie.aiStyling) return;
         if (category === "") return;
-        print("[Cookie clock] Setting clock preset for category: " + category)
         // "abstract", "anime", "city", "minimalist", "landscape", "plants", "person", "space"
         if (category == "abstract") {
             applyStyle(9, "none", "fill", "medium", "dot", "bubble")

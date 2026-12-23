@@ -6,7 +6,6 @@ import qs.modules.common.widgets
 import qs.modules.common.widgets.surface
 import qs.modules.common.widgets.states
 import qs.modules.common.motion
-import qs.modules.common.functions
 import qs.modules.ii.captureBar.flow
 import QtQuick
 import QtQuick.Layouts
@@ -16,7 +15,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 
 /**
- * NexusOS capture toolbar (gap-capture), macOS Screenshot (Cmd+Shift+5) behaviour on SUPER+SHIFT+5:
+ * NexusOS capture toolbar, macOS Screenshot (Cmd+Shift+5) behaviour on SUPER+SHIFT+5:
  * a flat toolbar at the bottom centre: Close | Entire screen · Window · Selection | Record screen · Record selection |
  * Options | Capture. Pick a mode (click, arrows or 1–5), then Capture / Enter (double-click a mode = go). Options:
  * save to Pictures/Screenshots or the clipboard only, a 5 / 10 s timer, sound for recordings; remembered in
@@ -272,7 +271,7 @@ Scope {
                 anchors.fill: parent
                 focus: true
                 opacity: root.open ? 1 : 0
-                Behavior on opacity { Anim { type: Anim.FastEffects; baseDuration: root.open ? 140 : 110 } }
+                Behavior on opacity { id: fade; Anim { type: Anim.FastEffects; baseDuration: fade.targetValue > 0 ? 140 : 110 } }
 
                 Keys.onPressed: event => {
                     const k = event.key;

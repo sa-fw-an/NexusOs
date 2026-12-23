@@ -17,6 +17,6 @@ Rectangle {
         case StyledRectangle.ContentLayer.Group: return C.Appearance.colors.colLayer2;
         case StyledRectangle.ContentLayer.Subgroup: return C.Appearance.colors.colLayer3;
         case StyledRectangle.ContentLayer.Control: return C.Appearance.colors.colLayer4;
-        default: return C.Appearance.colors.colLayer1; // C19: each case returns (no fall-through)
+        default: return C.Appearance.colors.colLayer1; // each case returns (no fall-through)
     }
 }

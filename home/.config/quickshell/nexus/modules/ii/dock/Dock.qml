@@ -2,9 +2,7 @@ pragma ComponentBehavior: Bound
 import qs
 import qs.services
 import qs.services.core
-import qs.services.dashboard
 import qs.modules.common
-import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.common.motion
 import qs.modules.ii.dock.preview
@@ -26,7 +24,7 @@ Scope {
 
     // ---------------------------------------------------------------- options
     readonly property real nominalIconSize: Math.round(Math.max(32, Math.min(104, (Config.options?.dock.height ?? 60) * 56 / 60)))
-    // (macOS: the Dock shrinks its icons once it fills the screen): with many apps or minimized windows the
+    // macOS: the Dock shrinks its icons once it fills the screen: with many apps or minimized windows the
     // dock fits the narrowest screen it is on instead of running off both edges
     // (in icon units: slot 1.05, separator 0.3, side pads 0.22; `items` never reads iconSize, so no binding loop)
     readonly property real iconSize: {
@@ -55,17 +53,14 @@ Scope {
     readonly property int iconPixels: Math.ceil(iconSize * maxScale)
 
     // ------------------------------------------------------------------ colours
-    // NexusOS: opaque, like the Settings window (no glass): theme roles only, so light / dark and every
+    // opaque, like the Settings window (no glass): theme roles only, so light / dark and every
     // palette follow the shell theme. Surface = surfaceContainerLow (as the Dashboard panel), border = card border.
     readonly property bool dark: Appearance.m3colors.darkmode
     readonly property color accent: Appearance.colors.colPrimary
     readonly property color glassColor: Appearance.m3colors.m3surfaceContainerLow
     readonly property color glassBorder: Appearance.colors.colCardBorder
-    readonly property color glassHighlight: "transparent" // no top highlight (flat)
     readonly property color labelColor: Appearance.m3colors.m3surfaceContainerHigh
-    readonly property color labelBorder: Appearance.colors.colCardBorder
     readonly property color dotColor: Appearance.colors.colOnLayer0
-    readonly property color separatorColor: Appearance.colors.colSeparator
 
     // --------------------------------------------------------------------- data
     function keyFor(appId) {
@@ -197,6 +192,11 @@ Scope {
             key: "trash",
             kind: "trash"
         });
+        if (Config.options?.dock.showDesktop ?? true)
+            res.push({
+                key: "desktop",
+                kind: "desktop"
+            });
         return res;
     }
 
@@ -238,6 +238,8 @@ Scope {
             return Translation.tr("Applications");
         case "trash":
             return Translation.tr("Trash");
+        case "desktop":
+            return Translation.tr("Show desktop");
         }
         return "";
     }
@@ -410,7 +412,8 @@ Scope {
         const ws = HyprlandData.activeWorkspace;
         if (!ws)
             return `"e+0"`;
-        return ws.id > 0 ? `${ws.id}` : `"name:${ws.name}"`;
+        const back = /^nx-desktop-(\d+)$/.exec(ws.name ?? ""); // the desktop is shown: the one its windows are on
+        return ws.id > 0 ? `${ws.id}` : back ? back[1] : `"name:${ws.name}"`;
     }
 
     function focusAddress(addr) {
@@ -418,12 +421,15 @@ Scope {
             return;
         const w = HyprlandData.windowByAddress[addr];
         // One Lua call so the steps run in order; the pointer must not jump to the window.
-        let lua = `function() local nw = hl.get_config("cursor.no_warps"); hl.config({ cursor = { no_warps = true } }); `;
-        if (w?.workspace?.name === "special:minimized")
-            lua += `hl.dispatch(hl.dsp.window.move({ workspace = ${root.activeWsSelector()}, follow = false, window = "address:${addr}" })); `;
+        let lua = `function() local nw = hl.get_config("cursor.no_warps"); hl.config({ cursor = { no_warps = true } }); if NXDESK then NXDESK.leave() end; `;
+        const min = w?.workspace?.name === "special:minimized";
+        if (min) // NXMIN (when loaded) flies the window out of its icon, and moves and focuses it by itself
+            lua += `if NXMIN then NXMIN.restore("${addr}") else hl.dispatch(hl.dsp.window.move({ workspace = ${root.activeWsSelector()}, follow = false, window = "address:${addr}" })); `;
         else
-            lua += ActiveScreen.bringLua(addr); // NexusOS: a window on a screen the user can't see comes to theirs
+            lua += ActiveScreen.bringLua(addr); // a window on a screen the user can't see comes to theirs
         lua += `hl.dispatch(hl.dsp.focus({ window = "address:${addr}" })); hl.dispatch(hl.dsp.window.bring_to_top()); `;
+        if (min)
+            lua += `end; `;
         lua += `hl.config({ cursor = { no_warps = nw } }) end`;
         Hyprland.dispatch(lua);
     }
@@ -516,6 +522,17 @@ Scope {
         Hyprland.dispatch(`hl.dsp.global("spotlight:apps")`);
     }
 
+    // Mission Control (separate shell, qs -c mission): every window at once
+    function openMission() {
+        Hyprland.dispatch(`hl.dsp.event("mc:toggle")`);
+    }
+
+    // Show desktop: custom/showdesktop.lua (hides every window; again: brings them back as they were)
+    readonly property bool desktopShown: (Hyprland.focusedWorkspace?.name ?? "").startsWith("nx-desktop-")
+    function toggleDesktop() {
+        Quickshell.execDetached([`${Quickshell.env("HOME")}/.local/bin/nexus-show-desktop`]);
+    }
+
     function moveAppTo(appKey, ws) {
         let lua = "function() ";
         for (const t of (root.running.map[appKey]?.toplevels ?? []))
@@ -550,12 +567,36 @@ Scope {
             "--method", "org.gnome.Nautilus.FileOperations2.EmptyTrash", "true", "{}"]);
     }
 
+    // ------------------------------------------------------- icon places for the minimize animation
+    // $XDG_RUNTIME_DIR/nexus-dock-icons.json: where each icon rests, in logical pixels of its screen. Written once the
+    // layout has settled and only when a place changed. Read by the mission shell (minimize / restore).
+    readonly property string iconPlaces: {
+        const screens = {};
+        for (const w of docks.instances)
+            if (w.settled && w.screen) screens[w.screen.name] = w.places;
+        return JSON.stringify({ screens: screens });
+    }
+    onIconPlacesChanged: placesDelay.restart()
+    onDragKeyChanged: placesDelay.restart()
+    Timer {
+        id: placesDelay
+        interval: 200
+        onTriggered: if (root.dragKey === "") placesFile.setText(root.iconPlaces + "\n")
+    }
+    FileView {
+        id: placesFile
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/nexus-dock-icons.json`
+        preload: false
+        printErrors: false
+    }
+
     // ------------------------------------------------------------------ windows
     Variants {
-        // NexusOS: every display by default; "Primary only" (Settings → Displays) = the primary display
+        id: docks
+        // every display by default; "Primary only" (Settings → Displays) = the primary display
         // (the one notifications use), falling back to the built-in panel
         model: {
-            const screens = Screens.screens; // NexusOS: no FALLBACK/zero-size screens (quickshell#919)
+            const screens = Screens.screens; // no FALLBACK/zero-size screens (quickshell#919)
             if ((Config.options?.dock.showOn ?? "all") !== "primary" || screens.length < 2)
                 return screens;
             // Remote Desktop screens always keep their dock: the remote user has no other one
@@ -614,13 +655,25 @@ Scope {
             readonly property real glassBottom: height - root.screenMargin
             readonly property real glassTop: glassBottom - root.glassHeight
             readonly property real iconBottom: glassBottom - root.bottomPad
+            readonly property var places: {
+                const top = (screen?.height ?? 0) - height + iconBottom - root.iconSize;
+                const at = c => [Math.round(contentLeft + c - root.iconSize / 2), Math.round(top), root.iconSize, root.iconSize];
+                const apps = {}, windows = {};
+                for (const it of root.items) {
+                    if (it.kind === "app") apps[it.appKey] = at(root.layout.centers[it.key]);
+                    else if (it.kind === "min") windows[it.address] = at(root.layout.centers[it.key]);
+                }
+                // the next minimized window lands before the trash; the centred dock grows half a slot to each side
+                return { side: "bottom", shown: !hidden, apps: apps, windows: windows, fallback: at(root.layout.centers["trash"] - root.slotWidth / 2) };
+            }
 
             // ---------------------------------------------------- magnification
             property real mx: width / 2
             readonly property bool magnifyOn: root.maxScale > 1.001 && hoverArea.containsMouse && !menu.open && !win.hidden
             property real amp: magnifyOn ? 1 : 0
             Behavior on amp {
-                Anim { type: win.magnifyOn ? Anim.EmphasizedDecel : Anim.EmphasizedAccel; baseDuration: win.magnifyOn ? 200 : 260 }
+                id: ampMove
+                Anim { type: ampMove.targetValue === 1 ? Anim.EmphasizedDecel : Anim.EmphasizedAccel; baseDuration: ampMove.targetValue === 1 ? 200 : 260 }
             }
             readonly property real range: root.iconSize * 2.6
             readonly property real gain: (root.maxScale - 1) * amp
@@ -723,7 +776,7 @@ Scope {
                 onTriggered: win.hidden = win.wantHidden && !win.engaged
             }
 
-            // NexusOS: arrive after an unlock (GlobalStates.justUnlocked), a beat after the bar
+            // arrive after an unlock (GlobalStates.justUnlocked), a beat after the bar
             property real unlockDrop: 0
             Connections {
                 target: GlobalStates
@@ -740,7 +793,8 @@ Scope {
 
             property real hideProgress: hidden ? 1 : 0
             Behavior on hideProgress {
-                Anim { type: win.hidden ? Anim.EmphasizedAccel : Anim.DefaultSpatial; baseDuration: win.hidden ? 260 : 340 }
+                id: hideMove // targetValue is set before the animation starts; win.hidden could still give the other direction's curve
+                Anim { type: hideMove.targetValue === 1 ? Anim.EmphasizedAccel : Anim.EmphasizedDecel; baseDuration: hideMove.targetValue === 1 ? 200 : 260 }
             }
 
             // Geometry of windows changes without IPC events (mouse drags); sample the
@@ -973,6 +1027,9 @@ Scope {
                 case "trash":
                     root.openTrash();
                     break;
+                case "desktop":
+                    root.toggleDesktop();
+                    break;
                 }
             }
 
@@ -980,8 +1037,7 @@ Scope {
                 const entries = [];
                 if (it.kind === "app") {
                     const tl = root.running.map[it.appKey]?.toplevels ?? [];
-                    // every window is listed up to 10; past that 9 and a row that opens the overview
-                    // (the old cap of 6 hid the rest without a word)
+                    // every window is listed up to 10; past that 9 and a row that opens Mission Control
                     const listed = tl.length > 10 ? tl.slice(0, 9) : tl;
                     for (const t of listed) {
                         const addr = root.addressOf(t);
@@ -994,7 +1050,7 @@ Scope {
                     if (listed.length < tl.length)
                         entries.push({
                             text: Translation.tr("%1 more windows").arg(tl.length - listed.length),
-                            action: () => { GlobalStates.overviewOpen = true; }
+                            action: () => root.openMission()
                         });
                     if (tl.length > 0)
                         entries.push({
@@ -1075,6 +1131,11 @@ Scope {
                     entries.push({
                         text: Translation.tr("Show applications"),
                         action: () => root.openAppsLauncher()
+                    });
+                } else if (it.kind === "desktop") {
+                    entries.push({
+                        text: root.desktopShown ? Translation.tr("Bring windows back") : Translation.tr("Show desktop"),
+                        action: () => root.toggleDesktop()
                     });
                 }
                 if (entries.length === 0)
@@ -1223,13 +1284,14 @@ Scope {
                     color: Appearance.m3colors.m3surfaceContainerHigh
                     border.width: 1
                     border.color: Appearance.colors.colCardBorder
-                    scale: shown ? 1 : 0.86
+                    scale: shown ? 1 : 0.96
                     transformOrigin: Item.Bottom
-                    Behavior on scale { Anim { type: Anim.FastSpatial } }
+                    Behavior on scale { id: tipGrow; Anim { type: Anim.EmphasizedDecel; baseDuration: tipGrow.targetValue === 1 ? 150 : 90 } }
                     opacity: shown ? 1 : 0
                     visible: opacity > 0
                     Behavior on opacity {
-                        Anim { type: Anim.FastEffects; baseDuration: tooltip.shown ? 120 : 90 }
+                        id: tipFade
+                        Anim { type: Anim.FastEffects; baseDuration: tipFade.targetValue === 1 ? 120 : 90 }
                     }
                     StyledText {
                         id: tipText

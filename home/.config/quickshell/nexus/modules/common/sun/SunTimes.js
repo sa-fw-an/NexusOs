@@ -1,5 +1,5 @@
 .pragma library
-// gap-nightlight-sun: sunrise / sunset for "Sunset to sunrise" night light (GNOME Settings › Displays › Night Light).
+// sunrise / sunset for "Sunset to sunrise" night light (GNOME Settings › Displays › Night Light).
 // sunTimes() is the NOAA General Solar Position approximation, copied from NexusOS services/MaterialThemeLoader.qml
 // (automatic light/dark), itself after https://gml.noaa.gov/grad/solcalc/solareqns.PDF. Location = the time zone's
 // reference city from /usr/share/zoneinfo/zone1970.tab (no GPS / geoclue needed; same as the theme schedule).

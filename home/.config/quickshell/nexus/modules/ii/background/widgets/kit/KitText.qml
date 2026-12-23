@@ -1,5 +1,4 @@
 import QtQuick
-import qs.modules.common
 import qs.modules.common.widgets
 
 // Static widget text: UI font, scales crisply.

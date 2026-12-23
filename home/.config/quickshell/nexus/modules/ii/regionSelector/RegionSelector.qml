@@ -18,7 +18,7 @@ Scope {
 
     property var action: RegionSelection.SnipAction.Copy
     property var selectionMode: RegionSelection.SelectionMode.RectCorners
-    // NexusOS: the overlay opens on the screen you're on only (one frozen frame, not one per output)
+    // the overlay opens on the screen you're on only (one frozen frame, not one per output)
     property string onScreen: ""
     // set by the capture toolbar only: where the picture goes ("folder" | "clipboard") and its timer
     property string saveTo: ""
@@ -41,7 +41,7 @@ Scope {
     }
     
     Variants {
-        model: Screens.screens // NexusOS: no FALLBACK/zero-size screens (quickshell#919)
+        model: Screens.screens // no FALLBACK/zero-size screens (quickshell#919)
         delegate: Loader {
             id: regionSelectorLoader
             required property var modelData

@@ -1,4 +1,4 @@
--- NexusOS window manners (hunt r3-wm): dialogs, attention, bells, minimized windows, system popups.
+-- NexusOS window manners: dialogs, attention, bells, minimized windows, system popups.
 -- Loaded from the end of custom/rules.lua (after every placement rule). Behaviour modelled on GNOME/mutter and
 -- macOS; see ~/.config/nexusos/CREDITS.md.
 NXWM = NXWM or {}
@@ -53,7 +53,7 @@ end
 local opened = {}   -- address -> time of the map (s), to ignore the activation every app makes at startup
 
 -- 1. A modal dialog of an app whose windows are all on ONE other desktop opens there, with its parent, and
---    asks for attention (GNOME). Before, a background app's "Save changes?" landed on whatever desktop you were on.
+--    asks for attention (GNOME).
 function NXWM.follow_parent(addr)
     local w = hl.get_window("address:" .. addr)
     if not w or not w.mapped or not has_tag(w, "nx-modal") then return end
@@ -114,6 +114,7 @@ local pending = {}
 function NXWM.restore_minimized(w)
     local ws = w and w.workspace
     if not ws or ws.name ~= "special:minimized" then return false end
+    if NXMIN and NXMIN.restore then return NXMIN.restore(w.address) end   -- custom/minimize.lua: comes back out of the Dock
     local mon = hl.get_active_monitor()
     local cur = hl.get_active_workspace()
     if not cur or not cur.id or cur.id < 1 then return false end

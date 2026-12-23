@@ -1,0 +1,12 @@
+# NexusOS: micro in the terminal's own colours, so it follows the palette and light / dark with kitty.
+# = micro's bundled "simple" scheme (MIT); the pairs it writes as "black on x" are unreadable in light mode,
+# where palette black is a light tone, so they are the terminal colours reversed instead.
+include "simple"
+color-link statusline "reverse"
+color-link hlsearch "reverse yellow"
+color-link error "reverse red"
+color-link todo "reverse yellow"
+color-link gutter-error "reverse red"
+color-link match-brace "reverse magenta"
+color-link indent-char "brightblack"
+color-link color-column "brightblack"

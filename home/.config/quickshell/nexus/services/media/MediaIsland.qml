@@ -5,6 +5,7 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.functions
+import qs.services.media.history
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -39,6 +40,7 @@ Singleton {
     readonly property bool hasMedia: !!root.player && root.player.playbackState !== MprisPlaybackState.Stopped
         && ((root.player.trackTitle ?? "").length > 0)
     readonly property bool playing: root.player?.isPlaying ?? false
+    readonly property int played: MediaHistory.list.length // keeps the list of played tracks going (Dashboard > Media)
     // pill shows for MPRIS media, or for any app currently playing audio
     readonly property bool showPill: root.hasMedia || AudioLevels.flowing || root.timerPill
     // pomodoro as the pill's resting state when nothing plays, and ahead of media while Focus mode is on

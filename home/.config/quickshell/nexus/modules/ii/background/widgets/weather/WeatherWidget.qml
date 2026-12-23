@@ -1,17 +1,14 @@
 import QtQuick
-import qs
 import qs.services
 import qs.modules.common
-import qs.modules.common.functions
 import qs.modules.common.widgets
-import qs.modules.common.widgets.widgetCanvas
 import qs.modules.ii.background.widgets
 
 AbstractBackgroundWidget {
     id: root
 
     configEntryName: "weather"
-    // NexusOS: keep the Weather service polling while the widget exists
+    // keep the Weather service polling while the widget exists
     Component.onCompleted: Weather.users++
     Component.onDestruction: Weather.users--
 

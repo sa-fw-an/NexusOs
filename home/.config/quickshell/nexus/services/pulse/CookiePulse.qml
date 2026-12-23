@@ -1,7 +1,6 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 
-import qs.modules.common.motion
 import QtQuick
 import Quickshell
 import qs.services.media

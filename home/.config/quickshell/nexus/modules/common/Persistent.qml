@@ -57,7 +57,8 @@ Singleton {
             id: persistentStatesJsonAdapter
 
             property string hyprlandInstanceSignature: ""
-            property bool screenLocked: false // NexusOS: re-lock if the shell restarts while locked
+            property bool screenLocked: false // re-lock if the shell restarts while locked
+            property int lockFingerFailures: 0 // wrong fingers on that lock: a restart doesn't give new tries
 
             property JsonObject ai: JsonObject {
                 property string model: "gemini-2.5-flash"
@@ -73,11 +74,6 @@ Singleton {
                     property bool collapsed: false
                     property int tab: 0
                 }
-            }
-
-            property JsonObject booru: JsonObject {
-                property bool allowNsfw: false
-                property string provider: "yandere"
             }
 
             property JsonObject idle: JsonObject {

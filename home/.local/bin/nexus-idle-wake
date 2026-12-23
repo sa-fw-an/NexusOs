@@ -1,5 +1,5 @@
 #!/bin/sh
-# NexusOS: hypridle's "screen blank" on-resume. Turns every screen back on except the internal panel behind a
+# hypridle's "screen blank" on-resume. Turns every screen back on except the internal panel behind a
 # closed lid (a bare `dpms enable` lit the closed panel and woke the lock's fingerprint sensor for nothing).
 # Uses displays.lua's own lid state (NXD.lid_closed); falls back to waking everything if NXD isn't loaded.
 XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}; export XDG_RUNTIME_DIR

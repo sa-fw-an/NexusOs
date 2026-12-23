@@ -327,7 +327,6 @@ end
 local hc = { corner = "", action = "mission", timer = nil, armed = true }
 local HC_ACTIONS = {
     mission = function() hl.dispatch(hl.dsp.event("mc:toggle")) end,
-    overview = function() hl.dispatch(hl.dsp.global("quickshell:overviewWorkspacesToggle")) end,
     spotlight = function() hl.dispatch(hl.dsp.global("spotlight:toggle")) end,
     notifications = function() hl.dispatch(hl.dsp.global("quickshell:sidebarRightToggle")) end,
 }
@@ -356,8 +355,7 @@ function NX.hot_corner(corner, action)
         if d <= 1 then
             if hc.armed then
                 hc.armed = false
-                local f = HC_ACTIONS[hc.action]
-                if f then pcall(f) end
+                pcall(HC_ACTIONS[hc.action] or HC_ACTIONS.mission)
             end
         elseif d > 32 then
             hc.armed = true

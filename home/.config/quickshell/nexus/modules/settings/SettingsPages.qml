@@ -38,7 +38,7 @@ Singleton {
           keywords: "bar panel position auto hide workspaces desktops tray buttons weather tooltips" },
         { name: "Desktop", icon: "desktop_windows", section: "desktop", component: "DesktopConfig.qml",
           aliases: ["interface", "dock", "widgets", "widgetstore", "store", "skin", "desktopwidgets"],
-          keywords: "clock widget weather dock overview sidebar quick settings osd overlay crosshair screenshot recording parallax desktop grid workspace overview" },
+          keywords: "clock widget weather dock overview dashboard corners osd overlay screenshot recording parallax desktop grid workspace overview" },
         { name: "Multitasking", icon: "select_window", section: "desktop", component: "MultitaskingConfig.qml",
           keywords: "hot corner workspaces desktops focus follows mouse resize windows alt tab switching" },
         { name: "Notifications", icon: "notifications", section: "desktop", component: "NotificationsConfig.qml",
@@ -77,7 +77,6 @@ Singleton {
         { name: "Accessibility", icon: "accessibility_new", component: "AccessibilityConfig.qml",
           keywords: "large text contrast animation cursor size zoom magnifier screen reader blink" },
 
-        // was "Privacy & security", the same name as its sidebar section
         { name: "Screen lock & privacy", icon: "lock", section: "security", component: "PrivacyConfig.qml",
           aliases: ["privacy", "lock", "lockscreen", "security", "privacysecurity", "screenlock"],
           keywords: "screen lock lock screen location history trash clipboard camera microphone keyring hyprlock work safety" },
@@ -90,6 +89,9 @@ Singleton {
         { name: "Updates", icon: "system_update", section: "system", component: "UpdatesConfig.qml",
           aliases: ["update", "upgrade", "packages"],
           keywords: "update upgrade packages pacman aur yay kernel restart reboot plugins" },
+        { name: "Recovery", icon: "history", section: "system", component: "recovery/RecoveryConfig.qml",
+          aliases: ["restore", "snapshots", "previousversions", "goback", "filehistory"],
+          keywords: "restore recover previous versions file history snapshot snapshots go back earlier state undo deleted time machine rollback backup restore point reset" },
         { name: "About", icon: "info", section: "system", component: "About.qml",
           keywords: "version system device hardware legal notices license" },
         { name: "Users", icon: "person", section: "system", component: "UsersConfig.qml",
@@ -99,7 +101,7 @@ Singleton {
         { name: "Region & language", icon: "language", section: "system", component: "RegionConfig.qml",
           aliases: ["region", "language"], keywords: "language locale formats calendar date format translation" },
         { name: "Sharing", icon: "share", section: "system", component: "SharingConfig.qml",
-          keywords: "device name hostname ssh secure shell remote login" },
+          keywords: "localsend airdrop nearby send files device name hostname ssh secure shell remote login" },
         { name: "Advanced", icon: "construction", section: "system", component: "AdvancedSettings.qml",
           keywords: "config file json ai assistant cheat sheet translation song recognition user agent resources" }
     ]

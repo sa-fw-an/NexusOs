@@ -4,7 +4,6 @@ ApiStrategy {
     property bool isReasoning: false
     
     function buildEndpoint(model: AiModel): string {
-        // console.log("[AI] Endpoint: " + model.endpoint);
         return model.endpoint;
     }
 
@@ -34,7 +33,6 @@ ApiStrategy {
             "temperature": temperature,
             "tools": tools,
         };
-        // console.log("[AI] Request data: ", JSON.stringify(baseData, null, 2));
         return model.extraParams ? Object.assign({}, baseData, model.extraParams) : baseData;
     }
 

@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
 
-// Spotlight file preview pane (gap-spot-preview): the selected file's thumbnail, first lines or icon, then its
+// Spotlight file preview pane: the selected file's thumbnail, first lines or icon, then its
 // metadata. References: macOS Spotlight's right-hand preview (Quick Look look: big preview, name, kind / size /
 // modified / where below) and DankMaterialShell quickshell/Modals/DLauncherV2/FileLauncherPreview.qml (MIT, Avenge
 // Media LLC): freedesktop thumbnail cache first, the image itself as the fallback, asynchronous + cache:false,

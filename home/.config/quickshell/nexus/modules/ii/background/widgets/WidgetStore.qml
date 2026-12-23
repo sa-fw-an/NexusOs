@@ -9,6 +9,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.widgets.surface
 import qs.modules.ii.background.widgets.kit
+import qs.modules.ii.background.widgets.place
 
 /**
  * NexusOS Widget Store: a bottom sheet listing every registry widget with a live preview
@@ -52,7 +53,7 @@ Scope {
             anchors { top: true; bottom: true; left: true; right: true }
             mask: Region { item: sheet }
 
-            // uiport (DMS ControlCenter/Widgets/CcWidgetLibrary.qml): type to filter the library by name or description
+            // DMS ControlCenter/Widgets/CcWidgetLibrary.qml: type to filter the library by name or description
             property string query: ""
             readonly property var shownEntries: {
                 const q = win.query.trim().toLowerCase();
@@ -71,21 +72,27 @@ Scope {
             Timer { interval: Kit.slow + 60; running: win.entered && win.built === 0; onTriggered: win.built = 1 }
             Timer { interval: Kit.fast + 40; repeat: true; running: win.built > 0 && win.built < WidgetRegistry.entries.length; onTriggered: win.built++ }
 
-            // dragging state
+            // Dragging a card out: the same move as on the desktop (WidgetRegistry.session), so the outline and the
+            // neighbours behave the same. Once the card has left the sheet, the sheet fades: the whole desktop is free.
             property var dragEntry: null
-            property real dragX: 0
-            property real dragY: 0
-            function placeFromDrag() {
-                const e = win.dragEntry;
-                win.dragEntry = null;
-                if (!e) return;
-                if (win.dragY + ghost.height / 2 > sheet.y) return; // dropped back on the sheet
-                const p = ghostHolder.mapToItem(null, 0, 0);
-                if (e.legacy) {
-                    WidgetRegistry.addInstance(e.id, 0, 0);
-                } else {
-                    WidgetRegistry.addInstance(e.id, Math.max(0, ghost.x), Math.max(0, ghost.y), store.screen?.name ?? "");
+            property var dragGrab: null
+            property bool away: false
+            function startDrag(e, g) {
+                win.dragEntry = e; win.dragGrab = g; win.away = false;
+            }
+            function moveDrag() {
+                if (!win.away && win.dragGrab.py > sheet.y) return;
+                if (!win.away) {
+                    win.away = true;
+                    if (win.dragEntry.component) WidgetRegistry.beginMove("add", "", store.screen?.name ?? "", win.dragEntry.id, { x: ghost.x, y: ghost.y, w: ghost.width, h: ghost.height });
                 }
+                if (WidgetRegistry.session.on) WidgetRegistry.session.moveTo(ghost.x, ghost.y);
+            }
+            function endDrag(drop) {
+                const e = win.dragEntry, out = win.away;
+                win.dragEntry = null; win.dragGrab = null; win.away = false;
+                if (!drop || !out || !e) { WidgetRegistry.cancelMove(); return; }
+                if (e.component) WidgetRegistry.finishMove(e.id); else WidgetRegistry.addInstance(e.id, 0, 0);
             }
             function addDefault(e) {
                 if (e.legacy) { WidgetRegistry.addInstance(e.id, 0, 0); return; }
@@ -105,7 +112,8 @@ Scope {
                         event.accepted = true;
                         return;
                     }
-                    if (event.key === Qt.Key_Escape) WidgetRegistry.closeStore();
+                    if (event.key === Qt.Key_Escape) { if (win.dragGrab) win.dragGrab.cancel(); else WidgetRegistry.closeStore(); }
+                    else if (event.key === Qt.Key_Z && event.modifiers === Qt.ControlModifier) WidgetRegistry.undo();
                     else if (event.key === Qt.Key_Right || event.key === Qt.Key_Tab) gallery.incrementCurrentIndex();
                     else if (event.key === Qt.Key_Left || event.key === Qt.Key_Backtab) gallery.decrementCurrentIndex();
                     else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) { const e = win.shownEntries[gallery.currentIndex]; if (e) win.addDefault(e); }
@@ -121,7 +129,7 @@ Scope {
                     height: 360
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: parent.height - height - 96 + (store.shown && win.entered ? 0 : 40) // clear of the dock
-                    opacity: store.shown && win.entered ? 1 : 0
+                    opacity: store.shown && win.entered && !win.away ? 1 : 0
                     Behavior on y { NumberAnimation { duration: Kit.slow; easing.type: Easing.OutCubic } }
                     Behavior on opacity { NumberAnimation { duration: Kit.med; easing.type: Easing.OutCubic } }
                     radius: Appearance.rounding.windowRounding
@@ -140,10 +148,10 @@ Scope {
                             leftPadding: 0
                             rightPadding: 0
                             icon: "widgets"
-                            // every string goes through Translation.tr, like Settings (they were raw English)
+                            // every string goes through Translation.tr, like Settings
                             title: Translation.tr("Widgets")
-                            subtitle: Translation.tr("Drag one onto the desktop, or press Add. Right-click a widget to change its size or style.")
-                            SearchField { // uiport (DMS CcWidgetLibrary search): Esc clears, then closes; Enter adds the current card
+                            subtitle: WidgetRegistry.note?.uid === "" ? WidgetRegistry.note.text : Translation.tr("Drag one onto the desktop, or press Add. Right-click a widget to change its size or style.")
+                            SearchField { // DMS CcWidgetLibrary search: Esc clears, then closes; Enter adds the current card
                                 id: searchField
                                 implicitWidth: 220
                                 placeholderText: Translation.tr("Search widgets")
@@ -151,7 +159,8 @@ Scope {
                                 onTextChanged: win.query = text
                                 Keys.onPressed: event => {
                                     if (event.key === Qt.Key_Escape) {
-                                        if (searchField.text !== "") searchField.text = "";
+                                        if (win.dragGrab) win.dragGrab.cancel();
+                                        else if (searchField.text !== "") searchField.text = "";
                                         else WidgetRegistry.closeStore();
                                     } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                                         const e = win.shownEntries[gallery.currentIndex]; if (e) win.addDefault(e);
@@ -199,7 +208,7 @@ Scope {
                             // mouse wheel / touchpad: vertical motion scrolls the row sideways
                             WheelHandler {
                                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                                // (same smooth wheel as DashPins / DashWallpapers): a mouse notch glides on the scroll
+                                // same smooth wheel as DashPins / DashWallpapers: a mouse notch glides on the scroll
                                 // curve; touchpad pixel deltas still follow the fingers 1:1
                                 onWheel: event => {
                                     const px = event.pixelDelta.x !== 0 || event.pixelDelta.y !== 0;
@@ -234,7 +243,7 @@ Scope {
                                 readonly property int count: WidgetRegistry.countOf(modelData.id)
                                 width: 260
                                 height: gallery.height
-                                // uiport: hover = tonal fill + outline (no 1.02 scale: it blurred the live previews);
+                                // hover = tonal fill + outline (no 1.02 scale: it blurred the live previews);
                                 // keyboard current = 2 px primary; press = corners tighten (DMS CcTile bodyRadius)
                                 radius: hover.pressed && !win.dragEntry ? Appearance.rounding.verysmall : Appearance.rounding.card
                                 Behavior on radius { NumberAnimation { duration: Kit.fast; easing.type: Easing.OutCubic } }
@@ -250,16 +259,18 @@ Scope {
                                     hoverEnabled: true
                                     preventStealing: true
                                     cursorShape: win.dragEntry ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                                    property point pressAt
-                                    onPressed: mouse => { pressAt = Qt.point(mouse.x, mouse.y); gallery.currentIndex = cardItem.index; }
-                                    onPositionChanged: mouse => {
-                                        if (!pressed) return;
-                                        const p = mapToItem(root, mouse.x, mouse.y);
-                                        if (!win.dragEntry && Math.hypot(mouse.x - pressAt.x, mouse.y - pressAt.y) > 8) win.dragEntry = cardItem.modelData;
-                                        if (win.dragEntry) { win.dragX = p.x; win.dragY = p.y; }
-                                    }
-                                    onReleased: if (win.dragEntry) win.placeFromDrag()
-                                    onCanceled: win.dragEntry = null
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    onPressed: gallery.currentIndex = cardItem.index
+                                }
+                                Grab {
+                                    id: pull
+                                    area: hover
+                                    space: root
+                                    threshold: 8
+                                    onStarted: win.startDrag(cardItem.modelData, pull)
+                                    onMoved: win.moveDrag()
+                                    onDropped: win.endDrag(true)
+                                    onCancelled: win.endDrag(false)
                                 }
 
                                 ColumnLayout {
@@ -366,7 +377,7 @@ Scope {
                     }
                 }
 
-                // uiport (DMS ControlCenter/Widgets/CcEmptyState.qml): nothing matches -> icon, title, subtitle, one action
+                // DMS ControlCenter/Widgets/CcEmptyState.qml: nothing matches -> icon, title, subtitle, one action
                 Column {
                     visible: store.shown && win.shownEntries.length === 0
                     x: sheet.x + (sheet.width - width) / 2
@@ -401,7 +412,7 @@ Scope {
                         onClicked: { searchField.text = ""; root.forceActiveFocus(); }
                     }
                 }
-                // (macOS / Win11 pickers): chevrons both ways, inset in the sheet's gutter (not over a card),
+                // macOS / Win11 pickers: chevrons both ways, inset in the sheet's gutter (not over a card),
                 // shown only while there is more that way; a page glides (gallery.page)
                 Repeater {
                     model: [-1, 1]
@@ -416,7 +427,7 @@ Scope {
                         width: 30
                         height: sheet.height - 90
                         visible: opacity > 0
-                        opacity: store.shown && chev.more ? 1 : 0
+                        opacity: store.shown && chev.more && !win.away ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: Kit.med } }
                         ShapeIcon {
                             anchors.centerIn: parent
@@ -439,14 +450,10 @@ Scope {
                     id: ghostHolder
                     anchors.fill: parent
                     visible: win.dragEntry !== null
-                    Rectangle { // where it lands
-                        readonly property var to: ghost.item && win.dragY + ghost.height / 2 <= sheet.y ? WidgetRegistry.snap(ghost.x, ghost.y, ghost.width, ghost.height, win.width, win.height) : null
-                        visible: to !== null
-                        x: to?.x ?? 0; y: to?.y ?? 0; width: to?.w ?? 0; height: to?.h ?? 0
+                    DropOutline {
+                        session: WidgetRegistry.session
+                        shown: win.away && session.on && session.mode === "add"
                         radius: ghost.item?.look.radius ?? 0
-                        color: Qt.alpha(Appearance.colors.colPrimary, 0.14)
-                        border.width: 1
-                        border.color: Qt.alpha(Appearance.colors.colPrimary, 0.7)
                     }
                     Loader {
                         id: ghost
@@ -457,16 +464,15 @@ Scope {
                         readonly property bool desktopShown: false
                         active: win.dragEntry !== null && !!win.dragEntry.component
                         sourceComponent: win.dragEntry?.component ?? null
-                        x: win.dragX - width / 2
-                        y: win.dragY - height / 2
+                        // held at the same relative point as the card in the sheet
+                        x: win.dragGrab ? win.dragGrab.px - width * Math.max(0, Math.min(1, win.dragGrab.offX / 260)) : 0
+                        y: win.dragGrab ? win.dragGrab.py - height * Math.max(0, Math.min(1, win.dragGrab.offY / Math.max(1, gallery.height))) : 0
                         opacity: 0.92
-                        scale: win.dragY + height / 2 > sheet.y ? 0.6 : 1
-                        Behavior on scale { NumberAnimation { duration: Kit.med; easing.type: Easing.OutCubic } }
                     }
                     ShapeIcon { // legacy widgets: drag a badge
                         visible: win.dragEntry !== null && !win.dragEntry.component
-                        x: win.dragX - width / 2
-                        y: win.dragY - height / 2
+                        x: (win.dragGrab?.px ?? 0) - width / 2
+                        y: (win.dragGrab?.py ?? 0) - height / 2
                         shape: MaterialShape.Shape.Cookie12Sided
                         icon: win.dragEntry?.icon ?? ""
                         iconSize: 36

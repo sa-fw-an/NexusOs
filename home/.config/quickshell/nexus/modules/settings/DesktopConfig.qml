@@ -191,7 +191,6 @@ SettingsPage {
     SettingsGroup {
         title: Translation.tr("Wallpaper movement")
         CfgSwitch { title: Translation.tr("Move with desktops"); path: "background.parallax.enableWorkspace" }
-        CfgSwitch { title: Translation.tr("Move when sidebars open"); path: "background.parallax.enableSidebar" }
         CfgSwitch { title: Translation.tr("Move vertically"); path: "background.parallax.vertical" }
         CfgSlider {
             title: Translation.tr("Wallpaper zoom")
@@ -201,14 +200,12 @@ SettingsPage {
         }
     }
 
-    // ---------------------------------------------------------------- dock & overview
+    // ---------------------------------------------------------------- dock
     SettingsGroup {
         title: Translation.tr("Dock")
         CfgSwitch { title: Translation.tr("Dock"); path: "dock.enable" }
         CfgSwitch { visible: Config.options.dock.enable; title: Translation.tr("Show when the pointer reaches the bottom edge"); path: "dock.hoverToReveal" }
         CfgSwitch { visible: Config.options.dock.enable; title: Translation.tr("Keep it shown at startup"); path: "dock.pinnedOnStartup" }
-        // macOS Dock settings have Size and Magnification; dock.height / dock.magnification / dock.smartHide
-        // were read by Dock.qml but had no control
         CfgSwitch {
             visible: Config.options.dock.enable && Config.options.dock.pinnedOnStartup
             title: Translation.tr("Hide when a window covers it")
@@ -233,55 +230,12 @@ SettingsPage {
             fromLabel: Translation.tr("Off"); toLabel: Translation.tr("Large")
             formatValue: v => v <= 101 ? Translation.tr("Off") : `${Math.round(v)}%`
         }
+        CfgSwitch { visible: Config.options.dock.enable; title: Translation.tr("Show desktop"); subtitle: Translation.tr("An icon next to the Trash that shows the desktop. Click it again to bring the windows back."); path: "dock.showDesktop" }
         CfgSwitch { visible: Config.options.dock.enable; title: Translation.tr("Tint app icons"); path: "dock.monochromeIcons" }
     }
 
     SettingsGroup {
-        title: Translation.tr("Desktop grid")
-        description: Translation.tr("All desktops in a grid (Super+Shift+Tab).")
-        CfgSwitch { title: Translation.tr("Desktop grid"); path: "overview.enable" }
-        CfgSlider { title: Translation.tr("Size"); path: "overview.scale"; factor: 100; unit: "%"; from: 5; to: 40; stepSize: 1; defaultValue: 18 }
-        CfgSlider { title: Translation.tr("Rows"); path: "overview.rows"; from: 1; to: 6; stepSize: 1; defaultValue: 2 }
-        CfgSlider { title: Translation.tr("Columns"); path: "overview.columns"; from: 1; to: 10; stepSize: 1; defaultValue: 5 }
-        CfgSwitch { title: Translation.tr("Centre app icons"); path: "overview.centerIcons" }
-        CfgSegmented {
-            title: Translation.tr("Horizontal order")
-            path: "overview.orderRightLeft"
-            options: [{ label: Translation.tr("Left to right"), value: false }, { label: Translation.tr("Right to left"), value: true }]
-        }
-        CfgSegmented {
-            title: Translation.tr("Vertical order")
-            path: "overview.orderBottomUp"
-            options: [{ label: Translation.tr("Top to bottom"), value: false }, { label: Translation.tr("Bottom to top"), value: true }]
-        }
-    }
-
-    // ---------------------------------------------------------------- sidebars
-    SettingsGroup {
-        title: Translation.tr("Sidebars")
-        CfgSegmented {
-            title: Translation.tr("Quick settings style")
-            path: "sidebar.quickToggles.style"
-            options: [{ label: Translation.tr("Tiles"), value: "android" }, { label: Translation.tr("Classic"), value: "classic" }]
-        }
-        CfgSlider {
-            visible: Config.options.sidebar.quickToggles.style === "android"
-            title: Translation.tr("Tile columns"); path: "sidebar.quickToggles.android.columns"; from: 1; to: 8; stepSize: 1; defaultValue: 5
-        }
-        CfgSwitch { title: Translation.tr("Sliders in quick settings"); path: "sidebar.quickSliders.enable" }
-        CfgSwitch { visible: Config.options.sidebar.quickSliders.enable; title: Translation.tr("Brightness slider"); path: "sidebar.quickSliders.showBrightness" }
-        CfgSwitch { visible: Config.options.sidebar.quickSliders.enable; title: Translation.tr("Volume slider"); path: "sidebar.quickSliders.showVolume" }
-        CfgSwitch { visible: Config.options.sidebar.quickSliders.enable; title: Translation.tr("Microphone slider"); path: "sidebar.quickSliders.showMic" }
-        CfgSwitch { title: Translation.tr("Translator"); path: "sidebar.translator.enable" }
-        CfgSwitch {
-            title: Translation.tr("Keep the right sidebar ready")
-            subtitle: Translation.tr("Opens faster, uses about 15 MB more memory.")
-            path: "sidebar.keepRightSidebarLoaded"
-        }
-    }
-
-    SettingsGroup {
-        title: Translation.tr("Open sidebars from screen corners")
+        title: Translation.tr("Open the Dashboard from screen corners")
         CfgSwitch { title: Translation.tr("Corner areas"); path: "sidebar.cornerOpen.enable" }
         CfgSwitch {
             visible: Config.options.sidebar.cornerOpen.enable
@@ -323,18 +277,6 @@ SettingsPage {
         CfgSwitch { title: Translation.tr("Zoom in when opening"); path: "overlay.openingZoomAnimation" }
         CfgSwitch { title: Translation.tr("Darken the screen"); path: "overlay.darkenScreen" }
         CfgText { title: Translation.tr("Floating image"); path: "overlay.floatingImage.imageSource"; wide: true; placeholder: Translation.tr("Image file or link") }
-        CfgText {
-            title: Translation.tr("Crosshair")
-            subtitle: Translation.tr("A code in Valorant's format.")
-            path: "crosshair.code"
-            wide: true
-        }
-        SettingsRow {
-            title: Translation.tr("Design a crosshair")
-            clickable: true
-            showChevron: true
-            onClicked: Qt.openUrlExternally(`https://www.vcrdb.net/builder?c=${Config.options.crosshair.code}`)
-        }
     }
 
     SettingsGroup {

@@ -1,6 +1,5 @@
 import QtQuick
 import qs.services
-import qs.modules.common.widgets
 import qs.modules.settings.components
 
 SettingsPage {
@@ -16,7 +15,7 @@ SettingsPage {
 
     SettingsGroup {
         title: Translation.tr("Swipe gestures")
-        description: Translation.tr("Multi-finger swipes on the touchpad.") // was the page subtitle
+        description: Translation.tr("Multi-finger swipes on the touchpad.")
         visible: page.hs.hasTouchpad
         SettingsRow {
             title: Translation.tr("Switch desktops")

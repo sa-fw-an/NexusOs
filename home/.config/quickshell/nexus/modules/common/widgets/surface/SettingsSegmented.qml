@@ -8,12 +8,12 @@ import qs.modules.common.widgets
 // Flat segmented control: options [{ label, value }], highlights currentValue, emits selected(value).
 Rectangle {
     id: root
-    // gap-a11y-names (DMS dux-qml-common DFab / SettingsDropdownRow: every control names itself for AT-SPI / Orca)
+    // (DMS dux-qml-common DFab / SettingsDropdownRow: every control names itself for AT-SPI / Orca)
     Accessible.role: Accessible.Grouping
     property var options: []
     property var currentValue
     signal selected(var value)
-    // (WAI-ARIA radio group / GTK toggle groups): one Tab stop for the whole control (the selected segment),
+    // WAI-ARIA radio group / GTK toggle groups: one Tab stop for the whole control (the selected segment),
     // Left / Right / Home / End move between segments, Space / Enter (main or keypad) picks one
     readonly property int activeIndex: root.options.findIndex(o => JSON.stringify(o.value) === JSON.stringify(root.currentValue))
 
@@ -37,7 +37,7 @@ Rectangle {
                 required property var modelData
                 required property int index
                 readonly property bool active: JSON.stringify(root.currentValue) === JSON.stringify(seg.modelData.value)
-                Accessible.role: Accessible.RadioButton // gap-a11y-names (DMS BatteryPowerProfile cells)
+                Accessible.role: Accessible.RadioButton // (DMS BatteryPowerProfile cells)
                 Accessible.name: seg.modelData.label
                 Accessible.checkable: true
                 Accessible.checked: seg.active

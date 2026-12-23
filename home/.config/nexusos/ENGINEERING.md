@@ -14,7 +14,6 @@ Read this together with `DESIGN.md` (look) and `CREDITS.md` (provenance).
 | `nexus/modules/common/` | Shared, UI-agnostic code: `Appearance.qml` (all tokens), `Config.qml` (JsonAdapter over `~/.config/nexusos/config.json`), `Directories.qml`, `functions/` (pure helpers), `models/`, `utils/`, `widgets/` (shared components). |
 | `nexus/modules/ii/<surface>/` | One folder per shell surface: bar, dock, lock, notifications, OSD, overview, region selector, session, background widgets. |
 | `nexus/modules/settings/` | The Settings app (the design reference). Reusable rows and controls are in `settings/components/`. |
-| `nexus/modules/waffle/` | Upstream Windows-style family. **Not loaded**; only `waffle/looks` is used (by `CalendarView`). Do not add code here. |
 | `nexus/scripts/` | Shell/Python helpers called by services through `Process`. |
 | `~/.config/quickshell/{spotlight,mission,snap,nexus-splash}/` | Separate Quickshell configs (own daemons). They can't import nexus singletons, so they read tokens through `Tokens.qml`. |
 | `~/.config/hypr/` | Hyprland **Lua** config: `hyprland/*.lua` (upstream defaults), `custom/*.lua` (NexusOS). |

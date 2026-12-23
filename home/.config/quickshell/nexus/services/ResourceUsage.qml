@@ -10,7 +10,7 @@ import Quickshell.Services.UPower
 /**
  * Simple polled resource usage service with RAM, Swap, and CPU usage.
  *
- * NexusOS: reference-counted (Caelestia ServiceRef / DMS refCount pattern, see CREDITS.md). It polls
+ * reference-counted (Caelestia ServiceRef / DMS refCount pattern, see CREDITS.md). It polls
  * only while a visible consumer holds a reference (`ServiceRef { service: ResourceUsage; active: ... }`)
  * and some screen is on; the bar's Resources group, the desktop Vitals/Server widgets (DeskWidget
  * polls "resources"), the dashboard and the overlay hold one. Interval doubles in power-saver.
@@ -26,7 +26,6 @@ Singleton {
     property int staleAfter: 10000
     property double lastRead: 0
     readonly property string memoryText: root.percentText(root.memoryUsedPercentage, root.ready)
-    readonly property string swapText: root.percentText(root.swapUsedPercentage, root.ready)
     readonly property string cpuText: root.percentText(root.cpuUsage, root.cpuReady)
     function percentText(value: real, known: bool): string { return known ? `${Math.round(value * 100)}%` : "--"; }
     // the files read (the test in ~/.local/share/nexus-tests/resources points these at its own)
@@ -150,8 +149,7 @@ Singleton {
 	FileView { id: fileMeminfo; path: root.memoryPath; printErrors: false; onLoaded: if (root.active) root.parseMemory(text()) }
     FileView { id: fileStat; path: root.cpuPath; printErrors: false; onLoaded: if (root.active) root.parseCpu(text()) }
 
-    // the max clock straight from sysfs (kHz), in-process; was bash + lscpu + grep + awk on every
-    // shell start / reload for one label. Missing / unreadable file = "--" (as r3-edge's lscpu guard)
+    // the max clock straight from sysfs (kHz), in-process. Missing / unreadable file = "--"
     FileView {
         path: "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq"
         printErrors: false

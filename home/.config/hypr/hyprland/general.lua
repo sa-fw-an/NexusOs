@@ -15,31 +15,17 @@ hl.monitor({
     scale = 1
 })
 
--- NexusOS (Mac-style): 3 fingers left/right = switch desktop, 3 fingers up = Mission Control
+-- Mac-style: 3 fingers left/right = switch desktop, 3 fingers up = Mission Control
 hl.gesture({
     fingers = 3,
     direction = "horizontal",
     action = "workspace"
 })
--- NexusOS: no 3-finger pinch (zoom is the apps' own 2-finger pinch)
+-- no 3-finger pinch (zoom is the apps' own 2-finger pinch)
 hl.gesture({
     fingers = 4,
     direction = "horizontal",
     action = "workspace"
-})
-hl.gesture({
-    fingers = 4,
-    direction = "up",
-    action = function()
-        hl.dispatch(hl.dsp.global("quickshell:overviewWorkspacesToggle"))
-    end
-})
-hl.gesture({
-    fingers = 4,
-    direction = "down",
-    action = function()
-        hl.dispatch(hl.dsp.global("quickshell:overviewWorkspacesToggle"))
-    end
 })
 
 hl.config({
@@ -117,7 +103,6 @@ hl.config({
         preserve_split = true,
         smart_split = false,
         smart_resizing = false
-        -- precise_mouse_move = true,
     },
 })
 -- Curves

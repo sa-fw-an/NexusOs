@@ -144,7 +144,7 @@ SettingsPage {
             visible: !!page.source
             title: Translation.tr("Input volume")
             node: page.source
-            maxVolume: 1.5
+            maxVolume: Config.options.audio.overAmplify ? 1.5 : 1 // as the output: 100 % is the end of the slider
             defaultValue: 1
         }
     }

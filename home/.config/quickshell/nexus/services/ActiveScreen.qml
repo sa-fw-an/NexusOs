@@ -6,7 +6,7 @@ import Quickshell
 import Quickshell.Hyprland
 
 /**
- * NexusOS: "the screen the user is on" — one place for every popup, OSD and menu that is not tied
+ * "the screen the user is on" — one place for every popup, OSD and menu that is not tied
  * to a particular screen. It is Hyprland's focused monitor (laptop panel, external display or a
  * Remote Desktop output such as RDP-1), null-safe: while Hyprland briefly reports no focused
  * monitor (hotplug, lock, an RDP output coming or going) the last focused one is kept, and if that

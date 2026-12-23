@@ -1,5 +1,4 @@
 pragma ComponentBehavior: Bound
-import qs
 import qs.services
 import qs.services.island
 import qs.services.dashboard
@@ -37,7 +36,7 @@ PanelWindow {
         const t = Math.max(0, TimerService.pomodoroSecondsLeft);
         return `${Math.floor(t / 60)}:${(t % 60) < 10 ? "0" : ""}${t % 60} ${Translation.tr("left")}`;
     }
-    // (DMS IslandContentHost: outgoing / incoming activity crossfade): a new event replacing an open
+    // DMS IslandContentHost: outgoing / incoming activity crossfade: a new event replacing an open
     // one fades the old text out (FastEffects) before swapping, and the new text fades in while the width
     // springs, so nothing is clipped mid-resize. The badge keeps its own morph.
     property real contentFade: 1
@@ -64,14 +63,13 @@ PanelWindow {
     readonly property real capMaxW: 400
     readonly property real capW: Math.max(capMinW, Math.min(capMaxW, row.implicitWidth + 8 + 16))
     readonly property real capH: 52
-    readonly property real pillCX: pillRect.x + pillRect.width / 2
-    // (DMS DIsland / macOS live activities, centred on the notch): the capsule settles on the bar's
+    // DMS DIsland / macOS live activities, centred on the notch: the capsule settles on the bar's
     // horizontal centre, next to the clock, instead of ~300 px left under the media slot; it still grows
     // out of the pill (the morph travels there)
     readonly property real centreX: screenW / 2
     readonly property real capX: Math.max(8, Math.min(screenW - capW - 8, centreX - capW / 2))
     readonly property real capY: Appearance.sizes.barHeight + 6
-    // glitch fix: the surface spans the whole bar width at a fixed height (only the mask follows the capsule), so a
+    // the surface spans the whole bar width at a fixed height (only the mask follows the capsule), so a
     // pill that moves or changes width while the island is open never resizes / moves the layer surface
     readonly property real winX: 0
 
@@ -181,7 +179,7 @@ PanelWindow {
                 else if (!e?.slider) DynamicIsland.dismiss();
             }
             // the bar's scroll rule (ScrollUtils: natural touchpad direction, "up" = more) and one step
-            // per notch / ~50 units of touchpad travel; each raw touchpad event was a step, in the wheel's direction
+            // per notch / ~50 units of touchpad travel
             property real wheelAcc: 0
             onWheel: wheel => {
                 const k = DynamicIsland.current?.kind;
@@ -301,6 +299,12 @@ PanelWindow {
                         color: Appearance.colors.colOnLayer2
                         font.pixelSize: Appearance.font.pixelSize.smallie
                         font.variableAxes: Appearance.font.variableAxes.title
+                    }
+                    StyledText { // the app a notice comes from
+                        visible: text !== ""
+                        text: win.shownEv?.source ?? ""
+                        color: Appearance.colors.colOnSurfaceVariant
+                        font.pixelSize: Appearance.font.pixelSize.smaller
                     }
                     StyledText { // value at the right for sliders
                         visible: win.shownEv?.slider === true

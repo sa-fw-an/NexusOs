@@ -86,7 +86,7 @@ Singleton {
     Connections {
         target: GlobalStates
         function onScreenLockedChanged() { if (GlobalStates.screenLocked) { root.open = false; root.release(); } }
-        // NexusOS: the old ii sidebars are off by default (sidebar.right.enable / sidebar.left.enable);
+        // the old ii sidebars are off by default (sidebar.right.enable / sidebar.left.enable);
         // everything that still opens them (bar icons, screen corners, island, timer pill) opens the
         // Dashboard instead. The flag is put straight back, so the next toggle works the same way.
         function onSidebarRightOpenChanged() {
@@ -210,8 +210,8 @@ Singleton {
         id: pinsFile
         printErrors: false
         blockLoading: true // loaded before any edit, so a save can never overwrite unread data
-        // a damaged pins.json was replaced by [] on the next pin (the user's pins gone) and a non-array
-        // ({}) broke every pin call: keep a copy next to it first (as Config keeps config.json.broken)
+        // a damaged or non-array pins.json would be overwritten by the next pin: keep a copy next to it first (as
+        // Config keeps config.json.broken)
         onLoaded: {
             let p = null;
             try { p = JSON.parse(text()); } catch (e) { p = null; }
@@ -225,11 +225,12 @@ Singleton {
         Quickshell.execDetached(["cp", "-f", "--", path, `${path}.broken`]);
     }
     function savePins() { root.loadData(); pinsFile.setText(JSON.stringify(root.pins, null, 1)); }
-    function addPin(url) { root.loadData();
+    function fileUrl(path) { return "file://" + path.split("/").map(encodeURIComponent).join("/"); }
+    function addPin(url, asKind) { root.loadData(); // asKind: known already (else told from the name)
         let p = decodeURIComponent(FileUtils.trimFileProtocol(`${url}`));
         if (!p || root.pins.some(x => x.path === p)) return;
         const name = p.split("/").filter(s => s.length > 0).pop() ?? p;
-        const kind = p.endsWith(".desktop") ? "app" : /\.[A-Za-z0-9]{1,6}$/.test(name) ? "file" : "folder";
+        const kind = asKind ? asKind : p.endsWith(".desktop") ? "app" : /\.[A-Za-z0-9]{1,6}$/.test(name) ? "file" : "folder";
         root.pins = root.pins.concat([{ path: p, name: kind === "app" ? name.replace(/\.desktop$/, "") : name, kind: kind }]).slice(0, 24);
         root.savePins();
     }
@@ -291,7 +292,7 @@ Singleton {
         if (from < 0 || to < 0 || to >= root.kanban.length) return;
         root.moveCard(id, to);
     }
-    // (GNOME / macOS "Undo" after a delete): the last removed card, its column and place
+    // GNOME / macOS "Undo" after a delete: the last removed card, its column and place
     property var lastRemoved: null
     function undoRemove() {
         const r = root.lastRemoved;

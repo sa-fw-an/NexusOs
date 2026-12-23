@@ -16,7 +16,7 @@ import Quickshell.Hyprland
 Scope {
     id: root
     property string protectionMessage: ""
-    property var focusedScreen: ActiveScreen.screen // NexusOS: the screen the user is on (incl. Remote Desktop), null-safe
+    property var focusedScreen: ActiveScreen.screen // the screen the user is on (incl. Remote Desktop), null-safe
 
     property string currentIndicator: "volume"
     property var indicators: [
@@ -34,9 +34,9 @@ Scope {
         },
     ]
 
-    // ---- lock2 (P1-L2-10 remainder): microphone mute, Caps / Num Lock and keyboard layout had feedback only in
+    // ---- remainder: microphone mute, Caps / Num Lock and keyboard layout had feedback only in
     // the bar's Dynamic Island, so nothing showed with the bar hidden or vertical. Same events as the island
-    // (DynamicIsland.qml P1-L2-10), shown here as a text OSD whenever the island does not own the OSD
+    // (DynamicIsland.qml), shown here as a text OSD whenever the island does not own the OSD
     // (caelestia modules/osd microphone OSD, noctalia Modules/OSD LockKey type).
     property string msgIcon: ""
     property string msgTitle: ""
@@ -75,7 +75,7 @@ Scope {
     }
 
     function triggerOsd() {
-        // NexusOS: volume / brightness show in the bar's Dynamic Island while the bar is up
+        // volume / brightness show in the bar's Dynamic Island while the bar is up
         if (DynamicIsland.ownsOsd && root.currentIndicator !== "gamma" && root.protectionMessage === "") return;
         GlobalStates.osdVolumeOpen = true;
         osdTimeout.restart();
@@ -232,7 +232,7 @@ Scope {
                             active: root.currentIndicator !== "message"
                             source: root.indicators.find(i => i.id === root.currentIndicator)?.sourceUrl ?? ""
                         }
-                        Loader { // lock2: text OSD (mic, Caps / Num Lock, layout), the value indicator's box without a bar
+                        Loader { // text OSD (mic, Caps / Num Lock, layout), the value indicator's box without a bar
                             active: root.currentIndicator === "message"
                             sourceComponent: Item {
                                 implicitWidth: Appearance.sizes.osdWidth + 2 * Appearance.sizes.elevationMargin
@@ -322,7 +322,7 @@ Scope {
     IpcHandler {
         target: "osdVolume"
 
-        // NexusOS: while the island owns the OSD, trigger / toggle show the island's volume capsule
+        // while the island owns the OSD, trigger / toggle show the island's volume capsule
         // (the old OSD pill only appears when the island cannot show it, e.g. vertical bar / locked)
         function trigger() {
             if (DynamicIsland.ownsOsd) DynamicIsland.volumeEvent();

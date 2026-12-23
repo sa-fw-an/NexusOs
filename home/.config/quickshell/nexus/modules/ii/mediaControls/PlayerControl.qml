@@ -2,11 +2,9 @@ pragma ComponentBehavior: Bound
 import qs.modules.common
 import qs.modules.common.models
 import qs.modules.common.widgets
-import qs.services
 import qs.modules.common.functions
 import Qt5Compat.GraphicalEffects
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -77,7 +75,7 @@ Item { // Player instance
         id: coverArtDownloader
         property string targetFile: root.artUrl
         property string artFilePath: root.artFilePath
-        // C01 (security): the MPRIS art URL is untrusted (a web page's MediaSession artwork): passed as a
+        // security: the MPRIS art URL is untrusted (a web page's MediaSession artwork): passed as a
         // positional argument, never spliced into the script (as services/media/MediaIsland.qml:147 does)
         command: [ "bash", "-c", '[ -f "$2" ] || curl -4 -sSL --max-time 15 --max-filesize 4000000 -- "$1" -o "$2"', "art", targetFile, artFilePath ]
         onExited: (exitCode, exitStatus) => {
@@ -120,7 +118,7 @@ Item { // Player instance
             anchors.fill: parent
             source: root.displayedArtFilePath
             fillMode: Image.PreserveAspectCrop
-            sourceSize: Qt.size(256, 256) // NexusOS RAM pass: it is blurred; full-size art (up to 3000 px) wasted ~36 MB
+            sourceSize: Qt.size(256, 256) // it is blurred; full-size art (up to 3000 px) wasted ~36 MB
             cache: false
             antialiasing: true
             asynchronous: true
@@ -180,7 +178,7 @@ Item { // Player instance
 
                     width: size
                     height: size
-                    sourceSize: Qt.size(Math.max(1, size), Math.max(1, size)) // NexusOS RAM pass: decode at shown size
+                    sourceSize: Qt.size(Math.max(1, size), Math.max(1, size)) // decode at shown size
                 }
             }
 

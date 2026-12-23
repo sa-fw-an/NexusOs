@@ -2,7 +2,7 @@ import QtQuick
 import qs.modules.common
 
 // HoverLayer: shared hover / press state layer (named apart from the older enum-only widgets/StateLayer). Adapted from caelestia-dots/shell components/StateLayer.qml
-// (hover 0.08 of the content colour, press ~0.1, Behavior on the state opacity); NexusOS: no ripple
+// (hover 0.08 of the content colour, press ~0.1, Behavior on the state opacity); no ripple
 // (the flat Settings look), press 0.12, FastEffects timing (so Reduce motion keeps a short fade).
 // Fills its parent and follows its radius; drive `hovered` / `pressed` from the parent's MouseArea.
 // Provenance: ~/.config/nexusos/CREDITS.md.

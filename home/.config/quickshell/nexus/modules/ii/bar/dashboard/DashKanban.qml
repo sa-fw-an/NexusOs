@@ -8,26 +8,41 @@ import qs.modules.common.functions
 import qs.modules.common.motion
 import qs.modules.common.widgets.states
 import qs.modules.ii.bar.dashboard.menu
+import qs.modules.ii.bar.dashboard.board
+import qs.modules.ii.bar.dashboard.rows
 import Quickshell
 import QtQuick
 import QtQuick.Layouts
 
-// Tiny Kanban: 3 columns, drag cards between them, Enter adds, x deletes. ~/.local/share/nexus/kanban.json
+// Board: notes and reminders under a tiny Kanban: 3 columns, drag cards between them, Enter adds, x deletes. ~/.local/share/nexus/kanban.json
 Item {
     id: root
+    // the board is as high as its fullest column needs (between a third and 60 % of the page); the rest is for the notes
+    readonly property int fullest: Math.max(...Dashboard.kanban.map(c => c.items.length))
+    property real wanted: 120 + root.fullest * 54 // only a card coming or going animates, not the tab getting its size
+    Behavior on wanted { enabled: root.visible; Anim { type: Anim.DefaultSpatial } }
+    readonly property real boardH: Math.round(Math.max(root.height * 0.33, Math.min(root.height * 0.6, root.wanted)))
+    RowLayout { // under the board: a page to write on and the reminders
+        id: below
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: root.height - Appearance.spacing.m - root.boardH
+        spacing: Appearance.spacing.m
+        NotesCard { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 3 }
+        RemindersCard { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 2 }
+    }
     RowLayout {
-        anchors.fill: parent
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: below.top; bottomMargin: Appearance.spacing.m }
         spacing: Appearance.spacing.m
         Repeater {
             model: 3
             DashCard {
                 id: col
                 required property int index
-                readonly property var colData: Dashboard.kanban[col.index] // C15: was `data` (shadowed Item.data)
+                readonly property var colData: Dashboard.kanban[col.index] // not `data`: that would shadow Item.data
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.preferredWidth: 1
-                // (Trello / GitHub Projects): no "· 0" on an empty column
+                // Trello / GitHub Projects: no "· 0" on an empty column
                 title: (col.colData?.items.length ?? 0) > 0 ? `${col.colData?.title ?? ""}  ·  ${col.colData.items.length}` : (col.colData?.title ?? "")
                 color: drop.containsDrag ? ColorUtils.mix(Appearance.colors.colCard, Appearance.colors.colPrimary, 0.9) : Appearance.colors.colCard
                 pad: 12
@@ -56,7 +71,7 @@ Item {
                         } }
                         remove: Transition { Anim { property: "opacity"; to: 0; type: Anim.FastEffects } }
                         displaced: Transition { Anim { property: "y"; type: Anim.DefaultSpatial } }
-                        // the add field follows the last card (it was at the bottom of a 480 px column)
+                        // the add field follows the last card
                         footer: Item {
                             width: ListView.view.width
                             height: input.implicitHeight + Appearance.spacing.s
@@ -70,31 +85,12 @@ Item {
                                 Keys.onEscapePressed: event => { if (text !== "") { text = ""; event.accepted = true; } else event.accepted = false; }
                             }
                         }
-                        Column { // friendly empty state, per column
-                            anchors.centerIn: parent
-                            width: parent.width - 24
-                            spacing: Appearance.spacing.s
+                        EmptyHint { // what goes here, right under the field
+                            x: Appearance.spacing.xs
+                            y: Appearance.sizes.fieldHeight + 2 * Appearance.spacing.s + Appearance.spacing.xs
+                            width: parent.width - 2 * x
                             visible: cardList.count === 0
-                            MaterialShape {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                implicitSize: 40
-                                shape: [MaterialShape.Shape.Cookie9Sided, MaterialShape.Shape.Cookie6Sided, MaterialShape.Shape.Cookie12Sided][col.index] ?? MaterialShape.Shape.Circle
-                                color: Appearance.m3colors.m3surfaceContainerHighest
-                                MaterialSymbol {
-                                    anchors.centerIn: parent
-                                    text: ["lightbulb", "directions_run", "celebration"][col.index] ?? "inbox"
-                                    iconSize: 20
-                                    color: Appearance.colors.colOnSurfaceVariant
-                                }
-                            }
-                            StyledText {
-                                width: parent.width
-                                horizontalAlignment: Text.AlignHCenter
-                                wrapMode: Text.Wrap
-                                text: [Translation.tr("Jot down what's next"), Translation.tr("Drag a card here when you start it"), Translation.tr("Finished cards land here")][col.index] ?? ""
-                                color: Appearance.colors.colOnSurfaceVariant
-                                font.pixelSize: Appearance.font.pixelSize.smallie
-                            }
+                            text: [Translation.tr("Write what's next and press Enter."), Translation.tr("Drag a card here when you start it."), Translation.tr("Finished cards go here.")][col.index] ?? ""
                         }
                         delegate: Item {
                             id: cardItem
@@ -125,7 +121,6 @@ Item {
                                 height: Math.max(44, cardText.implicitHeight + 24)
                                 radius: Appearance.rounding.verysmall
                                 color: Appearance.m3colors.m3surfaceContainerHigh
-                                // a card had no hover / press feedback before it was picked up
                                 HoverLayer { hovered: (dragArea.containsMouse || delMouse.containsMouse) && !dragArea.drag.active && !cardItem.editing; pressed: dragArea.pressed && !dragArea.drag.active }
                                 border.width: 1
                                 border.color: dragArea.drag.active ? Appearance.colors.colPrimary : Appearance.colors.colCardBorder
@@ -133,7 +128,7 @@ Item {
                                 Drag.keys: ["nexus-kanban"]
                                 Drag.hotSpot.x: width / 2
                                 Drag.hotSpot.y: height / 2
-                                // (caelestia modules/nexus/common/ListEditor.qml held state + returnAnim):
+                                // caelestia modules/nexus/common/ListEditor.qml held state + returnAnim: 
                                 // picked up = lifted (scale 1.03, surfaceContainerHighest, z); a miss glides home
                                 states: State {
                                     name: "held"
@@ -231,7 +226,7 @@ Item {
             }
         }
     }
-    DashContextMenu { id: ctxMenu }
+    DashContextMenu { id: ctxMenu } 
 
     // a deleted card can be brought back for a few seconds (GNOME toast / macOS Reminders undo);
     // the x, Delete and the menu all deleted with no way back

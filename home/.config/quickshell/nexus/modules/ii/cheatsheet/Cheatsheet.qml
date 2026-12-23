@@ -3,8 +3,6 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.widgets.surface
-import qs.modules.common.functions
-import qs.modules.common.motion
 import qs.modules.common.panelmotion
 import qs.modules.common.shortcuts
 import QtQuick
@@ -245,7 +243,7 @@ Scope {
                 }
 
                 // ---- cards (masonry: 3 columns, each card goes to the shortest column)
-                StyledFlickable { // scrollbar + smooth wheel (was a plain Flickable: cut off with no cue)
+                StyledFlickable { // scrollbar + smooth wheel
                     id: cardsFlick
                     x: 24
                     y: header.y + header.height + 16

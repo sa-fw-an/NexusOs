@@ -88,8 +88,8 @@ Scope {
             else if (ns === "quickshell:cheatsheet") root.cheatsheetOpen = event.name === "openlayer";
         }
     }
-    readonly property bool userSurfaceOpen: Dashboard.open || GlobalStates.sessionOpen || GlobalStates.overviewOpen
-        || GlobalStates.sidebarLeftOpen || GlobalStates.sidebarRightOpen || GlobalStates.searchOpen
+    readonly property bool userSurfaceOpen: Dashboard.open || GlobalStates.sessionOpen
+        || GlobalStates.sidebarLeftOpen || GlobalStates.sidebarRightOpen
         || GlobalStates.wallpaperSelectorOpen || root.spotlightOpen || root.cheatsheetOpen
     onUserSurfaceOpenChanged: {
         root.forced = false;
@@ -108,7 +108,7 @@ Scope {
         function onIsIdleChanged() { if (!idleShort.isIdle) root.forced = false; } // input ends a preview too
     }
 
-    // ---- server facts (L5-05): read only while a scene is actually drawn somewhere (Remote Desktop
+    // ---- server facts: read only while a scene is actually drawn somewhere (Remote Desktop
     // screens with the lid closed, every screen at night, the preview). Lid closed with no viewer = no
     // work at all. Facts and recent logins come from the shared ServerState (in-process /proc reads,
     // events from the island's journal followers) instead of a 15-fork poll.sh every 10 s.
@@ -132,7 +132,7 @@ Scope {
 
     // ---- the scene, per output -------------------------------------------------------------
     Variants {
-        model: Screens.screens // NexusOS: no FALLBACK/zero-size screens (quickshell#919)
+        model: Screens.screens // no FALLBACK/zero-size screens (quickshell#919)
         PanelWindow {
             id: win
             required property var modelData
@@ -163,10 +163,11 @@ Scope {
                 opacity: win.wanted ? 1 : 0
                 visible: opacity > 0
                 Behavior on opacity {
+                    id: fade // its target decides the direction: win.wanted may still read as before when the fade starts
                     NumberAnimation {
-                        duration: win.wanted ? 320 : 220
+                        duration: fade.targetValue > 0 ? 320 : 220
                         easing.type: Easing.BezierSpline
-                        easing.bezierCurve: win.wanted ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.emphasizedAccel
+                        easing.bezierCurve: fade.targetValue > 0 ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.emphasizedAccel
                     }
                 }
 

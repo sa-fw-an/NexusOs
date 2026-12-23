@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import qs.modules.common
-import qs.modules.common.widgets
 
 TextField {
     id: filterField

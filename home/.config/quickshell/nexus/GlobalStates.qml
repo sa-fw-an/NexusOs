@@ -1,9 +1,7 @@
-import qs.modules.common
 import qs.services
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Io
 pragma Singleton
 pragma ComponentBehavior: Bound
 
@@ -11,7 +9,7 @@ Singleton {
     id: root
     signal settingsRequested(string page) // open the Settings window (modules/settings/SettingsWindow.qml), "" = last page
     property bool barOpen: true
-    // NexusOS: who hid the whole bar ("ipc" = a script/agent via `qs ipc call bar close|toggle`, "user" = a
+    // who hid the whole bar ("ipc" = a script/agent via `qs ipc call bar close|toggle`, "user" = a
     // shortcut) and when. nexus-smoke reopens a bar hidden via IPC after 2 min; a user-hidden bar stays hidden.
     property string barHiddenBy: ""
     property real barHiddenAt: 0
@@ -22,7 +20,6 @@ Singleton {
         root.barHiddenAt = open ? 0 : Date.now();
         root.barOpen = open;
     }
-    property bool crosshairOpen: false
     property bool sidebarLeftOpen: false
     property bool sidebarRightOpen: false
     property bool mediaControlsOpen: false
@@ -31,9 +28,7 @@ Singleton {
     property bool oskOpen: false
     property bool overlayOpen: false
     property bool cheatsheetOpen: false // bar hover popups close while it is up
-    property bool overviewOpen: false
     property bool regionSelectorOpen: false
-    property bool searchOpen: false
     property bool screenLocked: false
     property bool screenLockContainsCharacters: false
     property bool screenUnlockFailed: false
@@ -41,9 +36,7 @@ Singleton {
     property bool sessionOpen: false
     property string sessionArm: "" // the Dashboard power row opens the Session screen with this action armed
     property bool superDown: false
-    property bool superReleaseMightTrigger: true
     property bool wallpaperSelectorOpen: false
-    property bool workspaceShowNumbers: false
     // ---- NexusOS lock motion (modules/common/panels/lock/LockScreen.qml, DESIGN.md "Motion spec") ----
     // Emitted once per unlock, right after the session lock is released (the desktop is on screen):
     // bar, dock, desktop widgets and the island play their "arrive" entrance from here.
@@ -64,7 +57,7 @@ Singleton {
     // NexusOS Night server mode (modules/ii/nightServer): a calm server scene is on the desktop
     // (lid closed + idle, or night + 10 min idle). Read it: widgets pause and fold, the island stays quiet.
     property bool nightServer: false
-    property double lastFingerprintUnlock: 0 // NexusOS: stamped by LockContext on a fingerprint match (Dynamic Island shows it)
+    property double lastFingerprintUnlock: 0 // stamped by LockContext on a fingerprint match (Dynamic Island shows it)
 
     // NexusOS boot lock: panels (bar, wallpaper, ...) stay unloaded until the
     // startup lock decision is made, so the desktop never flashes before the

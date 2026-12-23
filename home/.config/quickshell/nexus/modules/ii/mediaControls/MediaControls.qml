@@ -25,9 +25,9 @@ Scope {
     property real popupRounding: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
     property list<real> visualizerPoints: []
 
-    // NexusOS: the old ii media controls (wavy line, square pause) are retired. Every way of opening them
+    // Every way of opening the media controls
     // (shortcuts, `mediaControls` IPC, the bar) opens the island media card instead: the one media surface,
-    // in the shared look. The old panel only remains for the vertical bar, which has no island.
+    // in the shared look. This panel is only for the vertical bar, which has no island.
     readonly property bool retired: !(Config.options?.bar?.vertical ?? false)
     Connections {
         target: GlobalStates

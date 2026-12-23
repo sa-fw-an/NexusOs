@@ -1,4 +1,4 @@
--- NexusOS: cascade new floating windows, like macOS / Windows 11.
+-- cascade new floating windows, like macOS / Windows 11.
 -- Every app opens floating and centred at the same default size (custom/rules.lua), so without this each new
 -- window covered the previous one exactly. A new window that lands on the top-left corner of another window on
 -- the same desktop moves +32/+32 until its spot is free; past the work area's right/bottom edge it wraps to the

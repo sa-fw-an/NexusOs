@@ -1,7 +1,6 @@
 pragma Singleton
 
 import qs.modules.common
-import qs.modules.common.functions
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -16,9 +15,6 @@ Singleton {
     property alias checking: checkUpdatesProc.running
     property int count: 0
     
-    readonly property bool updateAdvised: available && count > Config.options.updates.adviseUpdateThreshold
-    readonly property bool updateStronglyAdvised: available && count > Config.options.updates.stronglyAdviseUpdateThreshold
-
     function load() {}
 
     // The notice goes away when there is nothing left to install, and a newer notice takes the place of the older
@@ -53,7 +49,7 @@ Singleton {
         if (n === 0) root.withdrawNotices(-1);
     }
 
-    // the count was only shown by the unused Windows-style bar, so updates went unnoticed. GNOME Software /
+    // GNOME Software /
     // macOS: a notification when updates are waiting, at most once a day when there are more than at the last
     // notice, else once a week; "Open Updates" opens Settings > Updates (which runs nexus-update in a terminal).
     function maybeNotify(n) {
@@ -67,7 +63,6 @@ notify-send -a Updates -i system-software-update -h string:x-nexus-settings:Upda
     }
     function refresh() {
         if (!available) return;
-        print("[Updates] Checking for system updates")
         checkUpdatesProc.running = true;
     }
 
@@ -76,7 +71,6 @@ notify-send -a Updates -i system-software-update -h string:x-nexus-settings:Upda
         repeat: true
         running: Config.ready && Config.options.updates.enableCheck
         onTriggered: {
-            print("[Updates] Periodic update check due")
             root.refresh();
         }
     }

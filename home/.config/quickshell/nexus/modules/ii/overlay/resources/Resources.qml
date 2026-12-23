@@ -3,9 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Hyprland
 import Qt5Compat.GraphicalEffects
-import qs
 import qs.services
 import qs.services.core
 import qs.modules.common
@@ -16,7 +14,7 @@ StyledOverlayWidget {
     id: root
     minimumWidth: 300
     minimumHeight: 200
-    ServiceRef { service: ResourceUsage; active: root.visible } // NexusOS: poll only while shown
+    ServiceRef { service: ResourceUsage; active: root.visible } // poll only while shown
     property list<var> resources: [
         {
             "icon": "planner_review",
@@ -98,8 +96,6 @@ StyledOverlayWidget {
             StyledText {
                 text: Translation.tr("of %1").arg(resourceSummary.maxAvailableString)
                 font {
-                    // family: Appearance.font.family.numbers
-                    // variableAxes: Appearance.font.variableAxes.numbers
                     pixelSize: Appearance.font.pixelSize.smallie
                 }
                 color: Appearance.colors.colSubtext

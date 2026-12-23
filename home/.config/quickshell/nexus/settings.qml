@@ -13,7 +13,6 @@ import Quickshell
 import Quickshell.Io
 import qs.services
 import qs.modules.common
-import qs.modules.common.widgets
 import qs.modules.settings
 
 // Standalone fallback: `qs -p settings.qml` (NEXUS_SETTINGS_PAGE=<page> to pick the first page).
@@ -42,7 +41,7 @@ ApplicationWindow {
         onCloseRequested: root.close()
     }
 
-    // C03 (as HyprlandData.ingest): a malformed IPC argument logs one warning instead of throwing out of the handler
+    // as HyprlandData.ingest: a malformed IPC argument logs one warning instead of throwing out of the handler
     function ipcJson(text) {
         try {
             return { ok: true, v: JSON.parse(text) };

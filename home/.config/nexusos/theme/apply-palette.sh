@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # apply-palette.sh <palette> [--force] [--quiet]
-# NexusOS: apply a colour palette to every app (kitty, btop, GTK 3/4, Qt, Hyprland borders + title bars, Brave,
+# apply a colour palette to every app (kitty, btop, GTK 3/4, Qt, Hyprland borders + title bars, Brave,
 # folder icons, the shell). Palettes: auto (from the wallpaper, Material You) | <preset id> from
 # ~/.config/quickshell/nexus/scripts/colors/presets.json (nexusos catppuccin dracula rosepine nord gruvbox
 # tokyonight everforest ink: fixed official hex values, no wallpaper analysis) | accent:#rrggbb.

@@ -254,7 +254,7 @@ SettingsPage {
             Layout.fillWidth: true
             placeholderText: Translation.tr("Search languages and layouts")
             wrapMode: TextEdit.NoWrap
-            // Enter adds the first match that isn't added yet (the list was mouse-only)
+            // Enter adds the first match that isn't added yet
             onAccepted: {
                 const m = sourceList.model.find(s => !page.sources.some(x => x.layout === s.layout && x.variant === s.variant));
                 if (!m) return;
@@ -268,7 +268,7 @@ SettingsPage {
             radius: Appearance.rounding.verysmall
             color: Appearance.m3colors.m3surfaceContainer
             clip: true
-            StyledText { // empty state (the box was just blank)
+            StyledText { // empty state
                 anchors.centerIn: parent
                 visible: sourceList.count === 0 && page.allSources.length > 0
                 text: Translation.tr("No layouts match “%1”").arg(searchField.text.trim())

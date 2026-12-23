@@ -1,0 +1,29 @@
+#!/bin/sh
+# nexus-paste-plain                 paste the clipboard into the active window without its formatting (SUPER+SHIFT+V)
+# nexus-paste-plain --id N          the same with entry N of the clipboard history (Spotlight)
+# nexus-paste-plain --text TEXT     the same with TEXT (Spotlight: pinned entries, snippets)
+# After PowerToys "Paste as plain text": the clipboard then holds only the plain text.
+# The paste key goes through Hyprland's send_shortcut, so Super and Shift may still be held down.
+set -u
+T='text/plain;charset=utf-8'
+f=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/nexus-plain.XXXXXX") || exit 1
+trap 'rm -f "$f"' EXIT
+case "${1:-}" in
+--id) cliphist decode "$2" > "$f" 2>/dev/null ;;
+--text) printf %s "$2" > "$f" ;;
+*)  types=$(wl-paste --list-types 2>/dev/null)
+    for t in "$T" UTF8_STRING text/plain; do
+        printf '%s\n' "$types" | grep -qxF "$t" && { wl-paste --no-newline --type "$t" > "$f" 2>/dev/null; break; }
+    done ;;
+esac
+if [ ! -s "$f" ]; then
+    notify-send -a Clipboard -i edit-paste -h int:transient:1 "No text to paste" "The clipboard holds no plain text."
+    exit 1
+fi
+wl-copy --type "$T" < "$f"
+mods=CTRL
+case "$(hyprctl activewindow -j | jq -r '.class // empty')" in
+"") exit 0 ;;
+kitty|*[Tt]erm*|Alacritty|foot|com.mitchellh.ghostty) mods="CTRL SHIFT" ;;
+esac
+hyprctl dispatch "hl.dsp.send_shortcut({ mods = \"$mods\", key = \"V\", window = \"activewindow\" })" >/dev/null

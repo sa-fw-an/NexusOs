@@ -60,7 +60,7 @@ hl.window_rule({match = {title = "^(Copying — Dolphin)$" }, move = {40, 80}})
 
 -- Tiling
 -- Ignore app maximize requests so restored window states do not override tiling.
--- NexusOS: apps that draw their own header (CSD: GTK4/libadwaita, see custom/termbar.lua nexus-nobar-csd) are
+-- apps that draw their own header (CSD: GTK4/libadwaita, see custom/termbar.lua nexus-nobar-csd) are
 -- excluded, so their maximize button works: Hyprland reports every app as maximized and takes any (un)maximize
 -- request as a toggle (Hyprland WaylandBackend.cpp; Omarchy default/hypr/helpers.lua).
 -- suppress_event is read once, when a window opens: the tag nx-csd (custom/termbar.lua) comes later and cannot lift
@@ -118,7 +118,6 @@ hl.layer_rule({ match = { namespace = "quickshell:screenCorners" }, animation = 
 hl.layer_rule({ match = { namespace = "quickshell:notificationPopup" }, animation = "fade"})
 hl.layer_rule({ match = { namespace = "quickshell:overlay" }, no_anim = true})
 hl.layer_rule({ match = { namespace = "quickshell:overlay" }, ignore_alpha = 1})
-hl.layer_rule({ match = { namespace = "quickshell:overview" }, no_anim = true})
 hl.layer_rule({ match = { namespace = "quickshell:osk" }, animation = "slide bottom"})
 hl.layer_rule({ match = { namespace = "quickshell:polkit" }, no_anim = true})
 hl.layer_rule({ match = { namespace = "quickshell:popup" }, xray = false}) -- No wrong colour for bar tooltips
@@ -133,13 +132,7 @@ hl.layer_rule({ match = { namespace = "quickshell:sidebarRight" }, animation = "
 hl.layer_rule({ match = { namespace = "quickshell:sidebarLeft" }, animation = "slide left"})
 hl.layer_rule({ match = { namespace = "quickshell:verticalBar" }, animation = "slide"})
 hl.layer_rule({ match = { namespace = "quickshell:osk" }, order = -1})
--- Quickshell: waffles
 hl.layer_rule({ match = { namespace = "quickshell:wallpaperSelector" }, animation = "slide top"})
-hl.layer_rule({ match = { namespace = "quickshell:wNotificationCenter" }, no_anim = true})
-hl.layer_rule({ match = { namespace = "quickshell:wOnScreenDisplay" }, no_anim = true})
-hl.layer_rule({ match = { namespace = "quickshell:wStartMenu" }, no_anim = true})
-hl.layer_rule({ match = { namespace = "quickshell:wTaskView" }, ignore_alpha = 0})
-hl.layer_rule({ match = { namespace = "quickshell:wTaskView" }, no_anim = true})
 
 -- Launchers need to be FAST
 hl.layer_rule({ match = { namespace = "gtk4-layer-shell" }, no_anim = true})

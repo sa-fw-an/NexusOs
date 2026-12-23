@@ -27,9 +27,9 @@ Scope {
         // RTL languages mirror the layout (omarchy recoverykey/Panel.qml pattern)
         Binding { target: root.contentItem; property: "LayoutMirroring.enabled"; value: Translation.rightToLeft }
         Binding { target: root.contentItem; property: "LayoutMirroring.childrenInherit"; value: true }
-        // lock2: an urgent notification still shows in Do Not Disturb (Notifications.inhibitedFor)
+        // an urgent notification still shows in Do Not Disturb (Notifications.inhibitedFor)
         visible: Notifications.popupList.length > 0 && !GlobalStates.screenLocked && (!Notifications.silent || Notifications.hasCriticalPopup)
-        // NexusOS: the primary display (Settings → Displays) if it is connected, except while the user
+        // the primary display (Settings → Displays) if it is connected, except while the user
         // is on a Remote Desktop screen: then popups follow them (they can't see the laptop panel)
         screen: {
             const mon = Config.options?.notifications?.monitor;
@@ -55,7 +55,7 @@ Scope {
         onVisibleChanged: if (!visible) { showAll = false; expanded = {}; }
 
         readonly property var groupKeys: Notifications.popupAppNameList
-        // delta-8: the card being replied to keeps its place and its delegate (with the text typed so far) when more arrive
+        // the card being replied to keeps its place and its delegate (with the text typed so far) when more arrive
         property string replyEntry: ""
         readonly property string replyKey: replyEntry.split("|").slice(2).join("|")
         Connections {
@@ -159,7 +159,7 @@ Scope {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    // (macOS / GNOME: the rest live in the notification centre): opens the Dashboard's
+                    // macOS / GNOME: the rest live in the notification centre: opens the Dashboard's
                     // notifications on this screen instead of a column that grows past the screen's bottom
                     onClicked: Dashboard.showNotifications(root.screen?.name ?? "")
                 }

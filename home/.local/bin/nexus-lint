@@ -29,7 +29,7 @@ ROOT=${NEXUS_LINT_ROOT:-$HOME}
 QS="$ROOT/.config/quickshell"
 QTQML=${NEXUS_LINT_QT_QML:-/usr/lib/qt6/qml}
 BASELINE=${NEXUS_LINT_BASELINE:-$ROOT/.config/nexusos/lint-baseline.tsv}
-CONFIGS=(nexus spotlight mission snap nexus-splash)
+CONFIGS=(nexus spotlight mission nexus-splash)
 ONLY="qml,sh,lua,py,tokens,secrets"
 VERBOSE=0 UPDATE_BASELINE=0
 FILES=()
@@ -287,9 +287,9 @@ def exempt(cat, f, s):
         if m and float(m.group(1)) <= 6: return True
     if cat == "NAMED" and "GradientStop" in s: return True
     return False
-for cfg in ("nexus", "spotlight", "mission", "snap", "nexus-splash"):
+for cfg in ("nexus", "spotlight", "mission", "nexus-splash"):
     for d, dirs, files in os.walk(os.path.join(qs, cfg)):
-        dirs[:] = [x for x in dirs if not x.startswith(".") and x not in ("translations", "waffle")]
+        dirs[:] = [x for x in dirs if not x.startswith(".") and x not in ("translations",)]
         for fn in files:
             if not fn.endswith(".qml") or fn == "Appearance.qml": continue
             f = os.path.join(d, fn)

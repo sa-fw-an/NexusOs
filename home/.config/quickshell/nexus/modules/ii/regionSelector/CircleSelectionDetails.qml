@@ -1,8 +1,6 @@
 import qs.modules.common
-import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Shapes
-import Quickshell
 
 Item {
     id: root
@@ -10,11 +8,6 @@ Item {
     required property color overlayColor
     required property list<point> points
     property int strokeWidth: Config.options.regionSelector.circle.strokeWidth
-
-    function updatePoints() {
-        if (!root.dragging) return;
-        root.points.push({ x: root.mouseX, y: root.mouseY });
-    }
 
     Rectangle {
         id: darkenOverlay

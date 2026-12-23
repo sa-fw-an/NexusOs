@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Dialogs
 import Quickshell
 import Quickshell.Io
-import qs.modules.common.widgets
 import qs.modules.settings.components
 
 SettingsPage {
@@ -114,25 +113,4 @@ SettingsPage {
         }
     }
 
-    SettingsGroup {
-        title: Translation.tr("Desktop grid search")
-        description: Translation.tr("The search field above the desktop grid.")
-        CfgSwitch {
-            title: Translation.tr("Typo-tolerant matching")
-            subtitle: Translation.tr("Finds results despite typos, but may miss acronyms.")
-            path: "search.sloppy"
-        }
-        CfgText { title: Translation.tr("Web search address"); path: "search.engineBaseUrl"; wide: true; placeholder: "https://www.google.com/search?q=" }
-    }
-
-    SettingsGroup {
-        title: Translation.tr("Desktop grid prefixes")
-        description: Translation.tr("Type one of these first to search only that kind of result.")
-        CfgText { title: Translation.tr("Actions"); path: "search.prefix.action"; fieldWidth: 80 }
-        CfgText { title: Translation.tr("Clipboard"); path: "search.prefix.clipboard"; fieldWidth: 80 }
-        CfgText { title: Translation.tr("Emoji"); path: "search.prefix.emojis"; fieldWidth: 80 }
-        CfgText { title: Translation.tr("Math"); path: "search.prefix.math"; fieldWidth: 80 }
-        CfgText { title: Translation.tr("Shell command"); path: "search.prefix.shellCommand"; fieldWidth: 80 }
-        CfgText { title: Translation.tr("Web search"); path: "search.prefix.webSearch"; fieldWidth: 80 }
-    }
 }

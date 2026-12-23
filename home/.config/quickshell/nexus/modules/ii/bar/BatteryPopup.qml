@@ -1,5 +1,4 @@
 import qs.modules.common
-import qs.modules.common.widgets
 import qs.services
 import QtQuick
 import QtQuick.Layouts
@@ -18,8 +17,8 @@ StyledPopup {
             label: Translation.tr("Battery")
         }
 
-        // (GNOME power menu / macOS battery menu): the level and the power source come first; the
-        // popup used to show neither, and a plugged-in, held battery read "Discharging"
+        // GNOME power menu / macOS battery menu: the level and the power source come first; a plugged-in, held
+        // battery is not "Discharging"
         StyledPopupValueRow {
             icon: Battery.onAc ? "power" : "battery_android_full"
             label: Battery.chargeState == 4 ? Translation.tr("Fully charged")
@@ -38,7 +37,7 @@ StyledPopup {
             icon: "schedule"
             label: Battery.isCharging ? Translation.tr("Time to full") : Translation.tr("Time to empty")
             value: {
-                // whole minutes first and the Settings / Dashboard wording ("2 h 5 min"; was "2h 5m")
+                // whole minutes first and the Settings / Dashboard wording ("2 h 5 min")
                 function formatTime(seconds) {
                     const tm = Math.max(1, Math.round(seconds / 60)), h = Math.floor(tm / 60), m = tm % 60;
                     return h > 0 ? (m > 0 ? `${h} h ${m} min` : `${h} h`) : `${m} min`;

@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs
 import qs.modules.common
 import qs.services.core
@@ -11,11 +10,11 @@ import qs.services.server
 import Quickshell.Hyprland
 
 /**
- * NexusOS: who is connected to this machine right now (the lock screen's privacy indicator, power menu).
+ * who is connected to this machine right now (the lock screen's privacy indicator, power menu).
  *   rdp / ssh   established client connections to :3389 (Remote Desktop) and :22 (SSH, including
  *               connections arriving through the Cloudflare tunnel, which come from 127.0.0.1)
  * no more `hyprctl | jq; ss | awk` every 10 s while locked. The counts come from the shared
- * ServerState (/proc/net/tcp read in-process, L5-06), referenced only while a lock screen, its preview
+ * ServerState (/proc/net/tcp read in-process), referenced only while a lock screen, its preview
  * or the power menu wants them; DPMS from Quickshell's native monitor objects (caelestia services/Hypr.qml).
  */
 Singleton {

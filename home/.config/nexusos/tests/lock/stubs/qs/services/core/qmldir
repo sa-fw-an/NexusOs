@@ -1,0 +1,2 @@
+module qs.services.core
+singleton Screens 1.0 Screens.qml

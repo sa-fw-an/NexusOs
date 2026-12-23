@@ -62,7 +62,7 @@ Scope {
             saved.on = true;
             saved.setDnd = false;
             if (Config.options.focusMode?.dnd ?? true) {
-                // delta-4: a timed Do Not Disturb is not "on" to restore: its own end time decides (dndUntil)
+                // a timed Do Not Disturb is not "on" to restore: its own end time decides (dndUntil)
                 saved.savedSilent = Notifications.silent && (Notifications.dndUntil === 0 || Notifications.quietInWindow);
                 Notifications.focusHold = true;
                 Notifications.silent = true;
@@ -172,7 +172,7 @@ Scope {
 
     // ---- the scrim, one per output ---------------------------------------------------------
     Variants {
-        model: Screens.screens // NexusOS: no FALLBACK/zero-size screens (quickshell#919)
+        model: Screens.screens // no FALLBACK/zero-size screens (quickshell#919)
         PanelWindow {
             id: scrimWindow
             required property var modelData
@@ -216,10 +216,11 @@ Scope {
                 opacity: root.on && !(scrimWindow.here && root.win?.fullscreen) ? 1 : 0
                 visible: opacity > 0
                 Behavior on opacity {
+                    id: fade // its target decides the direction: root.on may still read as before when the fade starts
                     NumberAnimation {
-                        duration: root.on ? 320 : 220
+                        duration: fade.targetValue > 0 ? 320 : 220
                         easing.type: Easing.BezierSpline
-                        easing.bezierCurve: root.on ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.emphasizedAccel
+                        easing.bezierCurve: fade.targetValue > 0 ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.emphasizedAccel
                     }
                 }
                 Shape {

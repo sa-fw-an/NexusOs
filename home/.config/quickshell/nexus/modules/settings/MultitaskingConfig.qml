@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -9,6 +10,18 @@ SettingsPage {
     title: Translation.tr("Multitasking")
 
     readonly property var hs: HyprSettings
+
+    // "Reopen windows after a restart": hypr/custom/session.lua keeps the list, ~/.local/bin/nexus-session opens it
+    readonly property string sessionTool: `${Quickshell.env("HOME")}/.local/bin/nexus-session`
+    property bool reopen: false
+    function setReopen(on) {
+        page.reopen = on;
+        runner.run([page.sessionTool, on ? "on" : "off"], () => page.readReopen());
+    }
+    function readReopen() { runner.run([page.sessionTool, "status"], (code, out) => page.reopen = out.trim() === "on"); }
+    function reopenState() { return page.reopen; } // for tests over IPC (settings pageCall)
+    Runner { id: runner }
+    Component.onCompleted: page.readReopen()
 
     SettingsGroup {
         title: Translation.tr("General")
@@ -37,7 +50,7 @@ SettingsPage {
             SettingsComboBox {
                 implicitWidth: 180
                 options: [
-                    { label: Translation.tr("Mission Control"), value: "mission" }, { label: Translation.tr("Desktop grid"), value: "overview" },
+                    { label: Translation.tr("Mission Control"), value: "mission" },
                     { label: Translation.tr("Spotlight"), value: "spotlight" }, { label: Translation.tr("Notifications"), value: "notifications" }
                 ]
                 current: page.hs.hotCorner.action
@@ -74,6 +87,16 @@ SettingsPage {
     }
 
     SettingsGroup {
+        title: Translation.tr("After a restart")
+        SettingsSwitchRow {
+            title: Translation.tr("Reopen windows after a restart")
+            subtitle: Translation.tr("Opens the apps you had open again, on the same desktops and in the same places. What was open inside them comes back only if the app remembers it. Terminals and games stay closed.")
+            checked: page.reopen
+            onToggled: v => page.setReopen(v)
+        }
+    }
+
+    SettingsGroup {
         title: Translation.tr("Desktops")
         SettingsRow { // one control (Top bar > Workspaces shown); this links to it
             title: Translation.tr("Desktops shown in the top bar")
@@ -106,10 +129,11 @@ SettingsPage {
             title: Translation.tr("Switch between windows")
             Keycaps { keys: ["Alt", "Tab"] }
         }
-        SettingsRow {
-            title: Translation.tr("Include windows from the current desktop only")
-            subtitle: Translation.tr("Not available yet: the Alt+Tab switcher always lists windows from every desktop.")
-            enabled: false
+        SettingsSwitchRow {
+            title: Translation.tr("Only windows of this desktop")
+            subtitle: Translation.tr("Alt+Tab leaves out windows on other desktops.")
+            checked: Config.options.windows.switcherCurrentDesktop
+            onToggled: v => Config.options.windows.switcherCurrentDesktop = v
         }
     }
 }

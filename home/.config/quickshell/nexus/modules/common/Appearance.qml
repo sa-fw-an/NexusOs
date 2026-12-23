@@ -24,17 +24,17 @@ Singleton {
         readonly property int xl: root.style.space(24)
     }
     property string syntaxHighlightingTheme
-    // NexusOS: motion scale for every shared animation preset below (Settings > Typography & motion).
+    // motion scale for every shared animation preset below (Settings > Typography & motion).
     // appearance.motion.scale multiplies durations (0.5 = faster, 2 = slower). Components with their own
     // durations can multiply by it too.
-    // (DMS root.style.qml motionOff vs reduceMotion; Apple HIG "replace with a dissolve"): Reduce motion
+    // DMS root.style.qml motionOff vs reduceMotion; Apple HIG "replace with a dissolve": Reduce motion
     // removes MOVEMENT only. motionScale is 0 then (spatial, emphasized and standard motion are instant), but
     // effects (opacity / colour: Anim *Effects types, CAnim, elementMoveFast) keep a short linear fade
     // through animation.motion.effect(ms), so changes stay perceivable.
     readonly property bool reduceMotion: (Config.options?.appearance?.motion?.reduce ?? false) || root.style.motionProfile === "none"
     readonly property real motionScale: reduceMotion ? 0
         : Math.max(0.25, Math.min(3, Config.options?.appearance?.motion?.scale ?? 1)) * (root.style.isDefault ? 1 : root.style.motionSpeed)
-    // NexusOS: shell text size (Settings > Accessibility > Large text, Typography > Text size). 1 = default.
+    // shell text size (Settings > Accessibility > Large text, Typography > Text size). 1 = default.
     readonly property real fontScale: Math.max(0.8, Math.min(1.6, Config.options?.appearance?.fontScale ?? 1)) // port: Anim/CAnim and spring Behaviors read this
 
     // Transparency. The quadratic functions were derived from analysis of hand-picked transparency values.
@@ -253,7 +253,7 @@ Singleton {
         property color colCardBorder: root.style.borderRole === "ink" ? m3colors.m3onSurface
             : root.style.borderRole === "outline" ? m3colors.m3outline
             : root.style.borderRole === "glass" ? Qt.alpha(m3colors.m3onSurface, 0.14) : Qt.alpha(m3colors.m3outlineVariant, 0.5)
-        property color colHairline: colCardBorder // separators / outlines anywhere (was onSurface @ 8-12 %)
+        property color colHairline: colCardBorder // separators / outlines anywhere
         property color colSeparator: Qt.alpha(m3colors.m3outlineVariant, 0.6) // between rows inside a card
     }
 
@@ -298,18 +298,18 @@ Singleton {
         }
         // NexusOS type ramp (after DMS root.style.qml fontSize*): caption 12, body-s 13, body 15, title-s 17,
         // title-m 20, title 22, display 28. Every size x fontScale (DMS `Math.round(fontScale * size)`,
-        // Noctalia NText fontDefaultScale). The old 1 px steps (normal 16, larger 19, hugeass 23) are aliases now.
+        // Noctalia NText fontDefaultScale). The in-between names (normal, larger, hugeass) are aliases.
         property QtObject pixelSize: QtObject {
             readonly property real s: root.fontScale
             property int smallest: Math.round(10 * s)
             property int smaller: Math.round(12 * s)   // caption
             property int smallie: Math.round(13 * s)   // body small
             property int small: Math.round(15 * s)     // body (Settings rows)
-            property int normal: small                 // alias (was 16)
+            property int normal: small                 // alias
             property int large: Math.round(17 * s)     // title small (headers)
-            property int larger: Math.round(20 * s)    // title medium (was 19)
+            property int larger: Math.round(20 * s)    // title medium
             property int huge: Math.round(22 * s)      // title (page titles)
-            property int hugeass: huge                 // alias (was 23)
+            property int hugeass: huge                 // alias
             property int title: huge
             property int display: Math.round(28 * s)
             // semantic names (prefer these in new code)
@@ -322,9 +322,9 @@ Singleton {
     }
 
     animationCurves: QtObject {
-        readonly property list<real> expressiveFastSpatial: root.style.motionProfile === "smooth" ? root.animationCurves.emphasizedDecel : root.style.motionProfile === "snappy" ? root.animationCurves.standard : [0.42, 1.67, 0.21, 0.90, 1, 1] // Default, 350ms
-        readonly property list<real> expressiveDefaultSpatial: root.style.motionProfile === "smooth" ? root.animationCurves.emphasizedDecel : root.style.motionProfile === "snappy" ? root.animationCurves.standard : [0.38, 1.21, 0.22, 1.00, 1, 1] // Default, 500ms
-        readonly property list<real> expressiveSlowSpatial: root.style.motionProfile === "smooth" ? root.animationCurves.emphasizedDecel : root.style.motionProfile === "snappy" ? root.animationCurves.standard : [0.39, 1.29, 0.35, 0.98, 1, 1] // Default, 650ms
+        readonly property list<real> expressiveFastSpatial: root.style.motionProfile === "smooth" ? root.animationCurves.emphasizedDecel : root.style.motionProfile === "snappy" ? root.animationCurves.standard : [0.30, 1.16, 0.22, 1.00, 1, 1] // overshoot 0.8 %
+        readonly property list<real> expressiveDefaultSpatial: root.style.motionProfile === "smooth" ? root.animationCurves.emphasizedDecel : root.style.motionProfile === "snappy" ? root.animationCurves.standard : [0.30, 1.12, 0.22, 1.00, 1, 1] // 0.4 %
+        readonly property list<real> expressiveSlowSpatial: root.style.motionProfile === "smooth" ? root.animationCurves.emphasizedDecel : root.style.motionProfile === "snappy" ? root.animationCurves.standard : [0.32, 1.12, 0.30, 1.00, 1, 1] // 0.4 %
         readonly property list<real> expressiveEffects: root.style.isDefault || root.style.motionProfile === "spring" ? [0.34, 0.80, 0.34, 1.00, 1, 1] : root.animationCurves.standard // Default, 200ms
         readonly property list<real> expressiveFastEffects: root.style.isDefault || root.style.motionProfile === "spring" ? [0.31, 0.94, 0.34, 1.00, 1, 1] : root.animationCurves.standard // port: caelestia/DMS M3 token
         readonly property list<real> expressiveSlowEffects: root.style.isDefault || root.style.motionProfile === "spring" ? [0.34, 0.88, 0.34, 1.00, 1, 1] : root.animationCurves.standard // port: caelestia/DMS M3 token
@@ -817,7 +817,7 @@ Singleton {
         }
     }
 
-    // ------------------------------------------------------------------ NexusOS: tokens.json export
+    // ------------------------------------------------------------------ tokens.json export
     // The separate configs (Spotlight, Snap, Mission) read <state>/user/generated/tokens.json to match this shell.
     // Written (debounced, only when the content changes) whenever the theme, fonts or transparency change.
     // Colours are "#rrggbb", or Qt's "#aarrggbb" when translucent. Schema:
@@ -878,7 +878,7 @@ Singleton {
                 motion: root.style.motionProfile, density: root.style.density, titleCase: root.style.titleCase,
                 decor: { boxFrames: root.style.boxFrames, titleStrips: root.style.titleStrips, dottedGraphs: root.style.dottedGraphs,
                     scanlines: root.style.scanlines, glow: root.style.glow } },
-            // (nexus side): durations (unscaled ms) and bezier curves, so Spotlight / Snap / Mission can
+            // nexus side: durations (unscaled ms) and bezier curves, so Spotlight / Snap / Mission can
             // use the same motion: duration = round(ms * motionScale); reduceMotion = keep fades only
             // (motion.reducedFade ms, linear), no movement. Curves are Qt BezierSpline lists ([x1,y1,x2,y2,...,1,1]).
             motion: {

@@ -1,18 +1,15 @@
 pragma ComponentBehavior: Bound
-import qs
 import qs.services
-import qs.services.media
 import qs.services.dashboard
 import qs.modules.common
 import qs.modules.common.motion
 import qs.modules.common.panelmotion
 import qs.modules.common.widgets
-import qs.modules.common.functions
+import qs.modules.ii.bar.dashboard.stage
 import qs.modules.ii.bar.dashboard
 import qs.modules.common.widgets.states
 import QtQuick
 import qs.services.perfcount
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 
@@ -30,7 +27,7 @@ PanelWindow {
 
     property bool fromClock: true // false when opened standalone (bar hidden): no clock to fly from
     property rect anchorRect: Qt.rect((screen?.width ?? 1920) / 2 - 80, 6, 160, 28)
-    // (DMS DPopoutHost clamps the popout to the screen minus edge gaps): the panel is designed at
+    // DMS DPopoutHost clamps the popout to the screen minus edge gaps: the panel is designed at
     // 940 x 648; on a smaller screen (1366x768 @1.25 = 1093x614 logical) the whole body scales down to fit
     // below the bar, instead of running off the bottom edge
     readonly property real designW: 940
@@ -107,7 +104,7 @@ PanelWindow {
             if (Dashboard.open) keys.forceActiveFocus();
         }
     }
-    // (macOS / GNOME: Esc dismisses the innermost layer first): the Wi-Fi / Bluetooth picker and the
+    // macOS / GNOME: Esc dismisses the innermost layer first: the Wi-Fi / Bluetooth picker and the
     // wallpaper preview go back one step; only then does Esc close the Dashboard
     function goBack() {
         const it = pageLoader.item;
@@ -152,7 +149,7 @@ PanelWindow {
                     win.goBack();
                 } else if ((event.modifiers & Qt.ControlModifier) && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab
                         || event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp)) {
-                    // (browser / GNOME notebook tabs): Ctrl+Shift+Tab and Ctrl+Page Up go back a tab
+                    // browser / GNOME notebook tabs: Ctrl+Shift+Tab and Ctrl+Page Up go back a tab
                     const back = event.key === Qt.Key_Backtab || event.key === Qt.Key_PageUp || (event.modifiers & Qt.ShiftModifier);
                     const n = Dashboard.tabs.length, i = Dashboard.tabs.indexOf(Dashboard.tab);
                     Dashboard.tab = Dashboard.tabs[(i + (back ? n - 1 : 1)) % n];
@@ -199,7 +196,7 @@ PanelWindow {
                             width: 48; height: 36
                             radius: Appearance.rounding.verysmall
                             color: "transparent"
-                            // (M3 navigation rail; caelestia modules/dashboard/Tabs.qml indicator Anim): the
+                            // M3 navigation rail; caelestia modules/dashboard/Tabs.qml indicator Anim: the
                             // active indicator grows from the centre (FastSpatial) and fades its colour in
                             Rectangle {
                                 anchors.centerIn: parent
@@ -278,47 +275,12 @@ PanelWindow {
                     topMargin: Appearance.spacing.l
                     bottomMargin: Appearance.spacing.l
                 }
-                Loader {
+                TabStage {
                     id: pageLoader
                     anchors.fill: parent
-                    asynchronous: false
-                    // (M3 fade through: outgoing ~90 ms, incoming ~210 ms; SettingsApp does the same):
-                    // the old page fades out first, then the new one is loaded and rises in
-                    property string shownTab: Dashboard.tab
-                    Connections {
-                        target: Dashboard
-                        function onTabChanged() {
-                            if (!pageLoader.item || !Dashboard.open || Appearance.reduceMotion) { pageLoader.shownTab = Dashboard.tab; return; }
-                            fadeOut.restart();
-                        }
-                    }
-                    SequentialAnimation {
-                        id: fadeOut
-                        Anim { target: pageLoader.item; property: "opacity"; to: 0; type: Anim.FastEffects; baseDuration: 90 }
-                        ScriptAction { script: pageLoader.shownTab = Dashboard.tab }
-                    }
-                    sourceComponent: {
-                        switch (pageLoader.shownTab) {
-                        case "media": return mediaTab;
-                        case "pins": return pinsTab;
-                        case "kanban": return kanbanTab;
-                        case "wallpapers": return wallpapersTab;
-                        case "weather": return weatherTab;
-                        default: return overviewTab;
-                        }
-                    }
-                    // entrance: fade + slight rise on every tab switch
-                    onLoaded: {
-                        if (!motion.mapped || motion.fade < 1) return; // it arrives with the panel
-                        item.opacity = 0;
-                        item.y = Appearance.reduceMotion ? 0 : 8;
-                        enterAnim.restart();
-                    }
-                    ParallelAnimation {
-                        id: enterAnim
-                        Anim { target: pageLoader.item; property: "opacity"; to: 1; type: Anim.DefaultEffects }
-                        Anim { target: pageLoader.item; property: "y"; to: 0; type: Anim.EmphasizedDecel; baseDuration: 220 }
-                    }
+                    tab: Dashboard.tab
+                    animate: Dashboard.open && motion.mapped && motion.fade > 0.99
+                    pages: name => ({ media: mediaTab, pins: pinsTab, kanban: kanbanTab, wallpapers: wallpapersTab, weather: weatherTab })[name] ?? overviewTab
                 }
             }
         }

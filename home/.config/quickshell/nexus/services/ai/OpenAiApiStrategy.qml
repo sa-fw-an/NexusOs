@@ -4,7 +4,6 @@ ApiStrategy {
     property bool isReasoning: false
     
     function buildEndpoint(model: AiModel): string {
-        // console.log("[AI] Endpoint: " + model.endpoint);
         return model.endpoint;
     }
 
@@ -38,7 +37,6 @@ ApiStrategy {
             cleanData = cleanData.slice(5).trim();
         }
 
-        // console.log("[AI] OpenAI: Data:", cleanData);
         
         // Handle special cases
         if (!cleanData || cleanData.startsWith(":")) return {};

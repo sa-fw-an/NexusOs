@@ -9,7 +9,6 @@ import qs.modules.common.widgets
 import qs.modules.common.widgets.widgetCanvas
 import qs.modules.common.functions as CF
 import QtQuick
-import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Io
@@ -21,18 +20,19 @@ import qs.modules.ii.background.widgets.clock
 import qs.modules.ii.background.widgets.weather
 import qs.modules.ii.background.widgets.living
 import qs.modules.ii.background.widgets.layer
+import qs.modules.ii.background.wall
 import qs.services.perfcount
 
 Variants {
     id: root
-    model: Screens.screens // NexusOS: no FALLBACK/zero-size screens (quickshell#919)
+    model: Screens.screens // no FALLBACK/zero-size screens (quickshell#919)
 
     PanelWindow {
         id: bgRoot
 
         required property var modelData
 
-        // NexusOS: Remote Desktop outputs (RDP-N) get the static wallpaper only: no desktop widgets,
+        // Remote Desktop outputs (RDP-N) get the static wallpaper only: no desktop widgets,
         // living layers, grade tint or parallax. Every animated pixel there is captured, H.264-encoded
         // and streamed, and each widget is its own layer surface built when the output appears (the
         // per-output burst that hit the laptop on `hyprctl output create headless`). Opt back in with
@@ -47,7 +47,6 @@ Variants {
         // Workspaces
         property HyprlandMonitor monitor: Hyprland.monitorFor(modelData)
         property list<var> relevantWindows: HyprlandData.windowList.filter(win => win.monitor == monitor?.id && win.workspace.id >= 0).sort((a, b) => a.workspace.id - b.workspace.id)
-        property int firstWorkspaceId: relevantWindows[0]?.workspace.id || 1
         property int lastWorkspaceId: relevantWindows[relevantWindows.length - 1]?.workspace.id || 10
         property int workspaceChunkSize: Config?.options.bar.workspaces.shown ?? 10
         property int totalWorkspaces: Math.ceil(lastWorkspaceId / workspaceChunkSize) * workspaceChunkSize
@@ -87,8 +86,8 @@ Variants {
         screen: modelData
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: (GlobalStates.screenLocked && !scaleAnim.running) ? WlrLayer.Overlay : WlrLayer.Bottom
-        // WlrLayershell.layer: WlrLayer.Bottom
         WlrLayershell.namespace: "quickshell:background"
+        WlrLayershell.keyboardFocus: WidgetRegistry.clockHeld ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None // Esc while the clock is carried
         FrameTap { name: "background" } // per-window frame counter (no connection unless perfProbe runs)
         anchors {
             top: true
@@ -105,7 +104,18 @@ Variants {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
         }
 
+        // the picture on screen; follows wallpaperPath once the new one has faded in over it (nextWallpaper)
+        property string shownWallpaper: ""
+        property size shownSize: Qt.size(0, 0) // keeps its size meanwhile: the new picture may have another shape
+        readonly property bool changing: shownWallpaper !== "" && shownWallpaper !== wallpaperPath
+        function settleWallpaper() { shownWallpaper = wallpaperPath; }
+        Component.onCompleted: settleWallpaper()
+
         onWallpaperPathChanged: {
+            if (shownWallpaper !== "" && !bgRoot.wallpaperSafetyTriggered && !bgRoot.wallpaperIsVideo && !GlobalStates.screenLocked) {
+                if (shownSize.width <= 0) shownSize = Qt.size(wallpaper.width, wallpaper.height);
+            } else settleWallpaper();
+            if (nextWallpaper && shownSize.width > 0 && !bgRoot.changing) { shownSize = Qt.size(0, 0); nextIn.stop(); nextWallpaper.source = ""; nextWallpaper.opacity = 0; } // back to the one on screen
             bgRoot.updateZoomScale();
             // Clock position gets updated after zoom scale is updated
         }
@@ -150,14 +160,17 @@ Variants {
             anchors.fill: parent
 
             // Wallpaper
-            StyledImage {
+            WallPicture {
                 id: wallpaper
-                visible: opacity > 0 && !blurLoader.active
-                opacity: (status === Image.Ready && !bgRoot.wallpaperIsVideo) ? 1 : 0
-                cache: false
-                smooth: false
+                visible: opacity > 0 && (!blurLoader.active || !GlobalStates.screenLocked)
+                // the new picture is on screen here: the one that faded in over it can go
+                function handOver() { if (!bgRoot.changing && held && opacity === 1) { bgRoot.shownSize = Qt.size(0, 0); nextWallpaper.source = ""; } }
+                onHeldChanged: handOver()
+                onOpacityChanged: handOver()
+                shown: !bgRoot.wallpaperIsVideo
+                mapped: bgRoot.backingWindowVisible
 
-                property int workspaceIndex: (bgRoot.monitor?.activeWorkspace?.id ?? 1) - 1
+                property int workspaceIndex: Math.max(1, bgRoot.monitor?.activeWorkspace?.id ?? 1) - 1
                 property real middleFraction: 0.5
                 property real fraction: {
                     // 0 - start of the picture
@@ -202,20 +215,55 @@ Variants {
                     return - bgRoot.parallaxTotalPixelsY * usedFractionY;
                 }
 
-                source: bgRoot.wallpaperSafetyTriggered ? "" : bgRoot.wallpaperPath
-                fillMode: Image.PreserveAspectCrop
+                source: bgRoot.wallpaperSafetyTriggered ? "" : bgRoot.shownWallpaper
                 // parallax on the motion tokens (off entirely under Reduce motion, above)
                 Behavior on x { Anim { type: Anim.SlowSpatial; baseDuration: 600 } }
                 Behavior on y { Anim { type: Anim.SlowSpatial; baseDuration: 600 } }
+                width: bgRoot.shownSize.width > 0 ? bgRoot.shownSize.width : bgRoot.scaledWallpaperWidth
+                height: bgRoot.shownSize.width > 0 ? bgRoot.shownSize.height : bgRoot.scaledWallpaperHeight
+                // Decode at the displayed size, not the file size (a 2912x1632 PNG is ~19 MB decoded)
+                pixels: Qt.size(Math.ceil(bgRoot.scaledWallpaperWidth), Math.ceil(bgRoot.scaledWallpaperHeight))
+            }
+
+            // the next picture fades in over the one on screen; then `wallpaper` takes it over and this one is dropped
+            Image {
+                id: nextWallpaper
+                readonly property bool on: bgRoot.changing && status === Image.Ready
+                visible: opacity > 0 && !GlobalStates.screenLocked
+                asynchronous: true
+                cache: false
+                smooth: false
+                fillMode: Image.PreserveAspectCrop
                 width: bgRoot.scaledWallpaperWidth
                 height: bgRoot.scaledWallpaperHeight
-                // Decode at the displayed size, not the file size (a 2912x1632 PNG is ~19 MB decoded)
-                sourceSize: Qt.size(Math.ceil(bgRoot.scaledWallpaperWidth), Math.ceil(bgRoot.scaledWallpaperHeight))
+                x: bgRoot.screen.width > width ? (bgRoot.screen.width - width) / 2 : -bgRoot.parallaxTotalPixelsX * wallpaper.usedFractionX
+                y: bgRoot.screen.height > height ? (bgRoot.screen.height - height) / 2 : -bgRoot.parallaxTotalPixelsY * wallpaper.usedFractionY
+                sourceSize: Qt.size(Math.ceil(width), Math.ceil(height))
+                Binding on source { when: bgRoot.changing; value: bgRoot.wallpaperPath; restoreMode: Binding.RestoreNone }
+                opacity: 0
+                retainWhileLoading: true
+                onOnChanged: if (on && opacity === 0) nextIn.restart()
+                onSourceChanged: { nextIn.stop(); opacity = 0; }
+                onStatusChanged: if (status === Image.Error) bgRoot.settleWallpaper()
+                Anim { id: nextIn; target: nextWallpaper; property: "opacity"; from: 0; to: 1; type: Anim.SlowEffects; baseDuration: 480; onFinished: bgRoot.settleWallpaper() }
             }
 
             Loader {
                 id: blurLoader
-                active: Config.options.lock.blur.enable && (GlobalStates.screenLocked || scaleAnim.running)
+                // at once when locking (the curtain covers it); fades off the sharp picture on unlock, then unloads
+                property bool held: false
+                Component.onCompleted: held = GlobalStates.screenLocked
+                active: Config.options.lock.blur.enable && held
+                Connections {
+                    target: GlobalStates
+                    function onScreenLockedChanged() {
+                        lockFade.stop();
+                        blurLoader.opacity = 1;
+                        if (GlobalStates.screenLocked) blurLoader.held = true;
+                        else if (blurLoader.held) lockFade.restart();
+                    }
+                }
+                Anim { id: lockFade; target: blurLoader; property: "opacity"; to: 0; type: Anim.SlowEffects; baseDuration: 320; onFinished: blurLoader.held = false }
                 anchors.fill: wallpaper
                 scale: GlobalStates.screenLocked ? Config.options.lock.blur.extraZoom : 1
                 Behavior on scale {
@@ -227,7 +275,7 @@ Variants {
                 }
                 sourceComponent: GaussianBlur {
                     source: wallpaper
-                    radius: GlobalStates.screenLocked ? Config.options.lock.blur.radius : 0
+                    radius: Config.options.lock.blur.radius // the same while it fades out on unlock
                     samples: radius * 2 + 1
                     // this is the lock scene (the lock surface is transparent; session_lock_xray
                     // shows it). The wallpaper under it is static, so the 201-tap full-size blur is drawn
@@ -236,7 +284,6 @@ Variants {
                     cached: true
 
                     Rectangle {
-                        opacity: GlobalStates.screenLocked ? 1 : 0
                         anchors.fill: parent
                         color: CF.ColorUtils.transparentize(Appearance.colors.colLayer0, 0.7)
                     }
@@ -299,6 +346,8 @@ Variants {
 
             WidgetCanvas {
                 id: widgetCanvas
+                focus: WidgetRegistry.clockHeld !== null
+                Keys.onEscapePressed: WidgetRegistry.clockHeld?.stopMove()
                 width: parent.width
                 height: parent.height
                 acceptedButtons: Qt.NoButton // clicks on empty canvas fall through to desktopInput

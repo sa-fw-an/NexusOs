@@ -3,7 +3,9 @@ import qs.modules.common.motion
 import QtQuick
 import QtQuick.Shapes
 import qs.modules.common
+import qs.services
 import qs.modules.common.widgets
+import qs.modules.common.widgets.shake
 
 // Big enrollment graphic: one ring segment per sensor touch, and the fingerprint
 // glyph filling with the accent colour from the bottom up.
@@ -24,10 +26,13 @@ Item {
     readonly property color colLit: mode === "error" ? Appearance.colors.colError : Appearance.colors.colPrimary
     readonly property color colUnlit: Qt.alpha(Appearance.colors.colOutlineVariant, 0.9)
 
+    Accessible.role: Accessible.ProgressBar
+    Accessible.name: Translation.tr("%1 of %2 touches").arg(root.done).arg(root.stages)
+
     implicitWidth: size
     implicitHeight: size
 
-    function nudge() { shake.restart(); }
+    function nudge() { shake.play(); }
 
     // Segmented ring
     Repeater {
@@ -127,14 +132,5 @@ Item {
         }
     }
 
-    SequentialAnimation {
-        id: shake
-        Anim { target: shift; property: "x"; to: -6; type: Anim.StandardSmall; baseDuration: 25 }
-        Anim { target: shift; property: "x"; to: 6; type: Anim.StandardSmall; baseDuration: 50 }
-        Anim { target: shift; property: "x"; to: -6; type: Anim.StandardSmall; baseDuration: 50 }
-        Anim { target: shift; property: "x"; to: 5; type: Anim.StandardSmall; baseDuration: 50 }
-        Anim { target: shift; property: "x"; to: -4; type: Anim.StandardSmall; baseDuration: 50 }
-        Anim { target: shift; property: "x"; to: 2; type: Anim.StandardSmall; baseDuration: 45 }
-        Anim { target: shift; property: "x"; to: 0; type: Anim.StandardSmall; baseDuration: 30 }
-    }
+    Shake { id: shake; target: shift }
 }

@@ -8,8 +8,7 @@ import qs.services
 
 /**
  * Game mode for the Dashboard tile: window animations, blur and shadows off until it is turned off again.
- * The old GameModeToggle.qml (end-4) writes shellOverrides/main.lua and counts on Hyprland's config auto-reload, which is
- * off here (misc:disable_autoreload), so it did nothing. This one applies live like LowPower.qml: the previous
+ * Hyprland's config auto-reload is off (misc:disable_autoreload), so it applies live like LowPower.qml: the previous
  * values are kept in $XDG_RUNTIME_DIR/nexus-gamemode.prev (the file existing = on, so a shell reload keeps the state).
  */
 Singleton {

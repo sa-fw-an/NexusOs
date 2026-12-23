@@ -238,7 +238,7 @@ SettingsPage {
             SettingsButton {
                 label: Translation.tr("Reset all")
                 destructive: true
-                onClicked: confirmResetAll.open() // asked nothing, and added shortcuts were gone for good
+                onClicked: confirmResetAll.open() // added shortcuts can't be brought back
             }
         }
     }
@@ -267,7 +267,6 @@ SettingsPage {
         id: sRow
         required property var modelData
         readonly property var primary: modelData.keys.find(k => k.state !== "disabled" && k.state !== "replaced") ?? null
-        readonly property bool anyChanged: modelData.keys.some(k => k.state === "changed" || k.state === "disabled")
         title: modelData.title
         subtitle: {
             if (!sRow.primary) {

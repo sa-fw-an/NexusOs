@@ -23,7 +23,7 @@ Item {
     implicitWidth: implicitSize
     implicitHeight: implicitSize
 
-    // NexusOS (CPU): whole-percent steps. Every sub-percent change re-ran the arc animation and the
+    // CPU: whole-percent steps. Every sub-percent change re-ran the arc animation and the
     // CurveRenderer path rebuild (pure CPU, per frame) for an invisible difference.
     property real degree: Math.round(Math.max(0, Math.min(1, value)) * 100) * 3.6
     property real centerX: root.width / 2

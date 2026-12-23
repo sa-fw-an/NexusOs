@@ -1,8 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Bluetooth
-import Quickshell.Services.UPower
 import qs
 import qs.services
 import qs.modules.common
@@ -114,13 +112,13 @@ Item { // Bar content region
                 id: workspacesWidget
                 vertical: true
                 MouseArea {
-                    // Right-click to toggle overview
+                    // Right click: Mission Control
                     anchors.fill: parent
                     acceptedButtons: Qt.RightButton
 
                     onPressed: event => {
                         if (event.button === Qt.RightButton) {
-                            GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
+                            Hyprland.dispatch(`hl.dsp.event("mc:toggle")`);
                         }
                     }
                 }

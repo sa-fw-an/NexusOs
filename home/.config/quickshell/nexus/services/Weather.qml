@@ -78,7 +78,6 @@ Singleton {
 
     // "cached" = the reading on show is older than 30 minutes (a fresh fetch clears it)
     readonly property int staleAfter: 30 * 60 * 1000
-    function isStale() { return !root.data.fetchedAt || Date.now() - root.data.fetchedAt > root.staleAfter; }
     readonly property bool useUSCS: Config.options.bar.weather.useUSCS
     // ---- the laptop's location: one short GeoClue lookup (scripts/weather/locate.sh) when the weather is shown and the
     // last one is old, or after a network change. Never more than maxLookups in 24 h, nothing stays running.
@@ -161,7 +160,7 @@ Singleton {
     }
     function openPlaceSetting() { Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "settings", "open", "Desktop"]); }
 
-    // NexusOS: only poll while someone shows the weather. Views that display it do `Weather.users++`
+    // only poll while someone shows the weather. Views that display it do `Weather.users++`
     // on creation and `--` on destruction (Dashboard overview/weather tab, desktop Sky/Weather widgets);
     // the bar pill counts while enabled. Last good reading is cached in ~/.cache/nexus/weather.json and
     // shown at once (data.cached = true) until a fresh one arrives.

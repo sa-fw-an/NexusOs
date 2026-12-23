@@ -1,6 +1,5 @@
 import QtQuick
 import qs.modules.common
-import qs.modules.common.widgets
 import qs.modules.ii.background.widgets.kit
 
 // Two digits in the clock's bubble font (expressive, black weight); each morphs on its own.

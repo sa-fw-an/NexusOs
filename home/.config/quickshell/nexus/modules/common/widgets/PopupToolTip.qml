@@ -1,9 +1,7 @@
 pragma ComponentBehavior: Bound
-import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import Quickshell
 
 Item {

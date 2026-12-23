@@ -1,6 +1,4 @@
 import QtQuick
-import QtQuick.Shapes
-import Quickshell
 import qs.modules.common
 import qs.modules.common.widgets.shapes
 import "shapes/geometry/offset.js" as Offset

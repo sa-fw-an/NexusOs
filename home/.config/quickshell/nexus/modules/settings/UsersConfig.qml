@@ -16,7 +16,7 @@ SettingsPage {
     property int uid: 1000
     property string message: ""
     property int iconRev: 0
-    property bool admin: true // was always "Administrator"; now from the wheel group (GNOME account type)
+    property bool admin: true // from the wheel group (GNOME account type)
 
     Runner { id: runner }
     readonly property string objPath: `/org/freedesktop/Accounts/User${page.uid}`

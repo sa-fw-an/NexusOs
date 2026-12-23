@@ -7,6 +7,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.motion
 import qs.modules.common.widgets
+import qs.modules.common.widgets.shake
 import qs.modules.common.functions
 import qs.modules.common.panels.lock
 import qs.services.core
@@ -37,7 +38,7 @@ MouseArea {
 
     property string screenName: ""
     property bool preview: false
-    // idle | typing | fail | fingerfail | success | enter | media | charging | rdp | all | lockout | armed
+    // idle | typing | fail | fingerfail | fingerretry | success | enter | media | charging | rdp | all | lockout | armed
     property string previewState: "idle"
     signal previewCloseRequested()
 
@@ -114,6 +115,7 @@ MouseArea {
         calmTimer.restart();
         root.hintShown = false;
         hintTimer.restart();
+        if (!root.preview) root.context.someoneIsHere();
     }
 
     // ---- hint (where the desktop clock's old "Locked" pill was): after 5 s without input, say
@@ -142,6 +144,7 @@ MouseArea {
     // Fingerprint feedback: a rejected finger shakes the glyph and shows the tries left
     // in the password field's placeholder for a moment (no extra layout).
     property string fingerNotice: ""
+    property bool fingerNoticeIsError: false
     // Caps Lock warning (noctalia LockScreenPanel + LockKeysService): the LEDs are read only
     // while this surface's password UI is up on an awake screen
     readonly property bool capsOn: root.preview ? root.previewState === "caps" : LockKeys.capsLock
@@ -149,25 +152,38 @@ MouseArea {
     Timer {
         id: fingerNoticeTimer
         interval: 2600
-        onTriggered: root.fingerNotice = ""
+        onTriggered: { root.fingerNotice = ""; root.fingerNoticeIsError = false; }
     }
-    function showFingerFail(left, realTouch) {
+    function showFingerRetry() { // a bad read: calm, no shake, no try lost
+        root.fingerNoticeIsError = false;
+        root.fingerNotice = Translation.tr("Touch again and hold");
+        fingerNoticeTimer.restart();
+        root.Accessible.announce(root.fingerNotice);
+    }
+    function showFingerFail(left) {
         if (fingerprintLoader.item) fingerprintLoader.item.fail();
         if (left <= 0) {
+            root.fingerNoticeIsError = false;
             root.fingerNotice = "";
             root.forceFieldFocus();
             return;
         }
         const tries = left === 1 ? Translation.tr("1 try left") : Translation.tr("%1 tries left").arg(left);
-        root.fingerNotice = (realTouch ? Translation.tr("Not recognised") : Translation.tr("Couldn't read")) + " · " + tries;
+        root.fingerNoticeIsError = true;
+        root.fingerNotice = Translation.tr("Not recognised") + " · " + tries;
         fingerNoticeTimer.restart();
+        root.Accessible.announce(root.fingerNotice);
     }
     Connections {
         target: root.context
         enabled: !root.preview
-        function onFingerFailed(realTouch) {
+        function onFingerFailed() {
             root.wake();
-            root.showFingerFail(root.context.fingerTriesLeft, realTouch);
+            root.showFingerFail(root.context.fingerTriesLeft);
+        }
+        function onFingerRetry() {
+            root.wake();
+            root.showFingerRetry();
         }
     }
 
@@ -227,6 +243,9 @@ MouseArea {
         const x = Math.max(0, Math.min(1, (root.exitT * root.exitMs - (4 - k) * 12) / (root.exitMs - 48)));
         return x * x;
     }
+    // A matched finger: the check stays readable for the first half of the exit, inside the same 220 ms
+    readonly property bool fingerExit: root.fpState === "success" && root.releasing
+    readonly property real islandExit: root.fingerExit ? Math.max(0, (root.exitOf(3) - 0.35) / 0.65) : root.exitOf(3)
     function riseY(k) { return 20 * (1 - root.enterOf(k)) - 28 * root.exitOf(k); }
 
     // Init
@@ -409,7 +428,7 @@ MouseArea {
             bottomMargin: Appearance.spacing.l
         }
         scale: root.toolbarScale
-        opacity: root.enterOf(3) * (1 - root.exitOf(3)) * root.interactiveFade
+        opacity: root.enterOf(3) * (1 - root.islandExit) * root.interactiveFade
         transform: Translate { y: root.riseY(3) }
 
         // Fingerprint: listens / matched / rejected / out of tries (LockContext.fingerState)
@@ -451,7 +470,7 @@ MouseArea {
                 : root.fingerNotice.length > 0 ? root.fingerNotice
                 : (!root.preview && root.context.fingerState === "lockedOut") ? Translation.tr("Use your password")
                 : Translation.tr("Enter password")
-            placeholderTextColor: (passwordBox.errorShown || passwordBox.lockedOut || root.fingerNotice.length > 0)
+            placeholderTextColor: (passwordBox.errorShown || passwordBox.lockedOut || root.fingerNoticeIsError)
                 ? Appearance.colors.colError : Appearance.colors.colSubtext
             colBackground: passwordBox.errorShown ? Qt.tint(Appearance.colors.colLayer1, Qt.alpha(Appearance.colors.colError, 0.14)) : Appearance.colors.colLayer1
             Behavior on colBackground { CAnim { baseDuration: 160 } }
@@ -563,20 +582,9 @@ MouseArea {
         }
     }
 
-    // A wrong password: the field shakes exactly like a rejected finger (~6 px, 3 cycles, 300 ms),
-    // turns error-tinted and says so for 1.4 s (FingerprintIndicator's failHoldMs).
-    // on the motion tokens (Motion speed applies), and no shake at all under Reduce motion: the
-    // error is already said in text and colour (noctalia gates its motion on animationDisabled)
-    SequentialAnimation {
-        id: fieldShakeAnim
-        Anim { target: fieldShake; property: "x"; to: -6; type: Anim.StandardSmall; baseDuration: 25 }
-        Anim { target: fieldShake; property: "x"; to: 6; type: Anim.StandardSmall; baseDuration: 50 }
-        Anim { target: fieldShake; property: "x"; to: -6; type: Anim.StandardSmall; baseDuration: 50 }
-        Anim { target: fieldShake; property: "x"; to: 5; type: Anim.StandardSmall; baseDuration: 50 }
-        Anim { target: fieldShake; property: "x"; to: -4; type: Anim.StandardSmall; baseDuration: 50 }
-        Anim { target: fieldShake; property: "x"; to: 2; type: Anim.StandardSmall; baseDuration: 45 }
-        Anim { target: fieldShake; property: "x"; to: 0; type: Anim.StandardSmall; baseDuration: 30 }
-    }
+    // A wrong password: the field shakes exactly like a rejected finger (Shake), turns error-tinted and says so
+    // for 1.4 s (FingerprintIndicator's failHoldMs).
+    Shake { id: fieldShakeAnim; target: fieldShake }
     Timer {
         id: errorHold
         interval: 1400
@@ -586,7 +594,7 @@ MouseArea {
         root.forceFieldFocus(); // the field was disabled while PAM checked: that dropped its focus
         passwordBox.errorShown = true;
         errorHold.restart();
-        if (!Appearance.reduceMotion) fieldShakeAnim.restart();
+        fieldShakeAnim.play();
     }
     Connections {
         target: GlobalStates
@@ -607,20 +615,16 @@ MouseArea {
     onPreviewStateChanged: root.applyPreviewState()
     function applyPreviewState() {
         if (!root.preview) return;
-        previewSuccessTimer.stop();
         previewReplay.stop();
         root.previewReleasing = false;
         passwordBox.errorShown = false;
         root.fingerNotice = "";
+        root.fingerNoticeIsError = false;
         if (root.previewState === "fail") root.showPasswordFail();
-        else if (root.previewState === "fingerfail") root.showFingerFail(3, true);
-        else if (root.previewState === "success") previewSuccessTimer.restart();
+        else if (root.previewState === "fingerfail") root.showFingerFail(3);
+        else if (root.previewState === "fingerretry") root.showFingerRetry();
+        else if (root.previewState === "success") { root.previewReleasing = true; previewReplay.restart(); }
         else if (root.previewState === "enter") root.replayEnter();
-    }
-    Timer { // ✓ beat (like LockContext's fingerUnlockBeat), then the exit
-        id: previewSuccessTimer
-        interval: 380
-        onTriggered: { root.previewReleasing = true; previewReplay.restart(); }
     }
     Timer { // the preview comes back (rises in again) so the cycle can be watched repeatedly
         id: previewReplay

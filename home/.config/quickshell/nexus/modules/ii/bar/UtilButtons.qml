@@ -6,7 +6,6 @@ import qs.modules.common.motion
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 
@@ -112,7 +111,7 @@ Item {
             visible: Config.options.bar.utilButtons.showDarkModeToggle
             sourceComponent: CircleUtilButton {
                 Layout.alignment: Qt.AlignVCenter
-                // NexusOS: instant switch from the cached palettes + circle-wipe transition
+                // instant switch from the cached palettes + circle-wipe transition
                 onClicked: event => MaterialThemeLoader.toggleLightDark()
                 tip: Appearance.m3colors.darkmode ? Translation.tr("Switch to light mode") : Translation.tr("Switch to dark mode")
                 MaterialSymbol {
@@ -121,7 +120,7 @@ Item {
                     text: Appearance.m3colors.darkmode ? "light_mode" : "dark_mode"
                     iconSize: Appearance.font.pixelSize.large
                     color: Appearance.colors.colOnLayer2
-                    // NexusOS: sun/moon spins smoothly when the mode flips
+                    // sun/moon spins smoothly when the mode flips
                     rotation: Appearance.m3colors.darkmode ? 0 : 360
                     Behavior on rotation { Anim { type: Anim.DefaultSpatial } }
                 }

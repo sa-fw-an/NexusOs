@@ -9,7 +9,7 @@ import qs.modules.common.widgets.states
  */
 Switch {
     id: root
-    property real sizeScale: 0.75 // m3 default is 1 (huge); C15: was `scale`, which shadowed Item.scale
+    property real sizeScale: 0.75 // m3 default is 1 (huge); not `scale`, which would shadow Item.scale
     implicitHeight: 32 * root.sizeScale
     implicitWidth: 52 * root.sizeScale
     property color activeColor: Appearance?.colors.colPrimary ?? "#685496"
@@ -55,7 +55,7 @@ Switch {
             color: root.checked ? Appearance.m3colors.m3onPrimary : Appearance.m3colors.m3outline
             rotation: root.checked ? 0 : -40
             Behavior on rotation {
-                Anim { type: Anim.DefaultSpatial } // motion token (was the deleted *Duration constant)
+                Anim { type: Anim.DefaultSpatial } // motion token
             }
             Behavior on color {
                 animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)

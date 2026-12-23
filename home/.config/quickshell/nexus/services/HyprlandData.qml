@@ -2,6 +2,7 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.services
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -43,10 +44,10 @@ Singleton {
         }
         return false;
     }
-    // NexusOS: precomputed per workspace id (one pass per clients update)
+    // precomputed per workspace id (one pass per clients update)
     property var clientsByWorkspace: ({})
     property var biggestWindowByWorkspace: ({})
-    // NexusOS: some output is enabled with DPMS on. Hyprland sends no DPMS event, so Quickshell's
+    // some output is enabled with DPMS on. Hyprland sends no DPMS event, so Quickshell's
     // native monitor model is refreshed on lid switches and every 60 s (its own socket client: no process, no log line).
     readonly property bool screensOn: {
         const mons = Hyprland.monitors.values;
@@ -54,26 +55,41 @@ Singleton {
         return mons.some(m => { const o = m.lastIpcObject; return !o || (!o.disabled && o.dpmsStatus !== false); });
     }
 
-    // Convenient stuff
-
-    function toplevelsForWorkspace(workspace) {
-        return ToplevelManager.toplevels.values.filter(toplevel => {
-            const address = `0x${toplevel.HyprlandToplevel?.address}`;
-            var win = root.windowByAddress[address];
-            return win?.workspace?.id === workspace;
-        })
+    // Names given to desktops in Mission Control (double click or F2). custom/desktops.lua keeps them in this file, because
+    // Hyprland forgets the name of an empty desktop. A desktop that exists says its own name (a full screen space: its app).
+    property var savedDeskNames: ({})
+    readonly property var deskNames: {
+        const n = Object.assign({}, root.savedDeskNames);
+        for (const ws of root.workspaces)
+            if (ws.id > 0) { if (ws.name && ws.name !== String(ws.id)) n[ws.id] = ws.name; }
+        return n;
     }
+    function deskName(id) { return root.deskNames[id] ?? Translation.tr("Desktop %1").arg(id); }
+    // for tooltips, which grow with their text
+    function shortDeskName(id) {
+        const n = root.deskName(id);
+        return n.length > 28 ? n.slice(0, 27).replace(/\s+$/, "") + "…" : n;
+    }
+    FileView {
+        path: `${Quickshell.env("HOME")}/.config/nexusos/desktop-names`
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload() // replaced, not rewritten: re-arm the watch
+        onLoaded: {
+            const n = {};
+            for (const line of text().split("\n")) {
+                const m = /^(\d+)\t(.+)$/.exec(line);
+                if (m) n[m[1]] = m[2];
+            }
+            root.savedDeskNames = n;
+        }
+        onLoadFailed: root.savedDeskNames = ({})
+    }
+
+    // Convenient stuff
 
     function hyprlandClientsForWorkspace(workspace) {
         return root.clientsByWorkspace[workspace] ?? [];
-    }
-
-    function clientForToplevel(toplevel) {
-        if (!toplevel || !toplevel.HyprlandToplevel) {
-            return null;
-        }
-        const address = `0x${toplevel?.HyprlandToplevel?.address}`;
-        return root.windowByAddress[address];
     }
 
     function biggestWindowForWorkspace(workspaceId) {
@@ -81,22 +97,6 @@ Singleton {
     }
 
     // Requests (public; each one is coalesced into the next batched socket query)
-
-    function updateWindowList() {
-        root.markDirty({ clients: true }, 0);
-    }
-
-    function updateLayers() {
-        root.markDirty({ layers: true }, 0);
-    }
-
-    function updateMonitors() {
-        root.markDirty({ monitors: true }, 0);
-    }
-
-    function updateWorkspaces() {
-        root.markDirty({ workspaces: true, monitors: true }, 0);
-    }
 
     function updateAll() {
         root.markDirty({ clients: true, monitors: true, workspaces: true, layers: true }, 0);
@@ -156,6 +156,10 @@ Singleton {
         target: Hyprland
         function onRawEvent(event) {
             root.route(event.name, event.data);
+            // openwindow carries the desktop's number, but Quickshell looks desktops up by name: on a named one it logs
+            // "not previously tracked" and leaves the window without a desktop (full screen checks miss it). Ask again.
+            if (event.name === "openwindow" && root.deskNames[String(event.data).split(",")[1]])
+                Hyprland.refreshToplevels();
         }
     }
 
@@ -230,7 +234,7 @@ Singleton {
             console.warn("[HyprlandData] bad", part, "reply:", String(text).slice(0, 80));
             return;
         }
-        // C03: valid JSON of the wrong shape (an error object, "ok") keeps the last good value too
+        // valid JSON of the wrong shape (an error object, "ok") keeps the last good value too
         if (["clients", "monitors", "workspaces", "layers"].includes(part) && (v === null || typeof v !== "object")) {
             root.lastText[part] = undefined;
             console.warn("[HyprlandData] unexpected", part, "reply:", String(text).slice(0, 80));

@@ -1,0 +1,4 @@
+module qs.services
+singleton ActiveScreen 1.0 ActiveScreen.qml
+singleton KeyringStorage 1.0 KeyringStorage.qml
+singleton Idle 1.0 Idle.qml

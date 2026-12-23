@@ -29,11 +29,11 @@ SettingsPage {
     function fingerLabel(id) {
         const side = id.startsWith("left") ? "Left" : "Right";
         const part = id.replace(/^(left|right)-/, "").replace(/-finger$/, "");
-        return part === "thumb" ? `${side} thumb` : `${side} ${part} finger`;
+        return Translation.tr(part === "thumb" ? `${side} thumb` : `${side} ${part} finger`);
     }
     function partLabel(part) {
         const p = part.replace(/-finger$/, "");
-        return p.charAt(0).toUpperCase() + p.slice(1);
+        return Translation.tr(p.charAt(0).toUpperCase() + p.slice(1));
     }
 
     Runner { id: runner }
@@ -61,7 +61,7 @@ SettingsPage {
             + (page.hasDevice ? " " + Translation.tr("Add up to %1 fingers you might use to unlock.").arg(page.maxFingers) : "")
         headerSuffix: StyledText {
             visible: page.loaded && page.hasDevice
-            text: `${page.fingers.length} of ${page.maxFingers}`
+            text: Translation.tr("%1 of %2").arg(page.fingers.length).arg(page.maxFingers)
             font.pixelSize: Appearance.font.pixelSize.smallie
             color: Appearance.colors.colSubtext
         }
@@ -380,8 +380,19 @@ SettingsPage {
                             radius: Appearance.rounding.verysmall
                             color: opt.selected ? Appearance.colors.colSecondaryContainer
                                 : optMouse.containsMouse && !opt.taken ? Appearance.colors.colLayer2Hover : "transparent"
-                            border.width: opt.selected ? 0 : 1
-                            border.color: Qt.alpha(Appearance.colors.colOutlineVariant, 0.6)
+                            border.width: opt.activeFocus ? 2 : opt.selected ? 0 : 1
+                            border.color: opt.activeFocus ? Appearance.colors.colPrimary : Qt.alpha(Appearance.colors.colOutlineVariant, 0.6)
+                            // Tab to a finger, Space picks it, Enter picks it and goes on
+                            activeFocusOnTab: !opt.taken
+                            function pick() { if (!opt.taken) addDialog.picked = opt.fid; }
+                            Keys.onSpacePressed: opt.pick()
+                            Keys.onReturnPressed: { opt.pick(); addDialog.startEnroll(); }
+                            Keys.onEnterPressed: { opt.pick(); addDialog.startEnroll(); }
+                            Accessible.role: Accessible.RadioButton
+                            Accessible.name: page.fingerLabel(opt.fid) + (opt.taken ? ", " + Translation.tr("Added") : "")
+                            Accessible.checkable: true
+                            Accessible.checked: opt.selected
+                            Accessible.onPressAction: opt.pick()
                             opacity: opt.taken ? 0.5 : 1
                             Behavior on color { CAnim { baseDuration: Appearance.animation.motion.fastEffects } }
                             RowLayout {
@@ -414,8 +425,8 @@ SettingsPage {
                                 enabled: !opt.taken
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: addDialog.picked = opt.fid
-                                onDoubleClicked: { addDialog.picked = opt.fid; addDialog.startEnroll(); }
+                                onClicked: opt.pick()
+                                onDoubleClicked: { opt.pick(); addDialog.startEnroll(); }
                             }
                         }
                     }

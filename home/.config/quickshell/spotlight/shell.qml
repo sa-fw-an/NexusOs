@@ -27,6 +27,7 @@ import Quickshell.Hyprland
 import Quickshell.Widgets
 import "Calc.js" as Calc
 import "Remind.js" as Remind
+import "Snippets.js" as Snippets
 import "SearchMatch.js" as SearchMatch
 import "preview"
 
@@ -110,8 +111,8 @@ ShellRoot {
         onTriggered: { Hyprland.refreshMonitors(); premapCheck.restart() }
     }
     // lid switches rewrite nexus-displays-status.json (hypr displays.lua NXD.status; the lid is the only
-    // DPMS source unless Settings > Power sets a screen-off time): look again right then, and poll only every 30 s as a safety net (was 5 s,
-    // all night long with the lid closed: 3 polls in this process tree every 5 s)
+    // DPMS source unless Settings > Power sets a screen-off time): look again right then, and poll only every 30 s as
+    // a safety net
     FileView {
         path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/nexus-displays-status.json"
         watchChanges: true
@@ -127,8 +128,6 @@ ShellRoot {
     property var files: []
     readonly property var preferredDirs: ["Documents", "Downloads", "Desktop", "Pictures", "Videos", "Music", ".config/nexusos"].map(d => home + "/" + d)
     property string filesFor: ""
-    property int calcGen: 0
-    property int fileGen: 0
     property var fileProc: null
     property var usage: ({ apps: {}, queries: {}, emoji: [] })
     property var targetScreen: Quickshell.screens[0]
@@ -199,10 +198,8 @@ ShellRoot {
     property bool scriptsLoaded: false
     property var emojis: []
     property string emojiPath: ""
-    property var recentEmoji: []
     property string trFor: ""
     property string trValue: ""
-    property string trLang: ""
     property string tzFor: ""
     property string tzValue: ""
     property string tzSub: ""
@@ -225,7 +222,7 @@ ShellRoot {
         svc: { name: "Services", glyph: "dns" },
         out: { name: "Output", glyph: "terminal" }
     })
-    readonly property bool detailMode: mode === "clip" || mode === "out" || mode === "files" // files: preview pane (gap-spot-preview)
+    readonly property bool detailMode: mode === "clip" || mode === "out" || mode === "files" // files: preview pane
 
     // ---------- all-apps grid (shown under an empty query) ----------
     property bool appsForced: false     // opened via spotlight:apps (shows the grid even if disabled in prefs)
@@ -240,8 +237,8 @@ ShellRoot {
     property bool fieldMenu: false      // right-click menu of the search field (Reset position)
     property real menuX: 0
     property real menuY: 0
-    // the right-click menu was mouse-only (arrows and letters went to the search field behind it).
-    // Up / Down / Home / End move, Enter / Space pick, Esc closes; Menu key or Shift+F10 opens it for the selected app.
+    // right-click menu keys: Up / Down / Home / End move, Enter / Space pick, Esc closes; Menu key or Shift+F10 opens
+    // it for the selected app.
     property int menuSel: 0
     onMenuEntryChanged: menuSel = 0
     onFieldMenuChanged: menuSel = 0
@@ -273,9 +270,9 @@ ShellRoot {
     }
     property var pinnedIds: []
 
-    // (macOS Spotlight): a moved panel is remembered per output, as fractions of that screen, so it
+    // macOS Spotlight: a moved panel is remembered per output, as fractions of that screen, so it
     // lands in the same relative spot at any size or scale; dropped within 24 px of the default it snaps back.
-    // The old single {x, y} in pixels is ignored. Reset: right-click the search field, or double-click it.
+    // Reset: right-click the search field, or double-click it.
     property var positions: ({})       // output name -> { fx, fy }
     readonly property var curPos: positions[targetScreen?.name ?? ""] ?? null
     FileView {
@@ -306,7 +303,6 @@ ShellRoot {
 
     // ---------- theme: NexusOS tokens (Tokens.qml reads tokens.json, colors.json fallback; live) ----------
     // the roles Settings uses: rows colOnLayer1 / colSubtext, selection colSecondaryContainer, accent colPrimary
-    readonly property color cBase: Tokens.m3background
     readonly property color cText: Tokens.colOnLayer1
     readonly property color cDim: Tokens.colSubtext
     readonly property color cSel: Tokens.colSecondaryContainer
@@ -572,12 +568,12 @@ ShellRoot {
     function finishClose() {
         if (open) return
         closing = false
-        // the old "closelayer" moment: keyboard focus was released at hide(), the panel is gone now
+        // keyboard focus was released at hide(), the panel is gone now
         if (afterClose) flushAfterClose()
         checkPremap()
         appsForced = false
         // drop per-session caches so nothing stale (or large) is kept while closed
-        clipDetail = ""; clipDetailId = ""
+        clipDetail = ""; clipDetailId = ""; snipDraft = null
         clips = clips.map(c => c.text.length > 100 ? Object.assign({}, c, { text: c.text.slice(0, 100) }) : c)   // the long text is only for searching
         windows = []; windowsLoaded = false; services = []
         scripts = []; scriptsLoaded = false
@@ -707,8 +703,9 @@ ShellRoot {
         if (noTypo) return 0
         // typo tier (DMS SearchMatch.js, MIT): transposed / missing / extra letters, 4+ characters,
         // ranked below every in-order match ("nautlius" -> Files)
+        // four letters: only a missing or extra letter ("kity"), since a swapped one is just another word ("fire" is not "file")
         const tq = SearchMatch.typoQuality(t, q, 4)
-        return tq > 0 ? Math.round(60 + 90 * tq) : 0
+        return tq > (q.length < 5 ? 0.75 : 0) ? Math.round(60 + 90 * tq) : 0
     }
 
     function appMatch(e, q, noTypo) {
@@ -973,7 +970,7 @@ ShellRoot {
         if (p) p.running = false
     }
 
-    // ---------- file index (L3-07): one idle-priority find at most every 10 min (started on open), kept in
+    // ---------- file index: one idle-priority find at most every 10 min (started on open), kept in
     // memory and filtered per keystroke; no process per keystroke (DMS DSearchService / plocate idea:
     // search a warm index). Size: ~5 000 entries, 340 KB, built in ~4.6 s cold at nice 19.
     readonly property string fileIndexPath: root.home + "/.cache/nexus/spotlight-files.tsv"
@@ -1016,7 +1013,7 @@ ShellRoot {
             'out="$1"; shift; mkdir -p "${out%/*}"; { for d in "$@"; do [ -d "$d" ] || continue; cd "$d" && nice -n 19 ionice -c3 timeout 20 find . -mindepth 1 \\( -name ".*" -o -name node_modules -o -name __pycache__ -o -name target -o -name build -o -name "build-*" -o -name cmake -o -name CMakeFiles -o -name obj -o -name "*.o" -o -name "*.so" -o -name pkg -o -path ./src/ref \\) -prune -o -printf "%y\\t%d\\t$d/%P\\n" 2>/dev/null; done; } | head -n 50000 > "$out.tmp" && mv -f "$out.tmp" "$out"',
             "sh", fileIndexPath].concat(dirs), () => { root.fileIndexProc = null })
     }
-    // ranks index entries whose name contains the query (same scores as the old per-keystroke find)
+    // ranks index entries whose name contains the query
     function fileMatch(path, base, ql) {
         if (!ql.includes("/")) return base.includes(ql)
         const p = lower(path), t = lower(path.replace(root.home, "~"))
@@ -1047,6 +1044,7 @@ ShellRoot {
     // rest: text typed after a prefix (":smi" -> emoji mode with "smi"); it becomes the mode's query
     function enterMode(m, direct, rest) {
         mode = m
+        snipDraft = null
         modeDirect = !!direct
         actionsOpen = false; confirmKey = ""
         input.text = rest ?? ""
@@ -1066,6 +1064,7 @@ ShellRoot {
     }
     function leaveMode() {
         mode = ""
+        snipDraft = null
         modeDirect = false
         actionsOpen = false; confirmKey = ""
         svcTimer.stop()
@@ -1080,6 +1079,49 @@ ShellRoot {
         printErrors: false
         // valid JSON that isn't a list ("null", "{}") made clipPins.forEach throw and clip mode empty
         onLoaded: { try { const v = JSON.parse(text()); root.clipPins = Array.isArray(v) ? v.filter(x => x && typeof x === "object") : [] } catch (e) { root.clipPins = [] } }
+    }
+    // text snippets: picked in clipboard mode, or typed by name in the main search
+    property var snippets: ({ notes: "", list: [] })
+    property var snipDraft: null         // { text
+    readonly property string snippetsPath: root.home + "/.local/share/nexus/snippets.md"
+    FileView {
+        id: snippetsFile
+        path: root.snippetsPath
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: { root.snippets = Snippets.parse(text()); if (root.open && root.mode === "clip") root.rebuild() }
+        onLoadFailed: root.snippets = ({ notes: "", list: [] })
+    }
+    function saveSnippets(data) {
+        snippets = data
+        Quickshell.execDetached(["mkdir", "-p", root.home + "/.local/share/nexus"])
+        snippetsFile.setText(Snippets.format(data))
+    }
+    function snipRow(s, sec) {
+        return mk({ key: "snip:" + s.name, section: sec, title: s.name, subtitle: oneLine(s.text).slice(0, 120), glyph: "short_text", kind: "snip", text: s.text })
+    }
+    function snipItems(q, max, sec) {
+        return snippets.list.filter(s => !q || lower(s.name).includes(q) || (mode === "clip" && lower(s.text).includes(q))).slice(0, max).map(s => snipRow(s, sec))
+    }
+    function snipAsk(text, was) {
+        if (!text.trim()) { flash("Nothing to save"); return }
+        if (mode !== "clip") enterMode("clip", false, "")
+        snipDraft = { text: text, was: was ?? "" }
+        input.text = was ?? ""
+        onQueryEdited(input.text)
+        if (was) input.selectAll()
+    }
+    function snipFromClip(it) {
+        if (it.pin !== undefined) { snipAsk(it.text, ""); return }
+        runP("snip", ["sh", "-c", 'cliphist decode "$1" | head -c 65536', "sh", it.id], out => snipAsk(out, ""))
+    }
+    function snipCancel() { snipDraft = null; input.text = ""; onQueryEdited("") }
+    function snipSave() {
+        const name = Snippets.cleanName(input.text)
+        if (!name || !snipDraft) return
+        saveSnippets(Snippets.put(snippets, name, snipDraft.text, snipDraft.was))
+        snipCancel(); flash("Saved “" + name + "”")
     }
     function savePins() {
         Quickshell.execDetached(["mkdir", "-p", root.home + "/.local/share/nexus"])
@@ -1143,12 +1185,19 @@ ShellRoot {
                     tall: !!c.thumb, kind: "clip", id: c.id, isImage: c.image, preview: c.text })
     }
     function clipItems(q) {
+        if (snipDraft) {
+            const name = Snippets.cleanName(input.text)
+            if (!name) return [info("Type a name for this snippet", oneLine(snipDraft.text).slice(0, 80), "short_text")]
+            const taken = lower(name) !== lower(snipDraft.was) && snippets.list.some(s => lower(s.name) === lower(name))
+            return [mk({ key: "snipsave", section: "Snippets", title: (taken ? "Replace snippet “" : "Save as “") + name + "”", subtitle: oneLine(snipDraft.text).slice(0, 120), glyph: "save", kind: "snipsave", text: snipDraft.text })]
+        }
         const out = []
         clipPins.forEach((p, i) => {
             if (q && !lower(p.text ?? "image").includes(q)) return
             out.push(mk({ key: "pin:" + i, section: "Pinned", title: p.image ? "Pinned image" : cleanTitle(p.text).slice(0, 200), glyph: p.image ? "" : "push_pin",
                           thumb: p.image ? "file://" + p.image : "", tall: !!p.image, kind: "clip", pin: i, text: p.text ?? "", image: p.image ?? "" }))
         })
+        for (const x of snipItems(q, 40, "Snippets")) out.push(x)
         let n = 0
         for (const c of clips) {
             if (q && !lower(c.text).includes(q)) continue
@@ -1173,6 +1222,11 @@ ShellRoot {
         hide()
         if (paste) runAfterClose(cmd)
         else Quickshell.execDetached(cmd)
+    }
+    function pastePlain(it) {
+        hide()
+        const bin = root.home + "/.local/bin/nexus-paste-plain"
+        runAfterClose(it.pin !== undefined ? [bin, "--text", it.text] : [bin, "--id", it.id])
     }
     function clipTogglePin(it) {
         if (it.pin !== undefined) {
@@ -1336,7 +1390,8 @@ ShellRoot {
                     const wsName = c.workspace?.name ?? ""
                     return { addr: c.address, title: c.title || c.class, cls: c.class ?? "", app: e?.name ?? c.class,
                              icon: e?.icon ?? lower(c.class), ws: ws, mon: mons[c.monitor] ?? "",
-                             wsLabel: ws < 0 ? (wsName.replace("special:", "").replace(/^./, s => s.toUpperCase()) || "Hidden") : ws === 0 ? "Hidden" : "Desktop " + ws }
+                             wsLabel: ws < 0 ? (wsName.replace("special:", "").replace(/^./, s => s.toUpperCase()) || "Hidden") : ws === 0 ? "Hidden"
+                                    : wsName && wsName !== String(ws) ? wsName : "Desktop " + ws }
                 })
             windowsLoaded = true
             rebuild()
@@ -1646,6 +1701,8 @@ ShellRoot {
         else if (apps.length && apps[0].s >= 450 && !apps[0].typo) { out.push(appItem(apps[0], "Top Hit")); topKey = "app:" + apps[0].e.id }
         else if (safeCmds.length && safeCmds[0].s >= 700 && !safeCmds[0].c.confirm) { out.push(cmdItem(safeCmds[0].c, "Top Hit")); topKey = "cmd:" + safeCmds[0].c.id }
 
+        // a snippet whose name starts with what was typed
+        if (q.length >= 2) for (const x of snippets.list.filter(x => lower(x.name).startsWith(q)).slice(0, 3)) out.push(snipRow(x, "Snippets"))
         let n = 0
         const didYouMean = []
         for (const x of apps) {
@@ -1679,7 +1736,7 @@ ShellRoot {
         return out
     }
 
-    // delta-6: reminders (Remind.js parses, ~/.local/bin/nexus-reminder keeps and fires them; Omarchy omarchy-reminder)
+    // reminders (Remind.js parses, ~/.local/bin/nexus-reminder keeps and fires them; Omarchy omarchy-reminder)
     property var reminders: []
     property bool remindShown: false // the list is read once, when the query becomes a reminder
     function loadReminders() {
@@ -1721,6 +1778,8 @@ ShellRoot {
         // never preselect a dangerous command, nor a "Did you mean" guess while anything else is listed
         let idx = out.findIndex(it => !it.danger && !it.typo)
         if (idx < 0) idx = Math.max(0, out.findIndex(it => !it.danger))
+        // snippets come first in the clipboard list, but Super+V, Enter still pastes the last thing copied
+        if (mode === "clip" && !query && out[idx]?.kind === "snip") idx = Math.max(0, out.findIndex(it => it.kind === "clip"))
         if (!prevWasTop && prevKey) {
             const j = out.findIndex(it => it.key === prevKey)
             if (j >= 0) idx = j
@@ -1902,10 +1961,20 @@ ShellRoot {
         }
         case "clip":
             return [A("Paste", ["enter"], "content_paste", () => clipCopy(it, true)),
-                    A("Copy", ["ctrl+enter", "ctrl+c"], "content_copy", () => clipCopy(it, false)),
+                    A("Copy", ["ctrl+enter", "ctrl+c"], "content_copy", () => clipCopy(it, false))]
+                .concat(it.isImage || it.image ? [] : [A("Paste as plain text", ["shift+enter"], "match_case", () => pastePlain(it)),
+                                                    A("Save as snippet", ["ctrl+s"], "short_text", () => snipFromClip(it))]).concat([
                     A(it.pin !== undefined ? "Unpin" : "Pin", ["ctrl+p"], "push_pin", () => clipTogglePin(it)),
                     A(it.pin !== undefined ? "Unpin and remove" : "Delete", ["del"], "delete", () => clipDelete(it)),
-                    A("Clear all history", ["ctrl+shift+del"], "delete_sweep", () => clipClearAll(), { confirm: true })]
+                    A("Clear all history", ["ctrl+shift+del"], "delete_sweep", () => clipClearAll(), { confirm: true })])
+        case "snip":
+            return [A("Paste", ["enter", "shift+enter"], "content_paste", () => pastePlain({ pin: true, text: it.text })),
+                    A("Copy", ["ctrl+enter", "ctrl+c"], "content_copy", () => copyClose(it.text)),
+                    A("Rename", ["ctrl+r"], "edit", () => snipAsk(it.text, it.title)),
+                    A("Edit snippets file", ["ctrl+e"], "edit_note", () => { hide(); Quickshell.execDetached(["kitty", "micro", snippetsPath]) }),
+                    A("Delete", ["del"], "delete", () => { saveSnippets(Snippets.remove(snippets, it.title)); rebuild(); flash("Deleted") }, { confirm: true })]
+        case "snipsave":
+            return [A("Save", ["enter"], "save", () => snipSave())]
         case "emoji":
             return [A("Type", ["enter"], "keyboard", () => useEmoji(it, true)),
                     A("Copy", ["ctrl+enter", "ctrl+c"], "content_copy", () => useEmoji(it, false))]
@@ -1946,7 +2015,7 @@ ShellRoot {
     function keyLabel(k) {
         return (k ?? "").split("+").map(p => ({ ctrl: "Ctrl", shift: "Shift", enter: "↵", del: "Del" })[p] ?? p.toUpperCase()).join(" ")
     }
-    readonly property var primaryLabels: ({ remind: "Set", pending: "Cancel", app: "Open", calc: "Copy", file: "Open", clip: "Paste", emoji: "Type", win: "Switch", svc: "Logs",
+    readonly property var primaryLabels: ({ remind: "Set", pending: "Cancel", app: "Open", calc: "Copy", file: "Open", clip: "Paste", snip: "Paste", snipsave: "Save", emoji: "Type", win: "Switch", svc: "Logs",
                                             cmd: "Run", tr: "Copy", web: "Search", out: "Copy" })
     function runAction(it, a) {
         if (!it || !a) return
@@ -2038,6 +2107,7 @@ ShellRoot {
             return
         }
         event.accepted = true
+        if (k === Qt.Key_Escape && snipDraft) { snipCancel(); return }
         if (k === Qt.Key_Escape) { if (mode && !modeDirect) leaveMode(); else hide(); return }
         if (k === Qt.Key_Backspace && input.text.length === 0 && mode) { leaveMode(); return }
         if (ctrl && k === Qt.Key_K) { openActions(); return }
@@ -2065,7 +2135,7 @@ ShellRoot {
     // ipc "key" (screenshots / tests); never used for Enter on dangerous items
     function testKey(name) {
         const map = { down: Qt.Key_Down, up: Qt.Key_Up, tab: Qt.Key_Tab, esc: Qt.Key_Escape, right: Qt.Key_Right, left: Qt.Key_Left, k: Qt.Key_K,
-                      enter: Qt.Key_Return, p: Qt.Key_P, del: Qt.Key_Delete, backspace: Qt.Key_Backspace, home: Qt.Key_Home, end: Qt.Key_End, menu: Qt.Key_Menu,
+                      enter: Qt.Key_Return, p: Qt.Key_P, r: Qt.Key_R, s: Qt.Key_S, del: Qt.Key_Delete, backspace: Qt.Key_Backspace, home: Qt.Key_Home, end: Qt.Key_End, menu: Qt.Key_Menu,
                       "1": Qt.Key_1, "2": Qt.Key_2, "3": Qt.Key_3, "4": Qt.Key_4, "5": Qt.Key_5, "6": Qt.Key_6, "7": Qt.Key_7, "8": Qt.Key_8 }
         const parts = name.split("+")
         const key = map[parts.pop()]
@@ -2112,7 +2182,7 @@ ShellRoot {
         required property string icon
         property int uIndex: 0
         readonly property bool selected: root.gridSel === uIndex
-        // uiport (noctalia LauncherGridDelegate `ignoreMouseHover`, DMS DLauncherV2 TileItem): the pointer gets its
+        // noctalia LauncherGridDelegate `ignoreMouseHover`, DMS DLauncherV2 TileItem: the pointer gets its
         // own light hover tile and no longer moves the keyboard selection; press squeezes the icon (springs back)
         readonly property bool hovered: cellMouse.containsMouse
         Accessible.role: Accessible.Button
@@ -2140,7 +2210,7 @@ ShellRoot {
             source: cell.icon
             asynchronous: true
             scale: cellMouse.pressed ? 0.9 : 1
-            Behavior on scale { enabled: !Tokens.reduceMotion; SpringAnimation { spring: 5; damping: 0.35; epsilon: 0.005 } }
+            Behavior on scale { enabled: !Tokens.reduceMotion; Anim { type: Anim.StandardSmall; baseDuration: 120 } }
         }
         Text {
             anchors.top: cellIcon.bottom
@@ -2803,6 +2873,7 @@ ShellRoot {
                         readonly property var it: root.cur
                         readonly property string img: root.mode === "clip" && it?.kind === "clip" ? (it.pin !== undefined && it.image ? "file://" + it.image : (it.thumb ?? "")) : ""
                         readonly property string txt: root.mode === "out" ? root.outText
+                            : it?.kind === "snip" || it?.kind === "snipsave" ? it.text
                             : !it || it.kind !== "clip" ? ""
                             : it.pin !== undefined ? (it.text ?? "")
                             : it.isImage ? "" : (root.clipDetailId === it.id ? root.clipDetail : (it.preview ?? ""))
@@ -2814,7 +2885,7 @@ ShellRoot {
                             border.width: 1
                             border.color: Tokens.card.border
                         }
-                        // file preview (gap-spot-preview; macOS Spotlight preview, DMS FileLauncherPreview): files mode only,
+                        // file preview (macOS Spotlight preview, DMS FileLauncherPreview): files mode only,
                         // so the home list never changes width under the pointer
                         Loader {
                             anchors.fill: parent
@@ -3015,7 +3086,7 @@ ShellRoot {
                         elide: Text.ElideRight
                         text: root.toast ? root.toast
                             : root.mode === "emoji" ? (root.cur ? root.emojiName(root.cur) : "Emoji & symbols")
-                            : root.mode === "clip" ? "Clipboard history  ·  " + root.clips.length + (root.clips.length === 1 ? " entry" : " entries") + (root.clipPins.length ? ", " + root.clipPins.length + " pinned" : "")
+                            : root.mode === "clip" ? "Clipboard history  ·  " + root.clips.length + (root.clips.length === 1 ? " entry" : " entries") + (root.clipPins.length ? ", " + root.clipPins.length + " pinned" : "") + (root.snippets.list.length ? ", " + root.snippets.list.length + (root.snippets.list.length === 1 ? " snippet" : " snippets") : "")
                             : root.mode === "out" ? root.outTitle
                             : root.mode ? root.modeInfo[root.mode].name
                             : root.homeMode ? "Home  ·  cb clipboard  ·  w windows  ·  tr translate  ·  > commands"

@@ -6,11 +6,12 @@ import qs.services.pulse
 import qs.modules.common
 import qs.modules.ii.background.widgets
 import qs.modules.ii.background.widgets.tile
+import qs.modules.ii.background.widgets.place
 
 /**
  * Base for NexusOS desktop widgets that live as instances (background.widgets.instances).
  * Host (parent Loader) provides: instanceUid, bgScreen, desktopShown, preview, previewConfig.
- * Handles: placement + 16 px edge margin, S/M/L size, skin, right-click menu, polling
+ * Handles: placement, dragging, resizing by the corner, S/M/L size, skin, right-click menu, polling
  * registration (only while visible, desktop not covered, output awake, not a store preview).
  *
  * Subclass: set `type`, `icon`, `title`, `body` (a Component drawn inside the shared Tile),
@@ -44,22 +45,22 @@ AbstractBackgroundWidget {
     readonly property string skin: (inst.skin ?? "").length > 0 ? inst.skin
         : (Appearance.style?.widgetSkin ?? "").length > 0 ? Appearance.style.widgetSkin : WidgetRegistry.globalSkin()
     // size: "s" / "m" / "l" = grid cells (WidgetRegistry.boxOf). The box never follows the content.
-    readonly property string sizeName: WidgetRegistry.sizeOf(type, inst.size)
+    readonly property string sizeName: WidgetRegistry.sizeOf(type, slot?.size ?? inst.size) // a crowded small screen may show it smaller
     readonly property bool small: sizeName === "s"
     readonly property bool large: sizeName === "l"
     readonly property var box: WidgetRegistry.boxOf(type, sizeName, skin)
 
-    // placement: per-screen layout from the registry (edge-anchored, 16 px margin, no overlaps; RDP
-    // outputs are smaller). Falls back to the plain clamp until the registry has a slot for it.
+    // placement: per-screen layout from the registry, with neighbours giving way to a move in progress
     readonly property real edge: 16
-    readonly property var slot: preview || !uid ? null : WidgetRegistry.placedOn(uid, scaledScreenWidth, scaledScreenHeight)
-    function placeX() { return preview ? 0 : (slot ? slot.x : Math.max(edge, Math.min(configEntry.x, scaledScreenWidth - width - edge))); }
-    function placeY() { return preview ? 0 : (slot ? slot.y : Math.max(edge, Math.min(configEntry.y, scaledScreenHeight - height - edge))); }
-    targetX: placeX()
-    targetY: placeY()
+    readonly property var slot: preview || !uid ? null : WidgetRegistry.shownOn(uid, scaledScreenWidth, scaledScreenHeight, screenName)
+    targetX: preview ? 0 : (slot ? slot.x : Math.max(edge, Math.min(configEntry.x, scaledScreenWidth - width - edge)))
+    targetY: preview ? 0 : (slot ? slot.y : Math.max(edge, Math.min(configEntry.y, scaledScreenHeight - height - edge)))
+    x: held ? grab.itemX : targetX
+    y: held ? grab.itemY : targetY
     property bool animReady: false
-    animateXPos: animReady && !pressed && !simDrag
-    animateYPos: animReady && !pressed && !simDrag
+    property bool held: false // carried by the pointer: no x / y animation
+    animateXPos: animReady && !held
+    animateYPos: animReady && !held
     Timer { interval: 600; running: true; onTriggered: root.animReady = true }
 
     // One card for every widget (tile/Tile.qml); the cookie style shows the widget's own cookie shape,
@@ -113,58 +114,77 @@ AbstractBackgroundWidget {
         }
     }
 
-    // interaction: exactly the cookie clock's drag (AbstractBackgroundWidget / AbstractWidget):
-    // MouseArea drag.target follows the pointer 1:1, the press lifts it to 1.05 (base `scale`), the
-    // x/y Behaviors are off while pressed, and on release it snaps to the widget grid with the shell's move spring. The host window never moves its origin (see WidgetWindow).
+    // Moving: the widget follows the pointer 1:1 (place/Grab.qml), the outline in WidgetWindow shows where it lands,
+    // the drop saves exactly that. A right click or Esc puts it back.
     enabled: !preview
     acceptedButtons: Qt.LeftButton | Qt.RightButton
-    draggable: !preview && !foldAway && !(pressedButtons & Qt.RightButton)
-    drag.minimumX: 0
-    drag.minimumY: 0
-    drag.maximumX: scaledScreenWidth - width
-    drag.maximumY: scaledScreenHeight - height
-    readonly property bool holding: (pressed && (pressedButtons & Qt.LeftButton) !== 0) || simHold
-    // test hooks (no input injection): `ipc call desktopWidgets simulateHold <uid> <ms>` plays a press and
-    // release; simulateDrag also marks it as dragged (the host surface goes full screen, as in a real drag)
-    readonly property bool simHold: !preview && WidgetRegistry.simHoldUid === uid && uid !== ""
-    readonly property bool simDrag: simHold && WidgetRegistry.simHoldDrag
-    property real simT: 0
-    onSimHoldChanged: {
-        if (simHold && WidgetRegistry.simHoldDrag) { pressPos = Qt.point(x, y); simAnim.duration = WidgetRegistry.simMs; simAnim.restart(); }
-        else if (!simHold) { if (simAnim.duration > 0) { simAnim.stop(); simAnim.duration = 0; dropPending = true; commitDrop(); } else root.dropped(); }
+    draggable: false // not MouseArea's own drag
+    scale: 1
+    cursorShape: preview ? Qt.ArrowCursor : held ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+    readonly property bool moving: grab.active || sizer.active
+    readonly property bool simulating: !preview && uid !== "" && WidgetRegistry.simUid === uid && WidgetRegistry.simScreen === screenName
+    readonly property bool holding: grab.down || simulating
+    function cancelMove() { grab.cancel(); sizer.cancel(); }
+    Grab {
+        id: grab
+        area: root
+        space: root.parent
+        armed: !root.preview && !root.foldAway
+        onStarted: { if (!WidgetRegistry.beginMove("move", root.uid, root.screenName)) { cancel(); return; } root.held = true; }
+        onMoved: WidgetRegistry.session.moveTo(itemX, itemY)
+        onDropped: { WidgetRegistry.finishMove(); root.held = false; }
+        onCancelled: { WidgetRegistry.cancelMove(); root.held = false; }
     }
-    NumberAnimation { id: simAnim; target: root; property: "simT"; from: 0; to: 1; duration: 0 }
-    onSimTChanged: if (simAnim.running) { x = pressPos.x + (WidgetRegistry.simTo.x - pressPos.x) * simT; y = pressPos.y + (WidgetRegistry.simTo.y - pressPos.y) * simT; }
-    scale: (draggable && (containsPress || simHold)) ? 1.05 : 1
+    // the corner: drag it to small, medium or large. The card changes once, on release.
+    readonly property bool canResize: !preview && !foldAway && (WidgetRegistry.entry(type)?.sizes.length ?? 0) > 1
+    HoverHandler { id: over; enabled: root.canResize }
+    MouseArea {
+        id: corner
+        z: 10
+        visible: root.canResize && (over.hovered || sizer.active) && !root.held
+        anchors { right: parent.right; bottom: parent.bottom }
+        width: 22; height: 22
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        cursorShape: Qt.SizeFDiagCursor
+        onClicked: mouse => { if (mouse.button === Qt.RightButton && !sizer.swallow) root.openMenu(corner.x + mouse.x, corner.y + mouse.y); }
+        Rectangle { x: 6; y: 14; width: 10; height: 2; color: root.look.fg; opacity: 0.55 }
+        Rectangle { x: 14; y: 6; width: 2; height: 8; color: root.look.fg; opacity: 0.55 }
+        Accessible.role: Accessible.Grip
+        Accessible.name: Translation.tr("Change the size")
+    }
+    Grab {
+        id: sizer
+        area: corner
+        item: root
+        space: root.parent
+        armed: root.canResize
+        onStarted: if (!WidgetRegistry.beginMove("size", root.uid, root.screenName)) cancel()
+        onMoved: WidgetRegistry.resizeTo(root.width + px - startX, root.height + py - startY)
+        onDropped: WidgetRegistry.finishMove()
+        onCancelled: WidgetRegistry.cancelMove()
+    }
+    // test driver: see WidgetRegistry.simulate
+    property real simT: 0
+    onSimulatingChanged: {
+        const g = WidgetRegistry.simWhat === "size" ? sizer : grab;
+        if (simulating) {
+            if (g === sizer) g.press(x + width - 6, y + height - 6); else g.press(x + 40, y + 12);
+            if (WidgetRegistry.simWhat !== "hold") { simAnim.duration = WidgetRegistry.simMs; simAnim.restart(); }
+        } else {
+            simAnim.stop();
+            if (WidgetRegistry.simWhat === "cancel") g.cancel(); else g.release();
+        }
+    }
+    NumberAnimation { id: simAnim; target: root; property: "simT"; from: 0; to: 1 }
+    onSimTChanged: if (simAnim.running) {
+        const g = WidgetRegistry.simWhat === "size" ? sizer : grab, to = WidgetRegistry.simTo;
+        const ex = g === sizer ? g.startX + to.x - width : to.x + g.offX, ey = g === sizer ? g.startY + to.y - height : to.y + g.offY;
+        g.move(g.startX + (ex - g.startX) * simT, g.startY + (ey - g.startY) * simT);
+    }
     readonly property real hostOffX: host?.hostOffsetX ?? 0
     readonly property real hostOffY: host?.hostOffsetY ?? 0
-    property point pressPos
-    property bool dropPending: false
-    signal dropped()
-    onPressed: mouse => { if (mouse.button === Qt.LeftButton) { pressPos = Qt.point(x, y); dropPending = true; } }
-    // runs after the base onReleased (which writes targetX = x); then rebinds and springs to the grid
-    Connections { target: root; function onReleased() { if (root.dropPending) Qt.callLater(root.commitDrop); } }
-    onCanceled: if (dropPending) Qt.callLater(commitDrop)
-    function rebind() {
-        targetX = Qt.binding(() => placeX());
-        targetY = Qt.binding(() => placeY());
-        x = Qt.binding(() => targetX);
-        y = Qt.binding(() => targetY);
-    }
-    function commitDrop() {
-        if (!dropPending) return;
-        dropPending = false;
-        const moved = Math.abs(x - pressPos.x) + Math.abs(y - pressPos.y) >= 1;
-        if (moved && uid) {
-            const c = WidgetRegistry.snap(x, y, width, height, scaledScreenWidth, scaledScreenHeight);
-            // stored in this screen's frame (refW / refH), so other screens can anchor it
-            WidgetRegistry.updateInstance(uid, { x: c.x, y: c.y, refW: Math.round(scaledScreenWidth), refH: Math.round(scaledScreenHeight) });
-        }
-        rebind();          // x/y animate from the drop point to the snapped place (move spring)
-        root.dropped();
-    }
     onClicked: mouse => {
-        if (mouse.button !== Qt.RightButton || preview) return;
+        if (mouse.button !== Qt.RightButton || preview || grab.swallow || sizer.swallow) return;
         openMenu(mouse.x, mouse.y);
     }
     function openMenu(x, y) {
@@ -185,7 +205,7 @@ AbstractBackgroundWidget {
     readonly property bool foldAway: !preview && ((GlobalStates.focusMode ?? false) || (GlobalStates.nightServer ?? false) || WidgetRegistry.foldTest)
     readonly property real foldScale: 0.3
     readonly property real foldDx: {
-        const c = x + width / 2;
+        const c = targetX + width / 2;
         return (c < scaledScreenWidth / 2 ? edge + width * foldScale / 2 : scaledScreenWidth - edge - width * foldScale / 2) - c;
     }
     transform: [
@@ -207,7 +227,7 @@ AbstractBackgroundWidget {
     // updated from a handler (no binding to re-evaluate while the shell tears down)
     property bool outputAwake: true
     // a screen that just woke (lid open) shows the widgets already unfolded; the unfold is not
-    // played on the first frames the user sees (it used to be caught mid-way, a 40 px mini cookie)
+    // played on the first frames the user sees
     property bool wakeSnap: false
     Timer { id: wakeSnapTimer; interval: 3000; onTriggered: root.wakeSnap = false }
     Connections { // HomeServerData.awakeGen bumps on any DPMS / enable change (native monitors)
@@ -224,7 +244,7 @@ AbstractBackgroundWidget {
     // (a store preview is live too, so it shows real values while the sheet is open)
     onVisibleChanged: updateLive()
     onDesktopShownChanged: updateLive()
-    onOutputAwakeChanged: { updateLive(); if (outputAwake) { wakeSnap = true; wakeSnapTimer.restart(); } } // + P4-49
+    onOutputAwakeChanged: { updateLive(); if (outputAwake) { wakeSnap = true; wakeSnapTimer.restart(); } }
     property var registeredPolls: []
     function syncPolls() {
         const want = live ? polls : [];
@@ -245,6 +265,7 @@ AbstractBackgroundWidget {
         updateLive();
     }
     Component.onDestruction: {
+        if (moving) WidgetRegistry.cancelMove();
         if (!preview) HomeServerData.widgetCount -= 1;
         for (const kind of registeredPolls) HomeServerData.addUser(kind, -1);
         if (registered) CookiePulse.release();

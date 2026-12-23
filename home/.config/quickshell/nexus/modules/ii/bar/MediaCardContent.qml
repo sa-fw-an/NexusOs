@@ -1,9 +1,7 @@
 pragma ComponentBehavior: Bound
-import qs
 import qs.services
 import qs.services.media
 import qs.modules.common
-import qs.modules.common.models
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import Qt5Compat.GraphicalEffects
@@ -12,7 +10,6 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
 import Quickshell
-import Quickshell.Wayland
 import Quickshell.Services.Mpris
 
 /**
@@ -32,12 +29,13 @@ Item {
     // true while the card is on screen: drives the record spin and the elapsed-time tick
     property bool live: true
     property bool showOutputPicker: true
+    property bool showStart: true // idle: the players as buttons (the Dashboard lists them by name instead)
     property alias outputMenuShown: outputMenu.shown
     property alias appsMenuShown: appsMenu.shown
     readonly property MprisPlayer player: MediaIsland.player
     readonly property bool hasMedia: MediaIsland.hasMedia
     readonly property bool streamOnly: !win.hasMedia && AudioLevels.flowing
-    // uiport (caelestia dashboard/dash/Media.qml + DMS CcEmptyState): with nothing playing, show the state and the
+    // caelestia dashboard/dash/Media.qml + DMS CcEmptyState: with nothing playing, show the state and the
     // one useful action (start a player) instead of a dead transport and a 0:00 / 0:00 seek row
     readonly property bool idle: !win.hasMedia && !win.streamOnly
     implicitWidth: 440
@@ -135,6 +133,7 @@ Item {
                     font.pixelSize: Appearance.font.pixelSize.smallie
                     text: win.hasMedia ? (MediaIsland.artist || Translation.tr("Unknown artist"))
                         : win.streamOnly ? Translation.tr("Playing audio")
+                        : !win.showStart ? Translation.tr("Choose something below")
                         : win.launchableApps.length > 0 ? Translation.tr("Start a player") : Translation.tr("No music app found")
                 }
                 RowLayout { // source label (the player), instead of a lonely tab
@@ -154,10 +153,10 @@ Item {
                     }
                 }
 
-                Row { // idle state: start a player right here. P4-15 (caelestia dashboard Media: a fixed button row):
+                Row { // idle state: start a player right here. caelestia dashboard Media: a fixed button row: 
                     // one row, never wrapping: icon and name while they fit (the first ones), else the icon with the name as a tooltip
                     Layout.topMargin: Appearance.spacing.s
-                    visible: win.idle && win.launchableApps.length > 0
+                    visible: win.showStart && win.idle && win.launchableApps.length > 0
                     id: startRow
                     spacing: Appearance.spacing.s
                     readonly property var apps: win.launchableApps.slice(0, 4)
@@ -354,7 +353,7 @@ Item {
                     required property var modelData
                     Layout.fillWidth: true
                     implicitHeight: 34
-                    radius: Appearance.rounding.verysmall // uiport: a menu row, not a pill
+                    radius: Appearance.rounding.verysmall // a menu row, not a pill
                     color: appMouse.containsMouse ? win.colHover : "transparent"
                     RowLayout {
                         anchors.fill: parent
@@ -400,9 +399,9 @@ Item {
         onTriggered: win.player?.positionChanged()
     }
 
-    // =============================================================================================
+    
     // components
-    // =============================================================================================
+    
 
     // Album art clipped to the clock's sine cookie, on a tonal halo that breathes with the audio.
     // ---- output device naming: "Remote Desktop", "Speakers", "HDMI", "Headphones", "Bluetooth" -------
@@ -774,7 +773,7 @@ Item {
                     readonly property bool current: Audio.sink === dev.modelData
                     Layout.fillWidth: true
                     implicitHeight: 34
-                    radius: Appearance.rounding.verysmall // uiport: a menu row, not a pill
+                    radius: Appearance.rounding.verysmall // a menu row, not a pill
                     color: dev.current ? Appearance.colors.colSecondaryContainer : devMouse.containsMouse ? win.colHover : "transparent"
                     RowLayout {
                         anchors.fill: parent

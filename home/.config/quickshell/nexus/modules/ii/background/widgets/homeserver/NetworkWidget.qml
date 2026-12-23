@@ -1,5 +1,4 @@
 import QtQuick
-import qs
 import qs.services
 import qs.modules.common
 import qs.modules.ii.background.widgets.kit

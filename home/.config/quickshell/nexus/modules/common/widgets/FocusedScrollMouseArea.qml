@@ -26,13 +26,13 @@ MouseArea { // Right side | scroll to change volume
         root.trackingScroll = false;
     }
 
-    // (same accumulation as the workspace dots, P1-L2-05 / noctalia wheelAccumulatedDelta): one step
-    // per wheel notch (120) or per ~50 units of touchpad travel. Every touchpad event used to be a full step,
-    // so one two-finger swipe over the bar moved the volume / brightness by 40-80 %.
+    // same accumulation as the workspace dots, noctalia wheelAccumulatedDelta: one step
+    // per wheel notch (120) or per ~50 units of touchpad travel. With a full step per touchpad event, one two-finger
+    // swipe would move the volume / brightness by 40-80 %.
     property real wheelAcc: 0
     Timer { id: accReset; interval: 400; onTriggered: root.wheelAcc = 0 } // a pause starts a fresh gesture
     onWheel: event => {
-        // NexusOS: shared rule, see functions/ScrollUtils.qml
+        // shared rule, see functions/ScrollUtils.qml
         const touchpad = event.pixelDelta.y !== 0 || event.pixelDelta.x !== 0;
         const step = touchpad ? 50 : 120;
         const dy = ScrollUtils.valueDelta(event);

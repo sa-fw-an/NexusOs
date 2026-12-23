@@ -23,7 +23,6 @@ Singleton {
     }
 
     Component.onCompleted: {
-        console.log("[GlobalFocusGrab] Initialized");
     }
 
     function addPersistent(window) {

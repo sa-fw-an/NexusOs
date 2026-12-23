@@ -4,7 +4,7 @@ import qs.services
 import qs.services.dashboard
 import qs.services.gameMode
 import qs.modules.common
-import qs.modules.common.widgets
+import qs.modules.common.motion
 import qs.modules.ii.bar.dashboard
 import QtQuick
 import QtQuick.Controls
@@ -51,6 +51,11 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         cacheBuffer: 2000
         model: ScriptModel { values: TileCatalog.ids }
+        // tiles changed in the editor glide to their new place
+        move: Transition { Anim { properties: "x,y"; type: Anim.Standard } }
+        displaced: Transition { Anim { properties: "x,y"; type: Anim.Standard } Anim { property: "opacity"; to: 1; type: Anim.FastEffects } }
+        add: Transition { Anim { property: "opacity"; from: 0; to: 1; type: Anim.DefaultEffects } }
+        remove: Transition { Anim { property: "opacity"; to: 0; type: Anim.FastEffects } }
         delegate: Loader {
             id: cell
             required property string modelData

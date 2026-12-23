@@ -9,20 +9,12 @@ local hyprScripts = "$HOME/.config/hypr/hyprland/scripts"
 local qsIpcCall = "qs -c $qsConfig ipc call"
 local qsIsAlive = qsIpcCall .. " TEST_ALIVE"
 
-local searchToggle = hl.dsp.exec_cmd(qsIpcCall .. " search toggle || pkill fuzzel || fuzzel")
-hl.bind("SUPER + SUPER_L", searchToggle,
-    { release = true, description = "Shell: Toggle search" })
-hl.bind("SUPER + SUPER_R", searchToggle, { release = true })
-
 hl.bind("SUPER_L", hl.dsp.global("quickshell:workspaceNumber"), { ignore_mods = true, transparent = true })
 hl.bind("SUPER_R", hl.dsp.global("quickshell:workspaceNumber"), { ignore_mods = true, transparent = true })
 hl.bind("SUPER_L", hl.dsp.global("quickshell:workspaceNumber"),
     { ignore_mods = true, transparent = true, release = true })
 hl.bind("SUPER_R", hl.dsp.global("quickshell:workspaceNumber"),
     { ignore_mods = true, transparent = true, release = true })
-hl.bind("SUPER + Tab", hl.dsp.global("quickshell:overviewWorkspacesToggle"), { description = "Shell: Toggle overview" })
-hl.bind("SUPER + V", hl.dsp.global("quickshell:overviewClipboardToggle"))
-hl.bind("SUPER + Period", hl.dsp.global("quickshell:overviewEmojiToggle"))
 hl.bind("SUPER + A", hl.dsp.global("quickshell:sidebarLeftToggle"), { description = "Shell: Dashboard (left sidebar if sidebar.left.enable)" })
 hl.bind("SUPER + ALT + A", hl.dsp.global("quickshell:sidebarLeftToggleDetach"))
 hl.bind("SUPER + B", hl.dsp.global("quickshell:sidebarLeftToggle"))
@@ -43,7 +35,7 @@ hl.bind("XF86MonBrightnessUp", hl.dsp.global("quickshell:brightnessIncrease"),
     { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.global("quickshell:brightnessDecrease"),
     { locked = true, repeating = true })
--- P1-L2-09/10: Caps Lock / Num Lock have no compositor event; the shell reads the keyboard LEDs once
+-- Caps Lock / Num Lock have no compositor event; the shell reads the keyboard LEDs once
 -- per press (services/lockkeys/LockKeys.qml) for the lock-screen warning and the island feedback
 hl.bind("Caps_Lock", hl.dsp.global("quickshell:lockKeysChanged"), { ignore_mods = true, transparent = true, non_consuming = true, locked = true })
 hl.bind("Num_Lock", hl.dsp.global("quickshell:lockKeysChanged"), { ignore_mods = true, transparent = true, non_consuming = true, locked = true })
@@ -61,7 +53,6 @@ hl.bind("CTRL + SUPER + SHIFT + D", hl.dsp.global("quickshell:toggleLightDark"),
 hl.bind("CTRL + SUPER + T", hl.dsp.exec_cmd(qsIsAlive .. " || " .. qsScripts .. "/colors/switchwall.sh"))
 hl.bind("CTRL + SUPER + R", hl.dsp.exec_cmd("killall ydotool qs quickshell; qs -c $qsConfig &"),
     { description = "Shell: Restart widgets" })
-hl.bind("CTRL + SUPER + P", hl.dsp.global("quickshell:panelFamilyCycle"), { description = "Shell: Cycle panel family" })
 
 --##! Utilities
 --# Screenshot, Record, OCR, Color picker, Clipboard history
@@ -115,7 +106,7 @@ hl.bind("SUPER + SHIFT + ALT + mouse:273", hl.dsp.exec_cmd(hyprScripts .. "/ai/p
 --# Zoom
 local function zoomfunction(value)
     local zoomvalue = hl.get_config("cursor:zoom_factor")
-    -- the same 4x ceiling as Settings > Accessibility > Zoom (Super+Plus used to pull 4x back to 3x)
+    -- the same 4x ceiling as Settings > Accessibility > Zoom
     if (zoomvalue + value) > 4.0 then
         hl.config({ cursor = { zoom_factor = 4.0 } })
     elseif (zoomvalue + value) < 1.0 then
@@ -208,13 +199,6 @@ for i = 1, 10 do
         hl.dispatch(hl.dsp.window.move({ workspace = workspace_in_group(i), follow = false }))
     end, { description = "Window: Send to workspace " .. i })
 end
---# We also use raw keycodes because some keyboard layouts register number keys as different chars. The codes can be verified with `wev`
--- for i = 1, 10 do
---     local numberkey = { 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 }
---     hl.bind("SUPER + ALT + code:" .. numberkey[i], function()
---         hl.dispatch(hl.dsp.window.move({ workspace = workspace_in_group(i), follow = false }))
---     end)
--- end
 --# keypad numbers
 for i = 1, 10 do
     local numpadkey = { 87, 88, 89, 83, 84, 85, 79, 80, 81, 90 }

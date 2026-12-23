@@ -3,7 +3,6 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
-import qs.modules.common.motion
 import qs.modules.common.panelmotion
 import qs.modules.common.shortcuts
 import QtQuick
@@ -112,7 +111,6 @@ Scope {
             property string armed: ""      // id counting down
             property double armedAt: 0
             property bool moreOpen: false
-            property int moreIndex: 0
             readonly property bool isPreview: root.preview
 
             function hide() { GlobalStates.sessionOpen = false; }
@@ -146,7 +144,7 @@ Scope {
                 root.act(id);
             }
             property real countdownProgress: 0 // 0..1 of the 3 s
-            // lock2: the 3 s countdown acted on its own even with the package manager running (a restart in the
+            // the 3 s countdown acted on its own even with the package manager running (a restart in the
             // middle of pacman can leave a broken system) or a download / remote session about to be cut. Then it
             // waits for a second, explicit press (GNOME's end-session dialog lists what blocks it and waits;
             // macOS asks to confirm when apps object).
@@ -178,7 +176,7 @@ Scope {
             Rectangle {
                 id: scrim
                 anchors.fill: parent
-                // lock2: no compositor blur behind shell layers any more (custom/rules.lua nexus-noblur-qs), so the 35 %
+                // no compositor blur behind shell layers any more (custom/rules.lua nexus-noblur-qs), so the 35 %
                 // see-through scrim left window text under the clock and labels; near-opaque like GNOME's end-session
                 // dim / the macOS shutdown sheet, the desktop still shows faintly
                 color: ColorUtils.transparentize(Appearance.m3colors.m3background, Appearance.m3colors.darkmode ? 0.12 : 0.1)

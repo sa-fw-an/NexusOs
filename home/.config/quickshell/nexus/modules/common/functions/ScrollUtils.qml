@@ -1,7 +1,7 @@
 pragma Singleton
 import Quickshell
 
-// NexusOS: ONE scroll rule for every value control (volume, brightness, sliders).
+// ONE scroll rule for every value control (volume, brightness, sliders).
 // "Up" always means more: fingers up on the touchpad, or the mouse wheel rolled up.
 // The touchpad uses natural scrolling, which reverses its deltas, so a touchpad
 // event (it carries pixel deltas; a mouse wheel does not) is flipped back here.

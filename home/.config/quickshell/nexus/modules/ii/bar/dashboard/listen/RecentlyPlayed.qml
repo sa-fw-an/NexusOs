@@ -1,0 +1,54 @@
+pragma ComponentBehavior: Bound
+import qs.services
+import qs.services.dashboard
+import qs.services.media.history
+import qs.modules.common
+import qs.modules.common.widgets.surface
+import qs.modules.common.functions
+import qs.modules.ii.bar.dashboard
+import qs.modules.ii.bar.dashboard.rows
+import QtQuick
+import Quickshell
+
+// Dashboard > Media: what was played lately; click goes back to it.
+DashCard {
+    id: root
+    title: Translation.tr("Recently played")
+    pad: 8
+    titleX: 16
+    HeaderIconButton {
+        parent: root
+        anchors { right: parent.right; top: parent.top; margins: Appearance.spacing.xs }
+        implicitWidth: 32; implicitHeight: 32; iconSize: 18
+        visible: MediaHistory.list.length > 0
+        icon: "delete_sweep"
+        iconColor: Appearance.colors.colOnSurfaceVariant
+        tooltip: Translation.tr("Clear the list")
+        onClicked: MediaHistory.clear()
+    }
+    EmptyHint {
+        x: 8
+        width: parent.width - 16
+        visible: MediaHistory.list.length === 0
+        text: Translation.tr("Songs and videos you play show up here, so you can go back to them.")
+    }
+    RowList {
+        model: MediaHistory.list
+        delegate: TabRow {
+            id: row
+            required property var modelData
+            width: ListView.view.width
+            readonly property var entry: DesktopEntries.byId(row.modelData.entry) ?? DesktopEntries.heuristicLookup(row.modelData.entry || row.modelData.app)
+            title: row.modelData.title
+            titleElide: Text.ElideRight
+            detail: [row.modelData.artist, row.modelData.app].filter(x => x).join(" · ")
+            trailing: NotificationUtils.getFriendlyNotifTimeString(row.modelData.at)
+            icon: "music_note"
+            image: row.entry?.icon ? Quickshell.iconPath(row.entry.icon, true) : ""
+            actionIcon: "close"
+            actionTip: Translation.tr("Remove from the list")
+            onOpened: { MediaHistory.open(row.modelData); Dashboard.hide(); }
+            onActed: MediaHistory.remove(row.modelData)
+        }
+    }
+}

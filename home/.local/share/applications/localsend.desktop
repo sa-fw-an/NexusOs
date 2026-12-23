@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=LocalSend
+GenericName=Send files to nearby devices
+Icon=localsend
+Exec=localsend %U
+Categories=GTK;FileTransfer;Utility;
+Keywords=send;receive;share;sharing;nearby;airdrop;phone;files;transfer;LAN;
+StartupNotify=true
+StartupWMClass=org.localsend.localsend_app

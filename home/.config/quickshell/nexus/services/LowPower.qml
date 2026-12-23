@@ -7,7 +7,7 @@ import Quickshell.Services.UPower
 import qs.modules.common
 
 /**
- * NexusOS low-power effects (Pass 1 L5-08). On battery or in the Power Saver profile the compositor drops its
+ * Low-power effects. On battery or in the Power Saver profile the compositor drops its
  * GPU-heavy effects (blur, shadows, window animations); they come back on AC / another profile.
  * Patterns: DMS Services/DgopService.qml (powerSaver-aware), Omarchy omarchy-toggle-animations + battery service
  * (acts on UPower.onBattery), GameModeToggle.qml (same Hyprland keys). Applied live with `hyprctl eval`, never

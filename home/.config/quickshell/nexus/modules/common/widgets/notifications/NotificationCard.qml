@@ -1,4 +1,3 @@
-import qs
 import qs.modules.common
 import qs.modules.common.motion
 import qs.modules.common.functions
@@ -41,7 +40,7 @@ Item {
     signal stackClicked()
     signal dismissed()
 
-    // delta-6: a reminder is sent as critical to stay up and pass Do Not Disturb; it isn't an alarm, so no error colours
+    // a reminder is sent as critical to stay up and pass Do Not Disturb; it isn't an alarm, so no error colours
     readonly property bool urgent: parseInt(notif?.urgency ?? "1") >= NotificationUrgency.Critical && !(notif?.nexusReminder ?? false)
     readonly property bool replying: root.popup && root.notif !== null && Notifications.replyingId === root.notif.notificationId
     readonly property var buttons: (root.popup && (root.notif?.canReply ?? false) ? [{ "identifier": "inline-reply", "text": Translation.tr("Reply") }] : [])
@@ -75,7 +74,7 @@ Item {
     // It is the sender's icon: it goes in the icon cookie above (iconSource), never in the picture slot.
     readonly property bool imageIsIcon: (notif?.image ?? "").startsWith("image://icon/")
     readonly property string imageIconName: imageIsIcon ? decodeURIComponent(notif.image.slice(13).split("?")[0]) : ""
-    // delta-2: our file notifications (screenshots, recordings) send the picture as an absolute path: a thumbnail, not an icon
+    // our file notifications (screenshots, recordings) send the picture as an absolute path: a thumbnail, not an icon
     readonly property bool imageIsPicture: imageIsIcon && imageIconName.startsWith("/") && (notif?.nexusFile ?? "") !== ""
     readonly property string imageSource: imageIsPicture ? "file://" + imageIconName : imageIsIcon ? "" : (notif?.image ?? "")
     // progress said once: a body that is only the percentage is hidden (the bar shows it);
@@ -157,8 +156,7 @@ Item {
         running: root.visible && root.notif !== null
         onTriggered: root.now = Date.now()
     }
-    // lock2: NotificationUtils' strings were untranslated and older ones read "December 03" with no year;
-    // now: "now", "5m", "2h", "Yesterday", the weekday within a week, then "3 Dec" ("3 Dec 2025" from another year),
+    // "now", "5m", "2h", "Yesterday", the weekday within a week, then "3 Dec" ("3 Dec 2025" from another year),
     // like GNOME's message list / macOS Notification Centre
     readonly property string timeText: {
         if (!root.notif || !root.notif.time) return "";
@@ -175,9 +173,8 @@ Item {
     // pause the popup timeout while the pointer is on the card
     readonly property bool hovered: cardMouse.containsMouse || closeMouse.containsMouse || actionsHovered || menuHovered
     property bool actionsHovered: false
-    // lock2: the right-click menu used to stay open (and the popup's timeout paused) until the card was clicked
-    // again. Like a GNOME / macOS context menu it now closes when the pointer leaves the card for 0.6 s and when
-    // the card is hidden; it no longer holds the timeout by itself.
+    // Like a GNOME / macOS context menu, the right-click menu closes when the pointer leaves the card for 0.6 s and
+    // when the card is hidden; it does not hold the timeout by itself.
     property bool menuHovered: false
     Timer {
         interval: 600
@@ -213,7 +210,7 @@ Item {
         id: box
         x: root.dx + root.slide
         width: root.width
-        // lock2: grows while the right-click menu is open: a 1-line card is shorter than the menu, which then
+        // grows while the right-click menu is open: a 1-line card is shorter than the menu, which then
         // hung out of the card, outside the popup window's input mask (its lower rows could not be clicked)
         height: Math.max(content.height + root.pad * 2, root.menuOpen ? cardMenu.height + 12 : 0)
         radius: Appearance.rounding.card // the shared card token (Settings group)
@@ -370,7 +367,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 22; height: 22; radius: Appearance.rounding.verysmall // Settings icon button, not a circle
                         color: expandMouse.containsMouse ? Appearance.colors.colLayer4Hover : "transparent"
-                        MaterialSymbol { // uiport: caelestia Notification.qml expandBtn - one chevron that turns over
+                        MaterialSymbol { // caelestia Notification.qml expandBtn - one chevron that turns over
                             anchors.centerIn: parent
                             text: "expand_more"; iconSize: 18
                             rotation: root.expanded ? 180 : 0
@@ -424,7 +421,7 @@ Item {
                     width: parent.width
                     visible: text !== ""
                     text: root.notif?.summary ?? ""
-                    // one line, the whole summary once the card is expanded (it was cut even then)
+                    // one line, the whole summary once the card is expanded
                     wrapMode: Text.Wrap
                     maximumLineCount: root.expanded ? 6 : 1
                     elide: Text.ElideRight
@@ -476,14 +473,14 @@ Item {
                         color: Appearance.colors.colSubtext
                     }
                 }
-                Loader { // delta-8: the reply line takes the place of the buttons
+                Loader { // the reply line takes the place of the buttons
                     active: root.replying
                     visible: active
                     width: parent.width
                     sourceComponent: ReplyField { notif: root.notif }
                 }
                 // actions as Settings buttons (flat box, radius verysmall)
-                // uiport: caelestia Notification.qml ButtonRow (fillWidth) - one or two actions share the row in
+                // caelestia Notification.qml ButtonRow (fillWidth) - one or two actions share the row in
                 // equal widths, so the row reads as one control; three or more keep their natural widths and wrap
                 Flow {
                     id: actionFlow
@@ -563,7 +560,7 @@ Item {
             border.color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.5)
             readonly property var items: [
                 { icon: "content_copy", label: Translation.tr("Copy text"), act: () => Quickshell.clipboardText = Notifications.plainText(root.notif) },
-                ...Notifications.muteEntries(root.notif?.appName ?? ""), // delta-4: for 1 h / 4 h / always
+                ...Notifications.muteEntries(root.notif?.appName ?? ""), // for 1 h / 4 h / always
                 { icon: "close", label: Translation.tr("Dismiss"), act: () => root.dismiss(1) }
             ]
             function run(entry) {

@@ -1,5 +1,4 @@
 import QtQuick
-import qs.modules.common
 import qs.modules.ii.background.widgets.kit
 
 // Hosts one widget instance on a screen's desktop canvas. The widget (kit/DeskWidget) reads

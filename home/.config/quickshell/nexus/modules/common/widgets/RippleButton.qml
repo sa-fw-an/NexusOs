@@ -11,7 +11,7 @@ import qs.modules.common.widgets.states
  */
 Button {
     id: root
-    // gap-a11y-names (DMS dux-qml-common DFab / SettingsDropdownRow: every control names itself for AT-SPI / Orca)
+    // (DMS dux-qml-common DFab / SettingsDropdownRow: every control names itself for AT-SPI / Orca)
     Accessible.name: root.text !== "" ? root.text : root.buttonText
     property bool toggled
     property string buttonText
@@ -87,7 +87,7 @@ Button {
             if (!root.rippleEnabled) return;
             rippleFadeAnim.restart();
         }
-        onCanceled: () => { // C16: canceled() has no argument
+        onCanceled: () => { // canceled() has no argument
             root.down = false
             if (!root.rippleEnabled) return;
             rippleFadeAnim.restart();

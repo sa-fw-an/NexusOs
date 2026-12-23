@@ -33,7 +33,7 @@ Item {
     implicitWidth: implicitSize
     implicitHeight: implicitSize
 
-    property real degree: Math.round(Math.max(0, Math.min(1, value)) * 100) * 3.6 // NexusOS (CPU): whole-percent steps
+    property real degree: Math.round(Math.max(0, Math.min(1, value)) * 100) * 3.6 // CPU: whole-percent steps
     property real centerX: root.width / 2
     property real centerY: root.height / 2
     property real arcRadius: root.implicitSize / 2 - root.lineWidth / 2 - (0.5 * root.accountForLightBleeding)

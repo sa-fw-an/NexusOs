@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NexusOS: push the freshly generated Hyprland colours (~/.config/hypr/hyprland/colors.lua, written by matugen)
+# push the freshly generated Hyprland colours (~/.config/hypr/hyprland/colors.lua, written by matugen)
 # (borders + hyprbars title bars) into the RUNNING compositor after a theme/wallpaper colour change. Hyprland's config autoreload is off and a
 # reload is never used for this, so without this step borders and the hyprbars title
 # bars kept the previous palette (e.g. dark title bars in light mode) until the next login.

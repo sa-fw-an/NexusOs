@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import qs
 import qs.services
 import qs.modules.common
-import qs.modules.common.widgets
 import qs.modules.common.menu
 import qs.modules.common.motion
 import qs.services.perfcount
@@ -32,6 +31,8 @@ Scope {
     // Entry kinds: MenuList's, plus run, and instant / delay for actions that need the menu gone first
     property var customEntries: null
     readonly property var entries: customEntries ?? desktopEntries
+    // the empty desktop of custom/showdesktop.lua
+    readonly property bool desktopShown: (Hyprland.focusedWorkspace?.name ?? "").startsWith("nx-desktop-")
     readonly property var desktopEntries: [
         { icon: "terminal", text: Translation.tr("New terminal"), run: () => Quickshell.execDetached({ command: ["kitty", "--directory", root.home], workingDirectory: root.home }) },
         { icon: "folder_open", text: Translation.tr("Open home"), run: () => Quickshell.execDetached({ command: ["nautilus", "--new-window", root.home], workingDirectory: root.home }) },
@@ -40,11 +41,14 @@ Scope {
         { icon: "monitor", text: Translation.tr("Display settings"), run: () => Quickshell.execDetached([root.settingsScript, "Displays"]) },
         { icon: "settings", text: Translation.tr("Settings"), run: () => Quickshell.execDetached([root.settingsScript]) },
         { icon: "widgets", text: Translation.tr("Widgets"), run: () => WidgetRegistry.openStore(root.screen?.name ?? "") },
+        ...(WidgetRegistry.canUndo ? [{ icon: "undo", text: WidgetRegistry.undoText, run: () => WidgetRegistry.undo() }] : []),
         { separator: true },
         { icon: MaterialThemeLoader.effectiveDark ? "light_mode" : "dark_mode",
           text: MaterialThemeLoader.effectiveDark ? Translation.tr("Light appearance") : Translation.tr("Dark appearance"),
           // the circle wipe freezes a frame of the screen: let the menu unmap first
           instant: true, delay: 70, run: () => MaterialThemeLoader.toggleLightDark() },
+        { icon: "desktop_windows", text: root.desktopShown ? Translation.tr("Bring windows back") : Translation.tr("Show desktop"),
+          instant: true, delay: 70, run: () => Quickshell.execDetached([root.home + "/.local/bin/nexus-show-desktop"]) },
         { icon: "grid_view", text: Translation.tr("Mission Control"), run: () => Quickshell.execDetached(["qs", "-c", "mission", "ipc", "call", "mission", "open"]) },
         { icon: "lock", text: Translation.tr("Lock screen"), instant: true, delay: 70, run: () => Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "lock", "activate"]) },
     ]
@@ -142,7 +146,8 @@ Scope {
                 Component.onCompleted: shown = true
                 opacity: root.open && shown ? 1 : 0
                 Behavior on opacity {
-                    Anim { type: Anim.FastEffects; baseDuration: root.open ? 150 : 110 }
+                    id: fade // its target decides the length: root.open may still read as before when the fade starts
+                    Anim { type: Anim.FastEffects; baseDuration: fade.targetValue > 0 ? 150 : 110 }
                 }
                 Keys.onEscapePressed: root.close()
 

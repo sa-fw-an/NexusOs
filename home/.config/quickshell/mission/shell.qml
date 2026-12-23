@@ -21,7 +21,7 @@ import qs.wall
 
 ShellRoot {
     id: root
-    // NexusOS pass3 B-05 (L5-11): Snap runs in this process (was its own `qs -c snap`: -1 QML engine, -1 socket2 listener)
+    // Snap runs in this process
     SnapOverlay {}
 
     // ---------------- tunables ----------------
@@ -118,7 +118,7 @@ ShellRoot {
     // fallback only: the real list is read from termbar.lua (noBarRules below)
     property var noBarClass: /^(xdg-desktop-portal-gtk|org\.freedesktop\.impl\.portal\.desktop\.kde|polkit-kde-authentication-agent-1|hyprpolkitagent|gcr-prompter|pinentry-.*|hyprland-share-picker|xdg-desktop-portal-hyprland|org\.kde\.polkit-kde-authentication-agent-1|polkit-gnome-authentication-agent-1|lxqt-policykit-agent|nm-openconnect-auth-dialog|steam|steamwebhelper|nexus-pick-image)$/
     function noBarTitle(c) { return /^Picture[- ]in[- ][Pp]icture$/.test(c.title ?? "") || (c.class === "org.quickshell" && c.title === "Settings"); }
-    // NexusOS (no redundant information): the card label names the app; the window title is only added
+    // no redundant information: the card label names the app; the window title is only added
     // when no title bar already shows it, and never repeats the app name.
     function appNameFor(c) {
         const cls = c?.class ?? "";
@@ -180,7 +180,7 @@ ShellRoot {
     readonly property color colSurfaceHigh: c("surface_container_high", sysPal.window)
     readonly property color colOnSurface: c("on_surface", sysPal.windowText)
     readonly property color colShadow: c("shadow", sysPal.shadow)
-    // NexusOS: fake title bar = the real hyprbars colours (hypr colors.lua NEXUS_BAR: bar = surface, text = icon = on_surface)
+    // fake title bar = the real hyprbars colours (hypr colors.lua NEXUS_BAR: bar = surface, text = icon = on_surface)
     readonly property color colBar: c("surface", sysPal.window)
     readonly property color colBarText: c("on_surface", sysPal.windowText)
     readonly property color colBarIcon: c("on_surface", sysPal.windowText)
@@ -217,6 +217,7 @@ ShellRoot {
     property bool parallaxWs: false
     property bool parallaxVertical: false
     property int wsChunk: 10
+    property bool switchHere: false   // config windows.switcherCurrentDesktop: Alt+Tab lists the windows of this desktop only
     function parallaxFrom(txt) {
         try {
             const d = JSON.parse(txt);
@@ -225,6 +226,7 @@ ShellRoot {
             parallaxWs = px.enableWorkspace ?? false;
             parallaxVertical = px.vertical ?? false;
             wsChunk = d?.bar?.workspaces?.shown ?? 10;
+            switchHere = d?.windows?.switcherCurrentDesktop ?? false;
         } catch (e) {}
     }
     FileView {
@@ -274,6 +276,7 @@ ShellRoot {
     }
     Timer { id: refetch; interval: 60; onTriggered: if (root.shown) fetch.running = true }
 
+    function deskOf(ws) { const n = /^nx-desktop-(\d+)/.exec(ws?.name ?? ""); return n ? parseInt(n[1]) : (ws?.id ?? -1); }
     function ingest(txt) {
         let parts = txt.split("@@@");
         if (parts.length < 3) return;
@@ -285,7 +288,7 @@ ShellRoot {
         root.offScreens = mons.filter(x => x.dpmsStatus === false).map(x => x.name);
         const m = mons.find(x => x.name === root.primaryName) ?? mons.find(x => x.focused) ?? mons[0];
         root.mon = m;
-        root.activeWs = m.activeWorkspace.id;
+        root.activeWs = root.deskOf(m.activeWorkspace);
         root.allClients = cl.filter(x => x.mapped && !x.hidden && x.workspace.id > 0);
         const mini = cl.filter(x => x.mapped && x.workspace.name === "special:minimized");
         mini.sort((a, b) => a.focusHistoryID - b.focusHistoryID);
@@ -296,14 +299,14 @@ ShellRoot {
         // cards still flying into a tile stay in the model (with their last data) until they land
         for (const a in root.flyHold) if (!ba[a]) ba[a] = root.flyHold[a];
         root.byAddr = ba;
-        // thumbnails of closed windows go (they were kept for the daemon's lifetime); finish() keeps at most 12
+        // thumbnails of closed windows go; finish() keeps at most 12
         root.dropThumbs(Object.keys(root.thumbs).filter(a => !ba[a]));
         root.allWsIds = ws.filter(x => x.id > 0).map(x => x.id);
         const names = {};
         for (const x of ws) if (x.id > 0 && x.name !== String(x.id)) names[x.id] = x.name;
         root.wsNames = names;
         const actOf = {}, mb = {};
-        for (const mm of mons) { actOf[mm.id] = mm.activeWorkspace.id; mb[mm.id] = mm; }
+        for (const mm of mons) { actOf[mm.id] = root.deskOf(mm.activeWorkspace); mb[mm.id] = mm; }
         root.monsById = mb;
         const wm = {};
         for (const x of ws) if (x.id > 0) wm[x.id] = x.monitor;
@@ -317,14 +320,18 @@ ShellRoot {
             .sort((a, b) => ((a.monitorID === m.id ? 0 : 1) - (b.monitorID === m.id ? 0 : 1)) || a.monitorID - b.monitorID || a.id - b.id)
             .map(x => x.id);
         if (root.mode === "switch") {
-            const all = root.allClients.filter(x => x.monitor === m.id).concat(mini);
+            const all = root.allClients.filter(x => x.monitor === m.id && (!root.switchHere || x.workspace.id === root.activeWs))
+                .concat(root.switchHere ? [] : mini);
             all.sort((a, b) => a.focusHistoryID - b.focusHistoryID);   // most recent first
+            const at = root.mru.indexOf(root.selAddr);                 // the chosen window closed: its neighbour is next
             root.mru = all.map(x => x.address);
-            root.clients = all.slice().reverse();                      // back to front
-            root.grid = root.computeGrid(all, true);
-            root.minGrid = {};
-            if (!root.selAddr || !root.mru.includes(root.selAddr))
-                root.selAddr = root.mru.length > 1 ? root.mru[1] : (root.mru[0] ?? "");
+            root.clients = []; root.grid = {}; root.minGrid = {};
+            root.switchGrid = root.switchLayout(all, m);
+            if (!root.selAddr || !root.mru.includes(root.selAddr)) {
+                // the previous window; when nothing on this desktop has the focus, the most recent one
+                const second = root.mru.length > 1 && all[0].focusHistoryID === 0;
+                root.selAddr = at >= 0 ? (root.mru[Math.min(at, root.mru.length - 1)] ?? "") : (root.mru[second ? (root.switchBack ? root.mru.length - 1 : 1) : 0] ?? "");
+            }
         } else {
             const mine = root.allClients.filter(x => root.allScreens ? x.workspace.id === actOf[x.monitor]
                                                                      : (x.workspace.id === root.activeWs && x.monitor === m.id));
@@ -338,11 +345,13 @@ ShellRoot {
         if (!root.haveData) {
             const f = root.allClients.filter(x => x.workspace.id === root.activeWs).sort((a, b) => a.focusHistoryID - b.focusHistoryID)[0];
             root.origAddr = f ? f.address : "";
+            if (root.mode === "switch") switchHold.restart();
         }
         root.haveData = true;
         if (root.pendingSwitch) { const ps = root.pendingSwitch; root.pendingSwitch = ""; Qt.callLater(ps === "commit" ? root.switchCommit : root.switchCancel); }
         if (root.debug) console.log("mission: ingest at", Date.now() - root.t0, "ms");
         if (!root.ready) {
+            if (root.mode === "switch") { root.ready = true; return; }     // no flight: the panel fades in (switchHold)
             // go now: tiles show a cached thumbnail / app icon until their live capture arrives
             root.ready = true;
             if (root.debug) console.log("mission: ready after", Date.now() - root.t0, "ms");
@@ -374,7 +383,6 @@ ShellRoot {
         const used = a => byAddr[a]?.focusHistoryID ?? 1e9;
         dropThumbs(Object.keys(thumbs).sort((a, b) => used(a) - used(b)).slice(12));
     }
-    function allCaptured() { return capturedCount >= clients.length; }
 
     // ---------------- layout: rows, preserve relative size, no overlap ----------------
     // ordered = keep the given order (switcher, MRU); otherwise rows follow the windows' real positions
@@ -469,18 +477,19 @@ ShellRoot {
         springing = true;
     }
     function toggle() {
-        if (shown && mode === "switch") { finish(); mode = "mc"; open(); return; }
+        if (shown && mode === "switch") { switchShown = false; finish(); mode = "mc"; open(); return; }
         if (shown && target === 1) closeInto(highlighted()); else open();
     }
     function finish() {
         if (debug) console.log("mission: finish mode", mode, "sel", selAddr, new Error().stack.split("\n").slice(1, 3).join(" | "));
         if (hasSwww) swwwQuery.running = true;   // NexusOS sets the wallpaper in config.json: no spawn per close
         if (mode === "switch") Hyprland.dispatch(`hl.dsp.submap("reset")`);
-        mode = "mc"; selAddr = ""; mru = []; pendingSwitch = ""; restoreAddr = "";
+        const was = mode;
+        mode = "mc"; selAddr = ""; mru = []; pendingSwitch = ""; restoreAddr = ""; switchShown = false; switchHold.stop();
         // the layer had keyboard focus; when it unmaps Hyprland refocuses on its own (e.g. the
         // window under the cursor), so focus the chosen window again once we're gone
         // plain close: back to the window that was in front (the pointer may be over another one)
-        if (!focusAfter && !fading && mode === "mc" && origAddr && byAddr[origAddr] && !isMinimized(origAddr)) focusAfter = origAddr;
+        if (!focusAfter && (!fading || was === "switch") && origAddr && byAddr[origAddr] && !isMinimized(origAddr)) focusAfter = origAddr;
         if (focusAfter) { refocus.addr = focusAfter; refocus.restart(); focusAfter = ""; }
         shown = false; ready = false; warmed = false; springing = false; p = 0; vel = 0;
         clients = []; grid = {}; fading = false; fadeOpacity = 1;
@@ -509,42 +518,206 @@ ShellRoot {
 
     // ---- ALT+Tab switcher. Hyprland side (hypr.lua): ALT+Tab sends mc:switch:next and enters
     // submap "mcswitch", where Tab / Shift+Tab step, Escape cancels, releasing Alt commits.
+    //
+    // A panel over the desktop, nothing else moves: after a hold of 100 ms (a quick tap switches without a flash; GNOME
+    // waits 150), at its final size, in order of use. Idea: Windows 11 and KWin's thumbnail grid (no code copied).
+    property bool switchShown: false
+    property bool switchBack: false
+    property var switchGrid: ({ cells: {}, w: 0, h: 0, th: 0 })
+    Timer { id: switchHold; interval: 100; onTriggered: if (root.shown && root.mode === "switch" && root.mru.length) root.switchShown = true }
     function switchStep(dir) {
         if (debug) console.log("mission: switchStep", dir, "shown", shown, "mode", mode, "sel", selAddr);
-        if (!shown || mode !== "switch") {
+        if (!shown || mode !== "switch" || fading) {
+            fadeAnim.stop();
             if (shown) finish();
-            mode = "switch"; selAddr = ""; pendingSwitch = "";
+            mode = "switch"; selAddr = ""; pendingSwitch = ""; switchBack = dir < 0; switchShown = false;
             prepare();
             target = 1;
             return;
         }
         if (!mru.length) return;
-        let i = mru.indexOf(selAddr);
+        const i = mru.indexOf(selAddr);
         selAddr = mru[((i < 0 ? 0 : i) + dir + mru.length) % mru.length];
+    }
+    // rows of thumbnails with one height, as large as the screen allows
+    function switchLayout(list, m) {
+        const W = m.width / m.scale * 0.88, H = m.height / m.scale * 0.8, pad = 10, head = 34, edge = 14, gap = 6;
+        let best = null;
+        for (const th of [208, 176, 148, 124, 104, 88, 72]) {
+            const rows = [[]];
+            let x = 0;
+            for (const c of list) {
+                const h = c.size[1] + (hasBarFor(c) ? barH : 0);
+                const tw = Math.round(Math.min(th * 1.85, Math.max(th * 0.9, th * c.size[0] / Math.max(1, h))));
+                const w = tw + 2 * pad;
+                if (x > 0 && x + gap + w > W - 2 * edge) { rows.push([]); x = 0; }
+                rows[rows.length - 1].push({ a: c.address, w: w });
+                x += (x > 0 ? gap : 0) + w;
+            }
+            const ch = th + head + pad;
+            best = { th: th, rows: rows, ch: ch, h: rows.length * (ch + gap) - gap + 2 * edge };
+            if (best.h <= H) break;
+        }
+        const rw = best.rows.map(r => r.reduce((t, i) => t + i.w + gap, -gap));
+        const w = Math.max(0, ...rw) + 2 * edge, cells = {};
+        best.rows.forEach((r, ri) => {
+            let x = (w - rw[ri]) / 2;
+            for (const i of r) { cells[i.a] = { x: x, y: edge + ri * (best.ch + gap), w: i.w, h: best.ch }; x += i.w + gap; }
+        });
+        return { cells: cells, w: w, h: best.h, th: best.th };
+    }
+    // arrows, Home / End, Delete closes the chosen window (KWin); Tab and Escape come through the submap
+    function switchKey(ev) {
+        const n = mru.length;
+        if (!n || fading) return;
+        const cells = switchGrid.cells, r = cells[selAddr];
+        switch (ev.key) {
+        case Qt.Key_Left: switchStep(-1); break;
+        case Qt.Key_Right: switchStep(1); break;
+        case Qt.Key_Home: selAddr = mru[0]; break;
+        case Qt.Key_End: selAddr = mru[n - 1]; break;
+        case Qt.Key_Up: case Qt.Key_Down: {
+            const d = ev.key === Qt.Key_Down ? 1 : -1;
+            let best = "", dist = 1e9;
+            for (const a of mru) {
+                const c = cells[a];
+                if (!r || !c || (c.y - r.y) * d <= 0) continue;
+                const v = Math.abs(c.y - r.y) * 10 + Math.abs(c.x + c.w / 2 - r.x - r.w / 2);
+                if (v < dist) { dist = v; best = a; }
+            }
+            if (best) selAddr = best;
+            break;
+        }
+        case Qt.Key_Delete: if (byAddr[selAddr]) closeNow(selAddr); break;
+        case Qt.Key_Return: case Qt.Key_Enter: switchCommit(); break;
+        default: return;
+        }
+        ev.accepted = true;
     }
     function switchCommit() {
         if (debug) console.log("mission: switchCommit shown", shown, "mode", mode, "haveData", haveData, "sel", selAddr);
-        if (!shown || mode !== "switch") return;
+        if (!shown || mode !== "switch" || fading) return;
         if (!haveData) { pendingSwitch = "commit"; return; }
         const a = selAddr, c = byAddr[a];
         if (!c) { finish(); return; }
-        const isMin = c.workspace.name === "special:minimized";
         focusAfter = a;
-        const here = !isMin && c.workspace.id === activeWs;
-        hyprLua((isMin ? `hl.dispatch(hl.dsp.window.move({ workspace = ${activeWs}, follow = false, window = "address:${a}" })); ` : "")
-                + focusLua(a) + `hl.dispatch(hl.dsp.submap("reset"))`);
-        if (!ready) { finish(); return; }          // quick ALT+Tab tap: instant switch
-        if (here) { clickedAddr = a; close(); }    // flies back into place
-        else { springing = false; tracking = false; target = 0; fading = true; fadeAnim.restart(); }
+        hyprLua((c.workspace.name === "special:minimized" ? restoreLua(a) : focusLua(a)) + `hl.dispatch(hl.dsp.submap("reset"))`);
+        switchLeave();
     }
     function switchCancel() {
-        if (!shown || mode !== "switch") return;
+        if (!shown || mode !== "switch" || fading) return;
         Hyprland.dispatch(`hl.dsp.submap("reset")`);
-        if (!ready) finish(); else close();
+        switchLeave();
+    }
+    function switchLeave() {
+        switchHold.stop();
+        springing = false; tracking = false; target = 0;
+        if (!switchShown) { finish(); return; }    // quick ALT+Tab tap: instant switch
+        fading = true;
+        switchShown = false;                       // fades out, then finish()
+        switchGone.restart();
+    }
+    // a timer, not the fade's end: an animation inside a Behavior never reports finished, and the layer must always go
+    Timer { id: switchGone; interval: Math.round(100 * Tokens.motionScale) + 20; onTriggered: if (root.shown && root.fading && root.mode === "switch") root.finish() }
+    // back from the Dock with a flight (custom/minimize.lua NXMIN), or the plain way without it
+    function restoreLua(a) { return `if NXMIN and NXMIN.restore then NXMIN.restore("${a}") else hl.dispatch(hl.dsp.window.move({ workspace = ${activeWs}, follow = false, window = "address:${a}" })); ${focusLua(a)} end; `; }
+
+    // ---------------- minimize / restore: the window flies into its Dock icon and back ----------------
+    // custom/minimize.lua announces it: mini:min|restore, address, screen, x, y, w, h, bar height, rounding, fullscreen, tags, class,
+    // title (separated by "|"; the title comes last because it may contain one).
+    // Minimize: a still of the window is laid exactly over it, then the real one leaves (NXMIN.hide) and the still flies.
+    // Restore: the real window is already there and focused, but invisible until the still has landed (NXMIN.reveal).
+    property var flights: []
+    property var dockIcons: ({})
+    FileView {
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/nexus-dock-icons.json"   // written by the Dock
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: { try { root.dockIcons = JSON.parse(text())?.screens ?? {}; } catch (e) {} }
+    }
+    function dockSpot(f, W, H) {
+        const d = dockIcons[f.screen], r = d?.windows?.[f.addr] ?? (f.dir === "min" ? d?.fallback : null) ?? d?.apps?.[f.cls.toLowerCase()] ?? d?.fallback;
+        return Array.isArray(r) && r.length === 4 ? r : [W / 2 - 24, H - 64, 48, 48];
+    }
+    function flightDone(f) { flights = flights.filter(x => x.addr !== f.addr); }
+    function flightLua(fn, a) { hyprLua(`if NXMIN then NXMIN.${fn}("${a}") end`); }
+    function flightEvent(d) {
+        const v = d.split("|"), a = v[1], dir = v[0].slice(5);
+        const f = { dir: dir, addr: a, screen: v[2], x: +v[3], y: +v[4], w: +v[5], h: +v[6], barH: +v[7], radius: +v[8], full: +v[9],
+                    tags: v[10].split(","), cls: v[11], title: v.slice(12).join("|"), turn: 0 };
+        const old = flights.find(x => x.addr === a);
+        const ok = f.w > 0 && f.h > 0 && !Tokens.reduceMotion && !(shown && mode === "mc") && !offScreens.includes(f.screen) && !!toplevelFor(a);
+        if (!ok) { if (old) flightDone(old); flightLua(dir === "min" ? "hide" : "reveal", a); return; }
+        if (old) { flightTurn(a, dir); return; }     // changed your mind: it turns round where it is
+        flights = flights.concat([f]);
+    }
+    signal flightTurn(string addr, string dir)
+    Component {
+    id: flightC
+    Item {
+        id: fl
+        required property var modelData
+        readonly property var f: modelData
+        property string dir: "min"
+        property real t: 0                 // 0 = the window's place, 1 = the Dock icon
+        property int warm: 0
+        property bool going: false
+        readonly property real bar: f.barH > 0 && !f.full && !root.noBar({ tags: f.tags, class: f.cls, title: f.title }) ? f.barH : 0
+        readonly property real fullH: f.h + bar
+        readonly property var spot: root.dockSpot(f, parent.width, parent.height)
+        property real tx: spot[0] + spot[2] / 2
+        property real ty: spot[1] + spot[3] / 2
+        Behavior on tx { enabled: fl.going; Anim { type: Anim.StandardSmall; baseDuration: 140 } }   // the Dock makes room meanwhile
+        readonly property real fit: Math.min(1, spot[2] / Math.max(f.w, fullH))
+        width: f.w; height: fullH
+        x: f.x + (tx - f.w / 2 - f.x) * t
+        y: f.y - bar + (ty - fullH / 2 - (f.y - bar)) * t
+        scale: 1 + (fit - 1) * t
+        opacity: !going ? 0.004 : t < 0.88 ? 1 : Math.max(0, (1 - t) / 0.12)
+        Component.onCompleted: { dir = f.dir; t = dir === "min" ? 0 : 1; }
+        function go() {
+            going = true;
+            if (dir === "min") root.flightLua("hide", f.addr);
+            fly.to = dir === "min" ? 1 : 0;
+            fly.restart();
+        }
+        Connections {
+            target: root
+            function onFlightTurn(a, d) {
+                if (a !== fl.f.addr || d === fl.dir) return;
+                fl.dir = d;
+                landed.stop();
+                if (fl.going) fl.go();
+            }
+        }
+        // two frames unseen: the picture is uploaded and laid out before anything moves
+        FrameAnimation { running: still.hasContent && !fl.going; onTriggered: if (++fl.warm >= 2) fl.go() }
+        Timer { interval: 160; running: !fl.going; onTriggered: { root.flightLua(fl.dir === "min" ? "hide" : "reveal", fl.f.addr); root.flightDone(fl.f); } }
+        Anim {
+            id: fly
+            target: fl; property: "t"; type: Anim.StandardSmall
+            baseDuration: fl.dir === "min" ? 300 : 260
+            onFinished: { if (fl.dir !== "min") root.flightLua("reveal", fl.f.addr); landed.restart(); }
+        }
+        Timer { id: landed; interval: fl.dir === "min" ? 1 : 70; onTriggered: root.flightDone(fl.f) }   // the real window is drawn under it first
+        ClippingRectangle {
+            anchors.fill: parent
+            radius: fl.f.full ? 0 : fl.f.radius
+            color: root.colBar
+            FakeBar { visible: fl.bar > 0; height: fl.bar; width: parent.width; title: fl.f.title }
+            ScreencopyView {
+                id: still
+                y: fl.bar; width: fl.f.w; height: fl.f.h
+                live: false
+                captureSource: root.toplevelFor(fl.f.addr)
+            }
+        }
+    }
     }
 
     // focus + raise (all windows float, so focus alone can leave it under an overlapping window)
-    function focusLua(addr) { return `hl.dispatch(hl.dsp.focus({ window = "address:${addr}" })); hl.dispatch(hl.dsp.window.bring_to_top()); `; }
+    function focusLua(addr) { return `if NXDESK and NXDESK.leave then NXDESK.leave() end; hl.dispatch(hl.dsp.focus({ window = "address:${addr}" })); hl.dispatch(hl.dsp.window.bring_to_top()); `; }
     function focusRaise(addr) { hyprLua(focusLua(addr)); }
     // run several Hyprland actions atomically (separate dispatches may be reordered)
     function hyprLua(body) { Hyprland.dispatch(`function() ${body} end`); }
@@ -580,6 +753,7 @@ ShellRoot {
             for (const c of allClients.filter(c => c.workspace.id === old)) lua += mv(c.address, nw);
             lua += `if MC_RULES[${old}] then MC_RULES[${old}]:set_enabled(false); MC_RULES[${old}] = nil; MC_RULES[${nw}] = hl.workspace_rule({ workspace = "${nw}", persistent = true, monitor = "${monName}" }) end; `;
         }
+        lua += `if NXNAMES then NXNAMES.move({ ${remaining.map(o => `[${o}] = ${newId(o)}`).join(", ")} }, { ${list.join(", ")} }) end; `;
         // that screen keeps showing the desktop it showed (renumbered), or the neighbour if it was the closed one
         const m = monByName(monName);
         const act = m?.activeWorkspace?.id ?? activeWs;
@@ -598,6 +772,7 @@ ShellRoot {
         let lua = "";
         for (const c of wa) lua += mv(c.address, b);
         for (const c of wb) lua += mv(c.address, a);
+        lua += `if NXNAMES then NXNAMES.move({ [${a}] = ${b}, [${b}] = ${a} }, { ${a}, ${b} }) end; `;
         // you stay with your windows: if the desktop you're on was swapped, follow it to its new slot
         // (Mission Control stays open; the active desktop is the one whose windows you were looking at)
         const follow = activeWs === a ? b : activeWs === b ? a : 0;
@@ -977,6 +1152,20 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
     function highlighted() { return kbdSel || hitTest(); }
     // numbered by workspace id, as the bar's dots/numbers and Super+N do (the strip position named a
     // lone hidden workspace 12 "Desktop 2" while Super+2 went elsewhere)
+    property int renameWs: 0          // the desktop whose label is being edited
+    onShownChanged: if (!shown) renameWs = 0
+    function luaText(t) { return '"' + t.replace(/[\u0000-\u001f]/g, " ").replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"'; }
+    // kept by custom/desktops.lua; an empty name gives "Desktop N" back
+    function renameDesktop(id, name) {
+        name = name.trim().slice(0, 40);
+        renameWs = 0;
+        if (id < 1 || name === deskName(id)) return;
+        const n = Object.assign({}, wsNames);
+        if (name) n[id] = name; else delete n[id];
+        wsNames = n;
+        hyprLua(`if NXNAMES then NXNAMES.set(${id}, ${luaText(name)}) end`);
+        refetch.restart();
+    }
     function deskName(id) { return wsNames[id] ?? ("Desktop " + id); }
     function isMinimized(a) { return byAddr[a]?.workspace?.name === "special:minimized"; }
     // close into a window (focus + raise, its tile lands on top), or plain close back to the original
@@ -996,6 +1185,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         return -1;
     }
     function handleKey(ev) {
+        if (mode === "switch") { switchKey(ev); return; }
         if (mode !== "mc") return;
         const k = ev.key, ctrl = !!(ev.modifiers & Qt.ControlModifier), shift = !!(ev.modifiers & Qt.ShiftModifier);
         const digit = digitOf(ev);
@@ -1011,6 +1201,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         else if (shift && k === Qt.Key_Up) stepSel("screen", -1);
         else if (shift && k === Qt.Key_Down) stepSel("screen", 1);
         else if (k === Qt.Key_Delete) closeSel();
+        else if (k === Qt.Key_F2) renameWs = activeWs;
         else if (k === Qt.Key_A && ctrl) setAllScreens(!allScreens);
         else if (k === Qt.Key_Right) kbdMove(1, 0);
         else if (k === Qt.Key_Left) kbdMove(-1, 0);
@@ -1112,6 +1303,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         function onRawEvent(ev) {
             if (ev.name === "custom") {
                 const d = ev.data;
+                if (d.startsWith("mini:")) { root.flightEvent(d); return; }
                 if (!d.startsWith("mc:")) return;
                 if (d === "mc:toggle") root.toggle();
                 else if (d === "mc:open") root.open();
@@ -1178,9 +1370,10 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         }
         function plus(): void { root.addDesktop(); }
         function closeDesktop(id: int): void { root.closeDesktop(id); }
+        function renameDesktop(id: int, name: string): void { root.renameDesktop(id, name); }
         function restore(addr: string): void { root.restore(addr); }
         function key(name: string): void {
-            const map = { left: Qt.Key_Left, right: Qt.Key_Right, up: Qt.Key_Up, down: Qt.Key_Down, del: Qt.Key_Delete, a: Qt.Key_A, enter: Qt.Key_Return, home: Qt.Key_Home, end: Qt.Key_End,
+            const map = { left: Qt.Key_Left, right: Qt.Key_Right, up: Qt.Key_Up, down: Qt.Key_Down, del: Qt.Key_Delete, a: Qt.Key_A, enter: Qt.Key_Return, home: Qt.Key_Home, end: Qt.Key_End, f2: Qt.Key_F2,
                           "0": Qt.Key_0, "1": Qt.Key_1, "2": Qt.Key_2, "3": Qt.Key_3, "4": Qt.Key_4, "5": Qt.Key_5, "6": Qt.Key_6, "7": Qt.Key_7, "8": Qt.Key_8, "9": Qt.Key_9 };
             const parts = name.split("+");
             const k = map[parts.pop()];
@@ -1217,8 +1410,8 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         onTriggered: { root.recheckOff(); Hyprland.refreshMonitors() }
     }
     // lid switches rewrite nexus-displays-status.json (hypr displays.lua NXD.status; the lid is the only
-    // DPMS source unless Settings > Power sets a screen-off time): look again right then, and poll only every 30 s as a safety net (was 5 s,
-    // all night long with the lid closed: 3 polls in this process tree every 5 s)
+    // DPMS source unless Settings > Power sets a screen-off time): look again right then, and poll only every 30 s as
+    // a safety net
     FileView {
         path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/nexus-displays-status.json"
         watchChanges: true
@@ -1253,6 +1446,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             // frame callbacks, so Qt stops committing and the double-buffered Overlay -> Background change never
             // lands (reproduced: level 3 for as long as the panel stays off). A hidden window there is unmapped
             // instead; destroying the surface needs no commit. Nobody can gesture on a screen that is off.
+            readonly property bool flying: root.flights.some(f => f.screen === modelData.name)
             visible: root.shown || !root.offScreens.includes(modelData.name)
             screen: modelData
             color: "transparent"
@@ -1261,9 +1455,9 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             mask: root.shown ? null : noInput
             Region { id: noInput }
             WallHold { id: wallHold; wallpaper: root.wallpaper; zoom: root.parallaxZoom }
-            WlrLayershell.layer: root.shown ? WlrLayer.Overlay : WlrLayer.Background
+            WlrLayershell.layer: root.shown || flying ? WlrLayer.Overlay : WlrLayer.Background
             WlrLayershell.namespace: "mission"
-            WlrLayershell.keyboardFocus: root.shown && win.primary ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: root.shown && win.primary && !(root.mode === "switch" && root.fading) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             Connections {
                 target: content.Window.window
@@ -1278,20 +1472,20 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                 id: content
                 anchors.fill: parent
                 opacity: !root.ready ? 0 : root.warmed ? root.fadeOpacity : 0.004
-                visible: root.shown && win.primary
-                focus: win.primary
+                visible: root.shown && win.primary && root.mode === "mc"
+                focus: win.primary && root.mode === "mc"
                 // a11y (as the bar, dock and Spotlight): cards, desktops and buttons have names, and the window the
                 // keyboard is on is announced, since keyboard focus itself stays on this item
                 Accessible.role: Accessible.Pane
-                Accessible.name: root.mode === "switch" ? "Window switcher" : "Mission Control"
-                Accessible.description: root.mode === "switch" ? "" : "Type to search windows"
+                Accessible.name: "Mission Control"
+                Accessible.description: "Type to search windows"
                 Accessible.focusable: true
                 readonly property string a11yCur: {
-                    const a = win.primary && root.shown ? (root.mode === "switch" ? root.selAddr : root.kbdSel) : "";
+                    const a = win.primary && root.shown && root.mode === "mc" ? root.kbdSel : "";
                     return a && root.byAddr[a] ? root.a11yWindow(root.byAddr[a]) : "";
                 }
                 onA11yCurChanged: if (a11yCur.length > 0) Accessible.announce(a11yCur)
-                Keys.onEscapePressed: root.mode === "switch" ? root.switchCancel() : root.close()   // back to the original window
+                Keys.onEscapePressed: root.close()   // back to the original window
                 Keys.onPressed: ev => root.handleKey(ev)
                 // pointer position for hit-testing (valid from the pointer-enter, no motion needed)
                 HoverHandler {
@@ -1368,7 +1562,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                                         border.width: desk.hot ? 3 : desk.isActive ? 2 : 1
                                         border.color: desk.hot || desk.isActive ? root.colPrimary : Qt.rgba(root.colOnSurface.r, root.colOnSurface.g, root.colOnSurface.b, 0.18)
                                         scale: desk.dragging ? 0.92 : 1
-                                        Behavior on scale { enabled: !Tokens.reduceMotion; SpringAnimation { spring: 4; damping: 0.32; epsilon: 0.002 } }
+                                        Behavior on scale { enabled: !Tokens.reduceMotion; Anim { type: Anim.StandardSmall; baseDuration: 180 } }
                                         Behavior on border.width { Anim { type: Anim.FastEffects } }
                                         ClippingRectangle {
                                             anchors.fill: parent
@@ -1486,7 +1680,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                                                 lobes: 9
                                                 fill: desk.isActive ? root.colPrimary : Qt.rgba(root.colOnSurface.r, root.colOnSurface.g, root.colOnSurface.b, 0.14)
                                                 rotation: desk.isActive ? 0 : -20
-                                                Behavior on rotation { enabled: !Tokens.reduceMotion; SpringAnimation { spring: 3; damping: 0.3 } }
+                                                Behavior on rotation { enabled: !Tokens.reduceMotion; Anim { type: Anim.FastSpatial } }
                                             }
                                             Text {
                                                 anchors.centerIn: parent
@@ -1498,10 +1692,11 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                                         Text {
                                             id: deskText
                                             anchors.verticalCenter: parent.verticalCenter
-                                            // (macOS: "Desktop 1"): the desktop's name, else "Desktop N", then the app in
+                                            // macOS: "Desktop 1": the desktop's name, else "Desktop N", then the app in
                                             // front on it; an empty desktop simply has no app part (never the word "Empty")
                                             readonly property var topCl: root.allClients.filter(c => c.workspace.id === desk.modelData)
                                                                            .sort((a, b) => a.focusHistoryID - b.focusHistoryID)[0]
+                                            visible: root.renameWs !== desk.modelData
                                             text: root.deskName(desk.modelData)
                                                   + (topCl ? "  ·  " + root.appNameFor(topCl) : "")
                                                   + (root.allScreens && Object.keys(root.monsById).length > 1 ? "  ·  " + root.screenLabel(root.monByName(root.wsMon[desk.modelData] ?? "")) : "")
@@ -1510,6 +1705,49 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                                             width: Math.min(implicitWidth, 160)
                                             color: root.colOnSurface
                                             font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smaller; font.weight: desk.isActive ? Font.DemiBold : Font.Normal
+                                            // double click names the desktop
+                                            MouseArea {
+                                                anchors.fill: parent; anchors.margins: -4
+                                                onDoubleClicked: root.renameWs = desk.modelData
+                                            }
+                                        }
+                                        Loader {
+                                            active: root.renameWs === desk.modelData
+                                            visible: active
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            sourceComponent: Rectangle {
+                                                width: 140; height: 22; radius: 6
+                                                color: root.colSurfaceHigh
+                                                border.width: 1; border.color: root.colPrimary
+                                                Keys.onPressed: ev => ev.accepted = true    // nothing falls through to the window keys
+                                                TextInput {
+                                                    id: nameInput
+                                                    property bool ended: false
+                                                    function end(save) {
+                                                        if (ended) return;
+                                                        ended = true;
+                                                        if (save) root.renameDesktop(desk.modelData, text); else root.renameWs = 0;
+                                                        content.forceActiveFocus();
+                                                    }
+                                                    anchors.fill: parent; anchors.leftMargin: 7; anchors.rightMargin: 7
+                                                    verticalAlignment: TextInput.AlignVCenter
+                                                    clip: true
+                                                    maximumLength: 40
+                                                    text: root.deskName(desk.modelData)
+                                                    color: root.colOnSurface
+                                                    selectionColor: root.colPrimary; selectedTextColor: root.colOnPrimary
+                                                    font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smaller
+                                                    Accessible.role: Accessible.EditableText
+                                                    Accessible.name: "Desktop name"
+                                                    Component.onCompleted: { forceActiveFocus(); selectAll(); }
+                                                    onActiveFocusChanged: if (!activeFocus) end(true)
+                                                    // every key belongs to the field while it is open
+                                                    Keys.onPressed: ev => {
+                                                        if (ev.key === Qt.Key_Escape) { end(false); ev.accepted = true; }
+                                                        else if (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter || ev.key === Qt.Key_Tab) { end(true); ev.accepted = true; }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -1712,11 +1950,23 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                     delegate: MinCard {}
                 }
             }
+            // ---- ALT+Tab
+            Loader {
+                anchors.fill: parent
+                active: root.shown && win.primary && root.mode === "switch"
+                focus: active
+                sourceComponent: switchC
+            }
+            // ---- minimize / restore
+            Repeater {
+                model: ScriptModel { values: root.flights.filter(f => f.screen === win.modelData.name) }
+                delegate: flightC
+            }
             // another screen while Mission Control is open: its own desktop spread out, and a drop target
             SideView {
                 anchors.fill: parent
                 wall: wallHold
-                visible: root.shown && !win.primary
+                visible: root.shown && !win.primary && root.mode === "mc"
                 m: win.smon
                 screenName: win.modelData.name
             }
@@ -2165,7 +2415,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                     lobes: 9
                     fill: scr.hot ? root.colPrimary : Qt.rgba(root.colOnSurface.r, root.colOnSurface.g, root.colOnSurface.b, 0.14)
                     rotation: scr.hot ? 0 : -20
-                    Behavior on rotation { enabled: !Tokens.reduceMotion; SpringAnimation { spring: 3; damping: 0.3 } }
+                    Behavior on rotation { enabled: !Tokens.reduceMotion; Anim { type: Anim.FastSpatial } }
                 }
                 Text {
                     anchors.centerIn: parent
@@ -2225,7 +2475,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         property bool dragging: false
         property real dragDX: 0
         property real dragDY: 0
-        // (macOS Mission Control): the card shrinks gradually as the pointer nears the desktops strip
+        // macOS Mission Control: the card shrinks gradually as the pointer nears the desktops strip
         // (full 0.55 at the strip, rest size 240 px below it) and lifts 1.03 for a moment when picked up
         property real dragPtrY: 0
         property real lift: 1
@@ -2455,6 +2705,156 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                 root.activate(card.addr);
             }
         }
+    }
+
+    // ALT+Tab panel
+    Component {
+    id: switchC
+    FocusScope {
+        id: sw
+        focus: true
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: root.switchCancel() }
+        Rectangle {
+            id: box
+            readonly property var g: root.switchGrid
+            anchors.centerIn: parent
+            width: g.w; height: Math.min(g.h, sw.height * 0.8)
+            radius: 14
+            color: root.colCardBg
+            border.width: 1
+            border.color: Qt.rgba(root.colOnSurface.r, root.colOnSurface.g, root.colOnSurface.b, 0.12)
+            opacity: root.switchShown ? 1 : 0.004           // nearly unseen before: pictures are uploaded by the time it shows
+            visible: root.mru.length > 0
+            Behavior on opacity {
+                Anim { type: Anim.DefaultEffects; baseDuration: root.switchShown ? 120 : 90 }
+            }
+            focus: true
+            Accessible.role: Accessible.List
+            Accessible.name: "Windows"
+            readonly property string a11yCur: root.switchShown && root.byAddr[root.selAddr] ? root.a11yWindow(root.byAddr[root.selAddr]) : ""
+            onA11yCurChanged: if (a11yCur.length > 0) Accessible.announce(a11yCur)
+            Keys.onEscapePressed: root.switchCancel()
+            Keys.onPressed: ev => root.handleKey(ev)
+            MouseArea { anchors.fill: parent }              // the space between cells does nothing
+            Flickable {
+                id: flick
+                anchors.fill: parent
+                contentWidth: width; contentHeight: box.g.h
+                interactive: contentHeight > height
+                clip: interactive
+                // keep the chosen row in view
+                readonly property var cur: box.g.cells[root.selAddr] ?? null
+                onCurChanged: if (cur && interactive) contentY = Math.max(0, Math.min(contentHeight - height, cur.y + cur.h / 2 - height / 2))
+                Repeater {
+                    model: ScriptModel { values: root.mru }
+                    delegate: switchCellC
+                }
+            }
+        }
+    }
+    }
+    Component {
+    id: switchCellC
+    Item {
+        id: cell
+        required property string modelData
+        readonly property var cl: root.byAddr[modelData] ?? null
+        readonly property var g: root.switchGrid.cells[modelData] ?? null
+        readonly property bool selected: root.selAddr === modelData
+        readonly property bool hasBar: !!cl && root.hasBarFor(cl)
+        readonly property bool isMin: cl?.workspace?.name === "special:minimized"
+        readonly property string where: isMin ? "Minimized" : cl && cl.workspace.id !== root.activeWs ? root.deskName(cl.workspace.id) : ""
+        visible: !!g && !!cl
+        x: g?.x ?? 0; y: g?.y ?? 0; width: g?.w ?? 0; height: g?.h ?? 0
+        Accessible.role: Accessible.ListItem
+        Accessible.name: cl ? root.a11yWindow(cl) : ""
+        Accessible.selectable: true
+        Accessible.selected: selected
+        Accessible.onPressAction: { root.selAddr = modelData; root.switchCommit(); }
+        Rectangle {
+            anchors.fill: parent
+            radius: 8
+            color: cell.selected ? root.colPrimaryContainer : "transparent"
+            border.width: cell.selected ? 2 : 0
+            border.color: root.colPrimary
+        }
+        IconImage {
+            id: appIcon
+            x: 10; y: 8
+            implicitSize: 20
+            source: Quickshell.iconPath(DesktopEntries.heuristicLookup(cell.cl?.class ?? "")?.icon || "application-x-executable")
+        }
+        Text {
+            anchors.left: appIcon.right; anchors.leftMargin: 8
+            anchors.right: parent.right; anchors.rightMargin: 10
+            anchors.verticalCenter: appIcon.verticalCenter
+            elide: Text.ElideRight
+            text: (cell.cl?.title || root.appNameFor(cell.cl)).replace(/\s+/g, " ")
+            textFormat: Text.PlainText
+            color: cell.selected ? root.colOnPrimaryContainer : root.colOnSurface
+            font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smaller; font.weight: Font.Medium
+        }
+        ClippingRectangle {
+            id: pic
+            x: 10; y: 34
+            width: parent.width - 20; height: root.switchGrid.th
+            radius: 6
+            color: root.colBar
+            // the window at its own size, scaled into the cell (title bar drawn as in Mission)
+            Item {
+                id: real
+                readonly property real rw: cell.cl?.size[0] ?? 1
+                readonly property real rh: (cell.cl?.size[1] ?? 1) + (cell.hasBar ? root.barH : 0)
+                width: rw; height: rh
+                anchors.centerIn: parent
+                scale: Math.min(pic.width / rw, pic.height / rh)
+                FakeBar { visible: cell.hasBar; width: parent.width; title: cell.cl?.title ?? "" }
+                ScreencopyView {
+                    id: shot
+                    y: cell.hasBar ? root.barH : 0
+                    width: real.rw; height: cell.cl?.size[1] ?? 1
+                    live: cell.selected && root.switchShown
+                    captureSource: root.toplevelFor(cell.modelData)
+                }
+            }
+            IconImage {
+                anchors.centerIn: parent
+                implicitSize: Math.min(parent.width, parent.height) * 0.4
+                visible: !shot.hasContent
+                source: appIcon.source
+            }
+            Rectangle {
+                visible: cell.where !== ""
+                anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.margins: 6
+                width: Math.min(whereText.implicitWidth + 14, parent.width - 12); height: 22; radius: 4
+                color: root.colSurfaceHigh
+                Text {
+                    id: whereText
+                    anchors.centerIn: parent
+                    width: Math.min(implicitWidth, parent.width - 14)
+                    elide: Text.ElideRight
+                    text: cell.where
+                    color: root.colOnSurface
+                    font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallest
+                }
+            }
+        }
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+            onPositionChanged: ev => {
+                // real pointer motion only (a panel opening under a still pointer does not choose)
+                const q = mapToItem(null, ev.x, ev.y);
+                if (root.lastPtr && (Math.abs(q.x - root.lastPtr.x) > 2 || Math.abs(q.y - root.lastPtr.y) > 2)) root.selAddr = cell.modelData;
+                root.lastPtr = q;
+            }
+            onClicked: ev => {
+                if (ev.button === Qt.MiddleButton) { root.closeNow(cell.modelData); return; }
+                root.selAddr = cell.modelData; root.switchCommit();
+            }
+        }
+    }
     }
 
     // minimized window in the bottom row (Mission Control mode)

@@ -15,7 +15,7 @@ Scope {
 		target: Quickshell
 
 		function onReloadCompleted() {
-			// NexusOS: no "Quickshell reloaded" toast on the user's screen for successful reloads
+			// no "Quickshell reloaded" toast on the user's screen for successful reloads
 			// (only a failed reload still shows its error).
 			root.failed = false;
 			popupLoader.active = false;

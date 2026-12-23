@@ -3,13 +3,10 @@ pragma ComponentBehavior: Bound
 import qs
 import qs.services
 import qs.modules.common
-import qs.modules.common.widgets
-import qs.modules.common.functions
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Hyprland
 
 ColumnLayout {
     id: root
@@ -76,13 +73,11 @@ ColumnLayout {
         if (!editing) {
             renderLatex()
         } else {
-            // console.log("Editing mode enabled", segmentContent)
             root.shownText = segmentContent
         }
     }
 
     onSegmentContentChanged: {
-        // console.log("Segment content changed: " + segmentContent);
         renderedSegmentContent = segmentContent;
         if (!root.editing && segmentContent) {
             root.renderLatex();
@@ -90,7 +85,6 @@ ColumnLayout {
     }
 
     onRenderedSegmentContentChanged: {
-        // console.log("Rendered segment content changed: " + renderedSegmentContent);
         if (renderedSegmentContent) {
             root.shownText = renderedSegmentContent;
         }
@@ -103,7 +97,6 @@ ColumnLayout {
         target: LatexRenderer
         function onRenderFinished(hash, imagePath) {
             const expression = LatexRenderer.processedExpressions[hash];
-            // console.log("Render finished: " + hash + " " + expression);
             handleRenderedLatex(hash);
         }
     }
@@ -181,12 +174,6 @@ ColumnLayout {
                     (enableMouseSelection || editing) ? Qt.IBeamCursor : Qt.ArrowCursor
             }
 
-            // Rectangle {
-            //     anchors.fill: parent
-            //     color: "#22786378"
-            //     border.width: 1
-            //     border.color: "#7E7E7E"
-            // }
         }
     }
 }

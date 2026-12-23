@@ -1,5 +1,5 @@
 #!/bin/bash
-# NexusOS RAM pass: store copied images in cliphist only up to 5 MB (encoded); bigger ones
+# store copied images in cliphist only up to 5 MB (encoded); bigger ones
 # (4K screenshots, photos) stay on the clipboard but are not kept in history.
 set -euo pipefail
 max=$((5 * 1024 * 1024))

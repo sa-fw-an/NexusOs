@@ -1,7 +1,5 @@
 import QtQuick
-import qs
 import qs.services
-import qs.modules.common
 import qs.modules.ii.background.widgets.kit
 import qs.modules.ii.background.widgets.tile
 import qs.modules.ii.background.widgets.desk.cookie

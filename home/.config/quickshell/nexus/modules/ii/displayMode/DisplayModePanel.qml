@@ -104,9 +104,9 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "noanim" // our own fade; no Hyprland map animation
             WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-            // glitch fix (Caelestia drawer pattern): a fixed full-screen surface, input-masked to the box. The box grows
-            // when the confirm row appears; a surface sized to it was resized (and re-centred by the compositor) on
-            // that click, which showed the old buffer in the new geometry for a frame.
+            // Caelestia drawer pattern: a fixed full-screen surface, input-masked to the box. The box grows
+            // when the confirm row appears; a surface sized to it would be resized on that click and show the old
+            // buffer in the new geometry for a frame.
             anchors { top: true; bottom: true; left: true; right: true }
             mask: Region { item: box }
 
@@ -122,7 +122,8 @@ Scope {
                 focus: true
                 opacity: root.open ? 1 : 0
                 Behavior on opacity {
-                    Anim { type: Anim.FastEffects; baseDuration: root.open ? 140 : 110 } // a fade = effect token (Reduce motion keeps it)
+                    id: fade // its target decides the length: root.open may still read as before when the fade starts
+                    Anim { type: Anim.FastEffects; baseDuration: fade.targetValue > 0 ? 140 : 110 } // a fade = effect token (Reduce motion keeps it)
                 }
                 transform: Scale {
                     origin.x: content.width / 2
@@ -194,7 +195,7 @@ Scope {
                         }
 
                         DisplayModeTiles {
-                            Layout.preferredWidth: 4 * 148 + 3 * 8 // NexusOS: 132 px tiles cut "Laptop screen only" / "Second screen only"
+                            Layout.preferredWidth: 4 * 148 + 3 * 8 // 132 px tiles cut "Laptop screen only" / "Second screen only"
                             selectedIndex: root.sel
                             onHovered: i => { if (i >= 0) root.sel = i; }
                             onActivated: id => root.apply(id)

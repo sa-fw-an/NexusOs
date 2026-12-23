@@ -8,7 +8,7 @@ import qs.modules.common.widgets
 // One row inside a SettingsGroup: label (and optional description) on the left, control on the right.
 FocusScope {
     id: root
-    // gap-a11y-names (DMS dux-qml-common DFab / SettingsDropdownRow: every control names itself for AT-SPI / Orca)
+    // (DMS dux-qml-common DFab / SettingsDropdownRow: every control names itself for AT-SPI / Orca)
     Accessible.role: root.clickable ? Accessible.Button : Accessible.StaticText
     Accessible.name: root.title
     Accessible.description: root.subtitle
@@ -38,7 +38,7 @@ FocusScope {
     implicitHeight: Math.max(root.minHeight, content.implicitHeight + 20)
     activeFocusOnTab: root.clickable
 
-    // (after DMS FadePresence): a row that shows up after the page has settled (an error, a device, a
+    // after DMS FadePresence: a row that shows up after the page has settled (an error, a device, a
     // "searching" row) fades its content in while SettingsGroup grows the card. Rows present at page load don't.
     // `appear` is our own multiplier, so callers' opacity / dimmed bindings stay intact.
     property real appear: 1
@@ -53,8 +53,7 @@ FocusScope {
     }
     readonly property Anim _appearAnim: Anim { target: root; property: "appear"; to: 1; type: Anim.DefaultEffects }
 
-    // by position: rows made by a Repeater arrive after the others, so "first child" was decided too early and the line
-    // between the first two rows was missing
+    // by position: rows made by a Repeater arrive after the others, so "first child" would be decided too early
     readonly property bool firstInGroup: root.y < 2
     readonly property bool lastInGroup: root.y + root.height > (root.parent?.height ?? 0) - 2
     readonly property real cornerRadius: Appearance.rounding.card

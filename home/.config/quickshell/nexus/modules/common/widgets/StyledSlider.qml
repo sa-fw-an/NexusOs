@@ -2,12 +2,10 @@ pragma ComponentBehavior: Bound
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
-import qs.services
 import QtQuick
 import QtQuick.Controls
 import qs.modules.common.widgets.states
 import QtQuick.Layouts
-import Quickshell.Widgets
 
 /**
  * Material 3 slider. See https://m3.material.io/components/sliders/overview
@@ -66,7 +64,7 @@ Slider {
     from: 0
     to: 1
 
-    // NexusOS: same scroll rule as the bar corners (ScrollUtils): up = more
+    // same scroll rule as the bar corners (ScrollUtils): up = more
     wheelEnabled: false
     WheelHandler {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad

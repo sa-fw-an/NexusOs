@@ -383,7 +383,7 @@ Singleton {
         property: "wipeProgress"
         from: 0
         to: 1
-        duration: Math.max(1, Appearance.animation.motion.scaled(Appearance.animation.motion.extraLarge)) // P2-MS-02 tokens
+        duration: Math.max(1, Appearance.animation.motion.scaled(Appearance.animation.motion.extraLarge)) // tokens
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Appearance.animationCurves.emphasizedDecel
         onFinished: root.endTransition()
@@ -427,7 +427,7 @@ Singleton {
                 readonly property real cx: hasOrigin ? root.originX - modelData.x : width / 2
                 readonly property real cy: hasOrigin ? root.originY - modelData.y : height / 2
                 readonly property real maxR: Math.sqrt(Math.pow(Math.max(cx, width - cx), 2) + Math.pow(Math.max(cy, height - cy), 2)) + 4
-                // (hunt-reloadwarn pattern): written from handlers, not bound to the animated root.wipeProgress;
+                // pattern: written from handlers, not bound to the animated root.wipeProgress;
                 // a frame during a hot reload re-ran the binding in the old, interrupted engine ("[undefined] to double")
                 property real r: 0
                 function updateR() { win.r = (isFinite(win.maxR) ? win.maxR : 0) * root.wipeProgress; }
@@ -441,7 +441,7 @@ Singleton {
                 ScreencopyView {
                     id: shot
                     anchors.fill: parent
-                    // NexusOS crashfix: only a screen still in Quickshell.screens (this build lacks upstream 95a1f91,
+                    // only a screen still in Quickshell.screens (this build lacks upstream 95a1f91,
                     // so a gone/fallback screen would be dereferenced as null)
                     captureSource: win.modelData && Quickshell.screens.includes(win.modelData) ? win.modelData : null
                     live: false

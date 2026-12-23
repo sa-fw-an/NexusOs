@@ -5,7 +5,6 @@ import qs.modules.common
 import Quickshell
 import Quickshell.Services.UPower
 import QtQuick
-import Quickshell.Io
 
 Singleton {
     id: root
@@ -13,7 +12,7 @@ Singleton {
     property var chargeState: UPower.displayDevice.state
     property bool isCharging: chargeState == UPowerDeviceState.Charging
     property bool isPluggedIn: isCharging || chargeState == UPowerDeviceState.PendingCharge
-    // (macOS plug glyph when full on AC): on mains power, charging or not (full / held at a limit)
+    // macOS plug glyph when full on AC: on mains power, charging or not (full / held at a limit)
     property bool onAc: available && (isPluggedIn || !UPower.onBattery)
     property real percentage: UPower.displayDevice?.percentage ?? 1
     readonly property bool allowAutomaticSuspend: Config.options.battery.automaticSuspend
@@ -24,7 +23,7 @@ Singleton {
     property bool isSuspending: available && (percentage <= Config.options.battery.suspend / 100)
     property bool isFull: available && (percentage >= Config.options.battery.full / 100)
 
-    // NexusOS: "not charging" means running on the battery. Plugged in but held (charge limit, pending charge,
+    // "not charging" means running on the battery. Plugged in but held (charge limit, pending charge,
     // a weak charger) is not a reason to warn (GNOME gsd-power warns on discharge only).
     property bool isLowAndNotCharging: isLow && !onAc
     property bool isCriticalAndNotCharging: isCritical && !onAc
@@ -127,8 +126,7 @@ Singleton {
         if (root.soundEnabled) Audio.playSystemSound("complete");
     }
 
-    // NexusOS: on the AC line, not the charge state: charging -> fully charged used to flip isPluggedIn and
-    // play the unplug sound while the charger was still in (and plugging in at 100% played nothing)
+    // on the AC line, not the charge state: charging -> fully charged flips isPluggedIn while the charger is still in
     onOnAcChanged: {
         if (!root.available || !root.soundEnabled) return;
         if (onAc) {

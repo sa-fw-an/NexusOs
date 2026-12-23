@@ -1,5 +1,4 @@
 pragma ComponentBehavior: Bound
-import qs.modules.common
 import qs.modules.common.menu
 import qs.modules.common.motion
 import QtQuick
@@ -36,10 +35,16 @@ Item {
     y: Math.round(bottomY - height)
     Keys.onEscapePressed: close()
 
+    // grows out of the icon it belongs to: a hint of scale from the point above it
+    property real grow: open ? 1 : 0.94
+    Behavior on grow { id: growMove; Anim { type: Anim.EmphasizedDecel; baseDuration: growMove.targetValue === 1 ? 180 : 110 } }
+    transform: Scale { origin.x: menu.anchorX - menu.x; origin.y: menu.height; xScale: menu.grow; yScale: menu.grow }
+
     opacity: open ? 1 : 0
     visible: opacity > 0
     Behavior on opacity {
-        Anim { type: Anim.FastEffects; baseDuration: menu.open ? 150 : 110 }
+        id: fade
+        Anim { type: Anim.FastEffects; baseDuration: fade.targetValue === 1 ? 150 : 110 }
     }
 
     MenuSurface {

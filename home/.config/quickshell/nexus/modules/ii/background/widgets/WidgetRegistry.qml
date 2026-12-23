@@ -9,6 +9,8 @@ import qs.modules.common
 import qs.modules.ii.background.widgets.kit
 import qs.modules.ii.background.widgets.homeserver
 import qs.modules.ii.background.widgets.desk
+import qs.modules.ii.background.widgets.place
+import "place/place.js" as Place
 
 /**
  * NexusOS desktop widget registry: the one place that lists every widget, plus the placed
@@ -17,10 +19,12 @@ import qs.modules.ii.background.widgets.desk
  * Entry: { id, name, description, icon, category, sizes, component, legacy }
  *   component  Component of a DeskWidget subclass. The clock is "legacy": it keeps its own config key
  *              and loader in Background.qml and has no component.
- * Instance: { uid, type, x, y, size: "s"|"m"|"l", skin: ""|"flat"|"ink"|"cookie" }  ("" = follow global skin)
+ * Instance: { uid, type, x, y, refW, refH, at, size: "s"|"m"|"l", skin: ""|"flat"|"ink"|"cookie" }  ("" = follow global skin)
+ *   x, y are its place on the screen size it was added on (refW x refH); `at` holds its place on other sizes,
+ *   { "1536x864": { x, y } }, written when something is moved there.
  *
  * Grid: cells of 160 px with 16 px gaps. S = 1x1, M = 2x1, L = 2x2 (iOS small / medium / large), placed on
- * half cells (88 px), so any two widgets line up. Everything about size and place goes through boxOf / snap.
+ * half cells (88 px), so any two widgets line up. The rules are in place/place.js, a move in progress is `session`.
  *
  * Adding a widget: subclass kit/DeskWidget (type, icon, title, body), add a Component + entry below.
  */
@@ -79,6 +83,9 @@ Singleton {
         return o;
     }
     function configList() { return Array.from(Config.options.background.widgets.instances ?? []).map(root.current); }
+    function plain(v) { // text to compare by, whatever the order of the keys
+        return JSON.stringify(v, (k, o) => o && typeof o === "object" && !Array.isArray(o) ? Object.keys(o).sort().reduce((r, q) => { r[q] = o[q]; return r; }, {}) : o);
+    }
     function instance(uid) { return instances.find(i => i.uid === uid) ?? null; }
     function setInstances(list) {
         instances = list;
@@ -90,60 +97,122 @@ Singleton {
         id: reassert
         interval: 1600
         onTriggered: {
-            if (JSON.stringify(root.configList()) !== JSON.stringify(root.instances))
+            if (root.plain(root.configList()) !== root.plain(root.instances))
                 Config.options.background.widgets.instances = root.instances;
         }
     }
     Connections {
         target: Config.options.background.widgets
         function onInstancesChanged() {
-            if (Date.now() - root.lastWrite > 1500) root.instances = root.configList();
+            if (Date.now() - root.lastWrite <= 1500) return;
+            const list = root.configList();
+            if (root.plain(list) === root.plain(root.instances)) return; // our own write, read back
+            root.instances = list;
+            root.past = []; // changed by someone else: the old steps no longer fit
         }
     }
     function newUid(type) { return `${type}-${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`; }
-    // x < 0: the first free place, near the top right
+    // x < 0: the first free place, near the top right. "" when there is no room.
     function addInstance(type, x, y, screenName) {
-        const size = type === "audioBars" ? "l" : "m";
+        let size = type === "audioBars" ? "l" : "m";
         if (type === "audioBars") type = "beat";
         const e = entry(type);
         if (!e) return "";
-        if (e.legacy) { Config.options.background.widgets[type].enable = true; return type; }
-        const uid = newUid(type), scr = Quickshell.screens.find(s => s.name === screenName) ?? Quickshell.screens[0];
-        const W = scr?.width ?? 1920, H = scr?.height ?? 1080;
-        const i = { uid: uid, type: type, x: x < 0 ? W : x, y: x < 0 ? 0 : y, size: size, skin: "", refW: W, refH: H };
-        const b = rectOf(i), others = instances.map(o => rectOf(o)).concat(clockRects());
-        const p = nearest({ x: i.x, y: i.y, w: b.w, h: b.h }, others, W, H);
-        i.x = p.x; i.y = p.y;
-        setInstances([...instances, i]);
+        if (e.legacy) {
+            if (!Config.options.background.widgets[type].enable) remember(Translation.tr("Undo add"));
+            Config.options.background.widgets[type].enable = true;
+            return type;
+        }
+        const f = frameOn(screenName);
+        let p = null;
+        for (const z of [size, "s"]) {
+            const b = boxOf(type, z, skinName(null));
+            p = Place.drop({ x: x < 0 ? f.W : x, y: x < 0 ? 0 : y, w: b.w, h: b.h }, rectsOn(f.W, f.H, ""), clockRects(f.W, f.H), f, false)?.to ?? null;
+            size = z;
+            if (p) break;
+        }
+        if (!p) { say("", Translation.tr("No room left on the desktop. Remove a widget or make one smaller.")); return ""; }
+        return insert(type, size, p, {}, f);
+    }
+    function insert(type, size, p, moved, f) {
+        const uid = newUid(type), places = {};
+        remember(Translation.tr("Undo add"));
+        for (const k in moved) places[k] = moved[k];
+        setInstances([...placed(instances, places, f), { uid: uid, type: type, x: p.x, y: p.y, size: size, skin: "", refW: f.W, refH: f.H }]);
         console.info(`[Widgets] added ${uid}`);
         return uid;
     }
-    // the changed widget keeps its place; neighbours it now covers move to the nearest free cells
-    function updateInstance(uid, patch) {
-        let list = instances.map(i => i.uid === uid ? Object.assign({}, i, patch) : i);
-        const me = list.find(i => i.uid === uid);
-        if (me && (patch.x !== undefined || patch.y !== undefined || patch.size !== undefined || patch.skin !== undefined)) {
-            const W = me.refW ?? 1920, H = me.refH ?? 1080;
-            const spot = nearest(rectOf(me), clockRects(), W, H);
-            const fixed = [...clockRects(), spot], moved = {};
-            moved[uid] = spot;
-            for (const i of list) {
-                if (i.uid === uid) continue;
-                const p = nearest(rectOf(i), fixed, W, H);
-                fixed.push(p); moved[i.uid] = p;
-            }
-            list = list.map(i => Object.assign({}, i, { x: moved[i.uid].x, y: moved[i.uid].y }));
-        }
-        setInstances(list);
+    // Change one widget. It keeps its place; only the neighbours it now covers give way. false: no room, nothing changed.
+    function updateInstance(uid, patch, screenName) {
+        const me = instance(uid);
+        if (!me) return false;
+        const next = Object.assign({}, me, patch);
+        delete next.x; delete next.y;
+        const geometry = patch.x !== undefined || patch.y !== undefined || patch.size !== undefined || patch.skin !== undefined;
+        if (!geometry) { setInstances(instances.map(i => i.uid === uid ? Object.assign({}, i, patch) : i)); return true; }
+        const f = screenName === undefined ? frameFor(me.refW ?? 1920, me.refH ?? 1080) : frameOn(screenName);
+        const now = rectOn(uid, f.W, f.H), b = boxOf(me.type, next.size, skinName(next));
+        const r = Place.drop({ x: patch.x ?? now.x, y: patch.y ?? now.y, w: b.w, h: b.h }, rectsOn(f.W, f.H, uid), clockRects(f.W, f.H), f, true, now);
+        if (!r) { say(uid, Translation.tr("No room for this size.")); return false; }
+        remember(patch.size !== undefined ? Translation.tr("Undo resize") : patch.skin !== undefined ? Translation.tr("Undo style") : Translation.tr("Undo move"));
+        save(uid, patch, r, f);
+        return true;
+    }
+    // save a finished move: every widget keeps the place it is shown at on this screen
+    function save(uid, patch, r, f) {
+        const places = Object.assign({}, r.moved);
+        places[uid] = { x: r.to.x, y: r.to.y };
+        const more = Object.assign({}, patch);
+        delete more.x; delete more.y;
+        setInstances(placed(instances.map(i => i.uid === uid ? Object.assign({}, i, more) : i), places, f));
+    }
+    function placed(list, places, f) {
+        const key = `${f.W}x${f.H}`, now = layoutFor(f.W, f.H);
+        return list.map(i => {
+            const p = places[i.uid] ?? now[i.uid];
+            if (!p) return i;
+            const home = (i.refW ?? 1920) === f.W && (i.refH ?? 1080) === f.H;
+            if (home) return i.x === p.x && i.y === p.y ? i : Object.assign({}, i, { x: p.x, y: p.y });
+            return Object.assign({}, i, { at: Object.assign({}, i.at ?? {}, { [key]: { x: p.x, y: p.y } }) });
+        });
+    }
+
+    // ---------------------------------------------------------------- undo (moves, sizes, styles, add, remove; clock too)
+    property var past: []
+    readonly property bool canUndo: past.length > 0
+    readonly property string undoText: past.length > 0 ? past[past.length - 1].text : ""
+    function remember(text) {
+        const c = Config.options.background.widgets.clock;
+        past = [...past.slice(-19), { text: text, instances: instances, clock: { enable: c.enable, x: c.x, y: c.y } }];
+    }
+    function undo() {
+        if (past.length === 0) return "";
+        const last = past[past.length - 1], c = Config.options.background.widgets.clock;
+        session.end();
+        past = past.slice(0, -1);
+        for (const k of ["enable", "x", "y"]) if (c[k] !== last.clock[k]) c[k] = last.clock[k];
+        if (last.instances !== instances) setInstances(last.instances);
+        if (lastRemoved && instance(lastRemoved.uid)) lastRemoved = null;
+        return last.text;
     }
 
     // ---------------------------------------------------------------- the grid
-    // (Fixed sizes: Apple HIG widget families. Snap + bounds: DankMaterialShell DesktopPluginGeometry.)
-    readonly property int cell: 160
-    readonly property int gap: 16
-    readonly property int step: (cell + gap) / 2
-    readonly property int topY: 56 // 40 px bar + 16
-    function originX(W) { return 16 + ((W - 2 * 16 + gap) % step) / 2; } // equal margins left and right
+    // (Fixed sizes: Apple HIG widget families.)
+    readonly property int cell: Place.CELL
+    readonly property int gap: Place.GAP
+    readonly property int step: Place.STEP
+    // free of the bar and of the Dock (Dock.qml: icon * 1.28 + 8 px margin), plus 16 px
+    readonly property var insets: {
+        const o = Config.options, dock = o.dock.enable ? Math.round(o.dock.height * 1.28) + 8 : 0;
+        const low = o.bar.bottom && !o.bar.vertical, bar = o.bar.vertical ? 0 : 40;
+        return { top: (low ? 0 : bar) + 16, bottom: Math.max(dock, low ? bar : 0) + 16 };
+    }
+    onInsetsChanged: bumpLayout()
+    function frameFor(W, H) { return Place.frame(Math.round(W), Math.round(H), insets.top, insets.bottom); }
+    function frameOn(screenName) {
+        const s = Quickshell.screens.find(q => q.name === screenName) ?? ActiveScreen.screen ?? Quickshell.screens[0];
+        return frameFor(s?.width ?? 1920, s?.height ?? 1080);
+    }
     function sizeOf(type, size) {
         const all = entry(type)?.sizes ?? ["s", "m", "l"], z = size === "g" ? "l" : (size ?? "m");
         return all.includes(z) ? z : all.includes("m") ? "m" : "s";
@@ -153,69 +222,114 @@ Singleton {
         if (skin === "cookie" && entry(type)?.component) return z === "s" ? { w: one, h: one } : z === "m" ? { w: mid, h: mid } : { w: two, h: two };
         return z === "s" ? { w: one, h: one } : z === "m" ? { w: two, h: one } : { w: two, h: two };
     }
-    function snap(x, y, w, h, W, H) {
-        const ox = originX(W), cols = Math.max(0, Math.floor((W - ox - 16 - w) / step)), rows = Math.max(0, Math.floor((H - topY - 16 - h) / step));
-        return { x: Math.round(ox + step * Math.max(0, Math.min(cols, Math.round((x - ox) / step)))),
-                 y: topY + step * Math.max(0, Math.min(rows, Math.round((y - topY) / step))), w: w, h: h };
+    function boxesOf(type, skin) { return (entry(type)?.sizes ?? []).map(z => Object.assign({ size: z }, boxOf(type, z, skin))); }
+
+    // ---------------------------------------------------------------- a move in progress
+    // One at a time: a widget that is dragged, resized by its corner, moved with the keys, or dragged out of the store.
+    readonly property MoveSession session: MoveSession {}
+    // what: "move" | "size" | "keys"; "add" with type and rect (the store)
+    function beginMove(what, uid, screenName, type, rect) {
+        if (session.on) session.end();
+        const f = frameOn(screenName), i = instance(uid);
+        if (what !== "add" && !i) return false;
+        session.begin({ mode: what, uid: uid, screenName: screenName, frame: f, others: rectsOn(f.W, f.H, uid), fixed: clockRects(f.W, f.H),
+            size: what === "add" ? "m" : placedOn(uid, f.W, f.H)?.size ?? sizeOf(i.type, i.size), rect: what === "add" ? rect : rectOn(uid, f.W, f.H), isNew: what === "add" });
+        return true;
     }
-    // the free grid place nearest to r (r itself, snapped, when nothing is there)
-    function nearest(r, fixed, W, H) {
-        const first = snap(r.x, r.y, r.w, r.h, W, H);
-        const free = c => !fixed.some(f => hits(c, f));
-        if (free(first)) return first;
-        let best = null, dist = Infinity;
-        const ox = originX(W);
-        for (let x = ox; x + r.w <= W - 16; x += step) {
-            for (let y = topY; y + r.h <= H - 16; y += step) {
-                const c = { x: Math.round(x), y: y, w: r.w, h: r.h }, d = (x - first.x) * (x - first.x) + (y - first.y) * (y - first.y);
-                if (d < dist && free(c)) { dist = d; best = c; }
-            }
+    function resizeTo(w, h) { // the size whose corner is nearest
+        const i = instance(session.uid);
+        if (!i || !session.on) return;
+        const b = Place.sizeAt(w, h, boxesOf(i.type, skinName(i)), session.size);
+        if (!b || b.size === session.size) return;
+        session.size = b.size;
+        session.moveTo(session.from.x, session.from.y, b.w, b.h);
+    }
+    function resizeStep(d) { // keys: one size up or down, at the shown place
+        const i = instance(session.uid), all = i ? boxesOf(i.type, skinName(i)) : [];
+        const b = all[all.findIndex(q => q.size === session.size) + d], at = session.to ?? session.cell;
+        if (!b) return;
+        session.size = b.size;
+        session.moveTo(at.x, at.y, b.w, b.h);
+    }
+    // what is shown is what is saved
+    function finishMove(type) {
+        if (!session.on) return "";
+        const s = session, r = s.to ? { to: s.to, moved: s.moved } : null, uid = s.uid, f = s.frame, mode = s.mode, size = s.size, from = s.from;
+        let out = uid;
+        if (!r) say(uid, mode === "add" ? Translation.tr("No room left on the desktop. Remove a widget or make one smaller.") : Translation.tr("No room for this size."));
+        else if (mode === "add") out = insert(type, size, r.to, r.moved, f);
+        else if (!Place.same(r.to, from)) {
+            const i = instance(uid), sized = i && (r.to.w !== from.w || r.to.h !== from.h);
+            remember(sized ? Translation.tr("Undo resize") : Translation.tr("Undo move"));
+            save(uid, sized ? { size: size } : {}, r, f);
         }
-        return best ?? first;
+        s.end();
+        return out;
+    }
+    function cancelMove() { session.end(); }
+    // a short line under a widget ("" = in the store)
+    property var note: null
+    function say(uid, text) { note = { uid: uid, text: text }; noteOff.restart(); }
+    Timer { id: noteOff; interval: 3000; onTriggered: root.note = null }
+
+    // the clock is not on the grid: see Place.magnet
+    property size clockSize: Qt.size(234, 246)
+    property var clockHeld: null // the ClockWidget being moved
+    function clockPlace(x, y, w, h, W, H) { return Place.magnet({ x: x, y: y, w: w, h: h }, rectsOn(W, H, ""), frameFor(W, H)); }
+    function moveClock(x, y) {
+        const c = Config.options.background.widgets.clock;
+        if (c.x === x && c.y === y) return;
+        remember(Translation.tr("Undo move"));
+        c.x = x; c.y = y;
+    }
+    Connections { // cards never lie under the clock
+        target: Config.options.background.widgets.clock
+        function onXChanged() { root.bumpLayout(); }
+        function onYChanged() { root.bumpLayout(); }
+        function onEnableChanged() { root.bumpLayout(); }
     }
 
     // ---------------------------------------------------------------- per-screen layout (display only)
-    // Positions are stored in the frame of the screen they were placed on (refW / refH; older entries:
-    // the laptop panel, 1920x1080). On another screen each widget keeps its distance to the nearest edges
-    // (a bottom-left widget stays bottom-left, like an anchor), is snapped to that screen's grid, and
-    // is then moved to the nearest free cells so no two cards (nor the clock) overlap. Earlier
-    // instances keep their place. Nothing is written back: the big screen keeps its own layout.
-    // (KDE Plasma containment "relative position" + the store's no-overlap rule, applied per output.)
-    // test hooks for press / drag without input injection (see DeskWidget.simHold)
-    property string simHoldUid: ""
-    property bool simHoldDrag: false
+    // A widget has one place per screen size (KDE Plasma containment: one layout per resolution). On a size it was
+    // never moved on, it keeps its distance to the nearest edges; then whoever has a free place keeps it and the
+    // others go to the nearest free one. Nothing is written back until something is moved there.
+    // Test driver (no input injection): plays pointer positions through the same functions as a real pointer
+    // (place/Grab.qml), then rests 600 ms so neighbours can give way, and drops or cancels.
+    property string simUid: ""
+    property string simWhat: ""  // "hold" | "move" | "cancel" | "size"
+    property string simScreen: ""
     property int simMs: 0
     property point simTo
-    property var dragFrames: []
+    property var dragFrames: ({}) // uid -> frame times; only while the driver runs
+    function countFrame(uid) { (dragFrames[uid] ?? (dragFrames[uid] = [])).push(Date.now()); }
+    // the carried widget while it moves, and the neighbours while they move (a still widget draws no frames)
     function dragStats() {
-        const d = dragFrames.slice(1).map((t, i) => t - dragFrames[i]);
-        return JSON.stringify({ frames: dragFrames.length, within17: d.filter(v => v <= 17).length / Math.max(1, d.length), over33: d.filter(v => v > 33).length, max: Math.max(0, ...d), slowAt: d.map((v, i) => v > 20 ? `${dragFrames[i] - dragFrames[0]}+${v}` : "").filter(v => v) });
+        const out = {};
+        for (const uid in dragFrames) {
+            const t = dragFrames[uid], d = [];
+            for (let i = 1; i < t.length; i++) if (uid !== simLast || t[i] - t[0] < simMs) { if (t[i] - t[i - 1] < 120) d.push(t[i] - t[i - 1]); }
+            if (d.length > 5) out[uid] = { carried: uid === simLast, frames: d.length, within17: Math.round(100 * d.filter(v => v <= 17).length / d.length), over33: d.filter(v => v > 33).length, max: Math.max(...d) };
+        }
+        return JSON.stringify(out);
     }
-    function simulate(uid, ms, drag) {
+    property string simLast: ""
+    function simulate(uid, what, ms, x, y) {
         if (!instance(uid)) return "no such widget";
-        simHoldDrag = drag;
+        dragFrames = {};
+        simLast = uid;
         simMs = Math.max(50, Math.min(5000, ms));
-        simHoldUid = uid;
-        simTimer.interval = Math.max(50, Math.min(5000, ms));
+        simWhat = what; simTo = Qt.point(x, y); simScreen = ActiveScreen.name;
+        simUid = uid;
+        simTimer.interval = what === "hold" ? simMs : simMs + 600;
         simTimer.restart();
         return "ok";
     }
-    function simulateTo(uid, ms, x, y) { // a drag that really moves (default 176 px left and down), then drops
-        const i = instance(uid);
-        if (!i) return "no such widget";
-        dragFrames = [];
-        simTo = Qt.point(x < 0 ? Math.max(0, i.x - 176) : x, y < 0 ? i.y + 176 : y);
-        return simulate(uid, ms, true);
-    }
-    Timer { id: simTimer; onTriggered: { root.simHoldUid = ""; root.simHoldDrag = false; } }
+    Timer { id: simTimer; onTriggered: root.simUid = "" }
     property int layoutGen: 0
     function bumpLayout() { layoutGen = layoutGen + 1; }
     readonly property string styleKey: skinName(null) // the cookie style has other boxes
     onStyleKeyChanged: bumpLayout()
     readonly property var layoutCache: ({ gen: -1, maps: {} }) // mutated in place (no notify)
-    // frame of entries saved before refW / refH existed: the laptop panel they were laid out on. A fixed
-    // value, so the layout doesn't shift when outputs come and go (lid closed = only RDP-1 left).
-    function refSize() { return { w: 1920, h: 1080 }; }
     function placedOn(uid, W, H) {
         const gen = root.layoutGen; // dependency
         const c = root.layoutCache;
@@ -224,35 +338,40 @@ Singleton {
         if (!c.maps[key]) c.maps[key] = layoutFor(W, H);
         return c.maps[key][uid] ?? null;
     }
+    // what is drawn: the layout, with neighbours that give way to the move in progress on that screen
+    function shownOn(uid, W, H, screenName) {
+        const p = placedOn(uid, W, H);
+        if (!p || !session.on || session.screenName !== screenName) return p;
+        if (session.uid === uid) return session.mode === "keys" && session.to ? { x: session.to.x, y: session.to.y, size: p.size } : p;
+        const m = session.moved[uid];
+        return m ? { x: m.x, y: m.y, size: p.size } : p;
+    }
+    function rectOn(uid, W, H) {
+        const i = instance(uid), p = placedOn(uid, W, H), b = boxOf(i.type, p?.size ?? i.size, skinName(i));
+        return { uid: uid, x: p?.x ?? i.x, y: p?.y ?? i.y, w: b.w, h: b.h };
+    }
+    function rectsOn(W, H, except) { return instances.filter(i => i.uid !== except && entry(i.type)?.component).map(i => rectOn(i.uid, W, H)); }
     function layoutFor(W, H) {
-        const ref = refSize(), fixed = clockRects(), out = {};
-        for (const i of instances) {
-            const r = rectOf(i), rw = i.refW ?? ref.w, rh = i.refH ?? ref.h;
-            const x = r.x + r.w / 2 > rw / 2 ? W - (rw - r.x) : r.x;
-            const y = r.y + r.h / 2 > rh / 2 ? H - (rh - r.y) : r.y;
-            const p = nearest({ x: x, y: y, w: r.w, h: r.h }, fixed, W, H);
-            fixed.push(p);
-            out[i.uid] = { x: p.x, y: p.y };
-        }
-        return out;
+        const f = frameFor(W, H), key = `${f.W}x${f.H}`, order = ["l", "m", "s"];
+        const items = instances.filter(i => entry(i.type)?.component).map(i => {
+            const skin = skinName(i), b = boxOf(i.type, i.size, skin), rw = i.refW ?? 1920, rh = i.refH ?? 1080, own = i.at?.[key];
+            const p = own ?? Place.carry({ x: i.x, y: i.y, w: b.w, h: b.h }, rw, rh, f);
+            return { uid: i.uid, x: p.x, y: p.y, w: b.w, h: b.h, own: !!own || (rw === f.W && rh === f.H),
+                smaller: boxesOf(i.type, skin).filter(q => order.indexOf(q.size) > order.indexOf(sizeOf(i.type, i.size))).reverse() };
+        });
+        return Place.layout([...items.filter(i => i.own), ...items.filter(i => !i.own)], clockRects(W, H), f);
     }
-
-    function rectOf(i) {
-        const b = boxOf(i.type, i.size, skinName(i));
-        return { x: i.x, y: i.y, w: b.w, h: b.h };
-    }
-    function clockRects() {
-        const c = Config.options.background.widgets.clock;
-        return c?.enable ? [{ x: c.x, y: c.y, w: 234, h: 246 }] : []; // cookie + its date bubbles
-    }
-    function hits(a, b) {
-        return a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+    function clockRects(W, H) {
+        const c = Config.options.background.widgets.clock, s = clockSize;
+        return c?.enable ? [{ x: Math.max(0, Math.min(c.x, W - s.width)), y: Math.max(0, Math.min(c.y, H - s.height)), w: s.width, h: s.height }] : [];
     }
     function removeInstance(uid) {
         const e = entry(uid);
-        if (e?.legacy) { Config.options.background.widgets[uid].enable = false; return; }
+        if (e?.legacy) { remember(Translation.tr("Undo remove")); Config.options.background.widgets[uid].enable = false; return; }
         const i = instance(uid);
         if (!i) return;
+        if (session.on) session.end();
+        remember(Translation.tr("Undo remove"));
         lastRemoved = i;
         setInstances(instances.filter(o => o.uid !== uid));
         console.info(`[Widgets] removed ${uid} from ${i.x},${i.y}`);
@@ -263,8 +382,11 @@ Singleton {
         if (!lastRemoved) return "";
         const i = lastRemoved;
         lastRemoved = null;
+        const f = frameOn(""), b = boxOf(i.type, i.size, skinName(i));
+        const p = Place.drop({ x: i.at?.[`${f.W}x${f.H}`]?.x ?? i.x, y: i.at?.[`${f.W}x${f.H}`]?.y ?? i.y, w: b.w, h: b.h }, rectsOn(f.W, f.H, ""), clockRects(f.W, f.H), f, false);
+        if (!p) { lastRemoved = i; say("", Translation.tr("No room left on the desktop. Remove a widget or make one smaller.")); return ""; }
+        remember(Translation.tr("Undo add"));
         setInstances([...instances, i]);
-        updateInstance(i.uid, { x: i.x, y: i.y });
         return i.uid;
     }
     function countOf(type) {
@@ -339,7 +461,8 @@ Singleton {
     // ---------------------------------------------------------------- menu + store + settings
     signal menuRequested(string uid, string screenName, real x, real y)
     signal menuCloseRequested()
-    function requestMenu(uid, screenName, x, y) { menuRequested(uid, screenName, x, y); }
+    property string menuScreen: ""
+    function requestMenu(uid, screenName, x, y) { menuScreen = screenName; menuRequested(uid, screenName, x, y); }
     function menuEntriesFor(uid) {
         const i = instance(uid);
         if (!i) return [];
@@ -351,10 +474,12 @@ Singleton {
         return [
             { header: e?.name ?? Translation.tr("Widget") },
             { header: Translation.tr("Size"), small: true },
-            ...(e?.sizes ?? []).map(z => ({ icon: icons[z], text: names[z], checked: size === z, run: () => root.updateInstance(uid, { size: z }) })),
+            ...(e?.sizes ?? []).map(z => ({ icon: icons[z], text: names[z], checked: size === z, run: () => root.updateInstance(uid, { size: z }, root.menuScreen) })),
             { header: Translation.tr("Style"), small: true },
-            ...skins.map(k => ({ icon: k.icon, text: k.name, checked: skin === k.id, run: () => root.updateInstance(uid, { skin: k.id }) })),
+            ...skins.map(k => ({ icon: k.icon, text: k.name, checked: skin === k.id, run: () => root.updateInstance(uid, { skin: k.id }, root.menuScreen) })),
             { separator: true },
+            { icon: "open_with", text: Translation.tr("Move with the keys"), run: () => root.beginMove("keys", uid, root.menuScreen) },
+            ...(root.canUndo ? [{ icon: "undo", text: root.undoText, run: () => root.undo() }] : []),
             { icon: "widgets", text: Translation.tr("Widgets…"), run: () => root.openStore() },
             { icon: "tune", text: Translation.tr("Widget settings…"), run: () => root.openSettings() },
             { icon: "delete", text: Translation.tr("Remove"), run: () => root.removeInstance(uid) }
@@ -364,6 +489,7 @@ Singleton {
     property bool storeOpen: false
     property string storeScreen: ""
     function openStore(screenName) {
+        session.end();
         storeScreen = screenName || ActiveScreen.name || (Quickshell.screens[0]?.name ?? "");
         storeOpen = true;
     }
@@ -375,6 +501,9 @@ Singleton {
         target: "desktopWidgets"
         function dragStats(): string { return root.dragStats(); }
         function restore(): string { return root.restoreRemoved(); }
+        function undo(): string { return root.undo(); }
+        function keys(uid: string, screenName: string): bool { return root.beginMove("keys", uid, screenName || ActiveScreen.name); } // then arrows, Enter, Esc
+        function shown(): string { return JSON.stringify({ on: root.session.on, mode: root.session.mode, uid: root.session.uid, to: root.session.to, moved: root.session.moved, note: root.note }); }
         function list(): string { return JSON.stringify({ skin: root.globalSkin(), instances: root.instances, catalogue: root.entries.map(e => e.id) }); }
         function add(type: string, x: int, y: int): string { return root.addInstance(type, x, y, ""); }
         function remove(uid: string): void { root.removeInstance(uid); }
@@ -389,9 +518,11 @@ Singleton {
         function previewPalette(mode: string): void { Kit.previewPalette = mode === "light" ? "light" : "off"; }
         function perf(name: string, on: bool): void { if (name === "swell") Kit.perfSwell = on; else if (name === "spin") Kit.perfSpin = on; }
         function layout(w: int, h: int): string { return JSON.stringify(root.layoutFor(w, h)); } // per-screen placement check
-        function simulateHold(uid: string, ms: int): string { return root.simulate(uid, ms, false); }
-        function simulateDrag(uid: string, ms: int): string { return root.simulateTo(uid, ms, -1, -1); }
-        function simulateDragTo(uid: string, ms: int, x: int, y: int): string { return root.simulateTo(uid, ms, x, y); }
+        function simulateHold(uid: string, ms: int): string { return root.simulate(uid, "hold", ms, 0, 0); }
+        function simulateDrag(uid: string, ms: int): string { const i = root.instance(uid); return root.simulate(uid, "move", ms, Math.max(0, (i?.x ?? 0) - 176), (i?.y ?? 0) + 176); }
+        function simulateDragTo(uid: string, ms: int, x: int, y: int): string { return root.simulate(uid, "move", ms, x, y); }
+        function simulateCancel(uid: string, ms: int, x: int, y: int): string { return root.simulate(uid, "cancel", ms, x, y); }
+        function simulateResize(uid: string, ms: int, w: int, h: int): string { return root.simulate(uid, "size", ms, w, h); }
         function polling(): string { return JSON.stringify({ serverUsers: HomeServerData.serverUsers, netUsers: HomeServerData.netUsers, widgets: HomeServerData.widgetCount }); }
     }
 }

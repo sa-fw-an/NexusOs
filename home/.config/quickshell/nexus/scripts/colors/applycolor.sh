@@ -26,7 +26,7 @@ IFS=$'\n'
 colorlist=($colornames)     # Array of color names
 colorvalues=($colorstrings) # Array of color values
 
-# NexusOS: all substitutions in one sed script (was one sed process per colour per file)
+# all substitutions in one sed script
 SEDSCRIPT="$STATE_DIR/user/generated/terminal/.colors.sed"
 mkdir -p "$STATE_DIR"/user/generated/terminal
 for i in "${!colorlist[@]}"; do
@@ -39,14 +39,14 @@ apply_kitty() {
     echo "Template file not found for Kitty theme. Skipping that."
     return
   fi
-  # NexusOS: build in a temp file, then replace atomically (tmp + fsync + rename; never a NUL-padded theme after a crash)
+  # build in a temp file, then replace atomically (tmp + fsync + rename; never a NUL-padded theme after a crash)
   mkdir -p "$STATE_DIR"/user/generated/terminal
   local KT="$STATE_DIR"/user/generated/terminal/kitty-theme.conf KTMP
   KTMP=$(mktemp "$STATE_DIR/user/generated/terminal/.kitty-theme.XXXXXX")
   cp "$SCRIPT_DIR/terminal/kitty-theme.conf" "$KTMP"
   # Apply colors
   sed -i -f "$SEDSCRIPT" "$KTMP"
-  # NexusOS: kitty surface = Settings window surface (material background), flat tabs in Settings' tonal roles,
+  # kitty surface = Settings window surface (material background), flat tabs in Settings' tonal roles,
   # opaque (no glass, DESIGN.md "Windows": the hyprbars bar and the terminal are one surface)
   python3 - "$KTMP" "$STATE_DIR"/user/generated/colors.json <<'PYK' || true
 import json, re, sys
@@ -111,5 +111,5 @@ fi
 
 # apply_qt & # Qt theming is already handled by kde-material-colors
 
-# NexusOS: btop follows the palette (~/.config/btop/themes/nexus.theme, reloaded with SIGUSR2; no-op when unchanged)
+# btop follows the palette (~/.config/btop/themes/nexus.theme, reloaded with SIGUSR2; no-op when unchanged)
 python3 "$XDG_CONFIG_HOME/nexusos/theme/nexus-btop.py" >/dev/null 2>&1 &

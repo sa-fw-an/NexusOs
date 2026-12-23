@@ -1,0 +1,390 @@
+#!/usr/bin/env python3
+"""nexus-versions [PATH]: older versions of a file or folder, taken from the hourly snapshots (snapper, btrfs).
+
+Lists the versions with their times, opens one read-only, or puts a copy of it next to the original.
+It never changes or replaces the present file and never touches a snapshot.
+  nexus-versions PATH              the window
+  nexus-versions --json PATH       the list as JSON (tests)
+  nexus-versions --restore N PATH  copy version N next to the original, print the new path (tests)
+  nexus-versions --last            newest snapshot of the home folder as JSON (Settings)
+
+Same file in several snapshots = one version (time and size), as httm does (MPL-2.0, idea only, no code).
+"""
+import json, os, re, subprocess, sys
+from datetime import datetime, timedelta
+
+HOME = os.path.expanduser("~")
+CFG = os.path.join(HOME, ".config/nexusos/config.json")
+
+
+# ------------------------------------------------------------------ words and times, as the shell has them
+def _load(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+_cfg = _load(CFG)
+
+
+def _words():
+    lang = (_cfg.get("language") or {}).get("ui", "auto")
+    if lang == "auto":
+        lang = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "en_US").split(".")[0]
+    if not re.fullmatch(r"[A-Za-z_]+", lang):
+        return {}
+    out = _load(os.path.join(HOME, ".config/nexusos/translations", lang + ".json"))
+    out.update(_load(os.path.join(HOME, ".config/quickshell/nexus/translations", lang + ".json")))
+    return out
+
+
+_tr = _words()
+
+
+def tr(text, *args):
+    s = _tr.get(text) or text
+    if s.endswith("/*keep*/"):
+        s = s[:-8].strip()
+    for i, a in enumerate(args, 1):
+        s = s.replace(f"%{i}", str(a))
+    return s
+
+
+def clock(d):
+    if "ap" in (_cfg.get("time") or {}).get("format", "hh:mm").lower():
+        return f"{d.hour % 12 or 12}:{d.minute:02d} {'AM' if d.hour < 12 else 'PM'}"
+    return f"{d.hour:02d}:{d.minute:02d}"
+
+
+def when(d):
+    today = datetime.now().date()
+    if d.date() == today:
+        return tr("Today, %1", clock(d))
+    if d.date() == today - timedelta(days=1):
+        return tr("Yesterday, %1", clock(d))
+    return f"{d.strftime('%a')} {d.day} {d.strftime('%b')}{'' if d.year == today.year else ' ' + str(d.year)}, {clock(d)}"
+
+
+def human(n):
+    for u in ("bytes", "kB", "MB", "GB", "TB"):
+        if n < 1000 or u == "TB":
+            return f"{n} {u}" if u == "bytes" else f"{n:.1f} {u}"
+        n /= 1000
+
+
+# ------------------------------------------------------------------ snapshots
+class Problem(Exception):
+    pass
+
+
+def covered(path):
+    """the nearest folder above `path` that has readable snapshots, or None"""
+    d = path
+    while True:
+        if os.path.basename(d) != ".snapshots" and os.path.isdir(os.path.join(d, ".snapshots")):
+            snaps = snapshots(d)
+            if snaps is not None:
+                return d, snaps
+        if d == "/":
+            return None, []
+        d = os.path.dirname(d)
+
+
+def snapshots(sub):
+    """[(number, date)] newest first; needs read access to <sub>/.snapshots"""
+    base = os.path.join(sub, ".snapshots")
+    out = []
+    try:
+        entries = os.listdir(base)
+    except OSError:
+        return None
+    for n in entries:
+        if not n.isdigit():
+            continue
+        try:
+            with open(os.path.join(base, n, "info.xml")) as f:
+                m = re.search(r"<date>([^<]+)</date>", f.read())
+            d = datetime.fromisoformat(m.group(1).strip() + "+00:00").astimezone().replace(tzinfo=None)  # stored in UTC
+        except (OSError, AttributeError, ValueError):
+            continue
+        out.append((int(n), d))
+    return sorted(out, reverse=True)
+
+
+def locate(path):
+    """(real path, snapshots folder, path inside the subvolume, [(number, date)])"""
+    path = os.path.abspath(path)
+    path = os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path))
+    m = re.match(r"^(.*?)/\.snapshots/\d+/snapshot(?:/|$)", path)
+    if m:
+        raise Problem(tr("This is already an older version."))
+    sub, snaps = covered(path)
+    if sub:
+        here = path if os.path.isdir(path) else os.path.dirname(path)
+        while not os.path.exists(here):
+            here = os.path.dirname(here)
+        if os.stat(here).st_dev == os.stat(sub).st_dev:  # else another disk, or a part of this one without snapshots
+            return path, os.path.join(sub, ".snapshots"), os.path.relpath(path, sub), snaps
+    raise Problem(tr("Older versions are kept for your home folder only."))
+
+
+def versions(path):
+    path, base, rel, snaps = locate(path)
+    now = os.lstat(path) if os.path.lexists(path) else None
+    out, last = [], None
+    for n, d in snaps:  # newest first: a version is listed with the newest snapshot that has it
+        p = os.path.join(base, str(n), "snapshot", rel)
+        try:
+            st = os.lstat(p)
+        except OSError:
+            last = None
+            continue
+        folder = os.path.isdir(p) and not os.path.islink(p)
+        key = None if folder else (st.st_mtime_ns, st.st_size)
+        if key is not None and key == last:
+            continue
+        last = key
+        v = {"number": n, "path": p, "folder": folder, "taken": d, "changed": datetime.fromtimestamp(st.st_mtime),
+             "size": st.st_size, "same": bool(now) and key is not None and key == (now.st_mtime_ns, now.st_size)}
+        if folder:
+            try:
+                v["items"] = len(os.listdir(p))
+            except OSError:
+                v["items"] = None
+        out.append(v)
+    return path, out, snaps
+
+
+def free_name(path, d):
+    """a name next to the original that nobody uses"""
+    folder, name = os.path.split(path)
+    stem, ext = (name, "") if os.path.isdir(path) else os.path.splitext(name)
+    if stem.endswith(".tar"):
+        stem, ext = stem[:-4], ".tar" + ext
+    tag = f"{d:%Y-%m-%d} {d:%H.%M}"
+    for i in range(1, 1000):
+        # room for the 255-byte limit on names
+        s = stem
+        extra = f" ({tag})" if i == 1 else f" ({tag}, {i})"
+        while len((s + extra + ext).encode()) > 255:
+            s = s[:-1]
+        p = os.path.join(folder, s + extra + ext)
+        if not os.path.lexists(p):
+            return p
+    raise Problem(tr("Couldn't find a free name."))
+
+
+def restore(path, v):
+    dest = free_name(path, v["changed"] if not v["folder"] else v["taken"])
+    # -T: dest is the copy itself; none-fail: stop if someone made a file with this name in the meantime
+    r = subprocess.run(["cp", "-a", "--reflink=auto", "--update=none-fail", "-T", "--", v["path"], dest],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise Problem((r.stderr.strip().splitlines() or [tr("Couldn't make the copy.")])[-1])
+    return dest
+
+
+# ------------------------------------------------------------------ command line (tests, Settings)
+def dump(v):
+    return {**v, "taken": v["taken"].isoformat(), "changed": v["changed"].isoformat()}
+
+
+def cli(argv):
+    try:
+        if argv[0] == "--last":
+            snaps = snapshots("/home") or []
+            print(json.dumps({"on": os.path.isdir("/home/.snapshots"), "count": len(snaps),
+                              "last": int(snaps[0][1].timestamp() * 1000) if snaps else 0,
+                              "first": int(snaps[-1][1].timestamp() * 1000) if snaps else 0}))
+        elif argv[0] == "--json":
+            path, vs, _ = versions(argv[1])
+            print(json.dumps({"path": path, "versions": [dump(v) for v in vs]}, indent=1))
+        elif argv[0] == "--restore":
+            path, vs, _ = versions(argv[2])
+            print(restore(path, next(v for v in vs if v["number"] == int(argv[1]))))
+    except Problem as e:
+        print(e, file=sys.stderr)
+        return 1
+    except StopIteration:
+        print("no such version", file=sys.stderr)
+        return 1
+    return 0
+
+
+if len(sys.argv) > 1 and sys.argv[1] in ("--last", "--json", "--restore"):
+    sys.exit(cli(sys.argv[1:]))
+
+# ------------------------------------------------------------------ window
+import gi  # noqa: E402
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+import threading  # noqa: E402
+
+
+class Window(Adw.ApplicationWindow):
+    def __init__(self, app, path):
+        super().__init__(application=app, title=tr("Previous versions"), default_width=600, default_height=560)
+        self.busy = False
+        self.toasts = Adw.ToastOverlay()
+        self.set_content(self.toasts)
+        view = Adw.ToolbarView()
+        self.toasts.set_child(view)
+        bar = Adw.HeaderBar()
+        self.heading = Adw.WindowTitle(title=tr("Previous versions"))
+        bar.set_title_widget(self.heading)
+        menu = Gio.Menu()
+        menu.append(tr("Choose a file…"), "win.file")
+        menu.append(tr("Choose a folder…"), "win.folder")
+        bar.pack_start(Gtk.MenuButton(icon_name="document-open-symbolic", menu_model=menu, tooltip_text=tr("Choose a file or folder")))
+        view.add_top_bar(bar)
+        self.body = Adw.Bin()
+        view.set_content(self.body)
+        for name, folder in (("file", False), ("folder", True)):
+            a = Gio.SimpleAction.new(name, None)
+            a.connect("activate", lambda *_, f=folder: self.choose(f))
+            self.add_action(a)
+        keys = Gtk.ShortcutController()
+        keys.add_shortcut(Gtk.Shortcut.new(Gtk.ShortcutTrigger.parse_string("Escape|<Control>w"),
+                                           Gtk.CallbackAction.new(lambda *_: (self.close(), True)[1])))
+        self.add_controller(keys)
+        self.show_path(path)
+
+    def status(self, icon, title, text, buttons=False):
+        page = Adw.StatusPage(icon_name=icon, title=title, description=GLib.markup_escape_text(text))
+        if buttons:
+            row = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
+            row.append(Gtk.Button(label=tr("Choose a file…"), action_name="win.file", css_classes=["suggested-action"]))
+            row.append(Gtk.Button(label=tr("Choose a folder…"), action_name="win.folder"))
+            page.set_child(row)
+        self.body.set_child(page)
+
+    def choose(self, folder):
+        d = Gtk.FileDialog(title=tr("Choose a folder") if folder else tr("Choose a file"),
+                           initial_folder=Gio.File.new_for_path(HOME))
+
+        def done(dlg, res):
+            try:
+                f = dlg.select_folder_finish(res) if folder else dlg.open_finish(res)
+            except GLib.Error:
+                return
+            if f and f.get_path():
+                self.show_path(f.get_path())
+        (d.select_folder if folder else d.open)(self, None, done)
+
+    def show_path(self, path):
+        self.path = path
+        if not path:
+            self.heading.set_subtitle("")
+            self.status("document-open-recent-symbolic", tr("See how a file was before"),
+                        tr("A copy of your home folder is kept every hour. Choose a file or folder to see its older versions."), True)
+            return
+        self.heading.set_subtitle(os.path.basename(path.rstrip("/")) or path)
+        spin = Adw.Spinner(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, width_request=32, height_request=32)
+        self.body.set_child(spin)
+
+        def work():
+            try:
+                r = versions(path)
+            except Problem as e:
+                r = e
+            except OSError as e:
+                r = Problem(e.strerror or str(e))
+            GLib.idle_add(self.filled, path, r)
+        threading.Thread(target=work, daemon=True).start()
+
+    def filled(self, asked, r):
+        if asked != self.path:
+            return False
+        if isinstance(r, Problem):
+            self.status("dialog-information-symbolic", tr("No older versions"), str(r), True)
+            return False
+        self.path, found, snaps = r
+        asked = self.path
+        older = [v for v in found if not v["same"]]
+        if not older:
+            text = tr("It hasn't changed since the oldest copy, %1.", when(snaps[-1][1])) if found else \
+                tr("It is newer than the last hourly copy. Look again later.")
+            self.status("emblem-ok-symbolic", tr("No older versions"), text, True)
+            return False
+        page = Adw.PreferencesPage()
+        folder = older[0]["folder"]
+        group = Adw.PreferencesGroup(
+            title=GLib.markup_escape_text(os.path.dirname(asked).replace(HOME, "~", 1) + "/" + os.path.basename(asked)),
+            description=tr("Restoring puts a copy next to the original. The present one stays as it is."))
+        page.add(group)
+        for v in older:
+            if folder:
+                n = v["items"]
+                sub = "" if n is None else tr("1 item") if n == 1 else tr("%1 items", n)
+                row = Adw.ActionRow(title=when(v["taken"]), subtitle=sub)
+            else:
+                row = Adw.ActionRow(title=when(v["changed"]), subtitle=human(v["size"]))
+            row.set_tooltip_text(tr("Copy taken %1", when(v["taken"])))
+            for label, tip, cb in ((tr("Open"), tr("Open this version, read-only"), self.open_version),
+                                   (tr("Restore a copy"), tr("Put a copy next to the original"), self.restore_version)):
+                b = Gtk.Button(label=label, tooltip_text=tip, valign=Gtk.Align.CENTER)
+                b.connect("clicked", lambda _b, f=cb, x=v: f(x))
+                row.add_suffix(b)
+            group.add(row)
+        self.body.set_child(page)
+        return False
+
+    def toast(self, text, button=None, cb=None):
+        t = Adw.Toast(title=GLib.markup_escape_text(text), timeout=6)
+        if button:
+            t.set_button_label(button)
+            t.connect("button-clicked", lambda *_: cb())
+        self.toasts.add_toast(t)
+
+    def open_version(self, v):
+        def done(l, res):
+            try:
+                l.launch_finish(res)
+            except GLib.Error as e:
+                if not e.matches(Gtk.dialog_error_quark(), Gtk.DialogError.DISMISSED):
+                    self.toast(tr("No app could open this version."))
+        Gtk.FileLauncher.new(Gio.File.new_for_path(v["path"])).launch(self, None, done)
+
+    def restore_version(self, v):
+        if self.busy:
+            return
+        self.busy = True
+        path = self.path
+        slow = GLib.timeout_add(700, lambda: (self.toast(tr("Copying…")), False)[1])
+
+        def work():
+            try:
+                r = restore(path, v)
+            except (Problem, OSError) as e:
+                r = e
+            GLib.idle_add(done, r)
+
+        def done(r):
+            self.busy = False
+            GLib.source_remove(slow) if GLib.MainContext.default().find_source_by_id(slow) else None
+            if isinstance(r, Exception):
+                self.toast(str(r))
+            else:
+                self.toast(tr("Restored as %1", os.path.basename(r)), tr("Show"),
+                           lambda: Gtk.FileLauncher.new(Gio.File.new_for_path(r)).open_containing_folder(self, None, None))
+            return False
+        threading.Thread(target=work, daemon=True).start()
+
+
+class App(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id="org.nexus.Versions",
+                         flags=Gio.ApplicationFlags.HANDLES_OPEN | Gio.ApplicationFlags.NON_UNIQUE)
+
+    def do_activate(self):
+        Window(self, None).present()
+
+    def do_open(self, files, _n, _hint):
+        for f in files[:4]:
+            Window(self, f.get_path()).present()
+
+
+sys.exit(App().run(sys.argv))

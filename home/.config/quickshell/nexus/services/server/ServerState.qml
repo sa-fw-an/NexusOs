@@ -7,7 +7,7 @@ import Quickshell.Io
 
 /**
  * NexusOS server facts, ONE source for the desktop widgets (HomeServerData), the lock / power menu
- * badge (RemoteSessions), Night server and the Dynamic Island (L5-06, L5-13, L5-05).
+ * badge (RemoteSessions), Night server and the Dynamic Island.
  * Ref-counted like DankMaterialShell's DgopService (`refCount`, MIT) and caelestia's ServiceRef
  * (GPL-3.0): consumers hold `ServiceRef { service: ServerState; active: <visible> }`, nothing runs at 0.
  * In-process reads (FileView, no fork), as caelestia's C++ services read /proc:

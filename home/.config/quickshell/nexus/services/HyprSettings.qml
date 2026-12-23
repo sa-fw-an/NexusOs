@@ -39,7 +39,7 @@ Singleton {
         "decoration.dim_inactive", "cursor.inactive_timeout", "cursor.zoom_factor"
     ]
 
-    // NexusOS: only keys whose first segment is a real Hyprland config section are ever written to
+    // only keys whose first segment is a real Hyprland config section are ever written to
     // settings-ui.lua or sent to `hyprctl eval`. Shell options (nightServer.*, livingGrade.*, ...) once
     // leaked in through set() and made Hyprland report "unknown config key" at startup.
     readonly property list<string> hyprSections: ["general", "decoration", "input", "misc", "gestures",
@@ -99,10 +99,6 @@ Singleton {
         const l = root.live.options ?? {};
         if (l[key] !== undefined && l[key] !== null) return l[key];
         return fallback;
-    }
-
-    function isSet(key) {
-        return (root.state.options ?? {})[key] !== undefined;
     }
 
     function set(key, val) {
@@ -182,12 +178,8 @@ Singleton {
     function monitorLua(name, spec) {
         return `hl.monitor(${root.luaValue({ output: name, mode: spec.mode, position: spec.position ?? "auto", scale: spec.scale, transform: spec.transform ?? 0 })})`;
     }
-    // Apply a monitor setup live without saving it (used for the "Keep changes?" preview)
-    function previewMonitor(name, spec) {
-        Quickshell.execDetached(["hyprctl", "eval", root.monitorLua(name, spec)]);
-    }
 
-    // Hot corner: { corner: "top-left" | ... | "", action: "mission" | "overview" | "spotlight" | "notifications" }
+    // Hot corner: { corner: "top-left" | ... | "", action: "mission" | "spotlight" | "notifications" }
     readonly property var hotCorner: root.state.hotCorner ?? { corner: "", action: "mission" }
     function setHotCorner(corner, action) {
         const st = Object.assign({}, root.state);
@@ -215,17 +207,6 @@ Singleton {
         root.scheduleWrite();
     }
 
-    // Forget everything a page manages; Hyprland reloads so the other config files' values return.
-    function resetKeys(keys, extra) {
-        const s = Object.assign({}, root.state);
-        s.options = Object.assign({}, s.options ?? {});
-        for (const k of keys) delete s.options[k];
-        for (const e of (extra ?? [])) delete s[e];
-        root.state = s;
-        root.reloadAfterWrite = true;
-        root.scheduleWrite();
-    }
-
     // Cursor theme + size (Settings → Accessibility): applied now and again at every Hyprland start
     // (after hyprland/execs.lua's default `hyprctl setcursor ... 24`)
     function setCursor(theme, size) {
@@ -236,8 +217,8 @@ Singleton {
         Quickshell.execDetached(["hyprctl", "setcursor", theme, `${size}`]);
         // apps started from now on (XWayland / Qt read the environment)
         Quickshell.execDetached(["hyprctl", "eval", `hl.env("XCURSOR_THEME", ${root.luaValue(theme)}) hl.env("XCURSOR_SIZE", "${size}") hl.env("HYPRCURSOR_SIZE", "${size}")`]);
-        // hunt/apps2: apps started by D-Bus / systemd (Files, portals, the file chooser) take the session environment,
-        // and GTK's settings.ini kept 24, so they still drew the old size. Update both.
+        // Apps started by D-Bus / systemd (Files, portals, the file chooser) take the session environment,
+        // and GTK reads settings.ini: update both.
         Quickshell.execDetached(["sh", "-c", 'dbus-update-activation-environment --systemd "XCURSOR_THEME=$1" "XCURSOR_SIZE=$2" "HYPRCURSOR_SIZE=$2"; for f in "$HOME"/.config/gtk-3.0/settings.ini "$HOME"/.config/gtk-4.0/settings.ini; do [ -f "$f" ] && sed -i -e "s|^gtk-cursor-theme-size=.*|gtk-cursor-theme-size=$2|" -e "s|^gtk-cursor-theme-name=.*|gtk-cursor-theme-name=$1|" "$f"; done', "sh", theme, `${size}`]);
     }
 
@@ -248,11 +229,6 @@ Singleton {
     function refreshBinds() {
         dumpProc.running = false;
         dumpProc.running = true;
-    }
-
-    function refreshLive() {
-        exportProc.running = false;
-        exportProc.running = true;
     }
 
     // ------------------------------------------------------------------ idle (hypridle.conf)
@@ -289,8 +265,8 @@ Singleton {
         root.idle = i;
         const listener = (timeout, onTimeout, onResume) => timeout > 0
             ? `listener {\n    timeout = ${timeout}\n    on-timeout = ${onTimeout}\n${onResume ? `    on-resume = ${onResume}\n` : ""}}\n\n` : "";
-        // NexusOS: lock through the shell's IPC, hyprlock only when the nexus shell doesn't answer. (The old
-        // `... & pidof qs quickshell hyprlock || hyprlock` never fell back: Spotlight/Mission are qs too.)
+        // lock through the shell's IPC, hyprlock only when the nexus shell doesn't answer. (Checking for a qs process
+        // is not enough: Spotlight and Mission are qs too.)
         const conf = "# Managed by NexusOS Settings (Power, Privacy & Security). Edits here are overwritten.\n"
             + "$lock_cmd = qs -c nexus ipc call lock activate || pidof hyprlock || hyprlock\n"
             + "$suspend_cmd = systemctl suspend || loginctl suspend\n\n"
@@ -381,7 +357,7 @@ Singleton {
         lua += `    NX.apply_binds(${root.luaValue(root.bindOverrides.map(b => Object.assign({}, b)), "    ")})\n`;
         lua += "end\n";
         if (s.animScale !== undefined && Number(s.animScale) !== 1) {
-            // P2: Hyprland animation speed follows Settings > Typography & motion > Animation speed (one tempo).
+            // Hyprland animation speed follows Settings > Typography & motion > Animation speed (one tempo).
             // custom/animations.lua defines NX_ANIM_APPLY; load it first if this Lua state predates it.
             lua += "\n-- Animation speed (x the shell's motion scale)\n";
             lua += `NX_ANIM_SCALE = ${Number(s.animScale)}\n`;
@@ -466,7 +442,7 @@ Singleton {
         // (gsettings-desktop-schemas 47+), not from enable-animations
         Quickshell.execDetached(["gsettings", "set", "org.gnome.desktop.a11y.interface", "reduced-motion", v ? "reduce" : "no-preference"]);
     }
-    // P2: Animation speed is one tempo: the shell scale (Config appearance.motion.scale) also scales every Hyprland
+    // Animation speed is one tempo: the shell scale (Config appearance.motion.scale) also scales every Hyprland
     // animation (custom/animations.lua NX_ANIM_APPLY). Saved in settings-ui.lua so it holds at login.
     function setAnimationScale(v) {
         const scale = Math.max(0.25, Math.min(3, Number(v) || 1));

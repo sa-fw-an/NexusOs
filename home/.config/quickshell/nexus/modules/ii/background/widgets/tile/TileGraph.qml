@@ -1,5 +1,4 @@
 import QtQuick
-import qs.modules.ii.background.widgets.kit
 
 // History graph: line on a light flat fill (flat) or dot columns (ink). Repaints only when its data changes.
 Canvas {

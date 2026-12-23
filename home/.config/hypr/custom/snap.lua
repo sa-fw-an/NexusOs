@@ -1,4 +1,4 @@
--- NexusOS Snap: Windows 11-style window snapping (overlay: ~/.config/quickshell/snap, `qs -c snap`).
+-- Windows 11-style window snapping (overlay: ~/.config/quickshell/mission/snap).
 -- Loaded from custom/keybinds.lua.
 --
 -- * Drag a window by its title bar (or SUPER+drag) to a screen edge: left/right = halves,
@@ -14,10 +14,6 @@
 local HOMEDIR = os.getenv("HOME")
 
 pcall(hl.plugin.load, HOMEDIR .. "/.local/lib/hypr/libsnapdrag.so")
-
-hl.on("hyprland.start", function()
-    hl.exec_cmd(HOMEDIR .. "/.config/quickshell/snap/start.sh")
-end)
 
 -- the overlay animates itself; opaque panels, no compositor blur (no glass)
 hl.layer_rule({ match = { namespace = "^snap$" }, no_anim = true })

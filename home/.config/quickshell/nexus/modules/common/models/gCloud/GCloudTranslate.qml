@@ -3,7 +3,6 @@ import QtQuick
 import qs.modules.common.functions
 import qs.modules.common.utils
 import qs.services
-import ".."
 
 GCloudApi {
     id: root
@@ -31,7 +30,6 @@ GCloudApi {
             "mimeType": "text/plain"
         };
 
-        // print("PENDING STRINGS:", root.pendingStrings)
 
         var seq = [];
         seq.push([ //

@@ -1,13 +1,10 @@
-import qs
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import qs.services.perfcount
 
 // One window per screen edge with both of its corners: every window costs its own GL contexts and shaders

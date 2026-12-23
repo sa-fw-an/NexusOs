@@ -6,7 +6,6 @@ import QtQuick
 import QtQuick.Layouts
 
 Item {
-    // Layout.topMargin: 10
     anchors.topMargin: Appearance.spacing.s
     property int monthShift: 0
     property var viewingDate: CalendarLayout.getDateInXMonthsTime(monthShift)
@@ -103,7 +102,6 @@ Item {
         // Real week rows
         Repeater {
             id: calendarRows
-            // model: calendarLayout
             model: 6
             delegate: RowLayout {
                 Layout.alignment: Qt.AlignHCenter

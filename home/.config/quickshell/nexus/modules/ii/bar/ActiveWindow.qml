@@ -13,7 +13,6 @@ Item {
     readonly property HyprlandMonitor monitor: Hyprland.monitorFor(root.QsWindow.window?.screen)
     readonly property Toplevel activeWindow: ToplevelManager.activeToplevel
 
-    property string activeWindowAddress: `0x${activeWindow?.HyprlandToplevel?.address}`
     property bool focusingThisMonitor: HyprlandData.activeWorkspace?.monitor == monitor?.name
     // look the monitor up by id; monitors[id] indexed the array by the Hyprland id, which is not the
     // array position once an output has been unplugged / re-added (RDP headless outputs get new ids), so the
@@ -81,7 +80,7 @@ Item {
     readonly property string appText: root.focusingThisMonitor && root.activeWindow?.activated && root.biggestWindow ?
         root.appName(root.activeWindow?.appId ?? "") : (root.biggestWindow?.class ? root.appName(root.biggestWindow.class) : "NexusOS")
     readonly property string titleText: root.focusingThisMonitor && root.activeWindow?.activated && root.biggestWindow ?
-        (root.activeWindow?.title ?? "") : ((root.biggestWindow?.title) ?? Translation.tr("Desktop %1").arg(monitor?.activeWorkspace?.id ?? 1)) // the word the workspace dots, Mission and the Dock use (it read "Desktop / Workspace 1")
+        (root.activeWindow?.title ?? "") : ((root.biggestWindow?.title) ?? HyprlandData.deskName(/^nx-desktop-(\d+)$/.exec(monitor?.activeWorkspace?.name ?? "")?.[1] ?? monitor?.activeWorkspace?.id ?? 1)) // the word the workspace dots, Mission and the Dock use (it read "Desktop / Workspace 1")
     property int current: 0
     property bool animateChange: false
     property var shown: [{ app: root.appText, title: root.titleText }, { app: "", title: "" }]

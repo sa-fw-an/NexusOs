@@ -8,7 +8,7 @@ import Quickshell.Io
 import Quickshell.Hyprland
 
 /**
- * NexusOS: Caps Lock / Num Lock state from the keyboard LEDs (/sys/class/leds/input*::capslock|numlock).
+ * Caps Lock / Num Lock state from the keyboard LEDs (/sys/class/leds/input*::capslock|numlock).
  * Adapted from noctalia Services/Keyboard/LockKeysService.qml (MIT): FolderListModel over /sys/class/leds,
  * one FileView per LED, the first read only syncs (no *Changed signal, so nothing flashes at start).
  * sysfs sends no change notification, so instead of noctalia's always-on 200 ms poll:

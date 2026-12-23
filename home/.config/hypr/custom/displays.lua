@@ -378,7 +378,7 @@ local function schedule()
     hl.timer(function()
         if g == NXD.gen then
             on_change()
-            -- NexusOS: screens changing (e.g. a Remote Desktop screen added/removed) must never
+            -- screens changing (e.g. a Remote Desktop screen added/removed) must never
             -- light the laptop panel back up under a closed lid
             hl.timer(function() NXD.lid_closed = (NXD.read_lid and NXD.read_lid()) or NXD.lid_closed; if not NXD.has_external() then NXD.blank_if_lid_closed() end end, { timeout = 1200, type = "oneshot" })
         end
@@ -436,7 +436,7 @@ for _, ev in ipairs({ "workspace.created", "workspace.move_to_monitor", "monitor
 end
 later(3000, NXD.snapshot_ws)
 later(3000, NXD.status)
--- B-00 at startup / after a config load: input wake follows the lid, and a closed lid without an external display
+-- at startup / after a config load: input wake follows the lid, and a closed lid without an external display
 -- starts dark (shotmode excepted)
 NXD.input_wake()
 later(1500, function() NXD.input_wake(); if not NXD.has_external() then NXD.blank_if_lid_closed() end end)

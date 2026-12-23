@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 
-// NexusOS pass3 per-window rendered-frame counts while `perfProbe start` runs (FrameTap feeds it).
+// per-window rendered-frame counts while `perfProbe start` runs (FrameTap feeds it).
 // Off by default: every FrameTap's connection is disabled while running is false, so this costs nothing.
 Singleton {
     id: fc

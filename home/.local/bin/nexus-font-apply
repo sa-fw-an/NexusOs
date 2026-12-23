@@ -22,7 +22,7 @@ write_if_changed() { # path, content on stdin
 set_if_changed org.gnome.desktop.interface font-name "$MAIN $SIZE"
 set_if_changed org.gnome.desktop.interface document-font-name "$MAIN $SIZE"
 set_if_changed org.gnome.desktop.interface monospace-font-name "$MONO $SIZE"
-# GTK/portal title bar font (was "Adwaita Sans Bold 11", a font that is not installed): the Titles font
+# GTK/portal title bar font: the Titles font
 set_if_changed org.gnome.desktop.wm.preferences titlebar-font "$TITLE Medium $SIZE"
 for v in 3 4; do
     f="$HOME/.config/gtk-$v.0/settings.ini"; [[ -f "$f" ]] || continue

@@ -63,7 +63,7 @@ ColumnLayout {
         }
     }
 
-    // (caelestia NetworkDetailPage: Behavior on implicitHeight): when a conditional row appears or
+    // caelestia NetworkDetailPage: Behavior on implicitHeight: when a conditional row appears or
     // goes (an error, a device list, a "searching" row) the card grows / shrinks instead of jumping, and the
     // groups below glide. Off while the page loads (the page has its own entrance) and under Reduce motion.
     property bool _settled: false

@@ -1,8 +1,6 @@
 import QtQuick
-import QtQuick.Layouts
 import qs.services
 import qs.modules.common
-import qs.modules.common.widgets
 import qs.modules.settings.components
 
 SettingsPage {
@@ -15,10 +13,10 @@ SettingsPage {
     property string cursorTheme: "Bibata-Modern-Classic"
     property bool highContrast: false
     property bool cursorBlink: true
-    property bool orca: false // gap-screenreader: Orca running (GNOME Settings › Accessibility › Screen Reader)
+    property bool orca: false // Orca running (GNOME Settings › Accessibility › Screen Reader)
     property bool screenReader: true // AT-SPI for apps; off = ~/.config/nexusos/a11y-off (read by hypr/custom/env.lua)
 
-    // leftovers3: Super+Plus / Super+Minus change the zoom inside Hyprland (keybinds.lua) and tell nobody, so the slider
+    // Super+Plus / Super+Minus change the zoom inside Hyprland (keybinds.lua) and tell nobody, so the slider
     // kept its old value. While this page shows, read it back with one `hyprctl getoption` every 1.5 s.
     property real liveZoom: 0
     property real zoomMovedAt: 0
@@ -67,7 +65,7 @@ SettingsPage {
 
     SettingsGroup {
         title: Translation.tr("Seeing")
-        // gap-screenreader: GNOME's Screen Reader switch = org.gnome.desktop.a11y.applications screen-reader-enabled
+        // GNOME's Screen Reader switch = org.gnome.desktop.a11y.applications screen-reader-enabled
         // + Orca (Orca follows that key and exits when it turns off). Speech: speech-dispatcher + espeak-ng.
         SettingsSwitchRow {
             title: Translation.tr("Screen reader")
@@ -200,14 +198,5 @@ SettingsPage {
             showChevron: true
             onClicked: page.hs.navigateTo("Keyboard")
         }
-    }
-
-    StyledText { // not available yet: listed once instead of as dead rows
-        Layout.fillWidth: true
-        Layout.leftMargin: Appearance.spacing.xs
-        text: Translation.tr("Not available yet: sticky, slow and bounce keys (Hyprland has no support for them) and visual alerts.")
-        wrapMode: Text.Wrap
-        font.pixelSize: Appearance.font.pixelSize.smallie
-        color: Appearance.colors.colSubtext
     }
 }

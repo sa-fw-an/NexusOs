@@ -1,0 +1,4 @@
+module qs.modules.common
+singleton Config 1.0 Config.qml
+singleton Persistent 1.0 Persistent.qml
+singleton Appearance 1.0 Appearance.qml

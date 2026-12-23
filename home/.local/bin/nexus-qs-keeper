@@ -63,7 +63,7 @@ launch() { # $1 = config
 declare -A PID=() HIST=()
 if [ "${1:-}" = --key ]; then
     # CTRL+SUPER+R: bring back only what is dead (no full-shell reload spike); if everything is alive
-    # the user wants a fresh start of a wedged shell: the old full restart.
+    # the user wants a fresh start of a wedged shell: a full restart.
     r=$("$0" --revive | tail -1)
     log "CTRL+SUPER+R: $r"
     [ "$r" != "revived 0" ] && exit 0

@@ -15,7 +15,7 @@ Item {
     visible: menu.opacity > 0
     property var entries: []
     property bool shown: false
-    property int sel: -1 // delta-2: Up / Down / Home / End move, Enter picks (GTK menu); the pointer moves it too
+    property int sel: -1 // Up / Down / Home / End move, Enter picks (GTK menu); the pointer moves it too
     property Item back: null // focus returns to the row that opened the menu
     function open(entries, x, y) {
         root.entries = entries;

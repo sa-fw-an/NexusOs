@@ -1,4 +1,3 @@
-import qs.services.dashboard
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
@@ -87,8 +86,8 @@ Item {
             }
             dragging = false;
         }
-        // 5 % per wheel notch (120); a touchpad sends many small deltas, which used to be 5 % EACH
-        // (a light two-finger swipe slammed it to 0 or 100). Same accumulator as the bar workspaces.
+        // 5 % per wheel notch (120); a touchpad sends many small deltas, so they are added up. Same accumulator as
+        // the bar workspaces.
         property real wheelAcc: 0
         onWheel: wheel => {
             mouse.wheelAcc += wheel.angleDelta.y;

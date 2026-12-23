@@ -13,13 +13,12 @@ import qs.modules.common.functions
 MouseArea {
     id: root
     required property SystemTrayItem item
-    property bool targetMenuOpen: false
 
     signal menuOpened(qsWindow: var)
     signal menuClosed()
 
     hoverEnabled: true
-    // (StatusNotifierItem spec; Waybar / DMS tray): middle click = SecondaryActivate, the wheel
+    // StatusNotifierItem spec; Waybar / DMS tray: middle click = SecondaryActivate, the wheel
     // scrolls the item, and a menu-only item (ItemIsMenu) opens its menu on a left click instead of a no-op
     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
     implicitWidth: 20

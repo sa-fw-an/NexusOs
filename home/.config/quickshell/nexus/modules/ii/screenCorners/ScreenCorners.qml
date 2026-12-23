@@ -1,12 +1,9 @@
 import qs
-import qs.modules.common
 import qs.modules.common.widgets
-import qs.services
 import qs.services.core
 import qs.services.dashboard
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
@@ -30,7 +27,7 @@ Scope {
     })
 
     Variants {
-        model: Screens.screens // NexusOS: no FALLBACK/zero-size screens (quickshell#919)
+        model: Screens.screens // no FALLBACK/zero-size screens (quickshell#919)
 
         Scope {
             id: monitorScope

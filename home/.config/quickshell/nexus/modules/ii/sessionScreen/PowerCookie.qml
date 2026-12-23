@@ -17,7 +17,7 @@ ColumnLayout {
     property real progress: 0
     readonly property bool disabled: pc.item.disabled ?? false
     readonly property bool hovered: mouse.containsMouse
-    // uiport (caelestia modules/session/Content.qml: `radius: pressed ? medium : ...` - a press tightens the
+    // (caelestia modules/session/Content.qml: `radius: pressed ? medium : ...` - a press tightens the
     // shape): the cookie and its icon squeeze while held and spring back on release; disabled ones don't react
     readonly property bool pressed: mouse.pressed && !pc.disabled
     signal clicked()
@@ -33,8 +33,7 @@ ColumnLayout {
             scale: pc.pressed ? 0.9 : 1
             Behavior on scale { Anim { type: Anim.FastSpatial } }
             shape: (pc.disabled || pc.focused || pc.hovered || pc.armed) ? pc.item.shape : MaterialShape.Shape.Circle
-            // (M3 disabled spec): a disabled button keeps its container (was surfaceContainerHigh at 0.55,
-            // invisible on the scrim) and only its content drops to 0.38
+            // M3 disabled spec: a disabled button keeps its container and only its content drops to 0.38
             // armed: a normal button; the ring, the label and the message carry the error colour
             color: (pc.focused || pc.hovered) && !pc.disabled && !pc.armed ? Appearance.colors.colPrimaryContainer : Appearance.colors.colSecondaryContainer
             Behavior on color { CAnim { baseDuration: Appearance.animation.motion.defaultEffects } }
@@ -82,10 +81,10 @@ ColumnLayout {
         Layout.alignment: Qt.AlignHCenter
         text: pc.item.label ?? ""
         font.pixelSize: Appearance.font.pixelSize.normal
-        // uiport: the label answers the pointer as well as the keyboard (primary while hovered/focused)
+        // the label answers the pointer as well as the keyboard (primary while hovered/focused)
         font.weight: pc.focused || (pc.hovered && !pc.disabled) ? Font.Medium : Font.Normal
-        // (caelestia session: the focused container carries focus, the label keeps its colour): colPrimary
-        // was lower contrast than the unfocused label on the light scrim
+        // caelestia session: the focused container carries focus, the label keeps its colour: colPrimary has lower
+        // contrast than the unfocused label on the light scrim
         color: pc.armed ? Appearance.colors.colError : Appearance.colors.colOnLayer0
         opacity: pc.disabled ? 0.38 : 1
     }

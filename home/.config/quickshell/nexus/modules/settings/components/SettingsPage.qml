@@ -93,7 +93,7 @@ ContentPage {
             Layout.bottomMargin: Appearance.spacing.xs
             implicitWidth: backRow.implicitWidth
             implicitHeight: backRow.implicitHeight
-            // the back link was mouse-only; Tab reaches it, Space / Enter go back (Alt+Left / Esc too: SettingsApp)
+            // Tab reaches it, Space / Enter go back (Alt+Left / Esc too: SettingsApp)
             activeFocusOnTab: visible
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {

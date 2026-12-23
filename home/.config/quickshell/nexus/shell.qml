@@ -16,15 +16,13 @@ import qs.services.perfprobe
 import QtQuick
 import QtQuick.Window
 import Quickshell
-import Quickshell.Io
-import Quickshell.Hyprland
 
 ShellRoot {
     id: root
 
     // Stuff for every panel family
     ReloadPopup {}
-    // NexusOS pass3 frame counter (IPC perfProbe, off until started) + memory log/notice
+    // frame counter (IPC perfProbe, off until started) + memory log/notice
     PerfProbe { shellRoot: root }
 
     Component.onCompleted: {
@@ -42,9 +40,6 @@ ShellRoot {
     // Settings app window (opened via `qs -c nexus ipc call settings open <page>`, scripts/settings/open.sh)
     SettingsModule.SettingsWindow {}
 
-    // Panel family: NexusOS only. The upstream Windows-style "waffle" family (never adapted to NexusOS)
-    // is no longer loaded or reachable: no panelFamily IPC / global shortcut, and its types aren't
-    // compiled at startup. (modules/waffle/looks stays: CalendarView uses it.)
     LazyLoader {
         active: Config.ready
         component: NexusFamily {}

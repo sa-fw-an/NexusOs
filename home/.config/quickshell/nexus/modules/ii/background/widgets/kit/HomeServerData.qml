@@ -4,7 +4,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import qs.modules.common
 import qs.services
 import qs.services.core
 import qs.services.server
@@ -38,8 +37,8 @@ Singleton {
     // Placed (non-preview) widget instances, live or paused.
     property int widgetCount: 0
     // DPMS from Quickshell's native monitor objects (lastIpcObject.dpmsStatus), which HyprlandData
-    // refreshes every 15 s over Hyprland's socket (no process). The old extra 15 s `updateMonitors()`
-    // here is gone; `awakeGen` bumps whenever a monitor's state changes, widgets re-check on it.
+    // refreshes every 15 s over Hyprland's socket (no process). `awakeGen` bumps whenever a monitor's state changes,
+    // widgets re-check on it.
     property int awakeGen: 0
     readonly property var awakeKey: Hyprland.monitors.values.map(m => `${m?.name}:${m?.lastIpcObject?.dpmsStatus !== false && !m?.lastIpcObject?.disabled}`).join(",")
     onAwakeKeyChanged: root.awakeGen++
@@ -84,7 +83,7 @@ Singleton {
     property list<real> txHistory: []
     property var _prevNet: null
 
-    // ---- server facts: L5-06, one shared source (services/server/ServerState.qml, in-process reads,
+    // ---- server facts: one shared source (services/server/ServerState.qml, in-process reads,
     // units + disk once a minute) instead of `poll.sh server` (5 forks) every 10 s
     ServiceRef { service: ServerState; active: root.serverActive }
     Connections {
@@ -150,7 +149,7 @@ Singleton {
         interval: 5000
         repeat: true
         running: root.netActive
-        triggeredOnStart: true // the first sample at once, so the first rate is 5 s away (was 10 s of "0 B/s")
+        triggeredOnStart: true // the first sample at once, so the first rate is 5 s away
         onRunningChanged: if (!running) { root._prevNet = null; root.rxRate = 0; root.txRate = 0; root.rateReady = false; }
         onTriggered: {
             if (!root.iface) return;
@@ -188,7 +187,7 @@ Singleton {
         return formatBytes(bps) + "/s";
     }
     // compact rate for tight spots (Dashboard network card): "14.7K/s", "980/s", "1.2M/s"
-    // compact rate for tight spots (Dashboard network card). P4-40 (GNOME System Monitor): keep the "B" so a
+    // compact rate for tight spots (Dashboard network card). GNOME System Monitor: keep the "B" so a
     // zero reads as a value, not a glitch: "0 B/s", "980 B/s", "14.7 KB/s", "1.2 MB/s"
     function formatRateShort(bps) {
         const u = ["B", "KB", "MB", "GB"];

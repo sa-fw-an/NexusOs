@@ -1,8 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Effects
-import Qt5Compat.GraphicalEffects
 import Quickshell
 
 import qs
@@ -151,9 +149,7 @@ Item {
         onFinished: {
             gcr.initializeWithData(outputData);
             root.visionParagraphs = gcr.coherentParagraphs;
-            // print(gcr.coherentParagraphs)
             root.translationKeys = gcr.coherentParagraphs.map(p => p.text);
-            // print("TRANSLATION KEYS:", JSON.stringify(root.translationKeys));
             cloudTrans.translateStrings(root.translationKeys);
         }
     }
@@ -172,7 +168,6 @@ Item {
                     [keys[i]]: values[i]
                 });
             }
-            // print("TRANSLATION:", JSON.stringify(root.translation));
             root.loading = false;
         }
     }
@@ -208,32 +203,6 @@ Item {
         }
     }
 
-    // GaussianBlur {
-    //     id: blurredImage
-    //     z: 3
-    //     width: root.windowWidth
-    //     height: root.windowHeight
-    //     transformOrigin: Item.TopLeft
-    //     scale: root.scaleFactor
-    //     source: screenshotImage
-    //     radius: 10
-    //     samples: radius * 2 + 1
-    //     visible: false
-    // }
-    // MultiEffect {
-    //     id: blurredImage
-    //     z: 3
-    //     source: screenshotImage
-    //     width: root.windowWidth
-    //     height: root.windowHeight
-    //     transformOrigin: Item.TopLeft
-    //     scale: root.scaleFactor
-
-    //     blurEnabled: true
-    //     blur: 1
-    //     blurMax: 64
-    //     visible: false
-    // }
 
     MaskMultiEffect {
         z: 4

@@ -1,11 +1,8 @@
 pragma ComponentBehavior: Bound
 import qs.services
-import qs.services.dashboard
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions
 import qs.modules.common.widgets.surface
-import qs.modules.common.motion
 import QtQuick
 import QtQuick.Layouts
 
@@ -19,7 +16,7 @@ Item {
     readonly property bool oldForecast: (Weather.data?.days ?? []).some(d => d.ts < root.dayStart)
     onDayStartChanged: if (root.ok && root.oldForecast) Weather.getData()
     Component.onDestruction: Weather.users--
-    // (macOS Weather): relative "Updated 5 min ago", not an ambiguous "3:03 PM • 10/12/2026"
+    // macOS Weather: relative "Updated 5 min ago", not an ambiguous "3:03 PM • 10/12/2026"
     property real now: Date.now()
     Timer { interval: 30000; running: root.visible; repeat: true; triggeredOnStart: true; onTriggered: root.now = Date.now() }
     // wttr.in gives "06:05 AM"; show sunrise / sunset in the user's clock format, like the bar ("6:05 AM")
@@ -29,7 +26,7 @@ Item {
         const d = new Date(); d.setHours(Math.floor(m / 60), m % 60, 0, 0);
         return Qt.locale().toString(d, Config.options?.time.format ?? "hh:mm");
     }
-    // (WHO UV scale, as GNOME Weather / macOS Weather): "0" alone said nothing
+    // WHO UV scale, as GNOME Weather / macOS Weather: "0" alone said nothing
     function uvText(v) {
         const n = parseInt(v);
         if (isNaN(n)) return "–";
@@ -38,7 +35,7 @@ Item {
         return `${n} · ${w}`;
     }
     readonly property bool twelve: /a/i.test(Config.options?.time.format ?? "")
-    // (GNOME Weather / macOS Weather): the next hours and the next days, from the same reply
+    // GNOME Weather / macOS Weather: the next hours and the next days, from the same reply
     readonly property var hours: (Weather.data?.hours ?? []).filter(h => h.ts + 3 * 3600000 > root.now).slice(0, 8) // the slot we are in ("Now") first
         .map((h, i) => i === 0 && h.ts <= root.now && !isNaN(parseInt(Weather.data?.temp)) ? Object.assign({}, h, { temp: `${parseInt(Weather.data.temp)}°` }) : h) // same number as the header
     readonly property var days: (Weather.data?.days ?? []).filter(d => d.ts >= root.dayStart)
@@ -74,7 +71,7 @@ Item {
             Layout.fillHeight: !root.ok
             RowLayout {
                 anchors.fill: parent
-                spacing: Appearance.spacing.l // (GNOME Weather): the reading sits right next to the icon
+                spacing: Appearance.spacing.l // GNOME Weather: the reading sits right next to the icon
                 Item {
                     Layout.preferredWidth: 132
                     Layout.alignment: Qt.AlignVCenter
@@ -181,7 +178,7 @@ Item {
                 }
             }
         }
-        GridLayout { // compact 72 px detail cells (were 165 px tall with one small line each)
+        GridLayout { // compact 72 px detail cells
             visible: root.ok
             Layout.fillWidth: true
             columns: 4
@@ -222,7 +219,7 @@ Item {
                 }
             }
         }
-        RowLayout { // forecast (fills what was an empty lower half)
+        RowLayout { // forecast
             visible: root.ok && (root.hours.length > 0 || root.days.length > 0)
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -255,7 +252,7 @@ Item {
                             }
                             MaterialSymbol {
                                 Layout.alignment: Qt.AlignHCenter
-                                text: Weather.conditionFor(Weather.kindOf(slot.modelData.code), root.slotNight(slot.modelData.ts)).icon
+                                text: Weather.conditionFor(Weather.kindOf(slot.modelData.code), root.slotNight(Math.max(slot.modelData.ts, slot.index === 0 ? root.now : 0))).icon
                                 fill: 1
                                 iconSize: 24
                                 color: Appearance.colors.colOnSurface

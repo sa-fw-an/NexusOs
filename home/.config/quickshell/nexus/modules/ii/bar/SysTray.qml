@@ -141,7 +141,7 @@ Item {
                 item: modelData
                 Layout.fillHeight: !root.vertical
                 Layout.fillWidth: root.vertical
-                // (caelestia modules/bar/components/Tray.qml: add = scale 0 -> 1 + move): a new icon
+                // caelestia modules/bar/components/Tray.qml: add = scale 0 -> 1 + move: a new icon
                 // grows its slot and scales in, so the neighbours glide instead of jumping. (A quitting app's
                 // icon still leaves at once: the Repeater drops it.)
                 property real appear: 0

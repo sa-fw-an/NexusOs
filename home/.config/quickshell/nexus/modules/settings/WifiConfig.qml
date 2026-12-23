@@ -33,7 +33,6 @@ SettingsPage {
         hotspotProc.running = true;
     }
 
-    // a hotspot that was turned on here could not be turned off here (GNOME: "Turn Off Hotspot").
     // The active Wi-Fi connection in access-point mode, if any.
     property var hotspot: null        // { name, uuid }
     Process {
@@ -83,7 +82,7 @@ SettingsPage {
         page.refreshSaved();
     }
 
-    // gap-wifi-qr: "Share network" QR (GNOME Settings Share Network). Also callable over IPC for tests:
+    // "Share network" QR (GNOME Settings Share Network). Also callable over IPC for tests:
     // qs -c nexus ipc call settings pageCall shareWifi ""
     function shareWifi() {
         const a = page.net.active;
@@ -192,7 +191,7 @@ SettingsPage {
     SettingsGroup {
         title: Translation.tr("Visible networks")
         visible: page.net.wifiEnabled
-        // (GNOME: a spinner replaces the button): either "Searching…" with a spinner, or Scan; never both
+        // GNOME: a spinner replaces the button: either "Searching…" with a spinner, or Scan; never both
         headerSuffix: [
             MaterialLoadingIndicator {
                 visible: page.net.wifiScanning
@@ -245,7 +244,7 @@ SettingsPage {
                     fill: netRow.modelData.active ? 1 : 0
                     color: Appearance.colors.colOnLayer1
                 }
-                Rectangle { // gap-wifi-qr: share the connected network as a QR code (flat icon button)
+                Rectangle { // share the connected network as a QR code (flat icon button)
                     visible: netRow.modelData.active
                     implicitWidth: 34
                     implicitHeight: 34

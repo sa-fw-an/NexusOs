@@ -20,7 +20,6 @@ Singleton {
 
     property bool wifiEnabled: false
     property bool wifiScanning: false
-    property bool wifiConnecting: connectProc.running
     property WifiAccessPoint wifiConnectTarget
     readonly property list<WifiAccessPoint> wifiNetworks: []
     readonly property WifiAccessPoint active: wifiNetworks.find(n => n.active) ?? null
@@ -130,13 +129,11 @@ Singleton {
         })
         stdout: SplitParser {
             onRead: line => {
-                // print(line)
                 getNetworks.running = true
             }
         }
         stderr: SplitParser {
             onRead: line => {
-                // print("err:", line)
                 if (line.includes("Secrets were required")) {
                     root.wifiConnectTarget.askingPassword = true
                 }
@@ -182,7 +179,7 @@ Singleton {
         updateNetworkStrength.running = true;
     }
 
-    // NexusOS pass3 change events come from NetworkManager over D-Bus, in-process (Quickshell.Networking,
+    // change events come from NetworkManager over D-Bus, in-process (Quickshell.Networking,
     // as Omarchy 4's network panel does): no `nmcli monitor` child (10.6 MB RSS) any more. The nmcli status
     // readers below still run once per burst of events. `nmcli monitor` stays as the fallback when the
     // Networking backend is not NetworkManager.
@@ -207,7 +204,7 @@ Singleton {
         running: !root.nativeEvents
         command: ["nmcli", "monitor"]
         stdout: SplitParser {
-            // NexusOS perf: one update per burst of monitor lines (each update spawns 5 nmcli/sh)
+            // one update per burst of monitor lines (each update spawns 5 nmcli/sh)
             onRead: monitorDebounce.restart()
         }
     }
@@ -274,8 +271,8 @@ Singleton {
 
     Process {
         id: updateNetworkName
-        // NetworkManager 1.4x lists the loopback "lo" as an active connection: with Wi-Fi off the name read
-        // "lo", and with nothing active the old name stayed. Skip loopback, unescape "\:" and clear when none.
+        // NetworkManager 1.4x lists the loopback "lo" as an active connection. Skip loopback, unescape "\:" and clear
+        // when none.
         command: ["nmcli", "-t", "-f", "NAME,TYPE", "c", "show", "--active"]
         environment: ({ LANG: "C", LC_ALL: "C" })
         running: true
@@ -292,7 +289,7 @@ Singleton {
         running: true
         command: ["sh", "-c", "nmcli -f IN-USE,SIGNAL,SSID device wifi | awk '/^\\*/{if (NR!=1) {print $2}}'"]
         environment: ({ LC_ALL: "C.UTF-8" }) // parsed as columns: untranslated output
-        // no output when not on Wi-Fi: the last signal used to stay (and "NaN" on a bad line)
+        // no output when not on Wi-Fi, NaN on a bad line: both read as 0
         stdout: StdioCollector {
             onStreamFinished: {
                 const n = parseInt(text.trim().split("\n")[0]);

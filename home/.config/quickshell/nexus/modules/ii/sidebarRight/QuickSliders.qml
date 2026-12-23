@@ -1,13 +1,9 @@
-import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import Quickshell
-import Quickshell.Hyprland
-import Quickshell.Services.UPower
 
 Rectangle {
     id: root
@@ -38,7 +34,7 @@ Rectangle {
                 right: parent.right
             }
             visible: active
-            // NexusOS: hidden on screens without brightness control (Remote Desktop, externals without DDC)
+            // hidden on screens without brightness control (Remote Desktop, externals without DDC)
             active: Config.options.sidebar.quickSliders.showBrightness && (root.brightnessMonitor?.available ?? false)
             sourceComponent: QuickSlider {
                 materialSymbol: "brightness_medium"

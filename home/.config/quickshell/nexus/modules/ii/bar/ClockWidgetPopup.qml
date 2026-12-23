@@ -7,7 +7,7 @@ import QtQuick.Layouts
 
 // Clock hover popup: date, uptime and the top of the Board.
 // one task source (macOS: one Reminders store feeds every surface): the Dashboard Board's
-// "To do" and "Doing" columns, top 3, instead of the old ii Todo list. Settings-card rows.
+// "To do" and "Doing" columns, top 3. Settings-card rows.
 StyledPopup {
     id: root
     property string formattedDate: Qt.locale().toString(DateTime.clock.date, "dddd, d MMMM yyyy")

@@ -10,7 +10,7 @@ Categories:
   MOTION   literal durations (`duration: 200`, `Math.round(120 * motionScale)`) and Easing.In*/Out* curves
            outside Appearance.qml and modules/common/motion/ (use Anim / CAnim / Appearance.animation.*);
            a line marked `// motion-lint: ignore (<reason>)` is functional timing (progress / loading / countdown)
-Skips modules/waffle (not loaded), translations, ReloadPopup.qml (must render without Appearance)."""
+Skips translations, ReloadPopup.qml (must render without Appearance)."""
 import os, re, sys, collections
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
 root = os.path.expanduser(args[0] if args else '~/.config/quickshell/nexus')
@@ -31,7 +31,7 @@ RX = [
 hits = collections.defaultdict(list)
 IMPORT_RX = re.compile(r'^\s*import\s+qs\.services\s*$', re.M)
 for d, dirs, files in os.walk(root):
-    dirs[:] = [x for x in dirs if x not in ('waffle', 'translations', '.git')]
+    dirs[:] = [x for x in dirs if x not in ('translations', '.git')]
     for f in files:
         if not f.endswith('.qml') or f in ('ReloadPopup.qml',) or f.startswith('zz_'): continue
         p = os.path.join(d, f); rel = os.path.relpath(p, root)

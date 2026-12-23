@@ -1,10 +1,10 @@
 pragma Singleton
-// NexusOS design tokens for configs that can't import the nexus singletons (spotlight, snap).
+// NexusOS design tokens for configs that can't import the nexus singletons (spotlight, and mission with snap in it).
 // Source of truth: ~/.local/state/quickshell/user/generated/tokens.json, written by nexus from Appearance.
 // Until that file exists (or for any key it lacks) the values fall back to colors.json + the Settings
 // defaults below (Appearance.qml: rounding.*, font.pixelSize.*, family from ~/.config/nexusos/config.json).
 // All three files are watched, so a theme or font change restyles the surface live.
-// Keep this file identical in spotlight/ and snap/.
+// One file for both: edit ~/.config/nexusos/shared-qml/Tokens.qml, then run shared-qml/sync.sh.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -133,8 +133,8 @@ Singleton {
                                                   slowSpatial: 420, fastEffects: 120, defaultEffects: 180, slowEffects: 240, enter: 250, exit: 200 },
                                                 t.tm.durations ?? {})
     readonly property var curves: Object.assign({
-        expressiveFastSpatial: [0.42, 1.67, 0.21, 0.90, 1, 1], expressiveDefaultSpatial: [0.38, 1.21, 0.22, 1.00, 1, 1],
-        expressiveSlowSpatial: [0.39, 1.29, 0.35, 0.98, 1, 1], expressiveEffects: [0.34, 0.80, 0.34, 1.00, 1, 1],
+        expressiveFastSpatial: [0.30, 1.16, 0.22, 1.00, 1, 1], expressiveDefaultSpatial: [0.30, 1.12, 0.22, 1.00, 1, 1],
+        expressiveSlowSpatial: [0.32, 1.12, 0.30, 1.00, 1, 1], expressiveEffects: [0.34, 0.80, 0.34, 1.00, 1, 1],
         expressiveFastEffects: [0.31, 0.94, 0.34, 1.00, 1, 1], expressiveSlowEffects: [0.34, 0.88, 0.34, 1.00, 1, 1],
         emphasized: [0.05, 0, 2 / 15, 0.06, 1 / 6, 0.4, 5 / 24, 0.82, 0.25, 1, 1, 1],
         emphasizedAccel: [0.3, 0, 0.8, 0.15, 1, 1], emphasizedDecel: [0.05, 0.7, 0.1, 1, 1, 1],
@@ -146,8 +146,9 @@ Singleton {
                                                  panelOpacity: 1, cardOpacity: 1, blur: false, border: 1, borderRole: "hairline",
                                                  shadow: "soft", shadowOffset: 0, shadowColor: "", motion: "spring", density: "comfy",
                                                  titleCase: "none", decor: {} }, t.tj?.style ?? {})
-    readonly property color panelColor: t.style.glass ? Qt.alpha(t.m3background, t.style.panelOpacity) : t.m3background
-    readonly property color paneColor: t.style.glass ? Qt.alpha(t.m3surfaceContainerLow, t.style.cardOpacity)
+    readonly property color panelColor: t.style.glass ? Qt.alpha(t.m3background, t.tj?.darkmode === false ? Math.max(0.72, t.style.panelOpacity) : t.style.panelOpacity) : t.m3background
+    // Glass: the inner results pane is nearly clear so the blurred wallpaper shows (dark); light keeps contrast
+    readonly property color paneColor: t.style.glass ? Qt.alpha(t.m3surfaceContainerLow, t.tj?.darkmode === false ? 0.6 : t.style.cardOpacity * 0.5)
         : (t.style.surface === "ink" || t.style.surface === "flat") ? t.m3background : t.m3surfaceContainerLow
     readonly property color panelBorder: t.style.borderRole === "ink" ? t.m3onSurface : t.style.borderRole === "outline" ? t.m3outline
         : t.style.borderRole === "glass" ? Qt.alpha(t.m3onSurface, 0.14) : t.colHairline

@@ -12,8 +12,8 @@ OFFS="$STATE_DIR/smoke.offsets"; LASTF="$STATE_DIR/smoke.lastfail"
 GEN="$HOME/.local/state/quickshell/user/generated"
 PAMF="$HOME/.config/quickshell/nexus/modules/common/panels/lock/pam/fprintd.conf"
 # RAM budgets (MiB).
-declare -A BUDGET=([nexus]=900 [spotlight]=220 [mission]=300 [snap]=150)  # mission includes Snap  # FAIL above
-declare -A SOFT=([nexus]=800 [spotlight]=180 [mission]=250 [snap]=120)    # PASS with a WARN note above
+declare -A BUDGET=([nexus]=900 [spotlight]=220 [mission]=300)  # FAIL above; mission includes Snap
+declare -A SOFT=([nexus]=800 [spotlight]=180 [mission]=250)    # PASS with a WARN note above
 T() { timeout "${2:-4}" bash -c "$1" 2>/dev/null; }
 
 ROWS=(); NFAIL=0; FAILS=()

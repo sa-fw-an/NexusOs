@@ -1,5 +1,4 @@
 import qs.modules.common
-import qs.modules.common.widgets
 import qs.modules.common.motion
 import QtQuick
 import QtQuick.Layouts
@@ -27,7 +26,7 @@ Item {
         implicitWidth: tabBarColumn?.children[root.currentIndex]?.visualWidth ?? 100
 
         Behavior on anchors.topMargin {
-            Anim { type: Anim.FastSpatial } // (was the deleted *Duration constant, unscaled)
+            Anim { type: Anim.FastSpatial } 
         }
     }
 

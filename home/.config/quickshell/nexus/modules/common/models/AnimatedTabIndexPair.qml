@@ -1,5 +1,4 @@
 import QtQuick
-import qs.modules.common
 import qs.modules.common.motion
 
 // idx1 is the "leading" indicator position, idx2 is the "following" one

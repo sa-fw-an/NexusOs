@@ -2,7 +2,6 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.widgets.notifications
 import qs.services
-import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -10,7 +9,7 @@ import QtQuick.Layouts
 Item {
     id: root
 
-    ListView { // NexusOS: the shared notification card (popup / Dashboard), not the legacy end-4 stack
+    ListView { // the shared notification card (popup / Dashboard), not the legacy end-4 stack
         id: listview
         anchors.left: parent.left
         anchors.right: parent.right

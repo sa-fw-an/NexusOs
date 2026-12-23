@@ -15,9 +15,7 @@ pragma ComponentBehavior: Bound
 Singleton {
     id: root
 
-    property string thumbgenScriptPath: `${FileUtils.trimFileProtocol(Directories.scriptPath)}/thumbnails/thumbgen-venv.sh`
-    property string generateThumbnailsMagickScriptPath: `${FileUtils.trimFileProtocol(Directories.scriptPath)}/thumbnails/generate-thumbnails-magick.sh`
-    // NexusOS: fast niced vipsthumbnail generator (also used to pre-warm the whole wallpaper folder)
+    // fast niced vipsthumbnail generator (also used to pre-warm the whole wallpaper folder)
     property string wallthumbsScriptPath: `${FileUtils.trimFileProtocol(Directories.scriptPath)}/thumbnails/wallthumbs.sh`
     property alias directory: folderModel.folder
     readonly property string effectiveDirectory: FileUtils.trimFileProtocol(folderModel.folder.toString())
@@ -27,7 +25,6 @@ Singleton {
     readonly property list<string> extensions: [ // TODO: add videos
         "jpg", "jpeg", "png", "webp", "avif", "bmp", "svg"
     ]
-    property list<string> wallpapers: [] // List of absolute file paths (without file://)
     readonly property bool thumbnailGenerationRunning: thumbgenProc.running
     property real thumbnailGenerationProgress: 0
 
@@ -77,7 +74,6 @@ Singleton {
         if (folderModel.count === 0) return;
         const randomIndex = Math.floor(Math.random() * folderModel.count);
         const filePath = folderModel.get(randomIndex, "filePath");
-        print("Randomly selected wallpaper:", filePath);
         root.select(filePath, darkMode);
     }
 
@@ -129,17 +125,6 @@ Singleton {
         showOnlyReadable: true
         sortField: FolderListModel.Time
         sortReversed: false
-        // the `wallpapers` list was rebuilt with push() on every countChanged while the model filled
-        // (O(n^2) with change signals) and nothing reads it; build it only when asked: listWallpapers()
-    }
-    function listWallpapers() {
-        const out = [];
-        for (let i = 0; i < folderModel.count; i++) {
-            const path = folderModel.get(i, "filePath") || FileUtils.trimFileProtocol(folderModel.get(i, "fileURL"));
-            if (path && path.length) out.push(path);
-        }
-        root.wallpapers = out;
-        return out;
     }
 
     // Thumbnail generation
@@ -148,7 +133,6 @@ Singleton {
         thumbgenProc.directory = root.directory
         thumbgenProc.running = false
         thumbgenProc.command = [root.wallthumbsScriptPath, "--size", size, "--progress", FileUtils.trimFileProtocol(root.directory)]
-        // console.log("[Wallpapers] Updating thumbnails with command ", thumbgenProc.command.join(" "))
         root.thumbnailGenerationProgress = 0
         thumbgenProc.running = true
     }
@@ -157,7 +141,6 @@ Singleton {
         property string directory
         stdout: SplitParser {
             onRead: data => {
-                // print("thumb gen proc:", data)
                 let match = data.match(/PROGRESS (\d+)\/(\d+)/)
                 if (match) {
                     const completed = parseInt(match[1])
@@ -172,7 +155,6 @@ Singleton {
             }
         }
         onExited: (exitCode, exitStatus) => {
-            // print("[Wallpapers] Thumbnail generation completed with exit code", exitCode)
             root.thumbnailGenerated(thumbgenProc.directory)
         }
     }
@@ -196,7 +178,7 @@ Singleton {
     Process { id: prewarmProc }
     Timer {
         running: true
-        interval: 180000 // NexusOS perf: well after the login burst (was 45 s)
+        interval: 180000 // well after the login burst
         onTriggered: root.prewarm()
     }
     Timer {

@@ -20,9 +20,8 @@ Singleton {
     signal brightnessChanged()
 
     property var ddcMonitors: []
-    // One BrightnessMonitor per screen, kept while its screen exists (like Variants). Was: every screen
-    // change (the RDP-1 output coming and going) made new monitors for all screens and never destroyed
-    // the old ones, each with its own Process and Timer.
+    // One BrightnessMonitor per screen, kept while its screen exists (like Variants). Each has its own Process and
+    // Timer, so they are reused when outputs come and go.
     readonly property var monitorCache: [] // [{ screen, mon }], changed in place only (no binding loop)
     readonly property list<BrightnessMonitor> monitors: Quickshell.screens.map(screen => root.monitorFor(screen))
     function monitorFor(screen) {
@@ -49,7 +48,7 @@ Singleton {
             return;
         }
 
-        // NexusOS: the screen the user is on; a Remote Desktop screen (or an external one without DDC)
+        // the screen the user is on; a Remote Desktop screen (or an external one without DDC)
         // has no brightness control, so the keys do nothing there instead of changing the laptop backlight
         monitor.setBrightness(monitor.brightness + 0.05);
     }
@@ -115,7 +114,7 @@ Singleton {
 
         required property ShellScreen screen
         property bool isDdc
-        // NexusOS: brightnessctl drives the laptop backlight, so only the built-in panel may use it;
+        // brightnessctl drives the laptop backlight, so only the built-in panel may use it;
         // Remote Desktop outputs and external displays without DDC have no brightness control
         readonly property bool internal: ActiveScreen.isInternal(monitor.screen?.name)
         readonly property bool available: monitor.isDdc || monitor.internal
@@ -133,7 +132,7 @@ Singleton {
         }
 
         Behavior on multipliedBrightness {
-            // NexusOS: not while reading the initial value (a 0 -> current animation wrote low values)
+            // not while reading the initial value (a 0 -> current animation wrote low values)
             enabled: monitor.animateChanges && monitor.ready
             NumberAnimation {
                 duration: Appearance.animation.motion.effect(Appearance.animation.motion.defaultEffects) // a fade
@@ -142,9 +141,8 @@ Singleton {
             }
         }
         // the hardware gets the TARGET value once per change, deduplicated by the rounded %
-        // (caelestia services/Brightness.qml setBrightness). The old handler tested a property that does
-        // not exist (`animationEnabled`), so every frame of the 200 ms Behavior above re-ran brightnessctl
-        // (~12 forks per 5 % step). The Behavior now only animates the shown value.
+        // (caelestia services/Brightness.qml setBrightness). The 200 ms Behavior above only animates the shown value;
+        // following it would run brightnessctl on every frame.
         readonly property real targetBrightness: Math.max(0, Math.min(1, brightness * (Config.options.light.antiFlashbang.enable ? brightnessMultiplier : 1)))
         property int lastWritten: -1
         onTargetBrightnessChanged: setTimer.restart()
@@ -187,7 +185,7 @@ Singleton {
         }
 
         function syncBrightness() {
-            // NexusOS: a screen that was just connected starts at brightness 0 until its current value
+            // a screen that was just connected starts at brightness 0 until its current value
             // is read; writing before that dropped the laptop backlight to 1/1500 on every display hotplug.
             if (!monitor.ready) return;
             const brightnessValue = Math.max(monitor.targetBrightness, 0);
@@ -208,7 +206,7 @@ Singleton {
 
         function setBrightness(value: real): void {
             if (!monitor.available) return;
-            value = Math.max(0.05, Math.min(1, value)); // NexusOS: never fully black
+            value = Math.max(0.05, Math.min(1, value)); // never fully black
             monitor.brightness = value;
         }
 
@@ -233,7 +231,7 @@ Singleton {
         // Division by 100 is to normalize to [0, 1]
         return (6.600135 + 216.360356 * Math.pow(Math.E, -0.0811129189 * x)) / 100.0;
     }
-    // NexusOS (T10, end-4/dots-hyprland#2828): the grim | magick pipeline below only exists while
+    // T10, end-4/dots-hyprland#2828: the grim | magick pipeline below only exists while
     // light.antiFlashbang.enable is on (default off; the shader variant in HyprlandAntiFlashbangShader
     // is the supported one). Guarded at the trigger as well, and at most one capture per second.
     readonly property bool antiFlashbangPipeline: Config.options.light.antiFlashbang.enable && Appearance.m3colors.darkmode

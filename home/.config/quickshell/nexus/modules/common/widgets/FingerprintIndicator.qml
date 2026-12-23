@@ -2,7 +2,9 @@ import qs.modules.common.motion
 import QtQuick
 import QtQuick.Shapes
 import qs.modules.common
+import qs.services
 import qs.modules.common.widgets
+import qs.modules.common.widgets.shake
 
 /**
  * NexusOS fingerprint status glyph (lock screen, Settings › Fingerprint test).
@@ -31,13 +33,19 @@ Item {
     readonly property bool lockedOut: fpState === "lockedOut"
     property bool failing: false
 
+    Accessible.role: Accessible.StaticText
+    Accessible.name: root.success ? Translation.tr("Fingerprint recognised")
+        : root.failing ? Translation.tr("Fingerprint not recognised")
+        : root.lockedOut ? Translation.tr("Fingerprint off, use your password")
+        : root.scanning ? Translation.tr("Fingerprint sensor ready") : Translation.tr("Fingerprint sensor not listening")
+
     implicitWidth: size
     implicitHeight: size
 
     function fail() {
         root.failing = true;
         failHold.restart();
-        if (!Appearance.reduceMotion) shake.restart();
+        shake.play();
     }
     Timer {
         id: failHold
@@ -94,7 +102,7 @@ Item {
                 }
             }
             RotationAnimation on rotation {
-                running: ring.visible && root.animate
+                running: ring.visible && root.animate && !Appearance.reduceMotion
                 from: 0; to: 360
                 duration: 1800  // motion-lint: ignore (scanning spinner = progress indicator)
                 loops: Animation.Infinite
@@ -143,15 +151,5 @@ Item {
         }
     }
 
-    // ~6 px, 3 cycles, 300 ms
-    SequentialAnimation {
-        id: shake
-        Anim { target: shift; property: "x"; to: -6; type: Anim.StandardSmall; baseDuration: 25 }
-        Anim { target: shift; property: "x"; to: 6; type: Anim.StandardSmall; baseDuration: 50 }
-        Anim { target: shift; property: "x"; to: -6; type: Anim.StandardSmall; baseDuration: 50 }
-        Anim { target: shift; property: "x"; to: 5; type: Anim.StandardSmall; baseDuration: 50 }
-        Anim { target: shift; property: "x"; to: -4; type: Anim.StandardSmall; baseDuration: 50 }
-        Anim { target: shift; property: "x"; to: 2; type: Anim.StandardSmall; baseDuration: 45 }
-        Anim { target: shift; property: "x"; to: 0; type: Anim.StandardSmall; baseDuration: 30 }
-    }
+    Shake { id: shake; target: shift }
 }

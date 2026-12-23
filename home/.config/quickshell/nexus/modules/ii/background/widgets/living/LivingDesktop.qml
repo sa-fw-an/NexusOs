@@ -54,7 +54,7 @@ Scope {
     readonly property bool particlesOn: cfg.particles && canAnimate && (raining || snowing)
     property bool weatherUser: false
     function syncWeather() {
-        const want = !!cfg.particles && living.awake; // NexusOS perf: no weather/GPS polling for a dark screen
+        const want = !!cfg.particles && living.awake; // no weather/GPS polling for a dark screen
         if (want === weatherUser) return;
         Weather.users += want ? 1 : -1;
         weatherUser = want;

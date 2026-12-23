@@ -11,7 +11,7 @@ MouseArea {
     implicitHeight: columnLayout.implicitHeight
     implicitWidth: columnLayout.implicitWidth
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
-    ServiceRef { service: ResourceUsage; active: root.visible } // NexusOS: poll only while shown
+    ServiceRef { service: ResourceUsage; active: root.visible } // poll only while shown
 
     ColumnLayout {
         id: columnLayout

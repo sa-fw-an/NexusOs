@@ -11,7 +11,7 @@ Item {
     property real targetSize: 0
     property alias text: bubbleText.text
 
-    // NexusOS: the second bubble names the weekday (a bare month number next to the day read as a time)
+    // the second bubble names the weekday (a bare month number next to the day read as a time)
     text: Qt.locale().toString(DateTime.clock.date, root.isMonth ? "ddd" : "d")
 
     MaterialShape {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Screen recording with wf-recorder. Running it again while a recording runs stops it.
 #   record.sh [--fullscreen] [--sound] [--region "X,Y WxH"]
-# (NexusOS): adapted from Omarchy bin/omarchy-capture-screenrecording (MIT, basecamp/omarchy):
+# adapted from Omarchy bin/omarchy-capture-screenrecording (MIT, basecamp/omarchy):
 #   - stop with SIGINT so wf-recorder finalises the file (SIGTERM could leave it truncated);
 #   - "Recording saved" notification with a preview frame (ffmpeg, 0.2 s in) and Open / Show in Files actions,
 #     like GNOME's "Screencast recorded" and macOS's thumbnail;

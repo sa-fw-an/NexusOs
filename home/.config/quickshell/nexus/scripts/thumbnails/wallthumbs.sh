@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NexusOS: fast, low-priority Freedesktop thumbnails for wallpapers (read by the wallpaper selector).
+# fast, low-priority Freedesktop thumbnails for wallpapers (read by the wallpaper selector).
 #   wallthumbs.sh [--size normal|large|x-large|xx-large] [--recursive] [--progress] <dir|file>...
 # Thumbnails go to ~/.cache/thumbnails/<size>/<md5(file URI)>.png (Freedesktop spec, with Thumb::URI/MTime).
 # Uses vipsthumbnail (shrink-on-load: ~20x faster than a full ImageMagick decode), niced, a few in parallel.
@@ -66,7 +66,7 @@ one() {
     fi
 }
 export -f one
-# NexusOS perf: 2 decoders at most (was nproc/2 = 4): a thumbnail batch must not light up every core
+# 2 decoders at most: a thumbnail batch must not light up every core
 jobs=$(( $(nproc) / 2 )); [ "$jobs" -gt 2 ] && jobs=2; [ "$jobs" -lt 1 ] && jobs=1
 n=0
 printf '%s\n' "$todo" | xargs -d '\n' -P "$jobs" -I{} bash -c 'one "$1" "$2"' _ {} "$px" | while read -r line; do

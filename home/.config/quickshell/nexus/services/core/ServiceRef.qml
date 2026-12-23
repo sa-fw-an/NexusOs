@@ -1,7 +1,7 @@
 import QtQuick
 
 /**
- * NexusOS: holds one reference on a reference-counted service (a singleton with `refCount`) while
+ * holds one reference on a reference-counted service (a singleton with `refCount`) while
  * `active` is true, so the service polls only while something visible needs its data.
  *   ServiceRef { service: ResourceUsage; active: root.visible }
  * Adapted from Caelestia components/misc/Ref.qml (GPL-3.0, Component.onCompleted/onDestruction

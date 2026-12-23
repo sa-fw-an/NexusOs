@@ -5,7 +5,6 @@ import QtQuick
 import Quickshell
 import qs.modules.common
 import qs.modules.common.functions
-import qs.services.media
 import qs.services.pulse
 
 /**
@@ -65,7 +64,7 @@ Singleton {
     readonly property bool dark: root.m.darkmode
 
     // type
-    readonly property string fontUi: Appearance.font.family.main // Settings > Typography (was "Inter")
+    readonly property string fontUi: Appearance.font.family.main // Settings > Typography
     readonly property string fontNum: Appearance.font.family.numbers   // lock-screen numerals
     readonly property string fontMono: Appearance.font.family.monospace
 

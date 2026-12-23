@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import qs.modules.common
 import qs.modules.common.models
-import qs.services
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -61,7 +60,7 @@ Item {
             id: leftBound
             idx1Duration: 50
             idx2Duration: 200
-            index: activeIndicator.targetItem?.x ?? 0 // NexusOS: null while tabs are (re)created
+            index: activeIndicator.targetItem?.x ?? 0 // null while tabs are (re)created
         }
         AnimatedTabIndexPair {
             id: rightBound

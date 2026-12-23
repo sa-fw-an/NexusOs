@@ -8,7 +8,7 @@ Rectangle {
         Hover, Focus, Press, Drag
     }
 
-    property var layerState: StateLayer.State.Hover // C15: was `state` (shadowed Item.state)
+    property var layerState: StateLayer.State.Hover // not `state`: that would shadow Item.state
     opacity: switch(layerState) {
         case StateLayer.State.Hover: return 0.08;
         case StateLayer.State.Focus: return 0.1;

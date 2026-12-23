@@ -1,5 +1,4 @@
 import QtQuick
-import qs.modules.common
 import qs.modules.ii.background.widgets.kit
 
 // Icon button on a tile: plain until hover, like the Settings header buttons. primary = filled.

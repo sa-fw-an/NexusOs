@@ -1,15 +1,10 @@
 import QtQuick
 import QtQuick.Shapes
-import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
-import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions
-import qs.modules.ii.background.widgets
 import qs.modules.ii.background.widgets.kit
-import qs.modules.ii.background.widgets.desk.cookie
 
 // Today in the clock's language: the month on a rounded-square Material shape (secondary container),
 // today in a primary cookie, week starting on the locale's first day; the next three to-dos ride

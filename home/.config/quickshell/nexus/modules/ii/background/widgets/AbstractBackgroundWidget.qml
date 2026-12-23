@@ -34,6 +34,7 @@ AbstractWidget {
 
     draggable: placementStrategy === "free"
     onReleased: {
+        if (!root.draggable) return; // moved by place/Grab.qml
         root.targetX = root.x;
         root.targetY = root.y;
         configEntry.x = root.targetX;
@@ -88,7 +89,6 @@ AbstractWidget {
             id: leastBusyRegionOutputCollector
             onStreamFinished: {
                 const output = leastBusyRegionOutputCollector.text;
-                // console.log("[Background] Least busy region output:", output)
                 if (output.length === 0) return;
                 // an unreadable / deleted wallpaper or a broken venv prints a traceback, not JSON
                 let parsedContent;

@@ -1,5 +1,5 @@
-// NexusOS Snap: Windows 11-style snapping for Hyprland. Runs INSIDE Mission Control's process (pass3 B-05 / L5-11:
-// one engine + one socket2 listener for both; `qs -c mission ipc call snap ...`). Was: its own `qs -c snap`.
+// NexusOS Snap: Windows 11-style snapping for Hyprland. Runs INSIDE Mission Control's process (one engine + one
+// socket2 listener for both; `qs -c mission ipc call snap ...`).
 //
 // Input (Hyprland socket2, no polling):
 //   snapdrag>>begin,<addr>,<cx>,<cy>,<x>,<y>,<w>,<h>,<eL>,<eT>,<eR>,<eB>,<class>   (snapdrag plugin)
@@ -65,8 +65,8 @@ Scope {
         onTriggered: { root.recheckOff(); Hyprland.refreshMonitors() }
     }
     // lid switches rewrite nexus-displays-status.json (hypr displays.lua NXD.status; the lid is the only
-    // DPMS source unless Settings > Power sets a screen-off time): look again right then, and poll only every 30 s as a safety net (was 5 s,
-    // all night long with the lid closed: 3 polls in this process tree every 5 s)
+    // DPMS source unless Settings > Power sets a screen-off time): look again right then, and poll only every 30 s as
+    // a safety net
     FileView {
         path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/nexus-displays-status.json"
         watchChanges: true
@@ -169,7 +169,6 @@ Scope {
         }
         return mons.find(m => m.focused) ?? mons[0] ?? null;
     }
-    function monById(id) { return mons.find(m => m.id === id) ?? mons.find(m => m.focused) ?? mons[0]; }
     function mW(m) { return m.width / m.scale; }
     function mH(m) { return m.height / m.scale; }
     // the area windows snap into: monitor minus reserved space (top bar) minus outer gaps
@@ -372,7 +371,7 @@ Scope {
             if (next === cur) return;
             if (!fs && !snapped[addr]) { const sv = saved; sv[addr] = box; saved = sv; }
             if (next === "restore") restore(addr, fs, box, m);
-            else if (next === "minimize") Hyprland.dispatch(`hl.dsp.window.move({ workspace = "special:minimized", follow = false, window = "address:${addr}" })`);
+            else if (next === "minimize") Hyprland.dispatch(`function() if NXMIN and NXMIN.minimize then NXMIN.minimize("${addr}") else hl.dispatch(hl.dsp.window.move({ workspace = "special:minimized", follow = false, window = "address:${addr}" })) end end`);
             else if (next === "max") snapTo(addr, "max", null, -1, fs, m);
             else snapTo(addr, next, edgeFrac[next], -1, fs, m);
         });
@@ -422,7 +421,7 @@ Scope {
         offerAssist(addr, m, layouts[l].filter((f, i) => i !== z));
     }
 
-    // ---------------- keyboard in the picker and in Snap Assist (L3-09; Windows 11 Win+Z / Snap Assist) ----------------
+    // ---------------- keyboard in the picker and in Snap Assist (Windows 11 Win+Z / Snap Assist) ----------------
     property int assistSel: 0
     function snapKey(event) {
         const k = event.key;

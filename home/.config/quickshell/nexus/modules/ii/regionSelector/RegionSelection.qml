@@ -49,12 +49,10 @@ PanelWindow {
     property color brightSecondary: Appearance.m3colors.darkmode ? Appearance.colors.colSecondary : Appearance.colors.colOnSecondary
     property color brightTertiary: Appearance.m3colors.darkmode ? Appearance.colors.colTertiary : Qt.lighter(Appearance.colors.colPrimary)
     property color selectionBorderColor: ColorUtils.mix(brightText, brightSecondary, 0.5)
-    property color selectionFillColor: ColorUtils.transparentize(Appearance.m3colors.m3inverseOnSurface, 0.8)
     property color windowBorderColor: brightSecondary
     property color windowFillColor: ColorUtils.transparentize(windowBorderColor, 0.85)
     property color imageBorderColor: brightTertiary
     property color imageFillColor: ColorUtils.transparentize(imageBorderColor, 0.85)
-    property color onBorderColor: Appearance.m3colors.m3shadow
     property real targetRegionOpacity: Config.options.regionSelector.targetRegions.opacity
     property bool contentRegionOpacity: Config.options.regionSelector.targetRegions.contentRegionOpacity
 
@@ -741,12 +739,12 @@ PanelWindow {
             color: Appearance.m3colors.m3surfaceContainerHigh
             border.width: 1
             border.color: Appearance.colors.colCardBorder
-            // spring in
+            // grows in from 90 %
             property real pop: 0
             onVisibleChanged: pop = visible ? 1 : 0
             scale: 0.9 + 0.1 * pop
             opacity: pop
-            Behavior on pop { enabled: !Appearance.reduceMotion; SpringAnimation { spring: 4; damping: 0.3; epsilon: 0.01 } }
+            Behavior on pop { enabled: !Appearance.reduceMotion; Anim { type: Anim.EmphasizedDecel; baseDuration: 200 } } 
             Row {
                 id: barRow
                 anchors.centerIn: parent

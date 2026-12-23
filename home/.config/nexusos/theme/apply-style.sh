@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # apply-style.sh <style> [--force] [--quiet]
-# NexusOS: apply the APP layer of a style (kitty, btop, fastfetch, GTK 3/4, Qt fonts, Hyprland look + hyprbars).
+# apply the APP layer of a style (kitty, btop, fastfetch, GTK 3/4, Qt fonts, Hyprland look + hyprbars).
 # Styles: nexusos (default, today's exact look) | ink | terminal | glass | pastel | tiles | pixel
 #         = the folders in ~/.config/nexusos/theme/styles/ (Omarchy-style packages: style.json + gtk.css).
 # Contract (scratchpad/themes/APP-HOOKS.md): idempotent, atomic writes, exit 0 = applied (or already applied),

@@ -57,7 +57,7 @@ SettingsRow {
         spacing: Appearance.spacing.xs
         StyledSlider {
             id: slider
-            Accessible.name: root.title // gap-a11y-names
+            Accessible.name: root.title
             Layout.fillWidth: true
             configuration: StyledSlider.Configuration.XS
             from: root.from
@@ -68,7 +68,7 @@ SettingsRow {
             stopIndicatorValues: isNaN(root.defaultValue) ? [] : [root.defaultValue]
             tooltipContent: root.formatValue(slider.value)
             onMoved: root.moved(slider.value)
-            handleColor: "transparent" // NexusOS: cookie thumb below (clock family)
+            handleColor: "transparent" // cookie thumb below (clock family)
             MaterialShape { // cookie thumb; turns a little with the value, like the clock's cookie
                 shape: MaterialShape.Shape.Cookie9Sided
                 implicitSize: slider.pressed ? 26 : 22
