@@ -1,0 +1,3 @@
+# Written by the NexusOS installer: the on-screen keyboard and "paste" in Spotlight type through ydotool, which needs this device.
+# Only for whoever is logged in at the screen; joining the group "input" would let every program read all keys.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"

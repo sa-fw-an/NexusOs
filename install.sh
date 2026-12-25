@@ -56,10 +56,14 @@ if [ "$action" = uninstall ]; then
     [ -d "$STATE" ] || die "NexusOS is not installed here ($STATE is missing)."
     [ $dry = 1 ] || [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || die "you are using NexusOS now, and it would write its files again. Log out, choose another desktop or a text console (Ctrl+Alt+F3), and run this there."
     say "Removing NexusOS files and restoring yours"
+    if [ -e /etc/udev/rules.d/70-nexusos-uinput.rules ]; then run sudo rm -f /etc/udev/rules.d/70-nexusos-uinput.rules || true; fi
     if [ -e "$STATE/greetd-enabled" ]; then
         echo "  The login screen greetd was set up by this installer."
         run sudo systemctl disable greetd || true
+        if [ -e /etc/systemd/system.conf.d/nexusos-quiet.conf ]; then run sudo rm /etc/systemd/system.conf.d/nexusos-quiet.conf; fi
+        if [ -e /usr/local/bin/nexus-start-desktop ]; then run sudo rm /usr/local/bin/nexus-start-desktop; fi
         if [ -e /etc/greetd/config.toml.before-nexusos ]; then run sudo mv /etc/greetd/config.toml.before-nexusos /etc/greetd/config.toml; fi
+        if [ -e /etc/pam.d/greetd.before-nexusos ]; then run sudo mv /etc/pam.d/greetd.before-nexusos /etc/pam.d/greetd; fi
         if [ -s "$STATE/default-target" ]; then run sudo systemctl set-default "$(cat "$STATE/default-target")" || true; fi
     fi
     pk=""; [ ! -s "$STATE/packages-added" ] || pk=$(pacman -Qq $(cat "$STATE/packages-added") 2>/dev/null | tr '\n' ' ') || true
@@ -73,7 +77,7 @@ doctor() {
     local bad=0 c f p v; miss() { echo "  missing: $1"; bad=1; }
     export PATH="$HOME/.local/bin:$PATH"
     for c in Hyprland start-hyprland hyprctl hyprlock hypridle hyprpicker qs matugen kitty fish fuzzel starship nautilus wpctl playerctl brightnessctl \
-             cliphist wl-copy grim slurp swappy wf-recorder jq fzf notify-send qalc tesseract cava btop fastfetch checkupdates; do
+             fakeroot cliphist wl-copy grim slurp swappy wf-recorder jq fzf notify-send qalc tesseract cava btop fastfetch checkupdates; do
         command -v "$c" >/dev/null || miss "the command $c"
     done
     v=$(version hyprland); at_least "$v" 0.57 || miss "Hyprland 0.57 or newer (found ${v:-none})"
@@ -121,12 +125,15 @@ if ! command -v python3 >/dev/null; then
     die "python is missing: sudo pacman -S python. Nothing was changed."
 fi
 work=$(mktemp -d "${TMPDIR:-/var/tmp}/nexusos.XXXXXX"); TREE="$work/tree"; mkdir "$TREE"
+echo "  preparing the files (this can take half a minute)"
 mapfile -t payload < <(grep -hvE '^(#|$)' "$D/ubuntu/overlay/payload.txt" "$D/packages/files.txt" | sort -u)
 gone=(); for p in "${payload[@]}"; do [ -e "$D/home/$p" ] || gone+=("$p"); done
 [ ${#gone[@]} = 0 ] || die "this copy of NexusOS is not complete, missing: ${gone[*]}. Nothing was changed."
 tar -C "$D/home" -c --exclude='*.bak*' --exclude='*.so' --exclude='*.o' --exclude=__pycache__ --exclude=hyprbars-csd \
     --exclude=bookmarks --exclude=fish_variables -- "${payload[@]}" | tar -C "$TREE" -x --no-same-owner
 install -Dm644 "$D/ubuntu/overlay/my-README.txt" "$TREE/.config/nexusos/my/README.txt"
+# default apps for folders, pictures and text; in this place the ones you choose yourself come first
+install -Dm644 "$D/packages/neutral/.config/mimeapps.list" "$TREE/.local/share/applications/hyprland-mimeapps.list"
 python3 -I "$D/lib/neutral.py" "$TREE" "$HOME" || die "the files to install could not be prepared (see above). Nothing was changed."
 chmod -R u+rwX,go+rX,go-w "$TREE"
 # would the files fit? Known before any package is installed
@@ -176,6 +183,13 @@ if [ $dry = 0 ]; then
         || die "Hyprland 0.57 and Quickshell 0.3 are needed. Run 'sudo pacman -Syu', then this again. Your files were not changed."
 fi
 
+# the on-screen keyboard and paste in Spotlight: see the comment in the file
+if ! cmp -s "$D/packages/70-nexusos-uinput.rules" /etc/udev/rules.d/70-nexusos-uinput.rules; then
+    if [ $dry = 1 ]; then echo "  would add /etc/udev/rules.d/70-nexusos-uinput.rules (on-screen keyboard, paste)"
+    else need_sudo; mkstate; sudo install -Dm644 "$D/packages/70-nexusos-uinput.rules" /etc/udev/rules.d/70-nexusos-uinput.rules
+        sudo udevadm control --reload 2>/dev/null && sudo udevadm trigger /dev/uinput 2>/dev/null || true; fi
+fi
+
 # ------------------------------------------------------------------ files (checked and backed up before anything is written)
 say "Copying files"
 if [ $dry = 1 ]; then echo "  would do what the plan says"
@@ -204,25 +218,58 @@ if [ $dry = 0 ]; then
     say "Wallpaper and colours"; first_colours
     [ "${C[wallpapers]}" = no ] || all_wallpapers "$D/Wallpapers"
     [ "${C[gtk_look]}" = no ] || gtk_look
+    for f in mimeinfo intent; do f="$HOME/.local/share/applications/$f.cache"; [ -e "$f" ] || own "$f"; done
+    update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null || true    # else a sandboxed program finds no app for Word files, phone numbers ...
     systemctl --user daemon-reload 2>/dev/null || true
 fi
 
 # ------------------------------------------------------------------ login
 say "Logging in"
+login_keyring() { # greetd does not open the password store (gnome-keyring) by itself: without this, apps ask for the password again after every login
+    local f=/etc/pam.d/greetd
+    [ -e $f ] && ! grep -q pam_gnome_keyring $f || return 0
+    sudo cp -a $f $f.before-nexusos && printf 'auth       optional     pam_gnome_keyring.so\nsession    optional     pam_gnome_keyring.so auto_start\n' | sudo tee -a $f >/dev/null
+}
+# What the desktop writes while it starts goes to the journal, not over the screen. When it ends at once, the reason is shown.
+session_starter() {
+    sudo tee /usr/local/bin/nexus-start-desktop >/dev/null <<'END'
+#!/bin/sh
+# NexusOS: starts the desktop from the text sign-in. Its messages: journalctl -b -t hyprland
+begin=$(date +%s)
+# through a shell: when the program is missing, that is in the messages too
+systemd-cat -t hyprland sh -c 'exec start-hyprland'
+[ $(($(date +%s) - begin)) -lt 15 ] || exit 0
+sleep 1 # the journal is a moment behind
+clear
+printf 'The desktop did not start. The last messages:\n\n'
+journalctl -q -b -t hyprland -o cat --since "@$begin" -n 12 --no-pager 2>/dev/null | cut -c1-150
+printf '\nMore: Ctrl+Alt+F3, sign in there and type   journalctl -b -t hyprland\nPress Enter to go back to the sign-in. '
+read -r _
+END
+    sudo chmod 755 /usr/local/bin/nexus-start-desktop
+}
+# Starting or stopping the computer lists what it does only when something fails or takes long (systemd-system.conf: ShowStatus=auto)
+quiet_status() {
+    [ -e /etc/systemd/system.conf.d/nexusos-quiet.conf ] && return 0
+    sudo mkdir -p /etc/systemd/system.conf.d && printf '[Manager]\nShowStatus=auto\n' | sudo tee /etc/systemd/system.conf.d/nexusos-quiet.conf >/dev/null
+}
 login_screen() {
     if [ -e /etc/greetd/config.toml ] && [ ! -e /etc/greetd/config.toml.before-nexusos ]; then sudo cp -a /etc/greetd/config.toml /etc/greetd/config.toml.before-nexusos || return 1; fi
     [ -e "$STATE/greetd-enabled" ] || systemctl get-default > "$STATE/default-target" 2>/dev/null || true
     touch "$STATE/greetd-enabled"
-    printf '[terminal]\nvt = 1\n\n[default_session]\ncommand = "tuigreet --time --remember --cmd start-hyprland"\nuser = "greeter"\n' | sudo tee /etc/greetd/config.toml >/dev/null \
-        && sudo systemctl enable greetd && sudo systemctl set-default graphical.target
+    session_starter || return 1
+    printf '[terminal]\nvt = 1\n\n[default_session]\ncommand = "tuigreet --time --remember --asterisks --greeting '\''Welcome. Type your name, press Enter, then your password.'\'' --cmd /usr/local/bin/nexus-start-desktop"\nuser = "greeter"\n' | sudo tee /etc/greetd/config.toml >/dev/null \
+        && sudo systemctl enable greetd && sudo systemctl set-default graphical.target && quiet_status
 }
+if [ $dry = 0 ] && [ -e "$STATE/greetd-enabled" ]; then login_keyring || echo "  greetd could not be told to open the password store"; fi
 if [ $have_login = 1 ]; then echo "  You already have a login screen: choose \"Hyprland\" there (not the uwsm-managed entry)."
 elif [ $greetd = 0 ]; then echo "  There is no login screen. You can log in on a text console and run: start-hyprland"
 elif [ $dry = 1 ]; then echo "  would set up the login screen greetd"
-elif login_screen; then echo "  The login screen greetd starts at the next boot."
+elif login_screen && login_keyring; then echo "  The login screen greetd starts at the next boot."
 else echo "  The login screen could not be set up. Run the installer again; until then log in on a text console and run: start-hyprland"; fi
 if [ $dry = 1 ]; then say "Dry run: nothing was changed"; exit 0; fi
 say "Looking for missing parts"
 [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || echo "  Log out and in again to use the new version everywhere."
+[ -d "/usr/lib/modules/$(uname -r)" ] || echo "  The update brought a new kernel: restart the computer before you log in."
 if doctor; then say "Done. Your own settings go in ~/.config/nexusos/my. Uninstall: $D/install.sh uninstall"
 else say "Installed, but the parts above are missing. Run the installer again, or: $D/install.sh doctor"; exit 2; fi

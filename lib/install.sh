@@ -52,7 +52,7 @@ mine()   { { [ ! -e "$1" ] && [ ! -L "$1" ]; } || grep -qxF "$1" "$STATE/downloa
 newdir() { local d=$1; while [ ! -e "$d" ]; do echo "$d" >> "$STATE/dirs"; d=$(dirname "$d"); done; mkdir -p "$1"; }
 note_runtime() { # what the desktop writes while it runs: uninstall moves it to nexusos-removed-DATE
     local f; [ ! -e "$STATE/runtime" ] || return 0
-    for f in .local/share/nexus .local/state/{quickshell,nexus,nexus-perf,nexusos} .config/kdeglobals .config/nexusos/{capture.json,spotlight.json,desktop-names,a11y-off,actions,ai} \
+    for f in .local/share/nexus .local/state/{quickshell,nexus,nexus-perf,nexusos,spotlight} .config/kdeglobals .config/nexusos/{capture.json,spotlight.json,desktop-names,a11y-off,actions,ai} \
              .config/hypr/custom/displays-ui.lua; do [ -e "$HOME/$f" ] || echo "$f"; done > "$STATE/runtime"
 }
 fetch() { # NAME: download it if needed, print the path of the verified file
@@ -128,12 +128,18 @@ remove_files() { # everything in the home folder; NEXUS_SAVED is where your own 
     local k v f moved=0 flag=()
     [ "$dry" = 0 ] || flag=(--dry-run)
     run systemctl --user stop nexus-qs-watchdog.service nexus-qs-keeper.service nexus-drive-automount.service nexus-qs-logclean.timer 2>/dev/null || true
+    run systemctl --user disable --now nexus-icons.path 2>/dev/null || true
     [ ! -x "$HOME/.local/bin/nexus-keep" ] || run "$HOME/.local/bin/nexus-keep" --off || true
     if [ -s "$STATE/gsettings" ]; then while IFS=$'\t' read -r k v; do
         if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then run gsettings set org.gnome.desktop.interface "$k" "$v" || true
         else echo "  no desktop session here; to put this setting back, run in one: gsettings set org.gnome.desktop.interface $k \"$v\""; fi
     done < "$STATE/gsettings"; fi
+    if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ "$(gsettings get org.gnome.desktop.wm.preferences button-layout 2>/dev/null)" = "':minimize,maximize,close'" ]; then run gsettings reset org.gnome.desktop.wm.preferences button-layout || true; fi
     if [ -s "$STATE/downloads" ]; then while read -r f; do case "$f" in "$HOME"/*) run rm -rf -- "$f" ;; esac; done < "$STATE/downloads"; fi
+    for f in "$HOME"/.local/share/icons/NexusOS/.{accent,build} "$HOME"/.local/share/icons/.nexus-icons.lock "$HOME"/.local/share/icons/NexusOS-{More,More2,Own,Qt}-{dark,light} \
+             "$HOME"/.local/share/icons/NexusOS-{dark,light}-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]; do      # made by nexus-icons.py, some for each wallpaper
+        { [ ! -e "$f" ] && [ ! -L "$f" ]; } || run rm -rf -- "$f"; done
+    for f in "$HOME"/.config/{quickshell/{nexus,spotlight,mission},nexusos} "$HOME"/.local/share/nautilus-python/extensions; do [ ! -d "$f" ] || run find "$f" -type d -name __pycache__ -prune -exec rm -rf {} +; done
     NEXUS_SAVED="$HOME/nexusos-removed-$(date +%Y%m%d-%H%M%S)"; export NEXUS_SAVED
     if [ -s "$STATE/runtime" ]; then while read -r f; do
         [ -n "$f" ] && [ -e "$HOME/$f" ] || continue
@@ -147,5 +153,6 @@ remove_files() { # everything in the home folder; NEXUS_SAVED is where your own 
     if [ "$dry" = 0 ]; then
         systemctl --user daemon-reload 2>/dev/null || true
         fc-cache -f "$HOME/.local/share/fonts" 2>/dev/null || true
+        [ ! -e "$HOME/.local/share/applications/mimeinfo.cache" ] || update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null || true
     fi
 }

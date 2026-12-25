@@ -1,6 +1,8 @@
 #!/bin/bash
 # Run INSIDE a throwaway Ubuntu container as a normal user with passwordless sudo, with the git repository at /n (tests/run-containers.sh does):
 # clone, refusals, dry run, a stopped install, install, install again, update, uninstall; the home folder must end up exactly as it began.
+# it changes the home folder and /etc: only in the container that run-containers.sh made
+[ -e /run/nexus-test-container ] && [ -e /.dockerenv ] && [ "${HOME:-}" = /home/ada ] || { echo "This runs only in its own container (tests/run-containers.sh). Nothing was done." >&2; exit 99; }
 set -u
 cd ~ || exit 1; . /etc/os-release
 R="$HOME/My Projects/nexusos"; I="$R/ubuntu/install-ubuntu.sh"

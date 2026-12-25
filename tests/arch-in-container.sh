@@ -1,6 +1,7 @@
 #!/bin/bash
 # Run INSIDE a throwaway Arch container as a normal user with passwordless sudo; /src is the repository (tests/arch-container.sh does this).
 # Clone, refusals, check, dry run, install, install again, update, doctor, uninstall: the home folder must end up as it began.
+. "$(cd "$(dirname "$0")" && pwd)/sandbox.sh" || exit 99      # this script changes the home folder: only in its own container
 set -u; cd ~ || exit 1; T=/tmp/nx; mkdir -p $T; bad=0
 ok() { if "$@"; then echo "PASS: $m"; else echo "FAIL: $m"; bad=1; fi; }
 snap() { find . -mindepth 1 \( -path ./.cache -o -path ./nexusos -o -name 'nexusos-removed-*' \) -prune -o -printf '%y %m %p %l\n' | sort
@@ -35,14 +36,14 @@ m="old files backed up"; ok test "$(cat .local/state/nexusos-installer/backup/.c
 m="own files kept"; ok test -e .config/hypr/custom/mine.lua -a -x .local/bin/mytool -a "$(cat .config/nexusos/my/hyprland.lua)" = "-- my key"
 m="no path of another user"; grep -rIlE "/home/[a-z]|@HOME@" .config .local/bin .local/share/applications .local/share/nautilus-python src 2>/dev/null | xargs -r grep -nE '/home/[a-z]|@HOME@' | grep -v "/home/$USER/" > $T/paths; ok test ! -s $T/paths; head $T/paths
 m="colours generated"; G=.local/state/quickshell/user/generated; ok test -s $G/material_colors.scss -a -s $G/colors.json -a -s $G/terminal/kitty-theme.conf
-m="nothing in /etc from this installer"; unowned > $T/unowned; ok test -z "$(grep -iE 'nexus|greetd|sshd|NetworkManager' $T/unowned)"; sed 's/^/      made by packages: /' $T/unowned
+m="in /etc from this installer: only the rule for the on-screen keyboard"; unowned > $T/unowned; ok test "$(grep -iE 'nexus|greetd|sshd|NetworkManager' $T/unowned)" = /etc/udev/rules.d/70-nexusos-uinput.rules; sed 's/^/      made by packages: /' $T/unowned
 m="no service enabled by the installer"; ok test -z "$(sudo find /etc/systemd -newer $T/before -name '*nexus*')"
 m="Hyprland accepts the config, all shell configs load"; ~/nexusos/ubuntu/tests/check-config.sh > $T/cc.log 2>&1; rc=$?; ok test $rc = 0; sed 's/^/      /' $T/cc.log
 m="helpers start"; ok .local/bin/nexus-session status; ok .local/bin/nexus-reminder list
 
 echo '-- my change' >> .config/hypr/custom/general.lua
 sudo sh -c 'cd /src && echo "-- a new version" >> home/.config/hypr/custom/general.lua && echo "# new" >> home/.config/hypr/hypridle.conf && mkdir -p Wallpapers && echo x > Wallpapers/a.webp && echo x > Wallpapers/b.webp && git add -A && git -c user.name=t -c user.email=t@example.com commit -qam new'
-printf 'wallpapers=yes\n' > $T/wp; mkdir -p Pictures/Wallpapers; echo mine > Pictures/Wallpapers/a.webp
+printf 'wallpapers=yes\n' > $T/wp; mkdir -p Pictures/Wallpapers/mine; echo mine > Pictures/Wallpapers/a.webp
 s=$SECONDS; $I update --yes --preset $T/wp < /dev/null > $T/i2.log 2>&1; rc=$?; m="update: exit 0, my change kept ($((SECONDS - s)) s)"; ok test $rc = 0 -a "$(tail -1 .config/hypr/custom/general.lua)" = "-- my change"
 [ $rc = 0 ] || tail $T/i2.log
 m="... the new version of that file is set aside, another file is updated"
@@ -59,7 +60,7 @@ mkdir -p .local/state/quickshell/user; echo '["buy milk"]' > .local/state/quicks
 snap > $T/b1; $I uninstall --dry-run > $T/ud.log 2>&1; rc=$?; snap > $T/b2; m="uninstall --dry-run changes nothing"; ok test $rc = 0 -a -z "$(diff $T/b1 $T/b2)"
 m="uninstall refuses inside a session"; HYPRLAND_INSTANCE_SIGNATURE=x $I uninstall > $T/us.log 2>&1; ok test $? != 0 -a -e .config/quickshell/nexus/shell.qml
 $I uninstall > $T/u.log 2>&1; rc=$?; m="uninstall: exit 0"; ok test $rc = 0; tail -3 $T/u.log | cut -c1-300
-m="folders I made stay, and are empty again"; ok rmdir Pictures/Wallpapers Pictures
+m="folders I made stay, and are empty again"; ok rmdir Pictures/Wallpapers/mine Pictures/Wallpapers Pictures
 snap > $T/after; m="home folder as before"; ok test -z "$(diff $T/before $T/after)"; diff $T/before $T/after | head -20
 m="to-do list and my change saved aside"; ok test -n "$(grep -rl 'buy milk' nexusos-removed-*)" -a -n "$(grep -rl 'my change' nexusos-removed-*)"
 exit $bad

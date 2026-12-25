@@ -5,7 +5,11 @@
 # committing: it stops if an edit no longer fits, or if a path in the allowlist is missing.
 set -euo pipefail
 D=$(cd "$(dirname "$0")" && pwd); SRC=$(cd "${1:-$D/../home}" && pwd); OUT=${2:-$D/tree}
-NEW="$OUT.new"; rm -rf "$NEW"; mkdir -p "$NEW"; trap 'rm -rf "$NEW"' EXIT
+# OUTPUT is replaced as a whole: only a new or empty folder, or one that this script made before (it leaves a note next to it)
+OUT=$(realpath -m -- "$OUT"); NOTE="$OUT.by-make-tree"
+if [ -L "$OUT" ] || { [ -e "$OUT" ] && [ "$OUT" != "$D/tree" ] && [ ! -e "$NOTE" ] && [ -n "$(ls -A -- "$OUT" 2>&1)" ]; }; then echo "make-tree: $OUT is there already and was not made by this script. Nothing was changed." >&2; exit 1; fi
+case "$(realpath -m -- "$HOME")/" in "$OUT"/*) echo "make-tree: $OUT is or holds your home folder. Nothing was changed." >&2; exit 1 ;; esac
+mkdir -p "${OUT%/*}"; NEW=$(mktemp -d "$OUT.XXXXXX"); trap 'rm -rf "$NEW"' EXIT
 mapfile -t P < <(grep -vE '^(#|$)' "$D/overlay/payload.txt")
 # parts NexusOS also works without: they may be missing
 maybe=" .config/nexusos/config.json .config/nexusos/WHATS-NEW.md .config/nexusos/keep.tmux.conf .local/bin/nexus-keep "
@@ -18,6 +22,8 @@ python3 -I "$D/overlay/ubuntu_overlay.py" "$NEW"
 cat "$D/overlay/credits.md" >> "$NEW/.config/nexusos/CREDITS.md"
 install -m755 "$D/overlay/nexus-build-quickshell" "$NEW/.local/bin/"
 install -Dm644 "$D/overlay/my-README.txt" "$NEW/.config/nexusos/my/README.txt"
+# default apps for folders, pictures and text; in this place the ones you choose yourself come first
+install -Dm644 "$D/../packages/neutral/.config/mimeapps.list" "$NEW/.local/share/applications/hyprland-mimeapps.list"
 chmod -R u+rwX,go+rX,go-w "$NEW"      # the same modes a git clone gives
 # nothing of one person's computer may be left: home paths, private addresses, keys
 if find "$NEW" -lname "*/home/*" | grep . \
@@ -25,5 +31,5 @@ if find "$NEW" -lname "*/home/*" | grep . \
    || grep -rnIE 'sk-(proj|or|ant)-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|gsk_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|BEGIN [A-Z ]*PRIVATE KEY' "$NEW"; then
     echo "make-tree: personal data in the tree (lines above); nothing was replaced" >&2; exit 1
 fi
-rm -rf "$OUT"; mv "$NEW" "$OUT"
+rm -rf "$OUT"; mv "$NEW" "$OUT"; : > "$NOTE"
 echo "built from $SRC: $(find "$OUT" -type f | wc -l) files, $(du -sh "$OUT" | cut -f1)"

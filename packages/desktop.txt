@@ -56,6 +56,7 @@ bc
 brightnessctl
 cliphist
 curl
+fakeroot
 ffmpeg
 fzf
 grim

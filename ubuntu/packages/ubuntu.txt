@@ -41,6 +41,7 @@ dbus-user-session
 polkitd
 pkexec
 gnome-keyring
+libpam-gnome-keyring
 upower
 udisks2
 gvfs-backends

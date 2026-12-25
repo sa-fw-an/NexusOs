@@ -110,6 +110,7 @@ need_sudo() { # once, before the first change: a wrong password must not stop th
     sudo -v || die "sudo did not accept you: only an administrator of this computer can install packages. Nothing was changed."
 }
 from_ppa() { # installed packages whose installed version is the PPA's: "name version"
+    local -x LC_ALL=C      # one sort order for sort and comm: in other languages Ubuntu's comm refuses what sort made, and packages are missed
     local f; f=$(apt-get indextargets --format '$(FILENAME)' 'Created-By: Packages' 2>/dev/null | grep 'cppiber_hyprland' | head -1)
     [ -n "$f" ] || return 0
     /usr/lib/apt/apt-helper cat-file "$f" | awk '/^Package:/{p=$2} /^Version:/{print p, $2}' | sort -u \
@@ -123,11 +124,17 @@ if [ "$action" = uninstall ]; then
     say "Removing NexusOS files and restoring yours"
     [ ! -x "$HOME/.local/bin/nexus-keep" ] || run "$HOME/.local/bin/nexus-keep" --off || true     # its lines in ~/.profile
     run systemctl --user stop nexus-qs-watchdog.service nexus-qs-keeper.service nexus-drive-automount.service nexus-qs-logclean.timer 2>/dev/null || true
+    run systemctl --user disable --now nexus-icons.path 2>/dev/null || true
     if [ -s "$STATE/gsettings" ]; then while IFS=$'\t' read -r k v; do
         if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then run gsettings set org.gnome.desktop.interface "$k" "$v" || true
         else echo "  no desktop session here; to put this setting back, run in one: gsettings set org.gnome.desktop.interface $k \"$v\""; fi
     done < "$STATE/gsettings"; fi
+    if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ "$(gsettings get org.gnome.desktop.wm.preferences button-layout 2>/dev/null)" = "':minimize,maximize,close'" ]; then run gsettings reset org.gnome.desktop.wm.preferences button-layout || true; fi
     if [ -s "$STATE/downloads" ]; then while read -r f; do case "$f" in "$HOME"/*) run rm -rf -- "$f" ;; esac; done < "$STATE/downloads"; fi
+    for f in "$HOME"/.local/share/icons/NexusOS/.{accent,build} "$HOME"/.local/share/icons/.nexus-icons.lock "$HOME"/.local/share/icons/NexusOS-{More,More2,Own,Qt}-{dark,light} \
+             "$HOME"/.local/share/icons/NexusOS-{dark,light}-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]; do      # made by nexus-icons.py, some for each wallpaper
+        { [ ! -e "$f" ] && [ ! -L "$f" ]; } || run rm -rf -- "$f"; done
+    for f in "$HOME"/.config/{quickshell/{nexus,spotlight,mission},nexusos} "$HOME"/.local/share/nautilus-python/extensions; do [ ! -d "$f" ] || run find "$f" -type d -name __pycache__ -prune -exec rm -rf {} +; done
     NEXUS_SAVED="$HOME/nexusos-removed-$(date +%Y%m%d-%H%M%S)"; export NEXUS_SAVED
     moved=0
     if [ -s "$STATE/runtime" ]; then while read -r f; do
@@ -137,9 +144,12 @@ if [ "$action" = uninstall ]; then
         mkdir -p "$NEXUS_SAVED/${f%/*}"; mv -- "$HOME/$f" "$NEXUS_SAVED/$f"; moved=1
     done < "$STATE/runtime"; fi
     [ $moved = 0 ] || echo "  what you made while using it (settings, notes, to-do list, chats) is now in $NEXUS_SAVED"
+    if [ -e /etc/udev/rules.d/70-nexusos-uinput.rules ]; then run sudo rm -f /etc/udev/rules.d/70-nexusos-uinput.rules || true; fi
     if [ -e "$STATE/greetd-enabled" ]; then
         echo "The login manager greetd was set up by this installer."
         run sudo systemctl disable greetd || true
+        if [ -e /etc/systemd/system.conf.d/nexusos-quiet.conf ]; then run sudo rm /etc/systemd/system.conf.d/nexusos-quiet.conf; fi
+        if [ -e /usr/local/bin/nexus-start-desktop ]; then run sudo rm /usr/local/bin/nexus-start-desktop; fi
         if [ -e /etc/greetd/config.toml.before-nexusos ]; then run sudo mv /etc/greetd/config.toml.before-nexusos /etc/greetd/config.toml; fi
         if [ -s "$STATE/default-target" ]; then run sudo systemctl set-default "$(cat "$STATE/default-target")" || true; fi
     fi
@@ -157,6 +167,7 @@ if [ "$action" = uninstall ]; then
     if [ $dry = 0 ]; then
         systemctl --user daemon-reload 2>/dev/null || true
         fc-cache -f "$HOME/.local/share/fonts" 2>/dev/null || true
+        [ ! -e "$HOME/.local/share/applications/mimeinfo.cache" ] || update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null || true
     fi
     if [ ${#ppa_new_pk[@]} -gt 0 ]; then
         printf '\nThese packages came from the PPA and get no more updates. To remove them:\n  sudo apt-get remove %s\n' "${ppa_new_pk[*]}"
@@ -230,6 +241,7 @@ command -v python3 >/dev/null || die "python3 is missing: sudo apt-get install p
 # the files to copy: built from the repository's home/ next to this folder (always fresh, so an update is never stale), or a ready tree/
 TREE="$D/tree"
 if [ -d "$D/../home/.config/hypr" ]; then
+    echo "  preparing the files (this can take half a minute)"
     work=$(mktemp -d "${TMPDIR:-/var/tmp}/nexusos.XXXXXX"); TREE="$work/tree"
     "$D/make-tree.sh" "$D/../home" "$TREE" >/dev/null || die "the files to install could not be prepared (see above). Nothing was changed."
 fi
@@ -312,6 +324,9 @@ if [ $have_login = 0 ]; then
 fi
 say "Plan"
 echo "  apt: ${#missing[@]} packages to add${missing[*]:+: ${missing[*]}}" | fold -s -w 110
+if [ ${#missing[@]} -gt 0 ] && out=$(sim "${missing[@]}"); then      # "Inst name [old version] (new version ...)"
+    echo "       with what they need: $(grep -c '^Inst [^ ]* (' <<< "$out" || true) new, $(grep -c '^Inst [^ ]* \[' <<< "$out" || true) upgraded, none removed"
+fi
 echo "  downloads: $(grep -vc '^#' "$D/packages/downloads.tsv") pinned files from GitHub (sha256 checked), 1 Python package from PyPI"
 [ $buildqs = 0 ] || echo "  build: Quickshell from its pinned source (10 to 30 minutes)"
 echo "  files: into $HOME (yours are backed up in $STATE)"
@@ -320,7 +335,6 @@ if [ $dry = 0 ] && [ $yes = 0 ]; then ask "Go on?" || die "nothing was changed."
 
 if [ ${#missing[@]} -gt 0 ]; then
     say "Installing packages"
-    aptyes=(); [ $yes = 1 ] && aptyes=(-y)
     get=(apt-get install -o Acquire::Retries=5 -o Acquire::http::Pipeline-Depth=0 -o DPkg::Lock::Timeout=600 --no-remove --no-install-recommends)
     if [ $dry = 1 ]; then run sudo "${get[@]}" "${missing[@]}"
     else
@@ -330,10 +344,16 @@ if [ ${#missing[@]} -gt 0 ]; then
         sort -u -o "$STATE/packages-added" "$STATE/packages-added"
         # Download first, up to 4 times: apt gives up on a file after an error like 400 that a bad proxy sends now and then.
         # All in one sudo, so that a long download does not end in a second question for the password.
-        sudo sh -c 'y=$1; shift
-            for n in 1 2 3 4; do "$@" -y --download-only && break; [ $n = 4 ] || { echo "Some packages could not be downloaded, trying again."; sleep 5; }; done
-            exec "$@" $y' sh "${aptyes[*]}" "${get[@]}" "${missing[@]}" || die "apt failed (see above). Run the installer again, or: $0 uninstall"
+        # -y: the plan above was agreed to; a question here would wait for you after the long download.
+        sudo sh -c 'for n in 1 2 3 4; do "$@" -y --download-only && break; [ $n = 4 ] || { echo "Some packages could not be downloaded, trying again."; sleep 5; }; done
+            exec "$@" -y' sh "${get[@]}" "${missing[@]}" || die "apt failed (see above). Run the installer again, or: $0 uninstall"
     fi
+fi
+# the on-screen keyboard and paste in Spotlight: see the comment in the file
+if ! cmp -s "$D/../packages/70-nexusos-uinput.rules" /etc/udev/rules.d/70-nexusos-uinput.rules; then
+    if [ $dry = 1 ]; then echo "  would add /etc/udev/rules.d/70-nexusos-uinput.rules (on-screen keyboard, paste)"
+    else need_sudo; mkstate; sudo install -Dm644 "$D/../packages/70-nexusos-uinput.rules" /etc/udev/rules.d/70-nexusos-uinput.rules
+        sudo udevadm control --reload 2>/dev/null && sudo udevadm trigger /dev/uinput 2>/dev/null || true; fi
 fi
 [ -z "$before" ] || rm -f "$before"
 ppa_new=0      # from here on packages use it: keep it, uninstall removes it
@@ -343,7 +363,7 @@ say "Copying files"
 if [ $dry = 1 ]; then echo "  would do what the plan says"; else mkstate; python3 -I "$D/lib/files.py" install "$TREE" "$HOME" "$STATE"; fi
 # what the desktop writes while it runs (to-do list, notes, chats, caches): uninstall moves it to nexusos-removed-DATE
 if [ $dry = 0 ] && [ ! -e "$STATE/runtime" ]; then
-    for f in .local/share/nexus .local/state/{quickshell,nexus,nexus-perf,nexusos} .config/kdeglobals .config/nexusos/{capture.json,spotlight.json,desktop-names,a11y-off,actions,ai} \
+    for f in .local/share/nexus .local/state/{quickshell,nexus,nexus-perf,nexusos,spotlight} .config/kdeglobals .config/nexusos/{capture.json,spotlight.json,desktop-names,a11y-off,actions,ai} \
              .config/hypr/custom/displays-ui.lua; do [ -e "$HOME/$f" ] || echo "$f"; done > "$STATE/runtime"
 fi
 if [ $dry = 0 ]; then for k in "${CHOICES[@]}"; do echo "$k=${C[$k]}"; done > "$STATE/choices"; fi
@@ -389,6 +409,7 @@ else
     mkdir "$t/gtk"; tar -xJf "$f" -C "$t/gtk" --no-same-owner
     for n in adw-gtk3 adw-gtk3-dark; do
         th="$HOME/.local/share/themes/$n"; if mine "$th"; then own "$th"; rm -rf "$th"; cp -r "$t/gtk/$n" "$th"; fi
+        th="$HOME/.local/share/themes/NexusOS${n#adw-gtk3}"; if mine "$th"; then own "$th"; ln -sfn "$n" "$th"; fi      # the name in use, see ubuntu_overlay.py
     done
     fc-cache -f "$HOME/.local/share/fonts"
     if ! "$VENV/bin/python3" -c 'import materialyoucolor' 2>/dev/null && mine "$VENV"; then      # missing, half made, or of an older Python
@@ -457,24 +478,55 @@ if [ $dry = 0 ]; then
         ) && echo "  done" || echo "  some colours could not be generated; choose a wallpaper in Settings after logging in"
     fi
     if [ "${C[gtk_look]}" = yes ] && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ ! -e "$STATE/gsettings" ]; then
-        for kv in "gtk-theme='adw-gtk3-dark'" "icon-theme='NexusOS'" "cursor-theme='Bibata-Modern-Classic'" "font-name='Google Sans Flex Medium 11'" "color-scheme='prefer-dark'"; do
+        for kv in "gtk-theme='NexusOS-dark'" "icon-theme='NexusOS'" "cursor-theme='Bibata-Modern-Classic'" "font-name='Google Sans Flex Medium 11'" "color-scheme='prefer-dark'"; do
             old=$(gsettings get org.gnome.desktop.interface "${kv%%=*}" 2>/dev/null) || continue
             printf '%s\t%s\n' "${kv%%=*}" "$old" >> "$STATE/gsettings"; gsettings set org.gnome.desktop.interface "${kv%%=*}" "${kv#*=}" || true
         done
         echo "  GTK theme, icons and font set (they apply to GNOME too; uninstall puts the old ones back)"
+    elif [ -e "$STATE/gsettings" ] && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then      # an earlier version set the theme under its own name
+        case "$(gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null)" in
+            "'adw-gtk3-dark'") gsettings set org.gnome.desktop.interface gtk-theme NexusOS-dark || true ;;
+            "'adw-gtk3'") gsettings set org.gnome.desktop.interface gtk-theme NexusOS || true ;;
+        esac
     fi
+    for f in mimeinfo intent; do f="$HOME/.local/share/applications/$f.cache"; [ -e "$f" ] || own "$f"; done
+    update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null || true    # else a sandboxed program finds no app for Word files, phone numbers ...
     systemctl --user daemon-reload 2>/dev/null || true
 fi
 
 # ------------------------------------------------------------------ login
 say "Logging in"
+# What the desktop writes while it starts goes to the journal, not over the screen. When it ends at once, the reason is shown.
+session_starter() {
+    sudo tee /usr/local/bin/nexus-start-desktop >/dev/null <<'END'
+#!/bin/sh
+# NexusOS: starts the desktop from the text sign-in. Its messages: journalctl -b -t hyprland
+begin=$(date +%s)
+# through a shell: when the program is missing, that is in the messages too
+systemd-cat -t hyprland sh -c 'exec start-hyprland'
+[ $(($(date +%s) - begin)) -lt 15 ] || exit 0
+sleep 1 # the journal is a moment behind
+clear
+printf 'The desktop did not start. The last messages:\n\n'
+journalctl -q -b -t hyprland -o cat --since "@$begin" -n 12 --no-pager 2>/dev/null | cut -c1-150
+printf '\nMore: Ctrl+Alt+F3, sign in there and type   journalctl -b -t hyprland\nPress Enter to go back to the sign-in. '
+read -r _
+END
+    sudo chmod 755 /usr/local/bin/nexus-start-desktop
+}
+# Starting or stopping the computer lists what it does only when something fails or takes long (systemd-system.conf: ShowStatus=auto)
+quiet_status() {
+    [ -e /etc/systemd/system.conf.d/nexusos-quiet.conf ] && return 0
+    sudo mkdir -p /etc/systemd/system.conf.d && printf '[Manager]\nShowStatus=auto\n' | sudo tee /etc/systemd/system.conf.d/nexusos-quiet.conf >/dev/null
+}
 login_screen() {
     if [ -e /etc/greetd/config.toml ] && [ ! -e /etc/greetd/config.toml.before-nexusos ]; then sudo cp -a /etc/greetd/config.toml /etc/greetd/config.toml.before-nexusos || return 1; fi
     local user; user=$(getent passwd _greetd greeter | head -1 | cut -d: -f1) || true      # getent fails when one of the two is not there
     [ -e "$STATE/greetd-enabled" ] || systemctl get-default > "$STATE/default-target" 2>/dev/null || true
     touch "$STATE/greetd-enabled"
-    printf '[terminal]\nvt = 7\n\n[default_session]\ncommand = "tuigreet --time --remember --cmd start-hyprland"\nuser = "%s"\n' "${user:-_greetd}" | sudo tee /etc/greetd/config.toml >/dev/null \
-        && sudo systemctl enable greetd && sudo systemctl set-default graphical.target
+    session_starter || return 1
+    printf '[terminal]\nvt = 7\n\n[default_session]\ncommand = "tuigreet --time --remember --asterisks --greeting '\''Welcome. Type your name, press Enter, then your password.'\'' --cmd /usr/local/bin/nexus-start-desktop"\nuser = "%s"\n' "${user:-_greetd}" | sudo tee /etc/greetd/config.toml >/dev/null \
+        && sudo systemctl enable greetd && sudo systemctl set-default graphical.target && quiet_status
 }
 if [ $have_login = 1 ]; then echo "  You already have a login screen: choose \"Hyprland\" there (not the uwsm-managed entry)."
 elif [ $greetd = 0 ]; then echo "  There is no login screen. You can log in on a text console and run: start-hyprland"
