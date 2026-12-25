@@ -46,12 +46,15 @@ Singleton {
     function setCount(n) { // also called by Settings > Updates, so both show the same number
         root.count = n;
         root.counted = true;
-        if (n === 0) root.withdrawNotices(-1);
+        // a notice with another number ("1 package" while 20 wait) is out of date
+        const now = n > 0 ? root.noticeText(n) : "";
+        Notifications.list.filter(x => x?.appName === "Updates" && x.body !== now).map(x => x.notificationId).forEach(id => Notifications.discardNotification(id));
     }
+    function noticeText(n) { return n === 1 ? Translation.tr("1 package can be updated.") : Translation.tr("%1 packages can be updated.").arg(n); }
 
     // GNOME Software /
     // macOS: a notification when updates are waiting, at most once a day when there are more than at the last
-    // notice, else once a week; "Open Updates" opens Settings > Updates (which runs nexus-update in a terminal).
+    // notice, else once a week; "Open Updates" opens Settings > Updates (which runs nexus-update).
     function maybeNotify(n) {
         Quickshell.execDetached(["bash", "-c", `f="\${XDG_CACHE_HOME:-$HOME/.cache}/nexus/updates-notified"; [ "$1" -gt 0 ] || { rm -f "$f"; exit 0; }
 read -r last cnt < "$f" 2>/dev/null; now=$(date +%s); age=$(( now - \${last:-0} ))
@@ -59,7 +62,7 @@ read -r last cnt < "$f" 2>/dev/null; now=$(date +%s); age=$(( now - \${last:-0} 
 echo "$now $1" > "$f"
 # the hint adds the "Open Updates" button (Notifications.nexusActions): -A left a notify-send waiting for days
 notify-send -a Updates -i system-software-update -h string:x-nexus-settings:Updates "Software updates available" "$2"`, "upd", `${n}`,
-            n === 1 ? Translation.tr("1 package can be updated.") : Translation.tr("%1 packages can be updated.").arg(n)]);
+            root.noticeText(n)]);
     }
     function refresh() {
         if (!available) return;

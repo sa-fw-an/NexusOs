@@ -18,6 +18,7 @@ Item {
     property bool movesWindow: false
     default property alias actions: actionSlot.data
     property alias leading: leadingSlot.data
+    property bool showLeading: true // false: no place kept for it
     signal doubleClicked()
 
     Layout.fillWidth: true
@@ -49,7 +50,7 @@ Item {
         RowLayout {
             id: leadingSlot
             spacing: Appearance.spacing.s
-            visible: children.length > 0
+            visible: root.showLeading && children.length > 0
         }
         MaterialSymbol {
             visible: root.icon.length > 0

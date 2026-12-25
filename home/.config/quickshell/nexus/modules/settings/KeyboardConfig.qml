@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Io
 import qs.services
 import qs.modules.common
@@ -151,21 +152,26 @@ SettingsPage {
 
     SettingsGroup {
         title: Translation.tr("Typing")
+        Timer { // Hyprland gives a new repeat delay to the keyboards only together with another keyboard value
+            id: repeatNow
+            interval: 400
+            onTriggered: Quickshell.execDetached(["hyprctl", "eval", `hl.config({ input = { repeat_delay = ${Math.round(page.hs.value("input.repeat_delay", 400))}, repeat_rate = ${Math.round(page.hs.value("input.repeat_rate", 35))} } })`])
+        }
         SettingsSliderRow {
             title: Translation.tr("Repeat delay")
             subtitle: Translation.tr("How long to hold a key before it repeats.")
-            from: 150; to: 1000; stepSize: 10; defaultValue: 600
+            from: 150; to: 1000; stepSize: 10; defaultValue: 400
             fromLabel: Translation.tr("Short"); toLabel: Translation.tr("Long")
             formatValue: v => `${Math.round(v)} ms`
-            value: page.hs.value("input.repeat_delay", 600)
-            onMoved: v => page.hs.set("input.repeat_delay", Math.round(v))
+            value: page.hs.value("input.repeat_delay", 400)
+            onMoved: v => { page.hs.set("input.repeat_delay", Math.round(v)); repeatNow.restart(); }
         }
         SettingsSliderRow {
             title: Translation.tr("Repeat speed")
-            from: 10; to: 80; stepSize: 1; defaultValue: 25
+            from: 10; to: 80; stepSize: 1; defaultValue: 35
             fromLabel: Translation.tr("Slow"); toLabel: Translation.tr("Fast")
             formatValue: v => Translation.tr("%1 per second").arg(Math.round(v))
-            value: page.hs.value("input.repeat_rate", 25)
+            value: page.hs.value("input.repeat_rate", 35)
             onMoved: v => page.hs.set("input.repeat_rate", Math.round(v))
         }
         SettingsRow {
@@ -281,6 +287,13 @@ SettingsPage {
                 anchors.fill: parent
                 anchors.margins: Appearance.spacing.xs
                 boundsBehavior: Flickable.StopAtBounds
+                activeFocusOnTab: true
+                keyNavigationEnabled: true
+                Keys.onPressed: event => {
+                    if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
+                    currentItem?.press();
+                    event.accepted = true;
+                }
                 model: {
                     const q = searchField.text.trim().toLowerCase();
                     const list = q.length === 0 ? page.allSources : page.allSources.filter(s =>
@@ -289,6 +302,7 @@ SettingsPage {
                 }
                 delegate: Rectangle {
                     id: srcItem
+                    function press() { itemMouse.press(); }
                     required property var modelData
                     width: ListView.view.width
                     height: 40
@@ -306,8 +320,11 @@ SettingsPage {
                         font.pixelSize: Appearance.font.pixelSize.small
                         color: srcItem.added ? Appearance.colors.colSubtext : Appearance.colors.colOnLayer1
                     }
-                    MouseArea {
+                    KeyMouseArea {
                         id: itemMouse
+                        stop: false
+                        label: srcItem.modelData.name
+                        ring: srcItem.ListView.isCurrentItem && srcItem.ListView.view.activeFocus
                         anchors.fill: parent
                         hoverEnabled: true
                         enabled: !srcItem.added

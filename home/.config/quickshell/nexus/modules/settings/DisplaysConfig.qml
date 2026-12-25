@@ -1,3 +1,4 @@
+import qs.modules.ii.background.widgets.place
 import qs.modules.common.motion
 import QtQuick
 import qs.modules.common.naming
@@ -14,6 +15,8 @@ import qs.modules.common.widgets
 import qs.modules.settings.components
 import qs.modules.settings.components.time
 import "../common/sun/SunTimes.js" as Sun
+import qs.modules.common.act
+import qs.modules.common.request
 
 // Displays: arrangement of several displays (GNOME / macOS style), per-display mode, scale and
 // orientation, brightness and night light.
@@ -51,49 +54,49 @@ SettingsPage {
     readonly property var sel: page.outputs.find(o => o.key === page.selectedKey) ?? page.outputs[0] ?? null
 
     Component.onCompleted: {
-        readProc.running = true;
+        page.refresh();
         brightProc.running = true;
     }
     Component.onDestruction: {
         // Settings closed during the countdown: never leave an unconfirmed setup behind
+        for (const s of page.steps) Quickshell.execDetached(s.cmd); // a way back that still waits for its try
         if (page.pending && page.previous)
-            Quickshell.execDetached(["hyprctl", "eval", page.applyLua(page.previous.layout, page.previous.monitors)]);
-        if (page.modeFromHere && DisplayMode.confirming) DisplayMode.revert();
+            Quickshell.execDetached(["flock", page.lockFile, "hyprctl", "eval", page.applyLua(page.previous.layout, page.previous.monitors)]);
+        if (page.modeFromHere) DisplayMode.revert();
     }
 
     // ---------------------------------------------------------------- reading
-    Process {
+    Request {
         id: readProc
         command: ["bash", "-c",
             `hyprctl eval 'if NXD then NXD.status("${page.statusFile}") end' >/dev/null 2>&1
              printf '{"monitors":'; hyprctl monitors all -j
              printf ',"status":'; cat "${page.statusFile}" 2>/dev/null || printf 'null'
-             printf ',"saved":'; s=$(sed -n 's/^-- @state //p' "${page.uiFile}" 2>/dev/null | head -n1); printf '%s' "\${s:-null}"
+             printf ',"saved":'; "$HOME/.local/bin/nexus-lua-state" read "${page.uiFile}"
              printf '}'`]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const d = JSON.parse(text);
-                    page.lidClosed = d.status?.lid_closed === true;
-                    const s = d.saved ?? {};
-                    page.saved = { monitors: s.monitors ?? {}, layouts: s.layouts ?? {} };
-                    page.outputs = page.readOutputs(d.monitors ?? []);
-                    if (!page.outputs.some(o => o.key === page.selectedKey))
-                        page.selectedKey = (page.outputs.find(o => o.internal) ?? page.outputs[0])?.key ?? "";
-                    if (!page.pending) {
-                        page.draft = page.layoutFromActual();
-                        page.dirty = false;
-                    }
-                    page.loaded = true;
-                } catch (e) {
-                    console.warn("[Displays] could not read displays:", e);
+        onAnswered: text => {
+            try {
+                const d = JSON.parse(text);
+                page.lidClosed = d.status?.lid_closed === true;
+                const s = d.saved ?? {};
+                page.saved = { monitors: s.monitors ?? {}, layouts: s.layouts ?? {} };
+                page.outputs = page.readOutputs(d.monitors ?? []);
+                if (!page.outputs.some(o => o.key === page.selectedKey))
+                    page.selectedKey = (page.outputs.find(o => o.internal) ?? page.outputs[0])?.key ?? "";
+                if (!page.pending) {
+                    page.draft = page.layoutFromActual();
+                    page.dirty = false;
                 }
+                page.loaded = true;
+            } catch (e) {
+                console.warn("[Displays] could not read displays:", e);
             }
+            page.settled();
         }
     }
     function refresh() {
-        readProc.running = false;
-        readProc.running = true;
+        page.fresh = !stepProc.running && page.steps.length === 0;
+        readProc.ask();
     }
     Timer {
         id: refreshTimer
@@ -354,6 +357,7 @@ SettingsPage {
     property bool modeFromHere: false
     function tryMode(id) {
         if (page.pending || DisplayMode.confirming) return false;
+        if (page.later(() => page.tryMode(id))) return true;
         if (page.dirty) page.resetDraft();
         page.modeFromHere = true;
         if (!DisplayMode.select(id)) page.modeFromHere = false;
@@ -374,7 +378,7 @@ SettingsPage {
 
     // ---------------------------------------------------------------- Lua
     function applyLua(layout, monitors) {
-        return `if NXD then NXD.apply({ layout = ${page.hs.luaValue(layout)}, monitors = ${page.hs.luaValue(monitors)} }) end`;
+        return `if NXD then NXD.apply({ layout = ${page.hs.luaValue(layout)}, monitors = ${page.hs.luaValue(monitors)} }) else error("custom/displays.lua is not loaded") end`;
     }
 
     // ---------------------------------------------------------------- try / keep / revert
@@ -382,25 +386,87 @@ SettingsPage {
     property var pending: null       // { layout, monitors } being tried
     property int countdown: 0
 
+    // One command at a time, in the order of the clicks: hyprctl may take a second, and the way back must run after the
+    // try it takes back. flock keeps the same order towards commands that outlive this page.
+    readonly property string lockFile: `${Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/nexus-displays.lock`
+    property var steps: []
+    function step(cmd, done) {
+        page.steps.push({ cmd: ["flock", page.lockFile].concat(cmd), done: done });
+        page.nextStep();
+    }
+    function nextStep() {
+        if (stepProc.running || page.steps.length === 0) return;
+        const s = page.steps.shift();
+        stepProc.done = s.done;
+        stepProc.command = s.cmd;
+        stepProc.running = true;
+    }
+    Process {
+        id: stepProc
+        property var done: null
+        onExited: code => stepProc.done(code)
+        onRunningChanged: if (!stepProc.running) page.nextStep()
+    }
+    // Between a way back (or a save) and the next look at the displays nobody knows what a new change starts from.
+    // A change made meanwhile waits, the newest one only.
+    property bool settling: false
+    property bool fresh: false // the answer on its way was asked for after the last step
+    property var waiting: null
+    function later(change) {
+        if (!page.settling) return false;
+        page.waiting = change;
+        return true;
+    }
+    function settled() {
+        if (!page.settling || !page.fresh) return;
+        page.settling = false;
+        const w = page.waiting;
+        page.waiting = null;
+        if (w) w();
+    }
+    property bool trying: false    // the try has not come back yet
+    property bool keepAfter: false // "Keep" was pressed meanwhile: it is saved once it is known to work
+
     function tryApply(layout, monitors) {
         if (!page.loaded || page.pending) return;
         page.previous = { layout: page.layoutFromActual(), monitors: page.monitorsFromActual() };
         page.pending = { layout: page.copy(layout), monitors: page.copy(monitors) };
-        Quickshell.execDetached(["hyprctl", "eval", page.applyLua(page.pending.layout, page.pending.monitors)]);
+        page.trying = true;
+        page.keepAfter = false;
+        page.step(["hyprctl", "eval", page.applyLua(page.pending.layout, page.pending.monitors)], page.tryDone);
         page.countdown = 15;
         keepDialog.open();
         refreshTimer.restart();
     }
+    // refused: nothing changed, so there is nothing to keep and no countdown to wait for
+    function tryDone(code) {
+        page.trying = false;
+        if (!page.pending) return; // taken back meanwhile
+        if (code === 0) {
+            refreshTimer.restart();
+            if (page.keepAfter) page.keep();
+            return;
+        }
+        page.pending = null;
+        page.settling = true;
+        keepDialog.close();
+        refreshTimer.restart();
+        Act.say(Translation.tr("The displays were not changed"), Translation.tr("The window manager refused these settings."));
+    }
     // A per-display setting (resolution, refresh, scale, orientation, VRR) for the selected display
-    function tryChange(changes) {
-        const o = page.sel;
+    function tryChange(changes, key) {
+        key = key ?? page.sel?.key;
+        if (page.later(() => page.tryChange(changes, key))) return;
+        const o = page.outputs.find(o => o.key === key);
         if (!o || o.virtual) return;
         const mons = page.monitorsFromActual();
         mons[o.key] = Object.assign({}, mons[o.key] ?? {}, changes);
         page.tryApply(page.draft, mons);
     }
     function applyDraft() {
-        page.tryApply(page.draft, page.monitorsFromActual());
+        const draft = page.copy(page.draft); // reading the displays again resets it
+        if (page.later(() => page.tryApply(draft, page.monitorsFromActual()))) return;
+        page.tryApply(draft, page.monitorsFromActual());
     }
     function resetDraft() {
         page.draft = page.layoutFromActual();
@@ -409,6 +475,7 @@ SettingsPage {
     function keep() {
         const p = page.pending;
         if (!p) return;
+        if (page.trying) { page.keepAfter = true; return; }
         const st = page.copy(page.saved);
         st.monitors = Object.assign({}, st.monitors ?? {}, p.monitors);
         st.layouts = st.layouts ?? {};
@@ -416,16 +483,19 @@ SettingsPage {
         st.layouts[page.setKey] = p.layout;
         page.saved = st;
         page.pending = null;
+        page.settling = true;
         page.dirty = false;
         keepDialog.close();
         const lua = "-- Generated by NexusOS Settings → Displays. Changes made by hand are overwritten; use the Settings app.\n"
             + "-- Loaded by custom/displays.lua. Displays are keyed by description (make model serial).\n"
             + `-- @state ${JSON.stringify(st)}\n\n`
             + `if NXD then\n    NXD.state = ${page.hs.luaValue(st, "    ")}\nend\n`;
-        saveProc.command = ["bash", "-c",
-            `printf '%s' "$1" > "$2.tmp" && mv -f "$2.tmp" "$2" && hyprctl eval 'dofile("'"$2"'") if NXD then NXD.apply() end' >/dev/null`,
-            "nexus-displays", lua, page.uiFile];
-        saveProc.running = true;
+        page.step(["bash", "-c",
+            `printf '%s' "$1" | "$HOME/.local/bin/nexus-lua-state" write "$2" && hyprctl eval 'dofile("'"$2"'") if NXD then NXD.apply() end' >/dev/null`,
+            "nexus-displays", lua, page.uiFile], code => {
+                refreshTimer.restart();
+                if (code !== 0) Act.say(Translation.tr("The display settings were not saved"), Translation.tr("They are lost at the next start. Is the disk full?"));
+            });
         // The old Displays page saved rules per connector in settings-ui.lua: those would override these
         for (const name of Object.keys(page.hs.state.monitors ?? {})) page.hs.setMonitor(name, null);
         // Primary display: notifications pop up there (the top bar and dock show on every display)
@@ -437,14 +507,16 @@ SettingsPage {
         refreshTimer.restart();
     }
     function revert() {
-        if (page.previous) Quickshell.execDetached(["hyprctl", "eval", page.applyLua(page.previous.layout, page.previous.monitors)]);
+        if (page.pending && page.previous) {
+            page.settling = true;
+            page.step(["hyprctl", "eval", page.applyLua(page.previous.layout, page.previous.monitors)], code => {
+                refreshTimer.restart();
+                if (code !== 0) Act.say(Translation.tr("The display settings from before did not come back"), Translation.tr("The window manager refused them."));
+            });
+        }
         page.pending = null;
         keepDialog.close();
         refreshTimer.restart();
-    }
-    Process {
-        id: saveProc
-        onExited: code => { if (code !== 0) console.warn("[Displays] saving failed with code", code); }
     }
 
     function setDockOn(v) {
@@ -688,32 +760,33 @@ SettingsPage {
                             }
 
                             MouseArea {
+                                id: tileMouse
+                                preventStealing: true // the page must not take the screen for a scroll
                                 anchors.fill: parent
                                 hoverEnabled: true
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton // right while holding: back where it was
                                 cursorShape: tile.movable ? (tile.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : (tile.o.virtual ? Qt.ArrowCursor : Qt.PointingHandCursor)
-                                property point grab
-                                property bool moved: false
-                                onPressed: mouse => {
-                                    page.selectedKey = tile.o.key;
-                                    grab = Qt.point(mouse.x, mouse.y);
-                                    moved = false;
+                                onPressed: mouse => { if (mouse.button === Qt.LeftButton) page.selectedKey = tile.o.key; }
+                            }
+                            Grab {
+                                id: tileHand
+                                area: tileMouse; space: canvas; item: tile; threshold: 4
+                                armed: tile.movable
+                                function done() {
+                                    ghost.visible = false;
+                                    // keep the dragged tile under the pointer's scale until the move animates
+                                    tile.dragging = false;
+                                    canvas.frozen = null;
                                 }
-                                onPositionChanged: mouse => {
-                                    if (!pressed || !tile.movable) return;
-                                    const p = mapToItem(canvas, mouse.x, mouse.y);
-                                    if (!moved && Math.hypot(mouse.x - grab.x, mouse.y - grab.y) < 4) return;
-                                    if (!moved) {
-                                        moved = true;
-                                        canvas.frozen = canvas.geo;
-                                        tile.dragX = tile.x;
-                                        tile.dragY = tile.y;
-                                        tile.dragging = true;
-                                    }
-                                    tile.dragX = p.x - grab.x;
-                                    tile.dragY = p.y - grab.y;
+                                onStarted: {
+                                    canvas.frozen = canvas.geo;
+                                    tile.dragX = itemX; tile.dragY = itemY;
+                                    tile.dragging = true;
+                                }
+                                onMoved: {
+                                    tile.dragX = itemX; tile.dragY = itemY;
                                     // where it would land
-                                    const g = canvas.frozen;
-                                    const s = page.sizeOf(tile.o.key);
+                                    const g = canvas.frozen, s = page.sizeOf(tile.o.key);
                                     const sp = page.snap((tile.dragX - g.ox) / g.f, (tile.dragY - g.oy) / g.f, s.w, s.h, page.rects(page.draft, tile.o.key), canvas.snapTolerance);
                                     ghost.x = g.ox + sp.x * g.f;
                                     ghost.y = g.oy + sp.y * g.f;
@@ -721,20 +794,12 @@ SettingsPage {
                                     ghost.height = tile.height;
                                     ghost.visible = true;
                                 }
-                                onReleased: {
-                                    if (!tile.dragging) return;
+                                onDropped: {
                                     const g = canvas.frozen;
-                                    ghost.visible = false;
                                     page.moveTo(tile.o.key, (tile.dragX - g.ox) / g.f, (tile.dragY - g.oy) / g.f);
-                                    // keep the dragged tile under the pointer's scale until the move animates
-                                    tile.dragging = false;
-                                    canvas.frozen = null;
+                                    done();
                                 }
-                                onCanceled: {
-                                    ghost.visible = false;
-                                    tile.dragging = false;
-                                    canvas.frozen = null;
-                                }
+                                onCancelled: done()
                             }
                         }
                     }

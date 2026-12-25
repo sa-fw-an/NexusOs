@@ -9,7 +9,7 @@ QuickToggleModel {
     statusText: toggled ? Translation.tr("Listening...") : sourceIsMonitor ? Translation.tr("System sound") : Translation.tr("Microphone")
     icon: toggled ? "music_cast" : (sourceIsMonitor ? "music_note" : "frame_person_mic")
 
-    tooltipText: Translation.tr("Recognize music | Right-click to toggle source")
+    tooltipText: Translation.tr("Recognise music | Right-click to toggle source")
 
     mainAction: () => {
         SongRec.toggleRunning()

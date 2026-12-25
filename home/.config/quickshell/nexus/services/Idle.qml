@@ -13,15 +13,16 @@ Singleton {
     property alias inhibit: idleInhibitor.enabled
     inhibit: false
 
+    Component.onCompleted: if (Persistent.ready) root.restore()
     Connections {
         target: Persistent
-        function onReadyChanged() {
-            if (!Persistent.isNewHyprlandInstance) {
-                root.inhibit = Persistent.states.idle.inhibit;
-            } else {
-                Persistent.states.idle.inhibit = root.inhibit;
-            }
-        }
+        function onReadyChanged() { root.restore(); }
+    }
+    function restore() {
+        if (!Persistent.isNewHyprlandInstance)
+            root.inhibit = Persistent.states.idle.inhibit;
+        else
+            Persistent.states.idle.inhibit = root.inhibit;
     }
 
     function toggleInhibit(active = null) {

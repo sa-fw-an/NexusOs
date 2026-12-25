@@ -8,12 +8,15 @@
 #   installed         packages you installed yourself
 #   installed-info N  details of an installed package
 #   install NAME...   install (asks for the password and confirmation)
+#   gui-install NAME...     install without questions; the password is asked in a window (pkexec: 126/127 = not allowed)
+#   gui-install-file FILE   the same for a package file you have (Ubuntu only)
+#   size NAME...      bytes to download and bytes on the disk, for what is not installed yet ("snap" follows when it only fetches a snap)
 #   remove NAME...    remove, with the dependencies nothing else needs
 #   can-check         exit 0 if updates can be listed without root
 #   updates           "name old -> new" per line; exit 0 = updates, 2 = none, 1 = error (offline, lock)
 #   count             number of updates (same exit codes)
 #   updates-aur       the same list for AUR packages (Arch only, otherwise empty)
-#   upgrade [--gui]   upgrade everything; --gui asks through polkit instead of sudo
+#   upgrade [--gui]   upgrade everything; --gui asks nothing but the password, in a window (126/127 = not allowed)
 #   upgrade-aur       upgrade AUR packages (Arch only)
 #   is-busy           exit 0 while a package manager is working
 #   version NAME      installed version ("kernel" = the running kernel's package on Arch, the newest installed kernel on Ubuntu)
@@ -42,11 +45,21 @@ arch_info()           { pacman -Sii "$@"; }
 arch_installed()      { pacman -Qqe; }
 arch_installed_info() { pacman -Qi "$@"; }
 arch_install()        { sudo pacman -S --needed "$@"; }
+arch_gui_install()    { pkexec pacman -S --needed --noconfirm --noprogressbar -- "$@"; }
+arch_gui_install_file() { echo "nexus-pkg: not on this system" >&2; return 1; }
+arch_size() {
+    local new; new=$(pacman -Sp --print-format '%n' --needed -- "$@" 2>/dev/null) && [ -n "$new" ] || return 1
+    # shellcheck disable=SC2086
+    LC_ALL=C pacman -Si $new | awk '
+        function b(v, u) { return v * (u == "GiB" ? 1073741824 : u == "MiB" ? 1048576 : u == "KiB" ? 1024 : 1) }
+        /^Name /{ n = $3; if (seen[n]++) n = "" }   # the same name in a second repository
+        n && /^Download Size/{ d += b($4, $5) }  n && /^Installed Size/{ i += b($4, $5) }  END { printf "%.0f %.0f\n", d, i }'
+}
 arch_remove()         { sudo pacman -Rns "$@"; }
 arch_can_check()      { command -v checkupdates >/dev/null; }
 arch_updates()        { checkupdates; }
 arch_updates_aur()    { if command -v yay >/dev/null; then yay -Qua 2>/dev/null; fi; }
-arch_upgrade()        { if [ "${1:-}" = --gui ]; then pkexec pacman -Syu; else sudo pacman -Syu; fi; }
+arch_upgrade()        { if [ "${1:-}" = --gui ]; then pkexec pacman -Syu --noconfirm --noprogressbar; else sudo pacman -Syu; fi; }
 arch_upgrade_aur()    { yay -Sua; }
 arch_is_busy()        { pidof yay paru dnf zypper apt apx xbps snap apk yum epsi pikman || ls /var/lib/pacman/db.lck; }
 # the running kernel's package: from its name when its files are gone (an upgrade removes them at once)
@@ -64,6 +77,20 @@ ubuntu_info()           { apt-cache show --no-all-versions "$@"; }
 ubuntu_installed()      { apt-mark showmanual; }
 ubuntu_installed_info() { dpkg-query -s "$@"; }
 ubuntu_install()        { sudo apt-get install "$@"; }
+# the lists are refreshed first: apt can do that without touching anything else
+ubuntu_gui_install()    { pkexec sh -c 'export DEBIAN_FRONTEND=noninteractive; apt-get update -q; exec apt-get install -y -q -o Acquire::Retries=3 -- "$@"' sh "$@"; }
+ubuntu_gui_install_file() { case "$1" in /*.deb) [ -f "$1" ] && pkexec sh -c 'DEBIAN_FRONTEND=noninteractive exec apt-get install -y -q -o Acquire::Retries=3 -- "$1"' sh "$1" ;; *) echo "nexus-pkg: not a package file" >&2; return 1 ;; esac; }
+ubuntu_size() {
+    LC_ALL=C apt-get -o Debug::NoLocking=1 -o APT::Sandbox::User= --print-uris -y install -- "$@" 2>/dev/null | awk '
+        function b(v, u) { gsub(",", "", v); return v * (u == "GB" ? 1e9 : u == "MB" ? 1e6 : u == "kB" ? 1e3 : 1) }
+        /^Need to get/{ v = $4; u = $5; if (index(v, "/")) { split($4 " " $5, a, "/"); split(a[1], x, " "); v = x[1]; u = x[2] ? x[2] : u; if ($5 ~ /\//) { split($5, y, "/"); u = y[1] } } d = b(v, u); ok = 1 }
+        /disk space will be used/{ i = b($4, $5); ok = 1 }
+        /Installed size|Space needed/{ if (match($0, /[0-9.,]+ [kMG]?B/)) { split(substr($0, RSTART, RLENGTH), z, " "); i = b(z[1], z[2]); ok = 1 } }
+        /Download size/{ if (match($0, /[0-9.,]+ [kMG]?B/)) { split(substr($0, RSTART, RLENGTH), z, " "); d = b(z[1], z[2]); ok = 1 } }
+        END { if (!ok) exit 1; printf "%.0f %.0f\n", d, i }' || return 1
+    # some packages are only a wrapper: a third word says that the program itself comes as a snap
+    if LC_ALL=C apt-cache policy -- "$@" 2>/dev/null | grep -q '^  Candidate: .*snap'; then echo snap; fi
+}
 ubuntu_remove()         { sudo apt-get remove --autoremove "$@"; }
 ubuntu_can_check()      { command -v apt-get >/dev/null; }
 # Like checkupdates: refresh a private copy of the package lists (no root, the system's lists stay untouched),
@@ -87,7 +114,8 @@ ubuntu_updates() {
 }
 ubuntu_updates_aur()    { :; }
 ubuntu_upgrade() {      # --with-new-pkgs: a new kernel or library may come in, nothing is ever removed
-    if [ "${1:-}" = --gui ]; then pkexec sh -c 'apt-get update && apt-get upgrade --with-new-pkgs'
+    if [ "${1:-}" = --gui ]; then # changed settings files are kept, the new ones are put beside them
+        pkexec sh -c 'export DEBIAN_FRONTEND=noninteractive; apt-get update -q && exec apt-get upgrade --with-new-pkgs -y -q -o Acquire::Retries=3 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold'
     else sudo apt-get update && sudo apt-get upgrade --with-new-pkgs; fi
 }
 ubuntu_upgrade_aur()    { :; }
@@ -130,7 +158,7 @@ case "$cmd" in
     tool)    [ "$B" = arch ] && echo pacman || echo apt ;;
     source)  os_name ;;
     count)   out=$("${B}_updates"); rc=$?; [ $rc = 1 ] && exit 1; printf '%s' "$out" | grep -c .; exit $rc ;;
-    info|installed-info|install|remove|version)
+    info|installed-info|install|gui-install|gui-install-file|size|remove|version)
         [ $# -gt 0 ] || { echo "nexus-pkg $cmd: which package?" >&2; exit 64; }
         "${B}_${cmd//-/_}" "$@" ;;
     search|installed|can-check|updates|updates-aur|upgrade|upgrade-aur|is-busy|last-upgrade|reboot-needed)

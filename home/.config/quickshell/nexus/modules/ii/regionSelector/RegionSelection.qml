@@ -199,10 +199,13 @@ PanelWindow {
         root.targetedRegionHeight = 0;
     }
 
-    property real regionWidth: Math.abs(draggingX - dragStartX)
-    property real regionHeight: Math.abs(draggingY - dragStartY)
-    property real regionX: Math.min(dragStartX, draggingX)
-    property real regionY: Math.min(dragStartY, draggingY)
+    // set by the pointer, the W and F keys and the buttons. Not bindings: the first assignment would end them, and a
+    // second selection would then not follow the pointer any more.
+    property real regionWidth: 0
+    property real regionHeight: 0
+    property real regionX: 0
+    property real regionY: 0
+    function setRegion(x, y, w, h) { root.regionX = x; root.regionY = y; root.regionWidth = w; root.regionHeight = h; }
 
     // Screenshot stuff
     TempScreenshotProcess {
@@ -423,13 +426,40 @@ PanelWindow {
     MouseArea {
         id: mouseArea
         anchors.fill: parent
-        cursorShape: Qt.CrossCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         hoverEnabled: true
 
-        // Controls
+        // Controls. In the review the finished selection can be moved (inside) and resized (edges, corners), as in the
+        // screenshot tools of macOS, GNOME and KDE; anywhere else starts a new one. A right click while dragging gives up.
+        readonly property int slip: 5 // px a hand may slip in a click
+        property string part: ""      // what is dragged: "" new selection, "in" the whole, or edges: any of n s e w
+        property var before: null     // the selection as it was, for giving up
+        property bool moved: false
+        function partAt(x, y) {
+            if (root.phase !== RegionSelection.Phase.Review || !root.isShot || !root.hasRegion) return "";
+            const l = root.regionX, t = root.regionY, w = root.regionWidth, h = root.regionHeight, m = 10;
+            if (x < l - m || x > l + w + m || y < t - m || y > t + h + m) return "";
+            const ix = Math.min(m, w / 4), iy = Math.min(m, h / 4);
+            return ((y < t + iy ? "n" : y > t + h - iy ? "s" : "") + (x < l + ix ? "w" : x > l + w - ix ? "e" : "")) || "in";
+        }
+        readonly property string over: root.dragging ? part : containsMouse ? partAt(mouseX, mouseY) : ""
+        cursorShape: ({ "in": root.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor, n: Qt.SizeVerCursor, s: Qt.SizeVerCursor, e: Qt.SizeHorCursor, w: Qt.SizeHorCursor,
+            nw: Qt.SizeFDiagCursor, se: Qt.SizeFDiagCursor, ne: Qt.SizeBDiagCursor, sw: Qt.SizeBDiagCursor })[over] ?? Qt.CrossCursor
+        function giveUp() {
+            if (!root.dragging) return;
+            root.dragging = false;
+            root.points = [];
+            const r = before;
+            root.setRegion(r.x, r.y, r.w, r.h);
+            if (r.review) root.phase = RegionSelection.Phase.Review;
+        }
+        onCanceled: giveUp()
         onPressed: (mouse) => {
-            if (root.phase === RegionSelection.Phase.Review) root.phase = RegionSelection.Phase.Select;   // drag a new selection
+            if (pressedButtons !== mouse.button) { giveUp(); return; }
+            before = { x: root.regionX, y: root.regionY, w: root.regionWidth, h: root.regionHeight, review: root.phase === RegionSelection.Phase.Review };
+            part = partAt(mouse.x, mouse.y);
+            moved = false;
+            root.points = [];
             root.dragStartX = mouse.x;
             root.dragStartY = mouse.y;
             root.draggingX = mouse.x;
@@ -438,11 +468,12 @@ PanelWindow {
             root.mouseButton = mouse.button;
         }
         onReleased: (mouse) => {
-            // Detect if it was a click -> Try to select targeted region
-            if (root.draggingX === root.dragStartX && root.draggingY === root.dragStartY) {
-                if (root.targetedRegionValid()) {
-                    root.setRegionToTargeted();
-                }
+            if (!root.dragging || mouse.button !== root.mouseButton) return;
+            if (!moved) {
+                if (part !== "") { root.dragging = false; return; } // a click on the finished selection keeps it
+                root.setRegion(0, 0, 0, 0);
+                if (root.targetedRegionValid()) root.setRegionToTargeted();
+                else if (root.isShot) root.selectScreen(); // a click on empty space: the whole screen
             }
             // Circle dragging?
             else if (root.selectionMode === RegionSelection.SelectionMode.Circle) {
@@ -452,16 +483,11 @@ PanelWindow {
                 const minX = Math.min(...dragPoints.map(p => p.x));
                 const maxY = Math.max(...dragPoints.map(p => p.y));
                 const minY = Math.min(...dragPoints.map(p => p.y));
-                root.regionX = minX - padding;
-                root.regionY = minY - padding;
-                root.regionWidth = maxX - minX + padding * 2;
-                root.regionHeight = maxY - minY + padding * 2;
+                root.setRegion(minX - padding, minY - padding, maxX - minX + padding * 2, maxY - minY + padding * 2);
             }
+            root.dragging = false;
             if (root.isShot) {
-                if (!root.hasRegion && !(root.draggingX === root.dragStartX && root.draggingY === root.dragStartY && root.targetedRegionValid()))
-                    root.selectScreen();               // a click on empty space: the whole screen
                 root.clampRegion();
-                root.dragging = false;
                 root.phase = RegionSelection.Phase.Review;
                 return;
             }
@@ -470,13 +496,24 @@ PanelWindow {
         onPositionChanged: (mouse) => {
             root.updateTargetedRegion(mouse.x, mouse.y);
             if (!root.dragging) return;
+            const dx = mouse.x - root.dragStartX, dy = mouse.y - root.dragStartY;
+            if (!moved && Math.hypot(dx, dy) <= slip) return;
+            if (!moved) { moved = true; if (part === "") root.phase = RegionSelection.Phase.Select; }
             root.draggingX = mouse.x;
             root.draggingY = mouse.y;
-            root.dragDiffX = mouse.x - root.dragStartX;
-            root.dragDiffY = mouse.y - root.dragStartY;
+            root.dragDiffX = dx;
+            root.dragDiffY = dy;
             root.points.push({ x: mouse.x, y: mouse.y });
+            const b = before, W = root.screen.width, H = root.screen.height, lim = (v, hi) => Math.max(0, Math.min(hi, v));
+            if (part === "") root.setRegion(Math.min(root.dragStartX, mouse.x), Math.min(root.dragStartY, mouse.y), Math.abs(dx), Math.abs(dy));
+            else if (part === "in") root.setRegion(lim(b.x + dx, W - b.w), lim(b.y + dy, H - b.h), b.w, b.h);
+            else { // an edge pulled past the opposite one turns the selection over
+                const x1 = lim(b.x + (part.includes("w") ? dx : 0), W), x2 = lim(b.x + b.w + (part.includes("e") ? dx : 0), W);
+                const y1 = lim(b.y + (part.includes("n") ? dy : 0), H), y2 = lim(b.y + b.h + (part.includes("s") ? dy : 0), H);
+                root.setRegion(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+            }
         }
-        
+
         Loader {
             z: 2
             anchors.fill: parent
@@ -712,7 +749,7 @@ PanelWindow {
         // hint before the first drag
         Rectangle {
             z: 3
-            visible: root.isShot && root.phase === RegionSelection.Phase.Select && !root.dragging
+            visible: root.phase === RegionSelection.Phase.Select && !root.dragging
             anchors.horizontalCenter: parent.horizontalCenter
             y: 76
             width: hintText.implicitWidth + 28
@@ -722,7 +759,16 @@ PanelWindow {
             StyledText {
                 id: hintText
                 anchors.centerIn: parent
-                text: Translation.tr("Drag to select  ·  click a window  ·  click anywhere else for the whole screen  ·  Esc cancels")
+                // each part only while it is true: circling has no windows to click, and a setting can turn them off
+                readonly property bool circle: root.selectionMode === RegionSelection.SelectionMode.Circle
+                readonly property string purpose: root.isShot ? (circle ? Translation.tr("Draw around what you want") : Translation.tr("Drag to select"))
+                    : root.action === RegionSelection.SnipAction.RecordWithSound ? (circle ? Translation.tr("Draw around the area to record, with sound") : Translation.tr("Drag over the area to record, with sound"))
+                    : root.action === RegionSelection.SnipAction.Record ? (circle ? Translation.tr("Draw around the area to record") : Translation.tr("Drag over the area to record"))
+                    : root.action === RegionSelection.SnipAction.CharRecognition ? (circle ? Translation.tr("Draw around text to copy it") : Translation.tr("Drag over text to copy it"))
+                    : circle ? Translation.tr("Draw around a picture to look it up with Google Lens") : Translation.tr("Drag over a picture to look it up with Google Lens")
+                text: [purpose, root.enableWindowRegions ? Translation.tr("click a window") : "",
+                    root.isShot ? (root.enableWindowRegions ? Translation.tr("click anywhere else for the whole screen") : Translation.tr("click for the whole screen")) : "",
+                    Translation.tr("Esc cancels")].filter(t => t !== "").join("  ·  ")
                 font.pixelSize: Appearance.font.pixelSize.smallie
                 color: Appearance.m3colors.m3onSurface
             }
@@ -732,7 +778,7 @@ PanelWindow {
         Rectangle {
             id: shotBar
             z: 20
-            visible: root.isShot && root.phase === RegionSelection.Phase.Review
+            visible: root.isShot && root.phase === RegionSelection.Phase.Review && !root.dragging
             readonly property real below: root.regionY + root.regionHeight + 14
             readonly property bool fitsBelow: below + height + 12 < parent.height
             readonly property bool fitsAbove: root.regionY - height - 54 > 0

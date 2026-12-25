@@ -49,6 +49,9 @@ pre_process() {
     # settings portal). gtk-{3,4}.0/settings.ini carry no theme/prefer-dark keys, so light really reaches GTK3.
     # Written only when changed (omarchy-theme-set-gnome set_if_changed), so a repeat switch triggers no app restyle.
     set_if_changed() { [[ "$(gsettings get "$1" "$2" 2>/dev/null)" == "'$3'" ]] || gsettings set "$1" "$2" "$3"; }
+    # GTK apps draw their own buttons and GNOME's default is only an X: minimise and maximise too, as every other window has.
+    # Only over that default, never over a choice of yours.
+    [[ "$(gsettings get org.gnome.desktop.wm.preferences button-layout 2>/dev/null)" != "'appmenu:close'" ]] || gsettings set org.gnome.desktop.wm.preferences button-layout ':minimize,maximize,close'
     # Settings > Accessibility > High contrast swaps GTK 3 to the built-in HighContrast themes; keep that
     local hc; hc=$(gsettings get org.gnome.desktop.a11y.interface high-contrast 2>/dev/null)
     if [[ "$mode_flag" == "dark" ]]; then
@@ -60,10 +63,18 @@ pre_process() {
         [[ "$hc" == "true" ]] && set_if_changed org.gnome.desktop.interface gtk-theme 'HighContrast' \
             || set_if_changed org.gnome.desktop.interface gtk-theme 'adw-gtk3'
     fi
+    # the setting is the only place that remembers the mode, and gsettings is silent when the disk is full
+    if [[ "$mode_flag" == dark || "$mode_flag" == light ]] && [[ "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null)" != "'prefer-$mode_flag'" ]]; then
+        notify-send -a NexusOS -i dialog-warning-symbolic "${mode_flag^} mode was not saved" "Is the disk full? At the next login it is as it was before."
+    fi
 
     if [ ! -d "$CACHE_DIR"/user/generated ]; then
         mkdir -p "$CACHE_DIR"/user/generated
     fi
+}
+
+icons_now() { # the icons get their colour while the terminal's is still being made: all change together
+    python3 "$XDG_CONFIG_HOME/nexusos/theme/nexus-icons.py" 9>&- >/dev/null 2>&1 &
 }
 
 post_process() {
@@ -160,9 +171,18 @@ preset_generate() { # mode, matugen config ("" = default), scss output, wallpape
     return $rc
 }
 
+same_request() { # do the settings still ask for the colours this run was started for?
+    local before="$CFG_WALL|$CFG_TYPE|$CFG_ACCENT|$CFG_PRESET"
+    read_config
+    [[ "$CFG_WALL|$CFG_TYPE|$CFG_ACCENT|$CFG_PRESET" == "$before" ]]
+}
+
 precompute_mode() { # generate a mode's outputs into its cache without touching the live files
     local mode="$1" type="$2" color_flag="$3" color="$4"
     local C="$MODES_DIR/$mode" T="$MODES_DIR/.$mode.tmp" key img src name out
+    # one at a time: two wallpapers chosen within seconds shared $T and mixed their colours in the cache
+    exec 7>"$STATE_DIR/user/generated/.precompute.lock"; flock 7
+    same_request || return 0 # a newer change prepares its own
     key="$(cache_key "$mode")"
     img="$(resolve_mode_image "$CFG_WALL" "$mode")"
     src="$(colour_source "$img")"
@@ -199,6 +219,8 @@ precompute_mode() { # generate a mode's outputs into its cache without touching 
         [[ "$out" == "$STATE_DIR/user/generated/colors.json" ]] && cp "$T/tpl/$name" "$T/colors.json"
     done < <(list_templates)
     [[ -s "$T/colors.json" ]] || { rm -rf "$T"; return 1; }
+    exec 9>"$LOCK_FILE"; flock 9 # a light/dark switch may be reading the cache
+    same_request || { rm -rf "$T"; return 0; }
     mkdir -p "$C"; rm -f "$C/key"; rm -rf "$C/tpl"
     mv "$T/tpl" "$C/tpl"; mv "$T/material_colors.scss" "$C/material_colors.scss"; mv "$T/colors.json" "$C/colors.json"
     printf '%s\n' "$key" > "$C/key"
@@ -209,10 +231,10 @@ icons_for_mode() { # NexusOS icon theme: folder tint uses the *fixed* colours, s
                    # only flips Inherits (Papirus <-> Papirus-Dark); regenerate only if the tint changed.
     local mode="$1" D="$HOME/.local/share/icons/NexusOS" tint inh
     tint=$(jq -r '[.primary_fixed_dim, .on_primary_fixed_variant] | join(" ")' "$STATE_DIR/user/generated/colors.json")
-    if [[ -f "$D/index.theme" && -f "$D/.nexus-tint" && "$(<"$D/.nexus-tint")" == "$tint" ]]; then
+    if [[ -f "$D/index.theme" && -f "$D/.accent" && -f "$D/.nexus-tint" && "$(<"$D/.nexus-tint")" == "$tint" ]]; then
         if [[ "$mode" == "dark" ]]; then inh="NexusOS-Tela-dark,NexusOS-Tela,Papirus-Dark,breeze-dark,hicolor"; else inh="NexusOS-Tela,Papirus,breeze,hicolor"; fi
         sed "s/^Inherits=.*/Inherits=$inh/" "$D/index.theme" > "$D/index.theme.tmp" && mv "$D/index.theme.tmp" "$D/index.theme"
-        touch "$D"
+        python3 "$XDG_CONFIG_HOME/nexusos/theme/nexus-icons.py" use >/dev/null 2>&1 # the name for this mode: open apps follow
     else
         python3 "$XDG_CONFIG_HOME/nexusos/theme/nexus-icons.py" >/dev/null 2>&1 && printf '%s' "$tint" > "$D/.nexus-tint"
     fi
@@ -222,8 +244,7 @@ app_theme_for_mode() { # Qt (qt6ct + kdeglobals) and icons, after the palette is
     local mode="$1"
     exec 8>"$STATE_DIR/user/generated/.apptheme.lock"; flock 8
     [[ "$(gsettings get org.gnome.desktop.interface color-scheme)" == "'prefer-$mode'" ]] || return 0
-    python3 "$XDG_CONFIG_HOME/nexusos/theme/nexus-qt.py" >/dev/null 2>&1 &
-    icons_for_mode "$mode" &
+    { icons_for_mode "$mode"; python3 "$XDG_CONFIG_HOME/nexusos/theme/nexus-qt.py" >/dev/null 2>&1; } & # Qt takes the icon name of the first
     "$XDG_CONFIG_HOME/nexusos/theme/nexus-brave.sh" >/dev/null 2>&1 & # Brave theme colour follows the mode too
     wait
 }
@@ -265,6 +286,11 @@ check_and_prompt_upscale() {
             img_height=$(identify -format "%h" "$img" 2>/dev/null)
         fi
         if [[ "$img_width" -lt "$min_width_desired" || "$img_height" -lt "$min_height_desired" ]]; then
+            # without the program that enlarges pictures, and without yay to get it, there is nothing to choose
+            if ! command -v upscayl &>/dev/null && ! command -v yay &>/dev/null; then
+                notify-send "This picture is smaller than your screen" "It may look a little soft (${img_width}x${img_height} on ${min_width_desired}x${min_height_desired})." -a "Wallpaper switcher"
+                return
+            fi
             action=$(notify-send "Upscale?" \
                 "Image resolution (${img_width}x${img_height}) is lower than screen resolution (${min_width_desired}x${min_height_desired})" \
                 -A "open_upscayl=Open Upscayl"\
@@ -335,17 +361,59 @@ EOF
     chmod +x "$RESTORE_SCRIPT"  # Hyprland execs it at login
 }
 
+# through the running desktop: a file written here raced with a setting being saved at the same moment
+set_option() { "$HOME/.local/bin/nexus-config-set" "$1" "$(jq -n --arg v "$2" '$v')"; }
+
+# The newest wallpaper asked for. A run that is no longer it stops: its colours would only be replaced again.
+WALL_LAST="$STATE_DIR/user/generated/.switchwall.newest"
+WALL_RUN=""   # this run's mark; empty = it sets no wallpaper
+WALL_ONLY=""  # it sets nothing else (no light/dark, type or colour that would be lost), so it may stop
+WALL_SHOWN="" # already on the desktop
+WALL_PICKED="" # chosen in the file window: that moment counts, not the one the window was opened
+WALL_FROM=""  # a run that keeps the wallpaper (light/dark, a palette): the one it started from
+wallpaper_now() { jq -r '.background.wallpaperPath' "$SHELL_CONFIG_FILE" 2>/dev/null || echo ""; }
+newest_wallpaper() { [[ -z "$WALL_RUN" || "$(cat "$WALL_LAST" 2>/dev/null)" == "$WALL_RUN" ]]; }
+claim() { # FILE [WORD]: writes this run's mark there, unless a later click has one; fails then. Lock 8 is held
+    # "<boot> <when this process was made> <pid>": clicks close together get here in any order, the last click counts
+    local boot lb lt lp x st; read -r boot < /proc/sys/kernel/random/boot_id; read -r st < /proc/$$/stat; st=(${st##*) }); st=${WALL_PICKED:-${st[19]}}
+    CLAIM="$boot $st $$"
+    { read -r lb lt lp x < "$1"; } 2>/dev/null
+    if [[ "$lb" == "$boot" && "$lt" =~ ^[0-9]+$ ]] && (( lt > st || (lt == st && lp > $$) )); then return 1; fi
+    printf '%s' "$CLAIM${2:+ $2}" > "$1"
+}
+# Light or dark: the last click counts as well. The shell sends the mode of that moment with every picture; such a run is
+# often overtaken by a light/dark click right after it, and put the old mode back
+claim_mode() { WALL_PICKED="" claim "$WALL_LAST.mode" "$mode_flag"; }
+newest_mode() { local b s p m; { read -r b s p m < "$WALL_LAST.mode"; } 2>/dev/null; [[ "$m" == dark || "$m" == light ]] && printf %s "$m" || printf %s "$mode_flag"; }
+later_mode() { # light or dark, when that was clicked after this run was made
+    local b s p m boot st; { read -r b s p m < "$WALL_LAST.mode"; } 2>/dev/null
+    read -r boot < /proc/sys/kernel/random/boot_id; read -r st < /proc/$$/stat; st=(${st##*) })
+    if [[ "$b" == "$boot" && "$s" =~ ^[0-9]+$ && ( "$m" == dark || "$m" == light ) ]] && (( s > st[19] || (s == st[19] && p > $$) )); then printf %s "$m"; fi
+}
+stop_if_old() { [[ -z "$WALL_ONLY" ]] || newest_wallpaper || exit 0; }
+show_wallpaper_now() { # [variant]: the -dark/-light brother will be shown instead, so not this one now
+    if is_video "$imgpath"; then
+        command -v mpvpaper >/dev/null && command -v ffmpeg >/dev/null || return 0 # it may not come to anything
+    fi
+    { flock -w 10 8
+      claim "$WALL_LAST" || { WALL_RUN="$CLAIM"; return 0; }
+      WALL_RUN="$CLAIM"
+      if [[ -z "${1:-}" ]] && ! is_video "$imgpath"; then set_wallpaper_path "$imgpath" 8>&-; WALL_SHOWN="$imgpath"; fi; } 8>"$WALL_LAST.lock"
+}
+
 set_wallpaper_path() {
     local path="$1"
+    [[ "$path" != "$WALL_SHOWN" ]] && newest_wallpaper || return 0
+    [[ -z "$WALL_FROM" || "$(wallpaper_now)" == "$WALL_FROM" ]] || return 0 # another one was chosen meanwhile
     if [ -f "$SHELL_CONFIG_FILE" ]; then
-        jq --arg path "$path" '.background.wallpaperPath = $path' "$SHELL_CONFIG_FILE" > "$SHELL_CONFIG_FILE.tmp" && mv "$SHELL_CONFIG_FILE.tmp" "$SHELL_CONFIG_FILE"
+        set_option background.wallpaperPath "$path"
     fi
 }
 
 set_thumbnail_path() {
     local path="$1"
     if [ -f "$SHELL_CONFIG_FILE" ]; then
-        jq --arg path "$path" '.background.thumbnailPath = $path' "$SHELL_CONFIG_FILE" > "$SHELL_CONFIG_FILE.tmp" && mv "$SHELL_CONFIG_FILE.tmp" "$SHELL_CONFIG_FILE"
+        set_option background.thumbnailPath "$path"
     fi
 }
 
@@ -407,22 +475,29 @@ switch() {
             fi
             if [ ${#missing_deps[@]} -gt 0 ]; then
                 echo "Missing deps: ${missing_deps[*]}"
-                if [[ "$("$HOME/.local/bin/nexus-pkg" backend)" != arch ]]; then
-                    notify-send -a "Wallpaper switcher" -c "im.error" "Can't switch to video wallpaper" "Missing: ${missing_deps[*]}. mpvpaper is not in the $("$HOME/.local/bin/nexus-pkg" source) archive."
+                missing=() by_yay=''
+                for dep in "${missing_deps[@]}"; do
+                    "$HOME/.local/bin/nexus-pkg" info "$dep" &>/dev/null || missing+=("$dep")
+                done
+                if [ ${#missing[@]} -gt 0 ] && command -v yay &>/dev/null; then by_yay=1; missing=(); fi # Arch: from the AUR
+                if [ ${#missing[@]} -gt 0 ]; then
+                    notify-send -a "Wallpaper switcher" -c "im.error" "Can't switch to video wallpaper" "It needs ${missing[*]}, which is not in the $("$HOME/.local/bin/nexus-pkg" source) archive."
                     exit 0
                 fi
-                echo "Arch: sudo pacman -S ${missing_deps[*]}"
                 flock -u 9 # the question may stay open for a while: let colour changes through
                 action=$(notify-send \
                     -a "Wallpaper switcher" \
                     -c "im.error" \
-                    -A "install_arch=Install (Arch)" \
+                    -A "install_arch=Install" \
                     "Can't switch to video wallpaper" \
-                    "Missing dependencies: ${missing_deps[*]}")
+                    "It needs a program that is not installed: ${missing_deps[*]}")
                 if [[ "$action" == "install_arch" ]]; then
-                    kitty -1 sudo pacman -S "${missing_deps[@]}"
+                    if [ -n "$by_yay" ]; then kitty -1 yay -S "${missing_deps[@]}"
+                    else "$HOME/.local/bin/nexus-pkg" gui-install "${missing_deps[@]}" >/dev/null 2>&1; fi
                     if command -v mpvpaper &>/dev/null && command -v ffmpeg &>/dev/null; then
-                        notify-send 'Wallpaper switcher' 'Alright, try again!' -a "Wallpaper switcher"
+                        notify-send "Video wallpapers work now" "Choose the video again." -a "Wallpaper switcher"
+                    else
+                        notify-send "It was not installed" "Nothing was changed." -a "Wallpaper switcher"
                     fi
                 fi
                 exit 0
@@ -516,20 +591,33 @@ switch() {
         [[ "$term_fg_boost" != "null" && -n "$term_fg_boost" ]] && generate_colors_material_args+=(--term_fg_boost "$term_fg_boost")
     fi
 
+    stop_if_old
     invalidate_caches
+    local failed="" # the step to tell the user about
     local generated=1 # "" = a step failed: these colours must not be cached as this mode's
     if [[ -n "$PRESET_ACTIVE" ]]; then
         read_config
         preset_generate "$mode_flag" "" "$STATE_DIR/user/generated/material_colors.scss" "$CFG_WALL" \
-            || { echo "[switchwall] preset '$CFG_PRESET' failed" >&2; generated=""; }
+            || { echo "[switchwall] preset '$CFG_PRESET' failed" >&2; generated=""; failed=preset; }
+        icons_now
     else
-    matugen "${matugen_args[@]}" || generated=""
+    matugen "${matugen_args[@]}" || { generated=""; failed=matugen; }
+    icons_now
     local scss="$STATE_DIR/user/generated/material_colors.scss"
     if "$VENV_DIR/bin/python3" "$SCRIPT_DIR/generate_colors_material.py" "${generate_colors_material_args[@]}" > "$scss.tmp" && [[ -s "$scss.tmp" ]]; then
         mv "$scss.tmp" "$scss"
     else
-        rm -f "$scss.tmp"; generated=""
+        rm -f "$scss.tmp"; generated=""; failed=${failed:-terminal}
     fi
+    fi
+    if [[ -n "$failed" ]]; then
+        local title="The colours were not changed" why="They could not be made from this picture. Try another one, or a ready-made palette."
+        case $failed in
+            preset) why="The palette could not be loaded. Choose another one in Settings > Theme & colours." ;;
+            matugen) command -v matugen >/dev/null || why="The program that makes them, matugen, isn't installed." ;;
+            terminal) title="The terminal kept its old colours" why="Everything else has the new ones." ;;
+        esac
+        "$HOME/.local/bin/nexus-do" --say "$title" "$why" 9>&-
     fi
     "$SCRIPT_DIR"/applycolor.sh 9>&-
     "$SCRIPT_DIR"/hypr_live_colors.sh 9>&- >/dev/null 2>&1 & # borders + title bars in the running Hyprland
@@ -538,8 +626,10 @@ switch() {
 
     # cache this mode's outputs and precompute the other mode in the background, so the next
     # light/dark toggle is a file copy. Skipped for a one-off explicit --type (not saved in the config).
-    if [[ -z "$type_given" && -n "$generated" ]]; then
-        read_config
+    # only while the settings still ask for what these colours were made from: a newer choice is written before its run gets
+    # its turn, and they would be kept as that one's
+    [[ -n "$type_given" ]] || read_config
+    if [[ -z "$type_given" && -n "$generated" ]] && newest_wallpaper && [[ -z "$imgpath" || "$CFG_WALL" == "$imgpath" ]]         && [[ "$CFG_TYPE|$CFG_ACCENT|$CFG_PRESET" == "$MADE_FOR" ]]; then
         save_cache "$mode_flag" "$(cache_key "$mode_flag")"
         local other=light; [[ "$mode_flag" == "light" ]] && other=dark
         ( renice -n 19 -p "$BASHPID" >/dev/null 2>&1; ionice -c 3 -p "$BASHPID" >/dev/null 2>&1; sleep 8; precompute_mode "$other" "$type_flag" "$color_flag" "$color" ) 9>&- >/dev/null 2>&1 &
@@ -563,15 +653,16 @@ main() {
     get_accent_color_from_config() {
         jq -r '.appearance.palette.accentColor' "$SHELL_CONFIG_FILE" 2>/dev/null || echo ""
     }
-    set_accent_color() {
-        local color="$1"
-        jq --arg color "$color" '.appearance.palette.accentColor = $color' "$SHELL_CONFIG_FILE" > "$SHELL_CONFIG_FILE.tmp" && mv "$SHELL_CONFIG_FILE.tmp" "$SHELL_CONFIG_FILE"
-    }
     # where colours come from: auto (wallpaper), accent (accentColor), preset (palette.preset)
-    set_palette_source() { # source [preset]
-        jq --arg s "$1" --arg p "${2-}" '.appearance.palette.source = $s
-            | .appearance.palette.preset = (if $s == "preset" then $p else "" end)' \
-            "$SHELL_CONFIG_FILE" > "$SHELL_CONFIG_FILE.tmp" && mv "$SHELL_CONFIG_FILE.tmp" "$SHELL_CONFIG_FILE"
+    set_palette_source() { # auto | accent COLOR | preset ID ; the new value first, the old one cleared last: Settings never
+                           # shows "from your wallpaper" in between
+        local K=appearance.palette v; v=$(jq -n --arg v "${2-}" '$v')
+        case $1 in
+            accent) set -- $K.accentColor "$v" $K.source '"accent"' $K.preset '""' ;;
+            preset) set -- $K.preset "$v" $K.source '"preset"' $K.accentColor '""' ;;
+            *) set -- $K.source '"auto"' $K.accentColor '""' $K.preset '""' ;;
+        esac
+        "$HOME/.local/bin/nexus-config-set" "$@"
     }
     get_palette_source() {
         jq -r '.appearance.palette.source // "auto"' "$SHELL_CONFIG_FILE" 2>/dev/null || echo auto
@@ -596,18 +687,15 @@ main() {
             --color)
                 color_given=1
                 if [[ "$2" =~ ^#?[A-Fa-f0-9]{6}$ ]]; then
-                    set_accent_color "$2"
-                    set_palette_source accent
+                    set_palette_source accent "$2"
                     shift 2
                 elif [[ "$2" == "clear" ]]; then
-                    set_accent_color ""
                     set_palette_source auto
                     shift 2
                 else
                     picked="$(hyprpicker --no-fancy)"
                     if [[ "$picked" =~ ^#?[A-Fa-f0-9]{6}$ ]]; then
-                        set_accent_color "$picked"
-                        set_palette_source accent
+                        set_palette_source accent "$picked"
                     fi
                     shift
                 fi
@@ -615,7 +703,6 @@ main() {
             --preset) # NexusOS colour preset id (scripts/colors/presets.json)
                 color_given=1
                 if python3 "$SCRIPT_DIR/preset_theme.py" list | grep -qx -- "$2"; then
-                    set_accent_color ""
                     set_palette_source preset "$2"
                 else
                     echo "[switchwall] unknown preset '$2'" >&2
@@ -624,7 +711,6 @@ main() {
                 ;;
             --auto) # colours from the wallpaper again
                 color_given=1
-                set_accent_color ""
                 set_palette_source auto
                 shift
                 ;;
@@ -656,12 +742,29 @@ main() {
         imgpath="$($HOME/.local/bin/nexus-pick-image 'Choose wallpaper' "$PWD")"
         [[ -n "$imgpath" && -f "$imgpath" ]] || exit 0
         image_given=1
+        read -r WALL_PICKED _ < /proc/uptime; WALL_PICKED=${WALL_PICKED/./} # hundredths of a second, as in /proc/PID/stat
     fi
 
     # one run at a time (repeated clicks queue up; the last one wins)
     mkdir -p "$STATE_DIR/user/generated"
+    if [[ "$mode_flag" == dark || "$mode_flag" == light ]]; then
+        { flock -w 10 8; claim_mode || true; } 8>"$WALL_LAST.lock"
+        mode_flag="$(newest_mode)"
+    fi
+    # a wallpaper is shown at once, the colours follow when this run gets its turn
+    if [[ -n "$image_given" && -z "$noswitch_flag" && -f "$imgpath" && -r "$imgpath" ]]; then
+        local brother=""; [[ -z "$mode_flag" || "$(resolve_mode_image "$imgpath" "$mode_flag")" == "$imgpath" ]] || brother=1
+        show_wallpaper_now $brother
+        [[ -n "$type_given$color_given$brother" ]] || [[ -n "$mode_flag"             && "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null)" != "'prefer-$mode_flag'" ]] || WALL_ONLY=1
+    fi
     exec 9>"$LOCK_FILE"
     flock -w 60 9
+    stop_if_old
+    [[ -z "$mode_flag" ]] || mode_flag="$(newest_mode)"
+    # a newer picture, but this run also asks for light/dark, a type or a colour: that, with the newer picture
+    if ! newest_wallpaper; then noswitch_flag=1; WALL_RUN=""; fi
+    # not the one from before the wait: it put the old wallpaper back over one chosen just before
+    if [[ -n "$noswitch_flag" ]]; then imgpath="$(wallpaper_now)"; WALL_FROM="$imgpath"; fi
 
     # NexusOS fast path: light/dark toggle with both palettes cached
     if [[ -n "$noswitch_flag" && ( "$mode_flag" == "dark" || "$mode_flag" == "light" ) \
@@ -714,17 +817,19 @@ main() {
 
     # a new wallpaper drops the accent colour, unless the user chose a custom accent / preset on purpose
     if [[ -n "$imgpath" && -z "$noswitch_flag" && "$palette_source" != "accent" && "$palette_source" != "preset" ]]; then
-        set_accent_color ""
+        set_palette_source auto
         color_flag=""
         color=""
     fi
 
+    read_config; MADE_FOR="$CFG_TYPE|$CFG_ACCENT|$CFG_PRESET"
     # If type_flag is 'auto', detect scheme type from image (after imgpath is set)
     if [[ "$type_flag" == "auto" && -n "$PRESET_ACTIVE" ]]; then
         type_flag="scheme-tonal-spot" # unused by presets: skip the image analysis
     elif [[ "$type_flag" == "auto" ]]; then
         if [[ -n "$imgpath" && -f "$imgpath" ]]; then
             detected_type="$(detect_scheme_type_from_image "$imgpath")"
+            stop_if_old # nothing is written yet
             # Only use detected_type if it's valid
             valid_detected=0
             for t in "${allowed_types[@]}"; do
@@ -745,6 +850,8 @@ main() {
         fi
     fi
 
+    # clicked while the picture was looked at: taken over now, or the apps get the old mode first and the right one 3 s later
+    local later; later="$(later_mode)"; [[ -z "$later" ]] || mode_flag="$later"
     # If mode_flag is dark or light, try to find a variant with that mode suffix
     if [[ "$mode_flag" == "dark" || "$mode_flag" == "light" ]]; then
         # Get directory, filename without extension, and extension

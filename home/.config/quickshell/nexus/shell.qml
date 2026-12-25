@@ -12,18 +12,25 @@ import "services"
 import "panelFamilies"
 import qs.modules.settings as SettingsModule
 import qs.services.perfprobe
+import qs.services.bluetooth
 
 import QtQuick
 import QtQuick.Window
 import Quickshell
+import qs.modules.common.store
 
 ShellRoot {
     id: root
 
+    StoreFlush { early: [".local/share/nexus/notes.md", ".local/share/nexus/kanban.json", ".local/share/nexus/pins.json"] }
     // Stuff for every panel family
     ReloadPopup {}
     // frame counter (IPC perfProbe, off until started) + memory log/notice
     PerfProbe { shellRoot: root }
+
+    // Not while the lock screen is up: it is part of this process, and a reload (an update that copies files) takes it away
+    // without unlocking. Hyprland then keeps the session shut and only a text console helps.
+    Binding { target: Quickshell; property: "watchFiles"; value: !GlobalStates.screenLocked }
 
     Component.onCompleted: {
         MaterialThemeLoader.reapplyTheme()
@@ -34,6 +41,8 @@ ShellRoot {
         Wallpapers.load()
         Updates.load()
         LowPower.load()
+        PolkitService.load() // before a reload ends the old shell: open password questions go over to the new one
+        BluetoothSearch.load()
     }
 
 

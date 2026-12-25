@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import qs.modules.settings.components
+import qs.modules.common.act
 
 SettingsPage {
     id: page
@@ -215,7 +216,7 @@ SettingsPage {
             subtitle: Translation.tr("For phones and computers on the same network that have LocalSend. This laptop can be found and can receive only while the LocalSend window is open. In Files, right-click a file and choose Send to a nearby device.")
             SettingsButton {
                 label: Translation.tr("Open")
-                onClicked: Quickshell.execDetached(["localsend"])
+                onClicked: Act.launch(["localsend"], Translation.tr("Couldn't open LocalSend"))
             }
         }
     }

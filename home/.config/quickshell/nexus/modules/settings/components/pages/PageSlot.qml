@@ -4,6 +4,8 @@ import QtQuick
 Loader {
     id: slot
     property bool current: false
+    property bool now: false // finish building at once instead of in small steps
+    asynchronous: !slot.now
     signal finished // loaded, or failed to
     anchors.fill: parent
     opacity: 0

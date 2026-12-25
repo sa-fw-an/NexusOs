@@ -5,6 +5,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.settings.components
+import qs.modules.common.act
 
 // Recovery: older versions of files (~/.local/bin/nexus-versions) and the list of system snapshots with the exact
 // steps to go back. This page only reads and explains: it never restores, deletes or starts anything by itself.
@@ -134,7 +135,7 @@ SettingsPage {
             SettingsButton {
                 label: Translation.tr("Find a file…")
                 enabled: !!page.home?.on
-                onClicked: Quickshell.execDetached([`${Quickshell.env("HOME")}/.local/bin/nexus-versions`])
+                onClicked: Act.launch([`${Quickshell.env("HOME")}/.local/bin/nexus-versions`], Translation.tr("Couldn't open the older copies"))
             }
         }
         SettingsRow {

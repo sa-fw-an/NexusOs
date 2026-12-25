@@ -30,6 +30,16 @@ Singleton {
     property bool cheatsheetOpen: false // bar hover popups close while it is up
     property bool regionSelectorOpen: false
     property bool screenLocked: false
+    // On a locked screen nothing opens, whoever asks (shortcut, IPC call, timer): panels are drawn below the lock surface,
+    // which lets them through. What was open when the screen locked closes. The capture tools also refuse by themselves.
+    readonly property bool panelOpen: sidebarLeftOpen || sidebarRightOpen || mediaControlsOpen || overlayOpen || cheatsheetOpen
+        || regionSelectorOpen || screenTranslatorOpen || sessionOpen || wallpaperSelectorOpen
+    readonly property bool panelOnLock: panelOpen && screenLocked
+    onPanelOnLockChanged: if (panelOnLock) Qt.callLater(root.closePanels)
+    function closePanels() {
+        for (const p of ["sidebarLeftOpen", "sidebarRightOpen", "mediaControlsOpen", "overlayOpen", "cheatsheetOpen",
+            "regionSelectorOpen", "screenTranslatorOpen", "sessionOpen", "wallpaperSelectorOpen"]) if (root[p]) root[p] = false;
+    }
     property bool screenLockContainsCharacters: false
     property bool screenUnlockFailed: false
     property bool screenTranslatorOpen: false

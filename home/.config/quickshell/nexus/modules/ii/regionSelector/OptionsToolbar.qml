@@ -1,4 +1,5 @@
 pragma ComponentBehavior: Bound
+import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
 import QtQuick
@@ -7,6 +8,7 @@ import QtQuick.Controls
 // Options toolbar
 Toolbar {
     id: root
+    radius: Appearance.rounding.card
 
     // Use a synchronizer on these
     property var action

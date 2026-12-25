@@ -19,9 +19,13 @@ export QT_LOGGING_RULES="${QT_LOGGING_RULES:+$QT_LOGGING_RULES;}quickshell.io.so
 "$HOME/.local/bin/nexus-qs-env" qs -c "$cfg" "$@" >&3 2>&3 &
 QP=$!
 wait "$QP"; rc=$?
+# an error exit of its own, not a signal: the watchdog need not wait to notice (it limits the restarts)
+W="${XDG_RUNTIME_DIR:-/run/user/$UID}/nexus-qs-watchdog.fifo"
+[ "$cfg" = nexus ] && { [ "$rc" = 255 ] || { [ "$rc" -ge 1 ] && [ "$rc" -lt 128 ]; }; } && [ -p "$W" ] && echo "ended $QP" 1<> "$W"
 # 128+N = killed by signal N, only for real signal numbers (1-64); 255 is qs's own error exit (-1), not "signal 127"
 sig=""; if [ "$rc" -gt 128 ] && [ "$rc" -le 192 ]; then sig=" (signal $((rc - 128)): $(kill -l $((rc - 128)) 2>/dev/null))"; elif [ "$rc" = 255 ]; then sig=" (qs error exit)"; fi
 printf '%s pid=%s exit=%s%s\n' "$(date +%F_%T)" "$QP" "$rc" "$sig" >> "$EXITLOG"
 printf -- '---- nexus-qs-run: qs pid %s exited with %s%s\n' "$QP" "$rc" "$sig" >&3
+"$HOME/.local/bin/nexus-lock" --poke 2>/dev/null   # while locked: its watch brings a lock screen back at once
 exec 3>&-
 exit "$rc"

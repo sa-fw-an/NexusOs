@@ -7,8 +7,8 @@ Type=simple
 ExecStart=%h/.local/bin/nexus-qs-watchdog
 Restart=on-failure
 RestartSec=30
-Nice=10
-CPUQuota=10%
+# its question must not wait behind the load it has to judge; at rest it uses nothing
+CPUQuota=50%
 MemoryMax=64M
 # a fallback-launched qs must survive a restart of the watchdog itself
 KillMode=process

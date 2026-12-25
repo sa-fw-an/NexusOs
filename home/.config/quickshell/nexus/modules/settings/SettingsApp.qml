@@ -18,11 +18,19 @@ import qs.modules.common.widgets.surface
 import qs.modules.common.functions as CF
 import qs.modules.settings.components
 import qs.modules.settings.components.pages
+import "../common/search/Rank.js" as Rank
+import qs.modules.common.store
 
 
 Item {
     id: root
     property real contentPadding: 8
+    // Too narrow for list and page side by side: the list folds away behind the button in the header and opens over the
+    // page (libadwaita AdwOverlaySplitView, as in GNOME's apps)
+    readonly property real sideWidth: Appearance.room(248)
+    readonly property bool narrow: root.width > 0 && root.width < root.sideWidth + 3 * root.contentPadding + 640 + 2 * Appearance.spacing.m
+    property bool sideOpen: false
+    onNarrowChanged: root.sideOpen = false
     // Sidebar entries and groups (SettingsPages.qml)
     property var pages: SettingsPages.list
     property var sections: SettingsPages.sections
@@ -32,6 +40,7 @@ Item {
     // Expanded groups, remembered in <state>/user/settings-sidebar.json
     property var expanded: ({ personal: true })
     readonly property bool searching: navSearch.text.trim().length > 0
+    function clearSearch() { navSearch.text = ""; } // a new window starts with the list of pages
 
     function sectionOf(i) {
         return root.pages[i]?.section ?? "";
@@ -60,30 +69,32 @@ Item {
         printErrors: false
         onLoaded: { try { root.settingsIndex = JSON.parse(text()); } catch (e) { root.settingsIndex = []; } }
     }
-    readonly property var searchResults: {
-        const q = navSearch.text.trim().toLowerCase();
-        if (!q) return [];
-        const list = [];
-        root.pages.forEach((p, i) => {
-            const sec = root.sections.find(s => s.id === p.section);
-            if (p.name.toLowerCase().includes(q) || Translation.tr(p.name).toLowerCase().includes(q) || (p.keywords ?? "").includes(q)
-                || (sec && sec.name.toLowerCase().includes(q)))
-                list.push({ index: i, page: p });
-        });
-        // single settings: every word must hit the label, description, group or keywords ("cursor size", "caps")
-        const words = q.split(/\s+/).filter(w => w.length > 0);
-        const rows = [];
-        for (const e of root.settingsIndex) {
-            const label = Translation.tr(e.label), desc = e.description ? Translation.tr(e.description) : "";
-            const hay = `${label} ${e.label} ${desc} ${e.group} ${(e.keywords ?? []).join(" ")}`.toLowerCase();
-            if (!words.every(w => hay.includes(w))) continue;
-            const i = root.pageIndex(e.page);
-            if (i < 0) continue;
-            const inLabel = label.toLowerCase().includes(q) ? 0 : 1; // label matches first
-            rows.push({ index: i, page: root.pages[i], row: label, group: e.group ? Translation.tr(e.group) : "", rank: inLabel });
+    readonly property var rankPages: !root.searching ? [] : root.pages.map(p => {
+        const sec = root.sections.find(s => s.id === p.section);
+        return { name: p.name, title: Translation.tr(p.name), section: sec?.name ?? "", hidden: p.hidden ?? false, words: (p.keywords ?? "").split(" ") };
+    })
+    readonly property var rankRows: !root.searching ? [] : root.settingsIndex.map(e => ({ page: e.page, group: e.group ?? "", label: e.label, title: Translation.tr(e.label),
+        about: e.description ? Translation.tr(e.description) : "", words: e.keywords ?? [] }))
+    // what the list shows, by key: a result that stays while typing keeps its row
+    readonly property var resultByKey: {
+        const out = {};
+        if (root.searching) for (const e of root.navEntries) {
+            let k = `${e.index}|${e.group}|${e.row}`;
+            while (out[k]) k += "+";
+            out[k] = e;
         }
-        rows.sort((a, b) => a.rank - b.rank);
-        return list.concat(rows.slice(0, 40));
+        return out;
+    }
+    readonly property var noEntry: ({ kind: "page", index: -1, page: {}, sectionId: "", depth: 0, row: "", group: "" }) // a row on its way out
+    property int resultsDrawn: 14 // as many as fit; the ones below follow when the typing rests
+    Timer { id: drawRest; interval: 150; onTriggered: root.resultsDrawn = 40 }
+    readonly property var searchResults: {
+        const q = navSearch.text.trim();
+        if (!q) return [];
+        return Rank.settings(q, root.rankPages, root.rankRows).slice(0, 40).map(h => {
+            const i = root.pages.findIndex(p => p.name === h.page);
+            return { index: i, page: root.pages[i], row: h.row ? h.title : "", group: h.group ? Translation.tr(h.group) : "" };
+        });
     }
     // jump to one setting: open its page, scroll the row into view, flash its ring
     property string pendingRow: ""
@@ -176,12 +187,16 @@ Item {
         const sec = root.sectionOf(root.currentPage);
         if (sec && !root.isExpanded(sec)) root.autoExpanded = Object.assign({}, root.autoExpanded, { [sec]: true });
     }
-    onCurrentPageChanged: root.revealCurrent()
+    onCurrentPageChanged: {
+        if (!root.searching) root.sideOpen = false;
+        root.revealCurrent();
+    }
 
-    FileView {
+    SafeFile {
         id: navState
+        label: "list of open groups in Settings"
+        history: false
         path: `${CF.FileUtils.trimFileProtocol(Directories.state)}/user/settings-sidebar.json`
-        printErrors: false // no file = defaults (written on the first expand / collapse)
         onLoaded: {
             try {
                 const j = JSON.parse(navState.text());
@@ -233,10 +248,17 @@ Item {
         sequences: [StandardKey.Cancel]
         enabled: !HyprSettings.modalOpen
         onActivated: {
+            // Esc ends what is temporary: the search, then a subpage (libadwaita NavigationView). It never closes the window,
+            // as in GNOME Settings and macOS System Settings; Ctrl+W and the shell's close key do.
             if (navSearch.text.length > 0) navSearch.text = "";
-            else if (root.goBack()) return; // Esc leaves a subpage first (libadwaita NavigationView pop-on-escape)
-            else root.closeRequested();
+            else if (root.narrow && root.sideOpen) root.sideOpen = false;
+            else root.goBack();
         }
+    }
+    Shortcut {
+        sequences: [StandardKey.Close]
+        enabled: !HyprSettings.modalOpen
+        onActivated: root.closeRequested()
     }
     // subpages ("‹ Displays") had a mouse-only back link; Alt+Left goes back like GNOME Settings / a browser
     function goBack() {
@@ -252,7 +274,7 @@ Item {
     }
     Shortcut {
         sequences: [StandardKey.Find]
-        onActivated: navSearch.forceActiveFocus()
+        onActivated: { root.sideOpen = root.narrow; navSearch.forceActiveFocus(); }
     }
     // Ctrl+PgUp / Ctrl+PgDown walk the sidebar order (GNOME Settings / browser tabs), not the raw page list, which
     // has hidden pages.
@@ -293,19 +315,29 @@ Item {
             Layout.fillWidth: true
             icon: "settings"
             title: Translation.tr("Settings")
+            showLeading: root.narrow
             movesWindow: true // drag to move, double-click to maximize
+            leading: HeaderIconButton {
+                visible: root.narrow
+                icon: "menu"
+                tooltip: root.sideOpen ? Translation.tr("Hide the list") : Translation.tr("Show the list")
+                onClicked: { root.sideOpen = !root.sideOpen; if (root.sideOpen) navSearch.forceActiveFocus(); }
+            }
             onDoubleClicked: root.toggleMaximize()
             HeaderIconButton { // window controls: minimize, maximize, close (34 px slots, 8 px gap, as termbar / CSD)
+                tabStop: false
                 icon: "remove"
-                tooltip: Translation.tr("Minimize")
+                tooltip: Translation.tr("Minimise")
                 onClicked: root.minimize()
             }
             HeaderIconButton {
+                tabStop: false
                 icon: root.maximized ? "close_fullscreen" : "open_in_full"
-                tooltip: root.maximized ? Translation.tr("Restore") : Translation.tr("Maximize")
+                tooltip: root.maximized ? Translation.tr("Restore") : Translation.tr("Maximise")
                 onClicked: root.toggleMaximize()
             }
             HeaderIconButton {
+                tabStop: false
                 icon: "close"
                 tooltip: Translation.tr("Close")
                 danger: true
@@ -316,14 +348,34 @@ Item {
         RowLayout { // Sidebar + content pane
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: root.contentPadding
+            spacing: root.narrow ? 0 : root.contentPadding
 
+            Item { // the list's place: none while it lies over the page
+                Layout.fillHeight: true
+                Layout.preferredWidth: root.narrow ? 0 : root.sideWidth
+                Layout.minimumWidth: Layout.preferredWidth
+                Layout.maximumWidth: Layout.preferredWidth
+                z: 2
+            MouseArea { // a click beside the open list closes it
+                visible: root.narrow && root.sideOpen
+                x: 0
+                width: root.width
+                height: parent.height
+                hoverEnabled: true
+                onClicked: root.sideOpen = false
+                onWheel: wheel => wheel.accepted = true
+                Rectangle { anchors.fill: parent; radius: Appearance.rounding.windowRounding - root.contentPadding; color: Appearance.colors.colScrim }
+            }
+            Rectangle {
+                visible: root.narrow && root.sideOpen
+                anchors { fill: sidebar; rightMargin: -root.contentPadding }
+                color: Appearance.m3colors.m3background
+            }
             ColumnLayout { // Sidebar
                 id: sidebar
-                Layout.fillHeight: true
-                Layout.preferredWidth: 248
-                Layout.minimumWidth: 248
-                Layout.maximumWidth: 248
+                visible: !root.narrow || root.sideOpen
+                width: root.sideWidth
+                height: parent.height
                 spacing: Appearance.spacing.s
 
                 // Profile: avatar (cookie-shaped, like the clock), name, host. Avatar click = choose a picture.
@@ -375,8 +427,10 @@ Item {
                         function onCurrentPageChanged() { pc.refresh(); }
                     }
 
-                    MouseArea {
+                    KeyMouseArea {
                         id: pcMouse
+                        stop: false // the search box is the first stop; the page Users in the list does the same
+                        label: Translation.tr("Users")
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
@@ -463,8 +517,11 @@ Item {
                                     color: Appearance.colors.colOnPrimary
                                 }
                             }
-                            MouseArea {
+                            KeyMouseArea {
                                 id: avatarMouse
+                                stop: false // the search box is the first stop; the page Users in the list does the same
+                                label: Translation.tr("Change picture")
+                                ringRadius: width / 2
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
@@ -510,11 +567,22 @@ Item {
                             root.activateEntry(root.navEntries[0]);
                         }
                     }
-                    onTextChanged: root.searchCursor = 0
+                    onTextChanged: { root.searchCursor = 0; root.resultsDrawn = 14; drawRest.restart(); }
                     onAccepted: {
                         const r = root.searchResults[0];
                         root.activateEntry(r);
+                        if (r) root.sideOpen = false;
                     }
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    Layout.leftMargin: Appearance.spacing.m
+                    visible: root.searching && root.searchResults.length === 0
+                    text: Translation.tr("Nothing found. Try another word.")
+                    font.pixelSize: Appearance.font.pixelSize.smallie
+                    color: Appearance.colors.colSubtext
                 }
 
                 Flickable {
@@ -533,7 +601,7 @@ Item {
                         parent: navFlick
                         anchors { left: parent.left; right: parent.right; top: parent.top }
                         height: 24
-                        visible: navFlick.contentY > 1
+                        visible: Appearance.edgeFades && navFlick.contentY > 1
                         gradient: Gradient {
                             GradientStop { position: 0; color: Appearance.m3colors.m3background }
                             GradientStop { position: 1; color: Qt.alpha(Appearance.m3colors.m3background, 0) }
@@ -543,7 +611,7 @@ Item {
                         parent: navFlick
                         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                         height: 24
-                        visible: navFlick.contentY + navFlick.height < navFlick.contentHeight - 1
+                        visible: Appearance.edgeFades && navFlick.contentY + navFlick.height < navFlick.contentHeight - 1
                         gradient: Gradient {
                             GradientStop { position: 0; color: Qt.alpha(Appearance.m3colors.m3background, 0) }
                             GradientStop { position: 1; color: Appearance.m3colors.m3background }
@@ -602,34 +670,65 @@ Item {
                         id: navColumn
                         width: navFlick.width
                         spacing: 0
-                        // one flat list (headers + pages); collapsing animates each row's height, no model reset
+                        Column {
+                            width: parent.width
+                            visible: !root.searching // kept while searching: nothing to build again afterwards
+                            Repeater {
+                                model: root.navGroups
+                                delegate: Column {
+                                    id: navGroup
+                                    required property var modelData
+                                    readonly property var section: navGroup.modelData.section
+                                    readonly property bool open: !navGroup.section || root.isExpanded(navGroup.section.id)
+                                    width: navColumn.width
+                                    Repeater {
+                                        model: navGroup.section ? [{ kind: "section", section: navGroup.section, holds: navGroup.modelData.pages.map(e => e.index) }] : []
+                                        delegate: navRow
+                                    }
+                                    Item { // the pages keep their height, the box over them opens and closes
+                                        width: parent.width
+                                        height: navGroup.open ? groupPages.implicitHeight : 0
+                                        visible: height > 0.5
+                                        clip: true
+                                        Behavior on height { Anim { type: Anim.Standard } }
+                                        Column {
+                                            id: groupPages
+                                            width: parent.width
+                                            Repeater {
+                                                model: navGroup.modelData.pages.map(e => ({ kind: "page", index: e.index, page: e.page,
+                                                    sectionId: navGroup.section ? navGroup.section.id : "", depth: navGroup.section ? 1 : 0 }))
+                                                delegate: navRow
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         Repeater {
-                            model: root.navEntries
-                            delegate: Item {
+                            model: ScriptModel { values: Object.keys(root.resultByKey).slice(0, root.resultsDrawn) }
+                            delegate: navRow
+                        }
+                        Component {
+                            id: navRow
+                            Item {
                                 id: se
                                 required property var modelData
                                 required property int index
-                                readonly property var entry: se.modelData
+                                readonly property bool isResult: typeof se.modelData === "string"
+                                readonly property var entry: se.isResult ? (root.resultByKey[se.modelData] ?? root.noEntry) : se.modelData
                                 readonly property bool isSection: se.entry.kind === "section"
                                 readonly property bool open: se.isSection ? root.isExpanded(se.entry.section.id)
                                     : (!se.entry.sectionId || root.isExpanded(se.entry.sectionId))
                                 readonly property bool holdsCurrent: se.isSection && se.entry.holds.includes(root.currentPage)
                                 readonly property bool isRow: !se.isSection && (se.entry.row ?? "") !== ""
-                                readonly property bool selected: root.searching && navFlick.activeFocus ? se.index === root.searchCursor
+                                readonly property bool selected: se.isResult && navFlick.activeFocus ? se.index === root.searchCursor
                                     : !se.isSection && !se.isRow && se.entry.index === root.currentPage
-                                readonly property real fullHeight: se.isSection ? 42 : 40
+                                readonly property bool target: se.selected && root.searching && navFlick.activeFocus // Return opens it
+                                readonly property color ink: se.target ? Appearance.colors.colOnSelected : se.selected ? Appearance.colors.colOnCurrent : Appearance.colors.colOnLayer1
+                                readonly property real fullHeight: se.isSection ? 42 : se.isRow ? 50 : 40
                                 onSelectedChanged: if (se.selected) revealTimer.restart()
-                                Timer { id: revealTimer; interval: 260; onTriggered: navFlick.reveal(se) } // after a section expands
-                                height: se.isSection || se.open ? se.fullHeight : 0
-                                opacity: se.isSection || se.open ? 1 : 0
-                                visible: height > 0.5
-                                clip: true
-                                Behavior on height {
-                                    Anim { type: Anim.StandardSmall }
-                                }
-                                Behavior on opacity {
-                                    Anim { type: Anim.DefaultEffects }
-                                }
+                                Timer { id: revealTimer; interval: 280; onTriggered: navFlick.reveal(se) } // after a section expands
+                                height: se.fullHeight
 
                                 Rectangle {
                                     x: se.isSection ? 0 : (se.entry.depth > 0 ? 14 : 0)
@@ -637,13 +736,20 @@ Item {
                                     width: parent.width - x
                                     height: se.fullHeight - 2
                                     radius: Appearance.rounding.verysmall
-                                    color: se.selected ? Appearance.colors.colSecondaryContainer
+                                    color: se.target ? Appearance.colors.colSelected : se.selected ? Appearance.colors.colCurrent
                                         : seMouse.pressed ? Appearance.colors.colLayer1Active
                                         : seMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
-                                    border.width: navFlick.activeFocus && se.selected ? 2 : 0
-                                    border.color: Appearance.colors.colPrimary
                                     Behavior on color {
                                         CAnim { baseDuration: Appearance.animation.motion.fastEffects }
+                                    }
+                                    Rectangle { // keyboard focus, inside the selected fill
+                                        anchors.fill: parent
+                                        anchors.margins: 2
+                                        visible: navFlick.activeFocus && se.selected
+                                        radius: Math.max(0, parent.radius - 2)
+                                        color: "transparent"
+                                        border.width: 2
+                                        border.color: se.target ? Appearance.colors.colOnSelected : Appearance.colors.colOnCurrent
                                     }
 
                                     RowLayout {
@@ -656,19 +762,29 @@ Item {
                                             rotation: se.isSection ? 0 : (se.entry.page.iconRotation ?? 0)
                                             iconSize: !se.isSection && se.entry.depth > 0 ? 18 : 20
                                             fill: se.selected ? 1 : 0
-                                            color: se.selected ? Appearance.colors.colOnSecondaryContainer
-                                                : se.holdsCurrent && !se.open ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
+                                            color: se.selected && !se.target ? Appearance.colors.colCurrentIcon
+                                                : se.holdsCurrent && !se.open ? Appearance.colors.colPrimary : se.ink
                                         }
-                                        StyledText {
+                                        ColumnLayout {
                                             Layout.fillWidth: true
-                                            // a single setting: "Page › Row"
-                                            text: se.isSection ? Translation.tr(se.entry.section.name ?? "")
-                                                : se.isRow ? `${Translation.tr(se.entry.page.name ?? "")} › ${se.entry.row}` : Translation.tr(se.entry.page.name ?? "")
-                                            elide: Text.ElideRight
-                                            font.pixelSize: Appearance.font.pixelSize.small
-                                            font.weight: se.selected || se.isSection ? Font.Medium : Font.Normal
-                                            color: se.selected ? Appearance.colors.colOnSecondaryContainer
-                                                : se.holdsCurrent && !se.open ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
+                                            spacing: 0
+                                            StyledText {
+                                                Layout.fillWidth: true
+                                                text: se.isSection ? Translation.tr(se.entry.section.name ?? "")
+                                                    : se.isRow ? se.entry.row : Translation.tr(se.entry.page.name ?? "")
+                                                elide: Text.ElideRight
+                                                font.pixelSize: Appearance.font.pixelSize.small
+                                                font.weight: se.selected || se.isSection ? Font.Medium : Font.Normal
+                                                color: se.holdsCurrent && !se.open ? Appearance.colors.colPrimary : se.ink
+                                            }
+                                            StyledText { // where a single setting is: two of them can have the same name
+                                                Layout.fillWidth: true
+                                                visible: se.isRow
+                                                text: se.isRow ? (se.entry.group && se.entry.group !== se.entry.row ? `${Translation.tr(se.entry.page.name ?? "")} › ${se.entry.group}` : Translation.tr(se.entry.page.name ?? "")) : ""
+                                                elide: Text.ElideRight
+                                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                                color: se.selected ? se.ink : Appearance.colors.colSubtext
+                                            }
                                         }
                                         MaterialSymbol {
                                             visible: se.isSection
@@ -691,6 +807,7 @@ Item {
                                             if (se.isSection) root.setExpanded(se.entry.section.id, !se.open);
                                             else if (se.isRow) root.activateEntry(se.entry);
                                             else root.currentPage = se.entry.index;
+                                            if (!se.isSection) root.sideOpen = false;
                                         }
                                     }
                                 }
@@ -699,15 +816,8 @@ Item {
                         }
                     }
                 }
+            }
 
-                StyledText {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: Appearance.spacing.m
-                    visible: root.searching && root.searchResults.length === 0
-                    text: Translation.tr("No results")
-                    font.pixelSize: Appearance.font.pixelSize.smallie
-                    color: Appearance.colors.colSubtext
-                }
             }
 
             Rectangle { // Content container
@@ -723,6 +833,48 @@ Item {
                     anchors.fill: parent
                     readonly property Loader spare: root.pageLoader === slotA ? slotB : slotA
                     property bool faded: false // the old page is gone, the new one may come in
+                    // Not built yet when the old page is gone (or the window opens): its title stands there already. A page
+                    // built in small steps gets about 5 ms of each frame, half a second for a long one; so once the title is
+                    // drawn, and nothing else moves here, the rest is built in one go.
+                    readonly property Loader coming: pages.spare.status === Loader.Loading ? pages.spare : root.pageLoader
+                    readonly property bool waiting: pages.faded && pages.coming.status === Loader.Loading
+                    property bool titled: false // the title stands in until the page is there completely
+                    property int ticks: 0
+                    onWaitingChanged: if (pages.waiting) { pages.titled = !(root.pages[root.currentPage]?.hidden ?? false); pages.ticks = 0; }
+                    FrameAnimation { running: pages.waiting; onTriggered: if (++pages.ticks === 2) pages.coming.now = true } // the first comes before that frame
+                    function done(slot) {
+                        if (slot !== root.pageLoader) pages.swap();
+                        else if (pages.faded && slot.source == pages.urlOf(root.currentPage)) switchIn.restart();
+                    }
+                    ColumnLayout {
+                        id: standIn
+                        readonly property string backTo: root.pages[root.currentPage]?.backTo ?? ""
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: Appearance.spacing.xs
+                        width: pages.width > 0 ? Math.min(640, pages.width - 2 * Appearance.spacing.m) : 640 // as SettingsPage places it
+                        y: Appearance.spacing.l + Appearance.spacing.s
+                        visible: pages.titled
+                        RowLayout { // the back link, as in SettingsPage
+                            visible: standIn.backTo.length > 0
+                            Layout.leftMargin: -4
+                            Layout.bottomMargin: Appearance.spacing.xs
+                            spacing: Appearance.spacing.xxs
+                            MaterialSymbol { text: "chevron_left"; iconSize: 20; color: Appearance.colors.colSubtext }
+                            StyledText {
+                                text: Translation.tr(standIn.backTo)
+                                font.pixelSize: Appearance.font.pixelSize.smallie
+                                color: Appearance.colors.colSubtext
+                            }
+                        }
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: Translation.tr(root.pages[root.currentPage]?.name ?? "")
+                            font.family: Appearance.font.family.title
+                            font.pixelSize: Appearance.font.pixelSize.title
+                            font.variableAxes: Appearance.font.variableAxes.title
+                            color: Appearance.colors.colOnLayer0
+                        }
+                    }
                     function urlOf(i) { return Qt.resolvedUrl(root.pages[i]?.component ?? ""); }
                     function change() {
                         const want = pages.urlOf(root.currentPage);
@@ -735,13 +887,14 @@ Item {
                             return;
                         }
                         switchOut.restart();
+                        pages.spare.now = false;
                         pages.spare.source = want;
                     }
                     function swap() {
                         const next = pages.spare;
                         if (!pages.faded || next.status === Loader.Loading || next.source != pages.urlOf(root.currentPage)) return;
                         const old = root.pageLoader;
-                        next.anchors.topMargin = 8;
+                        next.anchors.topMargin = pages.titled ? 0 : 8; // the title stands there already
                         root.pageLoader = next;
                         old.opacity = 0;
                         old.source = "";
@@ -752,18 +905,14 @@ Item {
                         function onCurrentPageChanged() { pages.change(); }
                     }
 
-                    PageSlot { // the first page is built with the window, so it never opens empty
+                    PageSlot { // the first page: the window comes with its sidebar and the title, the page right after
                         id: slotA
                         current: root.pageLoader === slotA
-                        onFinished: pages.swap()
+                        onFinished: pages.done(slotA)
                         active: Config.ready
-                        property bool first: true
-                        asynchronous: !first
-                        Component.onCompleted: source = pages.urlOf(root.currentPage)
-                        onLoaded: if (first) { first = false; if (root.pageLoader === slotA) opacity = 1; }
+                        Component.onCompleted: { pages.faded = true; source = pages.urlOf(root.currentPage); }
                     }
-                    // later pages are built in small steps so the shell stays responsive
-                    PageSlot { id: slotB; current: root.pageLoader === slotB; onFinished: pages.swap(); active: Config.ready; asynchronous: true }
+                    PageSlot { id: slotB; current: root.pageLoader === slotB; onFinished: pages.done(slotB); active: Config.ready }
 
                     SequentialAnimation {
                         id: switchOut
@@ -781,6 +930,7 @@ Item {
 
                     ParallelAnimation {
                         id: switchIn
+                        onFinished: pages.titled = false
                         Anim {
                             target: root.pageLoader
                             properties: "opacity"
@@ -805,7 +955,7 @@ Item {
                     anchors.rightMargin: Appearance.spacing.m // keep the scrollbar crisp
                     height: 28
                     radius: parent.radius
-                    opacity: (root.pageLoader?.item?.contentY ?? 0) > 2 ? 1 : 0
+                    opacity: Appearance.edgeFades && (root.pageLoader?.item?.contentY ?? 0) > 2 ? 1 : 0
                     visible: opacity > 0
                     Behavior on opacity {
                         Anim { type: Anim.DefaultEffects }

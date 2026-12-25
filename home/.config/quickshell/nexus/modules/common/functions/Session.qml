@@ -1,51 +1,36 @@
 pragma Singleton
 import Quickshell
 import qs.services
+import qs.services.session
 import qs.modules.common
+import qs.modules.common.act
 
 Singleton {
     id: root
 
-    function closeAllWindows() {
-        HyprlandData.windowList.map(w => w.pid).forEach(pid => {
-            Quickshell.execDetached(["kill", pid]);
-        });
-    }
-
-    function changePassword() {
-        Quickshell.execDetached(["bash", "-c", `${Config.options.apps.changePassword}`]);
+    function changePassword() { // until Settings > Users has its own window for it
+        Act.shell(Config.options.apps.changePassword, "Couldn't open the password window");
     }
 
     function lock() {
-        Quickshell.execDetached(["loginctl", "lock-session"]);
+        Quickshell.execDetached([Act.tool, "--lock"]);
     }
 
     function suspend() {
-        Quickshell.execDetached(["bash", "-c", "systemctl suspend || loginctl suspend"]);
+        Act.runLong(["sh", "-c", "systemctl suspend || loginctl suspend"], "The computer didn't go to sleep");
     }
 
     function logout() {
-        closeAllWindows();
-        Quickshell.execDetached(["pkill", "-i", "Hyprland"]);
+        EndSession.start("logout");
     }
 
     function hibernate() {
-        Quickshell.execDetached(["bash", "-c", `systemctl hibernate || loginctl hibernate`]);
+        Act.runLong(["sh", "-c", "systemctl hibernate || loginctl hibernate"], "The computer didn't hibernate");
     }
 
-    // restart / shut down don't kill the windows first: systemd sends them SIGTERM as part of the shutdown, and the
-    // request can still be refused (an inhibitor, a polkit "no"). A refusal is said in a notification and the windows
-    // stay (GNOME / KDE: the session ends only once the request is accepted).
-    function failNote(what) {
-        return ` || notify-send -a NexusOS -u critical -i dialog-error "${what} didn't go through" "The system refused it (another user, an app blocking it, or no permission). Your windows are still open."`;
-    }
-    function poweroff() {
-        Quickshell.execDetached(["bash", "-c", `systemctl poweroff || loginctl poweroff` + root.failNote("Shut down")]);
-    }
-
-    function reboot() {
-        Quickshell.execDetached(["bash", "-c", `systemctl reboot || loginctl reboot` + root.failNote("Restart")]);
-    }
+    // Log out, restart and shut down ask the programs to close first and wait for unsaved work (services/session).
+    function poweroff() { EndSession.start("shutdown"); }
+    function reboot() { EndSession.start("restart"); }
 
     // NexusOS power menu: one entry point for every power action.
     // NEXUS_POWER_DRYRUN=1 in the shell's environment logs instead of acting (testing).
@@ -66,6 +51,6 @@ Singleton {
     }
 
     function rebootToFirmware() {
-        Quickshell.execDetached(["bash", "-c", `systemctl reboot --firmware-setup || loginctl reboot --firmware-setup` + root.failNote("Restart to firmware")]);
+        EndSession.start("firmware");
     }
 }

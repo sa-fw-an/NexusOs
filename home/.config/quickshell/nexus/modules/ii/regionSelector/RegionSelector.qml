@@ -24,6 +24,7 @@ Scope {
     property string saveTo: ""
     property int delay: 0
     function openHere(saveTo = "", delay = 0) {
+        if (GlobalStates.screenLocked) return;
         GlobalStates.regionSelectorOpen = false; // it may still show the border of an area being recorded
         root.saveTo = saveTo;
         root.delay = delay;

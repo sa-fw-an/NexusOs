@@ -28,7 +28,6 @@ TabButton {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         onPressed: (event) => {
-            root.click() // Because the MouseArea already consumed the event
             const {x,y} = event
             const stateY = buttonBackground.y;
             rippleAnim.x = x;
@@ -39,19 +38,27 @@ TabButton {
             rippleAnim.radius = Math.sqrt(Math.max(dist(0, stateY), dist(0, stateEndY), dist(width, stateY), dist(width, stateEndY)))
 
             rippleFadeAnim.complete();
-            rippleAnim.restart();
+            if (ripple.flat) {
+                ripple.x = ripple.y = 0;
+                ripple.opacity = 1;
+            } else rippleAnim.restart();
+            root.click() // Because the MouseArea already consumed the event
+            if (!root.visible || !root.enabled) rippleFadeAnim.restart(); // gone by its own click: neither "released" nor "canceled" comes
         }
         onReleased: (event) => {
             rippleFadeAnim.restart();
         }
+        onCanceled: () => rippleFadeAnim.restart() // disabled or hidden while held: it stayed for ever
     }
 
     RippleAnim {
         id: rippleFadeAnim
-        duration: rippleDuration * 2
+        duration: Appearance.animation.motion.effect(Appearance.animation.motion.slowEffects)
+        easing.type: Easing.Linear
         target: ripple
         property: "opacity"
         to: 0
+        onStopped: if (ripple.opacity === 0) rippleAnim.stop()
     }
 
     SequentialAnimation {
@@ -110,30 +117,27 @@ TabButton {
 
         Item {
             id: ripple
-            width: ripple.implicitWidth
-            height: ripple.implicitHeight
+            readonly property bool flat: Appearance.reduceMotion // the whole button at once, nothing spreads
+            width: ripple.flat ? buttonBackground.width : ripple.implicitWidth
+            height: ripple.flat ? buttonBackground.height : ripple.implicitHeight
             opacity: 0
 
             property real implicitWidth: 0
             property real implicitHeight: 0
             visible: width > 0 && height > 0
 
-            Behavior on opacity {
-                animation: Appearance?.animation.elementMoveFast.colorAnimation.createObject(this)
-            }
-
             RadialGradient {
                 anchors.fill: parent
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: root.colRipple }
                     GradientStop { position: 0.3; color: root.colRipple }
-                    GradientStop { position: 0.5 ; color: Qt.rgba(root.colRipple.r, root.colRipple.g, root.colRipple.b, 0) }
+                    GradientStop { position: 0.5; color: ripple.flat ? root.colRipple : Qt.rgba(root.colRipple.r, root.colRipple.g, root.colRipple.b, 0) }
                 }
             }
 
             transform: Translate {
-                x: -ripple.width / 2
-                y: -ripple.height / 2
+                x: ripple.flat ? 0 : -ripple.width / 2
+                y: ripple.flat ? 0 : -ripple.height / 2
             }
         }
     }

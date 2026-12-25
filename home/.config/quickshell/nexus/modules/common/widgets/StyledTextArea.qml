@@ -7,8 +7,8 @@ import QtQuick.Controls
  */
 TextArea {
     renderType: Text.NativeRendering
-    selectedTextColor: Appearance.m3colors.m3onSecondaryContainer
-    selectionColor: Appearance.colors.colSecondaryContainer
+    selectedTextColor: Appearance.colors.colOnSelected
+    selectionColor: Appearance.colors.colSelected
     placeholderTextColor: Appearance.m3colors.m3outline
     color: Appearance.colors.colOnLayer0
     font {

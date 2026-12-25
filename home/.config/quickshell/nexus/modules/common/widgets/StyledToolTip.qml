@@ -7,8 +7,13 @@ ToolTip {
     id: root
     property bool extraVisibleCondition: true
     property bool alternativeVisibleCondition: false
+    property bool immediate: false // a value that is being changed; everything else waits (Appearance.tooltips)
 
-    readonly property bool internalVisibleCondition: (extraVisibleCondition && (parent.hovered === undefined || parent?.hovered)) || alternativeVisibleCondition
+    readonly property bool wanted: (parent?.visible ?? true) && ((extraVisibleCondition && (parent?.hovered === undefined || parent.hovered)) || alternativeVisibleCondition)
+    onWantedChanged: Appearance.tooltips.want(root, root.wanted)
+    Component.onCompleted: if (root.wanted) Appearance.tooltips.want(root, true)
+    Component.onDestruction: Appearance.tooltips.want(root, false)
+    readonly property bool internalVisibleCondition: root.wanted && Appearance.tooltips.current === root
     verticalPadding: 5
     horizontalPadding: 10
     background: null

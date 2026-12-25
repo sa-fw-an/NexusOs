@@ -34,13 +34,14 @@ Singleton {
     property var activeWorkspace: null
     property var monitors: []
     property var layers: ({})
-    // Spotlight is its own qs process; its layer surface (namespace "spotlight", mapped only while it is
-    // shown) is how the shell knows it is up. Re-read on every openlayer/closelayer batch.
+    // Spotlight is its own qs process; its layer surface (namespace "spotlight") is how the shell knows it is up. It stays
+    // mapped: on the background ("0") while it rests, above everything while it is shown. Hyprland does not tell when a surface
+    // changes its layer: whoever needs to know asks with lookLayers() first.
     readonly property bool spotlightOpen: {
         const L = root.layers ?? {};
         for (const m in L) {
             const lv = L[m]?.levels ?? {};
-            for (const k in lv) if ((lv[k] ?? []).some(l => l?.namespace === "spotlight")) return true;
+            for (const k in lv) if (k !== "0" && (lv[k] ?? []).some(l => l?.namespace === "spotlight")) return true;
         }
         return false;
     }
@@ -102,6 +103,8 @@ Singleton {
         root.markDirty({ clients: true, monitors: true, workspaces: true, layers: true }, 0);
     }
 
+    function lookLayers() { root.markDirty({ layers: true }, 0); }
+
     Component.onCompleted: {
         updateAll();
     }
@@ -136,7 +139,9 @@ Singleton {
             return;
         case "windowtitle":
             root.markDirty({ clients: true }, 1); return;
-        case "activewindow": case "changefloatingmode": case "pin": case "minimized": case "minimize":
+        case "activewindow": // none: a surface has taken the keyboard, perhaps Spotlight
+            root.markDirty(/^,?$/.test(data) ? { clients: true, layers: true } : { clients: true }, 0); return;
+        case "changefloatingmode": case "pin": case "minimized": case "minimize":
         case "urgent": case "togglegroup": case "moveintogroup": case "moveoutofgroup":
             root.markDirty({ clients: true }, 0); return;
         case "openwindow": case "closewindow": case "movewindow": case "fullscreen":
@@ -156,6 +161,7 @@ Singleton {
         target: Hyprland
         function onRawEvent(event) {
             root.route(event.name, event.data);
+            if (!root.screensOn && ["openlayer", "activewindowv2", "openwindow", "workspacev2", "focusedmonv2"].includes(event.name)) root.lookAgain();
             // openwindow carries the desktop's number, but Quickshell looks desktops up by name: on a named one it logs
             // "not previously tracked" and leaves the window without a desktop (full screen checks miss it). Ask again.
             if (event.name === "openwindow" && root.deskNames[String(event.data).split(",")[1]])
@@ -179,6 +185,23 @@ Singleton {
         printErrors: false
         onFileChanged: { lidLook.step = 0; lidLook.restart(); }
     }
+    // somebody opened the Dashboard, so the screen is on: do not wait up to a minute to find out (CPU and memory showed "--")
+    // Any sign of life while the screens count as off asks as well, at most once a second.
+    function lookAgain() {
+        if (root.screensOn || lookPause.running) return;
+        lookPause.start();
+        Hyprland.refreshMonitors();
+    }
+    Timer { id: lookPause; interval: 1000 }
+    // Hyprland switches the screen on by itself when the mouse moves or a key is pressed, and tells nobody.
+    // It exists only while the screens count as off; the compositor waits, not this process.
+    IdleMonitor {
+        enabled: !root.screensOn
+        timeout: 0.2
+        respectInhibitors: false
+        onIsIdleChanged: if (!isIdle && !root.screensOn) { lidLook.step = 0; lidLook.restart(); }
+    }
+
     // displays.lua turns DPMS on 250 ms after the write: look right after that, so values are fresh within a second of
     // a wake, and twice more for a slow panel
     Timer {

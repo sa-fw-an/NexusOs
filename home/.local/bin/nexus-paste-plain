@@ -20,7 +20,9 @@ if [ ! -s "$f" ]; then
     notify-send -a Clipboard -i edit-paste -h int:transient:1 "No text to paste" "The clipboard holds no plain text."
     exit 1
 fi
-wl-copy --type "$T" < "$f"
+if ! wl-copy --type "$T" < "$f"; then "$HOME/.local/bin/nexus-do" --say "Couldn't copy the text"; exit 1; fi
+# Spotlight names the window it was opened from: never paste into another one
+"$HOME/.local/bin/nexus-do" --window "${NEXUS_PASTE_TO:-}" || exit 0
 mods=CTRL
 case "$(hyprctl activewindow -j | jq -r '.class // empty')" in
 "") exit 0 ;;

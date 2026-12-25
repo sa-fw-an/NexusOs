@@ -5,6 +5,7 @@ import qs.modules.common
 import Quickshell
 import Quickshell.Io
 import "../modules/common/sun/SunTimes.js" as Sun
+import qs.modules.common.act
 
 /**
  * Simple hyprsunset service with automatic mode.
@@ -116,44 +117,57 @@ Singleton {
         }
     }
 
-    function startHyprsunset() {
-        Quickshell.execDetached(["bash", "-c", `pidof hyprsunset || hyprsunset`]);
-    }
-
     function load() {
-        root.startHyprsunset();
+        root.run([]); // starts hyprsunset
         root.ensureState();
     }
 
-    Timer {
-        id: updateHyprsunset
-        interval: 100
-        repeat: false
-        onTriggered: {
-            root.ensureState();
-            root.setGamma(root.gamma);
+    // Set, then read back in the same run: what is shown is what hyprsunset has, not what was asked for. It may still be
+    // starting (its socket comes a moment later), so a failed set is tried again for up to 2 seconds.
+    property var waiting: null // the newest values, while a run is busy
+    function run(values) { // ["temperature 5000", "gamma 80"], [] = only start it
+        if (applyProc.running) {
+            const kinds = values.map(v => v.split(" ")[0]);
+            root.waiting = (root.waiting ?? []).filter(v => !kinds.includes(v.split(" ")[0])).concat(values);
+            return;
         }
+        applyProc.command = ["bash", "-c", `pidof -q hyprsunset || setsid -f hyprsunset >/dev/null 2>&1
+for ((i = 0; i < 20; i++)); do [[ $(hyprctl hyprsunset temperature 2>/dev/null) =~ ^[0-9] ]] && break; sleep 0.1; done
+for v in "$@"; do hyprctl hyprsunset $v >/dev/null 2>&1; done
+hyprctl hyprsunset temperature 2>/dev/null`, "nightlight"].concat(values);
+        applyProc.running = true;
+    }
+    Process {
+        id: applyProc
+        stdout: StdioCollector { onStreamFinished: if (!root.waiting) root.readTemperature(text) }
+        onRunningChanged: if (!running && root.waiting) { const v = root.waiting; root.waiting = null; Qt.callLater(root.run, v); }
+    }
+    property bool asked: false // by a click, not by the schedule: only then a failure is said
+    function readTemperature(text) {
+        const t = parseInt(text); // no number: hyprsunset is not there, so nothing is tinted
+        root.temperatureActive = !isNaN(t) && t !== root.defaultColorTemperature;
+        if (!root.asked) return;
+        root.asked = false;
+        if (isNaN(t)) // off and not there: that is what was asked for
+            { if (root.manualActive) Act.say(Translation.tr("Night light did not turn on"), Translation.tr("Its program, hyprsunset, isn't installed or didn't start.")); }
+        else if (t !== (root.manualActive ? root.colorTemperature : root.defaultColorTemperature))
+            Act.say(root.manualActive ? Translation.tr("Night light did not turn on") : Translation.tr("Night light did not turn off"), Translation.tr("The screen kept its colour. Try once more."));
     }
 
     function enableTemperature() {
         root.temperatureActive = true;
-
-        root.startHyprsunset();
-        Quickshell.execDetached(["bash", "-c", `hyprctl hyprsunset temperature ${root.colorTemperature}`]);
+        root.run([`temperature ${root.colorTemperature}`]);
     }
 
     function disableTemperature() {
         root.temperatureActive = false;
-        Quickshell.execDetached(["bash", "-c", `hyprctl hyprsunset temperature ${root.defaultColorTemperature}`]);
+        root.run([`temperature ${root.defaultColorTemperature}`]);
     }
 
     function setGamma(gamma) {
         root.gamma = Math.max(root.gammaLowerLimit, Math.min(100, gamma));
-
         root.gammaChangeAttempt();
-
-        root.startHyprsunset();
-        Quickshell.execDetached(["bash", "-c", `hyprctl hyprsunset gamma ${root.gamma}`]);
+        root.run([`gamma ${root.gamma}`]);
     }
 
     function fetchState() {
@@ -163,16 +177,9 @@ Singleton {
     Process {
         id: fetchProc
         running: true
-        command: ["bash", "-c", "hyprctl hyprsunset temperature"]
+        command: ["hyprctl", "hyprsunset", "temperature"]
         stdout: StdioCollector {
-            id: stateCollector
-            onStreamFinished: {
-                const output = stateCollector.text.trim();
-                if (output.length == 0 || output.startsWith("Couldn't"))
-                    root.temperatureActive = false;
-                else
-                    root.temperatureActive = (output != root.defaultColorTemperature); // 6000 is the default when off
-            }
+            onStreamFinished: if (!applyProc.running) root.readTemperature(text) // else the run reads it back itself
         }
     }
 
@@ -196,6 +203,7 @@ Singleton {
         }
 
         root.manualActive = active !== undefined ? active : !root.manualActive;
+        root.asked = true;
         if (root.manualActive) {
             root.enableTemperature();
         } else {
@@ -208,7 +216,7 @@ Singleton {
         target: Config.options.light.night
         function onColorTemperatureChanged() {
             if (!root.temperatureActive) return;
-            Quickshell.execDetached(["hyprctl", "hyprsunset", "temperature", `${Config.options.light.night.colorTemperature}`]);
+            root.run([`temperature ${Config.options.light.night.colorTemperature}`]);
         }
     }
 }

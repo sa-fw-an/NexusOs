@@ -1,92 +1,26 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 
-import qs.modules.common
-import Quickshell;
-import Quickshell.Io;
-import QtQuick;
+import qs.services.dashboard
+import QtQuick
+import Quickshell
 
 /**
- * Simple to-do list manager.
- * Each item is an object with "content" and "done" properties.
+ * The to-do list of the right sidebar and the Calendar widget: the same tasks as the Dashboard's Board
+ * (Dashboard.kanban). "Done" is the Board's last column, everything before it is still to do.
+ * Each item is an object with "content" and "done" properties, and the id of its card.
  */
 Singleton {
     id: root
-    property var filePath: Directories.todoPath
-    property var list: []
-    
-    function addItem(item) {
-        list.push(item)
-        // Reassign to trigger onListChanged
-        root.list = list.slice(0)
-        todoFileView.setText(JSON.stringify(root.list))
-    }
+    readonly property var list: [].concat(...Dashboard.kanban.map((col, c) => col.items.map(i => ({ content: i.text, done: c === root.doneColumn, id: i.id }))))
+    readonly property int doneColumn: 2
 
-    function addTask(desc) {
-        const item = {
-            "content": desc,
-            "done": false,
-        }
-        addItem(item)
-    }
+    Component.onCompleted: Dashboard.loadData() // the Board file is read on first use
 
-    function markDone(index) {
-        if (index >= 0 && index < list.length) {
-            list[index].done = true
-            // Reassign to trigger onListChanged
-            root.list = list.slice(0)
-            todoFileView.setText(JSON.stringify(root.list))
-        }
-    }
-
-    function markUnfinished(index) {
-        if (index >= 0 && index < list.length) {
-            list[index].done = false
-            // Reassign to trigger onListChanged
-            root.list = list.slice(0)
-            todoFileView.setText(JSON.stringify(root.list))
-        }
-    }
-
-    function deleteItem(index) {
-        if (index >= 0 && index < list.length) {
-            list.splice(index, 1)
-            // Reassign to trigger onListChanged
-            root.list = list.slice(0)
-            todoFileView.setText(JSON.stringify(root.list))
-        }
-    }
-
-    function refresh() {
-        todoFileView.reload()
-    }
-
-    Component.onCompleted: {
-        refresh()
-    }
-
-    FileView {
-        id: todoFileView
-        path: Qt.resolvedUrl(root.filePath)
-        onLoaded: {
-            const fileContents = todoFileView.text()
-            try { // a truncated file must not throw (keeps the list empty, file untouched)
-                const l = JSON.parse(fileContents);
-                root.list = Array.isArray(l) ? l : [];
-            } catch (e) {
-                console.warn("[To Do] unreadable todo file:", e);
-                return;
-            }
-        }
-        onLoadFailed: (error) => {
-            if(error == FileViewError.FileNotFound) {
-                console.log("[To Do] File not found, creating new file.")
-                root.list = []
-                todoFileView.setText(JSON.stringify(root.list))
-            } else {
-                console.log("[To Do] Error loading file: " + error)
-            }
-        }
-    }
+    function addItem(item) { Dashboard.addCard(item.done ? root.doneColumn : 0, item.content); }
+    function addTask(desc) { root.addItem({ content: desc, done: false }); }
+    function markDone(index) { if (root.list[index]) Dashboard.moveCard(root.list[index].id, root.doneColumn); }
+    function markUnfinished(index) { if (root.list[index]) Dashboard.moveCard(root.list[index].id, 0); }
+    function deleteItem(index) { if (root.list[index]) Dashboard.removeCard(root.list[index].id); }
+    function refresh() { Dashboard.loadData(); }
 }
-

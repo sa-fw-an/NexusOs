@@ -1,4 +1,5 @@
 pragma ComponentBehavior: Bound
+import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Controls
@@ -9,6 +10,7 @@ Item {
     property string text: ""
     property bool extraVisibleCondition: true
     property bool alternativeVisibleCondition: false
+    property bool immediate: false // a value that is being changed; everything else waits (Appearance.tooltips)
     property real horizontalPadding: 10
     property real verticalPadding: 5
     property real horizontalMargin: horizontalPadding
@@ -18,7 +20,11 @@ Item {
         tooltipLoader.item?.anchor.updateAnchor();
     }
 
-    readonly property bool internalVisibleCondition: (extraVisibleCondition && (parent.hovered === undefined || parent?.hovered)) || alternativeVisibleCondition
+    readonly property bool wanted: (parent?.visible ?? true) && ((extraVisibleCondition && (parent?.hovered === undefined || parent.hovered)) || alternativeVisibleCondition)
+    onWantedChanged: Appearance.tooltips.want(root, root.wanted)
+    Component.onCompleted: if (root.wanted) Appearance.tooltips.want(root, true)
+    Component.onDestruction: Appearance.tooltips.want(root, false)
+    readonly property bool internalVisibleCondition: root.wanted && Appearance.tooltips.current === root
     property var anchorEdges: Edges.Top
     property var anchorGravity: anchorEdges
 

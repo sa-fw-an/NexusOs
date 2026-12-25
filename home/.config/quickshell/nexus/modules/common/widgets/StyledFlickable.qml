@@ -35,7 +35,9 @@ Flickable {
         }
     }
 
+    property bool atOnce: false // contentY is set without the glide
     Behavior on contentY {
+        enabled: !root.atOnce
         NumberAnimation {
             id: scrollAnim
             duration: Appearance.animation.scroll.duration

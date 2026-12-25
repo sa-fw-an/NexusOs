@@ -25,11 +25,14 @@ declare -A START=(
     # snap runs inside mission (mission/snap/SnapOverlay.qml)
 )
 log() { local m; printf -v m '%(%F %T)T %s' -1 "$*"; echo "$m" >> "$LOG"; echo "$*"; }
-env_refresh() {
-    HYPRLAND_INSTANCE_SIGNATURE=$(ls -t "$XDG_RUNTIME_DIR/hypr" 2>/dev/null | head -1)
-    export HYPRLAND_INSTANCE_SIGNATURE
-    local w; w=$(ls "$XDG_RUNTIME_DIR"/wayland-[0-9] 2>/dev/null | head -1)
-    export WAYLAND_DISPLAY=${w:+${w##*/}}
+env_refresh() { # the session's Hyprland from its own lock file (pid, socket name); the first wayland-* socket may be dead or a nested one
+    local f p w a best=""
+    for f in "$XDG_RUNTIME_DIR"/hypr/*/hyprland.lock; do
+        p=""; w=""; { read -r p; read -r w; } 2>/dev/null < "$f"
+        is_proc "$p" Hyprland && read -r -a a 2>/dev/null < "/proc/$p/stat" || continue
+        [ -n "$best" ] && [ "${a[21]}" -ge "$best" ] && continue
+        best=${a[21]}; f=${f%/hyprland.lock}; export HYPRLAND_INSTANCE_SIGNATURE=${f##*/} WAYLAND_DISPLAY=$w
+    done
 }
 # pid of the daemon for config $1 (not ipc/log/kill clients), by reading /proc (no forks)
 find_pid() {
@@ -67,21 +70,28 @@ launch() { # $1 = config
     fi
 }
 declare -A PID=() HIST=()
+# Pressed again while the shells are still coming up, the key found them "dead" and started each a second time.
+if [ "${1:-}" = --key ] || { [ "${1:-}" = --revive ] && [ -z "${NEXUS_KEY:-}" ]; }; then
+    exec 8>"$XDG_RUNTIME_DIR/nexus-qs-keeper.lock"
+    flock -n 8 || { echo "already restarting"; exit 0; }
+    settle() { sleep 2; } # the new ones can be found by then; what they start does not hold the lock (8>&-)
+fi
 if [ "${1:-}" = --key ]; then
     # CTRL+SUPER+R: bring back only what is dead (no full-shell reload spike); if everything is alive
     # the user wants a fresh start of a wedged shell: a full restart.
-    r=$("$0" --revive | tail -1)
+    r=$(NEXUS_KEY=1 "$0" --revive 8>&- | tail -1)
     log "CTRL+SUPER+R: $r"
-    [ "$r" != "revived 0" ] && exit 0
+    [ "$r" != "revived 0" ] && { settle; exit 0; }
     log "ACTION CTRL+SUPER+R full restart"
     killall qs quickshell; sleep 0.3
-    exec sh -c '"$HOME/.local/bin/nexus-qs-run" & "$HOME/.local/bin/nexus-qs-env" qs -c spotlight & "$HOME/.config/quickshell/mission/start.sh" &'
+    sh -c '"$HOME/.local/bin/nexus-qs-run" & "$HOME/.local/bin/nexus-qs-env" qs -c spotlight & "$HOME/.config/quickshell/mission/start.sh" &' 8>&-
+    settle; exit 0
 fi
 if [ "${1:-}" = --revive ]; then
     env_refresh; n=0
     START[nexus]="$HOME/.local/bin/nexus-qs-run"   # wrapper: exit code + rotating log   # --revive also brings back a dead shell (the loop leaves that to nexus-qs-watchdog)
-    for c in "${!START[@]}"; do running_pid "$c" >/dev/null || { launch "$c"; n=$((n + 1)); }; done
-    echo "revived $n"; exit 0
+    for c in "${!START[@]}"; do running_pid "$c" >/dev/null || { launch "$c" 8>&-; n=$((n + 1)); }; done
+    echo "revived $n"; [ -n "${NEXUS_KEY:-}" ] || [ $n = 0 ] || settle; exit 0
 fi
 case "${1:-}" in
     "") ;;

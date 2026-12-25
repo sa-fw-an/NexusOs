@@ -19,7 +19,7 @@ SettingsPage {
     title: Translation.tr("Theme & colours")
 
     readonly property string switchwall: Directories.wallpaperSwitchScriptPath
-    readonly property bool dark: Appearance.m3colors.darkmode
+    readonly property bool dark: MaterialThemeLoader.effectiveDark // the chosen one, from the click on
     readonly property var palette: Config.options.appearance.palette
     readonly property string accent: page.palette.accentColor ?? ""
     readonly property string presetId: page.palette.source === "preset" ? (page.palette.preset ?? "") : ""
@@ -48,9 +48,19 @@ SettingsPage {
 
     // a click is "busy" until the generated colours arrive
     property string pending: ""
-    onSourceChanged: page.pending = ""
-    onPresetIdChanged: page.pending = ""
-    onAccentChanged: page.pending = ""
+    onSourceChanged: {
+        page.view = page.source === "accent" ? "custom" : page.source === "preset" ? "presets" : "auto"; // show what is in use now
+    }
+    Connections {
+        target: MaterialThemeLoader
+        function onLastPaletteChanged() { page.pending = ""; }
+    }
+    // The shell remembers the choice itself and switchwall.sh writes the same into the file. With the script alone, a setting
+    // changed before its write had come back saved the old palette over it: the choice (or an Undo) was lost.
+    function remember(source, preset, accent) {
+        const p = Config.options.appearance.palette;
+        p.preset = preset; p.accentColor = accent; p.source = source;
+    }
     Timer {
         running: page.pending.length > 0
         interval: 15000
@@ -83,18 +93,21 @@ SettingsPage {
     }
     function applyPreset(id) {
         if (id === page.presetId || page.pending) return;
+        page.remember("preset", id, "");
         page.pending = `preset:${id}`;
         page.runSwitchwall(`--noswitch --preset '${id}'`);
         Appearance.style.applyPaletteHook(id);
     }
     function applyAuto() {
         if (page.source === "auto") return;
+        page.remember("auto", "", "");
         page.pending = "auto";
         page.runSwitchwall("--noswitch --auto");
     }
     function applyAccent(c) {
         const hex = String(c).toLowerCase();
         if (!/^#[0-9a-f]{6}$/.test(hex) || (page.source === "accent" && page.accent.toLowerCase() === hex)) return;
+        page.remember("accent", "", hex);
         page.pending = `accent:${hex}`;
         page.runSwitchwall(`--noswitch --color '${hex}'`);
     }
@@ -120,23 +133,53 @@ SettingsPage {
     readonly property var styleList: Appearance.style.styles
     readonly property var activeStyle: page.styleList.find(s => s.id === Appearance.style.styleId) ?? null
     property bool advancedOpen: false
+    // Surprise me can be clicked again and again; one Undo brings back exactly what was there before the first click.
+    // A look the user has chosen himself in between starts a new round.
+    readonly property bool lookBusy: page.pending.length > 0 || paletteLater.running
+    function look() {
+        return { style: Appearance.style.styleId, overrides: Object.assign({}, Appearance.style.overrides), source: page.source, preset: page.presetId, accent: page.accent };
+    }
     function surprise() {
         const ss = page.styleList.filter(s => s.id !== Appearance.style.styleId);
         const ps = page.presets.filter(p => p.id !== page.presetId);
-        if (ss.length === 0) return;
+        if (ss.length === 0 || page.lookBusy) return;
+        const now = page.look();
+        if (!Appearance.style.lookBefore || Appearance.style.lookBefore.after !== JSON.stringify(now)) Appearance.style.lookBefore = now;
         const st = ss[Math.floor(Math.random() * ss.length)];
-        Appearance.style.setStyleAnimated(st.id);
         const pick = st.suggestedPalette && Math.random() < 0.5 ? st.suggestedPalette : (ps.length ? ps[Math.floor(Math.random() * ps.length)].id : "");
-        if (pick && pick !== page.presetId) {
-            surpriseTimer.pick = pick;
-            surpriseTimer.restart();
-        }
+        const next = pick && pick !== page.presetId ? { source: "preset", preset: pick, accent: "" } : { source: now.source, preset: now.preset, accent: now.accent };
+        Appearance.style.lookBefore = Object.assign({}, Appearance.style.lookBefore, { after: JSON.stringify(Object.assign({ style: st.id, overrides: {} }, next)) });
+        Appearance.style.setStyleAnimated(st.id);
+        page.paletteAfterStyle(next);
+    }
+    function undoSurprise() {
+        const was = Appearance.style.lookBefore;
+        if (!was || page.lookBusy) return;
+        Appearance.style.lookBefore = null;
+        const sameStyle = was.style === Appearance.style.styleId && JSON.stringify(was.overrides) === JSON.stringify(Appearance.style.overrides);
+        if (!sameStyle) Appearance.style.restoreStyle(was.style, was.overrides);
+        page.paletteAfterStyle(was);
+    }
+    function applyPalette(p) {
+        if (p.source === "preset") page.applyPreset(p.preset);
+        else if (p.source === "accent") page.applyAccent(p.accent);
+        else page.applyAuto();
+    }
+    function paletteAfterStyle(p) {
+        if (p.source === page.source && p.preset === page.presetId && p.accent === page.accent) return;
+        paletteLater.palette = p;
+        paletteLater.restart();
     }
     Timer { // palette after the style wipe has finished (two wipes, never two at once)
-        id: surpriseTimer
-        property string pick: ""
+        id: paletteLater
+        property var palette: ({})
         interval: 900
-        onTriggered: page.applyPreset(surpriseTimer.pick)
+        onTriggered: page.applyPalette(paletteLater.palette)
+    }
+    Shortcut {
+        sequences: [StandardKey.Undo]
+        enabled: Appearance.style.lookBefore !== null && !page.lookBusy
+        onActivated: page.undoSurprise()
     }
     function styleState() {
         return { style: Appearance.style.styleId, isDefault: Appearance.style.isDefault, overrides: Appearance.style.overrides, styles: page.styleList.map(s => s.id), advanced: page.advancedOpen };
@@ -153,6 +196,15 @@ SettingsPage {
             title: page.activeStyle ? page.activeStyle.name + (Appearance.style.isDefault || Object.keys(Appearance.style.overrides).length === 0 ? "" : Translation.tr(" (customised)")) : Appearance.style.styleName
             subtitle: page.activeStyle ? page.activeStyle.description : ""
             SettingsButton {
+                visible: Appearance.style.lookBefore !== null
+                enabled: !page.lookBusy
+                label: Translation.tr("Undo")
+                Accessible.description: Translation.tr("Back to the style and colours before Surprise me")
+                onClicked: page.undoSurprise()
+                StyledToolTip { text: Translation.tr("Back to the style and colours before Surprise me") }
+            }
+            SettingsButton {
+                enabled: !page.lookBusy
                 label: Translation.tr("Surprise me")
                 onClicked: page.surprise()
             }
@@ -162,7 +214,7 @@ SettingsPage {
                 Layout.fillWidth: true
                 Layout.topMargin: Appearance.spacing.xs
                 Layout.bottomMargin: Appearance.spacing.xs
-                columns: 4
+                columns: width < 520 ? 3 : 4
                 columnSpacing: Appearance.spacing.m
                 rowSpacing: Appearance.spacing.m
                 Repeater {
@@ -438,6 +490,7 @@ SettingsPage {
                         readonly property bool active: page.dark === modelData.dark
                         readonly property var pv: page.activePreset ? page.activePreset[modelData.dark ? "dark" : "light"] : null
                         Layout.fillWidth: true
+                        Layout.preferredWidth: 1 // equal halves, whatever the words measure
                         spacing: Appearance.spacing.s
                         Rectangle {
                             Layout.fillWidth: true
@@ -468,9 +521,9 @@ SettingsPage {
                                 color: Appearance.colors.colPrimary
                                 colSymbol: Appearance.colors.colOnPrimary
                             }
-                            MouseArea {
+                            KeyMouseArea {
                                 anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
+                                label: styleOpt.modelData.label
                                 onClicked: if (!styleOpt.active) MaterialThemeLoader.setDarkMode(styleOpt.modelData.dark)
                             }
                         }
@@ -831,6 +884,10 @@ SettingsPage {
                 StyledText {
                     anchors.left: chip.right
                     anchors.leftMargin: 8
+                    anchors.right: parent.right
+                    anchors.rightMargin: 6
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 10
                     anchors.verticalCenter: chip.verticalCenter
                     text: "12:45"
                     font.family: sc.titleFont

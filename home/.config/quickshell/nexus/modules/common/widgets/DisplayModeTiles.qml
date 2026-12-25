@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import qs.modules.common.motion
+import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
 import qs.services
@@ -49,29 +50,29 @@ Item {
                 Layout.preferredWidth: root.tileWidth
                 implicitHeight: root.tileHeight
                 radius: Appearance.rounding.verysmall
-                color: tile.marked ? Appearance.colors.colSecondaryContainer
-                    : (tile.selected && tile.reason === "") ? (mouse.pressed ? Appearance.colors.colLayer1Active : root.tileHoverColor)
+                color: tile.marked ? Appearance.colors.colSelected
+                    : (tile.selected && tile.reason === "") ? ColorUtils.over(root.tileColor, mouse.pressed ? Appearance.colors.colLayer1Active : root.tileHoverColor)
                     : root.tileColor
-                border.width: 1
+                border.width: tile.selected && !tile.marked ? 2 : 1
                 border.color: tile.marked ? Qt.alpha(Appearance.colors.colPrimary, 0.55)
-                    : tile.selected ? Qt.alpha(Appearance.colors.colOutline, 0.6)
+                    : tile.selected ? Appearance.colors.colFocus
                     : Qt.alpha(Appearance.colors.colOutlineVariant, 0.7)
                 Behavior on color { CAnim { baseDuration: Appearance.animation.motion.fastEffects } }
                 Behavior on border.color { CAnim { baseDuration: Appearance.animation.motion.fastEffects } }
 
-                readonly property color fg: tile.marked ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
+                readonly property color fg: tile.marked ? Appearance.colors.colOnSelected : Appearance.colors.colOnLayer1
 
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: Appearance.spacing.s
                     spacing: Appearance.spacing.s
-                    opacity: tile.reason !== "" ? 0.45 : 1
 
                     ModeDiagram {
+                        opacity: tile.reason !== "" ? 0.38 : 1
                         Layout.alignment: Qt.AlignHCenter
                         Layout.topMargin: Appearance.spacing.s
                         mode: tile.modelData.id
-                        accent: tile.marked ? Appearance.colors.colPrimary : tile.fg
+                        accent: tile.fg
                         dim: Qt.alpha(tile.fg, 0.35)
                     }
                     Item { Layout.fillHeight: true }
@@ -79,6 +80,7 @@ Item {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         text: Translation.tr(tile.modelData.label)
+                        opacity: tile.reason !== "" ? 0.38 : 1 // the reason below keeps its full colour
                         elide: Text.ElideRight
                         font.pixelSize: Appearance.font.pixelSize.smallie
                         font.weight: tile.marked ? Font.Medium : Font.Normal
@@ -90,7 +92,7 @@ Item {
                         text: tile.reason !== "" ? tile.reason : tile.isPending ? Translation.tr("Trying") : tile.isCurrent ? Translation.tr("Current") : " "
                         elide: Text.ElideRight
                         font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: tile.marked ? Qt.alpha(tile.fg, 0.8) : Appearance.colors.colSubtext
+                        color: tile.marked ? tile.fg : Appearance.colors.colSubtext
                     }
                 }
 

@@ -15,7 +15,7 @@
 @define-color nx_container_highest {{colors.surface_container_highest.default.hex}};
 @define-color nx_on_surface {{colors.on_surface.default.hex}};
 @define-color nx_on_surface_variant {{colors.on_surface_variant.default.hex}};
-@define-color nx_subtext {{colors.outline.default.hex}};
+@define-color nx_subtext mix({{colors.outline.default.hex}}, {{colors.on_surface_variant.default.hex}}, 0.4);
 @define-color nx_outline_variant {{colors.outline_variant.default.hex}};
 @define-color nx_border rgba({{colors.outline_variant.default.red}}, {{colors.outline_variant.default.green}}, {{colors.outline_variant.default.blue}}, 0.6);
 @define-color nx_hover rgba({{colors.on_surface.default.red}}, {{colors.on_surface.default.green}}, {{colors.on_surface.default.blue}}, 0.07);

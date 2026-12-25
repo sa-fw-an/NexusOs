@@ -21,8 +21,8 @@ TextField {
         variableAxes: Appearance.font.variableAxes.main
     }
     renderType: Text.NativeRendering
-    selectedTextColor: Appearance.colors.colOnSecondaryContainer
-    selectionColor: Appearance.colors.colSecondaryContainer
+    selectedTextColor: Appearance.colors.colOnSelected
+    selectionColor: Appearance.colors.colSelected
 
     background: Rectangle {
         id: background

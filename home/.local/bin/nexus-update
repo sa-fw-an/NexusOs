@@ -3,6 +3,8 @@
 #   1. upgrades all packages (through nexus-pkg; on Arch, --aur also updates AUR packages with yay)
 #   2. if the plugins were not built for the installed Hyprland: rebuilds hyprbars, snapdrag and xdgminimize
 #   3. tells you exactly what needs a restart
+# --gui (Settings > Updates): no terminal. The password is asked in a window; what happens goes to
+# ~/.cache/nexus/update.log and, in one line, to update.state: "running PID TEXT", "done", "cancelled" or "failed TEXT".
 # The ESP kernel copy (/efi/nexus) is refreshed automatically by the 95-nexus-esp-sync pacman hook.
 set -u
 PKG="$HOME/.local/bin/nexus-pkg"
@@ -16,13 +18,39 @@ ok()   { printf '  %s✓%s %s\n' "$G" "$N" "$*"; }
 warn() { printf '  %s!%s %s\n' "$Y" "$N" "$*"; }
 die()  { printf '  %s✗%s %s\n' "$R" "$N" "$*"; exit 1; }
 
-aur=0; [ "${1:-}" = "--aur" ] && aur=1
+aur=0 gui=0
+for a; do case $a in --aur) aur=1 ;; --gui) gui=1 ;; *) echo "nexus-update [--aur | --gui]" >&2; exit 64 ;; esac; done
+
+if [ "$gui" = 1 ]; then
+    state() { printf '%s\n' "$*" > "$LOGS/update.state.new" && mv "$LOGS/update.state.new" "$LOGS/update.state"; }
+    exec 9>"$LOGS/update.lock"; flock -n 9 || exit 0 # one at a time
+    state "running $$ Asking for your password"
+    exec </dev/null >"$LOGS/update.log" 2>&1
+    B='' G='' Y='' R='' N=''
+    note() { notify-send -a Updates -i "$1" -h string:x-nexus-settings:Updates "$2" "$3" 9>&-; }
+    trap 'state "failed It was stopped."; exit 1' TERM INT HUP
+    say() { printf '==> %s\n' "$*"; case $* in Summary) ;; *) state "running $$ $*" ;; esac; }
+    die() { printf '%s\n' "$*"; state "failed $why"; note dialog-warning "The update did not finish" "$why"; exit 1; }
+    why="The updates could not be installed."
+fi
 
 kern_before=$("$PKG" version kernel)
 hypr_before=$("$PKG" version hyprland)
 
-say "Updating packages"
-"$PKG" upgrade || die "$("$PKG" tool) failed — nothing else was changed"
+[ "$gui" = 1 ] || say "Updating packages"
+if [ "$gui" = 1 ]; then
+    if "$PKG" is-busy >/dev/null 2>&1; then state "failed Another program is installing something. Try again in a few minutes."; exit 1; fi
+    n=0
+    "$PKG" upgrade --gui 2>&1 9>&- | while IFS= read -r line; do
+        printf '%s\n' "$line"
+        case $line in # pacman, apt
+            "upgrading "*|"installing "*|"Setting up "*) n=$((n + 1)); state "running $$ Installing ($n so far)" ;;
+            *) [ $n -gt 0 ] || [ -n "${down:-}" ] || { down=1; state "running $$ Downloading"; } ;;
+        esac
+    done
+    rc=${PIPESTATUS[0]}
+    case $rc in 0) ;; 126|127) state cancelled; exit 0 ;; *) false ;; esac
+else "$PKG" upgrade; fi || die "$("$PKG" tool) failed — nothing else was changed"
 if [ "$aur" = 1 ] && command -v yay >/dev/null; then
     say "Updating AUR packages"
     yay -Sua || warn "AUR update failed (official packages are already updated)"
@@ -71,3 +99,7 @@ else
     ok "No restart needed"
 fi
 if [ "$rebuilt" = 1 ]; then ok "Plugins load at the next Hyprland start"; fi
+if [ "$gui" = 1 ]; then
+    restart=""; { [ "$kern_before" != "$kern_after" ] || [ "$hypr_before" != "$hypr_after" ] || "$PKG" reboot-needed; } && restart="Restart the computer when it suits you, to use everything that is new."
+    state done; note system-software-update "Your system is up to date" "$restart"
+fi

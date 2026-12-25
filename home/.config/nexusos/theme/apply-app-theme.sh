@@ -10,6 +10,8 @@
 D="$(dirname "$(readlink -f "$0")")"
 python3 "$D/nexus-icons.py" || true
 python3 "$D/nexus-qt.py" || true
-python3 "$D/nexus-vscode.py" || true
-python3 "$D/nexus-accent.py" || true
-"$D/nexus-brave.sh" || true
+# these do not need each other
+python3 "$D/nexus-vscode.py" &
+python3 "$D/nexus-accent.py" &
+"$D/nexus-brave.sh" &
+wait

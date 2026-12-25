@@ -89,8 +89,16 @@ def plan(path):
     return out
 
 
+def title_bar():
+    try:
+        return int(json.loads(hypr("getoption", "plugin.hyprbars.bar_height", "-j"))["int"])
+    except (ValueError, KeyError, TypeError):
+        return 0
+
+
 def place(addr, w):
-    """put a new window where it was; the size and place are kept inside the screen it opened on"""
+    """put a new window where it was; the size and place are kept inside the free area of the screen it
+    opened on, with the title bar, which stands above the window's own box"""
     me = next((c for c in clients() if c["address"] == addr), None)
     if not me:
         return
@@ -106,8 +114,11 @@ def place(addr, w):
         turned = mon.get("transform", 0) % 2
         mw, mh = (mon["height"], mon["width"]) if turned else (mon["width"], mon["height"])
         mw, mh = int(mw / mon["scale"]), int(mh / mon["scale"])
-        ww, hh = max(120, min(w["w"], mw)), max(80, min(w["h"], mh))
-        x, y = max(0, min(w["x"], mw - ww)), max(0, min(w["y"], mh - hh))
+        left, top, right, bottom = (mon.get("reserved") or [0, 0, 0, 0])[:4]
+        if not {t.rstrip("*") for t in me.get("tags") or []} & {"nx-nobar", "nx-csd"}:
+            top += title_bar()
+        ww, hh = max(120, min(w["w"], mw - left - right)), max(80, min(w["h"], mh - top - bottom))
+        x, y = max(left, min(w["x"], mw - right - ww)), max(top, min(w["y"], mh - bottom - hh))
         hypr("dispatch", f"hl.dsp.window.resize({{ x = {ww}, y = {hh}, {sel} }})")
         hypr("dispatch", f'hl.dsp.window.move({{ x = {mon["x"] + x}, y = {mon["y"] + y}, {sel} }})')
     if w["maximized"] and not me["fullscreen"]:

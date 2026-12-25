@@ -40,10 +40,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-songrec listen --audio-device "$AUDIO_DEVICE" --request-interval "$INTERVAL" --json --disable-mpris > "$FIFO" &
+# timeout ends it: a separate "sleep, then kill" went on for the full time after a match
+timeout "$TOTAL_DURATION" songrec listen --audio-device "$AUDIO_DEVICE" --request-interval "$INTERVAL" --json --disable-mpris > "$FIFO" &
 SONGREC_PID=$!
-
-( sleep "$TOTAL_DURATION" && kill "$SONGREC_PID" 2>/dev/null ) &
 
 while IFS= read -r line; do
     if echo "$line" | grep -q '"matches": \['; then

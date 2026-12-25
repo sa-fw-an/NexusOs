@@ -118,7 +118,7 @@ Scope {
             readonly property real logicalH: mon ? mon.height / (mon.scale || 1) : 1080
             implicitWidth: Math.round(Math.min(1100, win.logicalW * 0.8))
             implicitHeight: Math.round(Math.min(750, win.logicalH * 0.85))
-            minimumSize: Qt.size(Math.min(750, win.implicitWidth), Math.min(500, win.implicitHeight))
+            minimumSize: Qt.size(Math.min(520, win.implicitWidth), Math.min(500, win.implicitHeight))
             color: Appearance.m3colors.m3background
             visible: true
             property int frames: 0 // drawn since the last show
@@ -127,7 +127,7 @@ Scope {
                 function onFrameSwapped() { win.frames++; }
             }
             // Closed from the title bar / compositor
-            onVisibleChanged: if (visible) { frames = 0; settingsApp.maximized = false; } else root.close()
+            onVisibleChanged: if (visible) { frames = 0; settingsApp.maximized = false; } else { settingsApp.clearSearch(); root.close(); }
 
             SettingsApp {
                 id: settingsApp

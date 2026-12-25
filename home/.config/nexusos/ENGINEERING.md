@@ -162,7 +162,8 @@ nexus-lint --update-baseline    # accept today's counts after a cleanup
 
 1. Edit the live files (`~/.config`, `~/.local/bin`); `home/` in the repository is a copy of them. Keep the old version of each file.
 2. Write files atomically (temporary file, then `mv`). Saving a QML file makes Quickshell reload that config by itself, so save
-   related files together. Do not save shell files while the screen is locked: the lock screen is part of the same process.
+   related files together. While the screen is locked the shell does not watch its files (a reload would
+   take the lock screen away): what is saved then runs after the next save or restart.
 3. Check: `qs -c <cfg> log -t 120` (no new WARN or ERROR), `nexus-smoke` (no new FAIL), a look at each touched surface.
 
 ## 8. Before you call it finished

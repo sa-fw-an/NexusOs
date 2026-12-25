@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import qs.modules.common
 import qs.modules.common.functions
+import qs.modules.common.themeicons
 
 // From https://github.com/caelestia-dots/shell with modifications.
 // License: GPLv3
@@ -15,17 +16,17 @@ StyledImage {
 
     source: {
         if (!fileModelData.fileIsDir)
-            return Quickshell.iconPath("application-x-zerosize");
+            return ThemeIcons.path("application-x-zerosize");
 
         if ([Directories.documents, Directories.downloads, Directories.music, Directories.pictures, Directories.videos].some(dir => FileUtils.trimFileProtocol(dir) === fileModelData.filePath))
-            return Quickshell.iconPath(`folder-${fileModelData.fileName.toLowerCase()}`);
+            return ThemeIcons.path(`folder-${fileModelData.fileName.toLowerCase()}`);
 
-        return Quickshell.iconPath("inode-directory");
+        return ThemeIcons.path("inode-directory");
     }
 
     onStatusChanged: {
         if (status === Image.Error)
-            source = Quickshell.iconPath("error");
+            source = ThemeIcons.path("error");
     }
 
     Process {
@@ -34,7 +35,7 @@ StyledImage {
         stdout: StdioCollector {
             onStreamFinished: {
                 const mime = text.split(";")[0].replace("/", "-");
-                root.source = Images.validImageTypes.some(t => mime === `image-${t}`) ? fileModelData.fileUrl : Quickshell.iconPath(mime, "image-missing");
+                root.source = Images.validImageTypes.some(t => mime === `image-${t}`) ? fileModelData.fileUrl : ThemeIcons.path(mime, "image-missing");
             }
         }
     }

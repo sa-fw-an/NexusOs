@@ -7,6 +7,8 @@ import Quickshell
 import Quickshell.Io
 import qs.modules.common
 import qs.modules.common.functions
+import qs.modules.common.store
+import qs.modules.common.act
 
 /**
  * Backend for the Settings app's input pages (mouse, touchpad, keyboard, gestures, shortcuts).
@@ -35,7 +37,7 @@ Singleton {
         "input.touchdevice.enabled",
         "input.kb_layout", "input.kb_variant", "input.kb_options", "input.repeat_delay", "input.repeat_rate",
         "input.numlock_by_default",
-        "gestures.workspace_swipe_invert", "gestures.workspace_swipe_distance",
+        "input.touchpad.drag_3fg",
         "input.follow_mouse", "general.resize_on_border", "binds.workspace_back_and_forth",
         "misc.animate_manual_resizes", "animations.enabled", "cursor.hide_on_key_press", "misc.vfr",
         "decoration.dim_inactive", "cursor.inactive_timeout", "cursor.zoom_factor"
@@ -150,22 +152,49 @@ Singleton {
         root.scheduleWrite();
     }
 
-    // Gestures: { swipe: [3, 4], mission: [4] }
-    readonly property var gestures: {
-        const g = root.state.gestures;
-        if (g) return g;
-        const list = root.bindDump.gestures ?? [];
-        return {
-            swipe: [3, 4].filter(f => list.includes(`${f}:horizontal`)),
-            mission: [3, 4].filter(f => list.includes(`${f}:vertical`))
-        };
+    // Touchpad gestures (custom/gestures.lua, NXG.apply). slots: "[super+]<fingers>:<left|right|up|down|in|out|any>"
+    // -> action id; cmds: the same key -> the user's own command. Must match NXG.DEFAULTS.
+    readonly property var gestureDefaults: ({
+        slots: {
+            "3:left": "desktop", "3:right": "desktop", "3:up": "mission", "3:down": "appwindows",
+            "4:left": "desktop", "4:right": "desktop", "4:up": "mission", "4:down": "mission",
+            "4:in": "apps", "4:out": "showdesktop"
+        },
+        cmds: {}, ends: "new", distance: 750, flick: 0.5, invert: true, follow: true
+    })
+    readonly property var gestures: root.fullGestures(root.state)
+    function fullGestures(st) {
+        const g = st.gestures;
+        const out = Object.assign({}, root.gestureDefaults);
+        // saved by the earlier page: options of their own and two lists of finger counts
+        const o = st.options ?? {};
+        out.distance = o["gestures.workspace_swipe_distance"] ?? out.distance;
+        out.invert = o["gestures.workspace_swipe_invert"] ?? out.invert;
+        if (g?.slots) return Object.assign(out, g);
+        if (g) {
+            const slots = Object.assign({}, out.slots);
+            for (const f of [3, 4]) {
+                slots[`${f}:left`] = slots[`${f}:right`] = (g.swipe ?? []).includes(f) ? "desktop" : "none";
+                slots[`${f}:up`] = slots[`${f}:down`] = (g.mission ?? []).includes(f) ? "mission" : "none";
+            }
+            out.slots = slots;
+        }
+        return out;
     }
-
-    function setGestures(g) {
+    function setGestures(changes) {
         const s = Object.assign({}, root.state);
-        s.gestures = { swipe: (g.swipe ?? []).slice().sort(), mission: (g.mission ?? []).slice().sort() };
+        s.gestures = Object.assign(root.fullGestures(s), changes);
+        s.options = Object.assign({}, s.options ?? {});
+        delete s.options["gestures.workspace_swipe_distance"];
+        delete s.options["gestures.workspace_swipe_invert"];
         root.state = s;
         root.scheduleWrite();
+    }
+    // nothing of the user's own any more: the defaults of custom/gestures.lua
+    function resetGestures() { root.setGestures(root.gestureDefaults); }
+    // "Try it here": Hyprland says what it recognised (custom event nxg:<slot>|<0 or 1>) instead of doing it
+    function tryGestures(on) {
+        Quickshell.execDetached(["hyprctl", "eval", `if not NXG then pcall(dofile, "${root.home}/.config/hypr/custom/gestures.lua") end if NXG then NXG.now = NXG.now or NXG.DEFAULTS NXG.try(${on}) end`]);
     }
 
     // Monitors: { "eDP-1": { mode: "1920x1080@60.05", scale: 1.25, transform: 0 } }
@@ -248,9 +277,10 @@ Singleton {
     FileView {
         id: idleFile
         path: root.idlePath
+        blockLoading: true // setIdle writes every time from these, so they are read before the first change
         onLoaded: {
             const t = idleFile.text();
-            const out = { lock: 0, blank: 0, suspend: 0, lockOnSuspend: /before_sleep_cmd\s*=\s*loginctl lock-session/.test(t) };
+            const out = { lock: 0, blank: 0, suspend: 0, lockOnSuspend: /before_sleep_cmd\s*=\s*(loginctl lock-session|\S*nexus-lock\b)/.test(t) };
             const re = /listener\s*\{([^}]*)\}/g;
             let m;
             while ((m = re.exec(t)) !== null) {
@@ -267,32 +297,43 @@ Singleton {
     }
 
     function setIdle(key, val) {
+        idleFile.text();
         const i = Object.assign({}, root.idle);
         i[key] = val;
         root.idle = i;
         const listener = (timeout, onTimeout, onResume) => timeout > 0
             ? `listener {\n    timeout = ${timeout}\n    on-timeout = ${onTimeout}\n${onResume ? `    on-resume = ${onResume}\n` : ""}}\n\n` : "";
-        // lock through the shell's IPC, hyprlock only when the nexus shell doesn't answer. (Checking for a qs process
-        // is not enough: Spotlight and Mission are qs too.)
+        // nexus-lock asks the shell for the lock screen and brings up a stand-in when the shell is not able to
         const conf = "# Managed by NexusOS Settings (Power, Privacy & Security). Edits here are overwritten.\n"
-            + "$lock_cmd = qs -c nexus ipc call lock activate || pidof hyprlock || hyprlock\n"
+            + "$lock_cmd = ~/.local/bin/nexus-lock || qs -c nexus ipc call lock activate || pidof hyprlock || hyprlock\n"
             + "$suspend_cmd = systemctl suspend || loginctl suspend\n\n"
             + "general {\n    lock_cmd = $lock_cmd\n"
-            + (i.lockOnSuspend ? "    before_sleep_cmd = loginctl lock-session\n" : "")
+            + (i.lockOnSuspend ? "    before_sleep_cmd = ~/.local/bin/nexus-lock --cover || loginctl lock-session\n" : "")
             + "    after_sleep_cmd = hyprctl dispatch 'hl.dsp.global(\"quickshell:lockFocus\")'\n    inhibit_sleep = 3\n}\n\n"
             + listener(i.lock, "loginctl lock-session")
             // on-resume: nexus-idle-wake turns on every screen except the panel behind a closed lid
             + listener(i.blank, "hyprctl dispatch 'hl.dsp.dpms({ action = \"disable\" })'", `${root.home}/.local/bin/nexus-idle-wake`)
             + listener(i.suspend, "$suspend_cmd");
+        root.idleConf = conf;
+        root.writeIdle();
+    }
+    // one at a time: starting the next one over a running one could end it between "stop hypridle" and "start it again"
+    property string idleConf: ""
+    function writeIdle() {
+        if (idleWriteProc.running || root.idleConf === "") return;
         idleWriteProc.command = ["bash", "-c",
-            `[ -e "$2.orig" ] || cp "$2" "$2.orig"; printf '%s' "$1" > "$2.tmp" && mv -f "$2.tmp" "$2" && { pkill -x hypridle; setsid -f hypridle >/dev/null 2>&1; }`,
-            "nexus-settings", conf, root.idlePath];
-        idleWriteProc.running = false;
+            `{ [ ! -e "$2" ] || [ -e "$2.orig" ] || cp "$2" "$2.orig"; } && printf '%s' "$1" | "$HOME/.local/bin/nexus-atomic-write" "$2" && { pkill -x hypridle; setsid -f hypridle >/dev/null 2>&1; sleep 0.5; pidof -q hypridle; }`,
+            "nexus-settings", root.idleConf, root.idlePath];
+        root.idleConf = "";
         idleWriteProc.running = true;
     }
 
     Process {
         id: idleWriteProc
+        onExited: code => {
+            if (code !== 0) Act.say(Translation.tr("The screen lock times are not in use"), Translation.tr("They couldn't be saved, or hypridle didn't start. The screen will not lock by itself."));
+            root.writeIdle();
+        }
     }
 
     // ------------------------------------------------------------------ Lua generation
@@ -345,8 +386,10 @@ Singleton {
             lua += "end)\n";
         }
         lua += "\nif NX then\n";
-        if (s.gestures) {
-            lua += `    NX.apply_gestures(${root.luaValue(s.gestures, "    ")})\n`;
+        if (s.gestures || Object.keys(s.options ?? {}).some(k => k.startsWith("gestures.workspace_swipe_"))) {
+            // a session that started before custom/gestures.lua existed loads it now
+            lua += `    if not NXG then pcall(dofile, (HOME or os.getenv("HOME")) .. "/.config/hypr/custom/gestures.lua") end\n`;
+            lua += `    if NXG then NXG.apply(${root.luaValue(root.fullGestures(s), "    ")}) end\n`;
         }
         if (s.hotCorner) {
             lua += `    NX.hot_corner(${root.luaValue(s.hotCorner.corner)}, ${root.luaValue(s.hotCorner.action)})\n`;
@@ -379,7 +422,10 @@ Singleton {
     }
 
     function flush() {
-        if (!root.ready) return;
+        stateFile.setText(root.generate());
+    }
+    // the file is on the disk: let Hyprland read it
+    function applyFile() {
         if (writeProc.running) {
             root.writePending = true;
             return;
@@ -387,30 +433,35 @@ Singleton {
         const apply = root.reloadAfterWrite ? "hyprctl reload config-only >/dev/null" : `hyprctl eval 'dofile("'"$2"'")' >/dev/null`;
         root.reloadAfterWrite = false;
         writeProc.command = ["bash", "-c",
-            `printf '%s' "$1" > "$2.tmp" && mv -f "$2.tmp" "$2" && ${apply}`,
-            "nexus-settings", root.generate(), root.filePath];
+            apply, "nexus-settings", "", root.filePath];
         writeProc.running = true;
     }
 
     Process {
         id: writeProc
         onExited: (code, status) => {
-            if (code !== 0) console.warn("[HyprSettings] apply failed with code", code);
+            if (code !== 0) {
+                console.warn("[HyprSettings] apply failed with code", code);
+                Act.say(Translation.tr("The setting was not applied"), Translation.tr("It couldn't be saved, or the window manager refused it. Is the disk full?"));
+            }
             if (root.writePending) {
                 root.writePending = false;
-                root.flush();
+                root.applyFile();
             }
         }
     }
 
     // ------------------------------------------------------------------ reading
-    FileView {
+    SafeFile {
         id: stateFile
         path: root.filePath
-        blockLoading: true
-        watchChanges: false
+        label: "input, display and shortcut settings"
+        kind: "text"
+        check: t => { const m = t.match(/^-- @state (.*)$/m); try { return m !== null && typeof JSON.parse(m[1]) === "object"; } catch (e) { return false; } }
+        beforeFlush: () => { if (writeTimer.running) stateFile.setText(root.generate()); }
         onLoaded: root.parseState(stateFile.text())
         onLoadFailed: root.parseState("")
+        onSaved: root.applyFile()
     }
 
     function parseState(text) {
@@ -442,7 +493,7 @@ Singleton {
             delete s.options["animations.enabled"];
             root.state = s;
             root.scheduleWrite();
-            root.setLive("animations.enabled", true);
+            Quickshell.execDetached([Quickshell.shellPath("scripts/hyprland/effects.sh"), "reduce", "off"]); // not while Game mode holds them
         }
         Quickshell.execDetached(["gsettings", "set", "org.gnome.desktop.interface", "enable-animations", `${!v}`]);
         // GTK 4.20+ / libadwaita and the settings portal read prefers-reduced-motion from this key

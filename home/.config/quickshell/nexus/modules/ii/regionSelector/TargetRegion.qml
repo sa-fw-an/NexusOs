@@ -5,6 +5,7 @@ import qs.services
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
+import qs.modules.common.themeicons
 
 Rectangle {
     id: root
@@ -69,7 +70,7 @@ Rectangle {
                     visible: active
                     sourceComponent: IconImage {
                         implicitSize: Appearance.font.pixelSize.larger
-                        source: Quickshell.iconPath(AppSearch.guessIcon(root.text), "image-missing")
+                        source: ThemeIcons.path(AppSearch.guessIcon(root.text), "image-missing")
                     }
                 }
 

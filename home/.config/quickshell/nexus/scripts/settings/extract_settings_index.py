@@ -27,6 +27,7 @@ ABBREVIATIONS = {
     "theme": ["appearance", "look", "style", "colors", "colour"], "colour": ["color", "hue", "tint"], "color": ["colour", "hue", "tint"],
     "dark": ["night", "dark mode"], "light": ["day", "light mode"], "lock": ["lockscreen", "login", "security"],
     "power": ["shutdown", "reboot", "restart", "suspend", "sleep"], "idle": ["afk", "inactive", "timeout", "screensaver"],
+    "evening": ["yellow", "warm", "orange", "sunset", "blue"],
     "night light": ["gamma", "blue light", "redshift", "warm"], "clipboard": ["copy", "paste", "history"],
     "screenshot": ["capture", "snip", "print screen"], "updates": ["upgrade", "packages"], "corner": ["corners", "rounded", "radius"],
     "mouse": ["pointer", "cursor"], "cursor": ["pointer", "mouse"], "touchpad": ["trackpad"], "keyboard": ["keys", "typing"],
@@ -94,6 +95,9 @@ def keywords(*texts):
         if k in blob: words.update(extra)
     return sorted(words)
 
+# lines that only say how things are ("No startup apps", "Looking for apps…") are not settings: nobody looks for them
+FILLER = re.compile(r"^(No |Looking for|Checking|Loading|Managed by|Hotspot on$|Arrangement changed|Started by|Or start from|This is not)|(aren't available|never run on their own|rebuild themselves)$")
+
 def main():
     pm = pages_map()
     out = []
@@ -101,6 +105,7 @@ def main():
         p = os.path.join(SET, comp)
         if not os.path.exists(p): continue
         for group, label, desc in scan(p):
+            if FILLER.search(label): continue
             if '%' in label: continue  # a runtime-formatted title ("Reset to %1") can't match a row
             out.append({'page': page, 'group': group, 'label': label, 'description': desc,
                         'keywords': keywords(label, desc, group, page)})

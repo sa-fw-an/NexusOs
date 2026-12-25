@@ -38,6 +38,7 @@ Scope {
     }
 
     function translate() {
+        if (GlobalStates.screenLocked) return;
         GlobalStates.screenTranslatorOpen = true
     }
 

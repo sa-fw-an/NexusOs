@@ -1,5 +1,6 @@
 #!/usr/bin/env -S\_/bin/sh\_-c\_"source\_\$(eval\_echo\_\${NEXUS_VIRTUAL_ENV:-\$HOME/.local/state/quickshell/.venv})/bin/activate&&exec\_python\_-E\_"\$0"\_"\$@""
 import argparse
+import fcntl
 import re
 import os
 import tempfile
@@ -28,6 +29,18 @@ def generate_config_line(key, value):
     return f'hl.config({{{nested_structure}}})\n'
 
 def edit_hyprland_config(file_path, set_args, reset_args):
+    # two switches at once (Game mode and Low power) each start this script: without the lock the later one wrote
+    # the file it had read before the other's change. The lock is a folder, so no file is left behind.
+    dir_name = os.path.dirname(os.path.abspath(file_path))
+    os.makedirs(dir_name, exist_ok=True)
+    lock = os.open(dir_name, os.O_RDONLY | os.O_DIRECTORY)
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    try:
+        edit_locked(file_path, set_args, reset_args)
+    finally:
+        os.close(lock)
+
+def edit_locked(file_path, set_args, reset_args):
     if os.path.exists(file_path):
         with open(file_path, 'r') as file:
             lines = file.readlines()
@@ -91,6 +104,8 @@ def edit_hyprland_config(file_path, set_args, reset_args):
     try:
         with tempfile.NamedTemporaryFile(mode='w', dir=dir_name, delete=False) as temp_file:
             temp_file.writelines(new_lines)
+            temp_file.flush()
+            os.fsync(temp_file.fileno())
             temp_path = temp_file.name
         
         if os.path.exists(file_path):

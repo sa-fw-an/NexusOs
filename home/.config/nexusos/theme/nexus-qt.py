@@ -52,9 +52,16 @@ def qt6ct():
         cp.add_section("Appearance")
     cp.set("Appearance", "color_scheme_path", scheme)
     cp.set("Appearance", "custom_palette", "true")
-    # the icons of GTK / Settings, under a name per mode so that running apps follow (nexus-icons.py mode_themes)
+    # the icons of GTK / Settings, under a name per mode and tint so that running apps follow (nexus-icons.py use)
     light = sum(int(c["background"].lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)) > 382
     icons = "NexusOS-light" if light else "NexusOS-dark"
+    try:
+        with open(os.path.join(HOME, ".local/share/icons/NexusOS/.accent")) as f:
+            tinted = icons + "-" + f.read().strip()
+        if os.path.isfile(os.path.join(HOME, ".local/share/icons", tinted, "index.theme")):
+            icons = tinted
+    except OSError:
+        pass
     if not os.path.isfile(os.path.join(HOME, ".local/share/icons", icons, "index.theme")):
         icons = "NexusOS"
     cp.set("Appearance", "icon_theme", icons)

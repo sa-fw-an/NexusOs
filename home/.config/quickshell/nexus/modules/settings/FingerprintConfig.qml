@@ -377,10 +377,10 @@ SettingsPage {
                             Layout.fillWidth: true
                             implicitHeight: 40
                             radius: Appearance.rounding.verysmall
-                            color: opt.selected ? Appearance.colors.colSecondaryContainer
+                            color: opt.selected ? Appearance.colors.colSelected
                                 : optMouse.containsMouse && !opt.taken ? Appearance.colors.colLayer2Hover : "transparent"
                             border.width: opt.activeFocus ? 2 : opt.selected ? 0 : 1
-                            border.color: opt.activeFocus ? Appearance.colors.colPrimary : Qt.alpha(Appearance.colors.colOutlineVariant, 0.6)
+                            border.color: opt.activeFocus ? (opt.selected ? Appearance.colors.colOnSelected : Appearance.colors.colFocus) : Qt.alpha(Appearance.colors.colOutlineVariant, 0.6)
                             // Tab to a finger, Space picks it, Enter picks it and goes on
                             activeFocusOnTab: !opt.taken
                             function pick() { if (!opt.taken) addDialog.picked = opt.fid; }
@@ -392,7 +392,6 @@ SettingsPage {
                             Accessible.checkable: true
                             Accessible.checked: opt.selected
                             Accessible.onPressAction: opt.pick()
-                            opacity: opt.taken ? 0.5 : 1
                             Behavior on color { CAnim { baseDuration: Appearance.animation.motion.fastEffects } }
                             RowLayout {
                                 anchors.fill: parent
@@ -402,8 +401,9 @@ SettingsPage {
                                 StyledText {
                                     Layout.fillWidth: true
                                     text: page.partLabel(opt.modelData)
+                                    opacity: opt.taken ? 0.38 : 1
                                     font.pixelSize: Appearance.font.pixelSize.small
-                                    color: opt.selected ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
+                                    color: opt.selected ? Appearance.colors.colOnSelected : Appearance.colors.colOnLayer1
                                 }
                                 StyledText {
                                     visible: opt.taken
@@ -415,7 +415,7 @@ SettingsPage {
                                     visible: opt.selected
                                     text: "check"
                                     iconSize: 18
-                                    color: Appearance.colors.colOnSecondaryContainer
+                                    color: Appearance.colors.colOnSelected
                                 }
                             }
                             MouseArea {

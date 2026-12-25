@@ -19,8 +19,7 @@ case "${1:-}" in
     command -v tmux >/dev/null || { echo "tmux is not installed" >&2; exit 1; }
     [ -n "$P" ] || { echo "The login shell is not bash or zsh" >&2; exit 1; }
     grep -qxF "$B" "$P" 2>/dev/null && exit 0
-    if [ -s "$P" ] && [ -n "$(tail -c1 "$P")" ]; then echo >> "$P"; fi
-    cat >> "$P" <<EOF
+    { if [ -s "$P" ]; then cat "$P"; [ -z "$(tail -c1 "$P")" ] || echo; fi; cat <<EOF; } | "$HOME/.local/bin/nexus-atomic-write" "$P"
 $B
 # if the session can't start, the normal shell opens
 case \$- in *i*)
@@ -35,8 +34,8 @@ EOF
     grep -qxF "$B" "$P" 2>/dev/null || exit 0
     grep -qxF "$E" "$P" || { echo "The end mark is missing in $P" >&2; exit 1; }
     T=$(mktemp) && strip > "$T" || exit 1
-    if [ -s "$T" ]; then cat "$T" > "$P"; else rm -f "$P"; fi
-    rm -f "$T"; exit ;;
+    if [ -s "$T" ]; then "$HOME/.local/bin/nexus-atomic-write" "$P" < "$T"; else rm -f "$P"; fi
+    r=$?; rm -f "$T"; exit $r ;;
 -*) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac
 [ -z "${TMUX:-}" ] || { echo "Already in a kept session" >&2; exit 0; }

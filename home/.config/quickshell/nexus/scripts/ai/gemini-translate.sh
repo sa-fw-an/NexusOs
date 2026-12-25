@@ -72,5 +72,5 @@ if ! jq -r '.candidates[0].content.parts[0].text // empty' <<<"$response" > "$ta
     exit 1
 fi
 mv "$target.tmp" "$target"
-jq --arg locale "$TARGET_LOCALE" '.language.ui = $locale' "$SHELL_CONFIG_FILE" > "${SHELL_CONFIG_FILE}.tmp" && mv "${SHELL_CONFIG_FILE}.tmp" "$SHELL_CONFIG_FILE"
+"$HOME/.local/bin/nexus-config-set" language.ui "$(jq -n --arg v "$TARGET_LOCALE" '$v')"
 notify-send "Translation complete" "Enjoy! In case you wanna refine it, the file is in ${TRANSLATIONS_TARGET_DIR}/${TARGET_LOCALE}.json" -a "$NOTIFICATION_APP_NAME"

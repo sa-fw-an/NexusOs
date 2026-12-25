@@ -4,6 +4,7 @@ import qs.modules.common.models
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import qs.modules.common.functions
 
 Item {
     id: root
@@ -50,10 +51,10 @@ Item {
     Rectangle {
         id: activeIndicator
         z: 0
-        color: Appearance.colors.colSecondaryContainer
+        color: Appearance.colors.colCurrent
         implicitWidth: contentItem.children[root.currentIndex]?.implicitWidth ?? 0
         implicitHeight: contentItem.children[root.currentIndex]?.implicitHeight ?? 0
-        radius: height / 2
+        radius: Appearance.rounding.verysmall
         // Animation
         property Item targetItem: contentItem.children[root.currentIndex] ?? null
         AnimatedTabIndexPair {
@@ -78,11 +79,8 @@ Item {
         acceptedButtons: Qt.NoButton
         cursorShape: Qt.PointingHandCursor
         onWheel: event => {
-            if (event.angleDelta.y < 0) {
-                root.incrementCurrentIndex();
-            } else {
-                root.decrementCurrentIndex();
-            }
+            const n = ScrollUtils.steps("tabs", "", event);
+            for (let i = 0; i < Math.abs(n); i++) n < 0 ? root.incrementCurrentIndex() : root.decrementCurrentIndex();
         }
     }
 

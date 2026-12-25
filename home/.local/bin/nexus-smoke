@@ -11,9 +11,15 @@ STATE_DIR="$HOME/.cache/nexus"; mkdir -p "$STATE_DIR"
 OFFS="$STATE_DIR/smoke.offsets"; LASTF="$STATE_DIR/smoke.lastfail"
 GEN="$HOME/.local/state/quickshell/user/generated"
 PAMF="$HOME/.config/quickshell/nexus/modules/common/panels/lock/pam/fprintd.conf"
-# RAM budgets (MiB).
-declare -A BUDGET=([nexus]=900 [spotlight]=220 [mission]=300)  # FAIL above; mission includes Snap
-declare -A SOFT=([nexus]=800 [spotlight]=180 [mission]=250)    # PASS with a WARN note above
+# Memory budgets in MiB of PSS + swapped-out PSS (smaps_rollup). RSS is no measure: it gets smaller when the kernel swaps a process out.
+# They catch growth. Nexus needs far more just after a load (375 after 7 min, 299 after 9), so for
+# 30 min after a load its limit is 375 + 10 %.
+declare -A BUDGET=([nexus]=286 [spotlight]=104 [mission]=90)
+declare -A SOFT=([nexus]=268 [spotlight]=98 [mission]=84)
+declare -A FRESH=([nexus]=412 [spotlight]=104 [mission]=90)
+mem() { awk '/^Rss:/ {r = $2} /^Pss:/ {p = $2} /^SwapPss:/ {s = $2; ok = 1} END {if (ok && p > 0) printf "%d %d %d %d", (p + s) / 1024, p / 1024, s / 1024, r / 1024}' "/proc/$1/smaps_rollup" 2>/dev/null; }      # PID -> all, PSS, swapped, RSS
+tree() { (cd "$HOME/.config/quickshell/$1" 2>/dev/null && find . -type f \( -name '*.qml' -o -name '*.js' -o -name qmldir \) -not -name '.*' -print0 | sort -z | xargs -0 md5sum | md5sum | cut -d' ' -f1); }      # the same line as in nexus-train
+started() { local e; e=$(ps -o etimes= -p "$1") && echo $(($(date +%s) - e)); }      # the date of /proc/PID is when somebody first looked, not the start
 T() { timeout "${2:-4}" bash -c "$1" 2>/dev/null; }
 
 ROWS=(); NFAIL=0; FAILS=()
@@ -42,40 +48,81 @@ for i,l in enumerate(L):
     if hashlib.md5(l.encode()).hexdigest()==h: k=i
 print("\n".join(L[k+1:]))' "$ohash")
     fi
-    errs=$(printf '%s\n' "$new" | grep -E '^ *(ERROR|CRIT)')
+    # how nexus-train left the files of this shell, when nobody has changed them since: "SUM TIME TEXT"
+    left=""; read -r lsum ltime ltext < <(cat "$STATE_DIR/train/tree.$c" 2>/dev/null) && [ "$lsum" = "$(tree "$c")" ] && left=$ltext
+    # A delivery that did not load was taken back: the shell runs on with the version before, and its files are there again. That failure is over, also when a
+    # set that nothing loaded came after it. The train's log says so; every failed load since the last good one must lie in such a delivery, else a file is broken
+    over=""; if [[ "$left" == "taken back"* && "$(grep -E 'Configuration Loaded|Failed to load configuration' <<<"$log" | tail -1)" == *Loaded* ]]; then over=1      # it has loaded the old files again
+    elif [ -n "$left" ] && [[ "$(grep -E 'Configuration Loaded|Failed to load configuration' <<<"$log" | tail -1)" == *Failed* ]]; then
+        over=$(T "NO_COLOR=1 qs -c $c log --log-times" 20 | python3 -c 'import re, sys
+s = lambda t: int(t[:2]) * 3600 + int(t[3:5]) * 60 + int(t[6:8]); failed = []
+for l in sys.stdin:
+    if "Configuration Loaded" in l: failed = []
+    elif "Failed to load configuration" in l: failed.append(s(l[11:19]))
+own = []; start = None      # from the moment the train began to write until it said what runs after the revert: a failed load in between is its own
+try:
+    for l in open(sys.argv[2], errors="replace"):
+        m = re.search(r" applied .*/train-\d{8}-(\d\d)(\d\d)(\d\d) ", l)
+        if m: start = int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3])
+        elif start is not None and re.search("after the revert: " + sys.argv[1] + " (runs on|has loaded)", l): own.append((start, (s(l) - start) % 86400))
+except OSError: pass
+print("yes" if failed and all(any((f - a) % 86400 <= d for a, d in own) for f in failed) else "")' "$c" "$STATE_DIR/train/train.log" 2>/dev/null); fi
+    if [ -n "$over" ]; then
+        past() { grep -vE '^ *ERROR: *(Failed to load configuration|caused by)'; }; log=$(past <<<"$log"); new=$(past <<<"$new"); fi
+    # what goes wrong while QML runs is only a WARN in this log
+    errs=$(printf '%s\n' "$new" | grep -E '^ *(ERROR|CRIT)|(Type|Reference|Range|Syntax)Error:|Binding loop detected|Unable to assign|Process failed to start')
     ne=$(printf '%s' "$errs" | grep -c .)
     lasthash=$(printf '%s\n' "$log" | grep . | tail -1 | tr -d '\n' | md5sum | cut -d' ' -f1)
     echo "$c $pid $lasthash" >> "$NEWOFFS"
-    start="tail"; n=$(printf '%s\n' "$new" | grep -c .)
-    rss=$(awk '/VmRSS/{print int($2/1024)}' "/proc/$pid/status")
-    up=$(( $(date +%s) - $(stat -c %Y "/proc/$pid") ))
+    n=$(printf '%s\n' "$new" | grep -c .)
+    read -r all pss swapped rss < <(mem "$pid"); lt=$(started "$pid"); up=$(($(date +%s) - lt))
     last=$(printf '%s\n' "$log" | grep -E 'Configuration Loaded|Failed to load configuration' | tail -1)
-    if [[ "$last" == *Failed* ]]; then
+    if [ -z "$log" ]; then row FAIL "qs:$c" "pid $pid: its log cannot be read, so errors would not be seen"
+    elif [[ "$last" == *Failed* ]]; then
         row FAIL "qs:$c" "pid $pid: last reload FAILED, running stale config: $(printf '%s\n' "$log" | grep 'caused by' | tail -1 | sed 's/^ *ERROR: *//' | cut -c1-90)"
     elif [ "$ne" -gt 0 ]; then
         row FAIL "qs:$c" "pid $pid, $ne new ERROR lines: $(printf '%s' "$errs" | grep -v 'caused by' | head -1 | cut -c1-90)"
     else
         row PASS "qs:$c" "pid $pid up ${up}s, no new ERRORs ($n new log lines)"
     fi
-    b=${BUDGET[$c]}
-    if [ "$rss" -gt "$b" ]; then row FAIL "ram:$c" "${rss} MiB > budget ${b} MiB"
-    elif [ "$rss" -gt "${SOFT[$c]}" ]; then row PASS "ram:$c" "${rss} MiB (WARN: over soft ${SOFT[$c]}, budget ${b})"
-    else row PASS "ram:$c" "${rss} MiB (budget ${b})"; fi
+    # does it run what is on the disk? The newest change of a QML file against the last time the files were loaded
+    read -r ft fn < <(find "$HOME/.config/quickshell/$c/" \( -name '*.qml' -o -name '*.js' -o -name qmldir \) -not -name '.*' -printf '%Ts %P\n' 2>/dev/null | sort -rn | head -1)
+    if [ "${ft:-0}" -gt $((lt + 2)) ]; then   # changed since then: only now read the whole log
+        lt=$(T "NO_COLOR=1 qs -c $c log --log-times" 20 | grep 'Configuration Loaded' | tail -1 | cut -c1-19); [ -z "$lt" ] || lt=$(date +%s -d "$lt")
+    fi
+    if [ -n "$left" ]; then row PASS "fresh:$c" "as nexus-train left it at $(date -d "@$ltime" +%H:%M): ${left:0:150}"
+    elif [ -z "$ft" ] || [ -z "$lt" ]; then row FAIL "fresh:$c" "cannot tell when the files were loaded"
+    elif [ "$ft" -gt $((lt + 2)) ]; then row FAIL "fresh:$c" "$fn was changed $((ft - lt)) s after the shell last loaded its files: it may run the old version"
+    else row PASS "fresh:$c" "runs what is on the disk (loaded $(date -d "@$lt" +%H:%M:%S))"; fi
+    b=${BUDGET[$c]}; soft=${SOFT[$c]}; since=$(( ($(date +%s) - ${lt:-0}) / 60 )); w="last load $since min ago"
+    if [ "$since" -lt 30 ]; then b=${FRESH[$c]}; soft=$b; w+=", so the higher budget for the first 30 min"; fi
+    m="$all MiB (PSS $pss + swapped out $swapped; RSS $rss; $w)"
+    if [ -z "$all" ]; then row FAIL "ram:$c" "cannot be measured (/proc/$pid/smaps_rollup)"
+    elif [ "$all" -gt "$b" ]; then row FAIL "ram:$c" "$m > budget $b MiB"
+    elif [ "$all" -gt "$soft" ]; then row PASS "ram:$c" "$m (WARN: over $soft, budget $b)"
+    else row PASS "ram:$c" "$m, budget $b"; fi
 done
 mv "$NEWOFFS" "$OFFS"
 # nexus-splash is a boot splash: it must have finished (it draws above the lock)
 sp=$(awk '/Process ID:/ {p=$3} /Config path:/ && /quickshell\/nexus-splash\// {print p; exit}' <<<"$QSLIST")
 if [ -n "$sp" ]; then
-    age=$(( $(date +%s) - $(stat -c %Y "/proc/$sp") ))
+    age=$(( $(date +%s) - $(started "$sp") ))
     [ "$age" -gt 120 ] && row FAIL "qs:nexus-splash" "still running after ${age}s (draws above lock)" || row PASS "qs:nexus-splash" "running (boot, ${age}s)"
 else
     [ -f "$HOME/.config/quickshell/nexus-splash/shell.qml" ] && row PASS "qs:nexus-splash" "config present, finished after boot" || row FAIL "qs:nexus-splash" "config missing"
 fi
-pgrep -u "$USER" -x swaybg >/dev/null && row FAIL "splash-swaybg" "static splash copy still on screen" || true
+# only a process of this desktop counts: a container or another session of the same user may have its own swaybg
+ours() { # NAME -> pids
+    local p; for p in $(pgrep -u "$USER" -x "$1"); do
+        [ "$(readlink "/proc/$p/ns/pid" 2>/dev/null)" = "$(readlink /proc/self/ns/pid)" ] || continue
+        tr '\0' '\n' 2>/dev/null < "/proc/$p/environ" | grep -qxF "HYPRLAND_INSTANCE_SIGNATURE=$HYPRLAND_INSTANCE_SIGNATURE" && echo "$p"
+    done
+}
+[ -n "$(ours swaybg)" ] && row FAIL "splash-swaybg" "static splash copy still on screen" || true
 
 # 2. Hyprland config errors
-ce=$(T "hyprctl configerrors" | grep -v '^\s*$')
-[ -z "$ce" ] && row PASS "hypr:configerrors" "none" || row FAIL "hypr:configerrors" "$(echo "$ce" | head -1 | cut -c1-100)"
+ce=$(T "hyprctl -j configerrors" | jq -r 'if type == "array" then "answered", .[] else empty end' 2>/dev/null | grep -v '^\s*$')
+if [ "${ce%%$'\n'*}" != answered ]; then row FAIL "hypr:configerrors" "Hyprland gives no answer"; ce=""; else ce=$(tail -n +2 <<<"$ce"); [ -z "$ce" ] && row PASS "hypr:configerrors" "none" || row FAIL "hypr:configerrors" "$(echo "$ce" | head -1 | cut -c1-100)"; fi
 
 # 3. key binds (modmask SUPER=64 ALT=8)
 # SUPER+1..0 are bound by key code (10..19, layout independent); a keysym bind counts too
@@ -125,7 +172,7 @@ fi
 # 6b. layers: bar + dock on every output (auto-heal the bar), no lock curtain over the desktop while
 #     unlocked, no full-screen overlay (preview, scrim, dashboard...) left open for more than 2 minutes
 lay=$(T "hyprctl layers -j")
-if [ -n "$lay" ] && [ -n "$mon" ]; then
+if ! jq -e 'length > 0' <<<"$lay" >/dev/null 2>&1 || [ -z "$mon" ]; then row FAIL "layers" "hyprctl layers failed: bar, dock, curtain and overlays were not checked"; else
     outs=$(jq -r '.[] | select(.disabled|not) | .name' <<<"$mon")
     has() { jq -e --arg m "$1" --arg ns "$2" '.[$m].levels[][]? | select(.namespace==$ns)' <<<"$lay" >/dev/null 2>&1; }
     miss=""; for o in $outs; do for ns in quickshell:bar quickshell:dock; do has "$o" "$ns" || miss+=" $o:${ns#quickshell:}"; done; done
@@ -152,6 +199,8 @@ if [ -n "$lay" ] && [ -n "$mon" ]; then
     # overlay level is "3"
     ovl=$(jq -r 'to_entries[] | .key as $m | .value.levels["3"][]? | select(.w >= 800 and .h >= 500) | "\($m)|\(.namespace)"' <<<"$lay")
     if [ "$l" = false ] && grep -q '|nexus-lock-curtain$' <<<"$ovl"; then row FAIL "layers:curtain" "lock curtain on the overlay layer while unlocked"
+    elif [ "$l" = true ]; then row PASS "layers:curtain" "not checked: the screen is locked"
+    elif [ "$l" != false ]; then row FAIL "layers:curtain" "cannot tell: the lock gives no answer"
     else row PASS "layers:curtain" "no curtain over the unlocked desktop"; fi
     OVS="$STATE_DIR/smoke.overlays"; touch "$OVS"; now=$(date +%s); newovs=""; stray=""
     while IFS= read -r k; do
@@ -187,7 +236,8 @@ nm=""; for t in sleep suspend hibernate hybrid-sleep suspend-then-hibernate; do
 wd=$(systemctl show -p RuntimeWatchdogUSec --value)
 [ -n "$wd" ] && [ "$wd" != 0 ] && [ "$wd" != infinity ] && row PASS "watchdog" "RuntimeWatchdog=$wd" || row FAIL "watchdog" "RuntimeWatchdog=$wd"
 fi
-fl=$( { systemctl --failed --plain --no-legend; systemctl --user --failed --plain --no-legend; } 2>/dev/null | awk '{print $1}' | tr '\n' ' ')
+if f1=$(systemctl --failed --plain --no-legend 2>/dev/null) && f2=$(systemctl --user --failed --plain --no-legend 2>/dev/null); then fl=$(printf '%s\n' "$f1" "$f2" | awk 'NF {print $1}' | tr '\n' ' ')
+else fl="systemctl gives no answer"; fi
 [ -z "$fl" ] && row PASS "failed-units" "none" || row FAIL "failed-units" "$fl"
 
 # 8. colours + dark mode consistency
@@ -200,7 +250,8 @@ if [ -n "$cbad" ]; then row FAIL "colours" "missing/empty:$cbad"; else
     bg=$(jq -r .background "$GEN/colors.json"); r=$((16#${bg:1:2})); g=$((16#${bg:3:2})); b=$((16#${bg:5:2}))
     lum=$(( (r*299 + g*587 + b*114) / 1000 )); bgdark=False; [ $lum -lt 128 ] && bgdark=True
     want=False; [ "$gs" = prefer-dark ] && want=True
-    if [ "$dm" = "$want" ] && [ "$bgdark" = "$dm" ]; then row PASS "colours/darkmode" "darkmode=$dm gsettings=$gs bg=$bg"
+    if [ -z "$gs" ]; then row FAIL "colours/darkmode" "gsettings gives no answer"
+    elif [ "$dm" = "$want" ] && [ "$bgdark" = "$dm" ]; then row PASS "colours/darkmode" "darkmode=$dm gsettings=$gs bg=$bg"
     else row FAIL "colours/darkmode" "scss darkmode=$dm, gsettings=$gs, bg=$bg (dark=$bgdark)"; fi
 fi
 
@@ -218,13 +269,22 @@ done
 # 10. every Translation.tr user imports qs.services (six Settings pages rendered with no text)
 NXROOT="$HOME/.config/quickshell/nexus"
 if command -v nexus-token-lint >/dev/null 2>&1 || [ -x "$HOME/.local/bin/nexus-token-lint" ]; then
-    imp=$("$HOME/.local/bin/nexus-token-lint" "$NXROOT" --cat IMPORT 2>/dev/null | grep '^  ' | sed 's/^  //; s/:.*//' | tr '\n' ' ')
-    [ -z "$imp" ] && row PASS "qml:imports" "every Translation user imports qs.services" || row FAIL "qml:imports" "no qs.services import: $imp"
+    out=$("$HOME/.local/bin/nexus-token-lint" "$NXROOT" --cat IMPORT 2>/dev/null)      # its exit code is always 0
+    imp=$(grep '^  ' <<<"$out" | sed 's/^  //; s/:.*//' | tr '\n' ' ')
+    if [ ! -e "$NXROOT/shell.qml" ] || ! grep -q '^total' <<<"$out"; then row FAIL "qml:imports" "nexus-token-lint did not run to its end"
+    else [ -z "$imp" ] && row PASS "qml:imports" "every Translation user imports qs.services" || row FAIL "qml:imports" "no qs.services import: $imp"; fi
 else row FAIL "qml:imports" "nexus-token-lint missing"; fi
+
+# files that exist twice (one source, a copy for each shell that cannot import it) are the same
+SYNC="$HOME/.config/nexusos/shared-qml/sync.sh"
+if [ ! -f "$SYNC" ]; then row FAIL "shared-copies" "$SYNC is missing"
+elif sd=$(timeout 10 bash "$SYNC" --check 2>&1); then row PASS "shared-copies" "every copy equals its source"
+else row FAIL "shared-copies" "$(tr '\n' ' ' <<<"${sd:-sync.sh --check failed without a word}" | cut -c1-160)"; fi
 
 # 10. client-side minimize plugin (custom/minimize.lua): loaded, hooked into new windows
 xm=$(T "hyprctl plugin list" 4 | grep -c "Plugin xdgminimize")
 if [ "$xm" = 1 ]; then
+    rm -f "$XDG_RUNTIME_DIR/nexus-xdgmin.status"      # not the answer of last time
     xs=$(T "hyprctl eval 'local f=io.open(\"$XDG_RUNTIME_DIR/nexus-xdgmin.status\",\"w\"); f:write(hl.plugin.xdgminimize.status()); f:close()' >/dev/null && cat $XDG_RUNTIME_DIR/nexus-xdgmin.status" 4)
     case "$xs" in *proto=1*) row PASS "xdgminimize" "$xs";; *) row FAIL "xdgminimize" "status: ${xs:-none}";; esac
 else row FAIL "xdgminimize" "plugin not loaded"; fi

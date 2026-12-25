@@ -22,7 +22,7 @@ Button {
     property int rippleDuration: 1200
     property bool rippleEnabled: true
     property var downAction // When left clicking (down)
-    property var releaseAction // When left clicking (release)
+    property var releaseAction // When the left press ends, wherever and however: to let a key go. What a click does belongs in onClicked
     property var altAction // When right clicking
     property var middleClickAction // When middle clicking
 
@@ -37,7 +37,7 @@ Button {
     property color buttonColor: ColorUtils.transparentize(root.toggled ? 
         (root.hovered ? colBackgroundToggledHover : 
             colBackgroundToggled) :
-        (root.hovered ? colBackgroundHover : 
+        (root.hovered ? ColorUtils.over(colBackground, colBackgroundHover) : 
             colBackground), root.enabled ? 0 : 1)
     property color rippleColor: root.toggled ? colRippleToggled : colRipple
 
@@ -51,7 +51,10 @@ Button {
         rippleAnim.radius = Math.sqrt(Math.max(dist(0, stateY), dist(0, stateEndY), dist(width, stateY), dist(width, stateEndY)))
 
         rippleFadeAnim.complete();
-        rippleAnim.restart();
+        if (ripple.flat) {
+            ripple.x = ripple.y = 0;
+            ripple.opacity = 1;
+        } else rippleAnim.restart();
     }
 
     component RippleAnim: NumberAnimation {
@@ -61,6 +64,16 @@ Button {
     }
 
     MouseArea {
+        // moving away takes the press back, coming back takes it up again (GTK, Windows, macOS); a few px beside the button still count
+        property bool holding: false
+        function over(event) { return event.x >= -4 && event.y >= -4 && event.x <= width + 4 && event.y <= height + 4 }
+        onPositionChanged: (event) => {
+            if (!holding || over(event) === root.down) return;
+            root.down = !root.down;
+            if (!root.rippleEnabled) return;
+            if (root.down) root.startRipple(event.x, event.y);
+            else rippleFadeAnim.restart();
+        }
         anchors.fill: parent
         cursorShape: root.pointingHandCursor ? Qt.PointingHandCursor : Qt.ArrowCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
@@ -73,33 +86,37 @@ Button {
                 if (root.middleClickAction) root.middleClickAction();
                 return;
             }
+            holding = true
             root.down = true
+            if (root.rippleEnabled) root.startRipple(event.x, event.y);
             if (root.downAction) root.downAction();
-            if (!root.rippleEnabled) return;
-            const {x,y} = event
-            startRipple(x, y)
+            if (!root.visible || !root.enabled) canceled(); // gone by its own action: neither "released" nor "canceled" comes
         }
         onReleased: (event) => {
-            root.down = false
-            if (event.button != Qt.LeftButton) return;
-            if (root.releaseAction) root.releaseAction();
-            root.click() // Because the MouseArea already consumed the event
-            if (!root.rippleEnabled) return;
-            rippleFadeAnim.restart();
+            if (event.button != Qt.LeftButton || !holding) return;
+            const hit = over(event);
+            letGo();
+            if (hit) root.click() // Because the MouseArea already consumed the event
         }
         onCanceled: () => { // canceled() has no argument
+            if (holding) letGo();
+        }
+        function letGo() {
+            holding = false
+            if (root.rippleEnabled && root.down) rippleFadeAnim.restart();
             root.down = false
-            if (!root.rippleEnabled) return;
-            rippleFadeAnim.restart();
+            if (root.releaseAction) root.releaseAction();
         }
     }
 
     RippleAnim {
         id: rippleFadeAnim
-        duration: rippleDuration * 2
+        duration: Appearance.animation.motion.effect(Appearance.animation.motion.slowEffects)
+        easing.type: Easing.Linear
         target: ripple
         property: "opacity"
         to: 0
+        onStopped: if (ripple.opacity === 0) rippleAnim.stop()
     }
 
     SequentialAnimation {
@@ -140,6 +157,8 @@ Button {
         implicitHeight: 30
 
         color: root.buttonColor
+        border.width: Appearance.highContrast && root.buttonColor.a > 0.05 ? 1 : 0
+        border.color: Appearance.colors.colOutline
         Behavior on color {
             animation: Appearance?.animation.elementMoveFast.colorAnimation.createObject(this)
         }
@@ -157,30 +176,27 @@ Button {
 
         Item {
             id: ripple
-            width: ripple.implicitWidth
-            height: ripple.implicitHeight
+            readonly property bool flat: Appearance.reduceMotion // the whole button at once, nothing spreads
+            width: ripple.flat ? buttonBackground.width : ripple.implicitWidth
+            height: ripple.flat ? buttonBackground.height : ripple.implicitHeight
             opacity: 0
             visible: width > 0 && height > 0
 
             property real implicitWidth: 0
             property real implicitHeight: 0
 
-            Behavior on opacity {
-                animation: Appearance?.animation.elementMoveFast.colorAnimation.createObject(this)
-            }
-
             RadialGradient {
                 anchors.fill: parent
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: root.rippleColor }
                     GradientStop { position: 0.3; color: root.rippleColor }
-                    GradientStop { position: 0.5; color: Qt.rgba(root.rippleColor.r, root.rippleColor.g, root.rippleColor.b, 0) }
+                    GradientStop { position: 0.5; color: ripple.flat ? root.rippleColor : Qt.rgba(root.rippleColor.r, root.rippleColor.g, root.rippleColor.b, 0) }
                 }
             }
 
             transform: Translate {
-                x: -ripple.width / 2
-                y: -ripple.height / 2
+                x: ripple.flat ? 0 : -ripple.width / 2
+                y: ripple.flat ? 0 : -ripple.height / 2
             }
         }
 

@@ -140,4 +140,13 @@ Singleton {
 
         return Qt.rgba(clamp01(r), clamp01(g), clamp01(b), overlayOpacity);
     }
+
+    /**
+     * A see-through hover / press colour laid over `base`. Going from a solid colour to a see-through one shows a flash of light grey
+     * halfway (half solid, half white); over a solid base this gives the solid colour that is really meant.
+     */
+    function over(base, state) {
+        const b = Qt.color(base), t = Qt.color(state);
+        return b.a === 1 && t.a < 1 ? Qt.tint(b, t) : t;
+    }
 }

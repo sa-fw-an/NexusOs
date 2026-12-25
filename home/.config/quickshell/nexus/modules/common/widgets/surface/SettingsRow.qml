@@ -104,7 +104,7 @@ FocusScope {
         visible: root.ownFocus || root.highlighted
         color: "transparent"
         border.width: 2
-        border.color: Appearance.colors.colPrimary
+        border.color: Appearance.colors.colFocus
         radius: root.cornerRadius - 2
     }
 
@@ -154,12 +154,19 @@ FocusScope {
         spacing: Appearance.spacing.s
         opacity: root.appear
 
-        RowLayout {
+        GridLayout {
+            id: line
+            // a control that would leave the words less than 200 px goes below them (AdwPreferencesRow in a narrow window)
+            readonly property bool stacked: titleColumn.visible && width > 0 && controlSlot.implicitWidth > 0
+                && width - controlSlot.implicitWidth - columnSpacing - (root.icon.length > 0 ? 32 : 0) - (root.showChevron ? 36 : 0) < Math.min(200, titleColumn.implicitWidth)
             Layout.fillWidth: true
             visible: root.title.length > 0 || root.subtitle.length > 0 || controlSlot.children.length > 0
-            spacing: Appearance.spacing.l
+            columnSpacing: Appearance.spacing.l
+            rowSpacing: Appearance.spacing.s
             MaterialSymbol {
                 visible: root.icon.length > 0
+                Layout.row: 0
+                Layout.column: 0
                 Layout.rightMargin: -4
                 text: root.icon
                 iconSize: 20
@@ -168,6 +175,8 @@ FocusScope {
             }
             ColumnLayout {
                 id: titleColumn
+                Layout.row: 0
+                Layout.column: 1
                 Layout.fillWidth: true
                 spacing: Appearance.spacing.xxs
                 visible: root.title.length > 0 || root.subtitle.length > 0
@@ -193,6 +202,9 @@ FocusScope {
             }
             RowLayout {
                 id: controlSlot
+                Layout.row: line.stacked ? 1 : 0
+                Layout.column: line.stacked ? 1 : 2
+                Layout.maximumWidth: titleColumn.visible ? line.width : -1
                 opacity: root.dimmed ? 0.6 : 1
                 Layout.fillWidth: !titleColumn.visible
                 Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
@@ -200,6 +212,8 @@ FocusScope {
             }
             MaterialSymbol {
                 visible: root.showChevron
+                Layout.row: 0
+                Layout.column: 3
                 text: "chevron_right"
                 opacity: root.dimmed ? 0.6 : 1
                 iconSize: 20

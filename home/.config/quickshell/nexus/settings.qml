@@ -22,7 +22,7 @@ ApplicationWindow {
     visible: true
     onClosing: Qt.quit()
     title: "Settings"
-    minimumWidth: 750
+    minimumWidth: 520
     minimumHeight: 500
     // clamp the default size to the work area (logical pixels)
     width: Math.round(Math.min(1100, Screen.desktopAvailableWidth * 0.8))

@@ -21,4 +21,5 @@ QtObject {
     property string functionResponse
     property bool functionPending: false
     property bool visibleToUser: true
+    property var extra: ({}) // fields of a saved chat that this version does not know: saved again as they were
 }

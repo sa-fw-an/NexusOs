@@ -28,7 +28,7 @@ RippleButton {
             Layout.fillWidth: true
             text: root.text
             font: root.font
-            color: Appearance.colors.colOnSecondaryContainer
+            color: Appearance.colors.colOnTrack
             opacity: root.enabled ? 1 : 0.4
         }
         StyledSwitch {

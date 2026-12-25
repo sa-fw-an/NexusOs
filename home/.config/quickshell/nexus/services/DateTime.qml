@@ -36,6 +36,9 @@ Singleton {
         function onDateChanged() { root.now = clock.date; }
     }
     Component.onCompleted: root.now = clock.date
+    // SystemClock waits for the next minute on a timer that stands still while the computer sleeps, so the time stayed
+    // the old one for up to a minute after waking up. Off and on reads it again. Called on wake (LockScreen, "lockFocus").
+    function refresh() { clock.enabled = false; clock.enabled = true; }
     readonly property var calendarLocale: {
         const l = Config.options?.calendar.locale ?? "auto";
         return l === "auto" || l === "" ? Qt.locale() : Qt.locale(l.replace("-", "_"));

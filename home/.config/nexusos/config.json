@@ -221,7 +221,7 @@
         "weather": {
             "city": "",
             "enable": false,
-            "enableGPS": true,
+            "enableGPS": false,
             "fetchInterval": 10,
             "useUSCS": false
         },

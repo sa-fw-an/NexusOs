@@ -124,7 +124,7 @@ SettingsPage {
         }
         CfgSwitch {
             title: Translation.tr("Softer shape")
-            subtitle: Translation.tr("Uses the older sine-wave outline.")
+            subtitle: Translation.tr("The edge of the clock is a soft wave instead of petals.")
             path: "background.widgets.clock.cookie.useSineCookie"
         }
         CfgSwitch {
@@ -185,6 +185,7 @@ SettingsPage {
         description: Translation.tr("Subtle life on the wallpaper. It pauses whenever a window covers the desktop, in fullscreen, while locked, with the screen off, or on battery below 20 %.")
         CfgSwitch { title: Translation.tr("Weather particles"); subtitle: Translation.tr("Rain and snow when the sky says so."); path: "background.living.particles" }
         CfgSwitch { title: Translation.tr("Music bloom"); subtitle: Translation.tr("A soft light that breathes with what is playing."); path: "background.living.bloom" }
+        CfgSwitch { title: Translation.tr("Quiet scene when nobody is there"); subtitle: Translation.tr("A large clock and the state of SSH and Remote Desktop, at night or with the lid closed, until you touch something. Only while this computer can be reached from others."); path: "nightServer.enable" }
     }
 
     SettingsGroup {
@@ -280,7 +281,7 @@ SettingsPage {
 
     SettingsGroup {
         title: Translation.tr("Screenshots and recording")
-        CfgText { title: Translation.tr("Save screenshots to"); path: "screenSnip.savePath"; wide: true; placeholder: Translation.tr("Leave empty to only copy to the clipboard") }
+        CfgText { title: Translation.tr("Save screenshots to"); path: "screenSnip.savePath"; wide: true; placeholder: Translation.tr("Leave empty for Pictures/Screenshots") }
         CfgText { title: Translation.tr("Save recordings to"); path: "screenRecord.savePath"; wide: true; placeholder: "Folder" }
         CfgSwitch { title: Translation.tr("Highlight windows when selecting"); path: "regionSelector.targetRegions.windows" }
         CfgSwitch { title: Translation.tr("Highlight panels when selecting"); path: "regionSelector.targetRegions.layers" }

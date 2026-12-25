@@ -6,11 +6,13 @@ import qs.services
 import qs.services.media
 import qs.services.lockkeys
 import qs.services.server
+import qs.services.dashboard
 import qs.modules.common
 import qs.modules.common.functions
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.modules.common.act
 
 /**
  * NexusOS Dynamic Island: one shape in the bar. Its resting state is the media pill (MediaIsland);
@@ -40,6 +42,8 @@ Singleton {
     property double shownAt: 0
     readonly property bool suppressed: GlobalStates.screenLocked || MediaIsland.mapped || !GlobalStates.barOpen
     // the island owns the volume / brightness OSD while the bar is up on the user's screen
+    // the open Overview shows volume, brightness and the notifications itself: nothing drops over it
+    readonly property bool overviewShows: Dashboard.open && Dashboard.tab === "overview" && Dashboard.screenName === ActiveScreen.name
     readonly property bool ownsOsd: !GlobalStates.screenLocked && GlobalStates.barOpen && !Config.options.bar.vertical
 
     // ---- queue -------------------------------------------------------------------------------
@@ -50,6 +54,7 @@ Singleton {
         if (root.suppressed && ev.priority < 85) return; // not worth replaying later
         const cur = root.current;
         if (cur && cur.kind === ev.kind) { // same kind: update in place
+            if (ev.kind === "notification") ev.more = (cur.more ?? 0) + (Date.now() - root.shownAt < 1500 ? 1 : 0); // the ones nobody could read; they are in the list
             root.current = ev;
             root.restartTimer();
             return;
@@ -61,6 +66,8 @@ Singleton {
             }
             root.show(ev);
         } else {
+            const same = root.queue.find(q => q.kind === ev.kind);
+            if (same && ev.kind === "notification") ev.more = (same.more ?? 0) + 1;
             root.queue = root.queue.filter(q => q.kind !== ev.kind);
             root.enqueue(ev);
         }
@@ -98,7 +105,7 @@ Singleton {
     function closed() { if (!root.current) root.mapped = false; }
     function runAction() {
         const a = root.current?.action;
-        if (a?.cmd) Quickshell.execDetached(a.cmd);
+        if (a?.cmd) Act.launch(a.cmd, Translation.tr("Couldn't open it"));
         root.dismiss();
     }
 
@@ -117,7 +124,7 @@ Singleton {
 
     // ---- volume / brightness -------------------------------------------------------------------
     function volumeEvent() {
-        if (!root.armed || !Audio.ready || !root.ownsOsd) return;
+        if (!root.armed || !Audio.ready || !root.ownsOsd || root.overviewShows) return;
         const a = Audio.sink?.audio;
         if (!a) return;
         root.post({ kind: "volume", priority: 100, duration: 1600, accent: "primary",
@@ -133,7 +140,7 @@ Singleton {
     Connections {
         target: Brightness
         function onBrightnessChanged() {
-            if (!root.armed || !root.ownsOsd) return;
+            if (!root.armed || !root.ownsOsd || root.overviewShows) return;
             const m = Brightness.getMonitorForScreen(ActiveScreen.screen);
             const mon = m?.available ? m : Brightness.monitors.find(x => x.internal);
             const v = mon?.brightness ?? 0.5;
@@ -237,27 +244,89 @@ Singleton {
     }
 
     // ---- notifications -----------------------------------------------------------------------
+    // What came before the island could show anything (its quiet first seconds, a start behind the lock screen: a notice
+    // from login, "The desktop has restarted") is shown once it can, unless it was read or taken back meanwhile.
+    property bool starting: true
+    property var early: [] // notification ids
+    Timer {
+        interval: 800 // after an unlock the bar has to be back first
+        running: root.starting && root.armed && !Notifications.away
+        onTriggered: {
+            root.starting = false;
+            const ids = root.early;
+            root.early = [];
+            for (const id of ids) {
+                const n = Notifications.list.find(x => x?.notificationId === id);
+                if (n && (n.time ?? 0) > Notifications.lastReadAt) root.notice(n); // several: the last one, "and N more"
+            }
+        }
+    }
+    // the vertical bar has no island: a card says it there, with the same button
+    // `answers` a click: shown under Do Not Disturb too, as an urgent one like nexus-do's. Those stay until somebody closes
+    // them, so this one is taken away again: its button must not outlive what it is for.
+    property string cardShown: ""
+    Timer { id: cardOver; interval: 8000; onTriggered: root.cardAway() }
+    function cardAway() {
+        cardOver.stop();
+        const title = root.cardShown;
+        root.cardShown = "";
+        if (title !== "") Notifications.list.filter(n => n && n.appName === "NexusOS" && n.summary === title).forEach(n => Notifications.discardNotification(n.notificationId));
+    }
+    function card(title, subtitle, icon, action, answers) {
+        root.cardAway();
+        const urgent = answers === true && Notifications.silent;
+        if (urgent) { root.cardShown = title; cardOver.restart(); }
+        Quickshell.execDetached(["sh", "-c", 't=$1 s=$2 i=$3 l=$4 u=$5; shift 5\n'
+            + 'if [ -z "$l" ]; then exec notify-send -a NexusOS -u "$u" -i "$i" -h int:transient:1 -- "$t" "$s"; fi\n'
+            + 'a=$(timeout 60 notify-send -a NexusOS -u "$u" -i "$i" -h int:transient:1 -A "go=$l" -- "$t" "$s"); [ "$a" = go ] && exec "$@"',
+            "sh", title, subtitle, icon, action?.label ?? "", urgent ? "critical" : "normal", ...(action?.cmd ?? [])]);
+    }
+    function missedLine(title) {
+        if (Config.options.bar.vertical) {
+            root.card(title, Translation.tr("They are in the Dashboard"), "mail-unread-symbolic", { label: Translation.tr("Show"), cmd: ["qs", "-c", "nexus", "ipc", "call", "dashboard", "notifications"] });
+            return;
+        }
+        root.post({ kind: "dnd-summary", priority: 60, duration: Math.max(6000, Config.options.notifications.timeout ?? 7000), accent: "secondary", icon: "notifications", shape: 4,
+            title: title, subtitle: Translation.tr("They are in the Dashboard"), wide: true,
+            action: { label: Translation.tr("Show"), cmd: ["qs", "-c", "nexus", "ipc", "call", "dashboard", "notifications"] } });
+    }
+    function notice(n) {
+        if (!Notifications.glance(n)) return; // full popups (actions, image, urgent, progress) get no capsule
+        if ((n?.appName ?? "") === "Pomodoro" || ((n?.appName ?? "") === "Shell" && (n?.summary ?? "") === "Pomodoro")) return; // shown as a timer event
+        const body = Notifications.plainBody(n);
+        // the capsule is the only banner a plain notification gets, so it follows Settings > Notifications >
+        // "Show pop-ups for"
+        root.post({ kind: "notification", priority: (n?.urgency ?? 1) >= 2 ? 75 : 40,
+            duration: Math.max(3600, n?.notification?.expireTimeout > 0 ? n.notification.expireTimeout : (Config.options.notifications.timeout ?? 7000)),
+            accent: (n?.urgency ?? 1) >= 2 ? "error" : "secondary", icon: "notifications", shape: 4,
+            title: n?.summary || n?.appName || Translation.tr("Notification"),
+            source: n?.summary && n?.appName !== n?.summary ? (n?.appName ?? "") : "", // who sent it, beside the title
+            subtitle: body, wide: true });
+    }
     Connections {
         target: Notifications
         function onNotify(n) {
-            if (!root.armed || !Notifications.glance(n)) return; // full popups (actions, image, urgent, progress) get no capsule
-            if ((n?.appName ?? "") === "Pomodoro" || ((n?.appName ?? "") === "Shell" && (n?.summary ?? "") === "Pomodoro")) return; // shown as a timer event
-            const body = Notifications.plainBody(n);
-            // the capsule is the only banner a plain notification gets, so it follows Settings > Notifications >
-            // "Show pop-ups for"
-            root.post({ kind: "notification", priority: (n?.urgency ?? 1) >= 2 ? 75 : 40,
-                duration: Math.max(3600, n?.notification?.expireTimeout > 0 ? n.notification.expireTimeout : (Config.options.notifications.timeout ?? 7000)),
-                accent: (n?.urgency ?? 1) >= 2 ? "error" : "secondary", icon: "notifications", shape: 4,
-                title: n?.summary || n?.appName || Translation.tr("Notification"),
-                source: n?.summary && n?.appName !== n?.summary ? (n?.appName ?? "") : "", // who sent it, beside the title
-                subtitle: body, wide: true });
+            if (n?.held) return; // onAwaySummary
+            if (root.starting) { if (n && !n.isTransient) root.early = [...root.early, n.notificationId]; }
+            else root.notice(n);
         }
         function onQuietSummary(missed) { // KDE 6.5 "missed N" after Do Not Disturb
-            root.post({ kind: "dnd-summary", priority: 60, duration: Math.max(6000, Config.options.notifications.timeout ?? 7000), accent: "secondary", icon: "notifications", shape: 4,
-                title: missed === 1 ? Translation.tr("1 notification while Do Not Disturb was on")
-                                    : Translation.tr("%1 notifications while Do Not Disturb was on").arg(missed),
-                subtitle: Translation.tr("They are in the Dashboard"), wide: true,
-                action: { label: Translation.tr("Show"), cmd: ["qs", "-c", "nexus", "ipc", "call", "dashboard", "notifications"] } });
+            if (root.overviewShows) return; // they are in the list right there
+            root.missedLine(missed === 1 ? Translation.tr("1 notification while Do Not Disturb was on")
+                                         : Translation.tr("%1 notifications while Do Not Disturb was on").arg(missed));
+        }
+        function onAwayNowChanged() { // a message in the capsule would be in the shared picture
+            if (Notifications.awayNow !== "shared") return;
+            root.queue = root.queue.filter(e => e.kind !== "notification");
+            if (root.current?.kind === "notification") root.dismiss();
+        }
+        function onAwaySummary(missed, reason) { // came while the screen was locked or off
+            if (root.overviewShows) return;
+            const n = missed.length;
+            if (reason === "shared") { root.missedLine(n === 1 ? Translation.tr("1 message while you were sharing") : Translation.tr("%1 messages while you were sharing").arg(n)); return; }
+            if (n === 1 && !Notifications.isOver(missed[0])) root.notice(missed[0]); // a single one says it itself
+            else if (reason === "locked") root.missedLine(n === 1 ? Translation.tr("1 message while the screen was locked") : Translation.tr("%1 messages while the screen was locked").arg(n));
+            else root.missedLine(n === 1 ? Translation.tr("1 message while the screen was off") : Translation.tr("%1 messages while the screen was off").arg(n));
         }
     }
 
@@ -271,7 +340,8 @@ Singleton {
     Process {
         id: dlWatch
         running: true
-        command: ["bash", "-c", 'mkdir -p "$1"; exec inotifywait -m -q -e create -e moved_to -e moved_from -e delete --format "%e|%f" "$1"', "dl", root.downloadsDir]
+        // setpriv: the watcher ends with the shell, also when the shell is killed or crashes
+        command: ["bash", "-c", 'mkdir -p "$1"; exec setpriv --pdeathsig TERM inotifywait -m -q -e create -e moved_to -e moved_from -e delete --format "%e|%f" "$1"', "dl", root.downloadsDir]
         stdout: SplitParser {
             onRead: line => {
                 const i = line.indexOf("|");
@@ -342,7 +412,7 @@ Singleton {
         id: sysJournal
         running: true
         // ONE follower for sshd + cloudflared (system) and nexus-rdp (user unit)
-        command: ["journalctl", "-f", "-n0", "-o", "json", "--output-fields=MESSAGE,_SYSTEMD_UNIT,UNIT,_SYSTEMD_USER_UNIT", "-u", "sshd", "-u", "ssh", "-u", "cloudflared", "--user-unit", "nexus-rdp"]
+        command: ["setpriv", "--pdeathsig", "TERM", "journalctl", "-f", "-n0", "-o", "json", "--output-fields=MESSAGE,_SYSTEMD_UNIT,UNIT,_SYSTEMD_USER_UNIT", "-u", "sshd", "-u", "ssh", "-u", "cloudflared", "--user-unit", "nexus-rdp"]
         stdout: SplitParser {
             onRead: line => {
                 let j;

@@ -12,7 +12,7 @@ ContentPage {
     property string subtitle: ""
     property string backTo: ""   // parent page name for subpages (shows a back link)
     forceWidth: true
-    baseWidth: 640
+    baseWidth: root.width > 0 ? Math.min(640, root.width - 2 * Appearance.spacing.m) : 640 // a narrow window: the page follows it
     bottomContentPadding: 48
 
     // Sticky section header: the title of the group scrolled past stays pinned at the top of the page.
@@ -28,7 +28,16 @@ ContentPage {
         }
         if (t !== root.stickyTitle) root.stickyTitle = t;
     }
-    onContentYChanged: root.updateSticky()
+    onContentYChanged: {
+        if (!root.holding) root.heldRow = null; // the user scrolls: let go
+        root.updateSticky();
+    }
+
+    // The window is in front again: something may have been changed elsewhere meanwhile, so pages read their state again.
+    signal lookedAgain()
+    readonly property bool inFront: root.visible && root.Window.visibility !== Window.Hidden && (root.Window.window?.active ?? false) // a closed window stays "active"
+    property bool wasInFront: false
+    onInFrontChanged: if (inFront) { if (root.wasInFront) root.lookedAgain(); root.wasInFront = true; }
 
     // Tab / Shift+Tab walk the rows, but the page never scrolled, so the focus ring went off screen on long
     // pages. Keep the focused control in view, below the sticky header (GNOME / macOS scroll to the focused control).
@@ -47,6 +56,45 @@ ContentPage {
         else if (pos.y + it.height > y + root.height - 16) y = pos.y + it.height - root.height + 16;
         y = Math.max(0, Math.min(maxY, y));
         if (Math.abs(y - root.contentY) > 0.5) root.contentY = y;
+    }
+    // The row that was clicked stays under the pointer when its setting changes the layout (larger text, another style, rows that
+    // come or go above it): the next click would hit another switch. Browsers call it scroll anchoring.
+    property Item heldRow: null
+    property real heldAt: 0 // the row's centre in the window
+    property double heldSince: 0
+    property bool holding: false
+    readonly property Item pressWatch: Item { // lies on top, only looks: below a row's MouseArea it would see nothing
+        parent: root
+        anchors.fill: parent
+        z: 60
+        PointHandler { onActiveChanged: if (active) root.holdRow(point.scenePosition) }
+    }
+    function rowCentre(row) { return row.mapToItem(null, 0, row.height / 2).y; }
+    function holdRow(at) {
+        let row = null;
+        for (let it = root.contentItem; it; ) {
+            const p = it.mapFromItem(null, at.x, at.y);
+            it = it.childAt(p.x, p.y);
+            if (it && it.subtitle !== undefined && it.clickable !== undefined) row = it; // SettingsRow and its kin
+        }
+        root.heldRow = row;
+        root.heldSince = Date.now();
+        if (row) root.heldAt = root.rowCentre(row);
+    }
+    function keepRow() {
+        if (!root.heldRow || !root.heldRow.visible || Date.now() - root.heldSince > 4000) { root.heldRow = null; return; }
+        const off = root.rowCentre(root.heldRow) - root.heldAt;
+        if (Math.abs(off) < 1) return;
+        root.holding = root.atOnce = true;
+        root.contentY = Math.max(0, Math.min(Math.max(0, root.contentHeight - root.height), root.contentY + off));
+        root.holding = root.atOnce = false;
+    }
+    onContentHeightChanged: if (root.heldRow) { root.keepRow(); settle.ticks = 0; settle.running = true; }
+    readonly property FrameAnimation settleFrames: FrameAnimation { // the layout needs a few frames to come to rest
+        id: settle
+        property int ticks: 0
+        running: false
+        onTriggered: { root.keepRow(); if (++ticks > 12 || !root.heldRow) running = false; }
     }
     property Item stickyBar: null
     function makeSticky() {
@@ -108,7 +156,7 @@ ContentPage {
                 color: "transparent"
                 radius: Appearance.rounding.verysmall
                 border.width: 2
-                border.color: Appearance.colors.colPrimary
+                border.color: Appearance.colors.colFocus
             }
             RowLayout {
                 id: backRow

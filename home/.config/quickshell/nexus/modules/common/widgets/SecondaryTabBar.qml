@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import qs.modules.common
 import qs.modules.common.models
+import qs.modules.common.functions
 
 TabBar {
     id: root
@@ -12,8 +13,8 @@ TabBar {
     background: Item {
         WheelHandler {
             onWheel: (event) => {
-                if (event.angleDelta.y < 0) root.incrementCurrentIndex();
-                else if (event.angleDelta.y > 0) root.decrementCurrentIndex();
+                const n = ScrollUtils.steps("tabs", "", event);
+                for (let i = 0; i < Math.abs(n); i++) n < 0 ? root.incrementCurrentIndex() : root.decrementCurrentIndex();
             }
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         }

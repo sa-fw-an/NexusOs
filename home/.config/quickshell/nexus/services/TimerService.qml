@@ -1,6 +1,7 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 
+import qs
 import qs.services
 import qs.modules.common
 
@@ -46,6 +47,8 @@ Singleton {
 
     // Pomodoro
     function refreshPomodoro() {
+        // The clock was set back: start this lap again instead of counting down from an hour more
+        if (Persistent.states.timer.pomodoro.start > getCurrentTimeInSeconds()) Persistent.states.timer.pomodoro.start = getCurrentTimeInSeconds();
         // Work <-> break ?
         if (getCurrentTimeInSeconds() >= Persistent.states.timer.pomodoro.start + pomodoroLapDuration) {
             // Reset counts
@@ -110,8 +113,9 @@ Singleton {
     Timer {
         id: stopwatchTimer
         interval: 10
-        running: root.stopwatchRunning
+        running: root.stopwatchRunning && GlobalStates.sidebarRightOpen && !GlobalStates.screenLocked // only while it can be seen
         repeat: true
+        triggeredOnStart: true
         onTriggered: refreshStopwatch()
     }
 
@@ -123,6 +127,7 @@ Singleton {
     }
 
     function stopwatchPause() {
+        if (root.stopwatchRunning) refreshStopwatch();
         Persistent.states.timer.stopwatch.running = false;
     }
 

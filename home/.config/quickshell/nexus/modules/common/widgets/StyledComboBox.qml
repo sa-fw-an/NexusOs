@@ -10,8 +10,11 @@ import qs.modules.common.widgets.states
 ComboBox {
     id: root
 
+    property bool expanded: false // popup.visible stays true while the list fades out
     property string buttonIcon: ""
     property real buttonRadius: height / 2
+    readonly property color colInk: root.outlined ? Appearance.colors.colOnLayer1 : Appearance.colors.colOnSecondaryContainer
+    property bool outlined: false // on a card of the same colour (Settings) it looked like plain text
     property color colBackground: Appearance.colors.colSecondaryContainer
     property color colBackgroundHover: Appearance.colors.colSecondaryContainerHover
     property color colBackgroundActive: Appearance.colors.colSecondaryContainerActive
@@ -22,6 +25,8 @@ ComboBox {
     background: Rectangle {
         radius: root.buttonRadius
         color: (root.down && !root.popup.visible) ? root.colBackgroundActive : root.hovered ? root.colBackgroundHover : root.colBackground
+        border.width: root.outlined ? 1 : 0
+        border.color: Qt.alpha(Appearance.colors.colOutlineVariant, 0.9) // as SettingsTextField
 
         Behavior on color {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
@@ -42,9 +47,9 @@ ComboBox {
         y: root.height / 2 - height / 2
         text: "keyboard_arrow_down"
         iconSize: Appearance.font.pixelSize.larger
-        color: Appearance.colors.colOnSecondaryContainer
+        color: root.colInk
 
-        rotation: root.popup.visible ? 180 : 0
+        rotation: root.expanded ? 180 : 0
         Behavior on rotation {
             animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
         }
@@ -73,14 +78,14 @@ ComboBox {
                         return root.buttonIcon;
                     }
                     iconSize: Appearance.font.pixelSize.larger
-                    color: Appearance.colors.colOnSecondaryContainer
+                    color: root.colInk
                 }
             }
 
             StyledText {
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
-                color: Appearance.colors.colOnSecondaryContainer
+                color: root.colInk
                 text: root.displayText
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
@@ -97,16 +102,15 @@ ComboBox {
         required property int index
         property color color: {
             if (root.currentIndex === itemDelegate.index) {
-                if (itemDelegate.down) return Appearance.colors.colSecondaryContainerActive;
-                if (itemDelegate.hovered) return Appearance.colors.colSecondaryContainerHover;
-                return Appearance.colors.colSecondaryContainer;
+                if (itemDelegate.down || itemDelegate.hovered) return Appearance.colors.colCurrentHover;
+                return Appearance.colors.colCurrent;
             } else {
                 if (itemDelegate.down) return Appearance.colors.colLayer3Active;
                 if (itemDelegate.hovered) return Appearance.colors.colLayer3Hover;
                 return ColorUtils.transparentize(Appearance.colors.colLayer3);
             }
         }
-        property color colText: (root.currentIndex === itemDelegate.index) ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer3
+        property color colText: (root.currentIndex === itemDelegate.index) ? Appearance.colors.colOnCurrent : Appearance.colors.colOnLayer3
 
         background: Rectangle {
             anchors.fill: parent
@@ -161,6 +165,8 @@ ComboBox {
     }
 
     popup: Popup {
+        onAboutToShow: root.expanded = true
+        onAboutToHide: root.expanded = false
         y: root.height + 4
         width: root.width
         height: Math.min(listView.contentHeight + topPadding + bottomPadding, 300)
@@ -180,7 +186,7 @@ ComboBox {
             PropertyAnimation {
                 properties: "opacity"
                 to: 0
-                duration: Appearance.animation.elementMoveFast.duration
+                duration: Appearance.animation.motion.effect(90)
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
             }

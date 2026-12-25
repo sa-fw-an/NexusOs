@@ -30,9 +30,10 @@ Singleton {
         const rh = Math.round(height);
         const cropBase = `magick '${StringUtils.shellSingleQuoteEscape(screenshotPath)}' `
             + `-crop ${rw}x${rh}+${rx}+${ry} +repage`
-        const cropToStdout = `${cropBase} -`
         const cropInPlace = `${cropBase} '${StringUtils.shellSingleQuoteEscape(screenshotPath)}'`
-        const cleanup = `rm '${StringUtils.shellSingleQuoteEscape(screenshotPath)}'`
+        const shot = `'${StringUtils.shellSingleQuoteEscape(screenshotPath)}'`
+        const failed = `"$HOME/.local/bin/nexus-do" --say "The screenshot failed" "It was not saved or not copied."`
+        const cleanup = `rm -f '${StringUtils.shellSingleQuoteEscape(screenshotPath)}'`
         const slurpRegion = `${rx},${ry} ${rw}x${rh}`
         const uploadAndGetUrl = (filePath) => {
             return `curl -sF files[]=@'${StringUtils.shellSingleQuoteEscape(filePath)}' ${root.fileUploadApiEndpoint} | jq -r '.files[0].url'`
@@ -42,19 +43,20 @@ Singleton {
             case ScreenshotAction.Action.Copy:
                 if (saveDir === "") {
                     // not saving the screenshot, just copy to clipboard
-                    return ["bash", "-c", `${cropToStdout} | wl-copy && ${cleanup}`]
+                    // cropped to a file first: a failed crop must not empty the clipboard
+                    return ["bash", "-c", `${cropInPlace} && wl-copy --type image/png < ${shot} || ${failed}; ${cleanup}`]
                 }
                 return [
                     "bash", "-c",
-                    `mkdir -p '${StringUtils.shellSingleQuoteEscape(saveDir)}' && \
-                    saveFileName="screenshot-$(date '+%Y-%m-%d_%H.%M.%S').png" && \
-                    savePath='${StringUtils.shellSingleQuoteEscape(saveDir)}'"/$saveFileName" && \
-                    ${cropToStdout} | tee >(wl-copy) > "$savePath" && \
-                    ${cleanup}`
+                    // mktemp's name makes a second picture in the same second a second file
+                    `d='${StringUtils.shellSingleQuoteEscape(saveDir)}'; mkdir -p "$d" && ${cropInPlace} && p="$d/Screenshot_$(date '+%Y-%m-%d_%H.%M.%S')" && \
+                    { [ ! -e "$p.png" ] || p=$(mktemp -u "$p-XXX"); } && cp -- ${shot} "$p.png.part" && mv -- "$p.png.part" "$p.png" && \
+                    wl-copy --type image/png < ${shot} || { rm -f -- "$p.png.part"; ${failed}; }; ${cleanup}`
                 ]
 
             case ScreenshotAction.Action.Edit:
-                return ["bash", "-c", `${cropToStdout} | ${annotationCommand} && ${cleanup}`]
+                return ["bash", "-c", `if ! command -v ${annotationCommand.split(" ")[0]} >/dev/null; then "$HOME/.local/bin/nexus-do" --say "Couldn't edit the screenshot" "${annotationCommand.split(" ")[0]} isn't installed."; `
+                    + `elif ${cropInPlace}; then ${annotationCommand} < ${shot}; else ${failed}; fi; ${cleanup}`]
             case ScreenshotAction.Action.Search:
                 if (root.imageSearchEngineBaseUrl.includes("lens.google.com")) {
                     // uguu.se, the upload host for uploadbyurl, is gone (NXDOMAIN, 2026-12), so

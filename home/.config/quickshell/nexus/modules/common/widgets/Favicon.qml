@@ -1,8 +1,8 @@
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.effects
+import qs.modules.common.request
 import QtQuick
-import Quickshell.Io
 import Quickshell.Widgets
 
 IconImage {
@@ -11,7 +11,6 @@ IconImage {
     property string displayText
 
     property real size: 32
-    property string downloadUserAgent: Config.options?.networking.userAgent ?? ""
     property string faviconDownloadPath: Directories.favicons
     property string domainName: url.includes("vertexaisearch") ? displayText : StringUtils.getDomain(url)
     property string faviconUrl: `https://www.google.com/s2/favicons?domain=${domainName}&sz=32`
@@ -19,19 +18,12 @@ IconImage {
     property string faviconFilePath: `${faviconDownloadPath}/${fileName}`
     property string urlToLoad
 
-    Process {
-        id: faviconDownloadProcess
-        running: false
-        // security: URL, path and user agent as positional arguments (no shell splicing)
-        command: ["bash", "-c", '[ -f "$2" ] || curl -s -L --max-time 15 -H "User-Agent: $3" -- "$1" -o "$2"', "favicon", root.faviconUrl, root.faviconFilePath, root.downloadUserAgent]
-        onExited: (exitCode, exitStatus) => {
-            root.urlToLoad = root.faviconFilePath
-        }
+    PictureRequest {
+        id: faviconDownload
+        onFetched: path => root.urlToLoad = path
     }
 
-    Component.onCompleted: {
-        faviconDownloadProcess.running = true
-    }
+    Component.onCompleted: faviconDownload.fetch(root.faviconUrl, root.faviconFilePath)
 
     source: Qt.resolvedUrl(root.urlToLoad)
     implicitSize: root.size

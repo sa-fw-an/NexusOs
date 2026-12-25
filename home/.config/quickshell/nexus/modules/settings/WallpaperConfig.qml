@@ -46,14 +46,15 @@ SettingsPage {
                 Layout.fillWidth: true
                 spacing: Appearance.spacing.l
                 Rectangle {
-                    implicitWidth: 320
-                    implicitHeight: 180
+                    Layout.preferredWidth: Math.max(160, Math.min(320, parent.width - Appearance.room(220))) // the two buttons keep their words
+                    Layout.preferredHeight: width * 9 / 16
                     radius: Appearance.rounding.small
                     color: Appearance.colors.colLayer1
                     clip: true
                     layer.enabled: true
                     Image {
                         id: wallPreview
+                        retainWhileLoading: true // the old picture stays until the new one is there
                         anchors.fill: parent
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
@@ -68,7 +69,7 @@ SettingsPage {
                     spacing: Appearance.spacing.s
                     Repeater {
                         model: [
-                            { icon: "folder_open", label: Translation.tr("Browse"), sub: Translation.tr("Open the wallpaper browser"), act: "browse" },
+                            { icon: "folder_open", label: Translation.tr("Wallpaper browser"), sub: Translation.tr("See them all, large"), act: "browse" },
                             { icon: "image", label: Translation.tr("Other file…"), sub: Translation.tr("Pick any picture"), act: "file" }
                         ]
                         delegate: Rectangle {
@@ -77,8 +78,8 @@ SettingsPage {
                             Layout.fillWidth: true
                             implicitHeight: 56
                             radius: Appearance.rounding.small
-                            color: actMouse.pressed ? Appearance.colors.colLayer2Active
-                                : actMouse.containsMouse ? Appearance.colors.colLayer2Hover : Appearance.colors.colLayer2
+                            color: actMouse.pressed ? ColorUtils.over(Appearance.colors.colLayer2, Appearance.colors.colLayer2Active)
+                                : actMouse.containsMouse ? ColorUtils.over(Appearance.colors.colLayer2, Appearance.colors.colLayer2Hover) : Appearance.colors.colLayer2
                             Behavior on color {
                                 CAnim { baseDuration: Appearance.animation.motion.fastEffects }
                             }
@@ -110,8 +111,9 @@ SettingsPage {
                                     }
                                 }
                             }
-                            MouseArea {
+                            KeyMouseArea {
                                 id: actMouse
+                                label: act.modelData.label
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
@@ -141,7 +143,7 @@ SettingsPage {
             belowContent: WallpaperGrid {
                 id: wallGrid
                 Layout.fillWidth: true
-                onChosen: path => Quickshell.execDetached([page.switchwall, "--image", path])
+                onChosen: path => { Wallpapers.expect(path); Quickshell.execDetached([page.switchwall, "--image", path]); }
             }
         }
         SettingsSwitchRow {
@@ -151,12 +153,31 @@ SettingsPage {
         }
     }
 
+    // tint by the time of day (modules/ii/livingGrade)
+    SettingsGroup {
+        CfgSwitch {
+            title: Translation.tr("Evening and night tint")
+            subtitle: Translation.tr("The colours of the wallpaper get warmer towards evening and cooler at night.")
+            path: "livingGrade.enable"
+        }
+        CfgSlider {
+            visible: Config.options.livingGrade.enable
+            title: Translation.tr("Strength of the tint")
+            path: "livingGrade.strength"
+            from: 0
+            to: 100
+            stepSize: 5
+            factor: 100
+            unit: "%"
+        }
+    }
+
     FilePicker {
         id: wallFile
         title: Translation.tr("Choose a wallpaper")
         images: true
         folder: `${Directories.pictures}/Wallpapers`.replace(/^file:\/\//, "")
-        onAccepted: path => Quickshell.execDetached([page.switchwall, "--image", path])
+        onAccepted: path => { Wallpapers.expect(path); Quickshell.execDetached([page.switchwall, "--image", path]); }
     }
 
 }

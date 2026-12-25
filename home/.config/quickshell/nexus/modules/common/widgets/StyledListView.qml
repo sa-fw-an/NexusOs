@@ -122,7 +122,7 @@ ListView {
         animations: animateAppearance ? [
             Appearance?.animation.elementMoveExit.numberAnimation.createObject(this, {
                 property: "x",
-                to: root.width + root.removeOvershoot,
+                to: Appearance.reduceMotion ? 0 : root.width + root.removeOvershoot, // Reduce motion: only the fade
             }),
             Appearance?.animation.elementMoveFast.numberAnimation.createObject(this, {
                 property: "opacity",

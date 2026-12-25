@@ -7,6 +7,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.settings.components
+import qs.modules.common.themeicons
 
 SettingsPage {
     id: page
@@ -31,18 +32,46 @@ SettingsPage {
         }
     }
     function setDefault(cat, id) {
-        const d = Object.assign({}, page.defaults);
-        d[cat] = Object.assign({}, d[cat], { current: id });
-        page.defaults = d;
-        Quickshell.execDetached([page.helper, "set", cat, id]);
+        const show = v => {
+            const d = Object.assign({}, page.defaults);
+            d[cat] = Object.assign({}, d[cat], { current: v });
+            page.defaults = d;
+        };
+        const was = page.defaults[cat]?.current ?? "";
+        show(id);
+        runner.run([page.helper, "set", cat, id], code => {
+            page.message = code === 0 ? "" : Translation.tr("The default app couldn't be changed.");
+            if (code !== 0 && page.defaults[cat]?.current === id) show(was); // the menu shows what is really set
+        });
     }
+    property string message: ""
+    Runner { id: runner }
 
     readonly property var defaultCats: [
         { cat: "web", label: Translation.tr("Web") }, { cat: "mail", label: Translation.tr("Mail") }, { cat: "calendar", label: Translation.tr("Calendar") },
         { cat: "music", label: Translation.tr("Music") }, { cat: "video", label: Translation.tr("Video") }, { cat: "photos", label: Translation.tr("Photos") },
+        { cat: "documents", label: Translation.tr("Documents (Word)"), offer: "office" }, { cat: "sheets", label: Translation.tr("Tables (Excel)"), offer: "office" },
+        { cat: "slides", label: Translation.tr("Presentations (PowerPoint)"), offer: "office" }, { cat: "books", label: Translation.tr("E-books"), offer: "books" },
         { cat: "pdf", label: Translation.tr("Documents (PDF)") }, { cat: "files", label: Translation.tr("Files") }, { cat: "text", label: Translation.tr("Text editor") },
         { cat: "terminal", label: Translation.tr("Terminal") }
     ]
+
+    // free programs for what is missing (nexus-open): one line each, one button; the button only opens the question
+    property var offers: ({})
+    readonly property string opener: Quickshell.env("HOME") + "/.local/bin/nexus-open"
+    Process {
+        running: page.loaded
+        command: [page.opener, "offers"]
+        stdout: StdioCollector { onStreamFinished: { try { page.offers = JSON.parse(text); } catch (e) {} } }
+    }
+    readonly property var offerRows: [
+        { id: "office", icon: "description", title: Translation.tr("Word, Excel and PowerPoint files") }, { id: "books", icon: "menu_book", title: Translation.tr("E-books") },
+        { id: "mail", icon: "mail", title: Translation.tr("Mail and calendar on this computer") },
+        { id: "camera", icon: "photo_camera", title: Translation.tr("Take pictures with the camera") }, { id: "calculator", icon: "calculate", title: Translation.tr("Calculator") },
+        { id: "scan", icon: "scanner", title: Translation.tr("Scan paper") },
+        { id: "disks", icon: "hard_drive", title: Translation.tr("Format USB sticks and see disks") }, { id: "phones", icon: "smartphone", title: Translation.tr("Photos from an iPhone or camera by cable") },
+        { id: "shares", icon: "folder_shared", title: Translation.tr("Shared folders of Windows computers") }
+    ].filter(r => page.offers[r.id]?.installed === false)
 
     SettingsGroup {
         title: Translation.tr("Default apps")
@@ -75,7 +104,13 @@ SettingsPage {
             }
         }
         SettingsRow {
-            readonly property var missing: page.loaded ? page.defaultCats.filter(c => ((page.defaults[c.cat] ?? { apps: [] }).apps ?? []).length === 0).map(c => c.label) : []
+            visible: page.message.length > 0
+            icon: "error"
+            iconColor: Appearance.colors.colError
+            title: page.message
+        }
+        SettingsRow {
+            readonly property var missing: page.loaded ? page.defaultCats.filter(c => !c.offer && ((page.defaults[c.cat] ?? { apps: [] }).apps ?? []).length === 0).map(c => c.label) : []
             visible: missing.length > 0
             icon: "info"
             iconColor: Appearance.colors.colSubtext
@@ -86,6 +121,27 @@ SettingsPage {
             SettingsButton {
                 label: Translation.tr("Find apps")
                 onClicked: Qt.openUrlExternally("https://wiki.archlinux.org/title/List_of_applications")
+            }
+        }
+    }
+
+    SettingsGroup {
+        visible: page.offerRows.length > 0
+        title: Translation.tr("Not installed yet")
+        description: Translation.tr("Free programs for things this computer cannot do now. They are only installed when you say so.")
+        Repeater {
+            model: page.offerRows
+            delegate: SettingsRow {
+                id: offRow
+                required property var modelData
+                readonly property var info: page.offers[offRow.modelData.id] ?? ({})
+                icon: offRow.modelData.icon
+                title: offRow.modelData.title
+                subtitle: offRow.info.disk ? Translation.tr("%1: downloads %2, takes %3 on the disk").arg(offRow.info.name).arg(offRow.info.download).arg(offRow.info.disk) : offRow.info.name ?? ""
+                SettingsButton {
+                    label: Translation.tr("Install…")
+                    onClicked: Quickshell.execDetached([page.opener, "offer", offRow.modelData.id])
+                }
             }
         }
     }
@@ -180,16 +236,24 @@ SettingsPage {
                 anchors.fill: parent
                 anchors.margins: Appearance.spacing.xs
                 boundsBehavior: Flickable.StopAtBounds
+                activeFocusOnTab: true
+                keyNavigationEnabled: true
+                Keys.onPressed: event => {
+                    if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
+                    currentItem?.press();
+                    event.accepted = true;
+                }
                 model: addDialog.apps
                 delegate: Rectangle {
                     id: appItem
+                    function press() { am.press(); }
                     required property var modelData
                     readonly property bool added: addDialog.isAdded(modelData.id)
                     readonly property bool selected: addDialog.picked === modelData.id
                     width: ListView.view.width
                     height: 40
                     radius: Appearance.rounding.verysmall - 2
-                    color: selected ? Appearance.colors.colSecondaryContainer : am.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
+                    color: selected ? Appearance.colors.colCurrent : am.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Appearance.spacing.s
@@ -200,14 +264,15 @@ SettingsPage {
                             Layout.preferredHeight: 22
                             sourceSize.width: 22
                             sourceSize.height: 22
-                            source: Quickshell.iconPath(appItem.modelData.icon, "application-x-executable")
+                            source: ThemeIcons.path(appItem.modelData.icon, "application-x-executable")
                         }
                         StyledText {
                             Layout.fillWidth: true
                             text: appItem.modelData.name
                             elide: Text.ElideRight
                             font.pixelSize: Appearance.font.pixelSize.small
-                            color: appItem.added ? Appearance.colors.colSubtext : appItem.selected ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
+                            font.weight: appItem.selected ? Font.Medium : Font.Normal
+                            color: appItem.added ? Appearance.colors.colSubtext : appItem.selected ? Appearance.colors.colOnCurrent : Appearance.colors.colOnLayer1
                         }
                         StyledText {
                             visible: appItem.added
@@ -216,8 +281,11 @@ SettingsPage {
                             color: Appearance.colors.colSubtext
                         }
                     }
-                    MouseArea {
+                    KeyMouseArea {
                         id: am
+                        stop: false
+                        label: appItem.modelData.name
+                        ring: appItem.ListView.isCurrentItem && appItem.ListView.view.activeFocus
                         anchors.fill: parent
                         hoverEnabled: true
                         enabled: !appItem.added

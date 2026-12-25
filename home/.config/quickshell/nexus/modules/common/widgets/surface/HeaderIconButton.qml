@@ -15,6 +15,7 @@ Rectangle {
     property string icon: "close"
     property string tooltip: ""
     property bool danger: false
+    property bool tabStop: true // window controls say false, as in GNOME: Tab, Tab, Tab, Enter closed the window
     property real iconSize: 20
     property real fill: 0
     property color iconColor: Appearance.colors.colOnLayer0
@@ -24,8 +25,8 @@ Rectangle {
     implicitWidth: Appearance.sizes.controlHeight
     implicitHeight: Appearance.sizes.controlHeight
     radius: height / 2
-    activeFocusOnTab: true
-    color: mouse.pressed ? (root.danger ? Appearance.colors.colErrorContainer : Appearance.colors.colLayer1Active)
+    activeFocusOnTab: root.tabStop
+    color: mouse.containsPress ? (root.danger ? Appearance.colors.colErrorContainer : Appearance.colors.colLayer1Active)
         : mouse.containsMouse ? (root.danger ? Qt.alpha(Appearance.colors.colErrorContainer, 0.8) : Appearance.colors.colLayer1Hover)
         : "transparent"
     Behavior on color {
@@ -51,7 +52,7 @@ Rectangle {
         color: "transparent"
         radius: root.radius
         border.width: 2
-        border.color: Appearance.colors.colPrimary
+        border.color: Appearance.colors.colFocus
     }
     MouseArea {
         id: mouse

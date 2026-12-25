@@ -11,8 +11,8 @@ Item {
     property int implicitSize: 30
     property int lineWidth: 2
     property real value: 0
-    property color colPrimary: Appearance.m3colors.m3onSecondaryContainer
-    property color colSecondary: Appearance.colors.colSecondaryContainer
+    property color colPrimary: Appearance.style.ink ? Appearance.colors.colOnSurface : Appearance.m3colors.m3onSecondaryContainer
+    property color colSecondary: Appearance.colors.colTrack
     property real gapAngle: 360 / 18
     property bool fill: false
     property int fillOverflow: 2

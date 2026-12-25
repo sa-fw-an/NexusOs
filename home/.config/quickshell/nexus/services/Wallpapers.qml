@@ -42,8 +42,19 @@ Singleton {
             "nexus", Directories.wallpaperSwitchScriptPath, darkMode ? "dark" : "light"]);
     }
 
+    // The picture that will probably be next: the desktop starts to read it while the script still works on the setting.
+    // Forgotten after a moment when it is not chosen after all.
+    property string coming: ""
+    function expect(path) {
+        if (!path || !root.extensions.some(e => path.toLowerCase().endsWith("." + e))) return;
+        root.coming = path;
+        forget.restart();
+    }
+    Timer { id: forget; interval: 3000; onTriggered: root.coming = "" }
+
     function apply(path, darkMode = Appearance.m3colors.darkmode) {
         if (!path || path.length === 0) return;
+        root.expect(path);
         Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", darkMode ? "dark" : "light", "--image", path]);
         root.changed()
     }

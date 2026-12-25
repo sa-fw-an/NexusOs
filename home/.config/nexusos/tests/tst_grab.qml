@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtTest
 import "../../quickshell/nexus/modules/ii/background/widgets/place"
 import "../../quickshell/nexus/modules/ii/background/widgets/place/place.js" as Place
@@ -34,6 +35,32 @@ Item {
         onDropped: { desk.saved = { to: session.to, moved: session.moved }; session.end(); }
         onCancelled: { desk.saved = null; session.end(); }
     }
+
+    // a press whose own handler takes the item away: Qt sends "canceled" before the Grab has seen the press
+    MouseArea {
+        id: gone
+        x: 1200; y: 200; width: 100; height: 100
+        hoverEnabled: true
+        property bool leaves: false
+        property int moves: 0
+        onPositionChanged: moves++
+        onPressed: if (leaves) visible = false
+        Grab { id: goneGrab; area: gone; space: desk; onStarted: desk.starts++ }
+    }
+    property int starts: 0
+    // a search field that has the keyboard, inside a focus scope as in the widget library
+    FocusScope {
+        id: scope
+        x: 1200; y: 500; width: 300; height: 200
+        TextInput { id: words; width: 300; height: 40; focus: true }
+        MouseArea {
+            id: tile
+            y: 60; width: 100; height: 100
+            Grab { id: tileGrab; area: tile; space: desk }
+        }
+    }
+
+    Window { id: other; width: 100; height: 100; x: 2000 }
 
     TestCase {
         name: "Grab"
@@ -100,6 +127,48 @@ Item {
             compare(desk.menus, 0); compare(desk.clicks, 0); compare(desk.saved, null);
             mouseClick(desk, 100, 100, Qt.RightButton);
             compare(desk.menus, 1);
+        }
+        function test_item_leaves_during_its_press_data() { return [{ tag: "stays", leaves: false, starts: 1 }, { tag: "leaves", leaves: true, starts: 0 }]; }
+        function test_item_leaves_during_its_press(row) {
+            desk.starts = 0; gone.leaves = row.leaves;
+            mousePress(desk, 1250, 250);
+            compare(gone.visible, !row.leaves);                     // the press arrived
+            if (!row.leaves) { at(1280, 280); compare(desk.starts, 1); }
+            mouseRelease(desk, 1250, 250);
+            gone.visible = true;
+            gone.moves = 0;                                         // no button is down any more
+            mouseMove(desk, 1220, 220); mouseMove(desk, 1280, 280);
+            compare(gone.moves, 2);
+            compare(desk.starts, row.starts);
+            verify(!goneGrab.active); verify(!goneGrab.down);
+        }
+        function test_keyboard_goes_back_to_the_field_data() { return [{ tag: "Esc" }, { tag: "right click" }, { tag: "drop" }, { tag: "pointer lost" }]; }
+        function test_keyboard_goes_back_to_the_field(row) {
+            words.text = ""; words.forceActiveFocus(); keyClick("a"); compare(words.text, "a");
+            mousePress(desk, 1220, 580); at(1240, 590); at(700, 300); verify(tileGrab.active);
+            if (row.tag === "Esc") keyClick(Qt.Key_Escape);
+            else if (row.tag === "right click") { mousePress(desk, 700, 300, Qt.RightButton); mouseRelease(desk, 700, 300, Qt.RightButton); }
+            else if (row.tag === "pointer lost") { tile.visible = false; tile.visible = true; }
+            if (row.tag !== "drop") verify(!tileGrab.active);
+            mouseRelease(desk, 700, 300); verify(!tileGrab.active);
+            keyClick("b"); compare(words.text, "ab");
+            desk.forceActiveFocus();
+        }
+        // the keyboard was in another window when it was picked up, and comes during the drag or after it
+        function test_keyboard_comes_later_data() { return [{ tag: "during the drag", during: true }, { tag: "after it", during: false }]; }
+        function back() { other.hide(); desk.Window.window.requestActivate(); tryVerify(() => desk.Window.active && desk.Window.activeFocusItem !== null); wait(20); }
+        function test_keyboard_comes_later(row) {
+            words.text = ""; words.forceActiveFocus(); keyClick("a"); compare(words.text, "a");
+            other.show(); other.requestActivate(); tryVerify(() => other.active && desk.Window.activeFocusItem === null);
+            mousePress(desk, 1220, 580); at(1240, 590); at(700, 300); verify(tileGrab.active);
+            if (row.during) {
+                back();
+                keyClick(Qt.Key_Escape); verify(!tileGrab.active);
+            }
+            mouseRelease(desk, 700, 300); verify(!tileGrab.active);
+            back();
+            keyClick("b"); compare(words.text, "ab");
+            desk.forceActiveFocus();
         }
         function test_keys_step_over_the_clock() {
             const c = { x: desk.frame.ox + 176, y: 56, w: 230, h: 230 };

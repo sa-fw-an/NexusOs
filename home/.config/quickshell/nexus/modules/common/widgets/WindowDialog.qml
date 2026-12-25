@@ -11,7 +11,7 @@ Rectangle {
     default property alias contentData: contentColumn.data
     property real backgroundHeight: dialogBackground.implicitHeight
     property real backgroundWidth: 350
-    property real backgroundAnimationMovementDistance: 60
+    property real backgroundAnimationMovementDistance: Appearance.reduceMotion ? 0 : 60
     
     signal dismiss()
     Keys.onPressed: (event) => {

@@ -55,6 +55,7 @@ SettingsPage {
                 }
                 SettingsButton {
                     label: Translation.tr("Change…")
+                    activeFocusOnTab: false // the row does the same: one Tab stop
                     onClicked: fontDialog.openFor(fontRow.modelData.key, fontRow.modelData.label)
                 }
             }
@@ -143,7 +144,7 @@ SettingsPage {
                     width: ListView.view.width
                     height: 40
                     radius: Appearance.rounding.verysmall - 2
-                    color: famItem.current ? Appearance.colors.colSecondaryContainer : "transparent"
+                    color: famItem.current ? Appearance.colors.colCurrent : "transparent"
                     HoverLayer { hovered: famMouse.containsMouse; pressed: famMouse.pressed }
                     // the name is always in the UI font (a symbol font such as Dingbats would draw its own name as
                     // unreadable glyphs); a short sample on the right previews the face itself
@@ -156,7 +157,8 @@ SettingsPage {
                         text: famItem.modelData
                         font.pixelSize: Appearance.font.pixelSize.small
                         elide: Text.ElideRight
-                        color: famItem.current ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
+                        font.weight: famItem.current ? Font.Medium : Font.Normal
+                        color: famItem.current ? Appearance.colors.colOnCurrent : Appearance.colors.colOnLayer1
                     }
                     Text {
                         id: famSample
@@ -168,7 +170,7 @@ SettingsPage {
                         text: "Aa 123"
                         font.family: famItem.modelData
                         font.pixelSize: Appearance.font.pixelSize.normal
-                        color: famItem.current ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colSubtext
+                        color: famItem.current ? Appearance.colors.colOnCurrent : Appearance.colors.colSubtext
                     }
                     MouseArea {
                         id: famMouse

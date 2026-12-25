@@ -8,6 +8,7 @@ import qs.modules.common.widgets
 import qs.modules.settings.components
 import qs.modules.common.shortcuts
 import "components/keyutil.js" as KeyUtil
+import qs.modules.common.themeicons
 
 SettingsPage {
     id: page
@@ -552,15 +553,23 @@ SettingsPage {
                     anchors.fill: parent
                     anchors.margins: Appearance.spacing.xs
                     boundsBehavior: Flickable.StopAtBounds
+                    activeFocusOnTab: true
+                    keyNavigationEnabled: true
+                    Keys.onPressed: event => {
+                        if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
+                        currentItem?.press();
+                        event.accepted = true;
+                    }
                     model: addDialog.apps
                     delegate: Rectangle {
                         id: appItem
+                        function press() { appMouse.press(); }
                         required property var modelData
                         readonly property bool selected: addDialog.appId === modelData.id
                         width: ListView.view.width
                         height: 40
                         radius: Appearance.rounding.verysmall - 2
-                        color: selected ? Appearance.colors.colSecondaryContainer : appMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
+                        color: selected ? Appearance.colors.colCurrent : appMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: Appearance.spacing.s
@@ -571,18 +580,22 @@ SettingsPage {
                                 Layout.preferredHeight: 22
                                 sourceSize.width: 22
                                 sourceSize.height: 22
-                                source: Quickshell.iconPath(appItem.modelData.icon, "application-x-executable")
+                                source: ThemeIcons.path(appItem.modelData.icon, "application-x-executable")
                             }
                             StyledText {
                                 Layout.fillWidth: true
                                 text: appItem.modelData.name
                                 elide: Text.ElideRight
                                 font.pixelSize: Appearance.font.pixelSize.small
-                                color: appItem.selected ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
+                                font.weight: appItem.selected ? Font.Medium : Font.Normal
+                                color: appItem.selected ? Appearance.colors.colOnCurrent : Appearance.colors.colOnLayer1
                             }
                         }
-                        MouseArea {
+                        KeyMouseArea {
                             id: appMouse
+                            stop: false
+                            label: appItem.modelData.name
+                            ring: appItem.ListView.isCurrentItem && appItem.ListView.view.activeFocus
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor

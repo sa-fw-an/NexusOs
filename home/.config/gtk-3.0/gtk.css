@@ -15,7 +15,7 @@
 @define-color nx_container_highest #373339;
 @define-color nx_on_surface #e8e0e8;
 @define-color nx_on_surface_variant #cdc4ce;
-@define-color nx_subtext #968e98;
+@define-color nx_subtext mix(#968e98, #cdc4ce, 0.4);
 @define-color nx_outline_variant #4b454d;
 @define-color nx_border rgba(75, 69, 77, 0.6);
 @define-color nx_hover rgba(232, 224, 232, 0.07);

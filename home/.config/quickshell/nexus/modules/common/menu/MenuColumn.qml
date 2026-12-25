@@ -1,4 +1,5 @@
 import QtQuick
+import qs.modules.common
 
 // Rows of a shell menu, with the one highlighted row and the keyboard (GTK / Qt menus: arrows and Tab move over
 // the enabled rows and wrap, Home / End, Return / Enter / Space run the row). Children: MenuRow, or a Repeater of them.
@@ -6,8 +7,8 @@ Item {
     id: root
     default property alias rows: column.data
     property Item current: null
-    property real minWidth: 200
-    property real maxWidth: 360
+    property real minWidth: Appearance.room(200)
+    property real maxWidth: Appearance.room(360)
 
     readonly property var shownRows: Array.from(column.children).filter(c => c.isMenuRow === true && c.shown)
     readonly property bool iconColumn: root.shownRows.some(r => r.hasIcon) // every label starts at the same x

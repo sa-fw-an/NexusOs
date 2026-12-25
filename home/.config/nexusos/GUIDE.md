@@ -116,6 +116,10 @@ Open it with **Super+Tab** or a four-finger swipe up. The desktop strip runs alo
 - **Send to a nearby device:** right-click files and choose it, or open **LocalSend** from Spotlight or **Settings › Sharing**.
   The other phone or computer needs LocalSend and the same network.
   This computer can receive only while the LocalSend window is open.
+- **Files and links without a program:** a double click tells you what the file is and offers one free program, with its size. Nothing is installed until you say so.
+  All offers are listed in **Settings › Apps**, for example Word, Excel and PowerPoint files. A mail address asks once where you write your mail.
+- **Calendar invitations** show what, when (in your time) and where. The calendar of the bar does not keep events: take the reminder, or add it to the calendar in your browser.
+- **Printing:** **Settings › Printers** installs it in one step, finds printers in your network and at USB, and shows what waits or why it stopped. A plain text file sent with `lp` from a terminal can fail: the print filter of CUPS (libcupsfilters 2.2.1) crashes on the Nimbus fonts. Print it from an app instead.
 
 ---
 
@@ -166,7 +170,17 @@ Good to know:
 ### What happens on its own
 - **A shell part crashes:** `nexus-qs-keeper` restarts Spotlight or Mission Control within about 7 s.
   `nexus-qs-watchdog` restarts the main shell within about 10 s if it is gone, or if it hangs.
-- **The shell uses a lot of memory:** above 600 MB you get one notice a day suggesting a restart.
+- **The shell uses a lot of memory:** when it stays more than 300 MB above its level after login for 20 minutes, you get one notice a day suggesting a restart.
+- **A settings file is damaged or suddenly almost empty:** the missing values come back from the last good copy, the
+  damaged file stays next to it as `config.json.broken-DATE`, and a message says so. A key or two that you take out by
+  hand simply goes back to its default. Deleting `config.json` alone brings your settings back too. To start fresh with all
+  defaults, run `nexus-config-set --reset`: it first keeps your settings as `config.json.bak-reset-DATE`.
+  `nexus-config-set --restore FILE` puts such a copy, or one of the good copies, back (yours is kept the same way).
+  If the settings and the last good copy were both emptied, a message says so and its button does this for you.
+- **You emptied your notes, tasks or pins and want them back:** older copies are in `~/.local/state/nexus/good`, for
+  example `local_share_nexus_notes.md.day-20260115` (the last 3 days with a change) and `....before-20260115-093000`
+  (before a large part was removed, the last 3). `.clash-DATE` is the side that lost when the shell and
+  another program changed the file in the same moment (the last 3).
 
 ### What you can do
 - **Ctrl+Super+R** restarts only the shell parts that died. If all of them are running, it restarts them all.
@@ -204,7 +218,7 @@ Good to know:
 | Ctrl+Super+Alt+/ | Edit your own key bindings |
 | **Windows** | |
 | Super+Tab | Mission Control |
-| Super+Alt+D | Show the desktop; again brings the windows back |
+| Super+D or Super+Alt+D | Show the desktop; again brings the windows back |
 | Super+Shift+Tab | Workspace grid |
 | Alt+Tab / Alt+Shift+Tab | Switch windows |
 | Super+←/→/↑/↓ | Snap the window |
@@ -215,7 +229,7 @@ Good to know:
 | Super+Shift+Alt+Q | Force-close a window |
 | Super+H | Minimize |
 | Super+Shift+H | Show minimized windows |
-| Super+D | Maximize |
+| Super+↑ or double-click the title bar | Maximize |
 | Super+F | Fullscreen |
 | Super+Alt+Space | Float or tile |
 | Super+Alt+P | Pin the window on all desktops |
@@ -239,7 +253,6 @@ Good to know:
 | Super+Shift+A | Search a region with Google Lens |
 | Super+Shift+C | Pick a colour |
 | Super+Shift+R | Record a region |
-| Ctrl+Alt+R | Record the screen |
 | Super+Shift+Alt+R | Record the screen with sound |
 | Super+= / Super+- | Zoom in or out |
 | **Apps** | |

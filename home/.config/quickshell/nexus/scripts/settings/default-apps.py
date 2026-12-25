@@ -5,6 +5,10 @@
 """
 import configparser, glob, json, os, subprocess, sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "open"))
+sys.dont_write_bytecode = True
+import table  # which types belong together: the same list the defaults are made from
+
 CATEGORIES = {
     "web": ["x-scheme-handler/https", "x-scheme-handler/http", "text/html"],
     "mail": ["x-scheme-handler/mailto"],
@@ -15,7 +19,14 @@ CATEGORIES = {
     "files": ["inode/directory"],
     "text": ["text/plain", "text/markdown", "application/x-shellscript"],
     "pdf": ["application/pdf"],
+    "documents": ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+    "sheets": ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+    "slides": ["application/vnd.openxmlformats-officedocument.presentationml.presentation"],
+    "books": ["application/epub+zip"],
 }
+# a choice counts for the whole family: "Photos" set only JPEG, PNG, WebP and GIF before, and a HEIC picture went elsewhere
+FAMILY = {"calendar": ["event"], "music": ["music"], "video": ["video"], "photos": ["picture"], "text": ["text"], "pdf": ["pdf"], "documents": ["word"], "sheets": ["sheet", "table"], "slides": ["slides"], "books": ["book"]}
+OPEN = os.path.expanduser("~/.local/bin/nexus-open")
 
 # MIME types an app must declare to be offered for a category (default: the category's own list)
 LIST_MIMES = {"web": ["x-scheme-handler/https", "x-scheme-handler/http"]}
@@ -52,6 +63,16 @@ def query(mime):
     except Exception:
         return ""
 
+def mail(res):
+    """Mail in the browser is a choice like a program: "web:gmail". Without a choice the first mail link asks. nexus-open decides, here and at a link."""
+    try:
+        chosen = subprocess.run([OPEN, "mail"], capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return res
+    res["current"] = chosen if chosen.endswith(".desktop") else "web:" + (chosen or "ask")
+    res["apps"] = [a for a in res["apps"] if not table.is_me(a["id"])] + [{"id": "web:ask", "name": "Ask at the next link"}] + [{"id": "web:" + k, "name": v["name"]} for k, v in table.SERVICES.items()]
+    return res
+
 def terminals(ents):
     current = ""
     path = os.path.expanduser("~/.config/xdg-terminals.list")
@@ -77,7 +98,10 @@ def main():
             # MimeType, so the menu showed the raw id "com.microsoft.VSCode")
             if current and current in ents and not any(a["id"] == current for a in apps):
                 apps.append({"id": current, "name": ents[current]["name"]})
+            if table.is_me(current):  # the window that offers a program is not a program itself
+                current = ""
             res[cat] = {"current": current, "apps": sorted(apps, key=lambda a: a["name"].lower())}
+        res["mail"] = mail(res["mail"])
         res["terminal"] = terminals(ents)
         print(json.dumps(res))
     elif len(sys.argv) == 4 and sys.argv[1] == "set":
@@ -91,8 +115,12 @@ def main():
             with open(path + ".tmp", "w") as f:
                 f.write("\n".join([did] + rest) + "\n")
             os.replace(path + ".tmp", path)
+        elif cat == "mail" and did.startswith("web:"):
+            subprocess.run([OPEN, "mail", did[4:]], check=True)
+            subprocess.run(["xdg-mime", "default", table.me(CATEGORIES[cat][0])] + CATEGORIES[cat], check=True)
         else:
-            subprocess.run(["xdg-mime", "default", did] + CATEGORIES[cat], check=True)
+            types = CATEGORIES[cat] + [t for k in FAMILY.get(cat, []) for t in table.KINDS[k]["types"]]
+            subprocess.run(["xdg-mime", "default", did] + list(dict.fromkeys(types)), check=True)
     else:
         print(__doc__)
         sys.exit(2)

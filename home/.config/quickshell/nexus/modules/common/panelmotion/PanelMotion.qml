@@ -9,8 +9,9 @@ import qs.modules.common.motion
  *   PanelMotion { id: motion; wanted: Foo.open; onClosed: Foo.unload() }
  *   Rectangle   { opacity: motion.fade; transform: Translate { y: -16 * motion.shift } }
  *
- * - put it inside the panel's window: the entrance starts after the window has drawn its first frame, so building
- *   the content does not eat the start of the animation (a timer starts it anyway if no frame comes: screen off)
+ * - put it inside the panel's window. Its first frame already shows the panel, faint and a little off its place: a new window
+ *   takes about 100 ms from the key to that frame, and the answer should not wait for a second one. The movement goes on from
+ *   there after that frame, so building the content does not eat its start (a timer starts it anyway if no frame comes: screen off)
  * - `mapped` is true from the moment the panel is wanted until its exit has played; `closed()` fires then
  * - asking for the opposite at any point turns round from where the panel is
  * - Reduce motion: no shift, a short linear fade
@@ -24,6 +25,7 @@ Item {
     property int enterMs: 220
     property int exitMs: 150
     readonly property real idle: 0.004 // drawn but not visible: uploads textures and glyphs before the entrance
+    readonly property real firstFade: 0.3
     property real fade: root.idle
     property real shift: 1
     property bool mapped: false
@@ -40,8 +42,8 @@ Item {
         const fresh = !root.mapped;
         root.mapped = true;
         if (fresh) {
-            root.fade = root.idle;
-            root.shift = Appearance.reduceMotion ? 0 : 1;
+            root.fade = root.firstFade;
+            root.shift = Appearance.reduceMotion ? 0 : 0.8;
             root.waiting = true;
         } else if (!root.waiting) enterAnim.restart();
     }

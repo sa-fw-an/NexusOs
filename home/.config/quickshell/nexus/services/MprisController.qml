@@ -71,7 +71,7 @@ Singleton {
 			}
 
 			function onPlaybackStateChanged() {
-				if (root.trackedPlayer !== modelData) root.trackedPlayer = modelData;
+				if (root.trackedPlayer !== modelData && (modelData.isPlaying || !root.trackedPlayer?.isPlaying)) root.trackedPlayer = modelData;
 			}
 		}
 	}
@@ -149,6 +149,17 @@ Singleton {
 
 		this.trackedPlayer = targetPlayer;
 	}
+
+	// the player the bar shows, for the media keys (scripts/media/key.sh)
+	FileView {
+		id: shownFile
+		path: `${Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/nexus-player`
+		preload: false
+		printErrors: false
+	}
+	readonly property string shownPlayer: (this.activePlayer?.dbusName ?? "").replace("org.mpris.MediaPlayer2.", "")
+	onShownPlayerChanged: shownFile.setText(`${this.shownPlayer}\n`)
+	Component.onCompleted: shownFile.setText(`${this.shownPlayer}\n`)
 
 	IpcHandler {
 		target: "mpris"

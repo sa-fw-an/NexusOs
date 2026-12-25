@@ -126,7 +126,8 @@ Singleton {
     }
     onActiveChanged: {
         if (root.active) { staleTimer.stop(); root.primeTries = 0; }
-        else staleTimer.restart(); // a wake this shell has not seen yet must not show last night's numbers
+        else if (!HyprlandData.screensOn) root.forget(); // the screen may come on again before this shell knows: no old numbers then
+        else staleTimer.restart();
     }
     Timer { id: staleTimer; interval: root.staleAfter; onTriggered: if (!root.active) root.forget() }
 

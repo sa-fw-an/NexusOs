@@ -28,7 +28,7 @@ Item {
     readonly property real inset: Appearance.spacing.s
     readonly property string mark: root.submenu ? "chevron_right" : root.radio ? (root.checked ? "radio_button_checked" : "radio_button_unchecked")
         : root.partial ? "check_indeterminate_small" : root.checked ? "check" : ""
-    readonly property color ink: root.highlighted ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer0
+    readonly property color ink: root.highlighted ? Appearance.colors.colOnSelected : Appearance.colors.colOnLayer0
 
     visible: root.shown
     width: parent?.width ?? implicitWidth
@@ -52,7 +52,7 @@ Item {
         visible: root.highlighted
         anchors.fill: parent
         radius: Math.max(0, Appearance.rounding.small - Appearance.spacing.xs) // concentric with the box
-        color: mouse.pressed ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colSecondaryContainer
+        color: mouse.pressed ? Appearance.colors.colSelectedHover : Appearance.colors.colSelected
     }
     MaterialSymbol {
         visible: root.icon !== ""

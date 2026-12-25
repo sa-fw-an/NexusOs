@@ -1,9 +1,17 @@
 #!/bin/bash
-# One source for the design tokens and motion types of the shells that can't import nexus (spotlight, and mission with snap in it).
-#   sync.sh           copy Tokens.qml, Anim.qml and CAnim.qml from here to each shell
-#   sync.sh --check   only say which copies differ (exit 1)
-S=$(dirname "$(readlink -f "$0")"); Q=${XDG_CONFIG_HOME:-$HOME/.config}/quickshell; bad=0
-for d in spotlight mission; do for f in Tokens.qml Anim.qml CAnim.qml; do
-  cmp -s "$S/$f" "$Q/$d/$f" && continue
-  if [ "$1" = --check ]; then echo "differs: $d/$f"; bad=1; else cp "$S/$f" "$Q/$d/$f.new" && mv "$Q/$d/$f.new" "$Q/$d/$f" && echo "updated $d/$f"; fi
-done; done; exit $bad
+# The shells can't import each other's files, so some files exist more than once. One of them is the source, the others are copies.
+#   sync.sh           copy every source over its copies
+#   sync.sh --check   only say which copies differ (writes nothing; exit 1 = one differs, or a file is missing)
+# Edit the source only: Tokens.qml, Anim.qml, CAnim.qml, ThemeIcons.qml in this folder; Rank.js and store/ in nexus/modules/common.
+S=$(dirname "$(readlink -f "$0")"); Q=${XDG_CONFIG_HOME:-$HOME/.config}/quickshell; N=$Q/nexus/modules/common; bad=0
+one() { # SOURCE COPY (below quickshell/)
+  [ -f "$1" ] || { echo "differs: $2 (its source is missing: $1)"; bad=1; return; }
+  cmp -s "$1" "$Q/$2" && return
+  if [ "$check" = 1 ]; then echo "differs: $2$([ -f "$Q/$2" ] || echo " (missing)")"; bad=1; return; fi
+  mkdir -p "$Q/${2%/*}" && cp "$1" "$Q/$2.new" && mv "$Q/$2.new" "$Q/$2" && echo "updated $2" || { echo "failed: $2"; bad=1; }
+}
+case "${1:-}" in "") check=0;; --check) check=1;; *) echo "usage: sync.sh [--check]" >&2; exit 2;; esac
+for to in {spotlight,mission}/{Tokens,Anim,CAnim}.qml {spotlight,mission,nexus/modules/common}/themeicons/ThemeIcons.qml; do one "$S/${to##*/}" "$to"; done
+one "$N/search/Rank.js" spotlight/Rank.js
+for f in SafeFile.qml StoreFlush.qml store.js; do one "$N/store/$f" "spotlight/store/$f"; done
+exit $bad

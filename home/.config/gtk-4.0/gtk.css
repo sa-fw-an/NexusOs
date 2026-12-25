@@ -16,7 +16,7 @@
     @define-color nx_container_highest #e8e0e8;
     @define-color nx_on_surface #1e1a20;
     @define-color nx_on_surface_variant #4b454d;
-    @define-color nx_subtext #7c757e;
+    @define-color nx_subtext mix(#7c757e, #4b454d, 0.4);
     @define-color nx_outline_variant #cdc4ce;
     @define-color nx_border rgba(205, 196, 206, 0.6);
     @define-color nx_hover rgba(30, 26, 32, 0.07);
@@ -95,7 +95,7 @@
     @define-color nx_container_highest #373339;
     @define-color nx_on_surface #e8e0e8;
     @define-color nx_on_surface_variant #cdc4ce;
-    @define-color nx_subtext #968e98;
+    @define-color nx_subtext mix(#968e98, #cdc4ce, 0.4);
     @define-color nx_outline_variant #4b454d;
     @define-color nx_border rgba(75, 69, 77, 0.6);
     @define-color nx_hover rgba(232, 224, 232, 0.07);
@@ -162,4 +162,24 @@
     /* GTK3-era aliases used by some GTK4 apps */
     @define-color theme_selected_bg_color @nx_secondary_container;
     @define-color theme_selected_fg_color @nx_on_secondary_container;
+}
+
+/* Accessibility > High contrast: the colours above would hide what libadwaita itself does for it */
+@media (prefers-color-scheme: light) and (prefers-contrast: more) {
+    @define-color nx_subtext #4b454d;
+    @define-color nx_outline_variant #7c757e;
+    @define-color nx_border #7c757e;
+    @define-color nx_hover rgba(30, 26, 32, 0.15);
+    @define-color nx_active rgba(30, 26, 32, 0.25);
+    @define-color secondary_sidebar_border_color @nx_border;
+}
+
+/* Accessibility > High contrast: the colours above would hide what libadwaita itself does for it */
+@media (prefers-color-scheme: dark) and (prefers-contrast: more) {
+    @define-color nx_subtext #cdc4ce;
+    @define-color nx_outline_variant #968e98;
+    @define-color nx_border #968e98;
+    @define-color nx_hover rgba(232, 224, 232, 0.15);
+    @define-color nx_active rgba(232, 224, 232, 0.25);
+    @define-color secondary_sidebar_border_color @nx_border;
 }

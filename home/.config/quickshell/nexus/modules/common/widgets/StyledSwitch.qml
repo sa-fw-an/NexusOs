@@ -57,9 +57,7 @@ Switch {
             Behavior on rotation {
                 Anim { type: Anim.DefaultSpatial } // motion token
             }
-            Behavior on color {
-                animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-            }
+            // its colour changes at once: fading it together with the track made both the same colour halfway
         }
 
         Behavior on anchors.leftMargin {

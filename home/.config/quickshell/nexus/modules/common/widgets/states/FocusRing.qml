@@ -9,7 +9,9 @@ import qs.modules.common
 Rectangle {
     id: root
     property bool show: false
-    property real offset: 2
+    // on a filled button of the same colour the ring only made it look bigger: a gap of 2 px shows it
+    readonly property bool sameColor: parent?.color !== undefined && parent.color.a > 0.5 && Appearance.contrast(parent.color, Appearance.colors.colFocus) < 3
+    property real offset: root.sameColor ? 4 : 2
     property real baseRadius: parent?.radius ?? 0
 
     anchors.fill: parent
@@ -17,7 +19,7 @@ Rectangle {
     radius: root.baseRadius > 0 ? root.baseRadius + root.offset : 0
     color: "transparent"
     border.width: 2
-    border.color: Appearance.colors.colPrimary
+    border.color: Appearance.colors.colFocus
     visible: opacity > 0
     opacity: root.show ? 1 : 0
     Behavior on opacity {

@@ -46,7 +46,17 @@ Scope {
         { id: "extras",   name: Translation.tr("System and tools"), icon: "auto_awesome" },
         { id: "media",    name: Translation.tr("Media"),          icon: "music_note" },
         { id: "screens",  name: Translation.tr("Screens"),        icon: "desktop_windows" },
+        { id: "apps",     name: Translation.tr("Inside most apps"), icon: "edit" },
     ]
+    // what the programs themselves answer to; no list of the system knows these, and "copy" is what people look for first
+    readonly property var appRows: [
+        [Translation.tr("Copy"), ["Ctrl", "C"]], [Translation.tr("Cut"), ["Ctrl", "X"]], [Translation.tr("Paste"), ["Ctrl", "V"]],
+        [Translation.tr("Undo"), ["Ctrl", "Z"]], [Translation.tr("Redo"), ["Ctrl", "Shift", "Z"], ["Ctrl", "Y"]],
+        [Translation.tr("Select all"), ["Ctrl", "A"]], [Translation.tr("Find"), ["Ctrl", "F"]], [Translation.tr("Save"), ["Ctrl", "S"]],
+        [Translation.tr("Open a file"), ["Ctrl", "O"]], [Translation.tr("New"), ["Ctrl", "N"]], [Translation.tr("Print"), ["Ctrl", "P"]],
+        [Translation.tr("New tab"), ["Ctrl", "T"]], [Translation.tr("Close tab"), ["Ctrl", "W"]], [Translation.tr("Larger or smaller text"), ["Ctrl", "+"], ["Ctrl", "−"]],
+        [Translation.tr("Rename a file"), ["F2"]], [Translation.tr("Copy and paste in the terminal"), ["Ctrl", "Shift", "C"], ["Ctrl", "Shift", "V"]]
+    ].map(r => ({ cat: "apps", title: r[0], combos: r.slice(1) }))
     function categoryOf(d) {
         if (/^Media:/.test(d)) return "media";
         if (/^Window:/.test(d)) return "windows";
@@ -125,7 +135,7 @@ Scope {
         stdout: StdioCollector {
             onStreamFinished: {
                 if (text !== root.bindsText) {
-                    try { root.rows = root.build(JSON.parse(text)); root.bindsText = text; } catch (e) { console.log("cheatsheet: bad binds json", e); }
+                    try { root.rows = root.build(JSON.parse(text)).concat(root.appRows); root.bindsText = text; } catch (e) { console.log("cheatsheet: bad binds json", e); }
                 }
                 root.built = true;
             }
@@ -388,7 +398,7 @@ Scope {
                     width: cardsFlick.width
                     y: cardsFlick.y + cardsFlick.height - height
                     height: 24
-                    visible: cardsFlick.contentY + cardsFlick.height < cardsFlick.contentHeight - 1
+                    visible: Appearance.edgeFades && cardsFlick.contentY + cardsFlick.height < cardsFlick.contentHeight - 1
                     gradient: Gradient {
                         GradientStop { position: 0; color: Qt.alpha(Appearance.m3colors.m3surfaceContainerLow, 0) }
                         GradientStop { position: 1; color: Appearance.m3colors.m3surfaceContainerLow }

@@ -15,6 +15,7 @@ StyledComboBox {
     implicitHeight: 36
     buttonRadius: Appearance.rounding.verysmall
     colBackground: Appearance.colors.colLayer1
+    outlined: true
     model: root.options.map(o => ({ label: o.label, value: o.value, icon: o.icon ?? "" }))
     textRole: "label"
     valueRole: "value"

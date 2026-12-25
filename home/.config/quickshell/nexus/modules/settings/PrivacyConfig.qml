@@ -214,7 +214,7 @@ SettingsPage {
                         runner.run(["bash", "-c", "cliphist wipe && { qs -c nexus ipc call cliphistService update >/dev/null 2>&1; true; }"],
                             code => page.message = code === 0 ? Translation.tr("Clipboard history cleared.") : Translation.tr("The clipboard history couldn't be cleared."));
                     else
-                        runner.run(["bash", "-c", "rm -f \"$HOME/.local/share/recently-used.xbel\""], () => page.message = Translation.tr("File history cleared."));
+                        runner.run(["bash", "-c", "rm -f \"$HOME/.local/share/recently-used.xbel\""], code => page.message = code === 0 ? Translation.tr("File history cleared.") : Translation.tr("The file history couldn't be cleared."));
                     confirmClear.close();
                 }
             }

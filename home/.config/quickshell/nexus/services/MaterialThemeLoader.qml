@@ -56,11 +56,33 @@ Singleton {
                 // Convert snake_case to CamelCase
                 const camelCaseKey = key.replace(/_([a-z])/g, (g) => g[1].toUpperCase())
                 const m3Key = `m3${camelCaseKey}`
-                Appearance.m3colors[m3Key] = json[key]
+                if (m3Key in Appearance.m3colors) Appearance.m3colors[m3Key] = json[key] // an unknown role threw and the rest stayed as it was
             }
         }
 
+        if (Appearance.highContrast) Appearance.strongLines()
         Appearance.m3colors.darkmode = (Appearance.m3colors.m3background.hslLightness < 0.5)
+        Appearance.paletteLoaded = true
+    }
+
+    // High contrast: the GNOME key. dconf writes its file on every change (as Dock.qml does it: no `gsettings monitor`
+    // for the whole session), then one `gsettings get` reads it.
+    FileView {
+        path: `${Quickshell.env("HOME")}/.config/dconf/user`
+        watchChanges: true
+        printErrors: false
+        onFileChanged: { reload(); contrastDelay.restart() }
+    }
+    Timer { id: contrastDelay; interval: 300; onTriggered: if (contrastCheck.running) restart(); else contrastCheck.running = true }
+    Process {
+        id: contrastCheck
+        running: true
+        command: ["gsettings", "get", "org.gnome.desktop.a11y.interface", "high-contrast"]
+        stdout: StdioCollector { onStreamFinished: if (text.trim()) Appearance.highContrast = text.trim() === "true" }
+    }
+    Connections {
+        target: Appearance
+        function onHighContrastChanged() { if (root.lastPalette) root.applyColors(JSON.stringify(root.lastPalette), false) }
     }
 
     // style changes re-tone the last palette (runs under the wipe's frozen frame when started via wipeRun)
@@ -102,6 +124,7 @@ Singleton {
 	FileView {
         id: themeFileView
         path: Qt.resolvedUrl(root.filePath)
+        blockLoading: true // see Component.onCompleted
         watchChanges: true
         onFileChanged: {
             this.reload()
@@ -111,7 +134,7 @@ Singleton {
             const fileContent = themeFileView.text()
             root.applyColors(fileContent, true)
         }
-        onLoadFailed: root.resetFilePathNextTime();
+        onLoadFailed: { root.resetFilePathNextTime(); Appearance.paletteLoaded = true }
     }
 
     // ------------------------------------------------------------------ fast light/dark switch
@@ -139,7 +162,11 @@ Singleton {
         return (t && t.length > 20) ? t : ""
     }
 
+    // the apps follow once the clicking has stopped: one run for the last choice, and it doesn't slow the circle down
+    Timer { id: switchSoon; interval: 300; property bool dark: false; onTriggered: root.runSwitch(switchSoon.dark) }
+    function runSwitchSoon(dark) { switchSoon.dark = dark; switchSoon.restart() }
     function runSwitch(dark) {
+        switchSoon.stop()
         Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", dark ? "dark" : "light", "--noswitch"])
     }
 
@@ -159,7 +186,7 @@ Singleton {
             // repeated click during the wipe: end it and switch straight away
             root.endTransition()
             if (cached) root.applyColors(cached, false)
-            root.runSwitch(dark)
+            if (cached) root.runSwitchSoon(dark); else root.runSwitch(dark)
             return
         }
         if (!cached || dark === Appearance.m3colors.darkmode) {
@@ -194,7 +221,7 @@ Singleton {
         captureTimeout.stop()
         if (root.pendingColors) root.applyColors(root.pendingColors, false) // shell: next frame, under the frozen frame
         if (root.pendingApply) { const f = root.pendingApply; root.pendingApply = null; f() } // style switch (wipeRun)
-        if (!root.wipeOnly) root.runSwitch(root.pendingDark)                // apps follow in the background
+        if (!root.wipeOnly) root.runSwitchSoon(root.pendingDark)            // apps follow in the background
         wipeAnim.restart()
         console.log(`[ThemeSwitch] ${root.wipeOnly ? "palette" : root.pendingDark ? "dark" : "light"}: shell recoloured ${Date.now() - root.clickTime} ms after click (${root.capturedScreens}/${Screens.screens.length} screens frozen)`)
     }
@@ -260,6 +287,7 @@ Singleton {
         captureTimeout.restart()
     }
     Component.onCompleted: {
+        if (!root.lastPalette) root.applyColors(themeFileView.text(), true) // waits for the file: nothing is ever drawn in the built-in greys
         Appearance.style.wipeHook = fn => root.wipeRun(fn)
         tzProc.running = true
     }

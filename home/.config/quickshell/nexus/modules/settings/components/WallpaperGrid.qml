@@ -11,6 +11,7 @@ import Quickshell.Io
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.modules.common.request
 
 // NexusOS wallpaper picker for Settings: folder chips ("All" = every subfolder) + a dense, virtualised grid of
 // cached thumbnails. Thumbnails are Freedesktop "large" PNGs (~/.cache/thumbnails/large) made by
@@ -54,23 +55,19 @@ ColumnLayout {
 
     Component.onCompleted: { root.folderSetAt = Date.now(); lister.list(); }
 
-    Process { // image list of the folder (All: base + subfolders), then thumbnails for it
+    Request { // image list of the folder (All: base + subfolders), then thumbnails for it
         id: lister
         function list() {
-            lister.running = false;
             root.listing = true;
             const dir = root.all ? root.baseFolder : root.folder;
-            lister.command = ["find", "-L", dir, "-maxdepth", root.all ? "2" : "1", "-type", "f", "(",
+            lister.ask(["find", "-L", dir, "-maxdepth", root.all ? "2" : "1", "-type", "f", "(",
                 "-iname", "*.jpg", "-o", "-iname", "*.jpeg", "-o", "-iname", "*.png", "-o", "-iname", "*.webp",
-                "-o", "-iname", "*.avif", "-o", "-iname", "*.bmp", ")", "-not", "-path", "*/.*"];
-            lister.running = true;
+                "-o", "-iname", "*.avif", "-o", "-iname", "*.bmp", ")", "-not", "-path", "*/.*"]);
         }
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.files = this.text.split("\n").filter(l => l.length > 0).sort((a, b) => a.localeCompare(b));
-                root.listing = false;
-                thumbs.generate();
-            }
+        onAnswered: text => {
+            root.files = text.split("\n").filter(l => l.length > 0).sort((a, b) => a.localeCompare(b));
+            root.listing = false;
+            thumbs.generate();
         }
     }
 
@@ -115,7 +112,7 @@ ColumnLayout {
                 implicitWidth: chipText.width + 24
                 implicitHeight: 30
                 radius: Appearance.rounding.verysmall // Settings chips are flat boxes, not pills
-                color: selected ? Appearance.colors.colSecondaryContainer : chipMouse.containsMouse ? Appearance.colors.colLayer2Hover : Appearance.colors.colLayer2
+                color: selected ? Appearance.colors.colSelected : chipMouse.containsMouse ? ColorUtils.over(Appearance.colors.colLayer2, Appearance.colors.colLayer2Hover) : Appearance.colors.colLayer2
                 border.width: selected ? 0 : 1 // same outlined chip as the dashboard's scheme chips
                 border.color: Appearance.colors.colCardBorder
                 Behavior on color {
@@ -128,10 +125,11 @@ ColumnLayout {
                     elide: Text.ElideMiddle
                     text: chip.modelData.name
                     font.pixelSize: Appearance.font.pixelSize.smallie
-                    color: chip.selected ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
+                    color: chip.selected ? Appearance.colors.colOnSelected : Appearance.colors.colOnLayer1
                 }
-                MouseArea {
+                KeyMouseArea {
                     id: chipMouse
+                    label: chip.modelData.name
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
@@ -144,6 +142,8 @@ ColumnLayout {
     GridView {
         id: grid
         Layout.fillWidth: true
+        Layout.leftMargin: -Appearance.spacing.xs // the tiles' own margin: their edges line up with the preview above
+        Layout.rightMargin: -Appearance.spacing.xs
         Layout.preferredHeight: root.fileCount === 0 ? 0 : cellHeight * Math.min(4, Math.ceil(root.fileCount / columns))
         visible: root.fileCount > 0
         readonly property int columns: Math.max(3, Math.min(5, Math.floor(width / 112)))
@@ -154,6 +154,15 @@ ColumnLayout {
         boundsBehavior: Flickable.StopAtBounds
         cacheBuffer: cellHeight * 2
         model: root.files
+        // one Tab stop; the arrows walk the pictures, Space or Enter uses one
+        activeFocusOnTab: true
+        keyNavigationEnabled: true
+        onActiveFocusChanged: if (activeFocus && root.files.indexOf(root.current) >= 0) currentIndex = root.files.indexOf(root.current)
+        Keys.onPressed: event => {
+            if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
+            if (grid.currentItem) root.chosen(grid.currentItem.filePath);
+            event.accepted = true;
+        }
         ScrollBar.vertical: StyledScrollBar {}
 
         delegate: Item {
@@ -213,11 +222,15 @@ ColumnLayout {
                     visible: false
                     layer.enabled: true
                 }
-                MouseArea {
+                KeyMouseArea {
                     id: tileMouse
+                    stop: false
+                    label: cell.filePath.split("/").pop()
+                    ring: grid.activeFocus && cell.GridView.isCurrentItem
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
+                    onPressed: Wallpapers.expect(cell.filePath)
                     onClicked: root.chosen(cell.filePath)
                 }
             }

@@ -33,7 +33,7 @@ MouseArea { // Right side | scroll to change volume
     Timer { id: accReset; interval: 400; onTriggered: root.wheelAcc = 0 } // a pause starts a fresh gesture
     onWheel: event => {
         // shared rule, see functions/ScrollUtils.qml
-        const touchpad = event.pixelDelta.y !== 0 || event.pixelDelta.x !== 0;
+        const touchpad = ScrollUtils.fromTouchpad(event);
         const step = touchpad ? 50 : 120;
         const dy = ScrollUtils.valueDelta(event);
         if (root.wheelAcc !== 0 && Math.sign(dy) !== Math.sign(root.wheelAcc)) root.wheelAcc = 0; // direction flip

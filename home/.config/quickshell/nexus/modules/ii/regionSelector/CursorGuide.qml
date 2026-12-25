@@ -15,7 +15,7 @@ Item {
     case RegionSelection.SnipAction.Search:
         return Translation.tr("Search with Google Lens");
     case RegionSelection.SnipAction.CharRecognition:
-        return Translation.tr("Recognize text");
+        return Translation.tr("Recognise text");
     case RegionSelection.SnipAction.Record:
     case RegionSelection.SnipAction.RecordWithSound:
         return Translation.tr("Record region");

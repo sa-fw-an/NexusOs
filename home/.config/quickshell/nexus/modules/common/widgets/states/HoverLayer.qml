@@ -11,7 +11,7 @@ Rectangle {
     property bool hovered: false
     property bool pressed: false
     property color tint: Appearance.m3colors.m3onSurface
-    readonly property real stateOpacity: root.pressed ? 0.12 : root.hovered ? 0.08 : 0
+    readonly property real stateOpacity: root.pressed && root.hovered ? 0.12 : root.hovered ? 0.08 : 0
 
     anchors.fill: parent
     radius: parent?.radius ?? 0

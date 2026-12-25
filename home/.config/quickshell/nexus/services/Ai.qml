@@ -8,6 +8,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
 import qs.services.ai
+import qs.modules.common.store
 
 /**
  * Basic service to handle LLM chats. Supports Google's and OpenAI's API formats.
@@ -416,10 +417,11 @@ Singleton {
     Process {
         id: getSavedChats
         running: true
-        command: ["ls", "-1", Directories.aiChats]
+        // a chat that was deleted leaves no good copy behind (SafeFile names it after the path below the home folder)
+        command: ["sh", "-c", `d=$1; [ -d "$d" ] || exit 0; p="$2/$(printf %s "\${d#"$HOME"/}" | sed 's,^[./]*,,; s,/,_,g')_"; for g in "$p"*.json; do n=\${g#"$p"}; [ ! -f "$g" ] || [ -e "$d/$n" ] || rm -f -- "$g"; done; ls -1 -- "$d"`,
+            "sh", Directories.aiChats, `${Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state"}/nexus/good`]
         stdout: StdioCollector {
             onStreamFinished: {
-                if (text.length === 0) return;
                 root.savedChats = text.split("\n")
                     .filter(fileName => fileName.endsWith(".json"))
                     .map(fileName => `${Directories.aiChats}/${fileName}`)
@@ -560,6 +562,7 @@ Singleton {
     }
 
     function clearMessages() {
+        requester.again = false; // the question that waits is gone too
         root.messageIDs = [];
         root.messageByID = ({});
         root.tokenCount.input = -1;
@@ -576,10 +579,11 @@ Singleton {
         property list<string> baseCommand: ["bash"]
         property AiMessageData message
         property ApiStrategy currentStrategy
+        property bool again: false // a question that came while this answer was still arriving
 
         function markDone() {
             requester.message.done = true;
-            if (root.postResponseHook) {
+            if (root.postResponseHook && !requester.again) { // it belongs to the request that waits
                 root.postResponseHook();
                 root.postResponseHook = null; // Reset hook after use
             }
@@ -588,6 +592,9 @@ Singleton {
         }
 
         function makeRequest() {
+            // the rest of the running answer belongs to its own message: ask when it is complete
+            if (requester.running) { requester.again = true; return; }
+            requester.again = false;
             const model = models[currentModelId];
 
             // Fetch API keys if needed
@@ -703,6 +710,7 @@ Singleton {
             if (requester.message.content.includes("API key not valid")) {
                 root.addApiKeyAdvice(models[requester.message.model]);
             }
+            if (requester.again) Qt.callLater(() => { if (requester.again) requester.makeRequest(); });
         }
     }
 
@@ -725,6 +733,7 @@ Singleton {
         for (let i = root.messageIDs.length - 1; i >= messageIndex; i--) {
             root.removeMessage(i);
         }
+        if (requester.running && !requester.message.done) requester.running = false; // its answer was just removed
         requester.makeRequest();
     }
 
@@ -755,7 +764,7 @@ Singleton {
     }
 
     function approveCommand(message: AiMessageData) {
-        if (!message.functionPending) return;
+        if (!message.functionPending || commandExecutionProc.running) return; // one at a time: its output goes to its own message
         message.functionPending = false; // User decided, no more "thinking"
 
         const responseMessage = createFunctionOutputMessage(message.functionName, "", false);
@@ -821,10 +830,29 @@ Singleton {
         else root.addMessage(Translation.tr("Unknown function call: %1").arg(name), "assistant");
     }
 
+    // The fields of a saved message. One that the file does not have (an older version, edited by hand) keeps its default:
+    // createObject() makes no message at all when a text gets `undefined`. What does not fit stays in `extra` and is saved again as it was.
+    readonly property var savedFields: ({ role: "string", rawContent: "string", fileMimeType: "string", fileUri: "string", localFilePath: "string",
+        model: "string", thinking: "boolean", done: "boolean", annotations: "any", annotationSources: "any", functionName: "string",
+        functionCall: "any", functionResponse: "string", visibleToUser: "boolean" })
+    function messageFromJson(message) {
+        const whole = message !== null && typeof message === "object" && !Array.isArray(message);
+        const have = { role: "assistant", thinking: false, done: true }, extra = {};
+        if (whole) for (const k of Object.keys(message)) {
+            const type = Object.prototype.hasOwnProperty.call(root.savedFields, k) ? root.savedFields[k] : "";
+            if (type === "any" || type !== "" && typeof message[k] === type) have[k] = message[k];
+            else extra[k] = message[k];
+        }
+        else have.rawContent = typeof message === "string" ? message : JSON.stringify(message);
+        have.content = have.rawContent ?? "";
+        have.extra = extra;
+        return root.aiMessageComponent.createObject(root, have);
+    }
+
     function chatToJson() {
         return root.messageIDs.map(id => {
             const message = root.messageByID[id]
-            return ({
+            return Object.assign({
                 "role": message.role,
                 "rawContent": message.rawContent,
                 "fileMimeType": message.fileMimeType,
@@ -839,15 +867,17 @@ Singleton {
                 "functionCall": message.functionCall,
                 "functionResponse": message.functionResponse,
                 "visibleToUser": message.visibleToUser,
-            })
+            }, message.extra)
         })
     }
 
-    FileView {
+    SafeFile {
+        history: false // cleared means gone
         id: chatSaveFile
+        label: "saved chat"
+        kind: "array"
         property string chatName: ""
         path: chatName.length > 0 ? `${Directories.aiChats}/${chatName}.json` : ""
-        blockLoading: true // Prevent race conditions
     }
 
     /**
@@ -871,30 +901,12 @@ Singleton {
             chatSaveFile.reload()
             const saveContent = chatSaveFile.text()
             const saveData = JSON.parse(saveContent)
+            if (!Array.isArray(saveData)) throw new Error("not a list of messages")
             root.clearMessages()
             root.messageIDs = saveData.map((_, i) => {
                 return i
             })
-            for (let i = 0; i < saveData.length; i++) {
-                const message = saveData[i];
-                root.messageByID[i] = root.aiMessageComponent.createObject(root, {
-                    "role": message.role,
-                    "rawContent": message.rawContent,
-                    "content": message.rawContent,
-                    "fileMimeType": message.fileMimeType,
-                    "fileUri": message.fileUri,
-                    "localFilePath": message.localFilePath,
-                    "model": message.model,
-                    "thinking": message.thinking,
-                    "done": message.done,
-                    "annotations": message.annotations,
-                    "annotationSources": message.annotationSources,
-                    "functionName": message.functionName,
-                    "functionCall": message.functionCall,
-                    "functionResponse": message.functionResponse,
-                    "visibleToUser": message.visibleToUser,
-                });
-            }
+            for (let i = 0; i < saveData.length; i++) root.messageByID[i] = root.messageFromJson(saveData[i]);
         } catch (e) {
             console.log("[AI] Could not load chat: ", e);
         } finally {

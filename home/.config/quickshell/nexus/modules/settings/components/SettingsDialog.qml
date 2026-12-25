@@ -29,7 +29,15 @@ Popup {
         counted = on;
         HyprSettings.modalCount += on ? 1 : -1;
     }
-    onOpened: count(true)
+    // Every button answers a question (see SettingsButton). A dialog that only asks, without fields of its own, has the
+    // focus on its first answer, and that is the safe one everywhere: Cancel, Revert.
+    readonly property var answers: Array.from(buttonRow.children).filter(b => b.question !== undefined)
+    onAboutToShow: { for (const b of root.answers) b.question = true; }
+    onOpened: {
+        count(true);
+        for (const b of root.answers) b.hold();
+        if (bodyColumn.children.length === 0 && root.answers.length > 1) root.answers[0].forceActiveFocus(Qt.TabFocusReason);
+    }
     onClosed: count(false)
     Component.onDestruction: count(false) // the window went away with the dialog open: onClosed never came
 

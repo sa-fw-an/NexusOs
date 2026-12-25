@@ -18,8 +18,8 @@ TextField {
     Material.containerStyle: Material.Outlined
     renderType: Text.QtRendering
 
-    selectedTextColor: Appearance.m3colors.m3onSecondaryContainer
-    selectionColor: Appearance.colors.colSecondaryContainer
+    selectedTextColor: Appearance.colors.colOnSelected
+    selectionColor: Appearance.colors.colSelected
     placeholderTextColor: Appearance.m3colors.m3outline
     clip: true
 

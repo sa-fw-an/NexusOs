@@ -15,6 +15,7 @@ Singleton {
         // dummy to force init
     }
 
+    Component.onCompleted: if (Config.ready) checkConflictsProc.running = true
     Connections {
         target: Config
         function onReadyChanged() {

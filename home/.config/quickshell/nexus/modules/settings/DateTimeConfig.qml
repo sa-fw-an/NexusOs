@@ -129,9 +129,9 @@ SettingsPage {
                     width: ListView.view.width
                     height: 40
                     radius: Appearance.rounding.verysmall - 2
-                    color: current ? Appearance.colors.colSecondaryContainer : tzMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
+                    color: current ? Appearance.colors.colCurrent : tzMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
                     border.width: tzItem.ListView.isCurrentItem && tzSearch.text.length > 0 ? 2 : 0
-                    border.color: Appearance.colors.colPrimary
+                    border.color: tzItem.current ? Appearance.colors.colOnCurrent : Appearance.colors.colFocus
                     StyledText {
                         anchors.verticalCenter: parent.verticalCenter
                         x: 12
@@ -139,7 +139,8 @@ SettingsPage {
                         text: tzItem.modelData.replace(/_/g, " ").replace(/\//g, " › ")
                         elide: Text.ElideRight
                         font.pixelSize: Appearance.font.pixelSize.small
-                        color: tzItem.current ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
+                        font.weight: tzItem.current ? Font.Medium : Font.Normal
+                        color: tzItem.current ? Appearance.colors.colOnCurrent : Appearance.colors.colOnLayer1
                     }
                     MouseArea {
                         id: tzMouse

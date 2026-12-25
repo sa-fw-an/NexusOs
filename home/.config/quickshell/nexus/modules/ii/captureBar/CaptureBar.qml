@@ -13,6 +13,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import qs.modules.common.store
 
 /**
  * NexusOS capture toolbar, macOS Screenshot (Cmd+Shift+5) behaviour on SUPER+SHIFT+5:
@@ -47,12 +48,9 @@ Scope {
     ]
     readonly property bool selIsRecord: root.modes[root.sel]?.record ?? false
 
-    FileView { // the options, remembered between uses (not in Config.qml: this panel owns them)
-        id: optsFile
+    SafeStore { // the options, remembered between uses (not in Config.qml: this panel owns them)
+        label: "capture options"
         path: `${Quickshell.env("HOME")}/.config/nexusos/capture.json`
-        printErrors: false
-        onAdapterUpdated: writeAdapter()
-        onLoadFailed: error => { if (error == FileViewError.FileNotFound) writeAdapter(); }
         JsonAdapter {
             id: opts
             property int mode: 2            // last mode: Selection, like macOS's default
@@ -203,7 +201,7 @@ Scope {
         implicitWidth: 44
         implicitHeight: 44
         radius: Appearance.rounding.verysmall
-        color: tb.selected ? Appearance.colors.colSecondaryContainer : "transparent"
+        color: tb.selected ? Appearance.colors.colSelected : "transparent"
         Behavior on color { CAnim { baseDuration: Appearance.animation.motion.fastEffects } }
         Accessible.role: Accessible.Button
         Accessible.name: tb.name
@@ -217,7 +215,7 @@ Scope {
             text: tb.icon
             iconSize: 22
             fill: tb.selected ? 1 : 0
-            color: tb.selected ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer0
+            color: tb.selected ? Appearance.colors.colOnSelected : Appearance.colors.colOnLayer0
         }
         Rectangle { // recording modes: a small red dot, like macOS's record buttons
             visible: tb.recordDot
@@ -441,14 +439,19 @@ Scope {
                             }
                         }
                     }
-                    StyledText { // keyboard hint, Settings subtext style
+                    Rectangle { // keyboard hint: a box of its own, it lies on whatever the screen shows (as in RegionSelection.qml)
                         Layout.alignment: Qt.AlignHCenter
-                        text: Translation.tr("Arrows or 1–5 pick · Enter captures · O options · Esc closes")
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: Appearance.colors.colOnLayer0
-                        opacity: 0.8
-                        style: Text.Outline
-                        styleColor: Qt.alpha(Appearance.colors.colLayer0, 0.6)
+                        implicitWidth: keysHint.implicitWidth + 28
+                        implicitHeight: Appearance.sizes.fieldHeight
+                        radius: Appearance.rounding.verysmall
+                        color: Qt.alpha(Appearance.m3colors.m3surfaceContainerHigh, 1) // solid in Glass too
+                        StyledText {
+                            id: keysHint
+                            anchors.centerIn: parent
+                            text: Translation.tr("Arrows or 1–5 pick · Enter captures · O options · Esc closes")
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: Appearance.m3colors.m3onSurface
+                        }
                     }
                 }
             }

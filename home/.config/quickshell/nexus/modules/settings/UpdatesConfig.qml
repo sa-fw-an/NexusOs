@@ -7,9 +7,12 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import qs.modules.settings.components
+import qs.modules.common.act
+import qs.modules.common.store
 
 // Updates: status and a button around ~/.local/bin/nexus-update. Checking uses `nexus-pkg updates` (checkupdates on
-// Arch, a private copy of the apt lists on Ubuntu; no root); updating always opens a terminal where nexus-update asks for sudo itself. Nothing runs on its own.
+// Arch, a private copy of the apt lists on Ubuntu; no root). "Update now" runs nexus-update --gui: one password question in a
+// window, and it goes on when Settings is closed. With AUR packages it opens a terminal, they ask questions. Nothing runs on its own.
 SettingsPage {
     id: page
     title: Translation.tr("Updates")
@@ -37,10 +40,11 @@ SettingsPage {
 
     Runner { id: runner }
 
-    FileView {
+    SafeFile {
         id: state
+        label: "updates page"
+        history: false // found again by the next check
         path: page.stateFile
-        printErrors: false
         onLoaded: {
             try {
                 const j = JSON.parse(state.text());
@@ -108,9 +112,40 @@ SettingsPage {
             });
     }
 
+    // what nexus-update --gui is doing: update.state holds one line
+    readonly property string cacheDir: `${FileUtils.trimFileProtocol(Directories.home)}/.cache/nexus`
+    property string updateState: ""     // "" | running | cancelled | failed
+    property string updateText: ""
+    property int updatePid: 0
+    readonly property bool updating: page.updateState === "running"
+    FileView {
+        id: progress
+        path: `${page.cacheDir}/update.state`
+        printErrors: false
+        onLoaded: {
+            const m = /^(running (\d+)|\w+) ?(.*)$/.exec(progress.text().trim());
+            if (!m) return;
+            const was = page.updateState;
+            page.updateText = m[3];
+            page.updatePid = parseInt(m[2] ?? "0");
+            page.updateState = m[2] ? "running" : m[1];
+            if (page.updating) // it may have ended without a word (the computer was switched off)
+                runner.run(["kill", "-0", `${page.updatePid}`], code => { if (code !== 0) page.updateState = ""; });
+            else if (was === "running" && m[1] === "done") page.check();
+            else if (was === "") page.updateState = ""; // how an earlier one ended is no news
+        }
+    }
+    Timer { interval: 1000; repeat: true; running: page.updating; onTriggered: progress.reload() }
+
     function updateNow() {
-        const cmd = `nexus-update${page.aur ? " --aur" : ""}; echo; read -rp "Done. Press Enter to close. "`;
-        Quickshell.execDetached(["kitty", "--title", "NexusOS update", "-e", "bash", "-lc", cmd]);
+        if (!page.aur) {
+            page.updateState = "running";
+            page.updateText = Translation.tr("Asking for your password");
+            Quickshell.execDetached([`${FileUtils.trimFileProtocol(Directories.home)}/.local/bin/nexus-update`, "--gui"]);
+            return;
+        }
+        const cmd = `nexus-update${page.aur ? " --aur" : ""}; rc=$?; echo; [ $rc = 0 ] && m=Done. || m="The update did not finish: see above."; read -rp "$m Press Enter to close. "`;
+        Act.launch(["kitty", "--title", "NexusOS update", "-e", "bash", "-lc", cmd], Translation.tr("Couldn't open the update window"));
     }
 
     Component.onCompleted: page.readStatus()
@@ -134,13 +169,13 @@ SettingsPage {
             MaterialShapeWrappedMaterialSymbol {
                 id: statusIcon
                 shape: MaterialShape.Shape.Cookie9Sided
-                text: page.checking ? "sync" : page.total > 0 ? "system_update" : "check"
+                text: page.checking || page.updating ? "sync" : page.total > 0 ? "system_update" : "check"
                 iconSize: 24
                 padding: Appearance.spacing.m
                 color: page.total > 0 ? Appearance.colors.colPrimaryContainer : Appearance.colors.colSecondaryContainer
                 colSymbol: page.total > 0 ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSecondaryContainer
                 RotationAnimation on rotation {
-                    running: page.checking
+                    running: page.checking || page.updating
                     loops: Animation.Infinite
                     from: 0; to: 360
                     duration: 2400  // motion-lint: ignore (indeterminate progress: M3 keeps loading indicators)
@@ -152,10 +187,13 @@ SettingsPage {
                 spacing: Appearance.spacing.xxs
                 StyledText {
                     Layout.fillWidth: true
-                    text: page.checking ? Translation.tr("Checking for updates…")
+                    text: page.updating ? Translation.tr("Updating your system")
+                        : page.checking ? Translation.tr("Checking for updates…")
+                        : page.updateState === "failed" ? Translation.tr("The update did not finish")
                         : page.checkError ? page.checkError
                         : page.total === 0 ? Translation.tr("Your system is up to date")
                         : page.total === 1 ? Translation.tr("1 update available") : Translation.tr("%1 updates available").arg(page.total)
+                    wrapMode: Text.Wrap // the reason why a check failed is a sentence
                     font.pixelSize: Appearance.font.pixelSize.normal
                     font.weight: Font.Medium
                     color: Appearance.colors.colOnLayer1
@@ -163,7 +201,10 @@ SettingsPage {
                 StyledText {
                     Layout.fillWidth: true
                     // wrap only between the two parts (no orphaned "PM" on its own line)
-                    text: Translation.tr("Last checked %1").arg(page.when(page.lastCheck)).replace(/ /g, "\u00a0") + (page.lastUpgrade ? " · " + Translation.tr("last updated %1").arg(page.lastUpgrade).replace(/ /g, "\u00a0") : "")
+                    text: page.updating ? page.updateText + ". " + Translation.tr("You can go on working. Do not switch the computer off.")
+                        : page.updateState === "failed" ? page.updateText
+                        : page.updateState === "cancelled" ? Translation.tr("Nothing was changed: the password was not given.")
+                        : Translation.tr("Last checked %1").arg(page.when(page.lastCheck)).replace(/ /g, "\u00a0") + (page.lastUpgrade ? " · " + Translation.tr("last updated %1").arg(page.lastUpgrade).replace(/ /g, "\u00a0") : "")
                     wrapMode: Text.Wrap
                     font.pixelSize: Appearance.font.pixelSize.smallie
                     color: Appearance.colors.colSubtext
@@ -172,14 +213,19 @@ SettingsPage {
             SettingsButton {
                 label: page.checking ? Translation.tr("Checking…") : Translation.tr("Check now")
                 suggested: page.total === 0
-                enabled: !page.checking
+                enabled: !page.checking && !page.updating
                 onClicked: page.check()
             }
             SettingsButton {
-                label: Translation.tr("Update now")
+                visible: page.updateState === "failed"
+                label: Translation.tr("Show details")
+                onClicked: Quickshell.execDetached(["xdg-open", `${page.cacheDir}/update.log`])
+            }
+            SettingsButton {
+                label: page.updateState === "failed" ? Translation.tr("Try again") : Translation.tr("Update now")
                 suggested: page.total > 0 // tonal when there's nothing to install
                 // hidden while checking or when the check found nothing (GNOME Software / macOS show it only with updates)
-                visible: page.total > 0 && !page.checking
+                visible: page.total > 0 && !page.checking && !page.updating
                 onClicked: page.updateNow()
             }
         }
@@ -265,7 +311,7 @@ SettingsPage {
         SettingsSwitchRow {
             visible: page.backend === "arch"
             title: Translation.tr("Include AUR packages")
-            subtitle: Translation.tr("Also updates packages built from the AUR (yay). Slower, and they may need a confirmation.")
+            subtitle: Translation.tr("Also updates packages built from the AUR (yay). Slower, and they ask questions in a terminal.")
             checked: page.aur
             onToggled: v => {
                 page.aur = v;
@@ -283,7 +329,7 @@ SettingsPage {
             icon: "back_hand"
             iconColor: Appearance.colors.colSubtext
             title: Translation.tr("Updates never run on their own")
-            subtitle: Translation.tr("Checking only looks. Installing happens in a terminal when you press Update now.")
+            subtitle: Translation.tr("Checking only looks. Installing starts only when you press Update now.")
         }
     }
 }

@@ -16,7 +16,7 @@ Button {
     property real buttonRadius: Appearance?.rounding?.small ?? 8
     property real buttonRadiusPressed: Appearance?.rounding?.small ?? 6
     property var downAction // When left clicking (down)
-    property var releaseAction // When left clicking (release)
+    property var releaseAction // When the left press ends, wherever and however. What a click does belongs in onClicked
     property var altAction // When right clicking
     property var middleClickAction // When middle clicking
     property bool bounce: true
@@ -50,8 +50,8 @@ Button {
         (root.down ? colBackgroundToggledActive : 
             root.hovered ? colBackgroundToggledHover : 
             colBackgroundToggled) :
-        (root.down ? colBackgroundActive : 
-            root.hovered ? colBackgroundHover : 
+        (root.down ? ColorUtils.over(colBackground, colBackgroundActive) : 
+            root.hovered ? ColorUtils.over(colBackground, colBackgroundHover) : 
             colBackground)) : colBackground
 
     onDownChanged: {
@@ -85,6 +85,8 @@ Button {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+        property bool held: false // the long press has done its part
+        onContainsMouseChanged: if ((pressedButtons & Qt.LeftButton) && !held) root.down = containsMouse // moving away takes the press back
         onPressed: (event) => { 
             if(event.button === Qt.RightButton) {
                 if (root.altAction) root.altAction();
@@ -94,12 +96,13 @@ Button {
                 if (root.middleClickAction) root.middleClickAction();
                 return;
             }
+            held = false
             root.down = true
             if (root.downAction) root.downAction();
         }
         onReleased: (event) => {
-            root.down = false
             if (event.button != Qt.LeftButton) return;
+            root.down = false
             if (root.releaseAction) root.releaseAction();
         }
         onClicked: (event) => {
@@ -108,16 +111,21 @@ Button {
         }
         onCanceled: () => { // canceled() has no argument
             root.down = false
+            if (root.releaseAction) root.releaseAction();
         }
 
-        onPressAndHold: () => {
-            altAction(); 
-            root.down = false; 
-            root.clicked = false;
-        };
+        onPressAndHold: (event) => {
+            if (!root.altAction || event.button !== Qt.LeftButton) {
+                event.accepted = false; // letting go is still a click
+                return;
+            }
+            held = true;
+            root.down = false;
+            root.altAction();
+        }
     }
 
-    property bool tabbedTo: root.focus && (focusReason === Qt.TabFocusReason || focusReason === Qt.BacktabFocusReason)
+    property bool tabbedTo: root.activeFocus && (focusReason === Qt.TabFocusReason || focusReason === Qt.BacktabFocusReason)
     background: Rectangle {
         id: buttonBackground
         topLeftRadius: root.leftRadius
@@ -131,8 +139,8 @@ Button {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
         }
 
-        border.width: root.tabbedTo ? 2 : 0
-        border.color: Appearance.colors.colSecondary
+        border.width: root.tabbedTo ? 2 : Appearance.highContrast ? 1 : 0
+        border.color: root.tabbedTo ? Appearance.colors.colSecondary : Appearance.colors.colOutline
     }
 
     contentItem: StyledText {

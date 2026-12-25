@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.modules.common.functions
+import qs.modules.common.store
 pragma Singleton
 pragma ComponentBehavior: Bound
 
@@ -36,6 +37,9 @@ Singleton {
         : Math.max(0.25, Math.min(3, Config.options?.appearance?.motion?.scale ?? 1)) * (root.style.isDefault ? 1 : root.style.motionSpeed)
     // shell text size (Settings > Accessibility > Large text, Typography > Text size). 1 = default.
     readonly property real fontScale: Math.max(0.8, Math.min(1.6, Config.options?.appearance?.fontScale ?? 1)) // port: Anim/CAnim and spring Behaviors read this
+    // a fixed size that holds text: grows with Large text, never shrinks
+    readonly property real textRoom: Math.max(1, root.fontScale)
+    function room(px: real): int { return Math.round(px * root.textRoom); }
 
     // Transparency. The quadratic functions were derived from analysis of hand-picked transparency values.
     ColorQuantizer {
@@ -53,22 +57,63 @@ Singleton {
         return Math.max(0, Math.min(0.22, y)) - 0.12 * (m3colors.darkmode ? 0 : 1)
     }
     property real autoContentTransparency: 0.9
+    // an edge fade runs into the colour of the ground; on a see-through ground that colour is a visible band, so there is none
+    readonly property bool edgeFades: !root.style.glass && root.backgroundTransparency === 0
     property real backgroundTransparency: root.style.glass ? 0 : Config?.options.appearance.transparency.enable ? Config?.options.appearance.transparency.automatic ? autoBackgroundTransparency : Config?.options.appearance.transparency.backgroundTransparency : 0
     property real contentTransparency: Config?.options.appearance.transparency.automatic ? autoContentTransparency : Config?.options.appearance.transparency.contentTransparency
 
-    // `ink` mixed towards black in 5 % steps until it reads at 4.5:1 (WCAG AA) on all `surfaces`.
-    // A translucent surface (Glass) counts as if it lay on mid grey.
-    function readableInk(ink: color, surfaces: var): color {
+    // Settings > Accessibility > High contrast (the GNOME key; MaterialThemeLoader reads it). Text 7:1, lines and edges in the
+    // ink of the text; the other shells get it with tokens.json, GTK 4 apps from the same key (matugen/templates/gtk-4.0)
+    property bool highContrast: false
+    function strongLines(): void { // after a palette is applied
+        const all = root.colors.itemSurfaces;
+        root.m3colors.m3onSurfaceVariant = root.readableInk(root.m3colors.m3onSurfaceVariant, all, 7.05);
+        root.m3colors.m3outline = root.readableInk(root.m3colors.m3onSurfaceVariant, all, 4.55);
+        root.m3colors.m3outlineVariant = root.readableInk(root.m3colors.m3onSurface, all, 21); // black or white: used at half strength in many places
+    }
+
+    // WCAG 2 contrast. A translucent surface (Glass) counts as if it lay on mid grey.
+    function luminance(c: color): real {
         const channel = v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-        const luminance = (r, g, b) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-        const darkest = Math.min(...surfaces.map(s => {
-            const c = Qt.color(s), under = 0.5 * (1 - c.a);
-            return luminance(c.r * c.a + under, c.g * c.a + under, c.b * c.a + under);
-        }));
-        const from = Qt.color(ink);
-        for (let k = 1; k > 0; k -= 0.05)
-            if ((darkest + 0.05) / (luminance(from.r * k, from.g * k, from.b * k) + 0.05) >= 4.5) return Qt.rgba(from.r * k, from.g * k, from.b * k, 1);
-        return Qt.rgba(0, 0, 0, 1);
+        const under = 0.5 * (1 - c.a);
+        return 0.2126 * channel(c.r * c.a + under) + 0.7152 * channel(c.g * c.a + under) + 0.0722 * channel(c.b * c.a + under);
+    }
+    function contrast(a: color, b: color): real {
+        const x = root.luminance(a), y = root.luminance(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }
+    // `ink` mixed towards black or white, whichever reads better there, in 5 % steps until it has `ratio` on all `surfaces`
+    // (4.5:1 = WCAG AA for text, 3:1 for shapes that say which item is chosen or focused)
+    function readableInk(ink: color, surfaces: var, ratio = 4.55): color { // a little over 4.5: colours are rounded to 8 bits
+        const from = Qt.color(ink), list = surfaces.map(s => Qt.color(s));
+        const worst = c => Math.min(...list.map(s => root.contrast(c, s)));
+        const to = worst(Qt.rgba(0, 0, 0, 1)) >= worst(Qt.rgba(1, 1, 1, 1)) ? 0 : 1;
+        for (let k = 1; k > 0; k -= 0.05) {
+            const c = Qt.rgba(from.r * k + to * (1 - k), from.g * k + to * (1 - k), from.b * k + to * (1 - k), 1);
+            if (worst(c) >= ratio) return c;
+        }
+        return Qt.rgba(to, to, to, 1);
+    }
+
+    // `ink` mixed into `base`: the first tint that stands out by `ratio` on all `surfaces` and still carries readable words,
+    // or the best there is. A see-through surface (Glass) counts twice, over a dark and over a light picture
+    function tint(base: color, ink: color, surfaces: var, ratio: real): color {
+        const from = Qt.color(base), list = [];
+        for (const s of surfaces.map(s => Qt.color(s)))
+            for (const u of s.a > 0.99 ? [s] : root.style.glass ? (root.m3colors.darkmode ? [0.1, 0.85] : [0.3, 0.95]).map(v => Qt.rgba(v, v, v, 1)) : [Qt.color(root.m3colors.m3background)])
+                list.push(Qt.rgba(s.r * s.a + u.r * (1 - s.a), s.g * s.a + u.g * (1 - s.a), s.b * s.a + u.b * (1 - s.a), 1));
+        let best = from, most = 0;
+        for (const to of [Qt.color(ink), Qt.darker(ink, 6), Qt.darker(ink, 20)]) { // darker: where the surface itself is too light for white words (Pastel)
+            if (most >= ratio - 0.04) break;
+            for (let k = 0.1; k < 0.9; k += 0.01) {
+                const c = Qt.rgba(from.r * (1 - k) + to.r * k, from.g * (1 - k) + to.g * k, from.b * (1 - k) + to.b * k, 1);
+                if (root.contrast(c, root.m3colors.darkmode ? "white" : "black") < 4.6) continue;
+                const worst = Math.min(...list.map(s => root.contrast(c, s)));
+                if (worst > most) { best = c; most = worst; }
+                if (worst >= ratio) break;
+            }
+        }
+        return best;
     }
 
     m3colors: QtObject {
@@ -146,11 +191,29 @@ Singleton {
     }
 
     colors: QtObject {
-        // Small grey text. Dark: the palette's outline. Light: outline is too pale for text, so it is darkened just enough
-        // for 4.5:1 on every surface it is used on, hover included (same steps as preset_theme.py readable())
-        property color colSubtext: m3colors.darkmode ? m3colors.m3outline : root.readableInk(m3colors.m3outline, [
+        // every surface an item can lie on, hover included
+        readonly property list<color> itemSurfaces: [
             m3colors.m3background, m3colors.m3surfaceContainerLow, m3colors.m3surfaceContainer, m3colors.m3surfaceContainerHigh, m3colors.m3surfaceContainerHighest,
-            ColorUtils.mix(m3colors.m3surfaceContainerLow, m3colors.m3onSurfaceVariant, 0.92), ColorUtils.mix(m3colors.m3surfaceContainer, m3colors.m3onSurface, 0.90)])
+            ColorUtils.mix(m3colors.m3surfaceContainerLow, m3colors.m3onSurfaceVariant, 0.92), ColorUtils.mix(m3colors.m3surfaceContainer, m3colors.m3onSurface, 0.90),
+            ColorUtils.mix(m3colors.m3surfaceContainerHigh, m3colors.m3onSurface, 0.90)]
+        // Small grey text: the palette's outline, moved just enough for 4.5:1 on every surface (same steps as preset_theme.py readable())
+        property color colSubtext: root.readableInk(m3colors.m3outline, itemSurfaces, root.highContrast ? 7.05 : 4.55)
+        // The one rule for item states, on any surface, in every palette and style:
+        //   selected  colSelected fill, colOnSelected for all text and icons on it (3:1 against the surface, 4.5:1 for the text)
+        //             = what Return acts on, one of a few small segments, marked text
+        //   current   colCurrent tint, colOnCurrent label in medium weight, colCurrentIcon on a filled icon
+        //             = where I am (page, tab, open chat, value in use) and tiles that are on: always quieter than a button to press (high contrast: as selected)
+        //   focused   2 px ring: colFocus, or colOnSelected inside a selected item
+        //   hover     colStateHover over whatever is there      disabled  content at 38 %, no state layer; the reason stays readable
+        // secondaryContainer is a tint for passive things (tracks, badges): against a light surface it has only 1.1 to 1.2:1.
+        property color colSelected: root.readableInk(root.style.ink ? m3colors.m3secondaryContainer : m3colors.m3primary, itemSurfaces, root.highContrast ? 7.05 : 3)
+        property color colOnSelected: root.readableInk(root.style.ink ? m3colors.m3onSecondaryContainer : m3colors.m3onPrimary, [colSelected, colSelectedHover], root.highContrast ? 7.05 : 4.55)
+        property color colSelectedHover: ColorUtils.mix(colSelected, root.highContrast ? m3colors.m3onSurface : m3colors.m3background, 0.9)
+        property color colCurrent: root.highContrast ? colSelected : root.style.glass && m3colors.darkmode ? m3colors.m3primaryContainer : root.tint(root.style.glass ? m3colors.m3primaryContainer : m3colors.m3background, m3colors.m3primary, [m3colors.m3background, m3colors.m3surfaceContainerLow, m3colors.m3surfaceContainer].concat(root.style.glass ? [] : [colLayer1, colCard]), 1.5)
+        property color colCurrentHover: root.highContrast ? colSelectedHover : ColorUtils.mix(colCurrent, colOnCurrent, 0.94)
+        property color colOnCurrent: root.highContrast ? colOnSelected : root.readableInk(m3colors.m3onSurface, [colCurrent], 4.55)
+        property color colCurrentIcon: root.highContrast ? colOnSelected : root.readableInk(m3colors.m3primary, [colCurrent], 4.55)
+        property color colFocus: root.readableInk(m3colors.m3primary, itemSurfaces, root.highContrast ? 4.55 : 3)
         // Layer 0
         property color colLayer0Base: ColorUtils.mix(m3colors.m3background, m3colors.m3primary, Config.options.appearance.extraBackgroundTint ? 0.99 : 1)
         property color colLayer0: ColorUtils.transparentize(colLayer0Base, root.backgroundTransparency)
@@ -161,11 +224,11 @@ Singleton {
         readonly property color colStateActive: Qt.alpha(m3colors.m3onSurface, 0.12)
         property color colLayer0Hover: colStateHover
         property color colLayer0Active: colStateActive
-        property color colLayer0Border: ColorUtils.mix(root.m3colors.m3outlineVariant, colLayer0, 0.4)
+        property color colLayer0Border: root.highContrast ? m3colors.m3outline : ColorUtils.mix(root.m3colors.m3outlineVariant, colLayer0, 0.4)
         // Layer 1
         property color colLayer1Base: m3colors.m3surfaceContainerLow
         property color colLayer1: root.style.glass ? m3colors.m3surfaceContainerLow : ColorUtils.solveOverlayColor(colLayer0Base, colLayer1Base, 1 - root.contentTransparency);
-        property color colOnLayer1: m3colors.m3onSurfaceVariant;
+        property color colOnLayer1: root.readableInk(m3colors.m3onSurfaceVariant, itemSurfaces, root.highContrast ? 7.05 : 4.55) // unchanged unless a style or palette makes it too faint
         property color colOnLayer1Inactive: ColorUtils.mix(colOnLayer1, colLayer1, 0.45);
         property color colLayer1Hover: colStateHover
         property color colLayer1Active: colStateActive
@@ -208,7 +271,11 @@ Singleton {
         property color colSecondaryContainer: m3colors.m3secondaryContainer
         property color colSecondaryContainerHover: ColorUtils.mix(m3colors.m3secondaryContainer, m3colors.m3onSecondaryContainer, 0.90)
         property color colSecondaryContainerActive: ColorUtils.mix(m3colors.m3secondaryContainer, m3colors.m3onSecondaryContainer, 0.54)
-        property color colOnSecondaryContainer: m3colors.m3onSecondaryContainer
+        // the empty part of a gauge, slider or progress bar
+        property color colTrack: root.style.ink ? ColorUtils.mix(m3colors.m3onSurface, m3colors.m3background, 0.25) : m3colors.m3secondaryContainer
+        // words, icons and fills on a track or on the plain ground. In Ink onSecondaryContainer is the paper itself
+        property color colOnTrack: root.style.ink ? colOnLayer1 : colOnSecondaryContainer
+        property color colOnSecondaryContainer: root.readableInk(m3colors.m3onSecondaryContainer, [m3colors.m3secondaryContainer])
         // Tertiary
         property color colTertiary: m3colors.m3tertiary
         property color colTertiaryHover: ColorUtils.mix(m3colors.m3tertiary, colLayer1MixHover, 0.85)
@@ -227,7 +294,7 @@ Singleton {
         property color colSurfaceContainerHighestHover: ColorUtils.mix(m3colors.m3surfaceContainerHighest, m3colors.m3onSurface, 0.95)
         property color colSurfaceContainerHighestActive: ColorUtils.mix(m3colors.m3surfaceContainerHighest, m3colors.m3onSurface, 0.85)
         property color colOnSurface: m3colors.m3onSurface
-        property color colOnSurfaceVariant: m3colors.m3onSurfaceVariant
+        property color colOnSurfaceVariant: colOnLayer1
         // Misc
         property color colTooltip: m3colors.m3inverseSurface
         property color colOnTooltip: m3colors.m3inverseOnSurface
@@ -250,11 +317,11 @@ Singleton {
         // Style (root.style.surfaceKind): ink / flat = paper cards with a drawn border; glass = translucent cards, light edge
         property color colCard: (root.style.ink || root.style.flat) ? m3colors.m3background
             : root.style.glass ? Qt.alpha(m3colors.m3surfaceContainerHigh, m3colors.darkmode ? root.style.cardOpacity : Math.max(root.style.cardOpacity, 0.6)) : m3colors.m3surfaceContainer
-        property color colCardBorder: root.style.borderRole === "ink" ? m3colors.m3onSurface
+        property color colCardBorder: root.highContrast ? m3colors.m3outline : root.style.borderRole === "ink" ? m3colors.m3onSurface
             : root.style.borderRole === "outline" ? m3colors.m3outline
             : root.style.borderRole === "glass" ? Qt.alpha(m3colors.m3onSurface, 0.14) : Qt.alpha(m3colors.m3outlineVariant, 0.5)
         property color colHairline: colCardBorder // separators / outlines anywhere
-        property color colSeparator: Qt.alpha(m3colors.m3outlineVariant, 0.6) // between rows inside a card
+        property color colSeparator: root.highContrast ? m3colors.m3outline : Qt.alpha(m3colors.m3outlineVariant, 0.6) // between rows inside a card
     }
 
     rounding: QtObject {
@@ -284,6 +351,12 @@ Singleton {
             property string reading: Config.options.appearance.fonts.reading
             property string expressive: root.style.fontNumbers || Config.options.appearance.fonts.expressive
         }
+        // Extra space between the digits of a big number. Some fonts (Space Grotesk) draw "4" and "7" as wide as their box, so "44"
+        // and "46" touch: whatever is missing to 5 % of the size is added; fonts with enough room get nothing.
+        property TextMetrics _four: TextMetrics { font.family: root.font.family.expressive; font.weight: Font.Bold; font.pixelSize: 100; text: "4" }
+        property TextMetrics _seven: TextMetrics { font.family: root.font.family.expressive; font.weight: Font.Bold; font.pixelSize: 100; text: "7" }
+        readonly property real digitGap: Math.max(0, 0.05 - Math.min(_four.advanceWidth - _four.tightBoundingRect.width, _seven.advanceWidth - _seven.tightBoundingRect.width) / 100)
+        function digitSpacing(px: real): int { return Math.ceil(px * digitGap); }
         property QtObject variableAxes: QtObject {
             property var main: ({
                 "wght": 450,
@@ -301,8 +374,8 @@ Singleton {
         // Noctalia NText fontDefaultScale). The in-between names (normal, larger, hugeass) are aliases.
         property QtObject pixelSize: QtObject {
             readonly property real s: root.fontScale
-            property int smallest: Math.round(10 * s)
-            property int smaller: Math.round(12 * s)   // caption
+            property int smaller: Math.round(12 * s)   // caption, and the smallest text there is (Windows 11: 12 px)
+            property int smallest: smaller
             property int smallie: Math.round(13 * s)   // body small
             property int small: Math.round(15 * s)     // body (Settings rows)
             property int normal: small                 // alias
@@ -516,7 +589,38 @@ Singleton {
         property real headerHeight: 48 + root.style.densityStep * 4  // SurfaceHeader row
         property real controlHeight: 34 + root.style.densityStep * 2 // SettingsButton / SettingsSegmented / HeaderIconButton
         property real fieldHeight: 36 + root.style.densityStep * 2   // SettingsTextField (search fields add 2)
-        property real fieldWidth: 240   // SettingsTextField / SettingsComboBox in a Settings row
+        property real fieldWidth: root.room(240)   // SettingsTextField / SettingsComboBox in a Settings row
+    }
+
+    // One tooltip at a time in the whole shell (StyledToolTip and PopupToolTip ask here). Hover areas lie inside each other, so
+    // several can want one at once: the innermost wins, between unrelated ones the newest. When it leaves, the other comes back.
+    readonly property QtObject tooltips: QtObject {
+        property var wanted: []
+        readonly property int delay: 400 // as the bar's hover cards (StyledPopup)
+        readonly property var next: {
+            let best = wanted[wanted.length - 1] ?? null;
+            for (const t of wanted)
+                if (t !== best && inside(t.parent, best.parent)) best = t;
+            return best;
+        }
+        property var current: null // the one on screen: `next`, once the pointer has rested on it
+        onNextChanged: {
+            tipDelay.stop();
+            current = next?.immediate ? next : null;
+            if (next && !current) tipDelay.restart();
+        }
+        property Timer tipDelay: Timer { interval: root.tooltips.delay; onTriggered: root.tooltips.current = root.tooltips.next }
+        function inside(item: var, outer: var): bool {
+            if (!item || !outer) return false;
+            for (let p = item.parent; p; p = p.parent)
+                if (p === outer) return true;
+            return false;
+        }
+        function want(tip: var, on: bool): void {
+            const rest = wanted.filter(t => t && t !== tip);
+            if (on) rest.push(tip);
+            if (on || rest.length !== wanted.length) wanted = rest;
+        }
     }
 
     syntaxHighlightingTheme: root.m3colors.darkmode ? "Monokai" : "ayu Light"
@@ -712,8 +816,15 @@ Singleton {
             theme.overrides = {};
             theme.styleId = id;
             theme.revision++;
+            theme.applyWhenSaved = true;
             theme.writeState();
             theme.applyApps();
+        }
+        // the look before "Surprise me" (Settings > Theme & colours): { style, overrides, source, preset, accent }, null = nothing to undo
+        property var lookBefore: null
+        function restoreStyle(id: string, ov: var) {
+            const put = () => { theme.setStyle(id); theme.overrides = ov; theme.revision++; theme.writeState(); };
+            if (typeof theme.wipeHook === "function") theme.wipeHook(put); else put();
         }
         function setOverride(path: string, value: var) {
             const ov = Object.assign({}, theme.overrides);
@@ -732,6 +843,7 @@ Singleton {
             theme.applyApps();
         }
         // app side: Hyprland look, kitty, btop, GTK (owned by the app agent's hook; background, debounced)
+        property bool applyWhenSaved: false // a click, not a slider: no need to wait for the next change
         function applyApps() {
             appsDebounce.restart();
         }
@@ -749,15 +861,15 @@ Singleton {
         // ---- IPC (tests / scripts): qs -c nexus ipc call style state | apply <id> | override <path> <json> | reset
 
     }
-    FileView {
+    SafeFile {
         id: stateFile
         path: theme.statePath
-        blockLoading: true
-        printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
+        label: "theme"
+        watch: true
         onLoaded: theme.readState(text())
         onLoadFailed: theme.readState("")
+        // apply-style.sh reads the file, so not before; if it can't be saved, appsDebounce still comes
+        onSaved: if (theme.applyWhenSaved && !pending) { theme.applyWhenSaved = false; if (appsDebounce.running) { appsDebounce.stop(); appsDebounce.triggered(); } }
     }
     FileView {
         id: styleFile
@@ -830,10 +942,10 @@ Singleton {
     // ~150 colour roles and would rebuild the JSON for each.)
     readonly property string _tokensSignature: [m3colors.darkmode, m3colors.m3primary, m3colors.m3secondary, m3colors.m3tertiary,
         m3colors.m3background, m3colors.m3surfaceContainer, m3colors.m3onSurface, m3colors.m3outlineVariant, m3colors.m3error,
-        colors.colLayer0, colors.colLayer1, colors.colSubtext, font.family.main, font.family.title, font.family.monospace,
+        colors.colLayer0, colors.colLayer1, colors.colSubtext, colors.colSelected, colors.colOnSelected, colors.colFocus, font.family.main, font.family.title, font.family.monospace,
         font.family.numbers, font.family.expressive, font.family.reading, font.family.iconNerd,
         root.fontScale, root.motionScale, root.reduceMotion, root.backgroundTransparency, root.contentTransparency,
-        root.style.styleId, root.style.revision, rounding.small, spacing.m].join("|")
+        root.style.styleId, root.style.revision, root.highContrast, rounding.small, spacing.m].join("|")
     on_TokensSignatureChanged: tokensTimer.restart()
     function _tokenHex(c) {
         const h = v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0");
@@ -902,10 +1014,15 @@ Singleton {
         };
     }
     property string _tokensWritten: ""
+    // Set by MaterialThemeLoader once a palette is applied, or when there is none to load. Until then the colours above are
+    // the built-in greys: a program that uses Appearance without the loader wrote them over the file the other shells read.
+    property bool paletteLoaded: false
+    onPaletteLoadedChanged: tokensTimer.restart()
     Timer {
         id: tokensTimer
         interval: 700
         onTriggered: {
+            if (!root.paletteLoaded) return;
             const text = JSON.stringify(root.buildTokens(), null, 2) + "\n";
             if (text === root._tokensWritten) return;
             root._tokensWritten = text;

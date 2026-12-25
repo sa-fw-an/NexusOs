@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.modules.ii.background.widgets.place
 import QtQuick
 import QtQuick.Controls
 import qs.modules.common.widgets.states
@@ -32,7 +33,7 @@ Slider {
     property real handleDefaultWidth: 3
     property real handlePressedWidth: 1.5
     property color highlightColor: Appearance.colors.colPrimary
-    property color trackColor: Appearance.colors.colSecondaryContainer
+    property color trackColor: Appearance.colors.colTrack
     property color handleColor: Appearance.colors.colPrimary
     property color dotColor: Appearance.m3colors.m3onSecondaryContainer
     property color dotColorHighlighted: Appearance.m3colors.m3onPrimary
@@ -68,17 +69,39 @@ Slider {
     wheelEnabled: false
     WheelHandler {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        enabled: root.enabled
+        // decided once it has its place; off, not only "not accepted", or the page would stop under the pointer
+        property bool inPage: true
+        property real acc: 0
+        property real goal: 0
+        property real at: 0
+        Component.onCompleted: inPage = ScrollUtils.inPage(root)
+        enabled: root.enabled && !inPage
         onWheel: event => {
-            const dir = ScrollUtils.valueDirection(event);
+            acc += ScrollUtils.valueTravel(event); // a step per notch (120): touchpads and fine wheels send many small parts
+            const dir = Math.trunc(acc / 120);
             if (dir === 0) return;
+            acc -= dir * 120;
             const step = root.stepSize > 0 ? root.stepSize : (root.to - root.from) * 0.05;
-            root.value = Math.max(root.from, Math.min(root.to, root.value + dir * step));
+            // while the wheel turns, count from where it wants to go: what the slider shows (volume, brightness) answers late
+            const now = Date.now(), base = now - at < 400 ? goal : root.value;
+            at = now;
+            goal = Math.max(root.from, Math.min(root.to, base + dir * step));
+            // The slider's own way, as keys and drags go. "root.value = ..." went through the Behavior below, so moved() told
+            // the value of the notch before, and it cut the binding to the real value.
+            const d = goal - root.value, s = root.stepSize;
+            if (d !== 0) {
+                root.stepSize = Math.abs(d);
+                if (d > 0) root.increase(); else root.decrease();
+                root.stepSize = s;
+            }
             root.moved();
         }
     }
 
+    GiveUp { id: giveUp; slider: root } // Esc or a right click while it is dragged
+
     Behavior on value { // This makes the adjusted value (like volume) shift smoothly
+        enabled: !giveUp.on
         SmoothedAnimation {
             velocity: Appearance.animation.elementMoveFast.velocity
         }
@@ -231,6 +254,7 @@ Slider {
 
         StyledToolTip {
             extraVisibleCondition: root.pressed
+            immediate: true
             text: root.tooltipContent
             font {
                 family: Appearance.font.family.numbers

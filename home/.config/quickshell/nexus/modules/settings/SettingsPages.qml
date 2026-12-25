@@ -60,6 +60,9 @@ Singleton {
           keywords: "screen monitor resolution refresh rate scale orientation rotate night light brightness" },
         { name: "Sound", icon: "volume_up", section: "devices", component: "SoundConfig.qml",
           keywords: "audio volume output input microphone speakers balance apps alerts" },
+        { name: "Printers", icon: "print", section: "devices", component: "PrintersConfig.qml",
+          aliases: ["printer", "printing", "print"],
+          keywords: "printer print scanner paper queue cups network usb toner ink" },
         { name: "Power", icon: "battery_android_full", section: "devices", component: "PowerConfig.qml",
           keywords: "battery power mode profile performance saver suspend sleep screen blank lid" },
 
@@ -69,7 +72,7 @@ Singleton {
         { name: "Keyboard", icon: "keyboard", section: "input", component: "KeyboardConfig.qml",
           keywords: "layout input source language repeat delay rate num lock caps lock compose typing" },
         { name: "Gestures", icon: "swipe", section: "input", component: "GesturesConfig.qml",
-          keywords: "swipe fingers mission control workspaces desktops touchpad" },
+          keywords: "swipe fingers mission control workspaces desktops touchpad trackpad pinch spread tap three four flick volume brightness" },
         { name: "Keyboard shortcuts", icon: "keyboard_command_key", section: "input", component: "ShortcutsConfig.qml",
           aliases: ["shortcuts", "keybinds"],
           keywords: "keybinds keyboard shortcuts hotkeys bindings launch app command" },
@@ -80,7 +83,7 @@ Singleton {
         { name: "Screen lock & privacy", icon: "lock", section: "security", component: "PrivacyConfig.qml",
           aliases: ["privacy", "lock", "lockscreen", "security", "privacysecurity", "screenlock"],
           keywords: "screen lock lock screen location history trash clipboard camera microphone keyring hyprlock work safety" },
-        { name: "Fingerprint", icon: "fingerprint", section: "security", component: "FingerprintConfig.qml",
+        { name: "Fingerprint", icon: "fingerprint", section: "security", backTo: "Screen lock & privacy", component: "FingerprintConfig.qml",
           aliases: ["fingerprints", "fprint"],
           keywords: "fingerprint finger touch sensor biometric unlock enroll add remove" },
 

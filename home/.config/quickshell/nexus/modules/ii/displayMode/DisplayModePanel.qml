@@ -136,7 +136,7 @@ Scope {
                     const k = event.key;
                     if (DisplayMode.confirming) {
                         if (k === Qt.Key_Escape) DisplayMode.revert();
-                        else if (k === Qt.Key_Return || k === Qt.Key_Enter) DisplayMode.keep();
+                        else if (k === Qt.Key_Left || k === Qt.Key_Right) (keepButton.activeFocus ? revertButton : keepButton).forceActiveFocus(Qt.TabFocusReason);
                         else return;
                     } else if (k === Qt.Key_Escape) DisplayMode.closePanel();
                     else if (k === Qt.Key_Right || k === Qt.Key_Down || k === Qt.Key_Tab) root.step(1);
@@ -235,8 +235,15 @@ Scope {
                                 color: Appearance.colors.colSubtext
                             }
 
-                            SettingsButton { visible: DisplayMode.confirming; label: Translation.tr("Revert"); onClicked: DisplayMode.revert() }
-                            SettingsButton { visible: DisplayMode.confirming; label: Translation.tr("Keep changes"); suggested: true; onClicked: DisplayMode.keep() }
+                            SettingsButton {
+                                id: revertButton
+                                visible: DisplayMode.confirming
+                                question: true
+                                label: Translation.tr("Revert")
+                                onClicked: DisplayMode.revert()
+                                onVisibleChanged: if (visible) revertButton.forceActiveFocus(Qt.TabFocusReason); else content.forceActiveFocus()
+                            }
+                            SettingsButton { id: keepButton; visible: DisplayMode.confirming; question: true; label: Translation.tr("Keep changes"); suggested: true; onClicked: DisplayMode.keep() }
                         }
 
                         Rectangle { // countdown: drains along the bottom while confirming

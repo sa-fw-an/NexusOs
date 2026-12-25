@@ -13,6 +13,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Window
 import Quickshell
+import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -28,7 +29,33 @@ ApplicationWindow {
     property bool showNextTime: false
     property bool finished: false // "Get started" or "Skip setup"; Esc and closing the window are not: it comes back at the next login
     property int step: 0
-    readonly property int stepCount: 7
+    // no step for hardware that is not there
+    property bool hasWifi: false
+    Process {
+        running: true
+        command: ["sh", "-c", "nmcli -t -f TYPE device | grep -qx wifi"]
+        onExited: code => root.hasWifi = code === 0
+    }
+    // a computer without a web browser cannot open a single link: offer one now (~/.local/bin/nexus-open installs it)
+    property bool needsBrowser: false
+    property var offers: ({})
+    Process {
+        id: offersProc
+        running: true
+        command: ["sh", "-c", '[ -x "$HOME/.local/bin/nexus-open" ] && exec "$HOME/.local/bin/nexus-open" offers']
+        stdout: StdioCollector { onStreamFinished: {
+            try { root.offers = JSON.parse(text); } catch (e) { return; }
+            const all = ["firefox", "chromium", "falkon"].filter(k => root.offers[k]);
+            if (!root.needsBrowser) root.needsBrowser = all.length > 0 && !all.some(k => root.offers[k].installed) && !DesktopEntries.applications.values.some(a => (a.categories ?? []).includes("WebBrowser"));
+        } }
+    }
+    Connections { // it was installed: say so on the page
+        target: DesktopEntries
+        enabled: root.needsBrowser
+        function onApplicationsChanged() { offersProc.running = true; }
+    }
+    readonly property var steps: [welcomeStep, styleStep, hs.hasTouchpad ? touchpadStep : null, hasWifi ? wifiStep : null, placeStep, needsBrowser ? browserStep : null, keysStep, doneStep].filter(s => s)
+    readonly property int stepCount: steps.length
     readonly property var hs: HyprSettings
 
     visible: true
@@ -78,7 +105,7 @@ ApplicationWindow {
             Loader {
                 id: stepLoader
                 anchors.fill: parent
-                sourceComponent: [welcomeStep, styleStep, touchpadStep, wifiStep, placeStep, keysStep, doneStep][root.step]
+                sourceComponent: root.steps[root.step]
                 opacity: 1
                 onSourceComponentChanged: fadeIn.restart()
                 NumberAnimation {
@@ -95,17 +122,13 @@ ApplicationWindow {
         }
 
         // ---------------------------------------------------------------- footer
-        RowLayout {
+        Item {
+            id: footer
             Layout.fillWidth: true
-            spacing: Appearance.spacing.s
-            SettingsButton {
-                label: Translation.tr("Back")
-                opacity: root.step > 0 ? 1 : 0
-                enabled: root.step > 0
-                onClicked: root.step--
-            }
-            Item { Layout.fillWidth: true }
-            Row {
+            implicitHeight: buttons.implicitHeight
+            Row { // in the middle of the window, whatever buttons stand beside it; long words push it aside
+                anchors.verticalCenter: parent.verticalCenter
+                x: Math.min((footer.width - width) / 2, (skip.visible ? skip.x : next.x) - width - Appearance.spacing.m)
                 spacing: Appearance.spacing.s
                 Repeater {
                     model: root.stepCount
@@ -121,18 +144,31 @@ ApplicationWindow {
                     }
                 }
             }
-            Item { Layout.fillWidth: true }
-            SettingsButton {
-                visible: root.step < root.stepCount - 1
-                label: Translation.tr("Skip setup")
-                onClicked: { root.finished = true; root.close(); }
-            }
-            SettingsButton {
-                label: root.step === root.stepCount - 1 ? Translation.tr("Get started") : Translation.tr("Continue")
-                suggested: true
-                onClicked: {
-                    if (root.step < root.stepCount - 1) root.step++;
-                    else { root.finished = true; root.close(); }
+            RowLayout {
+                id: buttons
+                width: parent.width
+                spacing: Appearance.spacing.s
+                SettingsButton {
+                    label: Translation.tr("Back")
+                    opacity: root.step > 0 ? 1 : 0
+                    enabled: root.step > 0
+                    onClicked: root.step--
+                }
+                Item { Layout.fillWidth: true }
+                SettingsButton {
+                    id: skip
+                    visible: root.step < root.stepCount - 1
+                    label: Translation.tr("Skip setup")
+                    onClicked: { root.finished = true; root.close(); }
+                }
+                SettingsButton {
+                    id: next
+                    label: root.step === root.stepCount - 1 ? Translation.tr("Get started") : Translation.tr("Continue")
+                    suggested: true
+                    onClicked: {
+                        if (root.step < root.stepCount - 1) root.step++;
+                        else { root.finished = true; root.close(); }
+                    }
                 }
             }
         }
@@ -201,8 +237,8 @@ ApplicationWindow {
         ColumnLayout {
             spacing: Appearance.spacing.l
             StepTitle {
-                title: Translation.tr("Choose a style")
-                subtitle: Translation.tr("Colours come from your wallpaper unless you pick an accent.")
+                title: Translation.tr("Light or dark")
+                subtitle: Translation.tr("Colours come from your wallpaper unless you pick an accent. More looks: Settings › Theme & colours.")
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -214,6 +250,7 @@ ApplicationWindow {
                         required property var modelData
                         readonly property bool active: Appearance.m3colors.darkmode === modelData.dark
                         Layout.fillWidth: true
+                        Layout.preferredWidth: 1 // equal halves, whatever the words measure
                         spacing: Appearance.spacing.s
                         Rectangle {
                             id: styleCard
@@ -293,8 +330,11 @@ ApplicationWindow {
                                     iconSize: 16
                                     color: Appearance.colors.colOnPrimary
                                 }
+                                StyledToolTip { extraVisibleCondition: swMouse.containsMouse || sw.activeFocus; text: sw.modelData.n }
                                 MouseArea {
+                                    id: swMouse
                                     anchors.fill: parent
+                                    hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: sw.pick()
                                 }
@@ -314,7 +354,7 @@ ApplicationWindow {
             spacing: Appearance.spacing.l
             StepTitle {
                 title: Translation.tr("Touchpad")
-                subtitle: Translation.tr("Pick what feels natural. You'll find more options in Settings › Mouse & Touchpad.")
+                subtitle: Translation.tr("Pick what feels natural. You'll find more options in Settings › Mouse & touchpad.")
             }
             SettingsGroup {
                 SettingsSwitchRow {
@@ -354,11 +394,11 @@ ApplicationWindow {
                 title: Translation.tr("Wi-Fi")
                 subtitle: Network.active ? Translation.tr("Connected to %1.").arg(Network.active.ssid)
                     : Network.ethernet ? Translation.tr("Connected by cable. You can join a Wi-Fi network too.")
-                    : !Network.wifiEnabled ? Translation.tr("Wi-Fi is off.")
+                    : !Network.known ? Translation.tr("Checking the network…") : !Network.wifiEnabled ? Translation.tr("Wi-Fi is off.")
                     : Translation.tr("Choose a network, or continue without one.")
             }
             SettingsButton {
-                visible: !Network.wifiEnabled
+                visible: Network.known && !Network.wifiEnabled
                 label: Translation.tr("Turn Wi-Fi on")
                 onClicked: Network.enableWifi(true)
             }
@@ -407,6 +447,42 @@ ApplicationWindow {
         }
     }
 
+    // ---------------------------------------------------------------- a web browser
+    Component {
+        id: browserStep
+        ColumnLayout {
+            spacing: Appearance.spacing.l
+            StepTitle {
+                title: Translation.tr("Web browser")
+                subtitle: Translation.tr("This computer has none yet. Choose one; you can go on here while it is installed.")
+            }
+            SettingsGroup {
+                Repeater {
+                    model: ["firefox", "chromium", "falkon"].filter(k => root.offers[k]).map(k => Object.assign({ id: k }, root.offers[k]))
+                    delegate: SettingsRow {
+                        id: browserRow
+                        required property var modelData
+                        icon: "public"
+                        title: browserRow.modelData.name
+                        subtitle: browserRow.modelData.what + (browserRow.modelData.download ? " · " + Translation.tr("downloads %1").arg(browserRow.modelData.download) : "")
+                        SettingsButton {
+                            enabled: !browserRow.modelData.installed
+                            label: browserRow.modelData.installed ? Translation.tr("Installed") : Translation.tr("Install…")
+                            onClicked: Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/nexus-open", "offer", browserRow.modelData.id])
+                        }
+                    }
+                }
+            }
+            StyledText {
+                Layout.fillWidth: true
+                text: Translation.tr("More apps: Settings › Apps.")
+                font.pixelSize: Appearance.font.pixelSize.small
+                color: Appearance.colors.colSubtext
+            }
+            Item { Layout.fillHeight: true }
+        }
+    }
+
     // ---------------------------------------------------------------- 6. essentials
     Component {
         id: keysStep
@@ -414,9 +490,14 @@ ApplicationWindow {
             spacing: Appearance.spacing.l
             StepTitle {
                 title: Translation.tr("Get around")
-                subtitle: Translation.tr("A few shortcuts and gestures worth knowing.")
+                subtitle: Translation.tr("Super is the key next to Alt: it has the Windows logo, or ⌘ on an Apple keyboard.")
             }
             SettingsGroup {
+                SettingsRow {
+                    minHeight: 48
+                    icon: "apps"
+                    title: Translation.tr("All apps: the squares in the dock, at the bottom of the screen")
+                }
                 Repeater {
                     model: [
                         { t: Translation.tr("Search apps, files and more"), k: ["Super", "Space"] },
@@ -434,11 +515,13 @@ ApplicationWindow {
                     }
                 }
                 SettingsRow {
+                    visible: root.hs.hasTouchpad
                     minHeight: 48
                     title: Translation.tr("Switch desktops")
                     subtitle: Translation.tr("Swipe left or right with three or four fingers.")
                 }
                 SettingsRow {
+                    visible: root.hs.hasTouchpad
                     minHeight: 48
                     title: Translation.tr("Mission Control")
                     subtitle: Translation.tr("Swipe up with four fingers.")

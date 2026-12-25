@@ -23,6 +23,7 @@ import qs.modules.ii.screenTranslator
 import qs.modules.ii.sessionScreen
 import qs.modules.ii.sidebarLeft
 import qs.modules.ii.sidebarRight
+import qs.modules.ii.openWith
 import qs.modules.ii.overlay
 import qs.modules.ii.verticalBar
 import qs.modules.ii.wallpaperSelector
@@ -42,6 +43,7 @@ Scope {
     PanelLoader { component: NotificationPopup {} }
     PanelLoader { component: OnScreenDisplay {} }
     PanelLoader { component: OnScreenKeyboard {} }
+    PanelLoader { component: OpenWith {} } // nexus-open: a file or link without a program
     PanelLoader { component: Overlay {} }
     PanelLoader { component: Polkit {} }
     PanelLoader { component: RegionSelector {} }

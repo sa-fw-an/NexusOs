@@ -1,11 +1,14 @@
-// NexusOS fastfetch v2: pixel NexusOS cookie mark + closed boxes (right border drawn at a fixed column,
-// so the terminal needs >= 90 columns). Only ANSI palette colours, so it follows the kitty theme.
+// NexusOS fastfetch v2: pixel NexusOS cookie mark + closed boxes. Only ANSI palette colours, so it follows the kitty theme.
+// The mark needs 90 columns beside the boxes; in a narrower window it is left out (one space in colour codes: with
+// nothing, fastfetch draws the logo of the distribution) and the boxes start at the left (59 columns).
+// The right border counts from the left one: each key begins with ESC 7 (remember this place), each format ends with
+// ESC 8 (back there), 52 to the right, clear what a long value wrote from here on, border.
 // Logo: nexus-pixel.txt, regenerate with nexus-pixel.py.
 {
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
   "logo": {
-    "type": "file-raw",
-    "source": "~/.config/fastfetch/nexus-pixel.txt",
+    "type": "command-raw",
+    "source": "c=$(stty size 2>/dev/null </dev/tty); if [ \"${c#* }\" -lt 90 ] 2>/dev/null; then printf '\\033[0m \\033[0m'; else cat ~/.config/fastfetch/nexus-pixel.txt; fi",
     "position": "left",
     "padding": {
       "top": 3,
@@ -14,6 +17,7 @@
     }
   },
   "display": {
+    "disableLinewrap": true,
     "separator": "  ",
     "key": {
       "width": 16
@@ -64,27 +68,27 @@
     },
     {
       "type": "os",
-      "key": "\u001b[34m│\u001b[0m 󰣇  OS",
+      "key": "\u001b7\u001b[34m│\u001b[0m 󰣇  OS",
       "keyColor": "34",
-      "format": "{pretty-name} {arch}\u001b[90G\u001b[34m│"
+      "format": "{pretty-name} {arch}\u001b8\u001b[52C\u001b[K\u001b[34m│"
     },
     {
       "type": "kernel",
-      "key": "\u001b[34m│\u001b[0m 󰻀  Kernel",
+      "key": "\u001b7\u001b[34m│\u001b[0m 󰻀  Kernel",
       "keyColor": "34",
-      "format": "{sysname} {release}\u001b[90G\u001b[34m│"
+      "format": "{sysname} {release}\u001b8\u001b[52C\u001b[K\u001b[34m│"
     },
     {
       "type": "uptime",
-      "key": "\u001b[34m│\u001b[0m 󰅐  Uptime",
+      "key": "\u001b7\u001b[34m│\u001b[0m 󰅐  Uptime",
       "keyColor": "34",
-      "format": "{formatted}\u001b[90G\u001b[34m│"
+      "format": "{formatted}\u001b8\u001b[52C\u001b[K\u001b[34m│"
     },
     {
       "type": "packages",
-      "key": "\u001b[34m│\u001b[0m 󰏖  Packages",
+      "key": "\u001b7\u001b[34m│\u001b[0m 󰏖  Packages",
       "keyColor": "34",
-      "format": "{?pacman}{pacman} (pacman){?}{?dpkg}{dpkg} (dpkg){?}\u001b[90G\u001b[34m│"
+      "format": "{?pacman}{pacman} (pacman){?}{?dpkg}{dpkg} (dpkg){?}\u001b8\u001b[52C\u001b[K\u001b[34m│"
     },
     {
       "type": "custom",
@@ -96,21 +100,21 @@
     },
     {
       "type": "wm",
-      "key": "\u001b[35m│\u001b[0m 󱂫  WM",
+      "key": "\u001b7\u001b[35m│\u001b[0m 󱂫  WM",
       "keyColor": "35",
-      "format": "{pretty-name} {version} ({protocol-name})\u001b[90G\u001b[35m│"
+      "format": "{pretty-name} {version} ({protocol-name})\u001b8\u001b[52C\u001b[K\u001b[35m│"
     },
     {
       "type": "shell",
-      "key": "\u001b[35m│\u001b[0m 󰆍  Shell",
+      "key": "\u001b7\u001b[35m│\u001b[0m 󰆍  Shell",
       "keyColor": "35",
-      "format": "{pretty-name} {version}\u001b[90G\u001b[35m│"
+      "format": "{pretty-name} {version}\u001b8\u001b[52C\u001b[K\u001b[35m│"
     },
     {
       "type": "terminal",
-      "key": "\u001b[35m│\u001b[0m 󰞷  Terminal",
+      "key": "\u001b7\u001b[35m│\u001b[0m 󰞷  Terminal",
       "keyColor": "35",
-      "format": "{pretty-name} {version}\u001b[90G\u001b[35m│"
+      "format": "{pretty-name} {version}\u001b8\u001b[52C\u001b[K\u001b[35m│"
     },
     {
       "type": "custom",
@@ -122,34 +126,34 @@
     },
     {
       "type": "host",
-      "key": "\u001b[36m│\u001b[0m 󰌢  Laptop",
+      "key": "\u001b7\u001b[36m│\u001b[0m 󰌢  Laptop",
       "keyColor": "36",
-      "format": "{name} ({version})\u001b[90G\u001b[36m│"
+      "format": "{name} ({version})\u001b8\u001b[52C\u001b[K\u001b[36m│"
     },
     {
       "type": "cpu",
-      "key": "\u001b[36m│\u001b[0m 󰘚  CPU",
+      "key": "\u001b7\u001b[36m│\u001b[0m 󰘚  CPU",
       "keyColor": "36",
-      "format": "{name} ({cores-logical})\u001b[90G\u001b[36m│"
+      "format": "{name} ({cores-logical})\u001b8\u001b[52C\u001b[K\u001b[36m│"
     },
     {
       "type": "memory",
-      "key": "\u001b[36m│\u001b[0m 󰍛  Memory",
+      "key": "\u001b7\u001b[36m│\u001b[0m 󰍛  Memory",
       "keyColor": "36",
-      "format": "{percentage-bar} {used} / {total} ({percentage})\u001b[90G\u001b[36m│"
+      "format": "{percentage-bar} {used} / {total} ({percentage})\u001b8\u001b[52C\u001b[K\u001b[36m│"
     },
     {
       "type": "disk",
-      "key": "\u001b[36m│\u001b[0m 󰋊  Disk",
+      "key": "\u001b7\u001b[36m│\u001b[0m 󰋊  Disk",
       "keyColor": "36",
-      "format": "{size-percentage-bar} {size-used} / {size-total}\u001b[90G\u001b[36m│",
+      "format": "{size-percentage-bar} {size-used} / {size-total}\u001b8\u001b[52C\u001b[K\u001b[36m│",
       "folders": "/"
     },
     {
       "type": "battery",
-      "key": "\u001b[36m│\u001b[0m 󰁹  Battery",
+      "key": "\u001b7\u001b[36m│\u001b[0m 󰁹  Battery",
       "keyColor": "36",
-      "format": "{capacity-bar} {capacity}\u001b[90G\u001b[36m│"
+      "format": "{capacity-bar} {capacity}\u001b8\u001b[52C\u001b[K\u001b[36m│"
     },
     {
       "type": "custom",

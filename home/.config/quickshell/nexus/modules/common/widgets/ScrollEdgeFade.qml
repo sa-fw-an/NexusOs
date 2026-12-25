@@ -39,7 +39,7 @@ Item {
         width: vertical ? parent.width : root.fadeSize
 
         opacity: shown ? 1 : 0
-        visible: opacity > 0
+        visible: Appearance.edgeFades && opacity > 0
         Behavior on opacity {
             animation: Appearance?.animation.elementMoveFast.numberAnimation.createObject(this)
         }

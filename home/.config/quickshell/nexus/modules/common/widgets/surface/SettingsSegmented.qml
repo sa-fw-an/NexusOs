@@ -46,7 +46,7 @@ Rectangle {
                 Layout.fillHeight: true
                 implicitWidth: segText.implicitWidth + 24
                 radius: Appearance.rounding.verysmall - 2
-                color: seg.active ? Appearance.colors.colSecondaryContainer : "transparent"
+                color: seg.active ? Appearance.colors.colSelected : "transparent"
                 Behavior on color {
                     CAnim { baseDuration: Appearance.animation.motion.fastEffects }
                 }
@@ -70,11 +70,12 @@ Rectangle {
                 }
                 Rectangle {
                     anchors.fill: parent
+                    anchors.margins: seg.active ? 2 : 0
                     visible: seg.activeFocus
                     color: "transparent"
                     radius: parent.radius
                     border.width: 2
-                    border.color: Appearance.colors.colPrimary
+                    border.color: seg.active ? Appearance.colors.colOnSelected : Appearance.colors.colFocus
                 }
                 StyledText {
                     id: segText
@@ -82,7 +83,7 @@ Rectangle {
                     text: seg.modelData.label
                     font.pixelSize: Appearance.font.pixelSize.smallie
                     font.weight: seg.active ? Font.Medium : Font.Normal
-                    color: seg.active ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
+                    color: seg.active ? Appearance.colors.colOnSelected : Appearance.colors.colOnLayer1
                 }
                 MouseArea {
                     id: segMouse

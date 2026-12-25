@@ -10,6 +10,25 @@ RippleButton {
     property string label: ""
     property bool suggested: false
     property bool destructive: false
+    // The answer to a question: a click or key in the first 300 ms after it appears was meant for what was there before
+    // (a double click, a held Enter) and is dropped. Counted in drawn frames, so a shell that hangs cannot use them up.
+    property bool question: false
+    readonly property bool held: guard.running
+    function hold() {
+        guard.seen = 0;
+        guard.running = true;
+    }
+    onVisibleChanged: if (root.visible && root.question) root.hold()
+    onQuestionChanged: if (root.visible && root.question) root.hold()
+    FrameAnimation {
+        id: guard
+        property real seen: 0
+        running: false
+        onTriggered: {
+            guard.seen += Math.min(guard.frameTime, 0.1);
+            if (guard.seen >= 0.3) guard.running = false;
+        }
+    }
 
     implicitHeight: Appearance.sizes.controlHeight
     implicitWidth: buttonLabel.implicitWidth + 32
@@ -27,7 +46,7 @@ RippleButton {
 
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            root.clicked();
+            if (!root.held && !event.isAutoRepeat) root.clicked();
             event.accepted = true;
         }
     }
@@ -53,10 +72,17 @@ RippleButton {
     }
     Rectangle {
         anchors.fill: parent
+        anchors.margins: root.suggested ? 3 : 0
         visible: root.activeFocus
         color: "transparent"
-        radius: root.buttonRadius
+        radius: Math.max(0, root.buttonRadius - anchors.margins)
         border.width: 2
-        border.color: Appearance.colors.colPrimary
+        border.color: root.suggested ? Appearance.colors.colOnPrimary : Appearance.colors.colFocus
+    }
+    MouseArea { // on top while held: a press that began in that time does not count when it ends later either
+        anchors.fill: parent
+        visible: root.held
+        acceptedButtons: Qt.AllButtons
+        cursorShape: Qt.PointingHandCursor
     }
 }

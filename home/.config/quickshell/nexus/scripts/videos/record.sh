@@ -23,10 +23,22 @@ getdate() { date '+%Y-%m-%d_%H.%M.%S'; }
 getaudiooutput() { echo "$(pactl get-default-sink).monitor"; }
 getactivemonitor() { hyprctl monitors -j | jq -r '.[] | select(.focused == true) | .name'; }
 
-if pgrep -x wf-recorder >/dev/null; then
-    pkill -INT -x wf-recorder # the instance that started it posts "Recording saved" once the file is final
+# One recording at a time, also while the area is still being chosen or the recorder is starting: two at once
+# shared $STATE, and the end of the first took the stop button away from the second.
+exec 8>"$RUNTIME/nexus-recording.lock"
+if pgrep -x wf-recorder >/dev/null || ! flock -n 8; then
+    # the instance that started it posts "Recording saved" once the file is final; before that, close the area picker
+    # Between the two (area chosen, recorder not up yet) there is nothing to end for a moment: then try again, or the
+    # recording would start after the user has stopped it.
+    for _ in {1..30}; do
+        pkill -INT -x wf-recorder || pkill -x slurp || flock -n 8 || { sleep 0.1; continue; }
+        break
+    done
     exit 0
 fi
+
+# never on a locked screen, whoever asks: a stranger could make the computer record sound (Hyprland's word; no answer = locked)
+[[ $(timeout 2 hyprctl -j locked 2>/dev/null) == *false* ]] || exit 1
 
 ARGS=("$@")
 MANUAL_REGION=""
@@ -47,6 +59,7 @@ for ((i = 0; i < ${#ARGS[@]}; i++)); do
 done
 
 mkdir -p "$RECORDING_DIR" || { notify-send -u critical -a "Screen recording" "Recording not started" "Can't create $RECORDING_DIR"; exit 1; }
+command -v wf-recorder >/dev/null || { notify-send -u critical -a "Screen recording" "Recording not started" "wf-recorder isn't installed."; exit 1; }
 file="$RECORDING_DIR/recording_$(getdate).mp4"
 
 target=()
@@ -55,7 +68,8 @@ if [[ $FULLSCREEN_FLAG -eq 1 ]]; then
 else
     region="$MANUAL_REGION"
     if [[ -z "$region" ]]; then
-        region="$(slurp 2>/dev/null)" || exit 0 # Esc = cancelled, nothing to say (GNOME / macOS)
+        command -v slurp >/dev/null || { notify-send -u critical -a "Screen recording" "Recording not started" "slurp isn't installed."; exit 1; }
+        region="$(slurp 2>/dev/null 8>&-)" || exit 0 # Esc = cancelled, nothing to say (GNOME / macOS)
     fi
     target=(--geometry "$region")
 fi
@@ -63,9 +77,11 @@ audio=()
 [[ $SOUND_FLAG -eq 1 ]] && audio=(--audio="$(getaudiooutput)")
 
 printf '%s\t%s\n' "$(date +%s)" "$file" > "$STATE"
-wf-recorder --pixel-format yuv420p -f "$file" -t "${target[@]}" "${audio[@]}" 2>"$RUNTIME/nexus-recording.log"
+wf-recorder --pixel-format yuv420p -f "$file" -t "${target[@]}" "${audio[@]}" 2>"$RUNTIME/nexus-recording.log" 8>&-
 rc=$?
+why=""; [[ $(timeout 2 hyprctl -j locked 2>/dev/null) == *true* ]] && why=$'\nStopped because the screen was locked'
 : > "$STATE"
+exec 8>&- # the next recording may start while this one is being announced
 
 if [[ ! -s "$file" ]]; then
     err=$(grep -iE "error|fail|cannot|invalid" "$RUNTIME/nexus-recording.log" | tail -n 1)
@@ -84,4 +100,4 @@ img=()
 [[ -s "$thumb" ]] && img=(-i "$thumb" -h "string:image-path:$thumb")
 dir_label="${RECORDING_DIR/#$HOME\//}"
 # the shell adds Open / Show in Files / Delete from the hint and runs them (services/Notifications.qml)
-notify-send -a "Screen recording" "${img[@]}" -h "string:x-nexus-file:$file" "Recording saved" "$dir_label$len"
+notify-send -a "Screen recording" "${img[@]}" -h "string:x-nexus-file:$file" "Recording saved" "$dir_label$len$why"
