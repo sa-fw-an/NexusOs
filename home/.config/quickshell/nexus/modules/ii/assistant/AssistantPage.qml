@@ -2,6 +2,7 @@ import qs
 import qs.services
 import qs.services.assistant
 import qs.modules.common
+import qs.modules.common.motion
 import qs.modules.common.widgets
 import qs.modules.common.widgets.surface
 import QtQuick
@@ -25,9 +26,41 @@ Item {
         function onSidebarLeftOpenChanged() { if (GlobalStates.sidebarLeftOpen) { root.history = false; root.focusInput(); } }
     }
     Component.onCompleted: Qt.callLater(root.focusInput)
+    readonly property Item focused: root.Window.activeFocusItem
+    function holds(outer, item) {
+        while (item && item !== outer) item = item.parent;
+        return item === outer;
+    }
+    // Tab at either end of the panel: round to the other one. What is around the panel gives the focus back to the item
+    // that had it last, so Tab stood still there.
+    function step(back) {
+        let i = root.focused;
+        for (let n = 0; i && n < 200; n++) {
+            i = i.nextItemInFocusChain(!back);
+            if (i === root.focused) return;
+            if (i && root.holds(root, i) && !root.holds(i, input)) break;
+            if (i === input) break;
+        }
+        i?.forceActiveFocus(back ? Qt.BacktabFocusReason : Qt.TabFocusReason);
+    }
+    onFocusedChanged: {
+        // the button that had the focus went away with its entry: back to the text box, or typing goes nowhere
+        if (GlobalStates.sidebarLeftOpen && !root.history && (!root.focused || root.focused !== input && root.holds(root.focused, input))) Qt.callLater(root.focusInput);
+        // an entry of the chat that gets the focus is scrolled into sight
+        if (!root.focused || !root.holds(list.contentItem, root.focused)) return;
+        const y = root.focused.mapToItem(list, 0, 0).y, pad = Appearance.spacing.s;
+        const by = y < pad ? y - pad : Math.max(0, Math.min(y - pad, y + root.focused.height + pad - list.height));
+        if (by === 0) return;
+        list.follow = false;
+        list.contentY += by;
+    }
+    Connections { // what asked again ("Try again", a quick prompt) is gone: on to the text box
+        target: Assistant
+        function onTurnChanged() { if (Assistant.turn && !input.activeFocus) root.focusInput(); }
+    }
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Escape && root.history) { root.history = false; event.accepted = true; }
-        else if (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_N) { Assistant.newChat(); root.history = false; event.accepted = true; }
+        else if (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_N) { Assistant.newChat(); root.history = false; root.focusInput(); event.accepted = true; }
         else if (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_H) { root.history = !root.history; event.accepted = true; }
         else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
             const step = list.height * 0.8 * (event.key === Qt.Key_PageUp ? -1 : 1);
@@ -46,7 +79,7 @@ Item {
             icon: root.agent?.icon ?? "smart_toy"
             title: root.history ? Translation.tr("Earlier chats") : Assistant.name
             subtitle: root.history ? "" : Assistant.stage || (Assistant.turn ? Translation.tr("Answering") : Assistant.title)
-            HeaderIconButton { icon: root.history ? "arrow_back" : "history"; tooltip: root.history ? Translation.tr("Back to the chat") : Translation.tr("Earlier chats (Ctrl+H)"); onClicked: root.history = !root.history }
+            HeaderIconButton { Keys.onBacktabPressed: root.step(true); icon: root.history ? "arrow_back" : "history"; tooltip: root.history ? Translation.tr("Back to the chat") : Translation.tr("Earlier chats (Ctrl+H)"); onClicked: root.history = !root.history }
             HeaderIconButton { icon: "edit_square"; tooltip: Translation.tr("New chat (Ctrl+N)"); enabled: !Assistant.turn; opacity: enabled ? 1 : 0.4; onClicked: { Assistant.newChat(); root.history = false; root.focusInput(); } }
             HeaderIconButton { icon: "close"; danger: true; tooltip: Translation.tr("Close (Esc)"); onClicked: GlobalStates.sidebarLeftOpen = false }
         }
@@ -87,8 +120,10 @@ Item {
                     StyledSwitch {
                         id: serviceSwitch
                         checked: serviceCard.on
-                        enabled: !Assistant.turn && !Assistant.serviceBusy
+                        enabled: !Assistant.turn // not while it is switched either: a disabled switch loses the keyboard focus
                         Accessible.name: serviceCard.modelData.name
+                        Keys.onReturnPressed: serviceSwitch.click()
+                        Keys.onEnterPressed: serviceSwitch.click()
                         onClicked: {
                             Assistant.setService(serviceCard.modelData.id, !serviceCard.on, null);
                             serviceSwitch.checked = Qt.binding(() => serviceCard.on);
@@ -113,7 +148,7 @@ Item {
             visible: active
             Layout.fillWidth: true
             Layout.fillHeight: true
-            sourceComponent: AssistantHistory { onPicked: root.history = false }
+            sourceComponent: AssistantHistory { onPicked: root.history = false; onTabbedOut: root.step(false) }
         }
 
         Item {
@@ -134,6 +169,19 @@ Item {
                 bottomMargin: Appearance.spacing.s
                 model: ScriptModel { values: Assistant.entries }
                 delegate: AssistantEntry {}
+                footer: Item { // what it is doing, where the answer will come: an empty panel looks broken
+                    width: list.width
+                    implicitHeight: wait.visible ? wait.implicitHeight + Appearance.spacing.s : 0
+                    AssistantFold {
+                        id: wait
+                        visible: Assistant.turn && Assistant.stage !== ""
+                        y: Appearance.spacing.s
+                        width: parent.width
+                        icon: "hourglass_empty"
+                        label: Assistant.stage
+                        busy: visible
+                    }
+                }
                 onContentHeightChanged: if (follow) stick.restart()
                 onHeightChanged: if (follow) stick.restart()
                 onMovementEnded: follow = atYEnd
@@ -143,7 +191,22 @@ Item {
                     blocking: false
                     onWheel: event => { if (event.angleDelta.y > 0) list.follow = false; }
                 }
-                Timer { id: stick; interval: 1; onTriggered: if (list.follow) list.positionViewAtEnd() }
+                Timer { id: stick; interval: 1; onTriggered: if (list.follow) list.toEnd() }
+                // an answer comes in blocks: the text above glides up to make room; from further away it is simply there
+                function toEnd() {
+                    const end = () => originY + contentHeight + bottomMargin - height, way = end() - contentY;
+                    if (Appearance.reduceMotion || way <= 1 || way > height / 2) {
+                        glide.stop();
+                        positionViewAtEnd(); // leaves the margin under the last line out
+                        if (contentHeight + topMargin + bottomMargin > height) contentY = end();
+                        return;
+                    }
+                    glide.to = end();
+                    glide.restart();
+                }
+                onFollowChanged: if (!follow) glide.stop()
+                onMovementStarted: glide.stop()
+                Anim { id: glide; target: list; property: "contentY"; type: Anim.StandardSmall; baseDuration: 220; curve: Appearance.animationCurves.expressiveEffects }
                 Connections { target: Assistant; function onAdded() { if (list.follow) stick.restart(); } }
             }
 
@@ -153,7 +216,7 @@ Item {
                 icon: "arrow_downward"
                 tooltip: Translation.tr("Newest message")
                 iconColor: Appearance.colors.colOnSecondaryContainer
-                onClicked: { list.follow = true; list.positionViewAtEnd(); }
+                onClicked: { list.follow = true; list.toEnd(); }
                 Rectangle { z: -1; anchors.fill: parent; radius: parent.radius; color: Appearance.colors.colSecondaryContainer }
             }
 
@@ -192,6 +255,7 @@ Item {
                         enabled: !Assistant.serviceBusy
                         Accessible.name: modelData.text
                         Keys.onReturnPressed: quick.clicked()
+                        Keys.onEnterPressed: quick.clicked()
                         onClicked: Assistant.askWith(modelData.service ?? "", modelData.text)
                         contentItem: RowLayout {
                             id: quickRow
@@ -232,9 +296,12 @@ Item {
                         placeholderTextColor: Appearance.colors.colSubtext
                         placeholderText: Translation.tr("Ask %1").arg(Assistant.name)
                         Accessible.name: placeholderText
-                        KeyNavigation.priority: KeyNavigation.BeforeItem
-                        KeyNavigation.tab: sendButton
                         Keys.onPressed: event => {
+                            if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) { // the field would write a tab
+                                root.step(event.key === Qt.Key_Backtab || !!(event.modifiers & Qt.ShiftModifier));
+                                event.accepted = true;
+                                return;
+                            }
                             if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
                             event.accepted = true;
                             if (event.modifiers & Qt.ShiftModifier) input.insert(input.cursorPosition, "\n");
@@ -244,6 +311,7 @@ Item {
                 }
                 HeaderIconButton {
                     id: sendButton
+                    Keys.onTabPressed: root.step(false)
                     Layout.alignment: Qt.AlignBottom
                     Layout.margins: 7
                     enabled: Assistant.turn ? !Assistant.stopping : input.text.trim().length > 0 && !Assistant.serviceBusy

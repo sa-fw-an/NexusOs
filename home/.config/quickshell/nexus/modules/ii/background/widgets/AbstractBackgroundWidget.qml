@@ -53,9 +53,11 @@ AbstractWidget {
     property bool wallpaperIsVideo: Config.options.background.wallpaperPath.endsWith(".mp4") || Config.options.background.wallpaperPath.endsWith(".webm") || Config.options.background.wallpaperPath.endsWith(".mkv") || Config.options.background.wallpaperPath.endsWith(".avi") || Config.options.background.wallpaperPath.endsWith(".mov")
     property string wallpaperPath: wallpaperIsVideo ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath
     
+    property bool autoPlaced: false // otherwise the bindings are the subclass's own (DeskWidget; the pictures in the widget chooser were pushed out of their box)
     onWallpaperPathChanged: refreshPlacementIfNeeded()
     onPlacementStrategyChanged: {
-        if (root.placementStrategy === "free") { // the automatic place below assigned both, which ended their bindings
+        if (root.placementStrategy === "free" && root.autoPlaced) { // the automatic place below assigned both, which ended their bindings
+            root.autoPlaced = false;
             root.targetX = Qt.binding(() => Math.max(0, Math.min(root.configEntry.x, root.scaledScreenWidth - root.width)));
             root.targetY = Qt.binding(() => Math.max(0, Math.min(root.configEntry.y, root.scaledScreenHeight - root.height)));
         }
@@ -102,6 +104,7 @@ AbstractWidget {
                 if (!parsedContent || typeof parsedContent !== "object") return;
                 root.dominantColor = parsedContent.dominant_color || Appearance.colors.colPrimary;
                 if (root.placementStrategy === "free") return;
+                root.autoPlaced = true;
                 root.targetX = parsedContent.center_x * root.wallpaperScale - root.width / 2;
                 root.targetY  = parsedContent.center_y * root.wallpaperScale - root.height / 2;
             }

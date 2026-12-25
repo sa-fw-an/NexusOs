@@ -5,8 +5,9 @@ import qs.modules.common.functions
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.modules.common.store
 
-// The Dashboard's note pad (~/.local/share/nexus/notes.md, saved while typing; DankMaterialShell NotepadStorageService)
+// The note pad of the Dashboard's Board and of the Super+G overlay (~/.local/share/nexus/notes.md, saved while typing; DankMaterialShell NotepadStorageService)
 // and the pending reminders (~/.local/bin/nexus-reminder, the same ones Spotlight's "remind" sets).
 Singleton {
     id: root
@@ -20,20 +21,37 @@ Singleton {
         root.text = t;
         saver.restart();
     }
+    readonly property bool saving: saver.running
     Timer { id: saver; interval: 500; onTriggered: file.setText(root.text) }
-    Component.onDestruction: if (saver.running) file.setText(root.text)
-    FileView {
+    SafeFile {
         id: file
-        printErrors: false
-        blockLoading: true
-        onLoaded: { root.text = text(); root.ready = true; }
-        onLoadFailed: error => { if (error === FileViewError.FileNotFound) root.ready = true; }
+        label: "note"
+        kind: "text"
+        watch: true
+        beforeFlush: () => { if (saver.running) file.setText(root.text); }
+        onLoaded: { if (!saver.running) root.text = text(); root.ready = true; root.takeOld(); }
+        onLoadFailed: error => { if (error === FileViewError.FileNotFound) { root.ready = true; root.takeOld(); } }
+        onSaved: if (root.taking && `\n${file.onDisk}\n`.includes(`\n${root.taking}\n`)) { root.taking = ""; oldFile.retire(); }
+    }
+    // the overlay had a note of its own until 2026-12: it goes below this one
+    property string taking: ""
+    property bool looked: false
+    OldFile { id: oldFile; path: Directories.notesPath }
+    function takeOld() {
+        if (root.looked) return;
+        root.looked = true;
+        const old = oldFile.text().replace(/^\s*\n|\s+$/g, "");
+        if (old === "" || old.includes("\0")) return;
+        if (`\n${root.text}\n`.includes(`\n${old}\n`)) { oldFile.retire(); return; } // copied, but the shell ended before the rename
+        root.taking = old;
+        root.text = root.text.trim() === "" ? old : `${root.text.replace(/\s+$/, "")}\n\n${old}`;
+        file.setText(root.text);
     }
 
     property var reminders: [] // [{ id, at (s), text }] soonest first
     property var cancelled: null
     readonly property string tool: `${root.home}/.local/bin/nexus-reminder`
-    function refresh() { if (!lister.running) lister.running = true; }
+    function refresh() { lister.running = true; } // while it runs: once more afterwards
     function remind(at, what) { root.queue([root.tool, "add", `@${Math.round(at / 1000)}`, what]); root.cancelled = null; }
     function cancel(r) { root.queue([root.tool, "cancel", r.id]); root.cancelled = r; undoTimer.restart(); }
     function undoCancel() { const r = root.cancelled; if (r) root.remind(r.at * 1000, r.text); }

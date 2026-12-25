@@ -88,7 +88,23 @@ Singleton {
         return JSON.stringify(v, (k, o) => o && typeof o === "object" && !Array.isArray(o) ? Object.keys(o).sort().reduce((r, q) => { r[q] = o[q]; return r; }, {}) : o);
     }
     function instance(uid) { return instances.find(i => i.uid === uid) ?? null; }
+    // Removed, but still shrinking away on the desktop: uid -> { inst, maps }. It takes no room and no clicks.
+    property var leaving: ({})
+    Timer { id: leaveEnd; interval: Appearance.animation.motion.scaled(Appearance.animation.motion.exit) + 50; onTriggered: { root.leaving = {}; root.syncModel(); } }
+    property bool started: false // the widgets of the last session are there: from now on a new one is shown coming
     function setInstances(list) {
+        const gone = instances.filter(i => !list.some(o => o.uid === i.uid) && entry(i.type)?.component);
+        if (gone.length > 0) {
+            const l = Object.assign({}, leaving);
+            for (const i of gone) l[i.uid] = { inst: i, maps: Object.assign({}, layoutCache.maps) };
+            leaving = l;
+            leaveEnd.restart();
+        }
+        if (list.some(i => leaving[i.uid])) { // put back meanwhile
+            const l = Object.assign({}, leaving);
+            for (const i of list) delete l[i.uid];
+            leaving = l;
+        }
         instances = list;
         lastWrite = Date.now();
         Config.options.background.widgets.instances = list;
@@ -245,6 +261,12 @@ Singleton {
         session.size = b.size;
         session.moveTo(session.from.x, session.from.y, b.w, b.h);
     }
+    function resizeEnd(pull) { // pulled past the largest or smallest size: say so, instead of doing nothing
+        const i = instance(session.uid), sizes = entry(i?.type)?.sizes ?? [];
+        if (!session.on || Math.abs(pull) < 24 || session.size !== (pull > 0 ? sizes[sizes.length - 1] : sizes[0])) return;
+        const text = pull > 0 ? Translation.tr("This is the largest size.") : Translation.tr("This is the smallest size.");
+        if (note?.uid === session.uid && note.text === text) noteOff.restart(); else say(session.uid, text);
+    }
     function resizeStep(d) { // keys: one size up or down, at the shown place
         const i = instance(session.uid), all = i ? boxesOf(i.type, skinName(i)) : [];
         const b = all[all.findIndex(q => q.size === session.size) + d], at = session.to ?? session.cell;
@@ -337,7 +359,7 @@ Singleton {
         if (c.gen !== gen) { c.gen = gen; c.maps = {}; }
         const key = `${Math.round(W)}x${Math.round(H)}`;
         if (!c.maps[key]) c.maps[key] = layoutFor(W, H);
-        return c.maps[key][uid] ?? null;
+        return c.maps[key][uid] ?? leaving[uid]?.maps[key]?.[uid] ?? null;
     }
     // what is drawn: the layout, with neighbours that give way to the move in progress on that screen
     function shownOn(uid, W, H, screenName) {
@@ -402,7 +424,7 @@ Singleton {
         const want = instances.filter(i => entry(i.type) && !entry(i.type).legacy);
         const wantIds = want.map(i => i.uid);
         for (let r = instanceModel.count - 1; r >= 0; r--)
-            if (!wantIds.includes(instanceModel.get(r).uid)) instanceModel.remove(r);
+            if (!wantIds.includes(instanceModel.get(r).uid) && !leaving[instanceModel.get(r).uid]) instanceModel.remove(r);
         for (const i of want) {
             let found = false;
             for (let r = 0; r < instanceModel.count; r++) if (instanceModel.get(r).uid === i.uid) { found = true; break; }
@@ -415,7 +437,7 @@ Singleton {
     function migrate() {
         const w = Config.options.background.widgets;
         instances = configList();
-        if (w.instancesMigrated) { syncModel(); return; }
+        if (w.instancesMigrated) { syncModel(); Qt.callLater(() => root.started = true); return; }
         const list = [];
         for (const t of ["serverStatus", "network", "audioBars"]) {
             const c = w[t];
@@ -424,6 +446,7 @@ Singleton {
         setInstances([...instances, ...list.map(root.current)]);
         w.instancesMigrated = true;
         syncModel();
+        Qt.callLater(() => root.started = true);
     }
     Connections {
         target: Config
@@ -464,7 +487,24 @@ Singleton {
     signal menuCloseRequested()
     property string menuScreen: ""
     function requestMenu(uid, screenName, x, y) { menuScreen = screenName; menuRequested(uid, screenName, x, y); }
+    // the clock (and the old weather shape) are not instances: their menu writes their own config
+    function ownMenu(uid) {
+        const c = Config.options.background.widgets[uid], clock = uid === "clock";
+        return [
+            { header: clock ? Translation.tr("Clock") : Translation.tr("Weather") },
+            ...(clock ? [
+                { header: Translation.tr("Style"), small: true },
+                { icon: "schedule", text: Translation.tr("Analog"), checked: c.style === "cookie", run: () => c.style = "cookie" },
+                { icon: "123", text: Translation.tr("Digital"), checked: c.style === "digital", run: () => c.style = "digital" },
+                { separator: true }] : []),
+            ...(root.canUndo ? [{ icon: "undo", text: root.undoText, run: () => root.undo() }] : []),
+            { icon: "widgets", text: Translation.tr("Widgets…"), run: () => root.openStore() },
+            { icon: "tune", text: clock ? Translation.tr("Clock settings…") : Translation.tr("Widget settings…"), run: () => root.openSettings() },
+            { icon: "delete", text: Translation.tr("Remove"), run: () => { if (clock) root.removeInstance(uid); else c.enable = false; } }
+        ];
+    }
     function menuEntriesFor(uid) {
+        if (uid === "clock" || uid === "weather") return ownMenu(uid);
         const i = instance(uid);
         if (!i) return [];
         const e = entry(i.type);

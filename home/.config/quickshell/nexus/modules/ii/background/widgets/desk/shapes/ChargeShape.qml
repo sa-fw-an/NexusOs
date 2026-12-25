@@ -26,7 +26,7 @@ Item {
     }
     readonly property string status: !Battery.available ? "No battery"
         : charging ? (hm(Battery.timeToFull) ? `Charging · full in ${hm(Battery.timeToFull)}` : "Charging")
-        : onAc ? "Plugged in" : (hm(Battery.timeToEmpty) ? `${hm(Battery.timeToEmpty)} left` : "On battery")
+        : onAc ? (UPower.displayDevice.state === UPowerDeviceState.FullyCharged ? "Fully charged" : "Plugged in, not charging") : (hm(Battery.timeToEmpty) ? `${hm(Battery.timeToEmpty)} left` : "On battery")
     implicitWidth: 220
     implicitHeight: 236
 
@@ -81,6 +81,7 @@ Item {
                 text: Battery.available ? `${Math.round(c.pct * 100)}` : "—"
                 font.family: Appearance.font.family.expressive
                 font.pixelSize: 54
+                font.letterSpacing: Appearance.font.digitSpacing(54)
                 font.weight: Font.Black
                 color: liquid.level > 0.55 ? (c.low ? Kit.c.colOnError : c.charging ? Kit.c.colOnPrimary : Kit.c.colOnSecondaryContainer) : Kit.c.colOnPrimaryContainer
             }

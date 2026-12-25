@@ -48,9 +48,8 @@ Item {
         anchors.horizontalCenter: core.horizontalCenter
         y: core.y + core.height * 0.73
         text: ServerState.host
-        font.pixelSize: 11
+        font.pixelSize: 12
         color: core.inkColor
-        opacity: 0.6
     }
 
     // orbiting status bubbles

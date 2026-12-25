@@ -39,10 +39,11 @@ Variants {
         // Config.options.background.remoteWidgets = true.
         readonly property bool remoteLite: ActiveScreen.isRemote(modelData?.name ?? "") && !(Config.options?.background?.remoteWidgets ?? false)
 
-        // Hide when fullscreen
+        // The wallpaper stays under a full-screen window: taken away, the screen was empty and grey while the window grew
+        // or shrank. Only what moves on the desktop pauses (LivingDesktop here, widgets by themselves: WidgetWindow.covered).
         property list<HyprlandWorkspace> workspacesForMonitor: Hyprland.workspaces.values.filter(workspace => workspace.monitor && workspace.monitor.name == monitor?.name)
         property var activeWorkspaceWithFullscreen: workspacesForMonitor.filter(workspace => ((workspace.toplevels.values.filter(window => window.wayland?.fullscreen)[0] != undefined) && workspace.active))[0]
-        visible: GlobalStates.screenLocked || (!(activeWorkspaceWithFullscreen != undefined)) || !Config?.options.background.hideWhenFullscreen
+        readonly property bool fullscreenOver: activeWorkspaceWithFullscreen != undefined
 
         // Workspaces
         property HyprlandMonitor monitor: Hyprland.monitorFor(modelData)
@@ -109,25 +110,32 @@ Variants {
         property size shownSize: Qt.size(0, 0) // keeps its size meanwhile: the new picture may have another shape
         readonly property bool changing: shownWallpaper !== "" && shownWallpaper !== wallpaperPath
         function settleWallpaper() { shownWallpaper = wallpaperPath; }
+        // read already, not shown yet (Wallpapers.expect)
+        readonly property string early: shownWallpaper === "" || Wallpapers.coming === shownWallpaper || wallpaperSafetyTriggered || wallpaperIsVideo || GlobalStates.screenLocked ? "" : Wallpapers.coming
+        onEarlyChanged: if (early === "" && !changing && shownSize.width <= 0) nextWallpaper.source = "" // not chosen after all
         Component.onCompleted: settleWallpaper()
 
         onWallpaperPathChanged: {
             if (shownWallpaper !== "" && !bgRoot.wallpaperSafetyTriggered && !bgRoot.wallpaperIsVideo && !GlobalStates.screenLocked) {
                 if (shownSize.width <= 0) shownSize = Qt.size(wallpaper.width, wallpaper.height);
             } else settleWallpaper();
-            if (nextWallpaper && shownSize.width > 0 && !bgRoot.changing) { shownSize = Qt.size(0, 0); nextIn.stop(); nextWallpaper.source = ""; nextWallpaper.opacity = 0; } // back to the one on screen
+            if (nextWallpaper && shownSize.width > 0 && shownWallpaper === wallpaperPath) { // (changing is not up to date yet in here)
+                shownSize = Qt.size(0, 0); nextIn.stop(); nextWallpaper.source = ""; nextWallpaper.opacity = 0; } // back to the one on screen
             bgRoot.updateZoomScale();
             // Clock position gets updated after zoom scale is updated
         }
 
         // Wallpaper zoom scale
         function updateZoomScale() {
+            // not without a name (magick then waits for a picture on its input, for ever); one at a time, the last one counts
+            if (bgRoot.wallpaperPath === "" || getWallpaperSizeProc.running) return;
             getWallpaperSizeProc.path = bgRoot.wallpaperPath;
             getWallpaperSizeProc.running = true;
         }
         Process {
             id: getWallpaperSizeProc
             property string path: bgRoot.wallpaperPath
+            onRunningChanged: if (!running && path !== bgRoot.wallpaperPath) Qt.callLater(bgRoot.updateZoomScale)
             command: ["magick", "identify", "-ping", "-format", "%w %h", path] // -ping reads the header only (12 ms instead of 170 ms CPU for a 12 MB PNG, per screen and start)
             stdout: StdioCollector {
                 id: wallpaperSizeOutputCollector
@@ -222,7 +230,9 @@ Variants {
                 width: bgRoot.shownSize.width > 0 ? bgRoot.shownSize.width : bgRoot.scaledWallpaperWidth
                 height: bgRoot.shownSize.width > 0 ? bgRoot.shownSize.height : bgRoot.scaledWallpaperHeight
                 // Decode at the displayed size, not the file size (a 2912x1632 PNG is ~19 MB decoded)
-                pixels: Qt.size(Math.ceil(bgRoot.scaledWallpaperWidth), Math.ceil(bgRoot.scaledWallpaperHeight))
+                // and not in the next picture's shape while that one comes: the old file would be read again for nothing
+                pixels: bgRoot.changing && bgRoot.shownSize.width > 0 ? Qt.size(Math.ceil(bgRoot.shownSize.width), Math.ceil(bgRoot.shownSize.height))
+                    : Qt.size(Math.ceil(bgRoot.scaledWallpaperWidth), Math.ceil(bgRoot.scaledWallpaperHeight))
             }
 
             // the next picture fades in over the one on screen; then `wallpaper` takes it over and this one is dropped
@@ -234,12 +244,16 @@ Variants {
                 cache: false
                 smooth: false
                 fillMode: Image.PreserveAspectCrop
-                width: bgRoot.scaledWallpaperWidth
-                height: bgRoot.scaledWallpaperHeight
-                x: bgRoot.screen.width > width ? (bgRoot.screen.width - width) / 2 : -bgRoot.parallaxTotalPixelsX * wallpaper.usedFractionX
-                y: bgRoot.screen.height > height ? (bgRoot.screen.height - height) / 2 : -bgRoot.parallaxTotalPixelsY * wallpaper.usedFractionY
-                sourceSize: Qt.size(Math.ceil(width), Math.ceil(height))
-                Binding on source { when: bgRoot.changing; value: CF.FileUtils.fileUrl(bgRoot.wallpaperPath); restoreMode: Binding.RestoreNone }
+                // Its shape comes from the picture itself and it is asked for by the size it has to cover: with the size from
+                // getWallpaperSizeProc, which comes later, it was read a second time from the start
+                readonly property size cover: Qt.size(bgRoot.screen.width * bgRoot.parallaxRation, bgRoot.screen.height * bgRoot.parallaxRation)
+                readonly property real fit: implicitWidth > 0 && implicitHeight > 0 ? Math.max(cover.width / implicitWidth, cover.height / implicitHeight) : 0
+                width: fit > 0 ? implicitWidth * fit : cover.width
+                height: fit > 0 ? implicitHeight * fit : cover.height
+                x: bgRoot.screen.width > width ? (bgRoot.screen.width - width) / 2 : -(width - bgRoot.screen.width) * wallpaper.usedFractionX
+                y: bgRoot.screen.height > height ? (bgRoot.screen.height - height) / 2 : -(height - bgRoot.screen.height) * wallpaper.usedFractionY
+                sourceSize: Qt.size(Math.ceil(cover.width), Math.ceil(cover.height))
+                Binding on source { when: bgRoot.changing || bgRoot.early !== ""; value: CF.FileUtils.fileUrl(bgRoot.changing ? bgRoot.wallpaperPath : bgRoot.early); restoreMode: Binding.RestoreNone }
                 opacity: 0
                 retainWhileLoading: true
                 onOnChanged: if (on && opacity === 0) nextIn.restart()
@@ -455,7 +469,7 @@ Variants {
             delegate: WidgetWindow {
                 bgScreen: bgRoot.modelData
                 monitor: bgRoot.monitor
-                desktopShown: bgRoot.visible
+                desktopShown: true
             }
         }
         // Living desktop: its own click-through layer above the wallpaper (see LivingDesktop.qml)
@@ -464,7 +478,7 @@ Variants {
             component: LivingDesktop {
                 screen: bgRoot.modelData
                 monitor: bgRoot.monitor
-                desktopShown: bgRoot.visible
+                desktopShown: !bgRoot.fullscreenOver
             }
         }
     }

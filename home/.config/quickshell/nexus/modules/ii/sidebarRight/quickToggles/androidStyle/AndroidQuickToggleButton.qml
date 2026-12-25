@@ -205,19 +205,16 @@ GroupButton {
             toggleList[index].size = 3 - toggleList[index].size; // Alternate between 1 and 2
         }
 
-        function movePositionBy(offset) {
-            const index = root.buttonIndex;
+        function movePositionBy(buttonType, offset) {
             const toggleList = Config.options.sidebar.quickToggles.android.toggles;
-            const buttonType = root.buttonData.type;
-            const targetIndex = index + offset;
-            if (!toggleList.find(toggle => toggle.type === buttonType)) return;
-            if (targetIndex < 0 || targetIndex >= toggleList.length) return;
-            const temp = toggleList[index];
-            toggleList[index] = toggleList[targetIndex];
-            toggleList[targetIndex] = temp;
+            const index = toggleList.findIndex(toggle => toggle.type === buttonType);
+            if (index < 0) return;
+            const targetIndex = Math.max(0, Math.min(toggleList.length - 1, index + offset));
+            if (targetIndex === index) return;
+            toggleList.splice(targetIndex, 0, toggleList.splice(index, 1)[0]);
         }
 
-        onReleased: (event) => {
+        onClicked: (event) => {
             if (event.button === Qt.LeftButton)
                 toggleEnabled();
         }
@@ -228,14 +225,9 @@ GroupButton {
             toggleSize();
         }
         onWheel: (event) => {
-            const index = root.buttonIndex;
-            const toggleList = Config.options.sidebar.quickToggles.android.toggles;
-            const buttonType = root.buttonData.type;
-            if (event.angleDelta.y < 0) { // Move to right
-                movePositionBy(1);
-            } else if (event.angleDelta.y > 0) { // Move to left
-                movePositionBy(-1);
-            }
+            // down = to the right. The tile that was under the pointer first keeps moving, not the one that takes its place
+            const n = ScrollUtils.steps("tiles", root.buttonData.type, event);
+            if (n !== 0) movePositionBy(ScrollUtils.gesture.key, -n);
             event.accepted = true;
         }
     }

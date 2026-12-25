@@ -19,8 +19,8 @@ TextEdit {
     renderType: Text.NativeRendering
     color: Appearance.colors.colOnLayer2
     palette.link: Appearance.colors.colPrimary
-    selectedTextColor: Appearance.colors.colOnSecondaryContainer
-    selectionColor: Appearance.colors.colSecondaryContainer
+    selectedTextColor: Appearance.colors.colOnSelected
+    selectionColor: Appearance.colors.colSelected
     font.family: Appearance.font.family.reading
     font.pixelSize: Appearance.font.pixelSize.small
     font.hintingPreference: Font.PreferNoHinting

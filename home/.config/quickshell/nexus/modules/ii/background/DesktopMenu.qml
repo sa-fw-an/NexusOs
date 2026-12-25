@@ -10,6 +10,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import qs.modules.common.act
 
 /**
  * NexusOS desktop (wallpaper) right-click menu.
@@ -35,10 +36,9 @@ Scope {
     // the empty desktop of custom/showdesktop.lua
     readonly property bool desktopShown: (Hyprland.focusedWorkspace?.name ?? "").startsWith("nx-desktop-")
     readonly property var desktopEntries: [
-        { icon: "terminal", text: Translation.tr("New terminal"), run: () => Quickshell.execDetached({ command: ["kitty", "--directory", root.home], workingDirectory: root.home }) },
-        { icon: "folder_open", text: Translation.tr("Open home"), run: () => Quickshell.execDetached({ command: ["nautilus", "--new-window", root.home], workingDirectory: root.home }) },
+        { icon: "folder_open", text: Translation.tr("Open Files"), run: () => Act.launch(["nautilus", "--new-window", root.home], Translation.tr("Couldn't open Files")) },
         { separator: true },
-        { icon: "wallpaper", text: Translation.tr("Change wallpaper"), run: () => Quickshell.execDetached([root.settingsScript, "Appearance"]) },
+        { icon: "wallpaper", text: Translation.tr("Change wallpaper"), run: () => Quickshell.execDetached([root.settingsScript, "Wallpaper"]) },
         { icon: "monitor", text: Translation.tr("Display settings"), run: () => Quickshell.execDetached([root.settingsScript, "Displays"]) },
         { icon: "settings", text: Translation.tr("Settings"), run: () => Quickshell.execDetached([root.settingsScript]) },
         ...(root.widgetsHere ? [{ icon: "widgets", text: Translation.tr("Widgets"), run: () => WidgetRegistry.openStore(root.screen?.name ?? "") }] : []),
@@ -49,9 +49,11 @@ Scope {
           // the circle wipe freezes a frame of the screen: let the menu unmap first
           instant: true, delay: 70, run: () => MaterialThemeLoader.toggleLightDark() },
         { icon: "desktop_windows", text: root.desktopShown ? Translation.tr("Bring windows back") : Translation.tr("Show desktop"),
-          instant: true, delay: 70, run: () => Quickshell.execDetached([root.home + "/.local/bin/nexus-show-desktop"]) },
-        { icon: "grid_view", text: Translation.tr("Mission Control"), run: () => Quickshell.execDetached(["qs", "-c", "mission", "ipc", "call", "mission", "open"]) },
-        { icon: "lock", text: Translation.tr("Lock screen"), instant: true, delay: 70, run: () => Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "lock", "activate"]) },
+          instant: true, delay: 70, run: () => Act.run([root.home + "/.local/bin/nexus-show-desktop"], Translation.tr("Couldn't show the desktop")) },
+        { icon: "grid_view", text: Translation.tr("Mission Control"), run: () => Act.launch(["qs", "-c", "mission", "ipc", "call", "mission", "open"], Translation.tr("Couldn't open Mission Control")) },
+        { icon: "terminal", text: Translation.tr("New terminal"), run: () => Act.launch(["env", "-C", root.home, "kitty", "--directory", root.home], Translation.tr("Couldn't open a terminal")) },
+        { separator: true },
+        { icon: "lock", text: Translation.tr("Lock screen"), instant: true, delay: 70, run: () => Quickshell.execDetached([Act.tool, "--lock"]) },
     ]
 
     function popupWith(x, y, list) {
@@ -68,8 +70,8 @@ Scope {
     }
     function close() {
         if (!open) return;
+        fadeOut.restart(); // first: the window lives as long as one of the two is true
         open = false;
-        fadeOut.restart();
     }
     function trigger(i) {
         const e = entries[i];

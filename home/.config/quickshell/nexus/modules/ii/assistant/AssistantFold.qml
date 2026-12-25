@@ -92,8 +92,8 @@ Rectangle {
                 font.family: Appearance.font.family.monospace
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 color: Appearance.colors.colSubtext
-                selectedTextColor: Appearance.colors.colOnSecondaryContainer
-                selectionColor: Appearance.colors.colSecondaryContainer
+                selectedTextColor: Appearance.colors.colOnSelected
+                selectionColor: Appearance.colors.colSelected
             }
         }
     }

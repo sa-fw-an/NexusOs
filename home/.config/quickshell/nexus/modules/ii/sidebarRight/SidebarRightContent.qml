@@ -1,5 +1,6 @@
 import qs
 import qs.services
+import qs.services.bluetooth
 import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
@@ -126,15 +127,8 @@ Item {
     ToggleDialog {
         shownPropertyString: "showBluetoothDialog"
         dialog: BluetoothDialog {}
-        onShownChanged: {
-            if (!Bluetooth.defaultAdapter) return;
-            if (!shown) {
-                if (Bluetooth.defaultAdapter.discovering) Bluetooth.defaultAdapter.discovering = false;
-            } else {
-                Bluetooth.defaultAdapter.enabled = true;
-                if (!Bluetooth.defaultAdapter.discovering) Bluetooth.defaultAdapter.discovering = true;
-            }
-        }
+        onShownChanged: if (shown && Bluetooth.defaultAdapter) Bluetooth.defaultAdapter.enabled = true
+        readonly property BluetoothSearchUser searchUser: BluetoothSearchUser { active: root.showBluetoothDialog }
     }
 
     ToggleDialog {

@@ -8,6 +8,8 @@ GroupButton {
     property bool activated: false
     toggled: activated
     baseWidth: height
+    Keys.onReturnPressed: button.click()
+    Keys.onEnterPressed: button.click()
     colBackgroundHover: Appearance.colors.colSecondaryContainerHover
     colBackgroundActive: Appearance.colors.colSecondaryContainerActive
 

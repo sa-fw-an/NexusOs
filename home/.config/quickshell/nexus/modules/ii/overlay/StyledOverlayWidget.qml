@@ -8,6 +8,7 @@ import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.common.widgets.widgetCanvas
+import qs.modules.ii.background.widgets.place
 
 /*
  * To make an overlay widget:
@@ -30,7 +31,7 @@ AbstractOverlayWidget {
     required property var modelData
     readonly property string identifier: modelData.identifier
     readonly property string materialSymbol: modelData.materialSymbol ?? "widgets"
-    property string title: identifier.replace(/([A-Z])/g, " $1").replace(/^./, function(str){ return str.toUpperCase(); })
+    property string title: modelData.name ?? identifier.replace(/([A-Z])/g, " $1").replace(/^./, function(str){ return str.toUpperCase(); })
     property var persistentStateEntry: Persistent.states.overlay[identifier]
     property real radius: Appearance.rounding.windowRounding
     property real minimumWidth: contentItem.implicitWidth
@@ -53,8 +54,8 @@ AbstractOverlayWidget {
     property int resizeYDirection: getYResizeDirection(mouseY)
     draggable: GlobalStates.overlayOpen
     drag.target: undefined
-    animateXPos: !dragHandler.active
-    animateYPos: !dragHandler.active
+    animateXPos: !dragHandler.active || gaveUp
+    animateYPos: !dragHandler.active || gaveUp
     z: dragHandler.active ? 2 : 1
     cursorShape: {
         if (dragHandler.active) return root.resizing ? cursorShape : Qt.ArrowCursor;
@@ -84,7 +85,10 @@ AbstractOverlayWidget {
         maximumX: root.parent?.width - root.width
         maximumY: root.parent?.height - root.height
     }
-    opacity: (GlobalStates.overlayOpen || !clickthrough) ? 1.0 : Config.options.overlay.clickthroughOpacity
+    readonly property real presence: actuallyPinned ? 1 : OverlayContext.fade // a pinned one was there before and stays
+    opacity: presence * ((GlobalStates.overlayOpen || !clickthrough) ? 1.0 : Config.options.overlay.clickthroughOpacity)
+
+    readonly property real frame: actuallyPinned ? OverlayContext.fade : OverlayContext.present ? 1 : 0 // title and border; the rest fades as a whole
 
     // Guarded states & registration funcs
     property bool open: Persistent.states.overlay.open
@@ -115,8 +119,11 @@ AbstractOverlayWidget {
     }
 
     // Hooks
+    onReleased: if (!dragHandler.active) root.resizing = false
+    onCanceled: if (!dragHandler.active) root.resizing = false
     onPressed: (event) => {
         // We're only interested in handling resize here
+        root.resizing = false; // left over from a press on the edge without a drag: the next drag of the title resized instead of moving
         // Early returns
         if (!root.resizable) return;
         if (root.resizeMargin < event.x && event.x < root.width - root.resizeMargin &&
@@ -149,11 +156,12 @@ AbstractOverlayWidget {
     DragHandler {
         id: dragHandler
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        target: (root.draggable && !root.resizing) ? root : null
+        target: (root.draggable && !root.resizing && !root.gaveUp) ? root : null
         onActiveChanged: { // Handle drag release
             if (!active) {
                 root.resizing = false;
-                root.savePosition();
+                if (!root.gaveUp) root.savePosition();
+                root.gaveUp = false;
             }
         }
         xAxis.minimum: 0
@@ -161,6 +169,20 @@ AbstractOverlayWidget {
         yAxis.minimum: 0
         yAxis.maximum: root.parent?.height - root.height
     }
+    // Esc while it is moved or resized: it glides back as it was, and the overlay stays open. The hand is empty from then on, until it lets go
+    property bool gaveUp: false
+    function giveUp() {
+        if (!dragHandler.active) return;
+        gaveUp = true;
+        if (root.resizing) { // only then was the size written over; as it is declared below
+            contentContainer.implicitWidth = Qt.binding(() => Math.max(root.persistentStateEntry.width, root.minimumWidth));
+            contentContainer.implicitHeight = Qt.binding(() => Math.max(root.persistentStateEntry.height, root.minimumHeight));
+        }
+        root.resizing = false;
+        root.x = Math.round(persistentStateEntry.x);
+        root.y = Math.round(persistentStateEntry.y);
+    }
+    WhileHeld { of: root; on: dragHandler.active && !root.gaveUp; cursorShape: root.cursorShape; onGiveUp: root.giveUp() }
 
     function close() {
         Persistent.states.overlay.open = Persistent.states.overlay.open.filter(type => type !== root.identifier);
@@ -189,7 +211,7 @@ AbstractOverlayWidget {
         root.savePosition(targetX, targetY)
     }
 
-    visible: GlobalStates.overlayOpen || actuallyPinned
+    visible: OverlayContext.present || actuallyPinned
     implicitWidth: contentColumn.implicitWidth + resizeMargin * 2
     implicitHeight: contentColumn.implicitHeight + resizeMargin * 2
 
@@ -199,12 +221,12 @@ AbstractOverlayWidget {
             fill: parent
             margins: root.resizeMargin
         }
-        color: ColorUtils.transparentize(Appearance.colors.colLayer1Base, (root.fancyBorders && GlobalStates.overlayOpen) ? 0 : 1)
+        color: ColorUtils.transparentize(Appearance.colors.colLayer1Base, root.fancyBorders ? 1 - root.frame : 1)
         radius: root.radius
-        border.color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, GlobalStates.overlayOpen ? 0 : 1)
+        border.color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 1 - root.frame)
         border.width: 1
 
-        layer.enabled: GlobalStates.overlayOpen
+        layer.enabled: OverlayContext.present
         layer.effect: OpacityMask {
             maskSource: Rectangle {
                 width: border.width
@@ -222,7 +244,7 @@ AbstractOverlayWidget {
             // Title bar
             Rectangle {
                 id: titleBar
-                opacity: GlobalStates.overlayOpen ? 1 : 0
+                opacity: root.frame
                 Layout.fillWidth: true
                 implicitWidth: titleBarRow.implicitWidth + root.padding * 2
                 implicitHeight: titleBarRow.implicitHeight + root.padding * 2

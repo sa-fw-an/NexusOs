@@ -174,7 +174,6 @@ Item {
                 text: b.player?.trackArtist ?? ""
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 color: Kit.c.colOnSecondaryContainer
-                opacity: 0.8
                 elide: Text.ElideRight
             }
         }

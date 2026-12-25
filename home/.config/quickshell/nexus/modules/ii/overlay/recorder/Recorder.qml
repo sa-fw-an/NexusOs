@@ -7,6 +7,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.ii.overlay
+import qs.modules.common.act
 
 StyledOverlayWidget {
     id: root
@@ -40,7 +41,7 @@ StyledOverlayWidget {
                     name: "Screenshot"
                     onClicked: {
                         GlobalStates.overlayOpen = false;
-                        Quickshell.execDetached(["bash", "-c", "grim - | wl-copy"]);
+                        Act.run(["bash", "-c", "set -o pipefail; grim - | wl-copy"], Translation.tr("The screenshot was not copied"));
                     }
                 }
 

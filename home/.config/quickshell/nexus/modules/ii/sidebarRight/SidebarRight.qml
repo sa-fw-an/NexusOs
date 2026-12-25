@@ -38,6 +38,7 @@ Scope {
                 GlobalFocusGrab.removeDismissable(panelWindow);
             }
         }
+        Component.onDestruction: GlobalFocusGrab.removeDismissable(panelWindow)
         Connections {
             target: GlobalFocusGrab
             function onDismissed() {

@@ -6,6 +6,7 @@ import qs.services
 import qs.modules.ii.background.widgets
 import qs.modules.ii.background.widgets.place
 import qs.services.perfcount
+import qs.modules.common.motion
 
 /**
  * One desktop widget instance in its OWN layer-shell surface (Bottom layer, above the wallpaper,
@@ -64,7 +65,8 @@ PanelWindow {
     // two size changes per move instead of one per frame.
     readonly property size need: {
         if (!w || w.width <= 0) return Qt.size(1, 1);
-        let right = w.targetX + w.width, bottom = w.targetY + w.height;
+        // the size it goes to: with the animated one the surface changed at every frame
+        let right = w.targetX + (w.box?.w ?? w.width), bottom = w.targetY + (w.box?.h ?? w.height);
         if (folded) right = Math.max(right, right + w.foldDx);
         if (note.visible) bottom += note.height + 8;
         return Qt.size(Math.min(sw, Math.ceil(right + pad)), Math.min(sh, Math.ceil(bottom + pad)));
@@ -75,7 +77,7 @@ PanelWindow {
     implicitHeight: full ? sh : Math.max(kept.height, need.height)
 
     // input only over the widget (whole surface while dragged)
-    Item { id: hit; x: win.w ? win.w.targetX - 6 : 0; y: win.w ? win.w.targetY - 6 : 0; width: win.w ? win.w.width + 12 : 0; height: win.w ? win.w.height + 12 : 0 }
+    Item { id: hit; x: win.w ? win.w.targetX - 6 : 0; y: win.w ? win.w.targetY - 6 : 0; width: win.w && !win.leaving ? win.w.width + 12 : 0; height: win.w && !win.leaving ? win.w.height + 12 : 0 }
     property Region hitRegion: Region { item: hit }
     mask: moving ? null : hitRegion
 
@@ -84,9 +86,15 @@ PanelWindow {
     // layer surface above the ones mapped before it, so show 200 ms AFTER the wallpaper (re)maps.
     readonly property bool wanted: desktopShown && !GlobalStates.screenLocked
     property bool shown: false
+    // Added now (not at login): the wallpaper is long there, so no waiting, and it is seen growing in. Removed: the other way.
+    readonly property bool leaving: WidgetRegistry.leaving[uid] !== undefined
+    property bool arrived: !WidgetRegistry.started
+    property real presence: arrived && !leaving ? 1 : 0
+    Behavior on presence { Anim { type: win.leaving ? Anim.EmphasizedAccel : Anim.EmphasizedDecel } }
+    onShownChanged: if (shown) arrived = true
     onWantedChanged: if (!wanted) { if (mine) { w?.cancelMove(); WidgetRegistry.cancelMove(); } shown = false; showDelay.stop(); } else showDelay.restart()
     Timer { id: showDelay; interval: 200; onTriggered: win.shown = win.wanted }
-    Component.onCompleted: showDelay.start()
+    Component.onCompleted: if (arrived) showDelay.start(); else shown = wanted
     visible: shown
 
     Item {
@@ -131,6 +139,13 @@ PanelWindow {
             shown: win.mine && win.full
             radius: win.w?.look.radius ?? 0
         }
+        Item {
+            anchors.fill: parent
+            opacity: win.presence
+            transform: Scale {
+                origin.x: (win.w?.targetX ?? 0) + (win.w?.width ?? 0) / 2; origin.y: (win.w?.targetY ?? 0) + (win.w?.height ?? 0) / 2
+                xScale: 0.85 + 0.15 * win.presence; yScale: xScale
+            }
         RegistryWidgetLoader {
             id: loader
             instanceUid: win.uid
@@ -139,6 +154,7 @@ PanelWindow {
             desktopShown: win.wanted && !win.covered
             hostOffsetX: 0
             hostOffsetY: 0
+        }
         }
         NoteLine { // what the keys do, or why nothing changed
             id: note

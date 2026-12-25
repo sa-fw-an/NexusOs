@@ -15,7 +15,7 @@ DeskWidget {
     readonly property bool low: Battery.isLowAndNotCharging
     readonly property real secs: Battery.isCharging ? Battery.timeToFull : Battery.onAc ? 0 : Battery.timeToEmpty
     readonly property string stateText: !have ? Translation.tr("No battery") : Battery.isCharging ? Translation.tr("Charging")
-        : Battery.onAc ? Translation.tr("Plugged in") : Translation.tr("On battery")
+        : Battery.chargeState === 4 ? Translation.tr("Fully charged") : Battery.onAc ? Translation.tr("Plugged in, not charging") : Translation.tr("On battery")
 
     cookie: Component { ChargeShape {} }
     body: Component {

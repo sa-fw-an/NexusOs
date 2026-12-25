@@ -8,12 +8,12 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.ii.overlay
+import qs.services.dashboard.notes
 
 OverlayBackground {
     id: root
 
     property alias content: textInput.text
-    property bool pendingReload: false
     property var copyListEntries: []
     property string lastParsedCopylistText: ""
     property var parsedCopylistLines: []
@@ -21,14 +21,19 @@ OverlayBackground {
     property real maxCopyButtonSize: 20
 
     Component.onCompleted: {
-        noteFile.reload();
+        Notes.load();
+        root.showNote();
         updateCopyListEntries();
     }
 
-    function saveContent() {
-        if (!textInput)
+    // one note, shared with the Dashboard's Board: Notes reads and saves it
+    function showNote() {
+        if (root.content === Notes.text)
             return;
-        noteFile.setText(root.content);
+        const cursor = textInput.cursorPosition;
+        root.content = Notes.text;
+        root.applySelection(cursor, cursor);
+        Qt.callLater(root.updateCopyListEntries);
     }
 
     function focusAtEnd() {
@@ -163,13 +168,13 @@ OverlayBackground {
                 selectByMouse: true
                 persistentSelection: true
                 textFormat: TextEdit.PlainText
+                readOnly: !Notes.ready // unreadable file: nothing typed could be kept
                 background: null
                 padding: Appearance.spacing.xl
 
                 onTextChanged: {
-                    if (textInput.activeFocus) {
-                        saveDebounce.restart();
-                    }
+                    if (textInput.activeFocus)
+                        Notes.edit(root.content);
                     root.scheduleCopylistUpdate(true);
                 }
                 
@@ -238,16 +243,9 @@ OverlayBackground {
             Layout.fillWidth: true
             Layout.margins: Appearance.spacing.l
             horizontalAlignment: Text.AlignRight
-            text: saveDebounce.running ? Translation.tr("Saving...") : Translation.tr("Saved    ")
+            text: Notes.saving ? Translation.tr("Saving...") : Translation.tr("Saved    ")
             color: Appearance.colors.colSubtext
         }
-    }
-
-    Timer {
-        id: saveDebounce
-        interval: 500
-        repeat: false
-        onTriggered: saveContent()
     }
 
     Timer {
@@ -257,35 +255,8 @@ OverlayBackground {
         onTriggered: updateCopylistPositions()
     }
 
-    FileView {
-        id: noteFile
-        path: Qt.resolvedUrl(Directories.notesPath)
-        onLoaded: {
-            root.content = noteFile.text();
-            if (root.content !== root.content) {
-                const previousCursor = textInput.cursorPosition;
-                const previousAnchor = textInput.selectionStart;
-                root.content = root.content;
-                applySelection(previousCursor, previousAnchor);
-            }
-            if (pendingReload) {
-                pendingReload = false;
-                Qt.callLater(root.focusAtEnd);
-            }
-            Qt.callLater(root.updateCopyListEntries);
-        }
-        onLoadFailed: error => {
-            if (error === FileViewError.FileNotFound) {
-                root.content = "";
-                noteFile.setText(root.content);
-                if (pendingReload) {
-                    pendingReload = false;
-                    Qt.callLater(root.focusAtEnd);
-                }
-                Qt.callLater(root.updateCopyListEntries);
-            } else {
-                console.log("[Overlay Notes] Error loading file: " + error);
-            }
-        }
+    Connections {
+        target: Notes
+        function onTextChanged() { root.showNote(); }
     }
 }

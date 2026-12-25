@@ -8,6 +8,7 @@ import qs.modules.common.functions
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.modules.common.store
 
 /**
  * Chat with a local agent that speaks the Agent Client Protocol (`<agent> acp`, `--acp` and the like).
@@ -175,11 +176,12 @@ Singleton {
             if (e.kind === "step" && e.status === "running") e.status = "failed";
             if (e.kind === "approval" && e.status === "waiting") e.status = "expired";
         });
-        if (root.stopping || reason === "cancelled") root.add("notice", { text: Translation.tr("Stopped.") });
-        else if (error) root.fail(root.errorText(error));
+        if (root.stopping || reason === "cancelled") root.add("notice", { text: Translation.tr("Stopped."), detail: root.takeInterrupted() });
+        else if (error) root.fail(error.ours ? error.detail ?? "" : root.errorText(error), error.ours);
         else if (reason === "refusal") root.add("notice", { text: Translation.tr("%1 declined to answer this.").arg(root.name) });
         else if (reason === "max_tokens" || reason === "max_turn_requests") root.add("notice", { text: Translation.tr("The answer reached its length limit."), action: { label: Translation.tr("Continue"), send: Translation.tr("Continue") } });
-        else if (!answered) root.fail(Translation.tr("%1 finished without an answer.").arg(root.name));
+        else if (root.errorSentAsAnswer()) root.fail("");
+        else if (!answered) root.fail("", Translation.tr("%1 finished without an answer. Try again.").arg(root.name));
         root.stopping = false;
         root.addLinks();
         root.save();
@@ -197,21 +199,77 @@ Singleton {
         const data = error?.data;
         return String((typeof data === "string" ? data : data?.details ?? data?.message) ?? error?.message ?? "");
     }
-    // An error in plain words: the config may explain the agent's own ones, the rest keeps its text.
-    function fail(raw) {
-        for (const m of root.agent?.messages ?? []) {
-            const hit = root.matches(m.match, raw);
-            if (!hit) continue;
+    // What providers say when they cannot answer: the one sentence that is true, and what helps. The first match counts,
+    // the text itself stays under "Details". `net` = it did not get through: then this computer's own connection is looked at.
+    readonly property var commonErrors: [
+        { match: "\\b402\\b|insufficient.{0,3}(credit|balance|funds|quota)|payment required", text: Translation.tr("The account of the AI service has no credit left. Add some there, or choose a free model in the setup of %1.").arg(root.name) },
+        { match: "\\b429\\b|rate.?limit|too many requests|quota|overloaded|\\b529\\b", text: Translation.tr("The AI service has no room for more questions now. Wait a few minutes, then try again.") },
+        { match: "\\b401\\b|unauthori[sz]ed|(invalid|incorrect|expired).{0,20}key|no.{0,12}api.?key|authentication", text: Translation.tr("The AI service did not accept the key of this computer. Enter a valid key in the setup of %1, then try again.").arg(root.name) },
+        { match: "\\b404\\b|no endpoints found|model.{0,60}(not found|does not exist|deprecated|no longer)", text: Translation.tr("The AI model is not offered any more. Choose another one in the setup of %1, then try again.").arg(root.name) },
+        { match: "(127\\.0\\.0\\.1|localhost|\\[::1\\]).{0,120}(refused|connect)|(refused|connect).{0,120}(127\\.0\\.0\\.1|localhost|\\[::1\\])", text: Translation.tr("A part of %1 is not running on this computer. Try again; if that does not help, restart the computer.").arg(root.name) },
+        { match: "could not resolve|name resolution|getaddrinfo|network is unreachable|no route to host|connection.{0,12}(refused|reset|error|failed)|failed to connect|ENOTFOUND|EAI_AGAIN|offline", net: true, text: Translation.tr("The AI service cannot be reached, although this computer is connected. Try again in a few minutes.") },
+        { match: "timed? ?out|timeout|\\b50[0234]\\b|bad gateway|service unavailable|internal server error", net: true, text: Translation.tr("The AI service has a fault or did not answer in time. Try again in a few minutes.") },
+        { match: "\\b403\\b|forbidden", text: Translation.tr("The AI service refused this question. Ask it in another way, or try again.") }
+    ]
+    readonly property bool offline: Network.known && Network.available && !Network.ethernet && Network.wifiStatus !== "connected" && (Network.networkName === "" || Network.wifiStatus === "limited")
+    function cause(raw) {
+        const known = root.commonErrors.find(m => root.matches(m.match, raw));
+        return root.offline && (!known || known.net) ? { text: Translation.tr("This computer is not connected to the internet. Connect it, then try again.") } : known;
+    }
+    // Some agents send the provider's error as an answer and end the turn with a second one that says less:
+    // the first one is the reason. It must look like an error, an answer about errors is left alone.
+    function looksLikeError(text) {
+        return text.length <= 1500 && (/provider said|rate-limited every|\bAPI (call|request|connection) (failed|error)|\bHTTP[ :]*[45]\d\d\b|error code: ?[45]\d\d/i.test(text)
+            || text.length < 400 && /^\W*((api|connection|provider|authentication|model) )?(error|failed)\b/i.test(text) && root.commonErrors.some(m => root.matches(m.match, text)));
+    }
+    function errorSentAsAnswer() {
+        const last = root.entries[root.entries.length - 1];
+        return last?.kind === "answer" && root.looksLikeError(last.text) ? last : null;
+    }
+    // A chat from the list repeats such errors as answers, too: the same plain words there, without a button.
+    function explainOld() {
+        root.entries.filter(e => e.kind === "answer").forEach(e => {
+            const stopped = e.text.length <= 400 && /^\W*operation interrupted/i.test(e.text);
+            if (!stopped && !root.looksLikeError(e.text)) return;
+            const known = root.commonErrors.find(m => root.matches(m.match, e.text));
+            e.detail = root.plain(e.text).trim();
+            e.text = stopped ? Translation.tr("Stopped.") : known && !known.net ? known.text : Translation.tr("%1 could not answer this at that time.").arg(root.name);
+            e.kind = "notice";
+        });
+    }
+    // After Stop some agents send what they were doing as an answer ("Operation interrupted: retrying API call ..."): it goes under "Details".
+    function takeInterrupted() {
+        const last = root.entries[root.entries.length - 1];
+        if (last?.kind !== "answer" || last.text.length > 400 || !/^\W*operation interrupted/i.test(last.text)) return "";
+        root.entries = root.entries.filter(e => e !== last);
+        last.destroy(1000);
+        return root.plain(last.text).trim();
+    }
+    // One notice for a failed answer: what is true, what helps, "Try again"; what the agent really said is under "Details".
+    // First the agent's own errors that have a fix of their own (config), then the known causes, then the config's other words.
+    // `ours`: a sentence from here, already plain; raw is then only for the details.
+    function fail(raw, ours) {
+        const sent = root.errorSentAsAnswer();
+        if (sent) {
+            raw = raw && raw !== sent.text ? `${sent.text}\n${raw}` : sent.text;
+            root.entries = root.entries.filter(e => e !== sent);
+            sent.destroy(1000);
+        }
+        const detail = root.plain(raw).trim(), retry = { label: Translation.tr("Try again"), retry: true };
+        const own = (root.agent?.messages ?? []).map(m => ({ m: m, hit: root.matches(m.match, raw) })).filter(o => o.hit);
+        const special = own.find(o => o.m.send || o.m.button === "");
+        const known = special ? null : root.cause(raw);
+        if (special || (own.length > 0 && !known && !ours)) {
+            const m = (special ?? own[0]).m, hit = (special ?? own[0]).hit;
             // some agents also send the error as an answer: the notice replaces it
             const last = root.entries[root.entries.length - 1];
             if (last?.kind === "answer" && root.matches(m.match, last.text)) root.entries = root.entries.slice(0, -1);
             const question = root.entries.filter(e => e.kind === "user").pop();
-            const action = m.button === "" ? null : m.send ? { again: m.again ? question?.detail || question?.text || "" : "", label: m.button ?? Translation.tr("Fix"), send: m.send.replace(/\$(\d)/g, (_, n) => hit[Number(n)] ?? "") }
-                : { label: Translation.tr("Try again"), retry: true };
-            root.add("notice", { text: m.text, action: action });
+            const action = m.button === "" ? null : m.send ? { again: m.again ? question?.detail || question?.text || "" : "", label: m.button ?? Translation.tr("Fix"), send: m.send.replace(/\$(\d)/g, (_, n) => hit[Number(n)] ?? "") } : retry;
+            root.add("notice", { text: m.text, action: action, detail: detail });
             return;
         }
-        root.add("notice", { text: raw || Translation.tr("Something went wrong."), action: { label: Translation.tr("Try again"), retry: true } });
+        root.add("notice", { text: known?.text ?? ours ?? Translation.tr("%1 could not finish this answer. Try again.").arg(root.name), detail: detail, action: retry });
     }
     function runAction(entry) {
         if (root.turn || root.serviceBusy || !entry.action) return;
@@ -243,6 +301,11 @@ Singleton {
             link.answerPermission(e.requestId, "");
         });
     }
+    Timer { // free models may need a minute: say that it is not stuck, and how to end it
+        interval: 12000
+        running: root.turn && root.stage === Translation.tr("Waiting for an answer")
+        onTriggered: root.stage = Translation.tr("Still waiting. Free models can take a minute; Stop ends it.")
+    }
     Timer { // an agent that does not react to Stop is let go; the next question starts it again
         id: stopTimer
         interval: 20000
@@ -251,7 +314,7 @@ Singleton {
     Timer {
         id: startTimer
         interval: 120000
-        onTriggered: { root.turnSerial++; root.onReady = []; root.endTurn({ message: Translation.tr("%1 did not start in time.").arg(root.name) }, ""); link.stop(); }
+        onTriggered: { root.turnSerial++; root.onReady = []; root.endTurn({ ours: Translation.tr("%1 did not start in time. Try again; if that does not help, restart the computer.").arg(root.name) }, ""); link.stop(); }
     }
 
     // ---- connection and session
@@ -317,6 +380,7 @@ Singleton {
                 root.turn = false;
                 root.stage = "";
                 if (error) root.fail(root.errorText(error));
+                else root.explainOld();
                 root.save();
             });
         });
@@ -371,8 +435,8 @@ Singleton {
             const early = startTimer.running;
             root.turnSerial++;
             if (detail) console.warn("[Assistant]", root.name, "ended:", detail.split("\n").pop());
-            root.endTurn({ message: early ? Translation.tr("%1 could not be started.").arg(root.name)
-                : Translation.tr("%1 stopped in the middle of the answer. The chat is kept.").arg(root.name) }, "");
+            root.endTurn({ detail: detail, ours: early ? Translation.tr("%1 did not start on this computer. Try again; if that does not help, restart the computer.").arg(root.name)
+                : Translation.tr("%1 stopped in the middle of the answer. The chat is kept. Try again starts it anew.").arg(root.name) }, "");
         }
     }
 
@@ -539,12 +603,11 @@ Singleton {
 
     // ---- the chat on screen survives a restart of the shell
     readonly property string folder: FileUtils.trimFileProtocol(`${Directories.state}/user/ai/agents`)
-    FileView {
+    SafeFile {
+        history: false // cleared means gone
         id: file
+        label: "last chat with the assistant"
         path: root.available ? `${root.folder}/last.json` : ""
-        preload: false
-        blockLoading: true
-        printErrors: false
     }
     Process { id: makeFolder; command: ["mkdir", "-p", "-m", "700", root.folder]; onExited: root.save() }
     property bool folderReady: false

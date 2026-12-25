@@ -2,7 +2,9 @@ import QtQuick
 
 // Picks something up with the left button of a MouseArea and carries it 1:1.
 // It moves after `threshold` px, keeps the exact point it was taken at, and gives up on a right click,
-// on cancel() (Esc) or when the pointer is lost. Only a release of the left button drops.
+// on Esc (when its window gets the keys) or when the pointer is lost. Only a release of the left button drops.
+// One rule for every drag of the shell: giving up puts everything back as it was (onCancelled does that),
+// and so does letting go where nothing takes it. Icons, cards, widgets, sliders and swipes all use this file.
 // (MouseArea's own drag loses the first pixels and can't be cancelled.)
 // No Quickshell types, so tests/tst_grab.qml can run it offscreen.
 Item {
@@ -12,6 +14,7 @@ Item {
     property Item item: area              // what is carried (its place at the press gives the offset)
     property int threshold: 5
     property bool armed: true             // false: nothing can be picked up
+    property int along: 0                 // Qt.Horizontal / Qt.Vertical: only a movement that way picks it up
 
     property bool active: false
     property bool swallow: false          // cancelled, but a button is still down: no click, no menu
@@ -41,7 +44,7 @@ Item {
     }
     function move(x, y) {
         if (!down) return;
-        if (!active && Math.hypot(x - startX, y - startY) < threshold) return;
+        if (!active && (along === Qt.Horizontal ? Math.abs(x - startX) : along === Qt.Vertical ? Math.abs(y - startY) : Math.hypot(x - startX, y - startY)) < threshold) return;
         px = x; py = y;
         if (!active) { active = true; started(); }
         moved();
@@ -60,7 +63,7 @@ Item {
         cancelled();
     }
     onArmedChanged: if (!armed) cancel()
-
+    WhileHeld { of: grab.space; on: grab.active; cursorShape: grab.area.cursorShape; onGiveUp: grab.cancel() }
     Connections {
         target: grab.area
         function onPressed(mouse) {
@@ -69,7 +72,7 @@ Item {
                 else if (!(grab.area.pressedButtons & Qt.LeftButton)) grab.swallow = false; // a click of its own
                 return;
             }
-            if (mouse.button !== Qt.LeftButton) return;
+            if (mouse.button !== Qt.LeftButton || !grab.area.pressed) return; // the area's own handler hid it: already canceled
             const p = grab.area.mapToItem(grab.space, mouse.x, mouse.y);
             grab.press(p.x, p.y);
         }

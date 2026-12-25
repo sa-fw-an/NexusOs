@@ -3,6 +3,7 @@ import qs.services
 import qs.services.dashboard
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.panelmotion
 import QtQuick
 import Quickshell.Io
 import Quickshell
@@ -95,8 +96,9 @@ Scope { // Scope
         
         sourceComponent: PanelWindow { // Window
             id: panelWindow
-            visible: GlobalStates.sidebarLeftOpen
-            
+            visible: motion.mapped
+            PanelMotion { id: motion; wanted: GlobalStates.sidebarLeftOpen }
+
             property bool extend: false
             property real sidebarWidth: panelWindow.extend ? Appearance.sizes.sidebarWidthExtended : Appearance.sizes.sidebarWidth
             property var contentParent: sidebarLeftBackground
@@ -110,7 +112,7 @@ Scope { // Scope
             implicitWidth: Appearance.sizes.sidebarWidthExtended + Appearance.sizes.elevationMargin
             WlrLayershell.namespace: "quickshell:sidebarLeft"
             // Hyprland 0.49: OnDemand is Exclusive, Exclusive just breaks click-outside-to-close
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+            WlrLayershell.keyboardFocus: GlobalStates.sidebarLeftOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             color: "transparent"
 
             anchors {
@@ -119,17 +121,19 @@ Scope { // Scope
                 bottom: true
             }
 
-            mask: Region {
-                item: sidebarLeftBackground
-            }
+            mask: GlobalStates.sidebarLeftOpen ? openMask : passThrough
+            Region { id: openMask; item: sidebarLeftBackground }
+            Region { id: passThrough } // while it leaves
 
-            onVisibleChanged: {
-                if (visible) {
+            readonly property bool holds: visible && GlobalStates.sidebarLeftOpen // not when the fade is over: Hyprland gives the keyboard back once, when the panel lets go of it, and a grab that is still held refuses that
+            onHoldsChanged: {
+                if (holds) {
                     GlobalFocusGrab.addDismissable(panelWindow);
                 } else {
                     GlobalFocusGrab.removeDismissable(panelWindow);
                 }
             }
+            Component.onDestruction: GlobalFocusGrab.removeDismissable(panelWindow)
             Connections {
                 target: GlobalFocusGrab
                 function onDismissed() {
@@ -141,9 +145,13 @@ Scope { // Scope
             StyledRectangularShadow {
                 target: sidebarLeftBackground
                 radius: sidebarLeftBackground.radius
+                opacity: motion.fade
+                transform: Translate { x: -24 * motion.shift }
             }
             Rectangle {
                 id: sidebarLeftBackground
+                opacity: motion.fade
+                transform: Translate { x: -24 * motion.shift }
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.topMargin: Appearance.sizes.hyprlandGapsOut

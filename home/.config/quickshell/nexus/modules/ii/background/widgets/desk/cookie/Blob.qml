@@ -101,16 +101,14 @@ Item {
                 font.pixelSize: Math.round(blob.size * 0.12)
                 font.weight: Font.Bold
                 color: blob.inkColor
-                opacity: 0.8
             }
         }
         KitText {
             anchors.horizontalCenter: parent.horizontalCenter
             text: blob.label
-            font.pixelSize: Math.max(11, Math.round(blob.size * 0.085))
+            font.pixelSize: Math.max(12, Math.round(blob.size * 0.085))
             font.weight: Font.DemiBold
             color: blob.inkColor
-            opacity: 0.85
         }
     }
 }

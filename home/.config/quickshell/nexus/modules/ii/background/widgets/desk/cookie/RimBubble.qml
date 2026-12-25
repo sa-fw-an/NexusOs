@@ -66,10 +66,9 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: rb.caption.length > 0
             text: rb.caption
-            font.pixelSize: 11
+            font.pixelSize: 12
             font.weight: Font.Bold
             color: rb.inkColor
-            opacity: 0.8
         }
     }
     KitIcon {

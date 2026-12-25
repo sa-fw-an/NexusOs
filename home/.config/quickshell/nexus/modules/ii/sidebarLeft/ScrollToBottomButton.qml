@@ -14,7 +14,7 @@ RippleButton {
     }
 
     opacity: !target.atYEnd ? 1 : 0
-    scale: !target.atYEnd ? 1 : 0.7
+    scale: !target.atYEnd || Appearance.reduceMotion ? 1 : 0.7
     visible: opacity > 0
     Behavior on opacity {
         animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)

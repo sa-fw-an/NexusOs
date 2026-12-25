@@ -12,6 +12,8 @@ import Quickshell.Bluetooth
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import qs.modules.common.store
+import qs.modules.common.act
 
 /**
  * NexusOS Dashboard state: the panel that drops from the bar clock (modules/ii/bar/DashboardPanel.qml).
@@ -28,6 +30,7 @@ Singleton {
     property bool mapped: false
     property string screenName: ""
     property string tab: "overview"
+    property var drafts: ({}) // words not sent yet, by field: a page that is let go gets them back (written in place)
 
     function show(name, tabName) {
         root.screenName = Screens.has(name) ? name : ActiveScreen.name;
@@ -35,7 +38,7 @@ Singleton {
         root.mapped = true;
         root.built = GlobalStates.barOpen;
         root.open = true;
-        root.loadData();
+        Qt.callLater(() => { HyprlandData.lookAgain(); root.loadData(); }); // the window goes first
         warm.restart();
     }
     // Pins and Wallpapers read their lists before the first visit: a list that arrives while the page moves builds all its
@@ -51,6 +54,7 @@ Singleton {
                 Wallpapers.setDirectory(dir);
         }
     }
+    Connections { target: Notifications; function onOpening() { root.hide(); } } // or it opens under the Dashboard
     function hide() { root.open = false; root.wallPreview = ""; root.focusCard = ""; }
     // the Overview lists the notifications: showing it reads them and holds the popups back
     Binding { target: Notifications; property: "listShown"; value: root.open && root.tab === "overview" }
@@ -239,73 +243,125 @@ Singleton {
 
     // pins: [{ path, name, kind: "folder" | "file" | "app" }]
     property var pins: []
-    FileView {
+    SafeFile {
         id: pinsFile
-        printErrors: false
-        blockLoading: true // loaded before any edit, so a save can never overwrite unread data
-        // a damaged or non-array pins.json would be overwritten by the next pin: keep a copy next to it first (as
-        // Config keeps config.json.broken)
-        onLoaded: {
-            let p = null;
-            try { p = JSON.parse(text()); } catch (e) { p = null; }
-            if (!Array.isArray(p)) { if (text().trim().length > 0) root.keepBroken(pinsFile.path); p = []; }
-            root.pins = p.filter(x => x && typeof x.path === "string");
-        }
-    }
-    function keepBroken(path) {
-        if (!path) return;
-        console.warn("[Dashboard] unreadable", path, "- a copy is kept as", `${path}.broken`);
-        Quickshell.execDetached(["cp", "-f", "--", path, `${path}.broken`]);
+        label: "pins"
+        kind: "array"
+        watch: true
+        onLoaded: root.pins = JSON.parse(text()).filter(x => x && typeof x.path === "string")
     }
     function savePins() { root.loadData(); pinsFile.setText(JSON.stringify(root.pins, null, 1)); }
-    function addPin(url, asKind) { root.loadData(); // asKind: known already (else told from the name)
+    readonly property int maxPins: 24
+    // false: no room, nothing was added. asKind: known already (else told from the name)
+    function addPin(url, asKind) {
+        root.loadData();
         let p = `${url}`; // only a URL is percent-encoded; a plain path may hold a "%" of its own
         if (p.startsWith("file://")) p = decodeURIComponent(p.slice(7));
-        if (!p || root.pins.some(x => x.path === p)) return;
+        if (!p || root.pins.some(x => x.path === p)) return true;
+        if (root.pins.length >= root.maxPins) return false;
         const name = p.split("/").filter(s => s.length > 0).pop() ?? p;
         const kind = asKind ? asKind : p.endsWith(".desktop") ? "app" : /\.[A-Za-z0-9]{1,6}$/.test(name) ? "file" : "folder";
-        root.pins = root.pins.concat([{ path: p, name: kind === "app" ? name.replace(/\.desktop$/, "") : name, kind: kind }]).slice(0, 24);
+        root.pins = root.pins.concat([{ path: p, name: kind === "app" ? name.replace(/\.desktop$/, "") : name, kind: kind }]);
         root.savePins();
+        return true;
     }
     function removePin(path) { root.loadData(); root.pins = root.pins.filter(x => x.path !== path); root.savePins(); }
     function openPin(pin) {
-        if (pin.kind === "app") Quickshell.execDetached(["gtk-launch", pin.path.split("/").pop()]);
-        else Quickshell.execDetached(["xdg-open", pin.path]);
+        if (pin.kind === "app") Act.launch(["gtk-launch", pin.path.split("/").pop()], Translation.tr("Couldn't open %1").arg(pin.name));
+        else Act.launch(["xdg-open", pin.path], Translation.tr("Couldn't open %1").arg(pin.name));
         root.hide();
     }
 
     // kanban: [{ title, items: [{ id, text }] }] x 3
     property var kanban: [{ title: "To do", items: [] }, { title: "Doing", items: [] }, { title: "Done", items: [] }]
-    FileView {
+    SafeFile {
         id: kanbanFile
-        printErrors: false
-        blockLoading: true
+        label: "board"
+        kind: "array"
+        watch: true
+        check: t => { try { const k = JSON.parse(t); return Array.isArray(k) && k.length === 3 && k.every(c => c && Array.isArray(c.items)); } catch (e) { return false; } }
         onLoaded: {
-            let k = null;
-            try { k = JSON.parse(text()); } catch (e) { k = null; }
-            // keep a copy of a damaged board before the next edit writes the empty one over it
-            if (Array.isArray(k) && k.length === 3 && k.every(c => c && Array.isArray(c.items))) root.kanban = k;
-            else if (text().trim().length > 0) root.keepBroken(kanbanFile.path);
+            const was = JSON.parse(text()), k = root.wholeCards(was);
+            root.kanban = k;
+            if (k !== was) kanbanFile.setText(JSON.stringify(k, null, 1));
+            root.takeOldTodos();
         }
+        onLoadFailed: error => { if (error === FileViewError.FileNotFound) root.takeOldTodos(); }
+        onSaved: if (root.takingTodos && kanbanFile.onDisk === JSON.stringify(root.kanban, null, 1)) { root.takingTodos = false; oldTodos.retire(); }
+    }
+    // the to-do list of the right sidebar and the Calendar widget was a file of its own until 2026-12 (services/Todo.qml
+    // is a view of the Board now): its tasks join the Board
+    property bool takingTodos: false
+    property bool lookedForTodos: false
+    OldFile { id: oldTodos; path: Directories.todoPath }
+    function takeOldTodos() {
+        if (root.lookedForTodos) return;
+        root.lookedForTodos = true;
+        let old = null;
+        try { old = JSON.parse(oldTodos.text()); } catch (e) {}
+        if (!Array.isArray(old)) return;
+        old = old.filter(x => x && typeof x.content === "string" && x.content.trim() !== "");
+        if (old.length === 0) return;
+        const have = [].concat(...root.kanban.map(c => c.items.map(i => i.text)));
+        const k = JSON.parse(JSON.stringify(root.kanban));
+        let added = 0;
+        for (const x of old) {
+            const at = have.indexOf(x.content.trim()); // on the Board already (or copied, but the shell ended before the rename)
+            if (at >= 0) have.splice(at, 1);
+            else k[x.done ? 2 : 0].items.push({ id: `${Date.now().toString(36)}t${added++}`, text: x.content.trim() });
+        }
+        if (added === 0) { oldTodos.retire(); return; }
+        root.takingTodos = true;
+        root.kanban = k;
+        kanbanFile.setText(JSON.stringify(k, null, 1));
+    }
+    function newCardId(taken) { // taken: Set of the ids there are; the new one joins them
+        let id;
+        do id = `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`; while (taken.has(id));
+        taken.add(id);
+        return id;
+    }
+    // A file edited or restored by hand: everything finds a card by its id, so each needs one of its own, and a text to show.
+    // Nothing is left out and the order stays; what is no card becomes one with its content as the text.
+    // Returns k itself when nothing is wrong (then nothing is saved).
+    function wholeCards(k) {
+        const isCard = it => it !== null && typeof it === "object" && !Array.isArray(it);
+        const taken = new Set(), seen = new Set();
+        for (const c of k) for (const it of c.items) if (isCard(it) && typeof it.id === "string") taken.add(it.id);
+        let mended = false;
+        const whole = k.map(c => Object.assign({}, c, { items: c.items.map(it => {
+            const words = isCard(it) ? it.text : it;
+            const text = typeof words === "string" ? words : JSON.stringify(words ?? it);
+            const id = isCard(it) && typeof it.id === "string" && it.id !== "" && !seen.has(it.id) ? it.id : root.newCardId(taken);
+            seen.add(id);
+            if (isCard(it) && it.id === id && it.text === text) return it;
+            mended = true;
+            return Object.assign({}, isCard(it) ? it : {}, { id: id, text: text });
+        }) }));
+        return mended ? whole : k;
+    }
+    // [column, place] of one card in k; every change below is made to this one card only
+    function placeOf(k, id) {
+        for (let c = 0; c < k.length; c++) {
+            const i = k[c].items.findIndex(x => x.id === id);
+            if (i >= 0) return [c, i];
+        }
+        return null;
     }
     function saveKanban() { root.loadData(); kanbanFile.setText(JSON.stringify(root.kanban, null, 1)); }
     function addCard(col, text) { root.loadData();
         text = (text ?? "").trim();
         if (!text) return;
         const k = JSON.parse(JSON.stringify(root.kanban));
-        k[col].items.push({ id: `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`, text: text });
+        k[col].items.push({ id: root.newCardId(new Set([].concat(...k.map(c => c.items.map(x => x.id))))), text: text });
         root.kanban = k;
         root.saveKanban();
     }
     function moveCard(id, toCol) { root.loadData();
         const k = JSON.parse(JSON.stringify(root.kanban));
-        let card = null;
-        for (const c of k) {
-            const i = c.items.findIndex(x => x.id === id);
-            if (i >= 0) card = c.items.splice(i, 1)[0];
-        }
-        if (!card) return;
-        k[toCol].items.push(card);
+        const at = root.placeOf(k, id);
+        if (!at) return;
+        k[toCol].items.push(k[at[0]].items.splice(at[1], 1)[0]);
         root.kanban = k;
         root.saveKanban();
     }
@@ -314,7 +370,9 @@ Singleton {
         text = (text ?? "").trim();
         if (!text) return;
         const k = JSON.parse(JSON.stringify(root.kanban));
-        for (const c of k) for (const it of c.items) if (it.id === id) it.text = text;
+        const at = root.placeOf(k, id);
+        if (!at) return;
+        k[at[0]].items[at[1]].text = text;
         root.kanban = k;
         root.saveKanban();
     }
@@ -339,11 +397,9 @@ Singleton {
     }
     function removeCard(id) { root.loadData();
         const k = JSON.parse(JSON.stringify(root.kanban));
-        for (let ci = 0; ci < k.length; ci++) {
-            const i = k[ci].items.findIndex(x => x.id === id);
-            if (i >= 0) root.lastRemoved = { card: k[ci].items[i], col: ci, index: i, at: Date.now() };
-        }
-        for (const c of k) c.items = c.items.filter(x => x.id !== id);
+        const at = root.placeOf(k, id);
+        if (!at) return;
+        root.lastRemoved = { card: k[at[0]].items.splice(at[1], 1)[0], col: at[0], index: at[1], at: Date.now() };
         root.kanban = k;
         root.saveKanban();
     }

@@ -12,7 +12,7 @@ Rectangle {
     visible: to !== null
     x: to?.x ?? 0; y: to?.y ?? 0
     width: to?.w ?? 0; height: to?.h ?? 0
-    readonly property bool frameOnly: session.mode === "keys" // the widget itself is there: a frame above it
+    readonly property bool frameOnly: session.mode === "keys" || session.mode === "size" // the widget itself is there: a frame above it (below it, a smaller size would be hidden)
     z: frameOnly ? 5 : 0
     color: frameOnly ? "transparent" : Qt.alpha(Appearance.colors.colPrimary, 0.22)
     border.width: 2

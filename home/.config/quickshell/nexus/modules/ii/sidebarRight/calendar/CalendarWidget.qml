@@ -4,6 +4,7 @@ import qs.modules.common.widgets
 import "calendar_layout.js" as CalendarLayout
 import QtQuick
 import QtQuick.Layouts
+import qs.modules.common.functions
 
 Item {
     anchors.topMargin: Appearance.spacing.s
@@ -27,11 +28,7 @@ Item {
     MouseArea {
         anchors.fill: parent
         onWheel: (event) => {
-            if (event.angleDelta.y > 0) {
-                monthShift--;
-            } else if (event.angleDelta.y < 0) {
-                monthShift++;
-            }
+            monthShift -= ScrollUtils.steps("calendar", "", event);
         }
     }
 

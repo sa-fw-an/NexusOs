@@ -2,6 +2,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.modules.common.request
 import qs.modules.ii.sidebarLeft.translator
 import QtQuick
 import QtQuick.Layouts
@@ -49,31 +50,22 @@ Item {
         repeat: false
         onTriggered: () => {
             if (root.inputField.text.trim().length > 0) {
-                translateProc.running = false;
-                translateProc.buffer = ""; // Clear the buffer
-                translateProc.running = true; // Restart the process
+                translateProc.ask();
             } else {
+                translateProc.cancel();
                 root.translatedText = "";
             }
         }
     }
 
-    Process {
+    Request {
         id: translateProc
         command: ["bash", "-c", `trans -brief -no-bidi`
             + ` -source '${StringUtils.shellSingleQuoteEscape(root.sourceLanguage)}'`
             + ` -target '${StringUtils.shellSingleQuoteEscape(root.targetLanguage)}'`
             + ` '${StringUtils.shellSingleQuoteEscape(root.inputField.text.trim())}'`]
-        property string buffer: ""
-        stdout: SplitParser {
-            onRead: data => {
-                translateProc.buffer += data + "\n";
-            }
-        }
-        onExited: (exitCode, exitStatus) => {
-            // With -brief mode, we get output with no metadata
-            root.translatedText = translateProc.buffer.trim();
-        }
+        // With -brief mode, we get output with no metadata
+        onAnswered: text => root.translatedText = text.trim()
     }
 
     Process {

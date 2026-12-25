@@ -31,7 +31,7 @@ QuickToggleButton {
             Quickshell.execDetached(["warp-cli", "disconnect"])
         } else {
             root.toggled = true
-            Quickshell.execDetached(["warp-cli", "connect"])
+            connectProc.running = true
         }
     }
 
@@ -40,6 +40,7 @@ QuickToggleButton {
         command: ["warp-cli", "connect"]
         onExited: (exitCode, exitStatus) => {
             if (exitCode !== 0) {
+                root.toggled = false
                 Quickshell.execDetached(["notify-send", 
                     Translation.tr("Cloudflare WARP"), 
                     Translation.tr("Connection failed. Please inspect manually with the <tt>warp-cli</tt> command")

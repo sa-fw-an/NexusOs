@@ -35,7 +35,7 @@ AbstractBackgroundWidget {
     wallpaperScale: 1
 
     // instance config (plain object, replaced on every change)
-    readonly property var inst: preview ? (host?.previewConfig ?? ({})) : (WidgetRegistry.instance(uid) ?? ({}))
+    readonly property var inst: preview ? (host?.previewConfig ?? ({})) : (WidgetRegistry.instance(uid) ?? WidgetRegistry.leaving[uid]?.inst ?? ({}))
     configEntry: ({ placementStrategy: "free", x: inst.x ?? 120, y: inst.y ?? 120 })
     // instance skin > style skin (Appearance.style.widgetSkin: Ink / Terminal / Pixel = "ink") > the global setting
     // Glass style: translucent windows would show the widgets sharply through them, so the widgets fade while
@@ -59,8 +59,11 @@ AbstractBackgroundWidget {
     y: held ? grab.itemY : targetY
     property bool animReady: false
     property bool held: false // carried by the pointer: no x / y animation
-    animateXPos: animReady && !held
-    animateYPos: animReady && !held
+    property bool carried: false // the same, but changed first: the place and its animation both hung on `held`, and the
+                                 // place was quicker, so a widget let go jumped home in one frame instead of gliding
+    animateXPos: animReady && !carried
+    animateYPos: animReady && !carried
+    function letGo() { carried = false; held = false; }
     Timer { interval: 600; running: true; onTriggered: root.animReady = true }
 
     // One card for every widget (tile/Tile.qml); the cookie style shows the widget's own cookie shape,
@@ -78,6 +81,8 @@ AbstractBackgroundWidget {
     readonly property Item card: frame.item
     implicitWidth: box.w
     implicitHeight: box.h
+    Behavior on implicitWidth { enabled: root.animReady && !root.preview; animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
+    Behavior on implicitHeight { enabled: root.animReady && !root.preview; animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
     Loader {
         id: frame
         anchors.fill: parent
@@ -130,10 +135,10 @@ AbstractBackgroundWidget {
         area: root
         space: root.parent
         armed: !root.preview && !root.foldAway
-        onStarted: { if (!WidgetRegistry.beginMove("move", root.uid, root.screenName)) { cancel(); return; } root.held = true; }
+        onStarted: { if (!WidgetRegistry.beginMove("move", root.uid, root.screenName)) { cancel(); return; } root.carried = true; root.held = true; }
         onMoved: WidgetRegistry.session.moveTo(itemX, itemY)
-        onDropped: { WidgetRegistry.finishMove(); root.held = false; }
-        onCancelled: { WidgetRegistry.cancelMove(); root.held = false; }
+        onDropped: { WidgetRegistry.finishMove(); root.letGo(); }
+        onCancelled: { WidgetRegistry.cancelMove(); root.letGo(); }
     }
     // the corner: drag it to small, medium or large. The card changes once, on release.
     readonly property bool canResize: !preview && !foldAway && (WidgetRegistry.entry(type)?.sizes.length ?? 0) > 1
@@ -159,7 +164,11 @@ AbstractBackgroundWidget {
         space: root.parent
         armed: root.canResize
         onStarted: if (!WidgetRegistry.beginMove("size", root.uid, root.screenName)) cancel()
-        onMoved: WidgetRegistry.resizeTo(root.width + px - startX, root.height + py - startY)
+        onMoved: {
+            const dx = px - startX, dy = py - startY;
+            WidgetRegistry.resizeTo(root.box.w + dx, root.box.h + dy); // not the animated size
+            WidgetRegistry.resizeEnd(Math.abs(dx) > Math.abs(dy) ? dx : dy);
+        }
         onDropped: WidgetRegistry.finishMove()
         onCancelled: WidgetRegistry.cancelMove()
     }

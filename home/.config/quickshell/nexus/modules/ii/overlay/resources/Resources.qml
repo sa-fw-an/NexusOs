@@ -17,13 +17,13 @@ StyledOverlayWidget {
     ServiceRef { service: ResourceUsage; active: root.visible } // poll only while shown
     property list<var> resources: [
         {
-            "icon": "planner_review",
+            "icon": "memory",
             "name": Translation.tr("CPU"),
             "history": ResourceUsage.cpuUsageHistory,
             "maxAvailableString": ResourceUsage.maxAvailableCpuString
         },
         {
-            "icon": "memory",
+            "icon": "memory_alt",
             "name": Translation.tr("RAM"),
             "history": ResourceUsage.memoryUsageHistory,
             "maxAvailableString": ResourceUsage.maxAvailableMemoryString

@@ -75,8 +75,8 @@ Rectangle {
                     font.family: Appearance.font.family.monospace
                     font.pixelSize: Appearance.font.pixelSize.smallie
                     color: Appearance.colors.colOnLayer2
-                    selectedTextColor: Appearance.colors.colOnSecondaryContainer
-                    selectionColor: Appearance.colors.colSecondaryContainer
+                    selectedTextColor: Appearance.colors.colOnSelected
+                    selectionColor: Appearance.colors.colSelected
                 }
             }
         }

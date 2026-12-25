@@ -1,5 +1,6 @@
 import qs
 import qs.modules.common
+import qs.modules.common.panelmotion
 import QtQuick
 import QtQuick.Controls
 import Quickshell
@@ -10,13 +11,15 @@ import Quickshell.Hyprland
 Scope {
     id: root
 
+    property bool leaving: false // closed, still fading out
+
     property Component regionComponent: Component {
         Region {}
     }
     
     Loader {
         id: overlayLoader
-        active: GlobalStates.overlayOpen || OverlayContext.hasPinnedWidgets
+        active: GlobalStates.overlayOpen || OverlayContext.hasPinnedWidgets || root.leaving
         sourceComponent: PanelWindow {
             id: overlayWindow
             exclusionMode: ExclusionMode.Ignore
@@ -41,6 +44,14 @@ Scope {
                 right: true
             }
 
+            PanelMotion {
+                id: motion
+                wanted: GlobalStates.overlayOpen
+                Component.onCompleted: root.leaving = Qt.binding(() => motion.mapped)
+                Component.onDestruction: root.leaving = false
+            }
+            Binding { target: OverlayContext; property: "fade"; value: motion.fade }
+            Binding { target: OverlayContext; property: "present"; value: motion.mapped }
             HyprlandFocusGrab {
                 id: grab
                 windows: [overlayWindow]
@@ -68,6 +79,8 @@ Scope {
             OverlayContent {
                 id: overlayContent
                 anchors.fill: parent
+                fade: motion.fade
+                shift: motion.shift
             }
         }
     }

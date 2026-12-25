@@ -96,7 +96,6 @@ Item {
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     font.weight: Font.Bold
                     color: Kit.c.colOnSecondaryContainer
-                    opacity: 0.6
                 }
             }
             Repeater {

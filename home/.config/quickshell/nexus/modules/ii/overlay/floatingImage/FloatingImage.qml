@@ -4,7 +4,7 @@ import Quickshell
 import qs.modules.common.effects
 import qs.modules.common
 import qs.modules.common.functions
-import qs.modules.common.utils
+import qs.modules.common.request
 import qs.modules.ii.overlay
 
 StyledOverlayWidget {
@@ -26,11 +26,11 @@ StyledOverlayWidget {
         root.persistentStateEntry.height = 0
     }
 
-    onImageSourceChanged: {
-        imageDownloader.running = false;
-        imageDownloader.sourceUrl = root.imageSource;
-        imageDownloader.filePath = Qt.resolvedUrl(Directories.tempImages + "/" + Qt.md5(root.imageSource))
-        imageDownloader.running = true;
+    onImageSourceChanged: root.load()
+    Component.onCompleted: root.load()
+    function load() {
+        if (root.imageSource === "") imageDownloader.cancel();
+        else imageDownloader.fetch(root.imageSource, `${Directories.tempImages}/${Qt.md5(root.imageSource)}`);
     }
     onScaleFactorChanged: {
         setSize();
@@ -81,16 +81,17 @@ StyledOverlayWidget {
             asynchronous: true
             source: ""
 
-            ImageDownloaderProcess {
+            PictureRequest {
                 id: imageDownloader
-                filePath: Qt.resolvedUrl(Directories.tempImages + "/" + Qt.md5(root.imageSource))
-                sourceUrl: root.imageSource
+                options: ["--connect-timeout", "15", "--speed-limit", "1", "--speed-time", "30"] // a large one may take its time
 
-                onDone: (path, width, height) => {
-                    root.imageWidth = width;
-                    root.imageHeight = height;
+                onFetched: (path, info) => {
+                    const size = info.match(/\d+\s*x\s*\d+/g)?.pop().split("x"); // the last one: a JPEG names its density first
+                    if (path === "" || !size) return;
+                    root.imageWidth = Number(size[0]);
+                    root.imageHeight = Number(size[1]);
                     root.setSize();
-                    animatedImage.source = path;
+                    animatedImage.source = Qt.resolvedUrl(path);
                 }
             }
         }

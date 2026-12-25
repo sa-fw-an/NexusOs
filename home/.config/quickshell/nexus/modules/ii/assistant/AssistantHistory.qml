@@ -10,6 +10,7 @@ import QtQuick.Layouts
 ColumnLayout {
     id: root
     signal picked()
+    signal tabbedOut() // Tab on the last chat
     property string query: ""
     readonly property var found: Assistant.chats.filter(c => (c.title ?? "").toLowerCase().includes(root.query.toLowerCase()))
     spacing: Appearance.spacing.s
@@ -34,18 +35,21 @@ ColumnLayout {
         delegate: RippleButton {
             id: chat
             required property var modelData
+            required property int index
             width: list.width
             implicitHeight: 44
             buttonRadius: Appearance.rounding.verysmall
             rippleEnabled: false
             activeFocusOnTab: true
             toggled: modelData.sessionId === Assistant.sessionId
-            colBackgroundToggled: Appearance.colors.colSecondaryContainer
-            colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
+            colBackgroundToggled: Appearance.colors.colCurrent
+            colBackgroundToggledHover: Appearance.colors.colCurrentHover
             enabled: !Assistant.turn
             Accessible.name: modelData.title ?? ""
             onClicked: { if (!chat.toggled) Assistant.openChat(modelData); root.picked(); }
             Keys.onReturnPressed: chat.clicked()
+            Keys.onEnterPressed: chat.clicked()
+            Keys.onTabPressed: event => { event.accepted = chat.index === list.count - 1; if (event.accepted) root.tabbedOut(); }
             contentItem: RowLayout {
                 spacing: Appearance.spacing.s
                 StyledText {
@@ -54,13 +58,14 @@ ColumnLayout {
                     text: chat.modelData.title || Translation.tr("Chat without a title")
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
-                    color: chat.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer2
+                    font.weight: chat.toggled ? Font.Medium : Font.Normal
+                    color: chat.toggled ? Appearance.colors.colOnCurrent : Appearance.colors.colOnLayer2
                 }
                 StyledText {
                     Layout.rightMargin: Appearance.spacing.xs
                     text: root.when(chat.modelData.updatedAt)
                     font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: chat.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colSubtext
+                    color: chat.toggled ? Appearance.colors.colOnCurrent : Appearance.colors.colSubtext
                 }
             }
         }

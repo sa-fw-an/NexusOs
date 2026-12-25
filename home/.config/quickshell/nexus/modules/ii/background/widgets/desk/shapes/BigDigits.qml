@@ -33,7 +33,7 @@ Row {
             font.weight: digits.ink ? Font.Bold : Font.Black
             color: digits.tint
             horizontalAlignment: Text.AlignHCenter
-            width: digits.ink ? 50 : digits.big * 0.62
+            width: digits.ink ? 50 : digits.big * 0.62 + Appearance.font.digitSpacing(digits.big) // "4" is 0.6 wide
         }
     }
 }

@@ -6,6 +6,8 @@ import Quickshell.Wayland
 import qs
 import qs.services
 import qs.modules.common
+import qs.modules.common.motion
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.common.widgets.surface
 import qs.modules.ii.background.widgets.kit
@@ -89,7 +91,13 @@ Scope {
             property var dragEntry: null
             property var dragGrab: null
             property bool away: false
+            // Let go: the card in hand glides to its place and stays until the widget itself is there (its window needs
+            // a quarter of a second, the desktop was empty meanwhile). Given up: it glides back to its card in the sheet.
+            property var landing: null // { entry, x, y, back }
+            Timer { id: landed; interval: win.landing?.back ? 220 : 480; onTriggered: win.landing = null }
+            function land(e, x, y, back) { win.landing = { entry: e, x: x, y: y, back: back }; landed.restart(); }
             function startDrag(e, g) {
+                win.landing = null;
                 win.dragEntry = e; win.dragGrab = g; win.away = false;
             }
             function moveDrag() {
@@ -101,7 +109,11 @@ Scope {
                 if (WidgetRegistry.session.on) WidgetRegistry.session.moveTo(ghost.x, ghost.y);
             }
             function endDrag(drop) {
-                const e = win.dragEntry, out = win.away;
+                const e = win.dragEntry, out = win.away, to = WidgetRegistry.session.on ? WidgetRegistry.session.to : null, g = win.dragGrab;
+                if (e?.component) {
+                    if (drop && out && to) win.land(e, to.x, to.y, false);
+                    else win.land(e, ghost.x + g.startX - g.px, ghost.y + g.startY - g.py, true);
+                }
                 win.dragEntry = null; win.dragGrab = null; win.away = false;
                 if (!drop || !out || !e) { WidgetRegistry.cancelMove(); return; }
                 if (e.component) WidgetRegistry.finishMove(e.id); else WidgetRegistry.addInstance(e.id, 0, 0);
@@ -140,7 +152,7 @@ Scope {
                     width: Math.min(parent.width - 48, 1240)
                     height: 360
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: parent.height - height - 96 + (store.shown && win.entered ? 0 : 40) // clear of the dock
+                    y: parent.height - height - 96 + (store.shown && win.entered || Appearance.reduceMotion ? 0 : 40) // clear of the dock
                     opacity: store.shown && win.entered && !win.away ? 1 : 0
                     Behavior on y { NumberAnimation { duration: Kit.slow; easing.type: Easing.OutCubic } }
                     Behavior on opacity { NumberAnimation { duration: Kit.med; easing.type: Easing.OutCubic } }
@@ -167,12 +179,12 @@ Scope {
                                 id: searchField
                                 implicitWidth: 220
                                 placeholderText: Translation.tr("Search widgets")
+                                escClears: !win.dragGrab // then it lets the dragged widget go
                                 text: win.query
                                 onTextChanged: win.query = text
                                 Keys.onPressed: event => {
                                     if (event.key === Qt.Key_Escape) {
                                         if (win.dragGrab) win.dragGrab.cancel();
-                                        else if (searchField.text !== "") searchField.text = "";
                                         else WidgetRegistry.closeStore();
                                     } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                                         const e = win.shownEntries[gallery.currentIndex]; if (e) win.addDefault(e);
@@ -223,7 +235,7 @@ Scope {
                                 // same smooth wheel as DashPins / DashWallpapers: a mouse notch glides on the scroll
                                 // curve; touchpad pixel deltas still follow the fingers 1:1
                                 onWheel: event => {
-                                    const px = event.pixelDelta.x !== 0 || event.pixelDelta.y !== 0;
+                                    const px = event.phase !== Qt.NoScrollPhase; // fingers; Qt gives pixel deltas for a mouse wheel too
                                     const d = px ? (Math.abs(event.pixelDelta.x) > Math.abs(event.pixelDelta.y) ? event.pixelDelta.x : event.pixelDelta.y)
                                                  : (Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y) ? event.angleDelta.x : event.angleDelta.y);
                                     const lo = gallery.originX, hi = gallery.originX + gallery.contentWidth + gallery.rightMargin - gallery.width;
@@ -259,7 +271,7 @@ Scope {
                                 // keyboard current = 2 px primary; press = corners tighten (DMS CcTile bodyRadius)
                                 radius: hover.pressed && !win.dragEntry ? Appearance.rounding.verysmall : Appearance.rounding.card
                                 Behavior on radius { NumberAnimation { duration: Kit.fast; easing.type: Easing.OutCubic } }
-                                color: hover.containsMouse || current ? Appearance.colors.colLayer2Hover : Appearance.colors.colCard
+                                color: hover.containsMouse || current ? ColorUtils.over(Appearance.colors.colCard, Appearance.colors.colLayer2Hover) : Appearance.colors.colCard
                                 border.width: current ? 2 : 1
                                 border.color: current ? Appearance.colors.colPrimary
                                     : hover.containsMouse ? Appearance.colors.colOutlineVariant : Appearance.colors.colCardBorder
@@ -461,7 +473,7 @@ Scope {
                 Item {
                     id: ghostHolder
                     anchors.fill: parent
-                    visible: win.dragEntry !== null
+                    visible: win.dragEntry !== null || win.landing !== null
                     DropOutline {
                         session: WidgetRegistry.session
                         shown: win.away && session.on && session.mode === "add"
@@ -474,12 +486,16 @@ Scope {
                         readonly property var previewConfig: ({ size: "m", skin: store.previewSkin })
                         readonly property var bgScreen: null
                         readonly property bool desktopShown: false
-                        active: win.dragEntry !== null && !!win.dragEntry.component
-                        sourceComponent: win.dragEntry?.component ?? null
+                        readonly property var entry: win.dragEntry ?? win.landing?.entry ?? null
+                        active: !!entry?.component
+                        sourceComponent: entry?.component ?? null
                         // held at the same relative point as the card in the sheet
-                        x: win.dragGrab ? win.dragGrab.px - width * Math.max(0, Math.min(1, win.dragGrab.offX / 260)) : 0
-                        y: win.dragGrab ? win.dragGrab.py - height * Math.max(0, Math.min(1, win.dragGrab.offY / Math.max(1, gallery.height))) : 0
-                        opacity: 0.92
+                        x: win.dragGrab ? win.dragGrab.px - width * Math.max(0, Math.min(1, win.dragGrab.offX / 260)) : win.landing?.x ?? 0
+                        y: win.dragGrab ? win.dragGrab.py - height * Math.max(0, Math.min(1, win.dragGrab.offY / Math.max(1, gallery.height))) : win.landing?.y ?? 0
+                        opacity: win.landing?.back ? 0 : 0.92
+                        Behavior on x { enabled: win.landing !== null; Anim { type: Anim.StandardSmall } }
+                        Behavior on y { enabled: win.landing !== null; Anim { type: Anim.StandardSmall } }
+                        Behavior on opacity { enabled: win.landing !== null; Anim { type: Anim.FastEffects } }
                     }
                     ShapeIcon { // legacy widgets: drag a badge
                         visible: win.dragEntry !== null && !win.dragEntry.component

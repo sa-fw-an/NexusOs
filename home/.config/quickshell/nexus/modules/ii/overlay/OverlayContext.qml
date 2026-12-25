@@ -1,6 +1,7 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 import Quickshell
+import qs.services
 
 Singleton {
     id: root
@@ -8,16 +9,20 @@ Singleton {
     signal requestCenter(string identifier)
 
     readonly property list<var> availableWidgets: [
-        { identifier: "crosshair", materialSymbol: "point_scan" },
-        { identifier: "fpsLimiter", materialSymbol: "animation" },
-        { identifier: "floatingImage", materialSymbol: "imagesmode" },
-        { identifier: "recorder", materialSymbol: "screen_record" },
-        { identifier: "resources", materialSymbol: "browse_activity" },
-        { identifier: "notes", materialSymbol: "note_stack" },
-        { identifier: "volumeMixer", materialSymbol: "volume_up" },
+        { identifier: "crosshair", name: Translation.tr("Crosshair"), materialSymbol: "point_scan" },
+        { identifier: "fpsLimiter", name: Translation.tr("Frame rate limit"), materialSymbol: "animation" },
+        { identifier: "floatingImage", name: Translation.tr("Floating picture"), materialSymbol: "imagesmode" },
+        { identifier: "recorder", name: Translation.tr("Recorder"), materialSymbol: "screen_record" },
+        { identifier: "resources", name: Translation.tr("System load"), materialSymbol: "browse_activity" },
+        { identifier: "notes", name: Translation.tr("Notes"), materialSymbol: "note_stack" },
+        { identifier: "volumeMixer", name: Translation.tr("Volume mixer"), materialSymbol: "volume_up" },
     ]
     
     readonly property bool hasPinnedWidgets: root.pinnedWidgetIdentifiers.length > 0
+
+    // set by Overlay.qml: how much of the overlay is there (0 to 1), and whether anything of it is (also while it leaves)
+    property real fade: 0
+    property bool present: false
 
     property list<string> pinnedWidgetIdentifiers: []
     property list<var> clickableWidgets: []

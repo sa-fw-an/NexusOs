@@ -42,6 +42,7 @@ Item {
         spacing: sidebarPadding
 
         Toolbar {
+            radius: Appearance.rounding.card
             visible: tabButtonList.length > 1
             Layout.alignment: Qt.AlignHCenter
             enableShadow: false

@@ -129,6 +129,8 @@ Loader {
         AssistantNotice {
             icon: "info"
             text: root.entry.text
+            quote: details.shown ? root.entry.detail : ""
+            SettingsButton { id: details; property bool shown: false; visible: root.entry.detail !== ""; label: shown ? Translation.tr("Hide details") : Translation.tr("Details"); onClicked: shown = !shown }
             SettingsButton { visible: !!root.entry.action; label: root.entry.action?.label ?? ""; onClicked: Assistant.runAction(root.entry) }
         }
     }

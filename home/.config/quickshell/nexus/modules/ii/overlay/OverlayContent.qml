@@ -16,24 +16,17 @@ Item {
         }
     }
 
-    property real initScale: Config.options.overlay.openingZoomAnimation ? 1.08 : 1.000001
-    scale: initScale
-    Component.onCompleted: {
-        scale = 1
-    }
-    Behavior on scale {
-        animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-    }
+    // the dimming, the bar and the widgets come and go as one (panelmotion/PanelMotion.qml); a pinned widget stays as it is
+    property real fade: 1
+    property real shift: 0
+    scale: Config.options.overlay.openingZoomAnimation ? 1 + 0.04 * root.shift : 1
 
     Rectangle {
         id: bg
         anchors.fill: parent
         color: Appearance.colors.colScrim
         visible: Config.options.overlay.darkenScreen && opacity > 0
-        opacity: (GlobalStates.overlayOpen && root.scale !== initScale) ? 1 : 0
-        Behavior on opacity {
-            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-        }
+        opacity: root.fade
     }
 
     WidgetCanvas {
@@ -41,6 +34,7 @@ Item {
         onClicked: GlobalStates.overlayOpen = false
 
         OverlayTaskbar {
+            opacity: root.fade
             anchors {
                 horizontalCenter: parent.horizontalCenter
                 top: parent.top
@@ -55,9 +49,7 @@ Item {
                 })
                 objectProp: "identifier"
             }
-            delegate: OverlayWidgetDelegateChooser {
-                
-            }
+            delegate: OverlayWidgetDelegateChooser {}
         }
     }
 }
