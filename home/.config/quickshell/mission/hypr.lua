@@ -21,11 +21,8 @@ function M.tracking()
         end,
         update = function(e)
             if e.delta then
-                -- gesture deltas follow the touchpad scroll direction; with natural scrolling OFF
-                -- they come in inverted, so normalise to "finger up = negative" either way
-                local natural = hl.get_config("input.touchpad.natural_scroll")
-                local sign = (natural == true or natural == 1) and 1 or -1
-                dy = dy + e.delta.y * sign
+                -- finger up = negative; natural scrolling turns only scrolling round, never gestures (measured)
+                dy = dy + e.delta.y
                 hl.dispatch(mc(string.format("update:%.2f", dy)))
             end
         end,

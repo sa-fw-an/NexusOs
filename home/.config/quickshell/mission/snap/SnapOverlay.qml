@@ -5,6 +5,7 @@
 //   snapdrag>>begin,<addr>,<cx>,<cy>,<x>,<y>,<w>,<h>,<eL>,<eT>,<eR>,<eB>,<class>   (snapdrag plugin)
 //   snapdrag>>move,<cx>,<cy>        snapdrag>>end,<addr>,<cx>,<cy>
 //   custom>>snap:key:<left|right|up|down>,<addr>,<x>,<y>,<w>,<h>,<fullscreen>     (SUPER+arrows)
+//   custom>>snap:reach,<addr>                                                     (a click in the Dock)
 //   custom>>snap:pick,<addr>,<x>,<y>,<w>,<h>,<fullscreen>                          (SUPER+Z)
 // Output: hl.plugin.snapdrag.place/regrab and Hyprland dispatchers over the Hyprland socket.
 //
@@ -22,6 +23,9 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Widgets
 import qs  // Tokens / Anim / CAnim from the mission config root (identical copies of snap's)
+import qs.themeicons
+import "free.js" as Free
+import "reach.js" as Reach
 
 Scope {
     id: root
@@ -80,6 +84,7 @@ Scope {
     property var gapsOut: [5, 5, 5, 5]     // top right bottom left
     property int gapsIn: 4
     property int rounding: Tokens.radius.windowRounding   // replaced by Hyprland's decoration:rounding (window corners)
+    property int titleBar: 0               // height of our title bars (hyprbars)
     property var ext: [1, 37, 1, 1]        // decorations around a window's content (title bar + border)
 
     // ---------------- state ----------------
@@ -130,7 +135,7 @@ Scope {
         onRunningChanged: if (running) { buf = ""; connected = true; }
         onConnectedChanged: {
             if (connected) {
-                write("[[BATCH]]j/monitors;j/clients;j/getoption general:gaps_out;j/getoption general:gaps_in;j/getoption decoration:rounding");
+                write("[[BATCH]]j/monitors;j/clients;j/getoption general:gaps_out;j/getoption general:gaps_in;j/getoption decoration:rounding;j/getoption plugin:hyprbars:bar_height");
                 flush();
             } else if (running) {
                 running = false;
@@ -156,6 +161,7 @@ Scope {
         } catch (e) {}
         try { const g = JSON.parse(parts[3]); gapsIn = g.css !== undefined ? nums(g.css)[0] : g.int; } catch (e) {}
         try { rounding = JSON.parse(parts[4]).int ?? Tokens.radius.windowRounding; } catch (e) {}
+        try { titleBar = JSON.parse(parts[5]).int ?? 0; } catch (e) {} // no such option without the plugin
         runAfter();
     }
     function runAfter() {
@@ -310,15 +316,15 @@ Scope {
         mode = "";
         root.previewHideReq();
         linger();
-        if (!m || !z) return;
+        if (!m || !z) return inReach(addr, m);
         if (z === "max") {
             snapTo(addr, "max", null, -1, false);
         } else if (z === "panel" && L >= 0) {
             snapTo(addr, "L" + L + ":" + Z, layouts[L][Z], L, false, m);
-            offerAssist(addr, m, layouts[L].filter((f, i) => i !== Z));
+            offerAssist(addr, m, layouts[L][Z], layouts[L].filter((f, i) => i !== Z));
         } else if (edgeFrac[z]) {
             snapTo(addr, z, edgeFrac[z], -1, false, m);
-            offerAssist(addr, m, edgeRest[z].map(k => edgeFrac[k]));
+            offerAssist(addr, m, edgeFrac[z], edgeRest[z].map(k => edgeFrac[k]));
         }
     }
     Timer { id: lingerT; interval: Math.max(root.anim, Tokens.reduceMotion ? Tokens.reducedFade : 0) + 40; onTriggered: root.lingering = false }
@@ -359,6 +365,20 @@ Scope {
             s = { x: Math.round(A.x + (A.w - w) / 2), y: Math.round(A.y + (A.h - h) / 2), w: w, h: h };
         }
         Hyprland.dispatch(`function() hl.plugin.snapdrag.place("${addr}", ${s.x}, ${s.y}, ${s.w}, ${s.h}, true) end`);
+    }
+
+    // A window left with its title bar behind the top bar, or nearly off the screen, comes back as far as it must (reach.js).
+    // m: the screen it was dropped on; null = the one it is on
+    function inReach(addr, m) {
+        fetchThen(() => {
+            const c = clients.find(x => x.address === addr);
+            if (!c || !c.floating || c.fullscreen || dragging) return;
+            const at = mons.find(x => x.id === (m ? m.id : c.monitor));
+            if (!at) return;
+            const own = (c.tags ?? []).some(t => /^nx-(nobar|csd)\*?$/.test(t));
+            const p = Reach.reach({ x: c.at[0], y: c.at[1], w: c.size[0], h: c.size[1] }, own ? 0 : titleBar, [at, ...mons.filter(x => x !== at)].map(maxArea));
+            if (p) Hyprland.dispatch(`function() hl.plugin.snapdrag.place("${addr}", ${p.x}, ${p.y}, ${c.size[0]}, ${c.size[1]}, true) end`);
+        });
     }
 
     // ---------------- keyboard (SUPER+arrows), Windows rules ----------------
@@ -428,7 +448,7 @@ Scope {
         if (!fs && !snapped[addr] && pickBox) { const sv = saved; sv[addr] = pickBox; saved = sv; }
         closePick();
         snapTo(addr, "L" + l + ":" + z, layouts[l][z], l, fs, m);
-        offerAssist(addr, m, layouts[l].filter((f, i) => i !== z));
+        offerAssist(addr, m, layouts[l][z], layouts[l].filter((f, i) => i !== z));
     }
 
     // ---------------- keyboard in the picker and in Snap Assist (Windows 11 Win+Z / Snap Assist) ----------------
@@ -488,13 +508,19 @@ Scope {
     }
 
     // ---------------- Snap assist ----------------
-    function offerAssist(addr, m, fracs) {
+    // own: the zone the window went into; fracs: the others. Only zones that are still free are offered (free.js)
+    function offerAssist(addr, m, own, fracs) {
         fetchThen(() => {
+            if (dragging || mode === "pick") return;      // already busy with the next window
             const me = clients.find(c => c.address === addr);
             const ws = me?.workspace?.id ?? m.activeWorkspace?.id;
-            const wins = clients.filter(c => c.mapped && !c.hidden && c.address !== addr && c.workspace?.id === ws
-                                             && c.floating && !c.fullscreen && c.monitor === m.id && !c.pinned);
-            if (!wins.length || !fracs.length) return;
+            let wins = clients.filter(c => c.mapped && !c.hidden && c.address !== addr && c.workspace?.id === ws
+                                             && c.floating && !c.fullscreen && c.monitor === m.id && !c.pinned
+                                             && !(c.tags ?? []).some(t => /^nx-modal\*?$/.test(t)));   // a dialog belongs to its window
+            const open = Free.free(own, fracs, wins.map(c => ({ id: c.address, x: c.at[0], y: c.at[1], w: c.size[0], h: c.size[1] })), f => fracRect(m, f));
+            wins = wins.filter(c => open.wins.includes(c.address));
+            fracs = open.zones;
+            if (!me || !wins.length || !fracs.length) return;
             wins.sort((a, b) => a.focusHistoryID - b.focusHistoryID);
             assistMon = m;
             dragMon = m;
@@ -543,6 +569,7 @@ Scope {
                 if (!d.startsWith("snap:")) return;
                 const a = d.slice(5).split(",");
                 if (a[0].startsWith("key:")) root.onKey(a[0].slice(4), a);
+                else if (a[0] === "reach") root.inReach(a[1], null);
                 else if (a[0] === "pick") { if (root.mode === "pick") root.closePick(); else root.openPick(a); }
                 return;
             }
@@ -667,7 +694,7 @@ Scope {
                     id: panel
                     readonly property bool shown: root.panelOpen && (root.mode === "drag" || root.mode === "pick") && win.mine
                     x: root.panelX
-                    y: root.panelY + (shown ? 0 : -14)
+                    y: root.panelY + (shown || Tokens.reduceMotion ? 0 : -14)
                     width: root.panelW
                     height: root.panelH
                     opacity: shown ? 1 : 0
@@ -675,7 +702,7 @@ Scope {
                     radius: Tokens.card.radius
                     color: root.cPanel
                     border.width: 1
-                    border.color: root.cLine
+                    border.color: Tokens.m3outline // 3:1 against a window of the same colour behind it
                     Behavior on opacity { Anim { type: Anim.DefaultEffects } }
                     Behavior on y { Anim { type: Anim.StandardSmall; baseDuration: 180 } }
 
@@ -705,6 +732,8 @@ Scope {
                                     height: (modelData[1] + modelData[3]) * thumb.height - (modelData[1] + modelData[3] < .999 ? g : 0) - y
                                     radius: Tokens.radius.unsharpenmore
                                     color: hot ? root.cAccent : root.cTile
+                                    border.width: hot ? 0 : 1
+                                    border.color: Tokens.m3outline // the fill alone has 1.3:1
                                     Accessible.role: Accessible.Button
                                     Accessible.name: root.zoneName(modelData, thumb.index, index)
                                     Accessible.selected: hot
@@ -743,7 +772,7 @@ Scope {
                     border.width: 1
                     border.color: root.cLine
                     Behavior on opacity { Anim { type: Anim.DefaultEffects } }
-                    MouseArea { anchors.fill: parent; enabled: assist.shown }   // keep clicks in the zone
+                    MouseArea { anchors.fill: parent; enabled: assist.shown; onClicked: root.endAssist(true) }   // beside the pictures: no, thanks
                     onOpacityChanged: if (opacity <= 0.001 && !shown && root.mode !== "assist") root.assistWins = []
 
                     readonly property int n: root.assistWins.length
@@ -764,7 +793,7 @@ Scope {
                                 required property int index
                                 readonly property bool hot: cardMouse.containsMouse || root.assistSel === index
                                 readonly property var entry: DesktopEntries.heuristicLookup(modelData.class ?? "")
-                                readonly property string icon: entry?.icon ? Quickshell.iconPath(entry.icon, true) : ""
+                                readonly property string icon: entry?.icon ? ThemeIcons.path(entry.icon, true) : ""
                                 Accessible.role: Accessible.Button
                                 Accessible.name: modelData.title || modelData.class
                                 Accessible.selected: hot
@@ -780,12 +809,11 @@ Scope {
                                     Behavior on border.width { Anim { type: Anim.FastEffects } }
                                     border.color: root.cAccent
                                     clip: true
-                                    ScreencopyView {
+                                    WindowShot {
                                         id: shot
                                         anchors.fill: parent
                                         anchors.margins: 2
-                                        live: false
-                                        captureSource: root.toplevelFor(card.modelData.address)
+                                        window: root.toplevelFor(card.modelData.address)
                                     }
                                     IconImage {
                                         anchors.centerIn: parent

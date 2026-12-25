@@ -7,6 +7,9 @@ hl.bind("SUPER + SUPER_L", hl.dsp.global("spotlight:appsTap"), { release = true,
 hl.bind("SUPER + SUPER_R", hl.dsp.global("spotlight:appsTap"), { release = true })
 hl.bind("SUPER + H", function() NXMIN.minimize() end, { description = "Minimize window" })  -- custom/minimize.lua
 hl.bind("SUPER + SHIFT + H", hl.dsp.workspace.toggle_special("minimized"), { description = "Show minimized windows" })
+-- back from tiled to where and as large as it was (custom/wm.lua)
+pcall(hl.unbind, "SUPER + ALT + Space")
+hl.bind("SUPER + ALT + Space", function() NXWM.float_tile() end, { description = "Window: Float/Tile" })
 
 
 -- macOS-style Mission Control (gestures, SUPER/ALT+Tab)
@@ -24,9 +27,11 @@ for _, b in ipairs({ { "SUPER + mouse_down", "+1" }, { "SUPER + mouse_up", "-1" 
     hl.bind(b[1], hl.dsp.focus({ workspace = b[2], on_current_monitor = true }))
 end
 
--- SUPER+SHIFT+L locks (server mode: suspend is masked, so "Sleep" silently did nothing).
-pcall(hl.unbind, "SUPER + SHIFT + L")
-hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd("loginctl lock-session"), { description = "Session: Lock" })
+-- SUPER+L locks; so does SUPER+SHIFT+L (server mode: suspend is masked, so "Sleep" silently did nothing).
+if not pcall(require, "custom.lock") then
+    pcall(hl.unbind, "SUPER + SHIFT + L")
+    hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd("loginctl lock-session"), { description = "Session: Lock" })
+end
 -- CTRL+SUPER+R restarts every shell part (a plain `killall qs` would leave Mission Control and Spotlight dead):
 pcall(hl.unbind, "CTRL + SUPER + R")
 -- relaunch only the dead instance(s); if all are alive, a full restart (nexus-qs-keeper --key)
@@ -44,12 +49,15 @@ hl.bind("SUPER + V", hl.dsp.global("spotlight:clipboard"), { description = "Clip
 -- SUPER+SHIFT+V = paste without formatting (macOS Paste and Match Style, PowerToys)
 hl.bind("SUPER + SHIFT + V", hl.dsp.exec_cmd("$HOME/.local/bin/nexus-paste-plain"), { description = "Utilities: Paste as plain text" })
 
--- SUPER+ALT+D = show desktop; again brings the windows back (macOS, Windows)
+-- SUPER+D and SUPER+ALT+D = show desktop; again brings the windows back (Windows, KDE, GNOME). SUPER+Up, a double click on
+-- the title bar and its button enlarge a window.
 if is_file_exists(HOME .. "/.config/hypr/custom/desktops.lua") then
     require("custom.desktops")   -- names for desktops
 end
 if is_file_exists(HOME .. "/.config/hypr/custom/showdesktop.lua") then
     require("custom.showdesktop")
+    pcall(hl.unbind, "SUPER + D")     -- was: maximize
+    hl.bind("SUPER + D", function() NXDESK.toggle() end, { description = "Show desktop" })
 end
 
 -- SUPER+SHIFT+5 = screenshot / recording toolbar (macOS Cmd+Shift+5; modules/ii/captureBar)
@@ -104,6 +112,29 @@ pcall(hl.unbind, "XF86AudioRaiseVolume")
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%+ -l 1.5"),
     { locked = true, repeating = true })
 
+-- the media keys act on the player the bar shows. The defaults ran playerctl, which picks a player by itself: with two
+-- open, Pause could start the silent one while the music went on.
+for _, b in ipairs({ { "XF86AudioNext", "next" }, { "XF86AudioPrev", "previous" },
+                     { "XF86AudioPlay", "play-pause" }, { "XF86AudioPause", "play-pause" },
+                     { "SUPER + SHIFT + N", "next", "Media: Next track" },
+                     { "SUPER + SHIFT + B", "previous", "Media: Previous track" },
+                     { "SUPER + SHIFT + P", "play-pause", "Media: Play/pause media" },
+                     { "SUPER + SHIFT + ALT + mouse:275", "previous" }, { "SUPER + SHIFT + ALT + mouse:276", "next" } }) do
+    pcall(hl.unbind, b[1])
+    hl.bind(b[1], hl.dsp.exec_cmd("bash ~/.config/quickshell/nexus/scripts/media/key.sh " .. b[2]),
+        { locked = not b[1]:find("mouse") or nil, description = b[3] })
+end
+
+-- SUPER+ALT+1..0 sends the window to the same desktop SUPER+1..0 goes to. (The default counts in tens: from desktop 11
+-- on, SUPER+ALT+3 sent it to 13 while SUPER+3 went to 3.)
+for i, pad in ipairs({ 87, 88, 89, 83, 84, 85, 79, 80, 81, 90 }) do
+    for _, k in ipairs({ "SUPER + ALT + " .. (i % 10), "SUPER + ALT + code:" .. pad }) do
+        pcall(hl.unbind, k)
+        hl.bind(k, hl.dsp.window.move({ workspace = i, follow = false }),
+            not k:find("code") and { description = "Window: Send to workspace " .. i } or nil)
+    end
+end
+
 -- keyboard fixes
 -- SUPER+. opens Spotlight's emoji & symbols
 pcall(hl.unbind, "SUPER + Period")
@@ -119,6 +150,12 @@ end
 -- CTRL+ALT+R started a full-screen recording: an unlisted chord taken from every app (SUPER+SHIFT+ALT+R and the
 -- SUPER+SHIFT+5 toolbar still record the screen)
 pcall(hl.unbind, "CTRL + ALT + R")
+
+-- taking a window to another desktop (SUPER+SHIFT+Page keys, SUPER+ALT+number): it stays in sight, or the bar says where it
+-- went. After the block above, which stays the plain way for the number keys when this file is missing.
+if is_file_exists(HOME .. "/.config/hypr/custom/carry.lua") then
+    require("custom.carry")
+end
 
 -- NexusOS Settings app: generated settings (keep last so they override everything above)
 if is_file_exists(HOME .. "/.config/hypr/custom/settings-ui.lua") then

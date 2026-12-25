@@ -197,7 +197,21 @@ local function mission_tracking()
 end
 
 -- g = { swipe = { 3, 4 }, mission = { 4 } }   (finger counts; empty list = off)
+-- written by Settings before custom/gestures.lua had the gestures; still in a settings-ui.lua made then
 function NX.apply_gestures(g)
+    if NXG and NXG.apply then
+        local new = {}
+        for k, v in pairs(NXG.DEFAULTS) do new[k] = v end
+        new.slots = {}
+        for k, v in pairs(NXG.DEFAULTS.slots) do new.slots[k] = v end
+        for _, f in ipairs({ 3, 4 }) do
+            local s, m = "none", "none"
+            for _, x in ipairs(g.swipe or {}) do if x == f then s = "desktop" end end
+            for _, x in ipairs(g.mission or {}) do if x == f then m = "mission" end end
+            new.slots[f .. ":left"], new.slots[f .. ":right"], new.slots[f .. ":up"], new.slots[f .. ":down"] = s, s, m, m
+        end
+        return NXG.apply(new)
+    end
     local function set_of(list)
         local s = {}
         for _, f in ipairs(list or {}) do s[f] = true end

@@ -18,6 +18,7 @@ import Quickshell.Hyprland
 import Quickshell.Widgets
 import qs.snap
 import qs.wall
+import qs.themeicons
 
 ShellRoot {
     id: root
@@ -62,6 +63,8 @@ ShellRoot {
     property string dragAddr: ""
     property int   dropTarget: -1     // workspace id under drag, 0 = "+"
     property string dropScreen: ""    // other screen's tile under drag (monitor name)
+    signal giveUp()                  // Esc or a right click while something is held: it glides home, nothing is moved
+    readonly property bool holding: dragAddr !== "" || deskDrag >= 0
     property int   deskDrag: -1       // desktop being dragged in the strip (reorder = swap contents)
     property int   deskDropTarget: -1
     property int   pulseWs: -1        // desktop that just received a window (keyboard move): brief highlight
@@ -108,6 +111,7 @@ ShellRoot {
     property var minimized: []        // clients in special:minimized
     property var minGrid: ({})
     readonly property int minRowH: 150
+    property bool appOnly: false      // App windows: only those of the app in front (macOS App Exposé)
     property string mode: "mc"        // "mc" = Mission Control, "switch" = ALT+Tab switcher
     property var mru: []              // switch mode: addresses, most recent first
     property string selAddr: ""
@@ -337,8 +341,12 @@ ShellRoot {
                 root.selAddr = at >= 0 ? (root.mru[Math.min(at, root.mru.length - 1)] ?? "") : (root.mru[second ? (root.switchBack ? root.mru.length - 1 : 1) : 0] ?? "");
             }
         } else {
-            const mine = root.allClients.filter(x => root.allScreens ? x.workspace.id === actOf[x.monitor]
-                                                                     : (x.workspace.id === root.activeWs && x.monitor === m.id));
+            let mine = root.allClients.filter(x => root.allScreens ? x.workspace.id === actOf[x.monitor]
+                                                                   : (x.workspace.id === root.activeWs && x.monitor === m.id));
+            if (root.appOnly) {
+                if (!root.appClass) root.appClass = mine.slice().sort((a, b) => a.focusHistoryID - b.focusHistoryID)[0]?.class ?? "";
+                mine = mine.filter(x => x.class === root.appClass);
+            }
             mine.sort((a, b) => b.focusHistoryID - a.focusHistoryID); // back to front
             const held = Object.keys(root.flyHold).filter(a => !mine.some(x => x.address === a)).map(a => root.flyHold[a]);
             root.clients = mine.concat(held);
@@ -467,7 +475,7 @@ ShellRoot {
         ready = false; fading = false; fadeOpacity = Tokens.reduceMotion ? 0 : 1; capturedCount = 0; haveData = false;
         warmed = false;
         restoreAddr = ""; minGrid = {}; lastPtr = null; kbdSel = ""; closeTo = "";
-        clickedAddr = ""; dragAddr = ""; dropTarget = -1; dropScreen = "";
+        clickedAddr = ""; dragAddr = ""; dropTarget = -1; dropScreen = ""; deskDrag = -1; deskDropTarget = -1;
         p = 0; vel = 0; clients = []; grid = {}; flyHold = {};
         swapped = false;
         shown = true;
@@ -479,6 +487,13 @@ ShellRoot {
         tracking = false;
         target = 0;
         springing = true;
+    }
+    // the windows of the app in front; the same gesture or key again goes back
+    property string appClass: ""
+    function toggleApp() {
+        if (shown) { toggle(); return; }
+        appOnly = true; appClass = "";
+        open();
     }
     function toggle() {
         if (shown && mode === "switch") { switchShown = false; finish(); mode = "mc"; open(); return; }
@@ -496,7 +511,7 @@ ShellRoot {
         refocus.stay = !focusAfter;
         if (!focusAfter && (!fading || was === "switch") && origAddr && byAddr[origAddr] && !isMinimized(origAddr)) focusAfter = origAddr;
         if (focusAfter) { refocus.addr = focusAfter; refocus.restart(); focusAfter = ""; }
-        shown = false; ready = false; warmed = false; springing = false; p = 0; vel = 0;
+        shown = false; ready = false; warmed = false; springing = false; p = 0; vel = 0; appOnly = false;
         clients = []; grid = {}; fading = false; fadeOpacity = 1;
         trimThumbs();
     }
@@ -726,11 +741,10 @@ ShellRoot {
             radius: fl.f.full ? 0 : fl.f.radius
             color: root.colBar
             FakeBar { visible: fl.bar > 0; height: fl.bar; width: parent.width; title: fl.f.title }
-            ScreencopyView {
+            WindowShot {
                 id: still
                 y: fl.bar; width: fl.f.w; height: fl.f.h
-                live: false
-                captureSource: root.toplevelFor(fl.f.addr)
+                window: root.toplevelFor(fl.f.addr)
             }
         }
     }
@@ -844,6 +858,7 @@ ShellRoot {
         const m = Object.assign({}, closingSet); m[a] = true; closingSet = m;
     }
     function closeNow(a) {
+        WindowClosings.expect();
         Hyprland.dispatch(`hl.dsp.window.close({ window = "address:${a}" })`);
         refetch.restart();
         closeUndo.addrs = closeUndo.addrs.concat([a]);
@@ -904,6 +919,7 @@ ShellRoot {
     //   target = { ws: id }      that desktop (any screen); the view stays where it is (macOS)
     //            { mon: name }   that screen's current desktop
     //            { add: name }   a new empty desktop on that screen
+    //            (it goes again with its last window, as in GNOME; a desktop made with a click on "+" stays, as in macOS)
     // The move runs as one Lua chunk inside Hyprland on the live state, so a window that closed
     // meanwhile, a drop onto its own desktop, or rapid drops in a row are all safe:
     //   * real fullscreen leaves fullscreen and lands as a normal window (its fullscreen space empties
@@ -923,7 +939,7 @@ local w = hl.get_window(W)
 if not w or not w.mapped then return end
 local ws = w.workspace
 if ws and ws.special and ws.name ~= "special:minimized" then return end
-local src = w.monitor
+local src, rule = w.monitor, nil
 local function mon(n) local ok, m = pcall(hl.get_monitor, n); return ok and m or nil end
 local tid, tmon
 if KIND == "ws" then
@@ -939,8 +955,7 @@ else
   for _, x in ipairs(hl.get_workspaces()) do if x.id then used[x.id] = true end end
   tid = 1
   while used[tid] do tid = tid + 1 end
-  MC_RULES = MC_RULES or {}
-  MC_RULES[tid] = hl.workspace_rule({ workspace = tostring(tid), persistent = true, monitor = tmon and tmon.name or "" })
+  if tmon then rule = hl.workspace_rule({ workspace = tostring(tid), monitor = tmon.name }) end
 end
 if ws and not ws.special and ws.id == tid then return end
 if ((w.fullscreen or 0) & 2) ~= 0 then hl.dispatch(hl.dsp.window.fullscreen_state({ internal = 0, client = 0, window = W })) end
@@ -948,6 +963,7 @@ if w.pinned and KIND ~= "mon" then hl.dispatch(hl.dsp.window.pin({ window = W })
 local g = hl.get_window(W)
 local ax, ay, sw, sh = g.at.x, g.at.y, g.size.x, g.size.y
 hl.dispatch(hl.dsp.window.move({ workspace = tid, follow = false, window = W }))
+if rule then rule:set_enabled(false) end
 local n = hl.get_window(W)
 if not (n and n.floating and (n.fullscreen or 0) == 0 and src and n.monitor and n.monitor.name ~= src.name) then return end
 local function area(m)
@@ -1047,6 +1063,9 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         }
         return null;
     }
+    // a window in the hand over the strip: smaller than a desktop's tile (176 px)
+    function handScale(w, h) { return Math.min(120 / Math.max(1, w), 76 / Math.max(1, h)); }
+    function nearStrip(y) { return Math.min(1, Math.max(0, 1 - (y - stripH) / 240)); }
     // pointer drag of a window card: x, y in the overlay's content coordinates
     function dragOver(addr, x, y) {
         const t = dropTargetAt(x, y);
@@ -1340,6 +1359,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                 if (d.startsWith("mini:")) { root.flightEvent(d); return; }
                 if (!d.startsWith("mc:")) return;
                 if (d === "mc:toggle") root.toggle();
+                else if (d === "mc:app") root.toggleApp();
                 else if (d === "mc:open") root.open();
                 else if (d === "mc:close") root.close();
                 else if (d === "mc:switch:next") root.switchStep(1);
@@ -1519,7 +1539,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                     return a && root.byAddr[a] ? root.a11yWindow(root.byAddr[a]) : "";
                 }
                 onA11yCurChanged: if (a11yCur.length > 0) Accessible.announce(a11yCur)
-                Keys.onEscapePressed: root.close()   // back to the original window
+                Keys.onEscapePressed: root.holding ? root.giveUp() : root.close()   // back to the original window
                 Keys.onPressed: ev => root.handleKey(ev)
                 // pointer position for hit-testing (valid from the pointer-enter, no motion needed)
                 HoverHandler {
@@ -1587,6 +1607,9 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                                     Accessible.onPressAction: root.gotoWs(modelData)
                                     opacity: st
                                     transform: Translate { x: desk.ddx; y: desk.ddy - 18 * (1 - desk.st) }
+                                    // let go beside a desktop, or given up: it glides home instead of jumping there
+                                    Behavior on ddx { enabled: !desk.dragging; Anim { type: Anim.StandardSmall; baseDuration: 220 } }
+                                    Behavior on ddy { enabled: !desk.dragging; Anim { type: Anim.StandardSmall; baseDuration: 220 } }
 
                                     Rectangle {
                                         id: deskFrame
@@ -1622,9 +1645,22 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                                             cursorShape: desk.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
                                             property point start
                                             property bool moved: false
-                                            onPressed: ev => { start = mapToItem(null, ev.x, ev.y); moved = false; }
+                                            property bool gaveUp: false
+                                            function giveUp() {
+                                                if (!desk.dragging) return;
+                                                gaveUp = true;
+                                                desk.dragging = false; desk.ddx = 0; desk.ddy = 0; root.deskDrag = -1; root.deskDropTarget = -1;
+                                            }
+                                            Connections { target: root; enabled: desk.dragging; function onGiveUp() { deskMouse.giveUp(); } }
+                                            Component.onDestruction: giveUp() // the desktop went away in the hand
+                                            onCanceled: giveUp()
+                                            acceptedButtons: Qt.LeftButton | Qt.RightButton // a right click is taken here and does nothing: it fell through and closed Mission Control
+                                            onPressed: ev => {
+                                                if (pressedButtons !== ev.button) { giveUp(); return; }
+                                                start = mapToItem(null, ev.x, ev.y); moved = false; gaveUp = false;
+                                            }
                                             onPositionChanged: ev => {
-                                                if (!pressed) return;
+                                                if (!pressed || gaveUp || !(pressedButtons & Qt.LeftButton)) return;
                                                 const q = mapToItem(null, ev.x, ev.y);
                                                 const dx = q.x - start.x, dy = q.y - start.y;
                                                 if (!desk.dragging && Math.abs(dx) + Math.abs(dy) > 10 && root.workspaces.length > 1) {
@@ -1633,7 +1669,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                                                 if (desk.dragging) {
                                                     desk.ddx = dx; desk.ddy = dy;
                                                     // hit-test the strip under the pointer (the dragged desk moves by a transform)
-                                                    const r = mapToItem(deskRow, ev.x, ev.y);
+                                                    const r = deskRow.mapFromItem(null, q.x, q.y); // not from here: ddx has just moved this item under the pointer
                                                     let hit = -1;
                                                     for (let ci = 0; ci < deskRow.children.length; ci++) {
                                                         const ch = deskRow.children[ci];
@@ -1642,14 +1678,14 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                                                     root.deskDropTarget = hit;
                                                 }
                                             }
-                                            onReleased: {
-                                                if (!desk.dragging) return;
+                                            onReleased: ev => {
+                                                if (!desk.dragging || ev.button !== Qt.LeftButton) return;
                                                 const t = root.deskDropTarget;
                                                 desk.dragging = false; desk.ddx = 0; desk.ddy = 0;
                                                 root.deskDrag = -1; root.deskDropTarget = -1;
                                                 if (t > 0 && t !== desk.modelData) root.swapDesktops(desk.modelData, t);
                                             }
-                                            onClicked: if (!moved) root.gotoWs(desk.modelData)
+                                            onClicked: ev => { if (!moved && ev.button === Qt.LeftButton) root.gotoWs(desk.modelData); } // the right button only gives a drag up
                                         }
                                         // close button (top-left, on hover) closes the desktop; never the last one
                                         Item {
@@ -1954,7 +1990,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: root.allClients.some(c => c.workspace.id !== root.activeWs && root.workspaces.includes(c.workspace.id))
-                                  ? "Drag one here from another desktop above" : "Open an app, or press + to add a desktop"
+                                  ? "Drag one here from another desktop above" : "Open an app, or click + above to add a desktop"
                             font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie
                             color: Tokens.colSubtext
                         }
@@ -1968,7 +2004,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                     x: 0; width: parent.width
                     y: (first?.y ?? 0) - 44 + (1 - content.pc) * 160
                     horizontalAlignment: Text.AlignHCenter
-                    text: "Minimized"
+                    text: "Minimised"
                     color: root.colOnSurface
                     opacity: content.pc
                     font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie; font.weight: Font.DemiBold
@@ -2217,14 +2253,13 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                         anchors.centerIn: parent
                         implicitSize: Math.min(parent.width, parent.height) * 0.28
                         visible: !scShot.hasContent
-                        source: Quickshell.iconPath(DesktopEntries.heuristicLookup(sc.cl.class ?? "")?.icon || "application-x-executable")
+                        source: ThemeIcons.path(DesktopEntries.heuristicLookup(sc.cl.class ?? "")?.icon || "application-x-executable")
                     }
                     // one frame per open: other screens don't need a live recording
-                    ScreencopyView {
+                    WindowShot {
                         id: scShot
                         anchors.fill: parent
-                        live: false
-                        captureSource: root.shown ? root.toplevelFor(sc.modelData) : null
+                        window: root.shown ? root.toplevelFor(sc.modelData) : null
                     }
                 }
             }
@@ -2361,18 +2396,17 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                     visible: status === Image.Ready
                     cache: false
                 }
-                ScreencopyView {
+                WindowShot {
                     id: miniShot
                     anchors.fill: parent
                     anchors.topMargin: mw.bar ? root.barH * md.s : 0
-                    live: false
-                    captureSource: root.shown && !miniThumb.res ? root.toplevelFor(mw.modelData) : null
+                    window: root.shown && !miniThumb.res ? root.toplevelFor(mw.modelData) : null
                 }
                 IconImage {
                     anchors.centerIn: parent
                     implicitSize: Math.min(parent.width, parent.height) * 0.5
                     visible: !miniShot.hasContent && !miniThumb.visible
-                    source: Quickshell.iconPath(DesktopEntries.heuristicLookup(mw.cl?.class ?? "")?.icon || "application-x-executable")
+                    source: ThemeIcons.path(DesktopEntries.heuristicLookup(mw.cl?.class ?? "")?.icon || "application-x-executable")
                 }
             }
         }
@@ -2509,16 +2543,20 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         property bool dragging: false
         property real dragDX: 0
         property real dragDY: 0
-        // macOS Mission Control: the card shrinks gradually as the pointer nears the desktops strip
-        // (full 0.55 at the strip, rest size 240 px below it) and lifts 1.03 for a moment when picked up
+        // macOS Mission Control: the card shrinks gradually as the pointer nears the desktops strip, down to less than a
+        // desktop's tile whatever its size was (rest size 240 px below the strip), around the point it was taken at: so
+        // the row it is dropped on stays in view. It lifts 1.03 for a moment when picked up
         property real dragPtrY: 0
+        property point grab: Qt.point(0, 0)
+        property bool grabbed: false
+        readonly property real ox: grabbed && !flying ? grab.x : width / 2
+        readonly property real oy: grabbed && !flying ? grab.y : height / 2
         property real lift: 1
         Behavior on lift { Anim { type: Anim.FastSpatial } }
         Timer { id: liftT; interval: 120; onTriggered: card.lift = 1 }
         onDraggingChanged: if (dragging) { lift = 1.03; liftT.restart(); } else lift = 1
         readonly property real dragScale: {
-            const near = Math.min(1, Math.max(0, 1 - (dragPtrY - root.stripH) / 240));
-            return (restScale + (0.55 - restScale) * near) * lift;
+            return (restScale + (Math.min(restScale, root.handScale(width, height)) - restScale) * root.nearStrip(dragPtrY)) * lift;
         }
         // closing (middle click / Ctrl+W) fades the card out before the window goes
         readonly property bool closingOut: !!root.closingSet[addr]
@@ -2548,15 +2586,16 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         // shrink while dragging toward the strip
         readonly property real restScale: (card.foreign ? 0.92 + 0.08 * Math.min(1, Math.max(0, root.p)) : 1)
         transform: Scale {
-            origin.x: card.width / 2; origin.y: card.height / 2
+            origin.x: card.ox; origin.y: card.oy
             xScale: (card.flying ? card.flyScale : card.dragging ? card.dragScale : card.restScale) * (0.9 + 0.1 * card.closeK)
             yScale: xScale
             Behavior on xScale { enabled: !card.flying; Anim { type: Anim.StandardSmall; baseDuration: 160 } }
         }
         function flyTo(tx, ty) {
             if (flying) return;
-            const sc = dragging ? dragScale : restScale;
-            flyW = width; flyH = height; flyX = x; flyY = y;
+            const sc = dragging ? dragScale : restScale, gx = ox, gy = oy;
+            flyW = width; flyH = height;
+            flyX = x + (gx - flyW / 2) * (1 - sc); flyY = y + (gy - flyH / 2) * (1 - sc);     // from here on around the middle
             flyScale = sc;
             root.holdFlying(addr, true);
             flying = true; dragging = false;
@@ -2618,7 +2657,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                         anchors.centerIn: parent
                         implicitSize: Math.min(parent.width, parent.height) * 0.28
                         visible: !cached.visible
-                        source: Quickshell.iconPath(DesktopEntries.heuristicLookup(card.cl.class ?? "")?.icon || "application-x-executable")
+                        source: ThemeIcons.path(DesktopEntries.heuristicLookup(card.cl.class ?? "")?.icon || "application-x-executable")
                     }
                     Image {
                         id: cached
@@ -2630,13 +2669,13 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                         cache: false
                     }
                 }
-                ScreencopyView {
+                WindowShot {
                     id: shot
                     y: card.hasBar ? root.barH : 0
                     width: card.rw; height: card.cl.size[1]
-                    // one frame when Mission Control opens; a live recording only for the card you're on
+                    // one frame when Mission Control opens, one more for the card you're on (moving again when WindowClosings.mayFollow is true)
                     // (hover, keyboard / switcher selection, drag), not N full-size recordings at once
-                    live: card.hovered || card.selected || root.kbdSel === card.addr || card.dragging
+                    follow: card.hovered || card.selected || root.kbdSel === card.addr || card.dragging
                     opacity: hasContent ? 1 : 0
                     Behavior on opacity { Anim { type: Anim.FastEffects } }
                     function grabThumb() {
@@ -2650,20 +2689,19 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                     }
                     // one after another once settled, never into a close
                     Timer { id: thumbTimer; interval: 80 + 40 * card.rank; onTriggered: if (root.target === 1 && !root.fading && !root.springing) shot.grabThumb() }
-                    property bool rearm: false
-                    captureSource: rearm ? null : root.toplevelFor(card.addr)
+                    window: root.toplevelFor(card.addr)
                     // hyprland can fail a capture (e.g. window mid-resize); quickshell then stops. Re-arm.
                     Timer {
                         interval: 350; running: !shot.hasContent; repeat: true
-                        onTriggered: { shot.rearm = true; shot.rearm = false; }
+                        onTriggered: shot.again()
                     }
                     Connections {
                         target: card
-                        function onRwChanged() { shot.rearm = true; shot.rearm = false; }
+                        function onRwChanged() { shot.again(); }
                     }
                     property bool counted: false
                     onHasContentChanged: if (hasContent && !counted) { counted = true; root.capturedCount++; if (root.debug) console.log("mission: capture at", Date.now() - root.t0); }
-                    Component.onCompleted: if (!captureSource) { counted = true; root.capturedCount++; }
+                    Component.onCompleted: if (!window) { counted = true; root.capturedCount++; }
                 }
             }
         }
@@ -2685,7 +2723,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                 width: parent.width - 20
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
-                text: (card.isMin ? "Minimized  ·  " : (card.foreign ? root.deskName(card.cl.workspace?.id) + "  ·  " : "")) + root.labelFor(card.cl, card.hasBar)
+                text: (card.isMin ? "Minimised  ·  " : (card.foreign ? root.deskName(card.cl.workspace?.id) + "  ·  " : "")) + root.labelFor(card.cl, card.hasBar)
                 color: root.colOnSurface
                 font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smaller; font.weight: Font.Medium
             }
@@ -2695,15 +2733,25 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             id: cardMouse
             anchors.fill: parent
             hoverEnabled: true
-            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton // as on a desktop
             enabled: root.p > 0.5 && !root.tracking
             property point start
+            property point grabAt
             property bool justDragged: false
+            function giveUp() {
+                if (!card.dragging) return;
+                justDragged = true; // the button is still down: no new drag, no click
+                card.dragging = false; card.dragDX = 0; card.dragDY = 0; root.dragAddr = ""; root.dropTarget = -1; root.dropScreen = "";
+            }
+            Connections { target: root; enabled: card.dragging; function onGiveUp() { cardMouse.giveUp(); } }
             onContainsMouseChanged: {
                 if (containsMouse) root.hoverAddr = card.addr;
                 else if (root.hoverAddr === card.addr) root.hoverAddr = "";
             }
-            onPressed: ev => { start = mapToItem(null, ev.x, ev.y); justDragged = false; }
+            onPressed: ev => {
+                if (pressedButtons !== ev.button) { giveUp(); return; }
+                start = mapToItem(null, ev.x, ev.y); grabAt = Qt.point(ev.x, ev.y); justDragged = false;
+            }
             onPositionChanged: ev => {
                 if (root.mode === "switch") {
                     // select on real pointer motion only (cards sliding under a still cursor don't count)
@@ -2717,23 +2765,23 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                     if (root.kbdPtr && (Math.abs(k.x - root.kbdPtr.x) > 4 || Math.abs(k.y - root.kbdPtr.y) > 4)) { root.kbdSel = ""; root.kbdPtr = null; }
                     else if (!root.kbdPtr) root.kbdPtr = k;
                 }
-                if (!pressed || !(pressedButtons & Qt.LeftButton) || card.flying) return;
+                if (!pressed || justDragged || !(pressedButtons & Qt.LeftButton) || card.flying) return;
                 const q = mapToItem(null, ev.x, ev.y);
                 const dx = q.x - start.x, dy = q.y - start.y;
-                if (!card.dragging && Math.abs(dx) + Math.abs(dy) > 10) { card.dragging = true; root.dragAddr = card.addr; }
+                if (!card.dragging && Math.abs(dx) + Math.abs(dy) > 10) { card.grab = grabAt; card.grabbed = true; card.dragPtrY = q.y; card.dragging = true; root.dragAddr = card.addr; }
                 if (card.dragging) { card.dragDX = dx; card.dragDY = dy; card.dragPtrY = q.y; root.dragOver(card.addr, q.x, q.y); }
             }
             onReleased: ev => {
-                if (!card.dragging) return;
+                if (!card.dragging || ev.button !== Qt.LeftButton) return;
                 justDragged = true;
                 const q = mapToItem(null, ev.x, ev.y);
                 // a successful drop starts the flight (flyRequest); anything else springs back to the grid
                 root.dragEnd(card.addr, q.x, q.y);
                 if (!card.flying) { card.dragging = false; card.dragDX = 0; card.dragDY = 0; }
             }
-            onCanceled: { if (card.dragging) { card.dragging = false; card.dragDX = 0; card.dragDY = 0; root.dragAddr = ""; root.dropTarget = -1; root.dropScreen = ""; } }
+            onCanceled: giveUp()
             onClicked: ev => {
-                if (card.dragging || justDragged || card.flying) return;
+                if (card.dragging || justDragged || card.flying || ev.button === Qt.RightButton) return; // the right button only gives a drag up
                 if (ev.button === Qt.MiddleButton) { root.closeCard(card.addr); return; }
                 if (root.mode === "switch") { root.selAddr = card.addr; root.switchCommit(); return; }
                 root.activate(card.addr);
@@ -2805,7 +2853,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         readonly property bool selected: root.selAddr === modelData
         readonly property bool hasBar: !!cl && root.hasBarFor(cl)
         readonly property bool isMin: cl?.workspace?.name === "special:minimized"
-        readonly property string where: isMin ? "Minimized" : cl && cl.workspace.id !== root.activeWs ? root.deskName(cl.workspace.id) : ""
+        readonly property string where: isMin ? "Minimised" : cl && cl.workspace.id !== root.activeWs ? root.deskName(cl.workspace.id) : ""
         visible: !!g && !!cl
         x: g?.x ?? 0; y: g?.y ?? 0; width: g?.w ?? 0; height: g?.h ?? 0
         Accessible.role: Accessible.ListItem
@@ -2824,7 +2872,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             id: appIcon
             x: 10; y: 8
             implicitSize: 20
-            source: Quickshell.iconPath(DesktopEntries.heuristicLookup(cell.cl?.class ?? "")?.icon || "application-x-executable")
+            source: ThemeIcons.path(DesktopEntries.heuristicLookup(cell.cl?.class ?? "")?.icon || "application-x-executable")
         }
         Text {
             anchors.left: appIcon.right; anchors.leftMargin: 8
@@ -2851,12 +2899,12 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                 anchors.centerIn: parent
                 scale: Math.min(pic.width / rw, pic.height / rh)
                 FakeBar { visible: cell.hasBar; width: parent.width; title: cell.cl?.title ?? "" }
-                ScreencopyView {
+                WindowShot {
                     id: shot
                     y: cell.hasBar ? root.barH : 0
                     width: real.rw; height: cell.cl?.size[1] ?? 1
-                    live: cell.selected && root.switchShown
-                    captureSource: root.toplevelFor(cell.modelData)
+                    follow: cell.selected && root.switchShown
+                    window: root.toplevelFor(cell.modelData)
                 }
             }
             IconImage {
@@ -2927,7 +2975,11 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         height: g?.h ?? 0
         opacity: pc * (mcMouse.containsMouse || dragging || root.kbdSel === modelData ? 1 : 0.72) * gone * closeK
         Behavior on x { enabled: !mc.dragging && mc.dragDX === 0; Anim { type: Anim.StandardSmall; baseDuration: 240 } }
-        scale: mc.dragging ? 0.8 : 1
+        property real dragPtrY: 0
+        property point grab: Qt.point(width / 2, height / 2)
+        property real handK: mc.dragging ? 0.8 + (Math.min(0.8, root.handScale(width, height)) - 0.8) * root.nearStrip(dragPtrY) : 1
+        Behavior on handK { Anim { type: Anim.StandardSmall; baseDuration: 140 } }
+        transform: Scale { origin.x: mc.grab.x; origin.y: mc.grab.y; xScale: mc.handK; yScale: mc.handK }
         Connections {
             target: root
             function onFlyRequest(a, tx, ty) { if (a === mc.modelData) { mc.gone = 0; mcBack.restart(); } }
@@ -2938,7 +2990,6 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         property real closeK: closingOut ? 0 : 1
         Behavior on closeK { Anim { type: Anim.EmphasizedAccel } }
         onCloseKChanged: if (closeK <= 0.001 && closingOut) root.closeNow(modelData)
-        Behavior on scale { Anim { type: Anim.StandardSmall; baseDuration: 140 } }
         Rectangle {
             anchors.fill: parent; anchors.margins: -4
             radius: 12; color: "transparent"
@@ -2950,22 +3001,21 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             anchors.fill: parent
             radius: 8
             color: root.colBar
-            ScreencopyView {
+            WindowShot {
                 id: minShot
                 anchors.fill: parent
-                live: false
-                captureSource: root.toplevelFor(mc.modelData)
+                window: root.toplevelFor(mc.modelData)
             }
             IconImage {
                 anchors.centerIn: parent
                 implicitSize: Math.min(parent.width, parent.height) * 0.5
                 visible: !minShot.hasContent
-                source: Quickshell.iconPath(DesktopEntries.heuristicLookup(mc.cl?.class ?? "")?.icon || "application-x-executable")
+                source: ThemeIcons.path(DesktopEntries.heuristicLookup(mc.cl?.class ?? "")?.icon || "application-x-executable")
             }
         }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.bottom; anchors.topMargin: 6   // below: the "Minimized" header sits right above the row
+            anchors.top: parent.bottom; anchors.topMargin: 6   // below: the "Minimised" header sits right above the row
             width: Math.min(minTitle.implicitWidth + 16, 320); height: 22; radius: 6
             color: Qt.rgba(root.colSurfaceHigh.r, root.colSurfaceHigh.g, root.colSurfaceHigh.b, 0.92)
             visible: mcMouse.containsMouse || root.kbdSel === mc.modelData || root.closeTo === mc.modelData
@@ -2981,29 +3031,39 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             id: mcMouse
             anchors.fill: parent
             hoverEnabled: true
-            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton // as on a desktop
             enabled: root.p > 0.5 && !root.tracking
             property point start
             property bool justDragged: false
-            onPressed: ev => { start = mapToItem(null, ev.x, ev.y); justDragged = false; }
+            property point grabAt
+            function giveUp() {
+                if (!mc.dragging) return;
+                justDragged = true;
+                mc.dragging = false; mc.dragDX = 0; mc.dragDY = 0; root.dragAddr = ""; root.dropTarget = -1; root.dropScreen = "";
+            }
+            Connections { target: root; enabled: mc.dragging; function onGiveUp() { mcMouse.giveUp(); } }
+            onPressed: ev => {
+                if (pressedButtons !== ev.button) { giveUp(); return; }
+                start = mapToItem(null, ev.x, ev.y); grabAt = Qt.point(ev.x, ev.y); justDragged = false;
+            }
             onPositionChanged: ev => {
-                if (!pressed || !(pressedButtons & Qt.LeftButton)) return;
+                if (!pressed || justDragged || !(pressedButtons & Qt.LeftButton)) return;
                 const q = mapToItem(null, ev.x, ev.y);
                 const dx = q.x - start.x, dy = q.y - start.y;
-                if (!mc.dragging && Math.abs(dx) + Math.abs(dy) > 10) { mc.dragging = true; root.dragAddr = mc.modelData; }
-                if (mc.dragging) { mc.dragDX = dx; mc.dragDY = dy; root.dragOver(mc.modelData, q.x, q.y); }
+                if (!mc.dragging && Math.abs(dx) + Math.abs(dy) > 10) { mc.grab = grabAt; mc.dragPtrY = q.y; mc.dragging = true; root.dragAddr = mc.modelData; }
+                if (mc.dragging) { mc.dragDX = dx; mc.dragDY = dy; mc.dragPtrY = q.y; root.dragOver(mc.modelData, q.x, q.y); }
             }
             onReleased: ev => {
-                if (!mc.dragging) return;
+                if (!mc.dragging || ev.button !== Qt.LeftButton) return;
                 justDragged = true;
                 const q = mapToItem(null, ev.x, ev.y);
                 mc.dragging = false;
                 const r = root.dragEnd(mc.modelData, q.x, q.y);
                 if (!r.startsWith("ok")) { mc.dragDX = 0; mc.dragDY = 0; }
             }
-            onCanceled: { if (mc.dragging) { mc.dragging = false; mc.dragDX = 0; mc.dragDY = 0; root.dragAddr = ""; root.dropTarget = -1; root.dropScreen = ""; } }
+            onCanceled: giveUp()
             onClicked: ev => {
-                if (justDragged) return;
+                if (justDragged || ev.button === Qt.RightButton) return;
                 if (ev.button === Qt.MiddleButton) { root.closeCard(mc.modelData); return; }
                 root.restore(mc.modelData);
             }

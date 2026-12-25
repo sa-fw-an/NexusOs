@@ -128,6 +128,25 @@ function NXMIN.restore(addr, to)
     return true
 end
 
+-- Esc leaves the view of minimized windows (SUPER+SHIFT+H), as it leaves Mission Control. The key is taken from the apps
+-- only while that view is on the screen you are on.
+function NXMIN.view_open()
+    local sp = hl.get_active_special_workspace and hl.get_active_special_workspace(hl.get_active_monitor())
+    return sp ~= nil and sp.name == LIMBO
+end
+function NXMIN.watch_view() if NXMIN.esc then NXMIN.esc:set_enabled(NXMIN.view_open()) end end
+function NXMIN.leave_view()
+    if NXMIN.view_open() then hl.dispatch(hl.dsp.workspace.toggle_special("minimized")) end
+    NXMIN.watch_view()
+end
+if not NXMIN.esc then
+    NXMIN.esc = hl.bind("Escape", function() NXMIN.leave_view() end)
+    NXMIN.esc:set_enabled(false)
+    hl.on("workspace.special_active", function() later(1, NXMIN.watch_view) end)
+    hl.on("monitor.focused", function() later(1, NXMIN.watch_view) end)
+    later(1, NXMIN.watch_view)
+end
+
 if not NXMIN.rules then
     NXMIN.rules = true
     hl.window_rule({ name = "nexus-min-still", match = { tag = "nx-still" }, no_anim = true })

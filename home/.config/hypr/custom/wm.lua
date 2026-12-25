@@ -52,6 +52,7 @@ local function regular_ws(w)
     return ws
 end
 
+local floated = {}  -- address -> place and size before it was tiled (see 7)
 local opened = {}   -- address -> time of the map (s), to ignore the activation every app makes at startup
 
 -- 1. A modal dialog of an app whose windows are all on ONE other desktop opens there, with its parent, and
@@ -139,6 +140,7 @@ end
 function NXWM.on_close(w)
     if not w then return end
     opened[w.address], last[w.address], pending[w.address] = nil, nil, nil
+    floated[w.address] = nil
 end
 
 function NXWM.on_urgent(w)
@@ -196,6 +198,83 @@ function NXWM.on_move(w)
     end
 end
 
+-- 7. Tiled and back (SUPER+ALT+Space): a window returns to the place and size it had. Hyprland keeps the size only and
+--    puts it in the middle of its tile (KWin keeps both).
+function NXWM.float_tile(w)
+    w = w or hl.get_active_window()
+    if not w or not w.mapped or (w.fullscreen or 0) ~= 0 then return hl.dispatch(hl.dsp.window.float({ action = "toggle" })) end
+    local a, target = w.address, "address:" .. w.address
+    if w.floating then
+        floated[a] = { x = w.at.x, y = w.at.y, w = w.size.x, h = w.size.y, m = w.monitor and w.monitor.name }
+        hl.dispatch(hl.dsp.window.float({ action = "disable", window = target }))
+        return
+    end
+    hl.dispatch(hl.dsp.window.float({ action = "enable", window = target }))
+    local g = floated[a]
+    floated[a] = nil
+    if g and w.monitor and g.m == w.monitor.name then     -- on another screen meanwhile: that place does not exist here
+        hl.dispatch(hl.dsp.window.resize({ x = math.floor(g.w), y = math.floor(g.h), window = target }))
+        hl.dispatch(hl.dsp.window.move({ x = math.floor(g.x), y = math.floor(g.y), window = target }))
+    end
+end
+
+-- 8. The keyboard goes back to the window when a panel, menu or list closes. Hyprland gives it to the window under the
+--    pointer only: with the pointer on the bar or the wallpaper the window looked active, but no key reached it.
+--    A window that opened behind the panel comes first, as on Windows and macOS.
+--    Only panels that could take the keyboard count: a message, the volume or a label comes and goes without a trace.
+local behind   -- address of the window opened last while a panel had the keyboard
+local took = {}     -- address -> true: open panels that could take the keyboard (many let go of it before they close)
+local round, press = 0, {}
+local function panel()     -- a panel, menu or list that takes keys is open
+    local any = false
+    for _, l in ipairs(hl.get_layers()) do
+        if l.mapped and (l.keyboard_interactivity or 0) ~= 0 then took[l.address or ""] = true; any = true end
+    end
+    return any
+end
+function NXWM.keyboard_back()
+    if panel() then return end          -- the keys stay in the one that is still open
+    local w, ws = behind and hl.get_window("address:" .. behind) or nil, hl.get_active_workspace()
+    if not (w and w.mapped and w.workspace and ws and w.workspace.id == ws.id) then w = hl.get_active_window() end
+    if w and w.mapped then     -- the pointer stays where it is
+        require("custom.still")(function() hl.dispatch(hl.dsp.focus({ window = "address:" .. w.address })) end)
+    end
+end
+function NXWM.on_layer_opened(l) if l and (l.keyboard_interactivity or 0) ~= 0 then took[l.address or ""] = true end end
+local function over(mine)          -- this round is done
+    if mine ~= round then return end
+    round = round + 1
+    if not panel() then behind = nil end
+    for _, b in ipairs(press) do b:set_enabled(false) end
+end
+function NXWM.on_layer_closed(l)
+    local a = l and l.address or ""
+    local had = took[a] or (l and (l.keyboard_interactivity or 0) ~= 0)
+    took[a] = nil
+    if not had then return end
+    round = round + 1
+    local mine = round
+    for _, b in ipairs(press) do b:set_enabled(true) end
+    for _, ms in ipairs({ 40, 150, 400 }) do     -- more than once: its hold on the keyboard can end a little after the panel is gone
+        hl.timer(function() if mine == round then NXWM.keyboard_back() end end, { timeout = ms, type = "oneshot" })
+    end
+    hl.timer(function() over(mine) end, { timeout = 420, type = "oneshot" })
+end
+-- A click into a window gives it the keyboard by itself, and may open a menu there: leave it alone from then on.
+function NXWM.on_press()
+    local p, ws = hl.get_cursor_pos(), hl.get_active_workspace()
+    if not p or panel() then return end
+    for _, w in ipairs(hl.get_windows()) do
+        if w.mapped and w.workspace and ws and w.workspace.id == ws.id and p.x >= w.at.x and p.x < w.at.x + w.size.x and p.y >= w.at.y and p.y < w.at.y + w.size.y then return over(round) end
+    end
+end
+function NXWM.on_open_behind(w) if w and panel() then behind = w.address end end
+-- another window was chosen meanwhile: that one counts. Reason (Hyprland's eFocusReason): key 2, focus command 4, click 16.
+-- When the panel goes, Hyprland activates the old window by itself: that is nobody's choice.
+function NXWM.behind_seen(w, reason)
+    if w and w.address ~= behind and not panel() and (reason == nil or reason & 22 ~= 0) then behind = nil end
+end
+
 -- handlers call through NXWM so a live `hyprctl eval dofile(...)` updates them without registering any twice
 NXWM.hooks = NXWM.hooks or {}
 if NXWM.hooked then -- the first live version registered these five under one flag
@@ -211,3 +290,16 @@ for _, ev in ipairs({ "open", "close", "urgent", "active", "bell", "move_to_work
         hl.on("window." .. ev, function(...) return NXWM[fn](...) end)
     end
 end
+if not NXWM.hooks.keyboard then
+    NXWM.hooks.keyboard = true
+    panel()     -- those already open
+    hl.on("layer.opened", function(l) NXWM.on_layer_opened(l) end)
+    hl.on("layer.closed", function(l) NXWM.on_layer_closed(l) end)
+    for _, b in ipairs({ "mouse:272", "mouse:273" }) do
+        b = hl.bind(b, function() NXWM.on_press() end, { non_consuming = true })     -- only in the moment after a panel closed
+        if b then b:set_enabled(false); press[#press + 1] = b end
+    end
+    hl.on("window.open", function(w) NXWM.on_open_behind(w) end)
+    hl.on("window.active", function(w, reason) NXWM.behind_seen(w, reason) end)
+end
+pcall(require, "custom.wheel")     -- the wheel goes to the window under a pointer that rests

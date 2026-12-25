@@ -13,13 +13,25 @@
 -- dispatches cannot loop and apps that flip fullscreen quickly (video players) settle to one action.
 
 local STATE_FILE = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/nexus-fullscreen-spaces"
-local SETTLE_MS = 60
+local GROW_MS = 330     -- the window has covered the screen by then (animations.lua: windowsMove)
 local still = require("custom.still")
+
+-- A window that shrinks has its new, smaller picture long before it is small itself. Hyprland fills the rest by repeating the
+-- picture's edge (white blocks on a white edge); scaled to the window instead, the content shrinks evenly with it.
+hl.config({ render = { expand_undersized_textures = false } })
 
 local spaces = {}   -- address -> { origin = ws id, space = ws id, inplace = bool }
 local timers = {}   -- address -> pending oneshot timer (kept referenced)
 
 local function is_fs(w) return w and ((w.fullscreen or 0) & 2) ~= 0 end
+
+-- a change of desktop nobody should see: the window covers the screen before and after it
+local function unseen(fn)
+    hl.animation({ leaf = "workspaces", enabled = false })
+    local ok, err = pcall(still, fn)
+    if NX_ANIM_APPLY then NX_ANIM_APPLY(NX_ANIM_SCALE or 1) end
+    if not ok then error(err, 0) end
+end
 
 local function save()
     local f = io.open(STATE_FILE, "w")
@@ -60,6 +72,53 @@ local function free_id_after(from)
     return id
 end
 
+-- Room right after desktop `from`, as on macOS: a full-screen app belongs beside the desktop it came from, not behind
+-- the last one. The desktops in between move up one number, with their windows, names and full-screen apps. Workspaces
+-- have no order of their own in Hyprland, so the numbers are the order (bar, Mission, swipes). When that is not safe
+-- (one of them is on another screen or in view, or holds tiled windows) the space goes after the last one.
+local function room_after(from)
+    local free = free_id_after(from)
+    if free == from + 1 then return free end
+    local home, byid = nil, {}
+    for _, ws in ipairs(hl.get_workspaces()) do if ws.id then byid[ws.id] = ws end end
+    home = byid[from] and byid[from].monitor and byid[from].monitor.name
+    local shown = {}
+    for _, m in ipairs(hl.get_monitors() or {}) do if m.active_workspace then shown[m.active_workspace.id] = true end end
+    for id = from + 1, free - 1 do
+        local ws = byid[id]
+        if shown[id] or not ws.monitor or ws.monitor.name ~= home then return free end
+        for _, w in ipairs(hl.get_workspace_windows(id) or {}) do
+            if w.mapped and not w.floating and not is_fs(w) then return free end
+        end
+    end
+    local map, all, names = {}, {}, {}
+    for id = free - 1, from + 1, -1 do
+        local name = byid[id].name
+        for _, w in ipairs(hl.get_workspace_windows(id) or {}) do
+            hl.dispatch(hl.dsp.window.move({ workspace = id + 1, follow = false, window = "address:" .. w.address }))
+        end
+        local rule = MC_RULES and MC_RULES[id]     -- an empty desktop that Mission keeps
+        if rule then
+            MC_RULES[id + 1] = hl.workspace_rule({ workspace = tostring(id + 1), persistent = true, monitor = home })
+            rule:set_enabled(false)
+            MC_RULES[id] = nil
+        end
+        for _, s in pairs(spaces) do
+            if s.origin == id then s.origin = id + 1 end
+            if s.space == id then s.space = id + 1 end
+        end
+        if name and name ~= tostring(id) and not (NXNAMES and NXNAMES.list[id]) then names[id + 1] = name end
+        map[id] = id + 1
+        all[#all + 1] = id
+    end
+    all[#all + 1] = free
+    if NXNAMES and NXNAMES.move then NXNAMES.move(map, all) end
+    for id, name in pairs(names) do          -- a full-screen app's own name goes along
+        if hl.get_workspace(id) then hl.dispatch(hl.dsp.workspace.rename({ workspace = id, name = name })) end
+    end
+    return from + 1
+end
+
 -- NexusOS multi-screen: the user may be on another screen (an external display or a Remote Desktop
 -- output) than the window. Only make a new space when the window is on the screen the user is on;
 -- jumping focus to a screen they can't see (e.g. a video going fullscreen on the laptop panel while
@@ -96,15 +155,19 @@ local function reconcile(addr)
         end
         s = { origin = ws.id, space = ws.id, inplace = true }
         spaces[addr] = s
+        local here = hl.get_active_workspace()
+        local looking = here and here.id == ws.id     -- the user may have gone to another desktop meanwhile
         if others_on(ws.id, addr) and on_user_monitor(ws.id) then
             s.inplace = false
-            s.space = free_id_after(ws.id)
+            s.space = room_after(ws.id)
             local target = "address:" .. addr
-            hl.dispatch(hl.dsp.window.move({ workspace = s.space, follow = false, window = target }))
-            hl.dispatch(hl.dsp.workspace.rename({ workspace = s.space, name = app_name(w) }))
-            still(function()
-                hl.dispatch(hl.dsp.focus({ workspace = s.space }))
-                hl.dispatch(hl.dsp.focus({ window = target }))
+            unseen(function()
+                hl.dispatch(hl.dsp.window.move({ workspace = s.space, follow = false, window = target }))
+                hl.dispatch(hl.dsp.workspace.rename({ workspace = s.space, name = app_name(w) }))
+                if looking then
+                    hl.dispatch(hl.dsp.focus({ workspace = s.space }))
+                    hl.dispatch(hl.dsp.focus({ window = target }))
+                end
             end)
         end
         save()
@@ -124,7 +187,7 @@ local function reconcile(addr)
         end
         if looking then
             -- the desktop comes to this screen even if it was moved to another one meanwhile
-            still(function()
+            unseen(function()
                 hl.dispatch(hl.dsp.focus({ workspace = s.origin, on_current_monitor = true }))
                 hl.dispatch(hl.dsp.focus({ window = target }))
             end)
@@ -134,10 +197,13 @@ end
 
 local function schedule(addr)
     if timers[addr] then timers[addr]:set_enabled(false) end
+    -- in: first grow in place, then move over unseen. Out: back to its desktop at once, it shrinks there
+    local w = hl.get_window("address:" .. addr)
+    local wait = (is_fs(w) and not spaces[addr]) and GROW_MS * math.max(NX_ANIM_SCALE or 1, 0.25) or 1
     timers[addr] = hl.timer(function()
         timers[addr] = nil
         reconcile(addr)
-    end, { timeout = SETTLE_MS, type = "oneshot" })
+    end, { timeout = math.floor(wait), type = "oneshot" })
 end
 
 hl.on("window.fullscreen", function(w)

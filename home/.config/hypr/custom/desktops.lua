@@ -23,9 +23,10 @@ local function save_names()
     table.sort(ids)
     local f = io.open(FILE .. ".tmp", "w")
     if not f then return end
-    for _, id in ipairs(ids) do f:write(id, "\t", NXNAMES.list[id], "\n") end
-    f:close()
-    os.rename(FILE .. ".tmp", FILE)
+    local ok = true
+    for _, id in ipairs(ids) do ok = f:write(id, "\t", NXNAMES.list[id], "\n") and ok end
+    -- on a full disk the old names stay (the error may come as late as close)
+    if f:close() and ok then os.rename(FILE .. ".tmp", FILE) else os.remove(FILE .. ".tmp") end
 end
 
 -- give an existing desktop its name (back to its number without one)

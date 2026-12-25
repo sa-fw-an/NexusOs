@@ -13,6 +13,9 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd("dbus-update-activation-environment --all")
     hl.exec_cmd("sleep 1 && dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
 
+    -- on-screen keyboard and paste: at login its service can start before this user may use /dev/uinput, and gives up
+    hl.exec_cmd("sleep 2; systemctl --user reset-failed ydotool.service; systemctl --user start ydotool.service")
+
     -- Clipboard: history
     -- store only; no `qs ipc` client per copy (~60 ms CPU each). The shell's Cliphist
     -- refreshes on its own (Quickshell clipboardTextChanged), Spotlight reads cliphist when it opens.

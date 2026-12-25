@@ -6,6 +6,11 @@ if is_file_exists(HOME .. "/.config/nexusos/a11y-off") then
     hl.env("GTK_A11Y", "none")
 end
 
+-- what keys may do on the lock screen: before everything that binds keys
+if is_file_exists(HOME .. "/.config/hypr/custom/lockrule.lua") then
+    require("custom.lockrule")
+end
+
 -- NexusOS Settings: lets the Settings app remap shortcuts and gestures (must load before keybinds)
 if is_file_exists(HOME .. "/.config/hypr/custom/settings-ui-lib.lua") then
     require("custom.settings-ui-lib")

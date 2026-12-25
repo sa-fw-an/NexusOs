@@ -1,0 +1,272 @@
+-- Touchpad gestures (Settings > Gestures).  Loaded from custom/mission.lua at login and by settings-ui.lua when a
+-- running session does not have it yet. All of it runs inside Hyprland's own gestures: no process, nothing at rest.
+--
+--   NXG.apply({ slots = { ["3:left"] = "desktop", ["super+4:up"] = "volume", ... }, cmds = { ["3:in"] = "kitty" },
+--               ends = "new" | "stop", distance = 750, flick = 0.5, invert = true, follow = true })
+-- A slot is [super+]<fingers>:<left|right|up|down|in|out|any>. in = the fingers close, out = they open,
+-- any = every direction (move, resize). NXG.DEFAULTS is what a new user has.
+NXG = NXG or {}
+NXG.set = NXG.set or {}          -- what is registered now: list of { fingers, direction, mods }
+local HOMEDIR = os.getenv("HOME")
+local raw = NX and NX.raw and NX.raw.gesture or hl.gesture
+
+NXG.DEFAULTS = {
+    slots = {
+        ["3:left"] = "desktop", ["3:right"] = "desktop",
+        ["4:left"] = "desktop", ["4:right"] = "desktop",
+        ["3:up"] = "mission", ["3:down"] = "appwindows",
+        ["4:up"] = "mission", ["4:down"] = "mission",
+        ["4:in"] = "apps", ["4:out"] = "showdesktop",
+    },
+    ends = "new", distance = 750, flick = 0.5, invert = true, follow = true,
+}
+
+-- ---------------------------------------------------------------- actions
+
+local function d(x) hl.dispatch(x) end
+local function global(name) return function() d(hl.dsp.global(name)) end end
+local function run(cmd) return function() d(hl.dsp.exec_cmd(cmd)) end end
+local function keys(mods, key) return function() d(hl.dsp.send_shortcut({ mods = mods, key = key })) end end
+local function full(mode) return function() d(hl.dsp.window.fullscreen({ mode = mode, action = "toggle" })) end end
+local function desktop(by)
+    return function()
+        if NXDESK and NXDESK.leave and NXDESK.leave() then return end
+        local here = hl.get_active_workspace()
+        d(hl.dsp.focus({ workspace = NXG.neighbour(by) or (here and here.id) }))
+    end
+end
+
+-- the desktop before (-1) or after (1) this one on this screen, or nil at the end
+function NXG.neighbour(by)
+    local here, mon = hl.get_active_workspace(), hl.get_active_monitor()
+    if not here or not mon then return nil end
+    local best
+    for _, ws in ipairs(hl.get_workspaces() or {}) do
+        if not ws.special and ws.id and ws.id > 0 and ws.monitor and ws.monitor.name == mon.name
+            and (ws.id - here.id) * by > 0 and (not best or (best - ws.id) * by > 0) then best = ws.id end
+    end
+    return best
+end
+
+-- the next window of this desktop, in a fixed order, so that swiping goes through all of them
+function NXG.window(by)
+    local ws, act = hl.get_active_workspace(), hl.get_active_window()
+    if not ws then return end
+    local list = {}
+    for _, w in ipairs(hl.get_workspace_windows(ws.id) or {}) do if w.mapped then list[#list + 1] = w.address end end
+    if #list < 2 then return end
+    table.sort(list)
+    local at = 1
+    for i, a in ipairs(list) do if act and a == act.address then at = i end end
+    local to = "address:" .. list[(at - 1 + by) % #list + 1]
+    d(hl.dsp.focus({ window = to }))
+    d(hl.dsp.window.alter_zorder({ mode = "top", window = to }))
+end
+
+NXG.ACTIONS = {
+    desktop_prev = desktop(-1), desktop_next = desktop(1),
+    mission = function() d(hl.dsp.event("mc:toggle")) end,
+    appwindows = function() d(hl.dsp.event("mc:app")) end,
+    showdesktop = function() if NXDESK then NXDESK.toggle() end end,
+    apps = global("spotlight:apps"), search = global("spotlight:toggle"),
+    dashboard = global("quickshell:sidebarLeftToggle"), notifications = global("quickshell:sidebarRightToggle"),
+    window_next = function() NXG.window(1) end, window_prev = function() NXG.window(-1) end,
+    minimise = function() if NXMIN then NXMIN.minimize() end end,
+    maximise = full("maximized"), fullscreen = full("fullscreen"),
+    close = function() d(hl.dsp.window.close()) end,
+    back = keys("ALT", "Left"), forward = keys("ALT", "Right"),
+    play = run("playerctl play-pause"), next = run("playerctl next"), previous = run("playerctl previous"),
+    mute = run("wpctl set-mute @DEFAULT_SINK@ toggle"),
+    screenshot = global("quickshell:regionScreenshot"),
+    screenshot_full = run("CAPTURE_NOWAIT=1 bash ~/.config/quickshell/nexus/modules/ii/captureBar/capture.sh shot screen folder 0"),
+    zoom_in = function() NXG.zoom(1.5) end, zoom_out = function() NXG.zoom(1 / 1.5) end,
+}
+function NXG.zoom(by)
+    local z = (tonumber(hl.get_config("cursor.zoom_factor")) or 1) * by
+    hl.config({ cursor = { zoom_factor = math.max(1, math.min(4, z)) } })
+end
+
+-- changes in steps while the fingers move: { up or right, down or left }
+local STEPS = {
+    volume = { "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%+ -l 1.5", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-" },
+    brightness = { "quickshell:brightnessIncrease", "quickshell:brightnessDecrease" },
+}
+local function step(id, up)
+    local s = STEPS[id][up and 1 or 2]
+    if id == "volume" then run(s)() else d(hl.dsp.global(s)) end
+end
+
+-- Hyprland runs gestures on the lock screen too, so ask first (a short process, only when a gesture is finished).
+function NXG.go(id, slot)
+    local fn = NXG.ACTIONS[id]
+    if id == "cmd" then
+        local cmd = NXG.now and NXG.now.cmds and NXG.now.cmds[slot]
+        if cmd and cmd ~= "" then fn = run(cmd) end
+    end
+    if not fn then return end
+    local ok, why = pcall(fn)
+    if not ok then print("[gestures] " .. tostring(id) .. ": " .. tostring(why)) end
+    return ok, why
+end
+local function guarded(id, slot)
+    if not id:match("^[%w_]+$") then return end
+    d(hl.dsp.exec_cmd("hyprctl -j locked | grep -q '\"locked\": false' && hyprctl eval 'NXG.go(\"" .. id .. "\", \"" .. slot .. "\")'"))
+end
+
+-- ---------------------------------------------------------------- gestures
+
+local NAME = { ["in"] = "pinchout", out = "pinchin" }   -- Hyprland names the zoom, not the fingers
+local AXIS = { left = "horizontal", right = "horizontal", up = "vertical", down = "vertical" }
+
+-- "try it here" in Settings: every gesture says what was recognised instead of doing it. Ends by itself after 20 s.
+NXG.trying = false
+local tryTimer = nil
+function NXG.try(on)
+    if tryTimer then tryTimer:set_enabled(false) end
+    on = on == true
+    if on then tryTimer = hl.timer(function() NXG.try(false) end, { timeout = 20000, type = "oneshot" }) end
+    if on ~= NXG.trying then
+        NXG.trying = on
+        NXG.apply(NXG.now)
+    end
+end
+local function say(slot, ok) d(hl.dsp.event("nxg:" .. slot .. "|" .. (ok and "1" or "0"))) end
+
+-- how far the fingers have to go for an action (touchpad units, 7 to 10 per mm at the speed of a hand)
+local function need(id) return (NXG.now.distance or 750) * (id == "close" and 0.36 or 0.132) end
+
+local function one_shot(slot, dir, id)
+    local x, y, scale, back
+    return {
+        start = function() x, y, scale, back = 0, 0, 1, 0 end,
+        update = function(e)
+            if e.scale then scale = e.scale return end
+            if not e.delta then return end
+            x, y = x + e.delta.x, y + e.delta.y
+            local way = AXIS[dir] == "horizontal" and e.delta.x or e.delta.y
+            if dir == "left" or dir == "up" then way = -way end
+            back = way < 0 and back - way or 0          -- how far it has come back again
+        end,
+        finish = function(e)
+            local far
+            if dir == "in" then far = scale < 0.8
+            elseif dir == "out" then far = scale > 1.25
+            else
+                local v = AXIS[dir] == "horizontal" and x or y
+                if dir == "left" or dir == "up" then v = -v end
+                far = v >= need(id) and back < need(id) * 0.3
+            end
+            local ok = far and not e.cancelled
+            if NXG.trying then return say(slot, ok) end
+            if ok then guarded(id, slot) end
+        end,
+    }
+end
+
+local function stepper(dir, id)
+    local at
+    return {
+        start = function() at = 0 end,
+        update = function(e)
+            if not e.delta then return end
+            at = at + (AXIS[dir] == "horizontal" and e.delta.x or -e.delta.y)
+            local unit = (NXG.now.distance or 750) / 23.3
+            while math.abs(at) >= unit do
+                local up = at > 0
+                at = at - (up and unit or -unit)
+                step(id, up)
+            end
+        end,
+    }
+end
+
+local function mission_tracking()
+    local ok, m = pcall(dofile, HOMEDIR .. "/.config/quickshell/mission/hypr.lua")
+    return ok and m and m.tracking and m.tracking() or nil
+end
+
+local function add(fingers, direction, mods, action)
+    local spec = { fingers = fingers, direction = direction, action = action }
+    if mods ~= "" then spec.mods = mods end
+    if not pcall(raw, spec) then return end
+    NXG.set[#NXG.set + 1] = { fingers = fingers, direction = direction, mods = mods }
+end
+
+local function clear()
+    for _, s in ipairs(NXG.set) do
+        pcall(raw, { fingers = s.fingers, direction = s.direction, mods = s.mods ~= "" and s.mods or nil, action = "unset" })
+    end
+    NXG.set = {}
+    -- the ones the config files made (NX.gestures, custom/settings-ui-lib.lua)
+    for id in pairs(NX and NX.gestures or {}) do
+        local f, dir = id:match("^(%d+):(.+)$")
+        if f then pcall(raw, { fingers = tonumber(f), direction = dir, action = "unset" }) end
+        NX.gestures[id] = nil
+    end
+end
+
+function NXG.apply(g)
+    g = g or NXG.DEFAULTS
+    local slots = g.slots or {}
+    clear()
+    NXG.now = g
+    hl.config({ gestures = {
+        workspace_swipe_distance = math.floor(g.distance or 750), workspace_swipe_invert = g.invert ~= false,
+        -- the built-in swipe takes the speed of the whole way, also of the way back: only the place counts there
+        workspace_swipe_cancel_ratio = 0.198 - 0.15 * (g.flick or 0.5), workspace_swipe_min_speed_to_force = 0,
+        workspace_swipe_create_new = g.ends ~= "stop", workspace_swipe_direction_lock = false,
+    } })
+
+    if NXG.trying then
+        for _, mod in ipairs({ "", "super+" }) do
+            for f = 3, 4 do
+                for _, dir in ipairs({ "left", "right", "up", "down", "in", "out" }) do
+                    add(f, NAME[dir] or dir, mod == "" and "" or "SUPER", one_shot(mod .. f .. ":" .. dir, dir, slots[mod .. f .. ":" .. dir]))
+                end
+            end
+        end
+        return
+    end
+
+    for _, mod in ipairs({ "", "super+" }) do
+        local mods = mod == "" and "" or "SUPER"
+        for f = 3, 4 do
+            local function at(dir) local v = slots[mod .. f .. ":" .. dir] return v ~= "none" and v or nil end
+            local slot = function(dir) return mod .. f .. ":" .. dir end
+            local any = at("any")
+            if any == "move" or any == "resize" then
+                add(f, "swipe", mods, any)
+            else
+                for _, pair in ipairs({ { "left", "right" }, { "up", "down" } }) do
+                    local a, b = at(pair[1]), at(pair[2])
+                    local axis = AXIS[pair[1]]
+                    if a and a == b and a == "desktop" and axis == "horizontal" and g.follow ~= false then
+                        add(f, axis, mods, "workspace")
+                    elseif a and a == b and a == "mission" and axis == "vertical" then
+                        local t = mission_tracking()
+                        if t then add(f, axis, mods, t) end
+                    elseif a and a == b and STEPS[a] then
+                        add(f, axis, mods, stepper(pair[1], a))
+                    else
+                        for i, dir in ipairs(pair) do
+                            local id = i == 1 and a or b
+                            if id == "mission" and axis == "vertical" and mission_tracking() then
+                                add(f, dir, mods, mission_tracking())
+                            elseif id and STEPS[id] then
+                                add(f, dir, mods, stepper(dir, id))
+                            elseif id then
+                                -- fingers to the left bring the desktop on the right, like the page under them
+                                if id == "desktop" then id = ((dir == "left" or dir == "up") == (g.invert ~= false)) and "desktop_next" or "desktop_prev" end
+                                add(f, dir, mods, one_shot(slot(dir), dir, id))
+                            end
+                        end
+                    end
+                end
+            end
+            for _, dir in ipairs({ "in", "out" }) do
+                local id = at(dir)
+                if id and not STEPS[id] then add(f, NAME[dir], mods, one_shot(slot(dir), dir, id == "desktop" and "desktop_next" or id)) end
+            end
+        end
+    end
+end

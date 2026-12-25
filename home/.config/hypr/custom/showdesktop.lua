@@ -33,6 +33,23 @@ function NXDESK.shown()
     return false
 end
 
+-- The windows go down and come back up from there, the way they went. Hyprland takes the direction from the numbers of the
+-- two desktops; this one has a name and no number, so they left to the right and came back from the left.
+local function moving(style, fn)
+    for _, a in ipairs(NX_ANIMS or {}) do
+        if a.leaf == "workspaces" then
+            local spec = {}
+            for k, v in pairs(a) do spec[k] = v end
+            spec.speed, spec.style = a.speed * (NX_ANIM_SCALE or 1), style
+            hl.animation(spec)
+        end
+    end
+    local ok, res = pcall(fn)
+    if NX_ANIM_APPLY then NX_ANIM_APPLY(NX_ANIM_SCALE or 1) end
+    if not ok then error(res, 0) end
+    return res
+end
+
 local function show()
     if NXDESK.shown() then return end
     local w = hl.get_active_window()
@@ -46,7 +63,7 @@ local function show()
         end
     end)
 end
-function NXDESK.show() return still(show) end
+function NXDESK.show() return moving("slidevert top", function() return still(show) end) end
 
 -- back to the real desktops; does nothing while the desktop is not shown
 local function leave()
@@ -63,7 +80,7 @@ local function leave()
 end
 function NXDESK.leave()
     if not NXDESK.shown() then return false end
-    return still(leave)
+    return moving("slidevert bottom", function() return still(leave) end)
 end
 
 function NXDESK.toggle()

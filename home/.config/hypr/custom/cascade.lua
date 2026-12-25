@@ -7,6 +7,7 @@
 -- fullscreen windows and special workspaces (minimized).
 -- Reference: macOS/Win11 cascade (about 22-30 px); Hyprland Lua events as used in custom/fullscreen.lua.
 local STEP, TOL, MARGIN = 32, 10, 24
+local room = require("custom.room")
 local SKIP_CLASS = "^(pavucontrol|org%.pulseaudio%.pavucontrol|nm%-connection%-editor|xdg%-desktop%-portal.*|hyprland%-share%-picker"
     .. "|hyprpolkitagent|polkit%-.*|gcr%-prompter|pinentry%-.*|lxqt%-policykit%-agent|org%.quickshell|nexus%-.*|steam)$"
 
@@ -23,6 +24,8 @@ local function place(addr)
     if not w or not w.mapped or not w.floating or (w.fullscreen or 0) ~= 0 then return end
     local ws = w.workspace
     if not ws or not ws.id or ws.id < 1 or skip(w) then return end
+    pcall(room.keep, w)
+    w = hl.get_window("address:" .. addr) or w
     local others = {}
     for _, o in ipairs(hl.get_workspace_windows(ws.id) or {}) do
         if o.address ~= w.address and o.mapped and o.floating and (o.fullscreen or 0) == 0 then others[#others + 1] = o end
@@ -37,14 +40,11 @@ local function place(addr)
     local x, y = w.at.x, w.at.y
     if not taken(x, y) then return end
     local m = w.monitor or hl.get_active_monitor()
-    local s = (m and m.scale) or 1
-    local mw, mh = m and m.width or 1920, m and m.height or 1080
-    if m and (m.transform or 0) % 2 == 1 then mw, mh = mh, mw end      -- a rotated screen
-    local r = (m and m.reserved) or {}
-    local mx, my = m and m.x or 0, m and m.y or 0
-    local L, T = mx + (r.left or 0) + MARGIN, my + (r.top or 0) + MARGIN
-    local R = mx + mw / s - (r.right or 0) - MARGIN
-    local B = my + mh / s - (r.bottom or 0) - MARGIN
+    if not m then return end
+    local L, T, R, B = room.area(m)
+    local top = T + room.bar(w)       -- its title bar, too, below the bar
+    T = math.max(top, math.min(top + MARGIN, B - w.size.y))
+    L, R, B = L + MARGIN, R - MARGIN, B - MARGIN
     for _ = 1, 64 do
         x, y = x + STEP, y + STEP
         if x + w.size.x > R or y + w.size.y > B then x, y = L, T end

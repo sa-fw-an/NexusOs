@@ -8,8 +8,9 @@ hl.window_rule({ name = "nexus-float-all", match = { class = ".*" }, float = tru
 -- picture-in-picture (25 %, bottom-right) and the browser's "… is sharing your screen" bar are excluded.
 -- windows keep the size they ask for, capped to the screen (GNOME/mutter and macOS honour the client's
 -- size; Hyprland wiki window_w/window_h size expressions). Only windows that ask for a tiny or no size (under
--- 100 x 60) get the 62 % x 68 % default.
-hl.window_rule({ name = "nexus-float-size", match = { class = "negative:^(pavucontrol|org\\.pulseaudio\\.pavucontrol|nm-connection-editor|org\\.freedesktop\\.impl\\.portal\\.desktop\\.kde|Zotero|xdg-desktop-portal-gtk|xdg-desktop-portal-hyprland|hyprland-share-picker|hyprpolkitagent|polkit-.*|org\\.kde\\.polkit-kde-authentication-agent-1|lxqt-policykit-agent|gcr-prompter|pinentry-.*|nm-openconnect-auth-dialog)$", title = "negative:^(([Pp]icture[-\\s]?[Ii]n[-\\s]?[Pp]icture).*|.*is sharing (a window|your screen).*)$", modal = false }, size = { "(window_w<100||window_h<60)?(monitor_w*0.62):min(window_w,monitor_w*0.94)", "(window_w<100||window_h<60)?(monitor_h*0.68):min(window_h,monitor_h*0.9)" } })
+-- 100 x 60) get the 62 % x 68 % default. Height: 144 = the bar (40) and our title bar (48) above, and as much below, so a
+-- centred window has its title bar clear of the bar at every scale; custom/room.lua sees to the rest (keyboard on the screen).
+hl.window_rule({ name = "nexus-float-size", match = { class = "negative:^(pavucontrol|org\\.pulseaudio\\.pavucontrol|nm-connection-editor|org\\.freedesktop\\.impl\\.portal\\.desktop\\.kde|Zotero|xdg-desktop-portal-gtk|xdg-desktop-portal-hyprland|hyprland-share-picker|hyprpolkitagent|polkit-.*|org\\.kde\\.polkit-kde-authentication-agent-1|lxqt-policykit-agent|gcr-prompter|pinentry-.*|nm-openconnect-auth-dialog)$", title = "negative:^(([Pp]icture[-\\s]?[Ii]n[-\\s]?[Pp]icture).*|.*is sharing (a window|your screen).*)$", modal = false }, size = { "(window_w<100||window_h<60)?(monitor_w*0.62):min(window_w,monitor_w*0.94)", "(window_w<100||window_h<60)?(monitor_h*0.68):min(window_h,monitor_h-144)" } })
 -- Quick preview (Space in Files): it maps tiny and grows later, which a floating window here does not follow,
 -- so it opens at a comfortable size in the middle, like Quick Look.
 hl.window_rule({ name = "nexus-preview", match = { class = "^(org\\.gnome\\.NautilusPreviewer)$" }, size = { "monitor_w*0.6", "monitor_h*0.72" }, center = true })
@@ -49,6 +50,7 @@ for _, ns in ipairs({
     "nexus-lock-preview",          -- the lock surface plays its own enter animation
     "nexus:display-identify",      -- own badge fade
     "nexus-living",                -- living desktop (bottom layer): own fades
+    "quickshell:screenCorners",    -- two flat strips: zoomed in they were a black bar across the screen's edge
 }) do
     hl.layer_rule({ name = "nexus-noanim-" .. ns:gsub("[^%w]", "-"), match = { namespace = "^" .. ns .. "$" }, no_anim = true })
 end

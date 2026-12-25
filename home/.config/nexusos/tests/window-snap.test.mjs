@@ -1,0 +1,59 @@
+// node window-snap.test.mjs [quickshell folder] : which zones Snap Assist still offers
+import { readFileSync } from "node:fs";
+const Q = process.argv[2] ?? process.env.HOME + "/.config/quickshell";
+const load = (f, names) => new Function(readFileSync(`${Q}/${f}`, "utf8").replace(/^\.pragma.*$/m, "") + `;return {${names}}`)();
+let bad = 0, n = 0;
+const eq = (what, got, want) => { n++; const g = JSON.stringify(got), w = JSON.stringify(want); if (g !== w) { bad++; console.log("FAIL", what, "\n  got ", g, "\n  want", w); } };
+
+// ---- Snap Assist (mission/snap/free.js)
+const { free } = load("mission/snap/free.js", "free");
+const F = { left: [0, 0, .5, 1], right: [.5, 0, .5, 1], tl: [0, 0, .5, .5], tr: [.5, 0, .5, .5], bl: [0, .5, .5, .5], br: [.5, .5, .5, .5] };
+const rest = { left: ["right"], right: ["left"], tl: ["tr", "bl", "br"], tr: ["tl", "bl", "br"], bl: ["tl", "tr", "br"], br: ["tl", "tr", "bl"] };
+for (const [mx, my, W, H, barH, name] of [[0, 45, 1920, 1030, 37, "1920x1080"], [0, 45, 1366, 718, 37, "1366x768"], [1920, 45, 1536, 814, 0, "second screen, own header"], [-1080, 45, 1080, 1870, 37, "upright, left of the first"]]) {
+    const g = 4, A = { x: mx + 5, y: my, w: W - 10, h: H };
+    const rect = f => { const x0 = A.x + f[0] * (A.w + 2 * g), x1 = A.x + (f[0] + f[2]) * (A.w + 2 * g) - 2 * g, y0 = A.y + f[1] * (A.h + 2 * g), y1 = A.y + (f[1] + f[3]) * (A.h + 2 * g) - 2 * g;
+        return { x: Math.round(x0), y: Math.round(y0), w: Math.round(x1) - Math.round(x0), h: Math.round(y1) - Math.round(y0) }; };
+    const inZone = (id, z, grow = 0) => { const r = rect(F[z] ?? z); return { id, x: r.x + 1, y: r.y + barH, w: r.w - 2 + grow, h: r.h - barH - 1 }; };
+    const loose = id => ({ id, x: mx + W * .2, y: my + H * .2, w: W * .5, h: H * .5 });
+    const ask = (z, wins) => { const r = free(F[z], rest[z].map(k => F[k]), wins, rect); return [r.zones.map(x => Object.keys(F).find(k => F[k].every((v, i) => Math.abs(v - x[i]) < .001)) ?? x), r.wins]; };
+    eq(name + ": no other window", ask("right", []), [["left"], []]);
+    eq(name + ": left taken, second to the right: nothing to offer", ask("right", [inZone("a", "left")]), [[], []]);
+    eq(name + ": the same mirrored", ask("left", [inZone("a", "right")]), [[], []]);
+    eq(name + ": left taken and a loose one", ask("right", [inZone("a", "left"), loose("b")]), [[], ["b"]]);
+    eq(name + ": left free, one loose", ask("right", [loose("b")]), [["left"], ["b"]]);
+    eq(name + ": dropped on the taken half: the old one may go to the other", ask("left", [inZone("a", "left")]), [["right"], ["a"]]);
+    eq(name + ": left taken, second to the upper right", ask("tr", [inZone("a", "left"), loose("b")]), [["br"], ["b"]]);
+    eq(name + ": upper left taken, second to the right", ask("right", [inZone("a", "tl"), loose("b")]), [["bl"], ["b"]]);
+    eq(name + ": three quarters taken", ask("tr", [inZone("a", "tl"), inZone("b", "bl"), inZone("c", "br")]), [[], []]);
+    eq(name + ": an app that is wider than its half", ask("right", [inZone("a", "left", W * .05)]), [[], []]);
+    eq(name + ": a window over the whole screen takes no zone", ask("right", [{ id: "a", x: A.x, y: A.y + barH, w: A.w, h: A.h - barH }]), [["left"], ["a"]]);
+    eq(name + ": ten loose ones", ask("right", [..."abcdefghij"].map(loose)), [["left"], [..."abcdefghij"]]);
+    eq(name + ": ten loose ones, left taken", ask("right", [..."abcdefghij"].map(loose).concat(inZone("z", "left"))), [[], [..."abcdefghij"]]);
+}
+
+// ---- a dropped window keeps its title bar in reach (mission/snap/reach.js)
+const { reach } = load("mission/snap/reach.js", "reach");
+for (const [X, Y, W, H, name] of [[0, 40, 1920, 1040, "1920x1080"], [0, 40, 1366, 728, "1366x768"], [-1080, 40, 1080, 1880, "upright, left of the first"]]) {
+    const A = { x: X, y: Y, w: W, h: H }, at = (x, y, bar = 48, w = 600, h = 400) => reach({ x: X + x, y: Y + y, w, h }, bar, [A]), to = p => p && [p.x - X, p.y - Y];
+    eq(name + ": in the open", at(200, 200), null);
+    eq(name + ": title bar just below the top bar", at(200, 48), null);
+    eq(name + ": one pixel behind it", to(at(200, 47)), [200, 48]);
+    eq(name + ": dropped on the top bar", to(at(200, 10)), [200, 48]);
+    eq(name + ": far above the screen", to(at(200, -390)), [200, 48]);
+    eq(name + ": own header, behind the top bar", to(at(200, -20, 0)), [200, 0]);
+    eq(name + ": below the lower edge", to(at(200, H + 30)), [200, H]);
+    eq(name + ": title bar on the lower edge", at(200, H), null);
+    eq(name + ": own header at the lower edge", to(at(200, H - 10, 0)), [200, H - 40]);
+    eq(name + ": out to the left, 20 px left", to(at(-580, 200)), [-525, 200]);
+    eq(name + ": half out to the left stays", at(-300, 200), null);
+    eq(name + ": out to the right", to(at(W - 20, 200)), [W - 75, 200]);
+    eq(name + ": a corner", to(at(W - 5, -30)), [W - 75, 48]);
+    eq(name + ": higher than the screen: the top counts", to(at(0, 20, 48, W, H + 300)), [0, 48]);
+    eq(name + ": a small one", to(at(-190, 200, 48, 200, 100)), [-150, 200]);
+}
+const one = { x: 0, y: 40, w: 1920, h: 1040 }, two = { x: 1920, y: 40, w: 1536, h: 824 };
+eq("between two screens: seen on the other", reach({ x: 1900, y: 200, w: 600, h: 400 }, 48, [one, two]), null);
+eq("two screens, behind both bars: on the one of the drop", reach({ x: 1900, y: 20, w: 600, h: 400 }, 48, [two, one]), { x: 1900, y: 88 });
+eq("no screen known", reach({ x: 0, y: 0, w: 9, h: 9 }, 48, []), null);
+
+console.log(bad ? `${bad} of ${n} failed` : `all ${n} passed`); process.exit(bad ? 1 : 0);

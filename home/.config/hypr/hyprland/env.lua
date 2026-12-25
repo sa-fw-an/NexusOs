@@ -9,9 +9,11 @@ hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 -- scanning icon themes).
 do
     local dirs, seen = {}, {}
+    local ours = home_dir .. "/.local/share/nexusos/session" -- last: "App finder" for files no program knows, in this session only (GNOME and KDE do not look there)
     local function add(d) if d ~= "" and not seen[d] then seen[d] = true; dirs[#dirs + 1] = d end end
     for _, d in ipairs({ home_dir .. "/.local/share/flatpak/exports/share", "/var/lib/flatpak/exports/share", "/usr/local/share", "/usr/share" }) do add(d) end
-    for d in string.gmatch(os.getenv("XDG_DATA_DIRS") or "", "[^:]+") do add(d) end
+    for d in string.gmatch(os.getenv("XDG_DATA_DIRS") or "", "[^:]+") do if d ~= ours then add(d) end end
+    add(ours)
     hl.env("XDG_DATA_DIRS", table.concat(dirs, ":"))
 end
 

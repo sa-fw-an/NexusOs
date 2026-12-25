@@ -12,7 +12,7 @@ if is_file_exists("/var/lib/nexus-splash/assets/static.png") then
 end
 
 -- NexusOS boot lock: the shell locks itself at session start (lock.launchOnStartup);
--- this guard falls back to hyprlock if that lock has not engaged within ~20 s.
+-- this guard calls nexus-lock if that lock has not engaged within ~20 s.
 hl.on("hyprland.start", function() hl.exec_cmd("$HOME/.config/hypr/custom/scripts/boot-lock-guard.sh") end)
 
 -- NexusOS lock curtain: the lock first covers the screen with its blurred scene

@@ -58,9 +58,10 @@ SettingsPage {
             }
         }
         SettingsRow {
-            title: Translation.tr("Active screen edges")
-            subtitle: Translation.tr("Always on: drag windows against the top and side edges to resize them. Snap layouts has no switch for it.")
+            title: Translation.tr("Snap windows")
+            subtitle: Translation.tr("Drag a window to the left or right edge for half the screen, to a corner for a quarter, to the middle of the top edge to choose a layout.")
             dimmed: false // says how it is; nothing to switch
+            Keycaps { keys: ["Super", "Z"] }
         }
     }
 

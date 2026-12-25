@@ -10,7 +10,9 @@ do -- the option exists since Hyprland 0.57
     local maj, min = tostring(hl.version and hl.version() or ""):match("(%d+)%.(%d+)")
     if (tonumber(maj) or 0) > 0 or (tonumber(min) or 0) >= 57 then hl.config({ binds = { drag_center_window = false } }) end
 end
-hl.config({ general = { resize_on_border = true, extend_border_grab_area = 15, hover_icon_on_border = true } })  -- NexusOS: drag any window edge/corner to resize
+-- NexusOS: drag any window edge/corner to resize. The strip outside a window that belongs to its edge is as wide as in
+-- Windows (8) and near GNOME (10); it lies over the windows behind, and with 15 half of what a cascaded one shows was dead.
+hl.config({ general = { resize_on_border = true, extend_border_grab_area = 8, hover_icon_on_border = true } })
 require("custom.termbar")
 require("custom.animations")
 -- calmer touchpad scrolling

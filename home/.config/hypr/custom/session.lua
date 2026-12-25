@@ -34,7 +34,8 @@ function S.save()
     if text == S.last then return end
     local f = io.open(DIR .. "/windows.new", "w")
     if not f then return end
-    f:write(text); f:close()
+    local ok = f:write(text)
+    if not (f:close() and ok) then os.remove(DIR .. "/windows.new"); return end -- full disk: the old list stays
     if os.rename(DIR .. "/windows.new", DIR .. "/windows") then S.last = text end
 end
 
