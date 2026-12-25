@@ -1,0 +1,8 @@
+[Unit]
+Description=NexusOS: fallback icon theme, built again after an icon pack changed
+[Service]
+Type=oneshot
+Nice=15
+# a package manager writes for a while: wait for it
+ExecStartPre=/usr/bin/sleep 20
+ExecStart=/usr/bin/env python3 %h/.config/nexusos/theme/nexus-icons.py more

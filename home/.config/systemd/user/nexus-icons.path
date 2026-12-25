@@ -1,0 +1,11 @@
+[Unit]
+Description=NexusOS: watch the icon packs behind our icons
+[Path]
+PathChanged=/usr/share/icons
+PathChanged=/usr/share/icons/Papirus
+PathChanged=/usr/share/icons/Papirus-Dark
+PathChanged=/usr/share/icons/breeze
+PathChanged=/usr/share/icons/breeze-dark
+Unit=nexus-icons.service
+[Install]
+WantedBy=default.target
