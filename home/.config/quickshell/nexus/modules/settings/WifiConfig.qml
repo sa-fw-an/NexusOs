@@ -5,6 +5,7 @@ import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.request
 import qs.modules.settings.components
 import qs.modules.ii.bar.dashboard.pickers
 import qs.modules.settings.wifiShare
@@ -25,25 +26,28 @@ SettingsPage {
         rfkillProc.running = true;
         Network.rescanWifi();
     }
+    onLookedAgain: changed.restart()
+    Process { // NetworkManager tells of every change; only while the page is on screen
+        running: page.visible && (page.Window.window?.visible ?? false)
+        command: ["nmcli", "monitor"]
+        stdout: SplitParser { onRead: changed.restart() }
+    }
+    Timer { id: changed; interval: 150; onTriggered: if (savedProc.running || hotspotProc.running || rfkillProc.running) restart(); else { page.refreshSaved(); rfkillProc.running = true; } }
 
     function refreshSaved() {
-        savedProc.running = false;
-        savedProc.running = true;
-        hotspotProc.running = false;
-        hotspotProc.running = true;
+        savedProc.ask();
+        hotspotProc.ask();
     }
 
     // The active Wi-Fi connection in access-point mode, if any.
     property var hotspot: null        // { name, uuid }
-    Process {
+    Request {
         id: hotspotProc
         command: ["bash", "-c", 'nmcli -t -f UUID,TYPE connection show --active | grep ":802-11-wireless$" | cut -d: -f1 | while read -r u; do [ "$(nmcli -g 802-11-wireless.mode connection show "$u")" = ap ] && { echo "$u"; nmcli -g connection.id connection show "$u"; break; }; done; true']
         environment: ({ LC_ALL: "C.UTF-8" })
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const l = text.trim().split("\n");
-                page.hotspot = l[0] ? { uuid: l[0], name: l[1] ?? "" } : null;
-            }
+        onAnswered: text => {
+            const l = text.trim().split("\n");
+            page.hotspot = l[0] ? { uuid: l[0], name: l[1] ?? "" } : null;
         }
     }
 
@@ -116,17 +120,15 @@ SettingsPage {
         }
     }
 
-    Process {
+    Request {
         id: savedProc
         command: ["nmcli", "-t", "-f", "NAME,UUID,TYPE,ACTIVE,DEVICE", "connection", "show"]
         environment: ({ LC_ALL: "C.UTF-8" }) // ACTIVE is compared with "yes"
-        stdout: StdioCollector {
-            onStreamFinished: {
-                page.saved = text.trim().split("\n").filter(l => l.includes(":802-11-wireless:")).map(l => {
-                    const p = l.replace(/\\:/g, "\u0001").split(":").map(x => x.replace(/\u0001/g, ":"));
-                    return { name: p[0], uuid: p[1], active: p[3] === "yes" };
-                });
-            }
+        onAnswered: text => {
+            page.saved = text.trim().split("\n").filter(l => l.includes(":802-11-wireless:")).map(l => {
+                const p = l.replace(/\\:/g, "\u0001").split(":").map(x => x.replace(/\u0001/g, ":"));
+                return { name: p[0], uuid: p[1], active: p[3] === "yes" };
+            });
         }
     }
 
@@ -160,7 +162,7 @@ SettingsPage {
     SettingsGroup {
         SettingsSwitchRow {
             title: Translation.tr("Wi-Fi")
-            subtitle: page.airplane ? Translation.tr("Airplane mode is on.") : page.net.active ? Translation.tr("Connected to %1").arg(page.net.active.ssid) : (page.net.wifiEnabled ? Translation.tr("Not connected") : Translation.tr("Off"))
+            subtitle: page.airplane ? Translation.tr("Airplane mode is on.") : page.net.active ? Translation.tr("Connected to %1").arg(page.net.active.ssid) : (!page.net.known ? Translation.tr("Checking the network…") : page.net.wifiEnabled ? Translation.tr("Not connected") : page.net.available ? Translation.tr("Off") : Translation.tr("NetworkManager isn't running"))
             enabled: !page.airplane
             checked: page.net.wifiEnabled
             onToggled: v => page.guarded(!v, Translation.tr("Turn Wi-Fi off?"), Translation.tr("Turn off"), () => Network.enableWifi(v, true))
@@ -244,9 +246,9 @@ SettingsPage {
                     fill: netRow.modelData.active ? 1 : 0
                     color: Appearance.colors.colOnLayer1
                 }
-                Rectangle { // share the connected network as a QR code (flat icon button)
+                Rectangle { // share the connected network as a QR code (flat button)
                     visible: netRow.modelData.active
-                    implicitWidth: 34
+                    implicitWidth: shareLabel.implicitWidth + 2 * Appearance.spacing.s
                     implicitHeight: 34
                     radius: Appearance.rounding.verysmall
                     color: shareMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
@@ -265,11 +267,22 @@ SettingsPage {
                         border.width: 2
                         border.color: Appearance.colors.colPrimary
                     }
-                    MaterialSymbol {
+                    Row {
+                        id: shareLabel
                         anchors.centerIn: parent
-                        text: "qr_code_2"
-                        iconSize: 20
-                        color: Appearance.colors.colOnLayer1
+                        spacing: Appearance.spacing.xs
+                        MaterialSymbol {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "qr_code_2"
+                            iconSize: 20
+                            color: Appearance.colors.colOnLayer1
+                        }
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Translation.tr("Share")
+                            color: Appearance.colors.colOnLayer1
+                            font.pixelSize: Appearance.font.pixelSize.small
+                        }
                     }
                     MouseArea {
                         id: shareMouse
@@ -512,26 +525,23 @@ SettingsPage {
         function show(s) {
             detailsDialog.ssid = s;
             detailsDialog.details = {};
-            detailsProc.running = false;
-            detailsProc.running = true;
+            detailsProc.ask();
             detailsDialog.open();
         }
         title: ssid
         width: 480
-        Process {
+        Request {
             id: detailsProc
             command: ["nmcli", "-t", "-f", "IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,IP6.ADDRESS,GENERAL.HWADDR", "device", "show", page.wifiDevice || "wlan0"]
             environment: ({ LC_ALL: "C.UTF-8" })
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    const d = {};
-                    for (const line of text.trim().split("\n")) {
-                        const i = line.indexOf(":");
-                        const k = line.slice(0, i).replace(/\[\d+\]/, "");
-                        if (d[k] === undefined) d[k] = line.slice(i + 1).replace(/\\:/g, ":");
-                    }
-                    detailsDialog.details = d;
+            onAnswered: text => {
+                const d = {};
+                for (const line of text.trim().split("\n")) {
+                    const i = line.indexOf(":");
+                    const k = line.slice(0, i).replace(/\[\d+\]/, "");
+                    if (d[k] === undefined) d[k] = line.slice(i + 1).replace(/\\:/g, ":");
                 }
+                detailsDialog.details = d;
             }
         }
         Rectangle {

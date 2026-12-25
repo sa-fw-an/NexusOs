@@ -32,7 +32,8 @@ StyledPopup {
             visible: {
                 let timeValue = Battery.isCharging ? Battery.timeToFull : Battery.timeToEmpty;
                 let power = Battery.energyRate;
-                return !(Battery.chargeState == 4 || timeValue <= 0 || power <= 0.01);
+                // on the charger a held battery reports a few hundredths of a watt, which made "1385 h"
+                return (Battery.isCharging || !Battery.onAc) && !(Battery.chargeState == 4 || timeValue <= 0 || power <= 0.01);
             }
             icon: "schedule"
             label: Battery.isCharging ? Translation.tr("Time to full") : Translation.tr("Time to empty")
@@ -50,7 +51,7 @@ StyledPopup {
         }
 
         StyledPopupValueRow {
-            visible: Battery.chargeState != 4 && Battery.energyRate > 0.01
+            visible: (Battery.isCharging || !Battery.onAc) && Battery.chargeState != 4 && Battery.energyRate > 0.01
             icon: "bolt"
             label: Battery.isCharging ? Translation.tr("Charge rate") : Translation.tr("Power draw")
             value: `${Battery.energyRate.toFixed(1)} W`

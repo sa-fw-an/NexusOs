@@ -1,4 +1,6 @@
 import QtQuick
+import Quickshell
+import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -8,6 +10,12 @@ AbstractBackgroundWidget {
     id: root
 
     configEntryName: "weather"
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    onClicked: mouse => { // its own menu, like the other widgets
+        if (mouse.button !== Qt.RightButton || GlobalStates.screenLocked) return;
+        const at = root.mapToItem(null, mouse.x, mouse.y);
+        WidgetRegistry.requestMenu("weather", root.QsWindow.window?.screen?.name ?? "", at.x, at.y);
+    }
     // keep the Weather service polling while the widget exists
     Component.onCompleted: Weather.users++
     Component.onDestruction: Weather.users--

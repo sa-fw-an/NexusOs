@@ -6,8 +6,15 @@
 export LC_ALL=C.UTF-8
 extra=(); [ "$HIDDEN" = 1 ] && extra=(hidden yes)
 before=$(nmcli -g UUID connection show </dev/null)
-if [ "$ASK" = 1 ]; then out=$(nmcli --ask --wait 30 device wifi connect "$SSID" "${extra[@]}" 2>&1); rc=$?
-else out=$(nmcli --wait 30 device wifi connect "$SSID" "${extra[@]}" 2>&1 </dev/null); rc=$?; fi
+secret=; [ "$ASK" = 1 ] && IFS= read -r secret
+# nmcli's prompt already holds the saved password of a known network: Ctrl+U empties it, else the new one is added behind it
+try() {
+    if [ "$ASK" = 1 ]; then out=$(printf '\025%s\n' "$secret" | INPUTRC=/dev/null nmcli --ask --wait 30 device wifi connect "$SSID" "${extra[@]}" 2>&1); rc=$?
+    else out=$(nmcli --wait 30 device wifi connect "$SSID" "${extra[@]}" 2>&1 </dev/null); rc=$?; fi
+}
+try
+# for some seconds after a scan nmcli says at once that a hidden network isn't there, without looking for it
+for n in 1 2 3 4 5; do [ "$HIDDEN" = 1 ] && [[ $out == *"No network with SSID"* ]] && { sleep 4; try; }; done
 [ $rc -eq 0 ] && exit 0
 # a failed first try leaves a profile with the wrong password: remove it, but only one this try made for this network
 nmcli -g UUID connection show </dev/null | while read -r u; do

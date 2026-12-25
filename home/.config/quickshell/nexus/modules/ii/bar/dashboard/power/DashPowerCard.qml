@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import qs
 import qs.services
+import qs.services.dashboard
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.widgets.states
@@ -23,7 +24,13 @@ Rectangle {
         { label: Translation.tr("Balanced"), icon: "balance", value: PowerProfile.Balanced, name: Translation.tr("Balanced") },
         { label: Translation.tr("Performance"), icon: "speed", value: PowerProfile.Performance, name: Translation.tr("Performance") }
     ].filter(m => m.value !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile)
-    readonly property int current: root.modes.findIndex(m => m.value === PowerProfiles.profile)
+    readonly property int current: Battery.profilesKnown ? root.modes.findIndex(m => m.value === PowerProfiles.profile) : -1
+    Component.onCompleted: Battery.checkProfiles()
+    Connections { // the panel is built once and stays: ask at every opening
+        target: Dashboard
+        function onOpenChanged() { if (Dashboard.open) Battery.checkProfiles(); }
+    }
+    Timer { running: Dashboard.open && !Battery.profilesKnown; interval: 2000; repeat: true; onTriggered: Battery.checkProfiles() } // it may come back
 
     function duration(s) {
         if (!s || s <= 0) return "";
@@ -31,7 +38,7 @@ Rectangle {
         return h > 0 ? (m > 0 ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
     }
     readonly property string batteryLine: {
-        if (!Battery.available) return Translation.tr("Power mode");
+        if (!Battery.available) return Battery.profilesKnown ? Translation.tr("Power mode") : Translation.tr("Power modes aren't available");
         const pct = `${Math.round(Battery.percentage * 100)}%`;
         let st;
         if (Battery.isCharging) {
@@ -101,7 +108,7 @@ Rectangle {
             id: seg
             Layout.fillWidth: true
             implicitHeight: Appearance.sizes.controlHeight
-            visible: root.modes.length > 0
+            visible: Battery.profilesKnown // no power service: no mode to show or choose
             radius: Appearance.rounding.verysmall
             color: Appearance.colors.colLayer1
             border.width: 1
@@ -136,7 +143,7 @@ Rectangle {
                         Layout.fillHeight: true
                         Layout.preferredWidth: segIcon.width + segLabel.implicitWidth + 4 + 16
                         radius: Appearance.rounding.verysmall - 2
-                        color: cell.active ? Appearance.colors.colSecondaryContainer : "transparent"
+                        color: cell.active ? Appearance.colors.colSelected : "transparent"
                         Behavior on color { CAnim { baseDuration: Appearance.animation.motion.fastEffects } }
                         HoverLayer {
                             hovered: cellMouse.containsMouse && !cell.active
@@ -156,11 +163,12 @@ Rectangle {
                         }
                         Rectangle { // keyboard focus ring
                             anchors.fill: parent
+                            anchors.margins: cell.active ? 2 : 0
                             visible: cell.activeFocus
                             color: "transparent"
                             radius: parent.radius
                             border.width: 2
-                            border.color: Appearance.colors.colPrimary
+                            border.color: cell.active ? Appearance.colors.colOnSelected : Appearance.colors.colFocus
                         }
                         Row {
                             anchors.centerIn: parent
@@ -172,7 +180,7 @@ Rectangle {
                                 text: cell.modelData.icon
                                 iconSize: 16
                                 fill: cell.active ? 1 : 0
-                                color: cell.active ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
+                                color: cell.active ? Appearance.colors.colOnSelected : Appearance.colors.colOnLayer1
                             }
                             StyledText {
                                 id: segLabel
@@ -182,7 +190,7 @@ Rectangle {
                                 text: cell.modelData.label
                                 font.pixelSize: Appearance.font.pixelSize.smaller
                                 font.weight: cell.active ? Font.Medium : Font.Normal
-                                color: cell.active ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
+                                color: cell.active ? Appearance.colors.colOnSelected : Appearance.colors.colOnLayer1
                             }
                         }
                         MouseArea {

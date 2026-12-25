@@ -12,14 +12,10 @@ SettingsPage {
     title: Translation.tr("Power")
 
     readonly property var hs: HyprSettings
-    property bool profilesOk: true
-
-    Process { // power-profiles-daemon must be reachable over D-Bus for power modes to work
-        running: true
-        command: ["busctl", "get-property", "org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles",
-            "org.freedesktop.UPower.PowerProfiles", "ActiveProfile"]
-        onExited: code => page.profilesOk = (code === 0)
-    }
+    readonly property bool profilesOk: Battery.profilesKnown
+    Component.onCompleted: Battery.checkProfiles()
+    onLookedAgain: Battery.checkProfiles()
+    Timer { running: page.visible && !Battery.profilesKnown; interval: 2000; repeat: true; onTriggered: Battery.checkProfiles() }
     property int shutsDownAt: 0
     Process {
         running: true
@@ -44,7 +40,8 @@ SettingsPage {
         if (!Battery.available) return "";
         const t = Battery.isCharging ? page.duration(Battery.timeToFull) : page.duration(Battery.timeToEmpty);
         if (Battery.isCharging) return t ? Translation.tr("Charging · %1 until full").arg(t) : Translation.tr("Charging");
-        if (Battery.onAc) return Translation.tr("Plugged in"); // (charge held at a limit or full: still on the charger)
+        if (Battery.onAc) return UPower.displayDevice.state === UPowerDeviceState.FullyCharged ? Translation.tr("Fully charged")
+            : Translation.tr("Plugged in, not charging"); // held at a limit; same words as the dashboard and the bar
         return t ? Translation.tr("%1 remaining").arg(t) : Translation.tr("On battery");
     }
 
@@ -75,7 +72,9 @@ SettingsPage {
         SettingsRow {
             visible: Battery.health > 0
             title: Translation.tr("Battery health")
-            subtitle: Translation.tr("How much charge the battery holds compared to when it was new.")
+            subtitle: Battery.fullEnergy > 0
+                ? Translation.tr("Full, it holds %1 Wh. When it was new, it held %2 Wh.").arg(Battery.fullEnergy.toFixed(0)).arg((Battery.fullEnergy / Battery.health * 100).toFixed(0))
+                : Translation.tr("How much charge the battery holds compared to when it was new.")
             StyledText {
                 text: `${Math.round(Battery.health)}%`
                 font.pixelSize: Appearance.font.pixelSize.small
@@ -93,9 +92,9 @@ SettingsPage {
         }
         Repeater {
             model: [
-                { label: Translation.tr("Performance"), value: PowerProfile.Performance, sub: Translation.tr("Fast and responsive, uses more power."), show: PowerProfiles.hasPerformanceProfile },
+                { label: Translation.tr("Power saver"), value: PowerProfile.PowerSaver, sub: Translation.tr("Lower performance, longer battery life."), show: true },
                 { label: Translation.tr("Balanced"), value: PowerProfile.Balanced, sub: Translation.tr("Standard performance and power use."), show: true },
-                { label: Translation.tr("Power saver"), value: PowerProfile.PowerSaver, sub: Translation.tr("Lower performance, longer battery life."), show: true }
+                { label: Translation.tr("Performance"), value: PowerProfile.Performance, sub: Translation.tr("Fast and responsive, uses more power."), show: PowerProfiles.hasPerformanceProfile }
             ].filter(o => o.show && page.profilesOk)
             delegate: SettingsRow {
                 id: modeRow
@@ -117,13 +116,30 @@ SettingsPage {
         title: Translation.tr("Power saving")
         CfgSwitch {
             title: Translation.tr("Lighter effects on battery")
-            subtitle: Translation.tr("On battery or in Power Saver, window blur, shadows and animations turn off to save power. They come back on the charger.")
+            subtitle: Translation.tr("On battery or in power saver, window blur and shadows turn off to save power. Animations and swipes stay smooth.")
             path: "battery.lowPowerEffects"
         }
         CfgSwitch { // GNOME Settings > Power "Automatic Power Saver" (services/Battery.qml)
             title: Translation.tr("Automatic power saver")
-            subtitle: Translation.tr("Turns Power Saver on when the battery is low, and back off when you plug in.")
+            subtitle: Translation.tr("Turns power saver on when the battery is low, and back off when you plug in.")
             path: "battery.autoPowerSaver"
+        }
+        CfgCombo {
+            visible: Battery.available && page.profilesOk
+            title: Translation.tr("Power mode on battery")
+            subtitle: Translation.tr("Changes when you unplug. The charger brings back the mode you had there.")
+            path: "battery.profileOnBattery"
+            options: [
+                { label: Translation.tr("Don't change"), value: "keep" },
+                { label: Translation.tr("Balanced"), value: "balanced" },
+                { label: Translation.tr("Power saver"), value: "power-saver" }
+            ]
+        }
+        CfgSwitch {
+            visible: Battery.available
+            title: Translation.tr("Dim the screen on battery")
+            subtitle: Translation.tr("A little darker when you unplug. The charger brings back the brightness you had there.")
+            path: "battery.dimOnBattery"
         }
         SettingsRow {
             title: Translation.tr("Screen blank")

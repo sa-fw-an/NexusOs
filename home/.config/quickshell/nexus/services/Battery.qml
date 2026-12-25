@@ -3,8 +3,10 @@ pragma Singleton
 import qs.services
 import qs.modules.common
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.UPower
 import QtQuick
+import "../modules/common/power/autopower.js" as AutoPower
 
 Singleton {
     id: root
@@ -34,6 +36,8 @@ Singleton {
     property real timeToEmpty: UPower.displayDevice.timeToEmpty
     property real timeToFull: UPower.displayDevice.timeToFull
 
+    // what a full charge holds today (Wh), 0 = not known
+    readonly property real fullEnergy: UPower.devices.values.find(d => d.isLaptopBattery && d.healthSupported)?.energyCapacity ?? 0
     property real health: (function() {
         const devList = UPower.devices.values;
         for (let i = 0; i < devList.length; ++i) {
@@ -53,26 +57,94 @@ Singleton {
     })()
 
 
-    // Automatic power saver (GNOME Settings > Power, gsd-power "power-saver-profile-on-low-battery", on by
-    // default): at the low level on battery the Power Saver profile goes on, and the previous profile comes back
-    // when the laptop is plugged in. A profile picked by hand meanwhile is kept.
-    readonly property bool autoPowerSaver: Config.options?.battery?.autoPowerSaver ?? true
-    readonly property bool autoSaverWanted: available && autoPowerSaver && isLowAndNotCharging
-    PersistentProperties { // a shell reload while the battery is low must not forget the profile to go back to
-        id: kept
-        reloadableId: "nexusBattery"
-        property int savedProfile: -1
-    }
-    onAutoSaverWantedChanged: {
-        if (autoSaverWanted) {
-            if (PowerProfiles.profile !== PowerProfile.PowerSaver) {
-                kept.savedProfile = PowerProfiles.profile;
-                PowerProfiles.profile = PowerProfile.PowerSaver;
-            }
-        } else if (kept.savedProfile >= 0) {
-            if (PowerProfiles.profile === PowerProfile.PowerSaver) PowerProfiles.profile = kept.savedProfile;
-            kept.savedProfile = -1;
+    // PowerProfiles.profile is "Balanced" as well when no power service runs, and there is no flag for that: ask at the
+    // start (again if the service is late) and whenever a view with the power mode opens. true = it has answered.
+    // Quickshell connects once, at its own start: without the service then, a mode chosen later would do nothing until the
+    // shell restarts. So a late answer only counts when Quickshell shows something it can only have from the service.
+    property bool profilesKnown: false
+    property bool profilesLinked: false
+    function checkProfiles() { profilesProc.running = true; }
+    Process {
+        id: profilesProc
+        running: true
+        command: ["sh", "-c", "exec busctl get-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile >/dev/null 2>&1"]
+        onExited: code => {
+            if (code === 0 && (!late.asked || PowerProfiles.hasPerformanceProfile || PowerProfiles.profile !== PowerProfile.Balanced)) root.profilesLinked = true;
+            late.asked = true;
+            root.profilesKnown = code === 0 && root.profilesLinked;
+            if (!root.profilesKnown && late.tries++ < 5) late.restart();
         }
+    }
+    Timer { id: late; property int tries: 0; property bool asked: false; interval: 10000; onTriggered: root.checkProfiles() }
+
+    // Power mode and brightness follow the charger (Settings > Power). On battery the mode goes down to the chosen one, at
+    // the low level to Power Saver (GNOME "Automatic Power Saver"), and on the charger the one it had there comes back,
+    // whatever was picked on battery. The decisions are in modules/common/power/autopower.js.
+    readonly property bool autoPowerSaver: Config.options?.battery?.autoPowerSaver ?? true
+    readonly property var memory: Persistent.states.battery // on disk: a restart on battery must not forget the way back
+    readonly property var modes: ({ "power-saver": PowerProfile.PowerSaver, "balanced": PowerProfile.Balanced, "performance": PowerProfile.Performance })
+    readonly property bool autoReady: Config.ready && Persistent.ready && available
+    readonly property var panel: Brightness.monitors.find(m => m.internal && m.ready) ?? null // none with the lid closed: then later
+    readonly property string autoKey: [autoReady, panel !== null, onAc, isLowAndNotCharging, autoPowerSaver, Config.options?.battery?.profileOnBattery,
+        Config.options?.battery?.dimOnBattery, profilesKnown].join()
+    onAutoKeyChanged: autoSettle.restart()
+    Timer { // a loose plug or a charger that lets go for a moment must not switch anything
+        id: autoSettle
+        interval: 4000
+        onTriggered: {
+            if (!root.autoReady) return;
+            root.followPowerMode();
+            root.followBrightness();
+            root.modeThen = "";
+            if (root.panel) root.brightnessThen = 0; // else it still has to be decided
+            root.settled = true;
+        }
+    }
+    // What was set when the plug moved is noted at once, the switching waits for autoSettle
+    property bool settled: false // at the start the services report one after the other: nothing moved
+    property string modeThen: ""
+    property real brightnessThen: 0
+    Connections { // (onOnAcChanged itself is taken by the plug sound below)
+        target: root
+        function onOnAcChanged() {
+            if (!root.settled) return;
+            if (root.profilesKnown) {
+                const m = AutoPower.moved(!root.onAc, root.currentMode(), root.modeThen, { set: root.memory.modeSet, before: root.memory.modeBefore }, "");
+                root.memory.modeSet = m.set;
+                root.memory.modeBefore = m.before;
+                root.modeThen = m.then;
+            }
+            if (root.panel) root.noteBrightness();
+            else if (root.onAc) root.brightnessThen = 0; // not known before the panel is back
+        }
+        function onPanelChanged() { if (root.settled && root.panel && (root.brightnessThen === 0 || !root.onAc && root.memory.dimSet >= 0)) root.noteBrightness(); }
+    }
+    function noteBrightness() {
+        const m = AutoPower.moved(!root.onAc, root.panel.brightness, root.brightnessThen, { set: root.memory.dimSet, before: root.memory.dimBefore }, 0);
+        root.memory.dimSet = m.set;
+        root.memory.dimBefore = m.before;
+        root.brightnessThen = !root.onAc && m.set < 0 ? root.panel.brightness : m.then;
+    }
+    function currentMode() { return Object.keys(root.modes).find(k => root.modes[k] === PowerProfiles.profile) ?? "balanced"; }
+    function followPowerMode() {
+        if (!root.profilesKnown) return;
+        const r = AutoPower.profile({ onBattery: !root.onAc, low: root.isLow, autoSaver: root.autoPowerSaver,
+            onBatteryMode: Config.options.battery.profileOnBattery, mode: root.currentMode(), then: root.modeThen }, { set: root.memory.modeSet, before: root.memory.modeBefore });
+        root.memory.modeSet = r.set;
+        root.memory.modeBefore = r.before;
+        if (r.mode in root.modes) PowerProfiles.profile = root.modes[r.mode];
+    }
+    function followBrightness() {
+        const panel = root.panel;
+        if (!panel) { // lid closed: the charger's brightness is owed until the panel is back
+            if (root.onAc && root.memory.dimBefore > 0) root.memory.dimSet = -1;
+            return;
+        }
+        const r = AutoPower.dim({ onBattery: !root.onAc, enabled: Config.options.battery.dimOnBattery, percent: Config.options.battery.dimPercent,
+            brightness: panel.brightness, then: root.brightnessThen }, { set: root.memory.dimSet, before: root.memory.dimBefore });
+        root.memory.dimSet = r.set;
+        root.memory.dimBefore = r.before;
+        if (r.brightness > 0) panel.setBrightness(r.brightness);
     }
 
     onIsLowAndNotChargingChanged: {
@@ -81,7 +153,7 @@ Singleton {
             "notify-send", 
             Translation.tr("Battery low"),
             root.autoPowerSaver
-                ? Translation.tr("%1% left. Power Saver is on until you plug in.").arg(Math.round(root.percentage * 100))
+                ? Translation.tr("%1% left. Power saver is on until you plug in.").arg(Math.round(root.percentage * 100))
                 : Translation.tr("%1% left. Plug in soon.").arg(Math.round(root.percentage * 100)),
             "-u", "normal", // GNOME: low = normal, only critical stays on screen
             "-i", "battery-caution",

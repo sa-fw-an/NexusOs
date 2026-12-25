@@ -48,7 +48,7 @@ MouseArea {
 
         lineWidth: Appearance.rounding.unsharpen
         value: activePlayer?.position / activePlayer?.length
-        colPrimary: Appearance.colors.colOnSecondaryContainer
+        colPrimary: Appearance.colors.colOnTrack
         enableAnimation: false
 
         Item {

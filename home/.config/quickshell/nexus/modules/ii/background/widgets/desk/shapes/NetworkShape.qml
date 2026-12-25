@@ -46,7 +46,7 @@ Item {
         RimBubble { id: w1; clickable: false; shape: MaterialShape.Shape.Pentagon; size: 50
             glyph: Network.materialSymbol
             fill: Kit.c.colTertiaryContainer; inkColor: Kit.c.colOnTertiaryContainer
-            tip: Network.ethernet ? "Ethernet" : `${Network.networkName} · ${Network.networkStrength} %` } }
+            tip: Network.ethernet || Network.wifiName === "" ? Network.statusText : `${Network.statusText} · ${Network.networkStrength} %` } }
     OrbitPlace { cx: core.x + 100; cy: core.y + 100; radius: 106; angle: 325
         visible: n.tunnelHost.length > 0
         RimBubble { id: w2; clickable: false; shape: MaterialShape.Shape.Cookie6Sided; size: 50

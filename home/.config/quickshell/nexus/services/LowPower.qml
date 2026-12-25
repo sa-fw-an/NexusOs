@@ -8,11 +8,12 @@ import qs.modules.common
 
 /**
  * Low-power effects. On battery or in the Power Saver profile the compositor drops its
- * GPU-heavy effects (blur, shadows, window animations); they come back on AC / another profile.
+ * GPU-heavy effects (blur, shadows); they come back on AC / another profile. Animations stay: without them windows
+ * and desktop swipes jump, and they cost nothing while nothing moves. Only Reduced motion and Game mode stop them.
  * Patterns: DMS Services/DgopService.qml (powerSaver-aware), Omarchy omarchy-toggle-animations + battery service
  * (acts on UPower.onBattery), GameModeToggle.qml (same Hyprland keys). Applied live with `hyprctl eval`, never
  * persisted: the previous values are saved in $XDG_RUNTIME_DIR/nexus-lowpower.prev and restored from there, so
- * Game mode or Settings values are never overwritten. Settings → Power → "Lighter effects on battery".
+ * Game mode or Settings values are never overwritten (rules and every order: scripts/hyprland/effects.sh). Settings → Power → "Lighter effects on battery".
  */
 Singleton {
     id: root

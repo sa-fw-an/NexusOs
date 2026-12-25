@@ -34,14 +34,17 @@ Item {
     property alias appsMenuShown: appsMenu.shown
     readonly property MprisPlayer player: MediaIsland.player
     readonly property bool hasMedia: MediaIsland.hasMedia
-    readonly property bool streamOnly: !win.hasMedia && AudioLevels.flowing
+    readonly property bool streamOnly: MediaIsland.streamNamed || MediaIsland.leaving // sound without a player, or one that is just going
     // caelestia dashboard/dash/Media.qml + DMS CcEmptyState: with nothing playing, show the state and the
     // one useful action (start a player) instead of a dead transport and a 0:00 / 0:00 seek row
     readonly property bool idle: !win.hasMedia && !win.streamOnly
     implicitWidth: 440
     implicitHeight: column.implicitHeight + 36
-    Component.onCompleted: MediaIsland.viewers++
-    Component.onDestruction: MediaIsland.viewers--
+    property bool counted: false // as a viewer, only while on screen: the Dashboard keeps its Media page
+    function count(on) { if (on !== win.counted) { win.counted = on; MediaIsland.viewers += on ? 1 : -1; } }
+    onVisibleChanged: win.count(win.visible)
+    Component.onCompleted: win.count(win.visible)
+    Component.onDestruction: win.count(false)
 
     // ---- colours: tinted by the album art ------------------------------------------------------
     ColorQuantizer {
@@ -147,7 +150,7 @@ Item {
                         color: (win.player?.isPlaying ?? AudioLevels.flowing) ? win.colAccent : Appearance.colors.colOutline
                     }
                     StyledText {
-                        text: win.hasMedia ? MediaIsland.playerName(win.player) : AudioLevels.streamApp
+                        text: win.hasMedia ? MediaIsland.playerName(win.player) : MediaIsland.streamNamed ? AudioLevels.streamApp : ""
                         color: win.colSub
                         font.pixelSize: Appearance.font.pixelSize.smaller
                     }
@@ -774,7 +777,7 @@ Item {
                     Layout.fillWidth: true
                     implicitHeight: 34
                     radius: Appearance.rounding.verysmall // a menu row, not a pill
-                    color: dev.current ? Appearance.colors.colSecondaryContainer : devMouse.containsMouse ? win.colHover : "transparent"
+                    color: dev.current ? Appearance.colors.colCurrent : devMouse.containsMouse ? win.colHover : "transparent"
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Appearance.spacing.m
@@ -783,14 +786,15 @@ Item {
                         MaterialSymbol {
                             text: dev.current ? "check" : win.deviceIcon(dev.modelData)
                             iconSize: 18
-                            color: dev.current ? Appearance.colors.colOnSecondaryContainer : win.colSub
+                            color: dev.current ? Appearance.colors.colCurrentIcon : win.colSub
                         }
                         StyledText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: win.deviceName(dev.modelData)
                             font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: dev.current ? Appearance.colors.colOnSecondaryContainer : win.colText
+                            font.weight: dev.current ? Font.Medium : Font.Normal
+                            color: dev.current ? Appearance.colors.colOnCurrent : win.colText
                         }
                     }
                     MouseArea {

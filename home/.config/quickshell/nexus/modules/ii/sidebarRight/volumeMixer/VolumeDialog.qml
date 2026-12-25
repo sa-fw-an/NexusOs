@@ -6,6 +6,7 @@ import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import qs.modules.common.act
 
 WindowDialog {
     id: root
@@ -30,7 +31,7 @@ WindowDialog {
         DialogButton {
             buttonText: Translation.tr("Details")
             onClicked: {
-                Quickshell.execDetached(["bash", "-c", `${Config.options.apps.volumeMixer}`]);
+                Act.shell(Config.options.apps.volumeMixer, Translation.tr("Couldn't open the sound settings"));
                 GlobalStates.sidebarRightOpen = false;
             }
         }

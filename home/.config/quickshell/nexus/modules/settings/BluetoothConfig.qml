@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Bluetooth
 import qs.services
+import qs.services.bluetooth
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.settings.components
@@ -30,26 +31,11 @@ SettingsPage {
         return d.state === BluetoothDeviceState.Connecting || d.state === BluetoothDeviceState.Disconnecting || d.pairing;
     }
 
-    // Look for devices while the page is open, like GNOME
-    // Only ask when no search runs yet: BlueZ answers a second StartDiscovery with "Operation already in progress"
-    // the switch said "Visible as … while this page is open" but nothing made the adapter discoverable
-    // (BlueZ Discoverable stayed false). GNOME's Bluetooth panel is discoverable exactly while it is open.
-    function startSearch() {
-        if (!page.on || !page.adapter) return;
-        if (!page.adapter.discoverable) page.adapter.discoverable = true;
-        if (!page.adapter.discovering) page.adapter.discovering = true;
-    }
-    // the Settings window stays alive 60 s after it is closed (SettingsWindow keepAliveMs) and pages
-    // stay loaded behind other pages: search (radio scan) and stay visible only while this page is on screen
+    // Look for devices, and be visible to others, while the page is open, like GNOME.
+    // The Settings window stays alive 60 s after it is closed (SettingsWindow keepAliveMs) and pages stay loaded
+    // behind other pages, so this follows what is on screen.
     readonly property bool shown: page.visible && (page.Window.window?.visible ?? false)
-    function stopSearch() {
-        if (page.adapter && page.adapter.discovering) page.adapter.discovering = false;
-        if (page.adapter && page.adapter.discoverable) page.adapter.discoverable = false;
-    }
-    Component.onCompleted: if (page.shown) page.startSearch()
-    Component.onDestruction: page.stopSearch()
-    onShownChanged: page.shown ? page.startSearch() : page.stopSearch()
-    onOnChanged: if (page.shown) page.startSearch()
+    readonly property BluetoothSearchUser searchUser: BluetoothSearchUser { active: page.shown; makeVisible: true }
 
     function deviceIcon(d) {
         const i = d.icon ?? "";

@@ -20,6 +20,13 @@ SettingsPage {
     property string message: ""
 
     Component.onCompleted: refresh()
+    onLookedAgain: refresh()
+    Process { // NetworkManager tells of every change; only while the page is on screen
+        running: page.visible && (page.Window.window?.visible ?? false)
+        command: ["nmcli", "monitor"]
+        stdout: SplitParser { onRead: changed.restart() }
+    }
+    Timer { id: changed; interval: 150; onTriggered: if (devProc.running) restart(); else devProc.running = true }
 
     function refresh() {
         devProc.running = false;
@@ -91,8 +98,8 @@ SettingsPage {
         title: Translation.tr("Wired")
         SettingsRow {
             visible: page.wired.length === 0
-            title: Translation.tr("No wired adapter")
-            subtitle: Translation.tr("Plug in a USB Ethernet adapter to use a cable connection.")
+            title: Network.available ? Translation.tr("No wired adapter") : Translation.tr("NetworkManager isn't running")
+            subtitle: Network.available ? Translation.tr("Plug in a USB Ethernet adapter to use a cable connection.") : Translation.tr("Another program manages the network. These settings need NetworkManager.")
         }
         Repeater {
             model: page.wired

@@ -17,19 +17,31 @@ Item {
     function isSaved(ssid) { return root.saved.includes(ssid); }
     function clearError() { root.failedSsid = ""; root.reason = ""; }
     function join(ssid, password, hidden = false) {
-        if (root.busySsid !== "") return;
         root.clearError();
         root.busySsid = ssid;
-        proc.secret = password;
-        proc.environment = { SSID: ssid, ASK: password !== "" ? "1" : "0", HIDDEN: hidden ? "1" : "0" };
-        proc.stdinEnabled = true;
-        proc.running = true;
+        const same = proc.running && proc.ssid === ssid && password === "";
+        proc.next = same ? null : { ssid, password, hidden };
+        proc.go();
     }
     Component.onCompleted: savedProc.running = true
 
     Process {
         id: proc
+        property string ssid: ""
         property string secret: ""
+        // One try at a time: a network chosen meanwhile waits for the running one to end (stopping nmcli halfway leaves
+        // its profile behind). Only the last choice counts, and only its result is shown.
+        property var next: null
+        function go() {
+            if (proc.running || !proc.next) return;
+            const n = proc.next;
+            proc.next = null;
+            proc.ssid = n.ssid;
+            proc.secret = n.password;
+            proc.environment = { SSID: n.ssid, ASK: n.password !== "" ? "1" : "0", HIDDEN: n.hidden ? "1" : "0" };
+            proc.stdinEnabled = true;
+            proc.running = true;
+        }
         command: ["bash", Quickshell.shellPath("modules/ii/bar/dashboard/pickers/wifi-join.sh")]
         stdout: StdioCollector { id: out }
         onStarted: {
@@ -38,7 +50,8 @@ Item {
             proc.stdinEnabled = false; // closes it: a second prompt ends the try instead of waiting
         }
         onExited: code => {
-            const ssid = root.busySsid;
+            if (proc.next) { Qt.callLater(proc.go); return; }
+            const ssid = proc.ssid;
             root.busySsid = "";
             if (code === 0) root.joined(ssid);
             else {

@@ -5,13 +5,14 @@ import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.request
 import qs.modules.settings.components
 
 // "Share network": a QR code a phone camera can join from, plus the name and password in clear.
 // Reference: GNOME Settings Wi-Fi "Share Network" dialog (panels/network/net-device-wifi.c + cc-qr-code.c:
 // payload "WIFI:S:<ssid>;T:<WPA|SAE|WEP|nopass>;P:<psk>;H:true;;" with \ ; , : " escaped, password shown under
-// the code) and KDE plasma-nm "Share" QR. Rendering: libqrencode's CLI (`qrencode -t SVG`), payload on stdin.
-// The SVG holds the password, so it lives in $XDG_RUNTIME_DIR (RAM, user-only) and is deleted on close.
+// the code) and KDE plasma-nm "Share" QR. Rendering: QrPicture.qml.
+// The picture holds the password, so it is never written to a file.
 SettingsDialog {
     id: root
     property string ssid: ""
@@ -20,8 +21,6 @@ SettingsDialog {
     property string psk: ""
     property bool hidden: false
     property string error: ""
-    property int stamp: 0
-    readonly property string svgPath: `${Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/nexus-wifi-qr.svg`
 
     function esc(s) { return (s ?? "").replace(/([\\;,:"])/g, "\\$1"); }
     readonly property string payload: `WIFI:S:${esc(root.ssid)};T:${root.security || "nopass"};${root.security !== "nopass" ? `P:${esc(root.psk)};` : ""}${root.hidden ? "H:true;" : ""};`
@@ -29,9 +28,8 @@ SettingsDialog {
     function share(s) {
         root.ssid = s ?? "";
         root.connName = ""; root.psk = ""; root.security = ""; root.error = ""; root.hidden = false;
-        root.stamp = 0;
-        secretsProc.running = false;
-        secretsProc.running = true;
+        picture.clear();
+        secretsProc.ask();
         root.open();
     }
 
@@ -39,26 +37,23 @@ SettingsDialog {
     description: Translation.tr("Scan with a phone camera to join “%1”.").arg(root.ssid)
     width: 420
     onClosed: {
+        secretsProc.cancel();
+        picture.clear();
         root.psk = "";
-        Quickshell.execDetached(["rm", "-f", root.svgPath]);
     }
-    // closing the whole Settings window destroys the dialog without onClosed: remove the SVG (it holds the password) then too
-    Component.onDestruction: Quickshell.execDetached(["rm", "-f", root.svgPath])
 
+    // -e no: else nmcli writes ":" and "\" in a password as "\:" and "\\". By UUID: a name may hold ":" too
     // active Wi-Fi connection -> name, key-mgmt, psk (nmcli -s shows the secret), hidden flag
-    Process {
+    Request {
         id: secretsProc
         environment: ({ SSID: root.ssid, LC_ALL: "C.UTF-8" }) // 802-11-wireless.hidden is compared with "yes"
-        command: ["bash", "-c", `c=$(nmcli -t -f NAME,TYPE,ACTIVE connection show --active | awk -F: '$2=="802-11-wireless"{print $1; exit}')
+        command: ["bash", "-c", `c=$(nmcli -t -f UUID,TYPE,ACTIVE connection show --active | awk -F: '$2=="802-11-wireless"{print $1; exit}')
 [ -n "$c" ] || exit 2
-printf '%s\\n' "$c"
-nmcli -s -g 802-11-wireless-security.key-mgmt,802-11-wireless.hidden,802-11-wireless-security.psk,802-11-wireless-security.wep-key0 connection show "$c"`]
-        stdout: StdioCollector {
-            id: secOut
-        }
-        onExited: code => {
+nmcli -e no -g connection.id connection show "$c"
+nmcli -s -e no -g 802-11-wireless-security.key-mgmt,802-11-wireless.hidden,802-11-wireless-security.psk,802-11-wireless-security.wep-key0 connection show "$c"`]
+        onAnswered: (text, code) => {
             if (code !== 0) { root.error = Translation.tr("No Wi-Fi network is connected."); return; }
-            const l = secOut.text.split("\n");
+            const l = text.split("\n");
             root.connName = l[0] ?? "";
             const km = (l[1] ?? "").trim();
             root.hidden = (l[2] ?? "").trim() === "yes";
@@ -68,43 +63,27 @@ nmcli -s -g 802-11-wireless-security.key-mgmt,802-11-wireless.hidden,802-11-wire
                 root.error = Translation.tr("Couldn't read the saved password for this network.");
                 return;
             }
-            qrProc.running = false;
-            qrProc.running = true;
+            picture.draw(root.payload);
         }
     }
-    Process {
-        id: qrProc
-        environment: ({ PAYLOAD: root.payload, OUT: root.svgPath })
-        command: ["bash", "-c", 'umask 077; printf "%s" "$PAYLOAD" | qrencode -t SVG -m 0 -l M -o "$OUT"']
-        onExited: code => {
-            if (code === 0) root.stamp = Date.now();
-            else root.error = Translation.tr("Couldn't draw the code (is qrencode installed?).");
-        }
-    }
-
     Rectangle { // the code: black on white with a quiet zone, so it scans in dark mode too
         Layout.alignment: Qt.AlignHCenter
-        implicitWidth: 232
-        implicitHeight: 232
+        implicitWidth: 272
+        implicitHeight: 272
         radius: Appearance.rounding.verysmall
         color: "white"
         Accessible.role: Accessible.Graphic
         Accessible.name: Translation.tr("QR code for the Wi-Fi network %1").arg(root.ssid)
-        Image {
-            anchors.fill: parent
-            anchors.margins: 16
-            visible: root.stamp > 0
-            source: root.stamp > 0 ? `file://${root.svgPath}?${root.stamp}` : ""
-            sourceSize: Qt.size(400, 400)
-            fillMode: Image.PreserveAspectFit
-            smooth: false
-            cache: false
-            asynchronous: true
+        QrPicture {
+            id: picture
+            anchors.centerIn: parent
+            size: 264
+            onFailed: root.error = Translation.tr("Couldn't draw the code (is qrencode installed?).")
         }
         StyledText {
             anchors.centerIn: parent
             width: parent.width - 32
-            visible: root.stamp === 0
+            visible: !picture.visible
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             text: root.error || Translation.tr("Preparing…")

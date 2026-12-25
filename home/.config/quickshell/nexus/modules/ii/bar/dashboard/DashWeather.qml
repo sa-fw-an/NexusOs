@@ -132,7 +132,7 @@ Item {
                     }
                     StyledText {
                         visible: root.ok
-                        text: Weather.data.cached ? (Weather.loading ? Translation.tr("Last reading (cached) · refreshing…") : Weather.lastError !== "" ? Translation.tr("Last reading (cached) · offline") : Translation.tr("Last reading (cached)"))
+                        text: Weather.data.cached ? (Weather.loadingSaid ? Translation.tr("Last reading (cached) · refreshing…") : Weather.lastError !== "" ? Translation.tr("Last reading (cached) · offline") : Translation.tr("Last reading (cached)"))
                             : Translation.tr("Updated %1").arg(root.updatedText)
                         color: Appearance.colors.colOnSurfaceVariant
                         font.pixelSize: Appearance.font.pixelSize.smaller
@@ -148,7 +148,7 @@ Item {
                         id: glance
                         required property var modelData
                         Layout.alignment: Qt.AlignVCenter
-                        Layout.preferredWidth: 88
+                        Layout.preferredWidth: Appearance.room(88)
                         spacing: 0
                         StyledText {
                             Layout.alignment: Qt.AlignHCenter
@@ -169,11 +169,11 @@ Item {
                     id: refreshBtn
                     Layout.alignment: Qt.AlignTop
                     icon: "refresh"
-                    tooltip: Weather.loading ? Translation.tr("Refreshing…") : Translation.tr("Refresh")
+                    tooltip: Weather.loadingSaid ? Translation.tr("Refreshing…") : Translation.tr("Refresh")
                     iconColor: Appearance.colors.colOnSurfaceVariant
                     onClicked: root.ok ? Weather.retry() : Weather.stateAction()
                     RotationAnimation on rotation {
-                        running: Weather.loading && root.visible && !Appearance.reduceMotion
+                        running: Weather.loadingSaid && root.visible && !Appearance.reduceMotion
                         loops: Animation.Infinite
                         from: 0; to: 360; duration: 900
                         onRunningChanged: if (!running) refreshBtn.rotation = 0
@@ -202,7 +202,7 @@ Item {
                     id: stat
                     required property var modelData
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 72
+                    Layout.preferredHeight: Appearance.room(72)
                     pad: 14
                     RowLayout {
                         anchors.fill: parent
@@ -293,7 +293,7 @@ Item {
             }
             DashCard {
                 order: 2
-                Layout.preferredWidth: 260
+                Layout.preferredWidth: Appearance.room(260)
                 Layout.fillHeight: true
                 visible: root.days.length > 0
                 title: Translation.tr("Next days")
@@ -322,7 +322,7 @@ Item {
                                 color: Appearance.colors.colOnSurface
                             }
                             StyledText {
-                                Layout.preferredWidth: 72
+                                Layout.preferredWidth: Appearance.room(72)
                                 horizontalAlignment: Text.AlignRight
                                 text: `${dayRow.modelData.max} / ${dayRow.modelData.min}`
                                 color: Appearance.colors.colOnSurfaceVariant

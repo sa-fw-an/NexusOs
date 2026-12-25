@@ -4,17 +4,15 @@ import qs.services
 
 QuickToggleModel {
     name: Translation.tr("Power profile")
-    toggled: PowerProfiles.profile !== PowerProfile.Balanced
+    Component.onCompleted: Battery.checkProfiles()
+    toggled: Battery.profilesKnown && PowerProfiles.profile !== PowerProfile.Balanced
     icon: switch(PowerProfiles.profile) {
         case PowerProfile.PowerSaver: return "energy_savings_leaf"
         case PowerProfile.Balanced: return "airwave"
         case PowerProfile.Performance: return "local_fire_department"
     }
-    statusText: switch(PowerProfiles.profile) {
-        case PowerProfile.PowerSaver: return "Power Saver"
-        case PowerProfile.Balanced: return "Balanced"
-        case PowerProfile.Performance: return "Performance"
-    }
+    statusText: !Battery.profilesKnown ? Translation.tr("Not available") : PowerProfiles.profile === PowerProfile.PowerSaver ? Translation.tr("Power saver")
+        : PowerProfiles.profile === PowerProfile.Performance ? Translation.tr("Performance") : Translation.tr("Balanced")
     
     mainAction: () => {
         if (PowerProfiles.hasPerformanceProfile) {

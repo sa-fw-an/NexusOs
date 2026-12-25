@@ -2,6 +2,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
 import QtQuick
+import Quickshell
 import qs.modules.ii.bar as Bar
 
 MouseArea {
@@ -15,6 +16,8 @@ MouseArea {
 
     implicitHeight: batteryProgress.implicitHeight
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
+    cursorShape: Qt.PointingHandCursor
+    onClicked: if (!Config.options.bar.tooltips.clickToShow) Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "settings", "open", "Power"]) // there a click shows the details
 
     ClippedProgressBar {
         id: batteryProgress
@@ -24,7 +27,7 @@ MouseArea {
         valueBarHeight: 36
         value: percentage
         // value: 1
-        highlightColor: (isLow && !isCharging) ? Appearance.m3colors.m3error : Appearance.colors.colOnSecondaryContainer
+        highlightColor: (isLow && !isCharging) ? Appearance.m3colors.m3error : Appearance.colors.colOnTrack
 
         font {
             pixelSize: 13

@@ -115,10 +115,6 @@ Singleton {
         }
     }
 
-    Process {
-        id: setProc
-    }
-
     component BrightnessMonitor: QtObject {
         id: monitor
 
@@ -136,8 +132,39 @@ Singleton {
         property bool ready: false
         property bool animateChanges: !monitor.isDdc
 
+        // The laptop panel: changed by another program too (its file in /sys tells), shown without the on-screen display.
+        property string device: ""
+        property bool fromOutside: false
+        property double wroteAt: 0
+        readonly property FileView watch: FileView {
+            path: monitor.device ? `/sys/class/backlight/${monitor.device}/brightness` : ""
+            watchChanges: true
+            printErrors: false
+            blockAllReads: true
+            onFileChanged: outside.restart()
+        }
+        readonly property Timer outsideTimer: Timer {
+            id: outside
+            interval: 100
+            onTriggered: {
+                const left = monitor.wroteAt + 700 - Date.now();
+                if (left > 0) { interval = left; restart(); return; } // our own change: look once it is done
+                interval = 100;
+                monitor.watch.reload();
+                const raw = parseInt(monitor.watch.text());
+                if (!monitor.ready || isNaN(raw) || Config.options.light.antiFlashbang.enable) return;
+                const value = raw / monitor.rawMaxBrightness, percent = Math.floor(value * 100);
+                if (Math.abs(percent - Math.floor(monitor.brightness * 100)) <= 1) return; // rounding
+                monitor.lastWritten = percent;
+                monitor.fromOutside = true;
+                monitor.brightness = value;
+                monitor.fromOutside = false;
+            }
+        }
+        readonly property Process setProc: Process {} // one per screen: a second screen's change stopped the first one's
+
         onBrightnessChanged: {
-            if (!monitor.ready) return;
+            if (!monitor.ready || monitor.fromOutside) return;
             root.brightnessChanged();
         }
 
@@ -166,17 +193,18 @@ Singleton {
                 root.initializeMonitor(root.monitors.indexOf(monitor) + 1);
                 return;
             }
-            initProc.command = isDdc ? ["ddcutil", "-b", busNum, "getvcp", "10", "--brief"] : ["sh", "-c", `echo "a b c $(brightnessctl g) $(brightnessctl m)"`];
+            initProc.command = isDdc ? ["ddcutil", "-b", busNum, "getvcp", "10", "--brief"] : ["sh", "-c", `brightnessctl --class backlight -m | { IFS=, read -r d _ g _ m; echo "a b c $g $m $d"; }`];
             initProc.running = true;
         }
 
         readonly property Process initProc: Process {
             stdout: SplitParser {
                 onRead: data => {
-                    const [, , , current, max] = data.split(" ");
+                    const [, , , current, max, device] = data.split(" ");
                     monitor.rawMaxBrightness = parseInt(max);
                     monitor.brightness = parseInt(current) / monitor.rawMaxBrightness;
                     monitor.lastWritten = monitor.isDdc ? parseInt(current) : Math.floor(monitor.brightness * 100);
+                    monitor.device = monitor.isDdc ? "" : device ?? "";
                     monitor.ready = true;
                 }
             }
@@ -203,11 +231,12 @@ Singleton {
                 const rawValueRounded = Math.max(Math.floor(brightnessValue * monitor.rawMaxBrightness), 1);
                 if (rawValueRounded === monitor.lastWritten) return;
                 monitor.lastWritten = rawValueRounded;
-                setProc.exec(["ddcutil", "-b", busNum, "setvcp", "10", rawValueRounded]);
+                monitor.setProc.exec(["ddcutil", "-b", busNum, "setvcp", "10", rawValueRounded]);
             } else {
                 const valuePercentNumber = Math.floor(brightnessValue * 100);
                 if (valuePercentNumber === monitor.lastWritten) return;
                 monitor.lastWritten = valuePercentNumber;
+                monitor.wroteAt = Date.now();
                 let valuePercent = `${valuePercentNumber}%`;
                 if (valuePercentNumber == 0) valuePercent = "1"; // Prevent fully black
                 Quickshell.execDetached(["brightnessctl", "--class", "backlight", "s", valuePercent, "--quiet"]);

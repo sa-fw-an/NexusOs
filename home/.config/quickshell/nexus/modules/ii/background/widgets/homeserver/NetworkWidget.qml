@@ -66,7 +66,7 @@ DeskWidget {
                 y: speeds.height + 14
                 width: parent.width
                 readonly property real rh: (parent.height - y) / 5
-                TileRow { look: root.look; dots: true; implicitHeight: parent.rh; icon: Network.materialSymbol; label: Translation.tr("Signal"); value: Network.ethernet ? Translation.tr("Cable") : `${Network.networkStrength}%` }
+                TileRow { look: root.look; dots: true; implicitHeight: parent.rh; icon: Network.materialSymbol; label: Translation.tr("Signal"); value: Network.ethernet ? Translation.tr("Cable") : Network.wifiName !== "" ? `${Network.networkStrength}%` : "--" }
                 TileRow { look: root.look; dots: true; implicitHeight: parent.rh; icon: "lan"; label: Translation.tr("Local IP"); value: root.d.ip || "--" }
                 TileRow { look: root.look; dots: true; implicitHeight: parent.rh; icon: "home"; label: Translation.tr("Host"); value: root.d.hostname ? `${root.d.hostname}.local` : "--" }
                 TileRow { look: root.look; implicitHeight: parent.rh; icon: "public"; label: Translation.tr("Internet"); value: root.trailing || "--"; level: root.level || "off" }

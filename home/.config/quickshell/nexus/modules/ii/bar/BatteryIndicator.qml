@@ -4,6 +4,7 @@ import qs.modules.common.widgets
 import qs.services
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 
 MouseArea {
     id: root
@@ -16,12 +17,16 @@ MouseArea {
 
     implicitHeight: Appearance.sizes.barHeight
     // named for AT-SPI / Orca (the bar exposed only unnamed frames; GNOME Shell panel buttons name themselves)
-    Accessible.role: Accessible.StaticText
+    Accessible.role: Accessible.Button
+    Accessible.onPressAction: root.openPage()
     Accessible.name: Translation.tr("Battery %1%").arg(Math.round(root.percentage * 100))
         + (root.isCharging ? ", " + Translation.tr("charging") : Battery.onAc ? ", " + Translation.tr("plugged in") : "")
         + (root.isLow && !root.isCharging ? ", " + Translation.tr("low") : "")
 
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
+    cursorShape: Qt.PointingHandCursor
+    function openPage() { Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "settings", "open", "Power"]); }
+    onClicked: if (!Config.options.bar.tooltips.clickToShow) root.openPage() // there a click shows the details
     // hover / press layer like the rest of the bar (caelestia StateLayer); passive hover
     HoverHandler { id: stateHover }
     HoverLayer {

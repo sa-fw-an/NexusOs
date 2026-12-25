@@ -6,11 +6,13 @@ import qs.services
 import qs.services.core
 import qs.modules.common
 import qs.modules.common.functions
+import qs.modules.common.request
 import qs.services.media.history
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
+import qs.modules.common.act
 
 /**
  * NexusOS media island: state behind the bar's "♪ Title – Artist" pill and the card that grows
@@ -43,17 +45,28 @@ Singleton {
     readonly property bool playing: root.player?.isPlaying ?? false
     readonly property int played: MediaHistory.list.length // keeps the list of played tracks going (Dashboard > Media)
     // pill shows for MPRIS media, or for any app currently playing audio
-    readonly property bool showPill: root.hasMedia || AudioLevels.flowing || root.timerPill
+    readonly property bool showPill: root.hasMedia || root.streamNamed || root.leaving || root.timerPill
+    // sound and player do not come and go together: sound flows before a player has said its title and a moment after it has
+    // quit. Only sound that is alone for half a second goes by the name of its program; until then the last title stays.
+    readonly property bool soundAlone: AudioLevels.flowing && !root.hasMedia
+    property bool streamNamed: false
+    property string lastTitle: ""
+    readonly property bool leaving: root.soundAlone && !root.streamNamed && root.lastTitle !== ""
+    onSoundAloneChanged: if (!root.soundAlone) { root.streamNamed = false; if (!root.hasMedia) root.lastTitle = ""; }
+    onHasMediaChanged: if (!root.hasMedia && !AudioLevels.flowing) root.lastTitle = ""
+    readonly property string mediaTitle: root.hasMedia ? (StringUtils.cleanMusicTitle(root.player.trackTitle) || root.player.trackTitle) : ""
+    onMediaTitleChanged: if (root.mediaTitle !== "") root.lastTitle = root.mediaTitle
+    Timer { running: root.soundAlone; interval: 500; onTriggered: { root.streamNamed = true; root.lastTitle = ""; } }
     // pomodoro as the pill's resting state when nothing plays, and ahead of media while Focus mode is on
-    readonly property bool timerPill: TimerService.pomodoroRunning && ((GlobalStates.focusMode ?? false) || (!root.hasMedia && !AudioLevels.flowing))
+    readonly property bool timerPill: TimerService.pomodoroRunning && ((GlobalStates.focusMode ?? false) || (!root.hasMedia && !root.streamNamed && !root.leaving))
     readonly property real timerFraction: TimerService.pomodoroLapDuration > 0 ? TimerService.pomodoroSecondsLeft / TimerService.pomodoroLapDuration : 0
     readonly property string timerText: {
         const s = Math.max(0, TimerService.pomodoroSecondsLeft);
         const phase = TimerService.pomodoroBreak ? Translation.tr("Break") : Translation.tr("Focus");
         return `${phase} · ${Math.floor(s / 60)}:${(s % 60) < 10 ? "0" : ""}${s % 60}`;
     }
-    readonly property string title: (root.timerPill && (GlobalStates.focusMode ?? false)) ? root.timerText : root.hasMedia ? (StringUtils.cleanMusicTitle(root.player.trackTitle) || root.player.trackTitle)
-        : AudioLevels.flowing ? AudioLevels.streamApp : root.timerPill ? root.timerText : ""
+    readonly property string title: (root.timerPill && (GlobalStates.focusMode ?? false)) ? root.timerText : root.hasMedia ? root.mediaTitle
+        : root.leaving ? root.lastTitle : root.streamNamed ? AudioLevels.streamApp : root.timerPill ? root.timerText : ""
     readonly property string artist: (root.hasMedia && !root.timerPill) ? (root.player.trackArtist ?? "") : ""
 
     // ---- open / close ------------------------------------------------------------------------
@@ -122,14 +135,16 @@ Singleton {
     onMappedChanged: if (mapped) root.resolveArt()
     function resolveArt() {
         const url = root.artUrl;
+        if (artProc.busy && artProc.url === url) return; // already on it
+        artProc.cancel();
         if (!url) { root.artSource = ""; return; }
         if (url.startsWith("data:image/")) { // embedded cover (e.g. mpv-mpris): decode into the cache
             const comma = url.indexOf(",");
             if (comma < 0 || url.length > 6000000 || url.slice(0, comma).indexOf("base64") < 0) { root.artSource = url; return; }
             if (!root.mapped && root.viewers <= 0) return;
             const target = `${root.artDir}/${Qt.md5(url)}`;
-            if (artDataProc.url === url && (artDataProc.running || artB64.pending)) return; // already on it
-            artDataProc.running = false;
+            if (artDataProc.url === url && (artDataProc.busy || artB64.pending)) return; // already on it
+            artDataProc.cancel();
             artDataProc.target = target;
             artDataProc.url = url;
             artB64.pending = true;
@@ -140,25 +155,21 @@ Singleton {
         if (url.startsWith("file://") || url.startsWith("/")) { root.artSource = url.startsWith("/") ? `file://${url}` : url; return; }
         if (!/^https?:\/\//.test(url)) { root.artSource = ""; return; }
         if (!root.mapped && root.viewers <= 0) return; // only fetch while the card is (about to be) shown
-        const file = `${root.artDir}/${Qt.md5(url)}`;
-        artProc.target = file;
         artProc.url = url;
-        artProc.running = false;
-        artProc.running = true;
+        artProc.fetch(url, `${root.artDir}/${Qt.md5(url)}`);
     }
-    Process {
+    PictureRequest {
         id: artProc
         property string url: ""
-        property string target: ""
-        // fetch once (max 4 MB), then keep the cache under 24 MB (oldest first)
-        command: ["bash", "-c", 'd="$1"; f="$2"; mkdir -p "$d"; [ -s "$f" ] || curl -4 -sSL --max-time 15 --max-filesize 4000000 "$3" -o "$f.tmp" && mv -f "$f.tmp" "$f" 2>/dev/null; rm -f "$f.tmp"; [ -s "$f" ] && touch "$f"; '
-            + 'total=0; for x in $(ls -t "$d"); do s=$(stat -c %s "$d/$x"); total=$((total+s)); [ $total -gt 25165824 ] && rm -f "$d/$x"; done; [ -s "$f" ] && echo ok',
-            "art", root.artDir, target, url]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (artProc.url === root.artUrl) root.artSource = text.trim() === "ok" ? `file://${artProc.target}` : "";
-            }
+        options: ["-4", "--max-time", "15", "--max-filesize", "4000000"]
+        onFetched: path => {
+            if (artProc.url === root.artUrl) root.artSource = path ? `file://${path}` : "";
+            if (path) root.keepArt(path);
         }
+    }
+    // the cover in use counts as the newest; the cache stays under 24 MB (oldest first)
+    function keepArt(path) {
+        Quickshell.execDetached(["bash", "-c", 'touch -- "$2"; total=0; for x in $(ls -t "$1"); do s=$(stat -c %s "$1/$x"); total=$((total+s)); [ $total -gt 25165824 ] && rm -f "$1/$x"; done', "art", root.artDir, path]);
     }
 
     Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", root.artDir])
@@ -169,20 +180,19 @@ Singleton {
         blockWrites: false
         atomicWrites: false
         printErrors: false
-        onSaved: { artB64.pending = false; artDataProc.running = true; }
+        onSaved: { artB64.pending = false; artDataProc.ask(); }
         onSaveFailed: artB64.pending = false
     }
-    Process {
+    Request {
         id: artDataProc
         property string url: ""
         property string target: ""
-        command: ["bash", "-c", 'd="$1"; f="$2"; mkdir -p "$d"; if [ -s "$f" ]; then touch "$f"; else base64 -d "$f.b64" > "$f.tmp" 2>/dev/null && [ -s "$f.tmp" ] && mv -f "$f.tmp" "$f"; rm -f "$f.tmp"; fi; rm -f "$f.b64"; '
-            + 'total=0; for x in $(ls -t "$d"); do s=$(stat -c %s "$d/$x"); total=$((total+s)); [ $total -gt 25165824 ] && rm -f "$d/$x"; done; [ -s "$f" ] && echo ok',
+        command: ["bash", "-c", 'd="$1"; f="$2"; mkdir -p "$d"; if [ ! -s "$f" ]; then base64 -d "$f.b64" > "$f.tmp" 2>/dev/null && [ -s "$f.tmp" ] && mv -f "$f.tmp" "$f"; rm -f "$f.tmp"; fi; rm -f "$f.b64"; [ -s "$f" ] && echo ok',
             "art", root.artDir, target]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (artDataProc.url === root.artUrl) root.artSource = text.trim() === "ok" ? `file://${artDataProc.target}` : "";
-            }
+        onAnswered: text => {
+            const ok = text.trim() === "ok";
+            if (artDataProc.url === root.artUrl) root.artSource = ok ? `file://${artDataProc.target}` : "";
+            if (ok) root.keepArt(artDataProc.target);
         }
     }
 
@@ -207,7 +217,7 @@ Singleton {
         }
     }
     function launch(app) {
-        Quickshell.execDetached(app.cmd);
+        Act.launch(app.cmd, Translation.tr("Couldn't open the player"));
         root.hide();
     }
 

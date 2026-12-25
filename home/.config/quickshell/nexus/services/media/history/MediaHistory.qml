@@ -7,6 +7,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
+import qs.modules.common.store
+import qs.modules.common.act
 
 // What was played lately (Dashboard > Media), newest first: [{ title, artist, app, entry, url, at }], at most 30, in
 // ~/.local/share/nexus/media-history.json. A track counts after 10 s of playing, so skipping through leaves nothing.
@@ -30,21 +32,18 @@ Singleton {
     function clear() { root.list = []; root.save(); }
     // back to the page or file it was played from, else the app it was played in
     function open(e) {
-        if (/^(https?|file):\/\//.test(e.url)) { Quickshell.execDetached(["xdg-open", e.url]); return; }
+        if (/^(https?|file):\/\//.test(e.url)) { Act.launch(["xdg-open", e.url], Translation.tr("Couldn't open %1").arg(e.title || e.url)); return; }
         const d = DesktopEntries.byId(e.entry) ?? DesktopEntries.heuristicLookup(e.entry || e.app);
         if (d) d.execute();
+        else Act.say(Translation.tr("Couldn't open %1").arg(e.title), Translation.tr("The app it was played in isn't installed any more."));
     }
     function save() { file.setText(JSON.stringify(root.list, null, 1)); }
-    FileView {
+    SafeFile {
+        history: false // cleared means gone
         id: file
         path: `${FileUtils.trimFileProtocol(Directories.home)}/.local/share/nexus/media-history.json`
-        printErrors: false
-        blockLoading: true
-        onLoaded: {
-            try {
-                const l = JSON.parse(text());
-                if (Array.isArray(l)) root.list = l.filter(x => x && typeof x.title === "string");
-            } catch (e) {}
-        }
+        label: "list of played music"
+        kind: "array"
+        onLoaded: root.list = JSON.parse(text()).filter(x => x && typeof x.title === "string")
     }
 }

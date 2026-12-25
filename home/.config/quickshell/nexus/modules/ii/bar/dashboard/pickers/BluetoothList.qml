@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import qs.services
+import qs.services.bluetooth
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.widgets.surface
@@ -19,14 +20,10 @@ ColumnLayout {
     readonly property var nearby: root.devices.filter(d => !d.paired && !d.connected && !/^([0-9A-Fa-f]{2}[-:]){5}[0-9A-Fa-f]{2}$/.test(d.name)).sort(BluetoothStatus.sortFunction)
     property string armed: ""
     property var errors: ({}) // address -> what went wrong
-    property bool started: false
     spacing: 0
     Timer { id: disarm; interval: 5000; onTriggered: root.armed = "" }
     function fail(d, text) { root.errors = Object.assign({}, root.errors, { [d.address]: text }); }
-    function search() { if (root.on && !root.adapter.discovering) { root.adapter.discovering = true; root.started = true; } }
-    onOnChanged: root.search()
-    Component.onCompleted: root.search()
-    Component.onDestruction: if (root.started && root.adapter?.discovering) root.adapter.discovering = false
+    readonly property BluetoothSearchUser searchUser: BluetoothSearchUser { active: root.visible && (root.Window.window?.visible ?? false) }
 
     Repeater {
         model: [{ title: Translation.tr("Your devices"), mine: true }, { title: Translation.tr("Nearby"), mine: false }]

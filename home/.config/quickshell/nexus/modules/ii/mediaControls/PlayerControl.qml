@@ -4,10 +4,10 @@ import qs.modules.common.models
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import qs.modules.common.effects
+import qs.modules.common.request
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import Quickshell.Services.Mpris
 
 Item { // Player instance
@@ -24,7 +24,8 @@ Item { // Player instance
     property int visualizerSmoothing: 2 // Number of points to average for smoothing
     property real radius
 
-    property string displayedArtFilePath: root.downloaded ? Qt.resolvedUrl(artFilePath) : ""
+    property string displayedArtFilePath: root.downloaded ? Qt.resolvedUrl(isLocal(artUrl) ? artUrl : artFilePath) : ""
+    function isLocal(url) { return /^(file:\/)?\//.test(url ?? ""); } // no property: it would still be the old one in onArtFilePathChanged
 
     component TrackChangeButton: RippleButton {
         implicitWidth: 24
@@ -58,29 +59,23 @@ Item { // Player instance
     }
 
     onArtFilePathChanged: {
-        if (root.artUrl.length == 0) {
+        root.downloaded = false
+        if (!root.artUrl) {
+            coverArtDownloader.cancel()
             root.artDominantColor = Appearance.m3colors.m3secondaryContainer
             return;
         }
 
-        // Binding does not work in Process
-        coverArtDownloader.targetFile = root.artUrl 
-        coverArtDownloader.artFilePath = root.artFilePath
-        // Download
-        root.downloaded = false
-        coverArtDownloader.running = true
+        if (root.isLocal(root.artUrl)) {
+            coverArtDownloader.cancel()
+            root.downloaded = true
+        } else coverArtDownloader.fetch(root.artUrl, root.artFilePath)
     }
 
-    Process { // Cover art downloader
+    PictureRequest {
         id: coverArtDownloader
-        property string targetFile: root.artUrl
-        property string artFilePath: root.artFilePath
-        // security: the MPRIS art URL is untrusted (a web page's MediaSession artwork): passed as a
-        // positional argument, never spliced into the script (as services/media/MediaIsland.qml:147 does)
-        command: [ "bash", "-c", '[ -f "$2" ] || curl -4 -sSL --max-time 15 --max-filesize 4000000 -- "$1" -o "$2"', "art", targetFile, artFilePath ]
-        onExited: (exitCode, exitStatus) => {
-            root.downloaded = true
-        }
+        options: ["-4", "--max-time", "15", "--max-filesize", "4000000"]
+        onFetched: path => root.downloaded = path !== ""
     }
 
     ColorQuantizer {

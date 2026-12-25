@@ -77,7 +77,15 @@ Singleton {
     readonly property string conditionText: root.condition.kind === "fog" && (root.data?.desc ?? "") !== "" ? Translation.tr(root.data.desc) : root.condition.text
 
     // "cached" = the reading on show is older than 30 minutes (a fresh fetch clears it)
-    readonly property int staleAfter: 30 * 60 * 1000
+    readonly property int staleAfter: Math.max(30 * 60 * 1000, root.fetchInterval + 5 * 60 * 1000)
+    Connections {
+        target: DateTime
+        function onNowChanged() {
+            if (root.hasData && !root.data.cached && Date.now() - (root.data.fetchedAt ?? 0) > root.staleAfter) root.data = Object.assign({}, root.data, { cached: true });
+            // the fetch timer stands still while the computer sleeps, so the clock asks too (only when it is due)
+            if (root.wanted && root.hasData && root.data.cached && !fetcher.running && !retryTimer.running) root.fetchIfDue();
+        }
+    }
     readonly property bool useUSCS: Config.options.bar.weather.useUSCS
     // ---- the laptop's location: one short GeoClue lookup (scripts/weather/locate.sh) when the weather is shown and the
     // last one is old, or after a network change. Never more than maxLookups in 24 h, nothing stays running.
@@ -170,7 +178,11 @@ Singleton {
     // the bar pill counts while enabled. Last good reading is cached in ~/.cache/nexus/weather.json and
     // shown at once (data.cached = true) until a fresh one arrives.
     property int users: 0
-    readonly property bool wanted: root.users > 0 || Config.options.bar.weather.enable
+    // Nothing is asked before the first-run setup has been finished (its page "Your place" shows the city and the switch),
+    // unless a place was chosen elsewhere: until then the city is only the guess from the time zone.
+    readonly property bool allowed: FirstRunExperience.finished || Config.options.bar.weather.enableGPS
+        || (Config.options.bar.weather.city !== "" && !tzProc.running && Config.options.bar.weather.city !== root.tzCity)
+    readonly property bool wanted: root.allowed && (root.users > 0 || Config.options.bar.weather.enable)
     onWantedChanged: {
         if (wanted) root.fetchIfDue();
     }
@@ -279,6 +291,17 @@ Singleton {
     // retry 3x then a persistent retry with backoff 1, 2, 4 .. 5 min). Views show three states:
     // loading (a fetch is running and nothing is on show), offline (lastError, retryAt), no city.
     property bool loading: false
+    // what the views say about it: a try by itself that is over within 300 ms says nothing (the words flashed for one picture at
+    // every retry without a connection); once said, it stays 600 ms. A retry by hand and the very first try say it at once
+    property bool loadingSaid: false
+    function sayLoading() { sayLate.stop(); root.loadingSaid = true; sayLeast.restart(); }
+    onLoadingChanged: {
+        if (root.loading) { if (!root.loadingSaid) sayLate.restart(); return; }
+        sayLate.stop();
+        if (!sayLeast.running) root.loadingSaid = false;
+    }
+    Timer { id: sayLate; interval: 300; onTriggered: root.sayLoading() }
+    Timer { id: sayLeast; interval: 600; onTriggered: root.loadingSaid = root.loading }
     property string lastError: ""   // "" = the last fetch worked; "offline" | "bad-reply" | "no-city"
     property double retryAt: 0      // Date.now() of the next automatic retry after a failure (0 = none)
     property int retryAttempts: 0
@@ -286,11 +309,11 @@ Singleton {
     // the one readiness flag for every view: a reading (live or cached) is on show
     readonly property bool hasData: typeof root.data?.temp === "string" && root.data.temp !== ""
     // what a view shows while there is no reading: "loading" | "offline" | "nocity" ("ok" = hasData)
-    readonly property string fetchState: root.hasData ? "ok" : root.loading ? "loading"
+    readonly property string fetchState: root.hasData ? "ok" : !root.allowed ? "nocity" : root.loadingSaid ? "loading"
         : root.lastError === "bad-reply" ? "nocity" : root.lastError !== "" ? "offline" : "loading"
     readonly property string stateIcon: root.fetchState === "offline" ? "cloud_off" : root.fetchState === "nocity" ? "location_off" : "cloud_sync"
     readonly property string stateText: root.fetchState === "offline" ? Translation.tr("No connection · tap to retry")
-        : root.fetchState === "nocity" ? (root.city ? Translation.tr("No weather for “%1” · set a city").arg(root.city) : Translation.tr("Set a city"))
+        : root.fetchState === "nocity" ? (root.city && root.allowed ? Translation.tr("No weather for “%1” · set a city").arg(root.city) : Translation.tr("Set a city"))
         : Translation.tr("Fetching the weather…")
     // a view's tap on the no-reading state: retry, or Settings › Desktop for the city
     function stateAction() {
@@ -323,21 +346,24 @@ Singleton {
         onTriggered: { root.retryAt = 0; if (root.wanted) root.getData(); }
     }
     // a manual retry from a view (tap on the offline state)
-    function retry() { retryTimer.stop(); root.retryAt = 0; root.retryAttempts = 0; root.getData(); }
+    function retry() { retryTimer.stop(); root.retryAt = 0; root.retryAttempts = 0; root.getData(); if (root.loading) root.sayLoading(); }
 
     property string sentQuery: ""  // the place the running / last fetch asked for
     function getData() {
-        if (fetcher.running) return;
+        if (fetcher.running || !root.allowed) return;
         root.lastFetch = Date.now();
         // bounded: on a network that drops packets (Wi-Fi up, no route, captive portal) curl would hang for
         // minutes with `fetcher.running` true, and every later getData() returned early
-        let command = "curl -s --connect-timeout 8 --max-time 20 'wttr.in";
+        let command = "curl -s --connect-timeout 8 --max-time 20 'https://wttr.in";
 
         if (root.query) {
             command += `/${root.query}`;
         } else if (tzProc.running) {
             return; // the time-zone city is on its way (onCityChanged fetches)
-        } // else no city at all: wttr.in's own IP guess, the last resort
+        } else if (!Config.options.bar.weather.enableGPS) {
+            root.lastError = "bad-reply"; // shown as "Set a city". The location is not allowed: without a city wttr.in would guess the place from the IP address
+            return;
+        } // else wttr.in's own IP guess, the last resort
 
         // format as json
         command += "?format=j1'";
@@ -350,6 +376,7 @@ Singleton {
         root.sentQuery = root.query;
         fetcher.command[2] = command;
         root.loading = true;
+        if (!root.hasData && root.lastError === "") root.sayLoading();
         fetcher.running = true;
     }
 

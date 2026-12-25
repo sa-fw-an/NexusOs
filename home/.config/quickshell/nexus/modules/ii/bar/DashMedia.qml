@@ -15,20 +15,20 @@ import Quickshell.Services.Pipewire
 // app playing sound, or the players to start while nothing plays.
 Item {
     id: root
-    PwObjectTracker { objects: Audio.outputAppNodes.concat(Audio.outputDevices).concat(Audio.inputDevices) }
+    PwObjectTracker { objects: root.visible ? Audio.outputAppNodes.concat(Audio.outputDevices).concat(Audio.inputDevices) : [] }
 
     RowLayout {
         anchors.fill: parent
         spacing: Appearance.spacing.m
 
         ColumnLayout { // left: the card, then the apps playing in the space under it
-            Layout.preferredWidth: 452
-            Layout.maximumWidth: 452 // its fill-width child must not widen the column over the Output card
+            Layout.preferredWidth: Appearance.room(452)
+            Layout.maximumWidth: Appearance.room(452) // its fill-width child must not widen the column over the Output card
             Layout.fillWidth: false
             Layout.fillHeight: true
             spacing: Appearance.spacing.m
             Rectangle { // the card, on its own art-tinted surface
-                Layout.preferredWidth: 452
+                Layout.preferredWidth: Appearance.room(452)
                 Layout.preferredHeight: media.implicitHeight
                 radius: Appearance.rounding.card
                 color: media.colCard
@@ -37,7 +37,7 @@ Item {
                 MediaCardContent {
                     id: media
                     anchors.fill: parent
-                    live: Dashboard.open
+                    live: Dashboard.open && root.visible
                     showStart: false
                     showOutputPicker: false // one output list, the Output card on the right
                 }
@@ -111,18 +111,19 @@ Item {
                             width: ListView.view.width
                             height: Appearance.sizes.fieldHeight
                             radius: Appearance.rounding.verysmall
-                            color: dev.current ? Appearance.colors.colSecondaryContainer : devMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
+                            color: dev.current ? Appearance.colors.colCurrent : devMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
                             RowLayout {
                                 anchors.fill: parent
                                 anchors.leftMargin: Appearance.spacing.m
                                 anchors.rightMargin: Appearance.spacing.m
                                 spacing: Appearance.spacing.s
-                                MaterialSymbol { text: dev.current ? "check" : devCard.modelData.sink ? "speaker" : "mic"; iconSize: 18; color: dev.current ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnSurfaceVariant }
+                                MaterialSymbol { text: dev.current ? "check" : devCard.modelData.sink ? "speaker" : "mic"; iconSize: 18; color: dev.current ? Appearance.colors.colCurrentIcon : Appearance.colors.colOnSurfaceVariant }
                                 StyledText {
                                     Layout.fillWidth: true
                                     elide: Text.ElideRight
                                     text: devCard.modelData.sink ? media.deviceName(dev.modelData) : Audio.friendlyDeviceName(dev.modelData)
-                                    color: dev.current ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnSurface
+                                    font.weight: dev.current ? Font.Medium : Font.Normal
+                                    color: dev.current ? Appearance.colors.colOnCurrent : Appearance.colors.colOnSurface
                                     font.pixelSize: Appearance.font.pixelSize.smallie
                                 }
                             }

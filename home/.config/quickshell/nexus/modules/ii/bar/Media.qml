@@ -183,16 +183,9 @@ Item {
         }
     }
 
-    // the pill stops at 320 px; a cut title shows in full after 500 ms of hover (macOS menu bar extras)
-    property bool tipArmed: false
-    Connections { target: mouseArea; function onContainsMouseChanged() { root.tipArmed = false; } }
-    Timer {
-        running: mouseArea.containsMouse && pillLabel.truncated && !root.tipArmed
-        interval: 500
-        onTriggered: root.tipArmed = true
-    }
+    // the pill stops at 320 px; a cut title shows in full (macOS menu bar extras)
     PopupToolTip {
-        extraVisibleCondition: root.tipArmed && mouseArea.containsMouse && pillLabel.truncated && !MediaIsland.open
+        extraVisibleCondition: mouseArea.containsMouse && pillLabel.truncated && !MediaIsland.open
         anchorEdges: Edges.Bottom
         text: pillLabel.text
     }

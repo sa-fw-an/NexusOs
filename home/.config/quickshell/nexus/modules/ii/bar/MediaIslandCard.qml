@@ -74,7 +74,7 @@ PanelWindow {
     Connections {
         target: MediaIsland
         function onOpenChanged() {
-            if (!MediaIsland.open) return;
+            if (!MediaIsland.open) return GlobalFocusGrab.removeDismissable(win); // not when the fade is over: Hyprland gives the keyboard back once, when the panel lets go of it, and a grab that is still held refuses that
             keyCatcher.forceActiveFocus();
             grabTimer.restart(); // closed before it had joined, then opened again
         }

@@ -6,7 +6,7 @@ import QtQuick
 import Quickshell
 
 QuickToggleButton {
-    toggled: Network.wifiStatus !== "disabled"
+    toggled: Network.wifiEnabled
     buttonIcon: Network.offAsked ? "warning" : Network.materialSymbol
     onClicked: Network.toggleWifi()
     altAction: () => {
@@ -14,6 +14,6 @@ QuickToggleButton {
         GlobalStates.sidebarRightOpen = false
     }
     StyledToolTip {
-        text: Network.offAsked ? Translation.tr("Press again to turn off. SSH and Remote Desktop will drop.") : Translation.tr("%1 | Right-click to configure").arg(Network.networkName)
+        text: Network.offAsked ? Translation.tr("Press again to turn off. SSH and Remote Desktop will drop.") : Translation.tr("%1 | Right-click to configure").arg(Network.statusText)
     }
 }

@@ -4,9 +4,9 @@ QtObject {
     required property var lastIpcObject
     readonly property string ssid: lastIpcObject.ssid
     readonly property string bssid: lastIpcObject.bssid
-    readonly property int strength: lastIpcObject.strength
+    property int strength // set by services/Network.qml: live for the connected network
     readonly property int frequency: lastIpcObject.frequency
-    readonly property bool active: lastIpcObject.active
+    property bool active: false
     readonly property string security: lastIpcObject.security
     readonly property bool isSecure: security.length > 0
 

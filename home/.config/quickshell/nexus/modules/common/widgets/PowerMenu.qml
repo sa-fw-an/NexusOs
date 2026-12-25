@@ -125,6 +125,7 @@ FocusScope {
                     readonly property bool disabled: root.isDisabled(modelData)
                     readonly property bool current: root.currentIndex === index
                     readonly property bool pending: root.pendingId === modelData.id
+                    readonly property bool marked: !entry.disabled && (entry.current || entry.pending) // the row Enter presses
                     Layout.fillWidth: true
                     spacing: 0
 
@@ -145,9 +146,7 @@ FocusScope {
                         implicitHeight: 42
                         radius: Appearance.rounding.verysmall
                         clip: true
-                        color: entry.pending ? Appearance.colors.colSecondaryContainer
-                            : (entry.current && !entry.disabled) ? (rowMouse.pressed ? Appearance.colors.colLayer2Active : Appearance.colors.colLayer2Hover)
-                            : "transparent"
+                        color: entry.marked ? (rowMouse.pressed ? Appearance.colors.colSelectedHover : Appearance.colors.colSelected) : "transparent"
                         Behavior on color { CAnim { baseDuration: Appearance.animation.motion.defaultEffects } }
 
                         RowLayout {
@@ -159,14 +158,14 @@ FocusScope {
                             MaterialSymbol {
                                 text: entry.modelData.icon
                                 iconSize: 20
-                                color: entry.pending ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
+                                color: entry.marked ? Appearance.colors.colOnSelected : Appearance.colors.colOnLayer1
                             }
                             StyledText {
                                 Layout.fillWidth: true
                                 text: entry.pending ? `${entry.modelData.doing} in ${root.remaining} s` : entry.modelData.label
                                 elide: Text.ElideRight
                                 font.pixelSize: Appearance.font.pixelSize.small
-                                color: entry.pending ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
+                                color: entry.marked ? Appearance.colors.colOnSelected : Appearance.colors.colOnLayer1
                             }
                             StyledText {
                                 visible: entry.disabled
@@ -180,7 +179,8 @@ FocusScope {
                                 text: "Cancel"
                                 font.pixelSize: Appearance.font.pixelSize.smallie
                                 font.weight: Font.Medium
-                                color: cancelMouse.containsMouse ? Appearance.colors.colPrimary : Appearance.colors.colOnSecondaryContainer
+                                font.underline: cancelMouse.containsMouse
+                                color: Appearance.colors.colOnSelected
                                 MouseArea {
                                     id: cancelMouse
                                     anchors.fill: parent
@@ -198,7 +198,7 @@ FocusScope {
                             anchors.left: parent.left
                             height: 2
                             width: entry.pending ? parent.width * Math.max(0, root.remaining - 1) / root.confirmSeconds : parent.width
-                            color: Appearance.colors.colPrimary
+                            color: Appearance.colors.colOnSelected
                             Behavior on width { NumberAnimation { duration: 1000; easing.type: Easing.Linear } }  // motion-lint: ignore (countdown bar: functional 1 s timing)
                         }
 
