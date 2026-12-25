@@ -1,0 +1,52 @@
+#!/bin/bash
+# nexus-config-set KEY JSON [KEY JSON...]   change settings in ~/.config/nexusos/config.json from a script
+#   nexus-config-set background.wallpaperPath '"/path/to/a.jpg"'
+# nexus-config-set --reset   all settings back to their defaults; the ones you have are kept in a file next to it
+# nexus-config-set --restore FILE   the settings of an older copy; the ones you have are kept in a file next to it
+# While the desktop runs it is asked to make the change (it holds the settings, and may be saving others right now);
+# otherwise the file is changed here: one writer at a time, the old file stays if anything goes wrong.
+set -u
+F="${XDG_CONFIG_HOME:-$HOME/.config}/nexusos/config.json"
+if [ "${1:-}" = --reset ] && [ $# = 1 ]; then
+    name=${F#"$HOME"/}; name=${name#.}; G="${XDG_STATE_HOME:-$HOME/.local/state}/nexus/good/${name//\//_}"; kept=$F.bak-reset-$(date +%Y%m%d-%H%M%S)
+    exec 9>"${XDG_RUNTIME_DIR:-/tmp}/nexus-config-set.lock"; flock -w 10 9
+    old=$F; [ -s "$F" ] || old=$G
+    [ -e "$old" ] || { echo "There are no saved settings: everything is at its default."; exit 0; }
+    cp -- "$old" "$kept" && cmp -s -- "$old" "$kept" || { rm -f -- "$kept"; echo "nexus-config-set: no copy could be made (is the disk full?), nothing changed" >&2; exit 1; }
+    r=$(timeout 5 qs -c nexus ipc --any-display call store reset "$F" 2>&1)
+    case $r in
+        reset*) ;;
+        *"No running instances"*) rm -f -- "$F" "$G" ;; # the desktop starts with its defaults
+        *) rm -f -- "$kept"; echo "nexus-config-set: the desktop does not answer, nothing changed. Log out, then run this from a text console (Ctrl+Alt+F3)." >&2; exit 1 ;;
+    esac
+    echo "All settings are back to their defaults. Your old ones are in ${kept/#"$HOME"/\~}"
+    echo "To get them back: log out and copy that file over ${F/#"$HOME"/\~}"
+    exit 0
+fi
+if [ "${1:-}" = --restore ] && [ $# = 2 ]; then
+    jq -e 'type == "object" and length > 0' "$2" >/dev/null 2>&1 || { echo "nexus-config-set: no settings in $2, nothing changed" >&2; exit 1; }
+    exec 9>"${XDG_RUNTIME_DIR:-/tmp}/nexus-config-set.lock"; flock -w 10 9; mkdir -p -- "${F%/*}"; kept=$F.bak-reset-$(date +%Y%m%d-%H%M%S)
+    if [ -e "$F" ]; then cp -- "$F" "$kept" && cmp -s -- "$F" "$kept" || { rm -f -- "$kept"; echo "nexus-config-set: no copy could be made (is the disk full?), nothing changed" >&2; exit 1; }; fi
+    "$HOME/.local/bin/nexus-atomic-write" "$F" < "$2" && cmp -s -- "$2" "$F" || cmp -s <(jq -S . "$2") <(jq -S . "$F") || { echo "nexus-config-set: could not be written, nothing changed" >&2; exit 1; }
+    echo "The older settings are back.$([ ! -e "$kept" ] || echo " The ones from before are in ${kept/#"$HOME"/\~}")"
+    exit 0
+fi
+[ $# -ge 2 ] && [ $(($# % 2)) = 0 ] || { sed -n '2,5s/^# //p' "$0" >&2; exit 2; }
+i=0; for a; do i=$((i + 1)); [ $((i % 2)) = 1 ] || jq -e . >/dev/null 2>&1 <<<"$a" || [[ $a = null || $a = false ]] || { echo "nexus-config-set: not JSON: $a" >&2; exit 2; }; done
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/nexus-config-set.lock"; flock -w 10 9
+rest=()
+while [ $# -ge 2 ]; do
+    r=$(timeout 3 qs -c nexus ipc --any-display call settings setOption "$1" "$2" 2>/dev/null)
+    [[ $r = ok* ]] || rest+=("$1" "$2")
+    k=$1 v=$2; shift 2
+    # the scripts read the file next: wait until it is there (the shell saves after 50 ms)
+    [[ $r = ok* ]] && for _ in {1..40}; do jq -e --arg k "$k" --argjson v "$v" 'getpath($k / ".") == $v' "$F" >/dev/null 2>&1 && break; sleep 0.05; done
+done
+[ ${#rest[@]} = 0 ] && exit 0
+[ -e "$F" ] || { mkdir -p "${F%/*}" && echo '{}' > "$F"; } || exit 1
+new=$(cat "$F") || exit 1
+for ((n = 0; n < ${#rest[@]}; n += 2)); do
+    new=$(jq --arg k "${rest[n]}" --argjson v "${rest[n + 1]}" 'if type == "object" then setpath($k / "."; $v) else error("not an object") end' <<<"$new") && [ -n "$new" ] ||
+        { echo "nexus-config-set: $F is damaged, nothing changed" >&2; exit 1; }
+done
+printf '%s\n' "$new" | "$HOME/.local/bin/nexus-atomic-write" "$F"

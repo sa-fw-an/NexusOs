@@ -1,6 +1,7 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 import qs.modules.common
+import qs.modules.common.store
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -10,7 +11,6 @@ Singleton {
     property string filePath: Directories.shellConfigPath
     property alias options: configOptionsJsonAdapter
     property bool ready: false
-    property bool broken: false // config.json did not parse at the last load (see onLoaded)
     property int readWriteDelay: 50 // milliseconds
     property bool blockWrites: false
 
@@ -44,59 +44,20 @@ Singleton {
         obj[keys[keys.length - 1]] = convertedValue;
     }
 
-    Timer {
-        id: fileReloadTimer
-        interval: root.readWriteDelay
-        repeat: false
-        onTriggered: {
-            configFileView.reload()
-        }
-    }
-
-    Timer {
-        id: fileWriteTimer
-        interval: root.readWriteDelay
-        repeat: false
-        onTriggered: {
-            if (brokenCopy.running) { fileWriteTimer.restart(); return; }
-            configFileView.writeAdapter()
-        }
-    }
-
-    Process {
-        id: brokenCopy
-        command: ["sh", "-c", 'cp -f "$1" "$1.broken-$(date +%Y%m%d-%H%M%S)"; ls -1t "$1".broken-* 2>/dev/null | tail -n +6 | xargs -r rm -f', "sh", root.filePath]
-    }
-
-    FileView {
-        id: configFileView
+    SafeStore { // merges changes made by others, keeps a damaged file and the last good one
+        id: store
         path: root.filePath
-        watchChanges: true
+        label: "settings"
+        writeDelay: root.readWriteDelay
         blockWrites: root.blockWrites
-        onFileChanged: fileReloadTimer.restart()
-        onAdapterUpdated: fileWriteTimer.restart()
-        // A malformed config.json (a half-saved hand edit) must not cost the user their settings: JsonAdapter
-        // keeps the values it had (defaults at startup) and the next settings write would replace the file.
-        // Keep a copy of the broken file first (config.json.broken-<time>, newest 5 kept) and say so in the log.
-        onLoaded: {
-            const t = configFileView.text();
-            let ok = true;
-            try { JSON.parse(t); } catch (e) { ok = false; }
-            if (!ok && t.trim().length > 0) {
-                console.warn(`[Config] ${root.filePath} is not valid JSON; using the last good settings (defaults at startup). A copy is kept as ${root.filePath}.broken-<time>`);
-                brokenCopy.running = true; // settings writes wait for the copy (fileWriteTimer)
-            }
-            root.broken = !ok;
-            root.ready = true;
-        }
-        onLoadFailed: error => {
-            if (error == FileViewError.FileNotFound) {
-                writeAdapter();
-            }
-        }
+        onReadyChanged: { root.ready = store.ready; oldDefaults.start(); }
 
         JsonAdapter {
             id: configOptionsJsonAdapter
+
+            property JsonObject migrated: JsonObject {
+                property int defaults: 0 // the last step of OldDefaults.qml done with this file
+            }
 
             property JsonObject policies: JsonObject {
                 property int ai: 1 // 0: No | 1: Yes | 2: Local
@@ -194,14 +155,14 @@ Singleton {
             }
 
             property JsonObject apps: JsonObject {
-                property string bluetooth: "kcmshell6 kcm_bluetooth"
+                property string bluetooth: "~/.config/quickshell/nexus/scripts/settings/open.sh bluetooth"
                 property string changePassword: "kitty -1 --hold=yes fish -i -c 'passwd'"
-                property string network: "kcmshell6 kcm_networkmanagement"
-                property string networkEthernet: "kcmshell6 kcm_networkmanagement"
-                property string taskManager: "plasma-systemmonitor --page-name Processes"
+                property string network: "~/.config/quickshell/nexus/scripts/settings/open.sh wifi"
+                property string networkEthernet: "~/.config/quickshell/nexus/scripts/settings/open.sh network"
+                property string taskManager: "~/.config/hypr/hyprland/scripts/launch_first_available.sh missioncenter gnome-system-monitor 'kitty -1 btop'" // as Ctrl+Shift+Esc
                 property string terminal: "kitty -1" // This is only for shell actions
                 property string update: "kitty -1 --hold=yes fish -i -c '~/.local/bin/nexus-pkg upgrade --gui'"
-                property string volumeMixer: `~/.config/hypr/hyprland/scripts/launch_first_available.sh "pavucontrol-qt" "pavucontrol"`
+                property string volumeMixer: "~/.config/quickshell/nexus/scripts/settings/open.sh sound"
             }
 
             property JsonObject background: JsonObject {
@@ -345,7 +306,7 @@ Singleton {
                 }
                 property JsonObject weather: JsonObject {
                     property bool enable: false
-                    property bool enableGPS: true // gps based location
+                    property bool enableGPS: false // the location of this computer; asked for in the first-run setup
                     property string city: "" // When 'enableGPS' is false
                     property bool useUSCS: false // Instead of metric (SI) units
                     property int fetchInterval: 10 // minutes
@@ -366,8 +327,11 @@ Singleton {
                 property int full: 101
                 property bool automaticSuspend: true
                 property int suspend: 3
-                property bool lowPowerEffects: true // LowPower.qml: no blur/shadows/window animations on battery or Power Saver
+                property bool lowPowerEffects: true // LowPower.qml: no blur/shadows on battery or Power Saver
                 property bool autoPowerSaver: true // Battery.qml turns Power Saver on at the low level (GNOME)
+                property string profileOnBattery: "balanced" // power mode off the charger: keep | balanced | power-saver; the earlier one comes back
+                property bool dimOnBattery: true // darker screen off the charger, unless the slider is moved meanwhile
+                property int dimPercent: 70 // of the brightness it had
             }
 
             property JsonObject calendar: JsonObject {
@@ -510,6 +474,7 @@ Singleton {
                 property int timeout: 7000
                 property list<string> mutedApps: [] // apps whose notifications don't pop up (Settings > Notifications)
                 property list<var> mutedUntil: [] // timed mutes, [{ app, until }] (epoch ms); removed when they end
+                property bool holdWhileSharing: true // while a program shares the screen: into the list, no pop-ups (services/ScreenShare.qml)
                 property real dndUntil: 0 // Do Not Disturb turns itself off at this time (epoch ms); 0 = no end
                 property JsonObject schedule: JsonObject { // Do Not Disturb on a schedule
                     property bool enable: false
@@ -701,4 +666,6 @@ Singleton {
             }
         }
     }
+
+    OldDefaults { id: oldDefaults; store: store; options: root.options; path: root.filePath }
 }

@@ -5,7 +5,7 @@ Refuses content containing NUL bytes (guards text config files against crash pad
 import os, sys, tempfile
 if len(sys.argv) != 2:
     sys.exit("usage: nexus-atomic-write PATH < content")
-path = os.path.abspath(os.path.expanduser(sys.argv[1]))
+path = os.path.realpath(os.path.expanduser(sys.argv[1]))  # a link (dotfiles folder) stays a link
 data = sys.stdin.buffer.read()
 if b"\0" in data:
     sys.exit(f"nexus-atomic-write: refusing NUL bytes for {path}")

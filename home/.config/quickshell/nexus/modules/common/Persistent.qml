@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.modules.common.store
 
 Singleton {
     id: root
@@ -20,40 +21,14 @@ Singleton {
         root.states.hyprlandInstanceSignature = Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || ""
     }
 
-    Timer {
-        id: fileReloadTimer
-        interval: 100
-        repeat: false
-        onTriggered: {
-            persistentStatesFileView.reload()
-        }
-    }
+    SafeStore {
+        id: store
+        path: root.filePath.replace(/^file:\/\//, "")
+        label: "desktop state"
+        writeDelay: 100
+        onReadyChanged: root.ready = store.ready
 
-    Timer {
-        id: fileWriteTimer
-        interval: 100
-        repeat: false
-        onTriggered: {
-            persistentStatesFileView.writeAdapter()
-        }
-    }
-
-    FileView {
-        id: persistentStatesFileView
-        path: root.filePath
-
-        watchChanges: true
-        onFileChanged: fileReloadTimer.restart()
-        onAdapterUpdated: fileWriteTimer.restart()
-        onLoaded: root.ready = true
-        onLoadFailed: error => {
-            console.log("Failed to load persistent states file:", error);
-            if (error == FileViewError.FileNotFound) {
-                fileWriteTimer.restart();
-            }
-        }
-
-        adapter: JsonAdapter {
+        JsonAdapter {
             id: persistentStatesJsonAdapter
 
             property string hyprlandInstanceSignature: ""
@@ -63,6 +38,13 @@ Singleton {
             property JsonObject ai: JsonObject {
                 property string model: "gemini-2.5-flash"
                 property real temperature: 0.5
+            }
+
+            property JsonObject battery: JsonObject { // what Battery.qml changed off the charger, and the way back
+                property string modeSet: ""
+                property string modeBefore: ""
+                property real dimSet: 0
+                property real dimBefore: 0
             }
 
             property JsonObject cheatsheet: JsonObject {

@@ -1,0 +1,36 @@
+#!/bin/bash
+# nexus-lua-state read FILE     prints the JSON on the "-- @state" line of a Lua file made by Settings ("null" = none)
+# nexus-lua-state write FILE    stdin becomes FILE, if its state is whole
+# A damaged FILE is kept as FILE.broken-<time>, the last good copy is put back and a notification says so (as the
+# shell's SafeFile does for its own files, with the same folder of good copies).
+set -u
+[ $# = 2 ] || { sed -n '2,3s/^# //p' "$0" >&2; exit 2; }
+F=$2; name=${F#"$HOME"/}; name=${name#.}; G="${XDG_STATE_HOME:-$HOME/.local/state}/nexus/good/${name//\//_}"
+state() { sed -n 's/^-- @state //p' "$1" 2>/dev/null | head -n1 | jq -ce 'if type == "object" then . else error end' 2>/dev/null; }
+# more than one value was there, now a third or more is gone (the same line as in store.js)
+count() { sed -n 's/^-- @state //p' "$1" | head -n1 | jq '[paths(type != "object" and type != "array" or length == 0)] | length' 2>/dev/null || echo 0; }
+# the good copy is about to be replaced: the first of a day and the one before a big loss stay, the newest 3 of each
+remember() {
+    [ -s "$G" ] && ! cmp -s -- "$G" "$1" || return 0
+    local names=("day-$(date +%Y%m%d)") n f a b; a=$(count "$G") b=$(count "$1")
+    [ "$a" -gt 1 ] && [ $((b * 3)) -le $((a * 2)) ] && names+=("before-$(date +%Y%m%d-%H%M%S)")
+    for n in "${names[@]}"; do
+        [ -e "$G.$n" ] || { "$HOME/.local/bin/nexus-atomic-write" "$G.$n" < "$G" || return 1; }
+        ls -1 "$G.${n%%-*}-"* 2>/dev/null | sort -r | tail -n +4 | while IFS= read -r f; do rm -f -- "$f"; done
+    done
+}
+put() { mkdir -p "${1%/*}" && "$HOME/.local/bin/nexus-atomic-write" "$1"; }
+case $1 in
+read)
+    # empty although the good copy is not: Settings writes both, so it wasn't Settings
+    s=$(state "$F") && { [ "$s" != "{}" ] || g=$(state "$G") || g="{}"; [ "$s" != "{}" ] || [ "$g" = "{}" ]; } && { echo "$s"; exit; }
+    [ -e "$F" ] || { echo null; exit; }
+    kept=$F.broken-$(date +%Y%m%d-%H%M%S)
+    cp -- "$F" "$kept" && cmp -s -- "$F" "$kept" || { rm -f -- "$kept"; echo null; exit 1; }
+    if s=$(state "$G") && put "$F" < "$G"; then echo "$s"; what="The last good copy was put back."; else echo null; what="Nothing in it could be read."; fi
+    notify-send -a NexusOS -i dialog-warning-symbolic -- "Your saved settings in ${F##*/} were damaged" "$what The damaged file is kept as ${kept/#"$HOME"/\~}" >/dev/null 2>&1 ;;
+write)
+    t=$(mktemp) || exit 1; trap 'rm -f "$t"' EXIT
+    cat > "$t" && state "$t" >/dev/null && put "$F" < "$t" && remember "$t" && put "$G" < "$t" || exit 1 ;;
+*) exit 2 ;;
+esac
