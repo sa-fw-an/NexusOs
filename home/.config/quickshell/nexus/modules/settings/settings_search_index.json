@@ -2,17 +2,18 @@
  {
   "page": "Wallpaper",
   "group": "",
-  "label": "Browse",
-  "description": "Open the wallpaper browser",
+  "label": "Wallpaper browser",
+  "description": "See them all, large",
   "keywords": [
+   "all",
    "background",
    "bg",
-   "browse",
    "browser",
    "image",
-   "open",
+   "large",
    "picture",
-   "the",
+   "see",
+   "them",
    "wallpaper"
   ]
  },
@@ -71,6 +72,52 @@
    "system",
    "the",
    "use",
+   "wallpaper"
+  ]
+ },
+ {
+  "page": "Wallpaper",
+  "group": "",
+  "label": "Evening and night tint",
+  "description": "The colours of the wallpaper get warmer towards evening and cooler at night.",
+  "keywords": [
+   "and",
+   "background",
+   "bg",
+   "blue",
+   "color",
+   "colours",
+   "cooler",
+   "evening",
+   "get",
+   "hue",
+   "image",
+   "night",
+   "orange",
+   "picture",
+   "sunset",
+   "the",
+   "tint",
+   "towards",
+   "wallpaper",
+   "warm",
+   "warmer",
+   "yellow"
+  ]
+ },
+ {
+  "page": "Wallpaper",
+  "group": "",
+  "label": "Strength of the tint",
+  "description": "",
+  "keywords": [
+   "background",
+   "bg",
+   "image",
+   "picture",
+   "strength",
+   "the",
+   "tint",
    "wallpaper"
   ]
  },
@@ -1766,22 +1813,23 @@
   "page": "Desktop",
   "group": "Analog clock",
   "label": "Softer shape",
-  "description": "Uses the older sine-wave outline.",
+  "description": "The edge of the clock is a soft wave instead of petals.",
   "keywords": [
    "analog",
    "clock",
    "desktop",
+   "edge",
+   "instead",
    "lockscreen",
    "login",
-   "older",
-   "outline",
+   "petals",
    "security",
    "shape",
-   "sine-wave",
+   "soft",
    "softer",
    "the",
    "time",
-   "uses",
+   "wave",
    "workspace"
   ]
  },
@@ -2015,6 +2063,51 @@
    "what",
    "with",
    "workspace"
+  ]
+ },
+ {
+  "page": "Desktop",
+  "group": "Living desktop",
+  "label": "Quiet scene when nobody is there",
+  "description": "A large clock and the state of SSH and Remote Desktop, at night or with the lid closed, until you touch something. Only while this computer can be reached from others.",
+  "keywords": [
+   "and",
+   "can",
+   "clock",
+   "closed",
+   "computer",
+   "desktop",
+   "from",
+   "large",
+   "lid",
+   "living",
+   "lockscreen",
+   "login",
+   "night",
+   "nobody",
+   "only",
+   "others",
+   "quiet",
+   "rdp",
+   "reached",
+   "remote",
+   "scene",
+   "security",
+   "something",
+   "ssh",
+   "state",
+   "the",
+   "there",
+   "this",
+   "time",
+   "touch",
+   "until",
+   "vnc",
+   "when",
+   "while",
+   "with",
+   "workspace",
+   "you"
   ]
  },
  {
@@ -2764,30 +2857,32 @@
  {
   "page": "Multitasking",
   "group": "General",
-  "label": "Active screen edges",
-  "description": "Always on: drag windows against the top and side edges to resize them. Snap layouts has no switch for it.",
+  "label": "Snap windows",
+  "description": "Drag a window to the left or right edge for half the screen, to a corner for a quarter, to the middle of the top edge to choose a layout.",
   "keywords": [
-   "active",
-   "against",
-   "always",
-   "and",
+   "choose",
+   "corner",
+   "corners",
    "display",
    "drag",
-   "edges",
+   "edge",
    "for",
    "general",
-   "has",
-   "layouts",
+   "half",
+   "layout",
+   "left",
+   "middle",
    "monitor",
    "multitasking",
-   "resize",
+   "quarter",
+   "radius",
+   "right",
+   "rounded",
    "screen",
-   "side",
    "snap",
-   "switch",
    "the",
-   "them",
    "top",
+   "window",
    "windows"
   ]
  },
@@ -3033,6 +3128,29 @@
  {
   "page": "Notifications",
   "group": "",
+  "label": "Hold messages while the screen is shared",
+  "description": "",
+  "keywords": [
+   "alert",
+   "call",
+   "disturb",
+   "dnd",
+   "hold",
+   "meeting",
+   "messages",
+   "notif",
+   "notifications",
+   "notifs",
+   "presentation",
+   "screen",
+   "share",
+   "shared",
+   "sharing"
+  ]
+ },
+ {
+  "page": "Notifications",
+  "group": "",
   "label": "From",
   "description": "",
   "keywords": [
@@ -3056,6 +3174,35 @@
    "notifications",
    "notifs",
    "repeat"
+  ]
+ },
+ {
+  "page": "Notifications",
+  "group": "",
+  "label": "Do Not Disturb in Focus mode",
+  "description": "Focus mode (Super+F12) darkens everything but the window you work in.",
+  "keywords": [
+   "alert",
+   "alerts",
+   "but",
+   "dark mode",
+   "darkens",
+   "disturb",
+   "dnd",
+   "everything",
+   "f12",
+   "focus",
+   "mode",
+   "night",
+   "not",
+   "notif",
+   "notifications",
+   "notifs",
+   "super",
+   "the",
+   "window",
+   "work",
+   "you"
   ]
  },
  {
@@ -3178,24 +3325,6 @@
   ]
  },
  {
-  "page": "Notifications",
-  "group": "App notifications",
-  "label": "No apps have sent notifications yet",
-  "description": "",
-  "keywords": [
-   "alert",
-   "alerts",
-   "app",
-   "apps",
-   "have",
-   "notif",
-   "notifications",
-   "notifs",
-   "sent",
-   "yet"
-  ]
- },
- {
   "page": "Search",
   "group": "Spotlight",
   "label": "Apps",
@@ -3290,54 +3419,6 @@
   ]
  },
  {
-  "page": "Apps",
-  "group": "Default apps",
-  "label": "Looking for apps…",
-  "description": "",
-  "keywords": [
-   "apps",
-   "default",
-   "for",
-   "looking"
-  ]
- },
- {
-  "page": "Apps",
-  "group": "Startup apps",
-  "label": "No startup apps",
-  "description": "",
-  "keywords": [
-   "apps",
-   "startup"
-  ]
- },
- {
-  "page": "Apps",
-  "group": "Startup apps",
-  "label": "Started by NexusOS",
-  "description": "Spotlight, Mission Control, the desktop shell and system services always start.",
-  "keywords": [
-   "always",
-   "and",
-   "apps",
-   "control",
-   "day",
-   "desktop",
-   "light mode",
-   "mission",
-   "nexusos",
-   "services",
-   "shell",
-   "spotlight",
-   "start",
-   "started",
-   "startup",
-   "system",
-   "the",
-   "workspace"
-  ]
- },
- {
   "page": "Wi-Fi",
   "group": "",
   "label": "Wi-Fi",
@@ -3427,24 +3508,6 @@
  {
   "page": "Wi-Fi",
   "group": "",
-  "label": "Hotspot on",
-  "description": "Other devices can join “%1”.",
-  "keywords": [
-   "can",
-   "devices",
-   "hotspot",
-   "internet",
-   "join",
-   "network",
-   "other",
-   "wi-fi",
-   "wifi",
-   "wireless"
-  ]
- },
- {
-  "page": "Wi-Fi",
-  "group": "",
   "label": "Show password",
   "description": "",
   "keywords": [
@@ -3457,59 +3520,6 @@
    "wi-fi",
    "wifi",
    "wireless"
-  ]
- },
- {
-  "page": "Wi-Fi",
-  "group": "",
-  "label": "No saved networks",
-  "description": "",
-  "keywords": [
-   "connection",
-   "internet",
-   "network",
-   "networks",
-   "saved",
-   "wi-fi",
-   "wifi",
-   "wireless"
-  ]
- },
- {
-  "page": "Network",
-  "group": "Wired",
-  "label": "No wired adapter",
-  "description": "Plug in a USB Ethernet adapter to use a cable connection.",
-  "keywords": [
-   "adapter",
-   "cable",
-   "connection",
-   "ethernet",
-   "internet",
-   "network",
-   "plug",
-   "usb",
-   "use",
-   "wired"
-  ]
- },
- {
-  "page": "Network",
-  "group": "VPN",
-  "label": "No VPN set up",
-  "description": "Import an OpenVPN (.ovpn) or WireGuard (.conf) file.",
-  "keywords": [
-   "conf",
-   "connection",
-   "file",
-   "import",
-   "internet",
-   "network",
-   "openvpn",
-   "ovpn",
-   "set",
-   "vpn",
-   "wireguard"
   ]
  },
  {
@@ -3580,88 +3590,11 @@
  {
   "page": "Bluetooth",
   "group": "",
-  "label": "No Bluetooth adapter found",
-  "description": "Bluetooth is off in the hardware, or this computer doesn't have it.",
-  "keywords": [
-   "adapter",
-   "bluetooth",
-   "bt",
-   "computer",
-   "doesn't",
-   "found",
-   "hardware",
-   "have",
-   "off",
-   "the",
-   "this"
-  ]
- },
- {
-  "page": "Bluetooth",
-  "group": "",
   "label": "Bluetooth",
   "description": "",
   "keywords": [
    "bluetooth",
    "bt"
-  ]
- },
- {
-  "page": "Bluetooth",
-  "group": "Nearby devices",
-  "label": "Looking for devices…",
-  "description": "Put the device in pairing mode.",
-  "keywords": [
-   "bluetooth",
-   "bt",
-   "device",
-   "devices",
-   "for",
-   "looking",
-   "mode",
-   "nearby",
-   "pairing",
-   "put",
-   "the"
-  ]
- },
- {
-  "page": "Bluetooth",
-  "group": "Nearby devices",
-  "label": "No devices found",
-  "description": "Make sure the device is on and ready to pair.",
-  "keywords": [
-   "and",
-   "bluetooth",
-   "bt",
-   "device",
-   "devices",
-   "found",
-   "make",
-   "nearby",
-   "pair",
-   "ready",
-   "sure",
-   "the"
-  ]
- },
- {
-  "page": "Displays",
-  "group": "Arrangement",
-  "label": "Arrangement changed",
-  "description": "You'll have 15 seconds to keep or undo it.",
-  "keywords": [
-   "arrangement",
-   "changed",
-   "displays",
-   "have",
-   "keep",
-   "monitor",
-   "output",
-   "screen",
-   "seconds",
-   "undo",
-   "you'll"
   ]
  },
  {
@@ -3796,24 +3729,6 @@
    "when",
    "while",
    "you"
-  ]
- },
- {
-  "page": "Displays",
-  "group": "",
-  "label": "Managed by Remote Desktop",
-  "description": "",
-  "keywords": [
-   "desktop",
-   "displays",
-   "managed",
-   "monitor",
-   "output",
-   "rdp",
-   "remote",
-   "screen",
-   "vnc",
-   "workspace"
   ]
  },
  {
@@ -4054,17 +3969,6 @@
  {
   "page": "Sound",
   "group": "Output",
-  "label": "No output devices",
-  "description": "",
-  "keywords": [
-   "devices",
-   "output",
-   "sound"
-  ]
- },
- {
-  "page": "Sound",
-  "group": "Output",
   "label": "Output device",
   "description": "",
   "keywords": [
@@ -4122,34 +4026,11 @@
  {
   "page": "Sound",
   "group": "Input",
-  "label": "No input devices",
-  "description": "",
-  "keywords": [
-   "devices",
-   "input",
-   "sound"
-  ]
- },
- {
-  "page": "Sound",
-  "group": "Input",
   "label": "Input device",
   "description": "",
   "keywords": [
    "device",
    "input",
-   "sound"
-  ]
- },
- {
-  "page": "Sound",
-  "group": "Apps",
-  "label": "No apps are playing sound",
-  "description": "",
-  "keywords": [
-   "apps",
-   "are",
-   "playing",
    "sound"
   ]
  },
@@ -4244,98 +4125,93 @@
   ]
  },
  {
+  "page": "Printers",
+  "group": "",
+  "label": "Printing is not installed yet",
+  "description": "",
+  "keywords": [
+   "installed",
+   "not",
+   "printers",
+   "printing",
+   "yet"
+  ]
+ },
+ {
+  "page": "Printers",
+  "group": "",
+  "label": "The print service does not answer",
+  "description": "",
+  "keywords": [
+   "answer",
+   "does",
+   "not",
+   "print",
+   "printers",
+   "service",
+   "the"
+  ]
+ },
+ {
+  "page": "Printers",
+  "group": "Add a printer",
+  "label": "By address",
+  "description": "The name or number the printer has in the network, for example 192.0.2.20",
+  "keywords": [
+   "add",
+   "address",
+   "connection",
+   "example",
+   "for",
+   "has",
+   "internet",
+   "name",
+   "network",
+   "number",
+   "printer",
+   "printers",
+   "the"
+  ]
+ },
+ {
+  "page": "Printers",
+  "group": "Scan",
+  "label": "Scan paper",
+  "description": "Most scanners and printers with a scanner in your network work without a driver.",
+  "keywords": [
+   "and",
+   "connection",
+   "driver",
+   "internet",
+   "most",
+   "network",
+   "paper",
+   "printers",
+   "scan",
+   "scanner",
+   "scanners",
+   "with",
+   "without",
+   "work",
+   "your"
+  ]
+ },
+ {
   "page": "Power",
   "group": "Battery",
   "label": "Battery health",
-  "description": "How much charge the battery holds compared to when it was new.",
+  "description": "",
   "keywords": [
    "battery",
    "charge",
    "charging",
-   "compared",
    "health",
-   "holds",
-   "how",
-   "much",
-   "new",
    "power",
    "reboot",
    "restart",
    "shutdown",
    "sleep",
-   "suspend",
-   "the",
-   "was",
-   "when"
-  ]
- },
- {
-  "page": "Power",
-  "group": "Power mode",
-  "label": "Power modes aren't available",
-  "description": "The power profiles service can't be reached. Reinstalling power-profiles-daemon usually fixes this.",
-  "keywords": [
-   "aren't",
-   "available",
-   "can't",
-   "fixes",
-   "mode",
-   "modes",
-   "power",
-   "power-profiles-daemon",
-   "profiles",
-   "reached",
-   "reboot",
-   "reinstalling",
-   "restart",
-   "service",
-   "shutdown",
-   "sleep",
-   "suspend",
-   "the",
-   "this",
-   "usually"
-  ]
- },
- {
-  "page": "Power",
-  "group": "Power mode",
-  "label": "Performance",
-  "description": "Fast and responsive, uses more power.",
-  "keywords": [
-   "and",
-   "fast",
-   "mode",
-   "more",
-   "performance",
-   "power",
-   "reboot",
-   "responsive",
-   "restart",
-   "shutdown",
-   "sleep",
-   "suspend",
-   "uses"
-  ]
- },
- {
-  "page": "Power",
-  "group": "Power mode",
-  "label": "Balanced",
-  "description": "Standard performance and power use.",
-  "keywords": [
-   "and",
-   "balanced",
-   "mode",
-   "performance",
-   "power",
-   "reboot",
-   "restart",
-   "shutdown",
-   "sleep",
-   "standard",
-   "suspend",
-   "use"
+   "suspend"
   ]
  },
  {
@@ -4363,20 +4239,58 @@
  },
  {
   "page": "Power",
+  "group": "Power mode",
+  "label": "Balanced",
+  "description": "Standard performance and power use.",
+  "keywords": [
+   "and",
+   "balanced",
+   "mode",
+   "performance",
+   "power",
+   "reboot",
+   "restart",
+   "shutdown",
+   "sleep",
+   "standard",
+   "suspend",
+   "use"
+  ]
+ },
+ {
+  "page": "Power",
+  "group": "Power mode",
+  "label": "Performance",
+  "description": "Fast and responsive, uses more power.",
+  "keywords": [
+   "and",
+   "fast",
+   "mode",
+   "more",
+   "performance",
+   "power",
+   "reboot",
+   "responsive",
+   "restart",
+   "shutdown",
+   "sleep",
+   "suspend",
+   "uses"
+  ]
+ },
+ {
+  "page": "Power",
   "group": "Power saving",
   "label": "Lighter effects on battery",
-  "description": "On battery or in Power Saver, window blur, shadows and animations turn off to save power. They come back on the charger.",
+  "description": "On battery or in power saver, window blur and shadows turn off to save power. Animations and swipes stay smooth.",
   "keywords": [
    "and",
    "animate",
    "animations",
-   "back",
    "battery",
    "blur",
    "charge",
-   "charger",
    "charging",
-   "come",
    "day",
    "effects",
    "light mode",
@@ -4392,9 +4306,10 @@
    "shadows",
    "shutdown",
    "sleep",
+   "smooth",
+   "stay",
    "suspend",
-   "the",
-   "they",
+   "swipes",
    "transition",
    "turn",
    "window"
@@ -4404,7 +4319,7 @@
   "page": "Power",
   "group": "Power saving",
   "label": "Automatic power saver",
-  "description": "Turns Power Saver on when the battery is low, and back off when you plug in.",
+  "description": "Turns power saver on when the battery is low, and back off when you plug in.",
   "keywords": [
    "and",
    "automatic",
@@ -4425,6 +4340,73 @@
    "suspend",
    "the",
    "turns",
+   "when",
+   "you"
+  ]
+ },
+ {
+  "page": "Power",
+  "group": "Power saving",
+  "label": "Power mode on battery",
+  "description": "Changes when you unplug. The charger brings back the mode you had there.",
+  "keywords": [
+   "back",
+   "battery",
+   "brings",
+   "changes",
+   "charge",
+   "charger",
+   "charging",
+   "had",
+   "mode",
+   "power",
+   "reboot",
+   "restart",
+   "saving",
+   "shutdown",
+   "sleep",
+   "suspend",
+   "the",
+   "there",
+   "unplug",
+   "when",
+   "you"
+  ]
+ },
+ {
+  "page": "Power",
+  "group": "Power saving",
+  "label": "Dim the screen on battery",
+  "description": "A little darker when you unplug. The charger brings back the brightness you had there.",
+  "keywords": [
+   "back",
+   "backlight",
+   "battery",
+   "bright",
+   "brightness",
+   "brings",
+   "charge",
+   "charger",
+   "charging",
+   "dark mode",
+   "darker",
+   "dim",
+   "display",
+   "had",
+   "little",
+   "monitor",
+   "night",
+   "power",
+   "reboot",
+   "restart",
+   "saving",
+   "screen",
+   "shutdown",
+   "sleep",
+   "suspend",
+   "the",
+   "there",
+   "unplug",
    "when",
    "you"
   ]
@@ -5077,62 +5059,135 @@
  },
  {
   "page": "Gestures",
-  "group": "Swipe gestures",
-  "label": "Switch desktops",
-  "description": "Swipe left or right to move between desktops.",
+  "group": "Touchpad gestures",
+  "label": "Ready-made set",
+  "description": "",
   "keywords": [
-   "between",
-   "desktops",
    "gestures",
-   "left",
-   "move",
-   "right",
-   "swipe",
-   "switch",
-   "virtual",
-   "workspace",
-   "workspaces"
+   "ready-made",
+   "set",
+   "touchpad",
+   "trackpad"
   ]
  },
  {
   "page": "Gestures",
-  "group": "Swipe gestures",
-  "label": "Mission Control",
-  "description": "Swipe up to see all windows and desktops, down to go back.",
+  "group": "Touchpad gestures",
+  "label": "Some gestures get in each other's way",
+  "description": "",
+  "keywords": [
+   "each",
+   "gestures",
+   "get",
+   "other's",
+   "some",
+   "touchpad",
+   "trackpad",
+   "way"
+  ]
+ },
+ {
+  "page": "Gestures",
+  "group": "Touchpad gestures",
+  "label": "Fingers",
+  "description": "",
+  "keywords": [
+   "fingers",
+   "gestures",
+   "touchpad",
+   "trackpad"
+  ]
+ },
+ {
+  "page": "Gestures",
+  "group": "Touchpad gestures",
+  "label": "All directions",
+  "description": "All four together can also move or resize the window under the fingers.",
   "keywords": [
    "all",
-   "and",
-   "back",
-   "control",
-   "desktops",
-   "down",
+   "also",
+   "can",
+   "directions",
+   "fingers",
+   "four",
    "gestures",
-   "mission",
-   "see",
+   "move",
+   "resize",
+   "the",
+   "together",
+   "touchpad",
+   "trackpad",
+   "under",
+   "window"
+  ]
+ },
+ {
+  "page": "Gestures",
+  "group": "Changing desktops",
+  "label": "New desktop at the end",
+  "description": "Swiping on from the last desktop opens an empty one. Off: the swipe stops there.",
+  "keywords": [
+   "changing",
+   "desktop",
+   "desktops",
+   "empty",
+   "end",
+   "from",
+   "gestures",
+   "last",
+   "new",
+   "off",
+   "one",
+   "opens",
+   "stops",
    "swipe",
+   "swiping",
+   "the",
+   "there",
    "virtual",
-   "windows",
    "workspace",
    "workspaces"
   ]
  },
  {
   "page": "Gestures",
-  "group": "Swipe gestures",
-  "label": "Reverse desktop swipe direction",
-  "description": "Desktops follow the direction your fingers move.",
+  "group": "Changing desktops",
+  "label": "Follow the fingers",
+  "description": "Off: the desktop changes once the swipe is finished.",
   "keywords": [
+   "changes",
+   "changing",
    "desktop",
    "desktops",
-   "direction",
    "fingers",
+   "finished",
    "follow",
    "gestures",
-   "move",
-   "reverse",
+   "off",
+   "once",
    "swipe",
    "the",
    "virtual",
+   "workspace",
+   "workspaces"
+  ]
+ },
+ {
+  "page": "Gestures",
+  "group": "Changing desktops",
+  "label": "Natural direction",
+  "description": "Desktops move the way your fingers move.",
+  "keywords": [
+   "changing",
+   "desktops",
+   "direction",
+   "fingers",
+   "gestures",
+   "move",
+   "natural",
+   "the",
+   "virtual",
+   "way",
    "workspace",
    "workspaces",
    "your"
@@ -5140,32 +5195,147 @@
  },
  {
   "page": "Gestures",
-  "group": "Swipe gestures",
+  "group": "Changing desktops",
   "label": "Swipe distance",
-  "description": "How far to swipe to complete a desktop switch.",
+  "description": "How far the fingers go for a whole desktop. Shorter is more sensitive, for every gesture.",
   "keywords": [
-   "complete",
+   "changing",
    "desktop",
+   "desktops",
    "distance",
+   "every",
    "far",
+   "fingers",
+   "for",
+   "gesture",
    "gestures",
    "how",
+   "more",
+   "sensitive",
+   "shorter",
    "swipe",
-   "switch",
-   "workspace"
+   "the",
+   "virtual",
+   "whole",
+   "workspace",
+   "workspaces"
   ]
  },
  {
   "page": "Gestures",
-  "group": "",
-  "label": "No touchpad found",
-  "description": "Gestures need a touchpad.",
+  "group": "Changing desktops",
+  "label": "Quick flicks",
+  "description": "How easily a short, fast swipe changes the desktop.",
   "keywords": [
-   "found",
+   "changes",
+   "changing",
+   "desktop",
+   "desktops",
+   "easily",
+   "fast",
+   "flicks",
    "gestures",
-   "need",
+   "how",
+   "quick",
+   "short",
+   "swipe",
+   "the",
+   "virtual",
+   "workspace",
+   "workspaces"
+  ]
+ },
+ {
+  "page": "Gestures",
+  "group": "Changing desktops",
+  "label": "Put everything back",
+  "description": "All gestures and values as they came.",
+  "keywords": [
+   "all",
+   "and",
+   "back",
+   "came",
+   "changing",
+   "desktops",
+   "everything",
+   "gestures",
+   "put",
+   "they",
+   "values",
+   "virtual",
+   "workspace",
+   "workspaces"
+  ]
+ },
+ {
+  "page": "Gestures",
+  "group": "What the touchpad leaves out",
+  "label": "Two fingers",
+  "description": "Scrolling, pinching and going back and forward belong to the app under the pointer. Linux does not report a swipe that starts at the edge, so there is none for notifications.",
+  "keywords": [
+   "alert",
+   "alerts",
+   "and",
+   "app",
+   "back",
+   "belong",
+   "does",
+   "edge",
+   "fingers",
+   "for",
+   "forward",
+   "gestures",
+   "going",
+   "leaves",
+   "linux",
+   "none",
+   "not",
+   "notif",
+   "notifications",
+   "notifs",
+   "out",
+   "pinching",
+   "pointer",
+   "report",
+   "scrolling",
+   "starts",
+   "swipe",
+   "that",
+   "the",
+   "there",
    "touchpad",
-   "trackpad"
+   "trackpad",
+   "two",
+   "under",
+   "what"
+  ]
+ },
+ {
+  "page": "Gestures",
+  "group": "What the touchpad leaves out",
+  "label": "Taps",
+  "description": "A 3-finger tap is the middle mouse button, see Touchpad. A tap with 4 fingers is not reported.",
+  "keywords": [
+   "button",
+   "cursor",
+   "finger",
+   "fingers",
+   "gestures",
+   "leaves",
+   "middle",
+   "mouse",
+   "not",
+   "out",
+   "pointer",
+   "reported",
+   "see",
+   "tap",
+   "taps",
+   "the",
+   "touchpad",
+   "trackpad",
+   "what",
+   "with"
   ]
  },
  {
@@ -5213,45 +5383,6 @@
    "previous",
    "typing",
    "workspace"
-  ]
- },
- {
-  "page": "Keyboard shortcuts",
-  "group": "",
-  "label": "Loading shortcuts…",
-  "description": "",
-  "keywords": [
-   "bindings",
-   "hotkey",
-   "hotkeys",
-   "keybind",
-   "keybinds",
-   "keyboard",
-   "keys",
-   "loading",
-   "shortcuts",
-   "typing"
-  ]
- },
- {
-  "page": "Keyboard shortcuts",
-  "group": "",
-  "label": "No shortcuts found",
-  "description": "Try a different search.",
-  "keywords": [
-   "bindings",
-   "different",
-   "found",
-   "hotkey",
-   "hotkeys",
-   "keybind",
-   "keybinds",
-   "keyboard",
-   "keys",
-   "search",
-   "shortcuts",
-   "try",
-   "typing"
   ]
  },
  {
@@ -5352,22 +5483,21 @@
   "page": "Accessibility",
   "group": "Seeing",
   "label": "High contrast",
-  "description": "Stronger outlines and colours in apps that support it.",
+  "description": "Stronger text, lines and edges in NexusOS and in most apps.",
   "keywords": [
    "accessibility",
    "and",
    "apps",
-   "color",
-   "colours",
    "contrast",
+   "edges",
+   "font",
    "high",
-   "hue",
-   "outlines",
+   "lines",
+   "most",
+   "nexusos",
    "seeing",
    "stronger",
-   "support",
-   "that",
-   "tint"
+   "text"
   ]
  },
  {
@@ -6163,64 +6293,6 @@
  },
  {
   "page": "Fingerprint",
-  "group": "Fingerprints",
-  "label": "Checking the sensor…",
-  "description": "",
-  "keywords": [
-   "biometric",
-   "checking",
-   "finger",
-   "fingerprint",
-   "fingerprints",
-   "sensor",
-   "the"
-  ]
- },
- {
-  "page": "Fingerprint",
-  "group": "Fingerprints",
-  "label": "No fingerprint sensor found",
-  "description": "fprintd can't see a supported sensor.",
-  "keywords": [
-   "biometric",
-   "can't",
-   "finger",
-   "fingerprint",
-   "fingerprints",
-   "found",
-   "fprintd",
-   "see",
-   "sensor",
-   "supported"
-  ]
- },
- {
-  "page": "Fingerprint",
-  "group": "Fingerprints",
-  "label": "No fingerprints yet",
-  "description": "Add one to unlock the screen with a touch.",
-  "keywords": [
-   "add",
-   "biometric",
-   "display",
-   "finger",
-   "fingerprint",
-   "fingerprints",
-   "lockscreen",
-   "login",
-   "monitor",
-   "one",
-   "screen",
-   "security",
-   "the",
-   "touch",
-   "unlock",
-   "with",
-   "yet"
-  ]
- },
- {
-  "page": "Fingerprint",
   "group": "Use",
   "label": "Use fingerprint to unlock the screen",
   "description": "After 5 tries that don't match, the lock screen asks for your password.",
@@ -6324,91 +6396,27 @@
   "page": "Updates",
   "group": "Options",
   "label": "Include AUR packages",
-  "description": "Also updates packages built from the AUR (yay). Slower, and they may need a confirmation.",
+  "description": "Also updates packages built from the AUR (yay). Slower, and they ask questions in a terminal.",
   "keywords": [
    "also",
    "and",
+   "ask",
    "aur",
    "built",
    "calendar",
-   "confirmation",
    "day",
    "from",
    "include",
-   "may",
-   "need",
    "options",
    "packages",
+   "questions",
    "slower",
+   "terminal",
    "the",
    "they",
    "updates",
    "upgrade",
    "yay"
-  ]
- },
- {
-  "page": "Updates",
-  "group": "Options",
-  "label": "Hyprland plugins rebuild themselves",
-  "description": "After a Hyprland update, nexus-update rebuilds the title bar and window snapping plugins for the new version.",
-  "keywords": [
-   "after",
-   "and",
-   "bar",
-   "calendar",
-   "day",
-   "for",
-   "hyprland",
-   "new",
-   "nexus-update",
-   "options",
-   "packages",
-   "panel",
-   "plugins",
-   "rebuild",
-   "rebuilds",
-   "snapping",
-   "statusbar",
-   "taskbar",
-   "the",
-   "themselves",
-   "title",
-   "topbar",
-   "update",
-   "updates",
-   "upgrade",
-   "version",
-   "window"
-  ]
- },
- {
-  "page": "Updates",
-  "group": "Options",
-  "label": "Updates never run on their own",
-  "description": "Checking only looks. Installing happens in a terminal when you press Update now.",
-  "keywords": [
-   "calendar",
-   "checking",
-   "day",
-   "happens",
-   "installing",
-   "looks",
-   "never",
-   "now",
-   "only",
-   "options",
-   "own",
-   "packages",
-   "press",
-   "run",
-   "terminal",
-   "their",
-   "update",
-   "updates",
-   "upgrade",
-   "when",
-   "you"
   ]
  },
  {
@@ -6426,56 +6434,6 @@
    "recovery",
    "versions",
    "your"
-  ]
- },
- {
-  "page": "Recovery",
-  "group": "Previous versions of files",
-  "label": "Or start from Files",
-  "description": "Right-click a file or folder and choose Previous versions. To find a deleted file, do it on the folder it was in.",
-  "keywords": [
-   "and",
-   "choose",
-   "deleted",
-   "file",
-   "files",
-   "find",
-   "folder",
-   "from",
-   "previous",
-   "recovery",
-   "right-click",
-   "start",
-   "the",
-   "versions",
-   "was"
-  ]
- },
- {
-  "page": "Recovery",
-  "group": "Previous versions of files",
-  "label": "This is not a backup",
-  "description": "The copies are on this laptop's own disk. They don't help if the disk breaks or the laptop is lost.",
-  "keywords": [
-   "are",
-   "backup",
-   "breaks",
-   "copies",
-   "disk",
-   "don't",
-   "files",
-   "help",
-   "laptop",
-   "laptop's",
-   "lost",
-   "not",
-   "own",
-   "previous",
-   "recovery",
-   "the",
-   "they",
-   "this",
-   "versions"
   ]
  },
  {
@@ -6641,17 +6599,37 @@
   "page": "Users",
   "group": "Account",
   "label": "Password",
-  "description": "Opens a terminal to change your password.",
+  "description": "",
   "keywords": [
    "account",
-   "change",
-   "opens",
    "passcode",
    "password",
    "secret",
-   "terminal",
+   "users"
+  ]
+ },
+ {
+  "page": "Users",
+  "group": "Other people",
+  "label": "One account on this computer",
+  "description": "NexusOS is set up for one person. A second person can't be added here yet.",
+  "keywords": [
+   "account",
+   "added",
+   "can't",
+   "computer",
+   "for",
+   "here",
+   "nexusos",
+   "one",
+   "other",
+   "people",
+   "person",
+   "second",
+   "set",
+   "this",
    "users",
-   "your"
+   "yet"
   ]
  },
  {

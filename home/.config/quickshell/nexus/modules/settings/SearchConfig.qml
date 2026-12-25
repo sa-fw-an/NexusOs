@@ -5,6 +5,7 @@ import QtQuick.Dialogs
 import Quickshell
 import Quickshell.Io
 import qs.modules.settings.components
+import qs.modules.common.store
 
 SettingsPage {
     id: page
@@ -15,10 +16,11 @@ SettingsPage {
                                       webSearchUrl: "https://www.google.com/search?q=" })
     property var prefs: page.defaults
 
-    FileView {
+    SafeFile {
         id: prefsFile
         path: `${page.home}/.config/nexusos/spotlight.json`
-        printErrors: false // no file = defaults (Settings → Search writes it on the first change)
+        label: "search settings" // no file = defaults (written on the first change)
+        watch: true
         onLoaded: {
             try {
                 page.prefs = Object.assign({}, page.defaults, JSON.parse(text()));

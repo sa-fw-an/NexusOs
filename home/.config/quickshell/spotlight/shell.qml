@@ -22,6 +22,7 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
+import "store"
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Widgets
@@ -29,7 +30,9 @@ import "Calc.js" as Calc
 import "Remind.js" as Remind
 import "Snippets.js" as Snippets
 import "SearchMatch.js" as SearchMatch
+import "Rank.js" as Rank
 import "preview"
+import qs.themeicons
 
 ShellRoot {
     id: root
@@ -71,6 +74,18 @@ ShellRoot {
     readonly property int gridCols: 7
     readonly property int cellW: 94
     readonly property int cellH: 96
+
+    // One way to go from one page to another: the new one is there at once, whole, and rises the last few pixels. Fading one out and
+    // the other in showed two lists on top of each other, or, when the old one was emptied first, nothing.
+    readonly property string viewWanted: appsMode ? "apps" : mode === "emoji" ? "emoji" : "list"
+    property string view: "list"
+    onViewWantedChanged: if (viewWanted !== "emoji" || emojiModel.count > 0 || !animateHeight) view = viewWanted     // else the old page stays until the emoji are read
+    Timer { interval: 150; running: root.view !== root.viewWanted; onTriggered: root.view = root.viewWanted }
+    Connections { target: emojiModel; function onCountChanged() { if (emojiModel.count > 0) root.view = root.viewWanted } }
+    property real bodyRise: 0
+    Anim { id: riseAnim; target: root; property: "bodyRise"; from: 10; to: 0; type: Anim.EmphasizedDecel; baseDuration: 200 }
+    readonly property string pageShown: view + (view === "list" ? mode : "")
+    onPageShownChanged: if (animateHeight && open) riseAnim.restart(); else { riseAnim.stop(); bodyRise = 0 }
 
     property bool open: false
     // closing: the exit animation is playing; the window stays mapped (no input) and nothing is torn down
@@ -119,6 +134,29 @@ ShellRoot {
         printErrors: false
         onFileChanged: { lidLook.restart(); lidLookLate.restart() }
     }
+    // The on-screen keyboard, while it is there: { screen, x, y, width, height }, written by the main shell (modules/ii/onScreenKeyboard).
+    // It is another program's window, and a focus grab takes only our own: the first tap on it was a click outside. So while it is there
+    // the grab rests, and our own windows take the clicks outside, all but those on the keyboard (win, catchers)
+    property var osk: null
+    FileView {
+        id: oskFile
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/nexus-osk.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: { let k = null; try { k = JSON.parse(text()) } catch (e) {} root.osk = k?.screen ? k : null }
+        onLoadFailed: root.osk = null
+    }
+    // Its button in the bar has to open it over us (end-4's grab lets the bar in as well): the click must arrive there, and a grab
+    // swallows it. So with that button in the bar the grab rests, too, and the button's place is left open.
+    property bool oskInBar: false       // Settings > Top bar > Buttons
+    property var oskButtons: []         // [{ screen, x, y, width, height }]
+    readonly property bool catching: root.osk !== null || root.oskButtons.length > 0
+    function askOskButtons() {
+        if (!oskInBar) { oskButtons = []; return }
+        run(["qs", "-c", "nexus", "ipc", "call", "osk", "buttons"], out => { let l = []; try { l = JSON.parse(out) } catch (e) {} root.oskButtons = Array.isArray(l) ? l : [] })
+    }
+    function clickedOutside() { lastGrabClear = Date.now(); hide() }
     Timer { id: lidLook; interval: 700; onTriggered: { Hyprland.refreshMonitors(); premapCheck.restart() } }
     Timer { id: lidLookLate; interval: 2500; onTriggered: { Hyprland.refreshMonitors(); premapCheck.restart() } }
     property string query: ""
@@ -154,7 +192,9 @@ ShellRoot {
     property bool userPicked: false
     property string confirmKey: ""      // key of the item whose action (confirmAct) waits for a second Enter
     property var confirmAct: null
+    property double confirmAt: 0
     property string toast: ""
+    property bool toastBad: false
     property string prevAddr: ""
     // paste / type into the previous window once Spotlight is really gone (noctalia LauncherCore: close first,
     // then paste). Runs when Hyprland reports our layer closed (closelayer>>spotlight), 400 ms fallback.
@@ -277,10 +317,11 @@ ShellRoot {
     // Reset: right-click the search field, or double-click it.
     property var positions: ({})       // output name -> { fx, fy }
     readonly property var curPos: positions[targetScreen?.name ?? ""] ?? null
-    FileView {
+    StoreFlush {}
+    SafeFile {
         id: posFile
         path: root.home + "/.local/state/spotlight/position.json"
-        printErrors: false
+        label: "search window position"
         onLoaded: {
             try { root.positions = JSON.parse(text()).outputs ?? {} } catch (e) {}
         }
@@ -304,11 +345,11 @@ ShellRoot {
     }
 
     // ---------- theme: NexusOS tokens (Tokens.qml reads tokens.json, colors.json fallback; live) ----------
-    // the roles Settings uses: rows colOnLayer1 / colSubtext, selection colSecondaryContainer, accent colPrimary
+    // the roles Settings uses: rows colOnLayer1 / colSubtext, selection colSelected, accent colPrimary
     readonly property color cText: Tokens.colOnLayer1
     readonly property color cDim: Tokens.colSubtext
-    readonly property color cSel: Tokens.colSecondaryContainer
-    readonly property color cSelText: Tokens.colOnSecondaryContainer
+    readonly property color cSel: Tokens.colSelected
+    readonly property color cSelText: Tokens.colOnSelected
     readonly property color cAccent: Tokens.colPrimary
     readonly property color cSuccess: Tokens.colSuccess
     readonly property color cError: Tokens.colError
@@ -330,9 +371,10 @@ ShellRoot {
     }
 
     // ---------- usage persistence ----------
-    FileView {
+    SafeFile {
         id: usageFile
         path: root.home + "/.local/state/spotlight/usage.json"
+        label: "list of recent apps and pinned commands"
         onLoaded: {
             try {
                 const u = JSON.parse(text())
@@ -367,6 +409,7 @@ ShellRoot {
                 root.pinnedIds = d.dock?.pinnedApps ?? []
                 root.clock12 = /ap/i.test(d.time?.format ?? "")
                 root.dateFmt = d.time?.dateWithYearFormat ?? ""
+                root.oskInBar = !!(d.bar?.utilButtons?.showKeyboardToggle && d.bar?.verbose !== false && !d.bar?.vertical)
             } catch (e) {}
         }
     }
@@ -474,7 +517,7 @@ ShellRoot {
         const argv = (e.runInTerminal ? ["kitty", "-e"] : []).concat(e.command ?? [])
         if (argv.length) {
             const shq = a => "'" + String(a).replace(/'/g, "'\\''") + "'"
-            const cmd = (e.workingDirectory ? "cd " + shq(e.workingDirectory) + " && " : "") + "exec " + argv.map(shq).join(" ")
+            const cmd = (e.workingDirectory ? "cd " + shq(e.workingDirectory) + " && " : "") + "exec " + [nxdo, "Couldn't open " + (e.name || argv[0]), "--"].concat(argv).map(shq).join(" ")
             Hyprland.dispatch("function() hl.exec_cmd(" + JSON.stringify(cmd) + ") end")
         } else e.execute()
         hide()
@@ -545,6 +588,7 @@ ShellRoot {
         if (q) { input.text = q; onQueryEdited(q) }
         else rebuild()
         grabOn = false; grabT.restart()
+        oskFile.reload(); askOskButtons()
         warm = true                    // two next-to-invisible frames build the rows, then the panel fades in; height, rail
                                        // and list fades animate only once that has finished
         Qt.callLater(() => input.forceActiveFocus())
@@ -584,7 +628,7 @@ ShellRoot {
         trFor = ""; trValue = ""; tzFor = ""; tzValue = ""; outText = ""; outMarkdown = false
         emojis = []; emojiPath = ""; emojiShown = []; emojiModel.clear()
         settingsPagesPath = ""; settingsPages = []
-        settingRowsPath = ""; settingRows = []
+        settingRowsPath = ""; settingRows = []; Rank.forget()
         items = []; resultModel.clear(); actionList = []
         mode = ""
         query = ""
@@ -719,24 +763,23 @@ ShellRoot {
     }
     // matched only through the typo tier (no letters in order anywhere)
     function appIsTypo(e, q) { return appMatch(e, q, true) <= 0 }
-    function appScore(e, q) {
-        let s = appMatch(e, q, false)
-        if (s <= 0) return 0
-        const u = root.usage.apps[e.id]
-        if (u && s >= 450) {      // often used helps a real match, it never lifts a loose one to the top
-            s += Math.min(u.count, 30) * 8
-            const age = Date.now() - u.last
-            if (age < 86400000) s += 40
-            else if (age < 7 * 86400000) s += 20
+    readonly property var rankApps: DesktopEntries.applications.values.filter(e => e && !e.noDisplay && e.name).map(e => ({ e: e, id: e.id, name: e.name, genericName: e.genericName, keywords: e.keywords, categories: e.categories,
+        bin: (e.command ?? [])[0]?.split("/").pop() ?? "" }))
+    function appScore(a, q) {
+        let s = Rank.app(a, q)
+        if (s <= 0) return q.length < 2 ? 0 : Math.min(appMatch(a.e, q, false), 300) // letters in order, typos: below everything that fits
+        const u = root.usage.apps[a.id]
+        if (u && s >= 700) { // often used decides between names that fit equally well
+            s += Math.min(u.count, 30) + (Date.now() - u.last < 7 * 86400000 ? 10 : 0)
         }
-        if (root.usage.queries[q] === e.id) s += 400
+        if (root.usage.queries[q] === a.id) s += 400
         return s
     }
 
     function iconUrl(name, fallback) {
-        if (!name) return Quickshell.iconPath(fallback)
+        if (!name) return ThemeIcons.path(fallback)
         if (name.startsWith("/")) return "file://" + name
-        return Quickshell.iconPath(name, fallback)
+        return ThemeIcons.path(name, fallback)
     }
 
     function fileIcon(path, isDir) {
@@ -773,15 +816,14 @@ ShellRoot {
                 const kw = /keywords:\s*"([^"]*)"/.exec(m[3])
                 out.push({ name: m[1], glyph: m[2],
                            keys: [m[1].toLowerCase()].concat(al ? (al[1].match(/"([^"]+)"/g) ?? []).map(x => x.slice(1, -1)) : []),
-                           words: kw ? kw[1].split(" ").filter(w => w.length > 3) : [] })
+                           words: kw ? kw[1].split(" ").filter(w => w.length > 3) : [], hidden: /hidden:\s*true/.test(m[3]) })
             }
             root.settingsPages = out
             if (root.open && root.query.length) root.rebuild()
         }
     }
     // every row of the Settings app (its own index, { page, group, label, description, keywords }), read on the first
-    // query and dropped on close. A row matches when every typed word starts a word in it, as Settings' own search
-    // and KRunner's settings modules do; rows whose label has the words come first.
+    // query and dropped on close. Rank.js decides which fit, for this search and for the one in Settings.
     property var settingRows: []
     property string settingRowsPath: ""
     FileView {
@@ -790,72 +832,58 @@ ShellRoot {
         onLoaded: {
             if (!root.settingRowsPath) return
             try {
-                root.settingRows = JSON.parse(text()).map(e => {
-                    const label = " " + root.lower(e.label).replace(/[^\p{L}\p{N}]+/gu, " ") + " "
-                    return { name: e.label, page: e.page, group: e.group ?? "", label: label,
-                             hay: label + root.lower((e.group ?? "") + " " + (e.description ?? "") + " " + (e.keywords ?? []).join(" ")).replace(/[^\p{L}\p{N}]+/gu, " ") + " " }
-                })
+                root.settingRows = JSON.parse(text()).map(e => ({ page: e.page, group: e.group ?? "", label: e.label, about: e.description ?? "", words: e.keywords ?? [] }))
             } catch (e) { root.settingRows = [] }
             if (root.open && root.query.length) root.rebuild()
         }
     }
-    function settingItems(q, max, sec) {
-        const words = q.split(/[^\p{L}\p{N}]+/u).filter(w => w)
-        if (q.length < 3 || !words.length) return []
-        const hits = [], seen = {}
-        settingRows.forEach((r, i) => {
-            if (!words.every(w => r.hay.includes(" " + w))) return
-            const inLabel = words.every(w => r.label.includes(" " + w))
-            if (!inLabel && words.length === 1 && q.length < 4) return
-            const k = r.page + "|" + r.name
-            if (seen[k] || r.name === r.page) return      // the page itself is already listed
-            seen[k] = true
-            hits.push({ r: r, i: i, s: r.label.trim() === words.join(" ") ? 0 : r.label.startsWith(" " + words.join(" ")) ? 1 : r.label.includes(" " + words.join(" ")) ? 2 : inLabel ? 3 : 4 })
-        })
-        hits.sort((a, b) => a.s - b.s || a.i - b.i)
-        // one word: rows that only mention it in their description would bury the ones named after it
-        const best = hits.length ? hits[0].s : 4
-        const list = words.length > 1 ? hits : best < 4 ? hits.filter(h => h.s < 4) : hits.slice(0, 2)
-        return list.slice(0, max).map(h => Object.assign(cmdItem({ id: "row:" + h.r.page + "|" + h.r.name, name: h.r.name, keys: [], page: h.r.page, group: h.r.group,
-            glyph: settingsPages.find(p => p.name === h.r.page)?.glyph ?? "settings", sub: "Settings  ›  " + h.r.page + (h.r.group ? "  ›  " + h.r.group : "") }, sec), { rowRank: h.s }))
+    function settingItems(q, max) {
+        if (q.length < 2) return []
+        return Rank.settings(q, settingsPages, q.length < 3 ? [] : settingRows).filter(h => h.score >= 420).slice(0, max).map(h => {
+            const glyph = settingsPages.find(p => p.name === h.page)?.glyph ?? "settings"
+            // a command comes first at the same fit; a page that is only begun loses less, so that "sea" and "search" agree
+            return { s: h.score * (h.row || h.score >= 900 ? 0.97 : 0.995), c: h.row ? { id: "row:" + h.page + "|" + h.group + "|" + h.row, name: h.row, keys: [], page: h.page, group: h.group, glyph: glyph, sub: "Settings  ›  " + h.page + (h.group ? "  ›  " + h.group : "") }
+                                                 : pageCommands.find(c => c.page === h.page) }
+        }).filter(x => x.c)
     }
     readonly property var builtinCommands: {
         const c = [
             { id: "remind", name: "Set a reminder", keys: ["reminder", "reminders", "remind", "remind me", "timer", "alarm"], glyph: "alarm", sub: "remind 20 check the oven" },
-            { id: "mode:clip", name: "Clipboard history", keys: ["cb", "clipboard", "paste", "history"], glyph: "content_paste", sub: "cb  ·  Super V" },
-            { id: "clipclear", name: "Clear clipboard history", keys: ["clear clipboard", "clipboard clear", "wipe clipboard", "clear history", "clear clip"], glyph: "delete_sweep", sub: "Removes every entry and the current clipboard  ·  pins are kept", confirm: true },
-            { id: "mode:emoji", name: "Emoji & symbols", keys: ["emoji", "emojis", "symbols", "smiley"], glyph: "mood", sub: ":" },
-            { id: "mode:win", name: "Switch windows", keys: ["windows", "switch", "window"], glyph: "select_window", sub: "w" },
-            { id: "mode:svc", name: "Services", keys: ["services", "svc", "systemd", "status", "daemons", "logs"], glyph: "dns", sub: "svc  ·  status and logs" },
-            { id: "mode:tr", name: "Translate", keys: ["translate", "tr", "translation"], glyph: "translate", sub: "tr <text>  ·  tr :de <text>" },
-            { id: "mode:files", name: "Search files", keys: ["files", "find", "search files"], glyph: "folder_open", sub: "f <name>" },
-            { id: "mode:calc", name: "Calculator", keys: ["calculator", "calc", "convert", "units", "currency", "time zone"], glyph: "calculate", sub: "=  ·  units, currency, time in <city>" },
-            { id: "shot", name: "Take a screenshot", keys: ["screenshot", "screen shot", "print screen", "capture", "snip"], glyph: "screenshot_region", sub: "Area, window or screen  ·  Super Shift 5", ipc: ["capture", "open"] },
-            { id: "screenrec", name: "Record the screen", keys: ["record", "record screen", "screen recording", "recording"], glyph: "screen_record", sub: "Select an area  ·  run again to stop", ipc: ["region", "record"] },
+            { id: "mode:clip", name: "Clipboard history", keys: ["cb", "clipboard", "paste", "history"], glyph: "content_paste", sub: "Super V  ·  or type cb" },
+            { id: "clipclear", name: "Clear clipboard history", keys: ["clear clipboard", "clipboard clear", "wipe clipboard", "clear history"], glyph: "delete_sweep", sub: "Removes every entry and the current clipboard  ·  pins are kept", confirm: true },
+            { id: "mode:emoji", name: "Emoji & symbols", keys: ["emoji", "emojis", "symbols", "smiley"], glyph: "mood", sub: "Or type : and a word" },
+            { id: "mode:win", name: "Switch windows", keys: ["windows", "switch", "window"], glyph: "select_window", sub: "Or type w and a name" },
+            { id: "mode:svc", name: "Services", keys: ["services", "svc", "systemd", "status", "daemons", "logs"], glyph: "dns", sub: "Status and logs  ·  or type svc" },
+            { id: "mode:tr", name: "Translate", keys: ["translate", "tr", "translation"], glyph: "translate", sub: "Or type tr and your words, tr :de for German" },
+            { id: "mode:files", name: "Search files", keys: ["files", "find", "search files"], glyph: "folder_open", sub: "Or type f and a name" },
+            { id: "mode:calc", name: "Calculator", keys: ["calculator", "calc", "convert", "units", "currency"], glyph: "calculate", sub: "Sums, units, currencies, the time in a city" },
+            { id: "shot", name: "Take a screenshot", keys: ["screenshot", "screen shot", "print screen", "capture", "snip", "snipping tool", "screen capture", "grab"], glyph: "screenshot_region", sub: "Area, window or screen  ·  Super Shift 5", ipc: ["capture", "open"] },
+            { id: "screenrec", name: "Record the screen", keys: ["record", "record screen", "screen recording", "recording", "screen recorder"], glyph: "screen_record", sub: "Select an area  ·  run again to stop", ipc: ["region", "record"] },
             { id: "ocr", name: "Copy text from the screen", keys: ["ocr", "copy text", "text recognition", "grab text", "read text"], glyph: "text_fields", sub: "Select an area", ipc: ["region", "ocr"] },
             { id: "lock", name: "Lock screen", keys: ["lock", "lock screen"], glyph: "lock", sub: "" },
             { id: "restart", name: "Restart", keys: ["restart", "reboot"], glyph: "restart_alt", sub: "Opens the power menu (countdown)" },
             { id: "shutdown", name: "Shut down", keys: ["shut down", "shutdown", "power off", "poweroff", "turn off"], glyph: "power_settings_new", sub: "Opens the power menu (countdown)" },
             { id: "logout", name: "Log out", keys: ["log out", "logout", "sign out"], glyph: "logout", sub: "Opens the power menu (countdown)" },
-            { id: "display", name: "Display mode", keys: ["display", "display mode", "project", "mirror", "duplicate", "extend", "second screen"], glyph: "monitor", sub: "Super P" },
+            { id: "display", name: "Display mode", keys: ["display mode", "project", "projector", "mirror", "duplicate", "extend", "second screen", "second monitor"], glyph: "monitor", sub: "Super P" },
             { id: "darklight", name: "Toggle dark / light", keys: ["dark", "light", "dark mode", "light mode", "night"], glyph: "contrast", sub: "" },
-            { id: "themes", name: "Theme presets", keys: ["theme", "themes", "presets", "colors", "colours", "accent"], glyph: "palette", sub: "Settings  ›  Theme" },
+            { id: "themes", name: "Theme presets", keys: ["theme presets", "presets"], glyph: "palette", sub: "Settings  ›  Theme" },
             { id: "wifi", name: "Restart Wi-Fi", keys: ["wifi", "wi-fi", "restart wifi", "wireless"], glyph: "wifi", sub: "Drops SSH / remote desktop for a few seconds", confirm: true },
             { id: "rdp", name: "Toggle remote desktop", keys: ["remote desktop", "rdp", "remote"], glyph: "connected_tv", sub: "Starts or stops nexus-rdp", confirm: true },
-            { id: "settings", name: "Open Settings", keys: ["settings", "preferences", "control panel"], glyph: "settings", sub: "" },
+            { id: "settings", name: "Open Settings", keys: ["settings", "preferences", "control panel", "system settings", "system preferences", "pc settings"], glyph: "settings", sub: "" },
             // inline toggles: run in place, Spotlight stays open and shows the result (Win 26H2 quick settings in search)
             { id: "bt", name: "Toggle Bluetooth", keys: ["bluetooth", "bt", "bluetooth on", "bluetooth off"], glyph: "bluetooth", sub: "Turns the adapter on or off  ·  stays open",
               sh: 'if bluetoothctl show | grep -q "Powered: yes"; then bluetoothctl power off >/dev/null && echo "Bluetooth off"; else rfkill unblock bluetooth; bluetoothctl power on >/dev/null && echo "Bluetooth on"; fi' },
             { id: "dnd", name: "Do Not Disturb", keys: ["do not disturb", "dnd", "silence", "notifications off", "focus"], glyph: "do_not_disturb_on", sub: "Toggles notification popups  ·  stays open",
               sh: 'q="qs -c nexus ipc call notifications"; if [ "$($q dnd)" = true ]; then $q setDnd false && echo "Do Not Disturb off"; else $q setDnd true && echo "Do Not Disturb on"; fi' },
-            { id: "mute", name: "Mute / Unmute", keys: ["mute", "unmute", "sound off", "sound on", "audio"], glyph: "volume_off", sub: "Speakers  ·  stays open",
-              sh: 'wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle && qs -c nexus ipc call osdVolume trigger >/dev/null 2>&1; wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep -q MUTED && echo "Sound muted" || echo "Sound on"' },
+            { id: "mute", name: "Mute / Unmute", keys: ["mute", "unmute", "sound off", "sound on"], glyph: "volume_off", sub: "Speakers  ·  stays open",
+              sh: 'wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle || exit 1; qs -c nexus ipc call osdVolume trigger >/dev/null 2>&1; wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep -q MUTED && echo "Sound muted" || echo "Sound on"' },
             { id: "micmute", name: "Mute microphone", keys: ["mute mic", "microphone", "mic", "unmute mic"], glyph: "mic_off", sub: "Default input  ·  stays open",
-              sh: 'wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle; wpctl get-volume @DEFAULT_AUDIO_SOURCE@ | grep -q MUTED && echo "Microphone muted" || echo "Microphone on"' },
-            { id: "volup", name: "Volume up", keys: ["volume up", "louder", "volume"], glyph: "volume_up", sub: "+5 %  ·  stays open",
-              sh: 'wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+ && qs -c nexus ipc call osdVolume trigger >/dev/null 2>&1; wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk \'{printf "Volume %d %%", $2*100}\'' },
+              sh: 'wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle || exit 1; wpctl get-volume @DEFAULT_AUDIO_SOURCE@ | grep -q MUTED && echo "Microphone muted" || echo "Microphone on"' },
+            { id: "volup", name: "Volume up", keys: ["volume up", "louder"], glyph: "volume_up", sub: "+5 %  ·  stays open",
+              // as the volume keys: sound comes back on, and the limit is the one of Settings > Sound > Over-amplification
+              sh: 'l=1; [ "$(jq -r .audio.overAmplify ~/.config/nexusos/config.json 2>/dev/null)" = true ] && l=1.5; wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l $l @DEFAULT_AUDIO_SINK@ 5%+ || exit 1; qs -c nexus ipc call osdVolume trigger >/dev/null 2>&1; wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk \'{printf "Volume %d %%", $2*100}\'' },
             { id: "voldown", name: "Volume down", keys: ["volume down", "quieter", "softer"], glyph: "volume_down", sub: "−5 %  ·  stays open",
-              sh: 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- && qs -c nexus ipc call osdVolume trigger >/dev/null 2>&1; wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk \'{printf "Volume %d %%", $2*100}\'' },
+              sh: 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- || exit 1; qs -c nexus ipc call osdVolume trigger >/dev/null 2>&1; wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk \'{printf "Volume %d %%", $2*100}\'' },
             { id: "brightup", name: "Brightness up", keys: ["brightness up", "brighter", "brightness"], glyph: "brightness_high", sub: "Screen  ·  stays open",
               sh: 'qs -c nexus ipc call brightness increment >/dev/null && echo "Brightness up"' },
             { id: "brightdown", name: "Brightness down", keys: ["brightness down", "dimmer", "darker screen"], glyph: "brightness_low", sub: "Screen  ·  stays open",
@@ -870,46 +898,60 @@ ShellRoot {
         command: ["test", "-x", root.home + "/.local/bin/nexus-rdpd"]
         onExited: code => root.rdpInstalled = code === 0
     }
+    // programs that are not installed: ~/.local/bin/nexus-open offers them (Settings > Apps shows the list)
+    property bool canGetApps: false
+    FileView { path: root.home + "/.local/bin/nexus-open"; printErrors: false; onLoaded: root.canGetApps = true }
+    function getCommand(kind, name) { return { id: "get:" + kind, name: name, keys: [], glyph: "download", sub: "None is installed yet", page: "Apps" } }
     function allCommands() { return builtinCommands.filter(c => c.id !== "rdp" || rdpInstalled).concat(pageCommands, scripts) }
 
+    // one of its names is typed already and the text goes on towards its full name: it stays first ("lock", "lock s", "lock screen")
+    function cmdBegun(c, q) {
+        const p = Rank.plain(q)
+        return !c.page && Rank.plain(c.name).startsWith(p) && c.keys.some(k => p.startsWith(Rank.plain(k) + " "))
+    }
     function cmdScore(c, q) {
         if (q.length < 2 || (c.confirm && q.length < 3)) return 0
-        const nq = q.replace(/-/g, "")
-        let s = Math.max(scoreText(lower(c.name), q), scoreText(lower(c.name).replace(/-/g, ""), nq))
-        for (const k of c.keys) s = Math.max(s, scoreText(k, q) * 0.95, scoreText(k.replace(/-/g, ""), nq) * 0.95)
-        if (c.low) s *= 0.8
+        const p = Rank.plain(q)
+        let s = Rank.text(Rank.plain(c.name), p)
+        for (const k of c.keys) s = Math.max(s, Rank.text(Rank.plain(k), p) * 0.95)
+        if (c.low) s *= 0.97
+        if (cmdBegun(c, q)) s = Math.max(s, 941)
+        // half a name must not act before the page that fits ("volume": Sound, then Volume up)
+        if (s < 940 && !c.id.startsWith("mode:") && !c.page && c.id !== "remind") s *= 0.9
         // a page's loose keywords rank below any command that has the word in its own name ("trash": Empty trash first)
-        for (const k of (c.words ?? [])) s = Math.max(s, scoreText(k, q, true, true) * 0.6)
+        for (const k of (c.words ?? [])) s = Math.max(s, Rank.text(Rank.plain(k), p) >= 700 ? 460 : 0)
         return s >= 450 ? s : 0
     }
 
     function runCommand(c) {
+        const offer = ({ "get:mail": "mail", "get:office": "office", "get:calendar": "calendar", "get:camera": "camera", "get:text": "editor" })[c.id] // these have one answer: ask at once
+        if (offer) { hide(); Quickshell.execDetached([home + "/.local/bin/nexus-open", "offer", offer]); return }
         if (c.id.startsWith("mode:")) { enterMode(c.id.slice(5), false); return }
         if (c.id === "remind") { if (mode) leaveMode(); input.text = "remind "; onQueryEdited(input.text); return }
-        if (c.sh) { runP("toggle", ["sh", "-c", c.sh], out => flash(out.trim() || c.name)); return }
+        if (c.sh) { runSwitch(c); return }
         if (c.script) { runScript(c); return }
         // screen tools start when the panel is really gone, so it is never in the picture
-        if (c.ipc) { hide(); runAfterClose(["timeout", "5", "qs", "-c", "nexus", "ipc", "call"].concat(c.ipc)); return }
+        if (c.ipc) { hide(); runAfterClose([nxdo, "Couldn't start: " + c.name, "--", "timeout", "5", "qs", "-c", "nexus", "ipc", "call"].concat(c.ipc)); return }
         hide()
         const ipc = ["qs", "-c", "nexus", "ipc", "call"]
         switch (c.id) {
-        case "lock": Quickshell.execDetached(["loginctl", "lock-session"]); break
+        case "lock": Quickshell.execDetached([nxdo, "--lock"]); break
         case "restart": case "shutdown": case "logout": Hyprland.dispatch('hl.dsp.global("quickshell:sessionOpen")'); break
         case "display": Hyprland.dispatch('hl.dsp.global("quickshell:displayModeCycle")'); break
         case "clipclear": clipClearAll(); break
         case "darklight": Hyprland.dispatch('hl.dsp.global("quickshell:toggleLightDark")'); break
         case "themes":   // a "Theme" page if Settings has one, else Appearance
-            Quickshell.execDetached(["sh", "-c", 'r=$(qs -c nexus ipc call settings page Theme 2>/dev/null); [ "$r" = ok ] || qs -c nexus ipc call settings page Appearance'])
+            launch(["sh", "-c", 'r=$(qs -c nexus ipc call settings page Theme 2>/dev/null); [ "$r" = ok ] || qs -c nexus ipc call settings page Appearance'], "Couldn't open Settings")
             break
-        case "settings": Quickshell.execDetached(ipc.concat(["settings", "open", ""])); break
+        case "settings": launch(ipc.concat(["settings", "open", ""]), "Couldn't open Settings"); break
         case "wifi": Quickshell.execDetached(["sh", "-c", "nmcli radio wifi off; sleep 3; nmcli radio wifi on"]); break
         case "rdp":
-            Quickshell.execDetached(["sh", "-c", "if systemctl --user -q is-active nexus-rdp; then systemctl --user stop nexus-rdp; else systemctl --user start nexus-rdp; fi"])
+            Quickshell.execDetached([nxdo, "--wait", "Couldn't switch the remote desktop", "--", "sh", "-c", "if systemctl --user -q is-active nexus-rdp; then systemctl --user stop nexus-rdp; else systemctl --user start nexus-rdp; fi"])
             break
         default:
             // a single setting: its page, scrolled to the row and marked
-            if (c.page && c.id.startsWith("row:")) Quickshell.execDetached(ipc.concat(["settings", "row", c.page, c.group ?? "", c.name]))
-            else if (c.page) Quickshell.execDetached(ipc.concat(["settings", "page", c.page]))
+            if (c.page && c.id.startsWith("row:")) launch(ipc.concat(["settings", "row", c.page, c.group ?? "", c.name]), "Couldn't open Settings")
+            else if (c.page) launch(ipc.concat(["settings", "page", c.page]), "Couldn't open Settings")
         }
     }
 
@@ -939,19 +981,22 @@ ShellRoot {
             if (query.length) rebuild()
         })
     }
+    // run SECONDS BYTES SCRIPT: its output, and a last line when it failed or was stopped (141: only cut short)
+    readonly property string scriptRunner: 'run() { exec 4>&1; c=$( { { timeout "$1" "$3" 2>&1; echo $? >&3; } | head -c "$2" >&4; } 3>&1 );'
+        + ' case $c in 0|141) ;; 124) printf "\\nStopped: it took longer than %s seconds.\\n" "$1" ;; *) printf "\\nIt failed (code %s).\\n" "$c" ;; esac; }; '
     function runScript(c) {
         if (c.smode === "terminal") {
             hide()
-            Quickshell.execDetached(["kitty", "--hold", c.script])
+            launch(["kitty", "--hold", c.script], "Couldn't open a terminal")
         } else if (c.smode === "silent") {
             hide()
-            Quickshell.execDetached(["sh", "-c", 'o=$(timeout 30 "$1" 2>&1 | head -c 400); notify-send -a Spotlight "$2" "${o:-Done}"', "sh", c.script, c.name])
+            Quickshell.execDetached(["sh", "-c", scriptRunner + 'o=$(run 30 400 "$1"); notify-send -a Spotlight "$2" "${o:-Done}"', "sh", c.script, c.name])
         } else {
             outTitle = c.name
             outText = ""
             outMarkdown = c.smode === "markdown"
             enterMode("out", false)
-            runP("out", ["sh", "-c", 'timeout 20 "$1" 2>&1 | head -c 20000', "sh", c.script], out => {
+            runP("out", ["sh", "-c", scriptRunner + 'run 20 20000 "$1"', "sh", c.script], out => {
                 outText = out.replace(/\s+$/, "") || "(no output)"
                 rebuild()
             })
@@ -963,10 +1008,10 @@ ShellRoot {
         killP(name)
         const g = (gens[name] ?? 0) + 1
         gens[name] = g
-        const p = run(cmd, out => {
+        const p = run(cmd, (out, code) => {
             if (gens[name] !== g) return
             delete procs[name]
-            cb(out)
+            cb(out, code)
         })
         procs[name] = p
         return p
@@ -978,14 +1023,20 @@ ShellRoot {
         if (p) p.running = false
     }
 
-    // ---------- file index: one idle-priority find at most every 10 min (started on open), kept in
-    // memory and filtered per keystroke; no process per keystroke (DMS DSearchService / plocate idea:
-    // search a warm index). Size: ~5 000 entries, 340 KB, built in ~4.6 s cold at nice 19.
+    // ---------- file index: built at idle priority at most every 10 min (started on open), kept in memory and filtered
+    // per keystroke; no process per keystroke (DMS DSearchService / plocate idea: search a warm index). The list from
+    // before is used until the new one is complete, and stays when making it fails.
     readonly property string fileIndexPath: root.home + "/.cache/nexus/spotlight-files.tsv"
     property string fileIndexSrc: ""         // set on the first open (nothing is read before Spotlight is used)
-    property var fileIndex: []               // { path, base, dir, depth }
+    // the list as it is in the file, one line per entry: "d<tab>depth<tab>path". One piece of text and not an object per
+    // entry: 50 000 entries (the limit below) took 46 to 82 MB more as objects
+    property string fileIndex: ""
+    readonly property int fileIndexMax: 50000   // entries kept; files/filelist.py decides which when there are more
+    property string fileIndexNote: ""           // set when the list is not complete
     property bool fileIndexLoaded: false
     property real fileIndexAt: 0
+    property real fileIndexEvery: 600000
+    property bool fileIndexFailed: false
     property string fileIndexKey: ""
     property var fileIndexProc: null
     FileView {
@@ -994,13 +1045,10 @@ ShellRoot {
         watchChanges: true
         onFileChanged: reload()
         onLoaded: {
-            const arr = []
-            for (const line of text().split("\n")) {
-                const p = line.split("\t")
-                if (p.length < 3) continue
-                arr.push({ path: p[2], base: p[2].slice(p[2].lastIndexOf("/") + 1).toLowerCase(), dir: p[0] === "d", depth: parseInt(p[1]) })
-            }
-            root.fileIndex = arr
+            root.fileIndex = text()
+            const more = /^# (\d+)(\+?)\n/.exec(root.fileIndex.slice(0, 40))
+            const n = v => Number(v).toLocaleString(Qt.locale(), "f", 0)
+            root.fileIndexNote = more ? (more[2] ? "More than " : "") + n(more[1]) + " files, " + n(root.fileIndexMax) + " are listed" : ""
             root.fileIndexLoaded = true
             if (root.open && root.query && (root.mode === "files" || root.mode === "")) { root.searchFiles(); root.rebuild() }
         }
@@ -1014,12 +1062,17 @@ ShellRoot {
         if (!fileIndexSrc) fileIndexSrc = fileIndexPath
         const dirs = fileDirs()
         const key = dirs.join("|")
-        if (fileIndexProc || (Date.now() - fileIndexAt < 600000 && key === fileIndexKey)) return
+        if (fileIndexProc || (Date.now() - fileIndexAt < fileIndexEvery && key === fileIndexKey)) return
         fileIndexAt = Date.now(); fileIndexKey = key
         // not runP: closing Spotlight must not kill the build
-        fileIndexProc = run(["sh", "-c",
-            'out="$1"; shift; mkdir -p "${out%/*}"; { for d in "$@"; do [ -d "$d" ] || continue; cd "$d" && nice -n 19 ionice -c3 timeout 20 find . -mindepth 1 \\( -name ".*" -o -name node_modules -o -name __pycache__ -o -name target -o -name build -o -name "build-*" -o -name cmake -o -name CMakeFiles -o -name obj -o -name "*.o" -o -name "*.so" -o -name pkg -o -path ./src/ref \\) -prune -o -printf "%y\\t%d\\t$d/%P\\n" 2>/dev/null; done; } | head -n 50000 > "$out.tmp" && mv -f "$out.tmp" "$out"',
-            "sh", fileIndexPath].concat(dirs), () => { root.fileIndexProc = null })
+        fileIndexProc = run(["nice", "-n", "19", "ionice", "-c3", "timeout", "90", "python3", "-I", Quickshell.shellPath("files/filelist.py"), fileIndexPath,
+            String(fileIndexMax), "60"].concat(dirs), (out, code) => {
+            root.fileIndexProc = null
+            // at most 1 % of the time, also for a very big home folder or a slow disk
+            root.fileIndexEvery = Math.max(600000, 100 * (Date.now() - root.fileIndexAt))
+            root.fileIndexFailed = code !== 0      // the list from before stays
+            if (code !== 0) console.warn("spotlight: the list of files was not renewed, files/filelist.py ended with code " + code)
+        })
     }
     // ranks index entries whose name contains the query
     function fileMatch(path, base, ql) {
@@ -1030,9 +1083,16 @@ ShellRoot {
     function searchFiles() {
         const q = query, deep = mode === "files"
         const pathQ = q.includes("/"), ql = pathQ ? q.toLowerCase().split("/").pop() : q.toLowerCase(), qp = q.toLowerCase()
-        const list = []
-        for (const f of fileIndex) {
-            if (pathQ ? !fileMatch(f.path, f.base, qp) : !f.base.includes(ql)) continue
+        const list = [], all = fileIndex, want = pathQ && qp.startsWith("~") ? home + qp.slice(1) : qp
+        // the rest of a line from the query on; without a "/" in the query only inside the name (no "/" may follow).
+        // İ and ẞ by hand: "ignore case" does not pair them with their small letters
+        const hits = new RegExp(want.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/i\u0307/g, "(?:i\u0307|\u0130)").replace(/ß/g, "[ß\u1e9e]")
+                                + (pathQ ? ".*$" : "[^/\\n]*$"), "gim")
+        while (hits.test(all)) {
+            const end = hits.lastIndex, p = all.slice(all.lastIndexOf("\n", end - 1) + 1, end).split("\t")
+            if (p.length < 3) continue
+            const f = { path: p[2], base: p[2].slice(p[2].lastIndexOf("/") + 1).toLowerCase(), dir: p[0] === "d", depth: parseInt(p[1]) }
+            if (pathQ && !fileMatch(f.path, f.base, qp)) continue
             let s = 100 - f.depth * 6
             // prefer the user's own folders; deep source trees rank last
             if (root.preferredDirs.some(p => f.path.startsWith(p + "/"))) s += 80
@@ -1081,10 +1141,11 @@ ShellRoot {
     }
 
     // ---------- clipboard (cliphist) ----------
-    FileView {
+    SafeFile {
         id: pinsFile
         path: root.pinsPath
-        printErrors: false
+        label: "pinned clipboard items"
+        kind: "array"
         // valid JSON that isn't a list ("null", "{}") made clipPins.forEach throw and clip mode empty
         onLoaded: { try { const v = JSON.parse(text()); root.clipPins = Array.isArray(v) ? v.filter(x => x && typeof x === "object") : [] } catch (e) { root.clipPins = [] } }
     }
@@ -1092,12 +1153,12 @@ ShellRoot {
     property var snippets: ({ notes: "", list: [] })
     property var snipDraft: null         // { text
     readonly property string snippetsPath: root.home + "/.local/share/nexus/snippets.md"
-    FileView {
+    SafeFile {
         id: snippetsFile
         path: root.snippetsPath
-        printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
+        label: "snippets"
+        kind: "text"
+        watch: true
         onLoaded: { root.snippets = Snippets.parse(text()); if (root.open && root.mode === "clip") root.rebuild() }
         onLoadFailed: root.snippets = ({ notes: "", list: [] })
     }
@@ -1122,7 +1183,9 @@ ShellRoot {
     }
     function snipFromClip(it) {
         if (it.pin !== undefined) { snipAsk(it.text, ""); return }
-        runP("snip", ["sh", "-c", 'cliphist decode "$1" | head -c 65536', "sh", it.id], out => snipAsk(out, ""))
+        act(["cliphist", "decode", it.id], "That entry is no longer in the history", out => {
+            if (out.length > maxKeep) failed("Too long for a snippet (more than 1 MB)"); else snipAsk(out, "")
+        })
     }
     function snipCancel() { snipDraft = null; input.text = ""; onQueryEdited("") }
     function snipSave() {
@@ -1222,11 +1285,15 @@ ShellRoot {
     // Ctrl+Shift+V as Ctrl+Shift+Escape (task manager bind).
     function clipCopy(it, paste) {
         let src
-        if (it.pin !== undefined) src = it.image ? 'wl-copy < "$2"' : 'printf %s "$2" | wl-copy'
-        else src = 'cliphist decode "$1" | wl-copy'
-        const pasteSh = ' && c=$(hyprctl activewindow -j | jq -r ".class // empty");' +
+        // read first, copy then: an entry that is gone from the history must not empty the clipboard
+        const bad = ' || { "$3" --say "Couldn\'t copy it" "The clipboard is unchanged."; exit 1; }'
+        if (it.pin !== undefined) src = (it.image ? '[ -s "$2" ] && wl-copy < "$2"' : 'printf %s "$2" | wl-copy') + bad
+        else src = 'f=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/nexus-clip.XXXXXX") || exit 1; trap \'rm -f "$f"\' EXIT;' +
+            ' cliphist decode "$1" > "$f" 2>/dev/null && [ -s "$f" ] || { "$3" --say "That entry is no longer in the history" "The clipboard is unchanged."; exit 1; };' +
+            ' wl-copy < "$f"' + bad
+        const pasteSh = '; "$3" --window "$4" || exit 0; c=$(hyprctl activewindow -j | jq -r ".class // empty");' +
             ' case "$c" in "") ;; kitty|*[Tt]erm*|Alacritty|foot|com.mitchellh.ghostty) ydotool key 29:1 42:1 47:1 47:0 42:0 29:0 ;; *) ydotool key 29:1 47:1 47:0 29:0 ;; esac'
-        const cmd = ["sh", "-c", src + (paste ? pasteSh : ""), "sh", it.id ?? "", it.image || it.text || ""]
+        const cmd = ["sh", "-c", src + (paste ? pasteSh : ""), "sh", it.id ?? "", it.image || it.text || "", nxdo, prevAddr]
         hide()
         if (paste) runAfterClose(cmd)
         else Quickshell.execDetached(cmd)
@@ -1234,37 +1301,46 @@ ShellRoot {
     function pastePlain(it) {
         hide()
         const bin = root.home + "/.local/bin/nexus-paste-plain"
-        runAfterClose(it.pin !== undefined ? [bin, "--text", it.text] : [bin, "--id", it.id])
+        runAfterClose(["env", "NEXUS_PASTE_TO=" + prevAddr, bin].concat(it.pin !== undefined ? ["--text", it.text] : ["--id", it.id]))
     }
     function clipTogglePin(it) {
         if (it.pin !== undefined) {
-            clipPins = clipPins.filter((p, i) => i !== it.pin)
+            // by its content: the row's number is old when the list changed since it was drawn
+            const same = p => it.image ? p.image === it.image : !p.image && p.text === it.text
+            const at = clipPins[it.pin] && same(clipPins[it.pin]) ? it.pin : clipPins.findIndex(same)
+            if (at < 0) return
+            clipPins = clipPins.filter((p, i) => i !== at)
             savePins(); rebuild(); flash("Unpinned")
         } else if (it.isImage) {
             const path = root.home + "/.local/share/nexus/clip-pins/" + it.id + "-" + Date.now() + ".png"
-            Quickshell.execDetached(["sh", "-c", 'mkdir -p "${2%/*}"; cliphist decode "$1" > "$2"', "sh", it.id, path])
-            clipPins = [{ image: path }].concat(clipPins)
-            savePins(); rebuild(); flash("Pinned")
+            act(["sh", "-c", 'mkdir -p "${2%/*}" && cliphist decode "$1" > "$2" && [ -s "$2" ] || { rm -f "$2"; exit 1; }', "sh", it.id, path], "Couldn't pin the picture", () => {
+                clipPins = [{ image: path }].concat(clipPins)
+                savePins(); rebuild(); flash("Pinned")
+            })
         } else {
-            runP("pin", ["sh", "-c", 'cliphist decode "$1" | head -c 65536', "sh", it.id], out => {
+            act(["cliphist", "decode", it.id], "Couldn't pin it: the entry is gone from the history", out => {
+                if (!out || out.length > maxKeep) { failed(out ? "Too long to pin (more than 1 MB)" : "Couldn't pin an empty entry"); return }
                 clipPins = [{ text: out }].concat(clipPins.filter(p => p.text !== out))
                 savePins(); rebuild(); flash("Pinned")
             })
         }
     }
+    readonly property int maxKeep: 1048576   // pins and snippets are kept whole or not at all, never cut short
     // wipe cliphist, the live clipboard and cached thumbnails; pinned entries stay
     function clipClearAll() {
-        Quickshell.execDetached(["sh", "-c", 'cliphist wipe; wl-copy --clear; rm -rf -- "$1" "$2"', "sh", root.thumbDir, root.oldThumbDir])
-        homeClips = []
-        clips = []; clipsLoaded = true; clipDetail = ""; clipDetailId = ""
-        if (root.open) rebuild()
-        flash("Clipboard history cleared")
+        act(["sh", "-c", 'cliphist wipe && wl-copy --clear && rm -rf -- "$1" "$2"', "sh", root.thumbDir, root.oldThumbDir], "The clipboard history was NOT cleared", () => {
+            homeClips = []
+            clips = []; clipsLoaded = true; clipDetail = ""; clipDetailId = ""
+            if (root.open) rebuild()
+            flash("Clipboard history cleared")
+        })
     }
     function clipDelete(it) {
         if (it.pin !== undefined) { clipTogglePin(it); return }
-        Quickshell.execDetached(["sh", "-c", 'printf "%s\\t\\n" "$1" | cliphist delete', "sh", it.id])
-        clips = clips.filter(c => c.id !== it.id)
-        rebuild(); flash("Deleted")
+        act(["sh", "-c", 'printf "%s\\t\\n" "$1" | cliphist delete', "sh", it.id], "Couldn't delete it", () => {
+            clips = clips.filter(c => c.id !== it.id)
+            rebuild(); flash("Deleted")
+        })
     }
     Timer {
         id: clipDetailTimer
@@ -1405,6 +1481,8 @@ ShellRoot {
             rebuild()
         })
     }
+    // an app may ask to save first, or refuse: the list shows what is really there
+    Timer { id: closedTimer; interval: 500; onTriggered: { root.windowsLoaded = false; root.loadWindows() } }
     function windowItems(q, max, sec, minScore) {
         const hits = []
         for (const w of windows) {
@@ -1477,7 +1555,7 @@ ShellRoot {
     }
     function serviceLogs(it) {
         hide()
-        Quickshell.execDetached(["kitty", "--title", it.title + " logs", "journalctl"].concat(it.user ? ["--user"] : []).concat(["-u", it.unit, "-n", "200", "-f"]))
+        launch(["kitty", "--title", it.title + " logs", "journalctl"].concat(it.user ? ["--user"] : []).concat(["-u", it.unit, "-n", "200", "-f"]), "Couldn't open the logs")
     }
 
     // ---------- translate (translate-shell) ----------
@@ -1541,10 +1619,12 @@ ShellRoot {
     readonly property bool clipWide: mode === "clip" && items.some(i => i.tall)   // the wide icon column only when a picture is listed
     readonly property bool emptyView: items.length === 1 && items[0].kind === "info" && mode !== "out" && mode !== "emoji"
 
+    readonly property bool decimalComma: Qt.locale().decimalPoint === ","
     function calcResult(raw, forced) {
         if (prefs.calculator === false && !forced) return null
-        const instant = Calc.looksArithmetic(raw) ? Calc.evaluate(raw) : null
-        if (instant !== null) return { value: instant, expr: raw }
+        const instant = Calc.looksArithmetic(raw) ? Calc.evaluate(raw, decimalComma) : null
+        // a comma can mean two things: show the sum as it was read ("12*7.5")
+        if (instant !== null) return { value: decimalComma ? instant.replace(".", ",") : instant, expr: raw.includes(",") && !decimalComma ? Calc.read(raw, false).trim() : raw }
         if (calcFor === raw && calcValue !== "") return { value: calcValue, expr: raw }
         if (calcValue !== "" && raw.startsWith(calcFor) && (forced || Calc.looksQalc(raw))) return { value: calcValue, expr: calcFor } // keep while qalc catches up
         return null
@@ -1556,7 +1636,7 @@ ShellRoot {
         const calc = raw ? calcResult(raw, true) : null
         if (calc) out.push(mk({ key: "calc", section: "Calculator", title: shortNum(calc.value), subtitle: calc.expr + (shortNum(calc.value) !== calc.value ? "  ·  " + calc.value : ""), glyph: "calculate", kind: "calc", value: calc.value, expr: calc.expr }))
         if (tzFor === raw && tzValue) out.push(mk({ key: "tz", section: "Time", title: tzValue, subtitle: tzSub, glyph: "schedule", kind: "calc", value: tzValue, expr: raw }))
-        const failed = raw && (calcFailFor === raw || (Calc.looksArithmetic(raw) && Calc.evaluate(raw) === null))
+        const failed = raw && (calcFailFor === raw || (Calc.looksArithmetic(raw) && Calc.evaluate(raw, decimalComma) === null))
         if (!out.length) out.push(failed ? info("No result for “" + raw + "”", "Try 5 km to mi  ·  10 usd to eur  ·  sqrt(2)*pi  ·  time in tokyo", "calculate")
                                          : info(raw ? "…" : "5 km to mi  ·  10 usd to eur  ·  sqrt(2)*pi  ·  time in tokyo  ·  now to UTC+9"))
         return out
@@ -1597,9 +1677,11 @@ ShellRoot {
         case "tr": out = trItems(raw); break
         case "calc": out = calcItems(raw); break
         case "files":
-            out = fileItems(q, 40, "Files")
+            out = fileItems(q, 40, fileIndexNote ? "Files  ·  the list is not complete" : "Files")
+            if (out.length && fileIndexNote) out.push(Object.assign(info("Some files are not listed"), { subtitle: fileIndexNote }))
             if (!out.length) out = [!q ? info("Type a file or folder name", "Searches your home folder  ·  hidden folders are skipped", "folder_open")
-                                    : fileIndexLoaded ? info("No files found", "The index refreshes every 10 minutes", "search_off")
+                                    : fileIndexLoaded ? info("No files found", fileIndexNote ? fileIndexNote + ". The deepest ones in the biggest folders are left out." : "The index refreshes every 10 minutes", "search_off")
+                                    : fileIndexFailed ? info("Files can't be searched now", "The list of files couldn't be made. Spotlight tries again later.", "error")
                                     : info("Indexing files…", "", "hourglass_empty")]
             break
         case "out":
@@ -1608,6 +1690,7 @@ ShellRoot {
             break
         case "emoji": {
             emojiShown = emojiItems(q)
+            if (!emojiShown.length && !q && view !== "emoji") return     // still being read: the page before stays as it is
             emojiModel.clear()
             for (const it of emojiShown) emojiModel.append({ e: it.emoji })
             selAnim = false
@@ -1667,69 +1750,68 @@ ShellRoot {
         return out
     }
 
-    function mixedItems(raw, q) {
+    function mixedItems(raw, q, corrected) {
         const out = []
         const calc = calcResult(raw, false)
         const tz = tzFor === raw && tzValue ? tzValue : ""
 
         // applications
         const seen = {}
-        let apps = []
-        for (const e of (prefs.apps ? DesktopEntries.applications.values : [])) {
-            const s = appScore(e, q)
-            if (s <= 0 || seen[e.name]) continue
-            seen[e.name] = true
-            apps.push({ e: e, s: s, typo: appIsTypo(e, q) })
+        const apps = []
+        for (const a of (prefs.apps ? rankApps : [])) {
+            const s = appScore(a, q)
+            if (s <= 0 || seen[a.name]) continue
+            seen[a.name] = true
+            const typo = s <= 300 && appIsTypo(a.e, q)
+            apps.push({ s: s, typo: typo, order: 0, key: "app:" + a.id, item: sec => mk({ key: "app:" + a.id, section: sec, title: a.name, subtitle: Rank.about(a), icon: iconUrl(a.e.icon, "application-x-executable"), kind: "app", entry: a.e, typo: typo }) })
         }
-        apps.sort((a, b) => b.s - a.s)
 
-        // commands (system, modes, settings pages, scripts)
+        // commands (system, modes, scripts), settings, and what is not installed but asked for ("chrome" without a browser)
         const cmds = []
-        if (prefs.system !== false)
-            for (const c of allCommands()) { const s = cmdScore(c, q); if (s > 0) cmds.push({ c: c, s: s }) }
-        cmds.sort((a, b) => b.s - a.s)
-        const safeCmds = cmds.filter(x => !x.c.confirm || lower(x.c.name) === q || x.c.keys.some(k => k === q && k.includes(" ")))
-
-        const appItem = (x, sec) => mk({ key: "app:" + x.e.id, section: sec, title: x.e.name, icon: iconUrl(x.e.icon, "application-x-executable"), kind: "app", entry: x.e, typo: !!x.typo })
+        const cmd = (c, s, order) => cmds.push({ c: c, s: s, order: order, key: "cmd:" + c.id, item: sec => cmdItem(c, sec) })
+        if (prefs.system !== false) {
+            for (const c of allCommands()) if (!c.page) { const s = cmdScore(c, q); if (s > 0) cmd(c, s, 1) }
+            for (const x of settingItems(q, 5)) cmd(x.c, x.s, 2)
+        }
+        if (canGetApps) for (const o of Rank.offers(q, rankApps)) cmd(getCommand(o.kind, o.name), o.score, 3)
+        // best first; the same words always give the same order
+        const byScore = (a, b) => b.s - a.s || a.order - b.order || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
+        apps.sort(byScore)
+        cmds.sort(byScore)
+        const safe = x => !x.c.confirm || lower(x.c.name) === q || x.c.keys.some(k => k === q && k.includes(" ")) || cmdBegun(x.c, q)
 
         const fileHits = prefs.files && q.length >= 2 ? fileItems(q, 40, "Files") : []
+        // letters inside a word of a file name ("chrome" in "Night monochrome"): listed, never what Enter opens by itself
+        for (const f of fileHits) if (!q.includes("/") && Rank.text(Rank.plain(f.title), Rank.plain(q)) < 700) f.typo = true
         const fileTop = fileHits.length ? files.find(f => f.depth <= 2 && lower(f.path.split("/").pop()).startsWith(q) && "file:" + f.path === fileHits[0].key) : null
 
-        // top hit: reminder > calculator > time > strong app > exact command > shallow file prefix > decent app > good command
+        // top hit: reminder > calculator > time > the best of apps, commands and settings > a file whose name starts like this
         let topKey = ""
         const rem = remindItems(raw)
         for (const x of rem) out.push(x)
+        const best = apps.filter(x => x.s >= 450).concat(cmds.filter(safe)).sort(byScore)[0]
         if (rem.length) topKey = rem[0].key
         else if (calc) { out.push(mk({ key: "calc", section: "Top Hit", title: shortNum(calc.value), subtitle: calc.expr + (shortNum(calc.value) !== calc.value ? "  ·  " + calc.value : ""), glyph: "calculate", kind: "calc", value: calc.value, expr: calc.expr })); topKey = "calc" }
         else if (tz) { out.push(mk({ key: "tz", section: "Top Hit", title: tz, subtitle: tzSub, glyph: "schedule", kind: "calc", value: tz, expr: raw })); topKey = "tz" }
-        else if (apps.length && apps[0].s >= 650 && !apps[0].typo) { out.push(appItem(apps[0], "Top Hit")); topKey = "app:" + apps[0].e.id }
-        else if (safeCmds.length && safeCmds[0].s >= 850 && !(safeCmds[0].c.low && !lower(safeCmds[0].c.name).includes(q))) { out.push(cmdItem(safeCmds[0].c, "Top Hit")); topKey = "cmd:" + safeCmds[0].c.id }
+        else if (best && (best.s >= 700 || !fileTop)) { out.push(best.item("Top Hit")); topKey = best.key }
         else if (fileTop) { out.push(fileItem(fileTop, "Top Hit")); topKey = "file:" + fileTop.path }
-        else if (apps.length && apps[0].s >= 450 && !apps[0].typo) { out.push(appItem(apps[0], "Top Hit")); topKey = "app:" + apps[0].e.id }
-        else if (safeCmds.length && safeCmds[0].s >= 700 && !safeCmds[0].c.confirm) { out.push(cmdItem(safeCmds[0].c, "Top Hit")); topKey = "cmd:" + safeCmds[0].c.id }
 
         // a snippet whose name starts with what was typed
         if (q.length >= 2) for (const x of snippets.list.filter(x => lower(x.name).startsWith(q)).slice(0, 3)) out.push(snipRow(x, "Snippets"))
         let n = 0
-        const didYouMean = []
+        const didYouMean = [], listApps = [], listCmds = []
         for (const x of apps) {
-            if ("app:" + x.e.id === topKey) continue
-            if (x.typo) { if (didYouMean.length < 2) didYouMean.push(appItem(x, "Did you mean")); continue }
+            if (x.key === topKey) continue
+            if (x.typo) { if (didYouMean.length < 2) didYouMean.push(x.item("Did you mean")); continue }
             if (n++ >= maxApps) break
-            out.push(appItem(x, "Apps"))
+            listApps.push(x)
         }
-        // a setting named after the query comes before pages that only list the word ("cursor": Cursor size)
-        const rows = prefs.system !== false ? settingItems(q, 4, "Settings") : []
-        const next = cmds.find(x => "cmd:" + x.c.id !== topKey)
-        const rowsFirst = rows.length > 0 && rows[0].rowRank <= 1 && !!next && !!next.c.low && !lower(next.c.name).includes(q)
-        if (rowsFirst) for (const x of rows) out.push(x)
-        n = 0
-        for (const x of cmds) {
-            if ("cmd:" + x.c.id === topKey) continue
-            if (n++ >= 5) break
-            out.push(cmdItem(x.c, "Commands"))
-        }
-        if (!rowsFirst) for (const x of rows) out.push(x)
+        for (const x of cmds) if (x.key !== topKey && listCmds.length < 6) listCmds.push(x)
+        // programs first, unless a command or setting fits much better than the best of them
+        const cmdsFirst = listCmds.length > 0 && (!listApps.length || (listApps[0].s < 700 && listCmds[0].s >= 700))
+        if (cmdsFirst) for (const x of listCmds) out.push(x.item("Commands and settings"))
+        for (const x of listApps) out.push(x.item("Apps"))
+        if (!cmdsFirst) for (const x of listCmds) out.push(x.item("Commands and settings"))
         if (q.length >= 2) for (const w of windowItems(q, 3, "Windows", 500)) out.push(w)
         n = 0
         for (const f of fileHits) {
@@ -1737,8 +1819,21 @@ ShellRoot {
             if (n++ >= maxFiles) break
             out.push(f)
         }
+        if (!out.length && !corrected) { // nothing fits: a typing mistake?
+            const names = rankApps.map(a => a.name).concat(...allCommands().filter(c => !c.page).map(c => [c.name].concat(c.keys)))
+            const word = Rank.correct(q, names)
+            if (word) for (const x of mixedItems(word, word, true)) {
+                if (["web", "info", "file", "calc"].includes(x.kind) || out.length >= 6) continue
+                x.section = "Did you mean “" + word + "”?"
+                if (x.kind === "cmd") x.typo = !x.cmd.page && !x.cmd.id.startsWith("mode:") // never runs an action by Enter alone
+                out.push(x)
+            }
+        }
+        if (corrected) return out
         if (!out.length) for (const d of didYouMean) if (lower(d.title)[0] === q[0] || lower((d.entry.command ?? [])[0]).split("/").pop()[0] === q[0]) out.push(d)
-        if (prefs.web) out.push(mk({ key: "web", section: "Web", title: "Search the web for “" + raw + "”", icon: iconUrl(DesktopEntries.byId("brave-browser") ? "brave-browser" : "web-browser", "web-browser"), kind: "web" }))
+        const browser = Rank.has("web", rankApps)
+        if (prefs.web && (browser || canGetApps)) out.push(mk({ key: "web", section: "Web", title: "Search the web for “" + raw + "”", subtitle: browser ? "" : "Needs a web browser: shows which ones you can get",
+            icon: iconUrl(DesktopEntries.byId("brave-browser") ? "brave-browser" : "web-browser", "web-browser"), kind: "web", noBrowser: !browser }))
         if (!out.length) out.push(info("No results for “" + raw + "”", "Check the spelling, or try fewer letters", "search_off"))
         return out
     }
@@ -1865,7 +1960,7 @@ ShellRoot {
     }
     function qalcExpr(q) {
         // "15% of 200" -> 30 (qalc reads "of" as a unit: "rem(15, 1 B)")
-        q = q.replace(/^(\s*[\d.,]+\s*%)\s+of\s+/i, "$1 * ")
+        q = q.replace(/^(\s*[\d.,]+\s*)(?:%|per ?cent)\s+of\s+/i, "$1% * ")
         const m = /^(\s*[$€£¥৳]?\s*[\d.,]+\s*[a-zA-Z°$€£¥৳]*)\s+(in|to)\s+([a-zA-Z°$€£¥৳][a-zA-Z°$€£¥৳ ]*?)\s*$/i.exec(q)
         if (!m) return q
         // data sizes: qalc reads lower-case "kb" / "mb" as kilobarn / millibarn ("500 kb to mb" -> "500000000 mb")
@@ -1915,11 +2010,16 @@ ShellRoot {
             // finished stream: the caller waited forever ("…" calc row, "Running …" output). Report empty output.
             property bool started: false
             property bool fin: false
+            property int code: -1      // the exit code arrives apart from the output: done(text, code) waits for both
+            property bool ended: false
+            function finish(c) { if (proc.fin) return; proc.fin = true; proc.done(col.text, c); proc.destroy() }
             running: true
             onStarted: proc.started = true
-            onRunningChanged: if (!running && !proc.started && !proc.fin) { proc.fin = true; proc.done(""); proc.destroy() }
+            onRunningChanged: if (!running && !proc.started) proc.finish(127)
+            onExited: c => { proc.code = c; if (proc.ended) proc.finish(c) }
             stdout: StdioCollector {
-                onStreamFinished: { if (proc.fin) return; proc.fin = true; proc.done(text); proc.destroy() }
+                id: col
+                onStreamFinished: { proc.ended = true; if (proc.code >= 0) proc.finish(proc.code) }
             }
         }
     }
@@ -1929,10 +2029,32 @@ ShellRoot {
     readonly property var cur: mode === "emoji" ? (emojiShown[emojiSel] ?? null) : (items[list.currentIndex] ?? null)
     onCurChanged: { if (mode === "clip") clipDetailTimer.restart() }
 
-    function copyClose(text) { hide(); Quickshell.execDetached(["wl-copy", "--", text]) }
-    function typeText(text) { hide(); runAfterClose(["sh", "-c", 'wtype -- "$1" || wl-copy -- "$1"', "sh", text]) }
+    function copyClose(text) { hide(); Quickshell.execDetached([nxdo, "--wait", "Couldn't copy it", "--", "wl-copy", "--", text]) }
+    function typeText(text) { hide(); runAfterClose(["sh", "-c", '"$2" --window "$3" && wtype -- "$1" || wl-copy -- "$1" || "$2" --say "Couldn\'t type or copy it"', "sh", text, nxdo, prevAddr]) }
     function cleanNum(v) { return (v ?? "").replace(/−/g, "-") }
-    function flash(t) { toast = t; toastTimer.restart() }
+    function flash(t, bad) { toast = t; toastBad = !!bad; toastTimer.interval = bad ? 4000 : 1400; toastTimer.restart() }
+    // ---------- what the user asked for did not work: always said, in the footer while the panel is open, else as a
+    // notification (~/.local/bin/nexus-do, shared with the shell and the key bindings)
+    readonly property string nxdo: root.home + "/.local/bin/nexus-do"
+    function failed(t) { if (root.open) root.flash(t, true); else Quickshell.execDetached([root.nxdo, "--say", t]) }
+    // a short command: ok(out) only when it worked. Never cancelled by the next one (runP is, that is for searches)
+    function act(cmd, fail, ok) { root.run(cmd, (out, code) => { if (code !== 0) root.failed(fail); else if (ok) ok(out) }) }
+    // an app, file or page that opens after the panel has gone
+    function launch(cmd, fail) { Quickshell.execDetached([root.nxdo, fail, "--"].concat(cmd)) }
+    function fileUri(path) { return "file://" + path.split("/").map(encodeURIComponent).join("/") }
+    // switches run one after the other: a second press must not stop the first one half way
+    property var switches: []
+    function runSwitch(c) { switches.push(c); if (switches.length === 1) nextSwitch() }
+    function nextSwitch() {
+        const c = switches[0]
+        if (!c) return
+        // the limit: one that hangs (bluetoothctl without its service) must not hold up the others for ever
+        run(["timeout", "10", "sh", "-c", c.sh], (out, code) => {
+            if (code !== 0) failed((code === 124 ? "No answer: " : "Didn't work: ") + c.name)
+            else flash(out.trim() || c.name)
+            switches.shift(); nextSwitch()
+        })
+    }
     // typing leaves up to 10 MB of used-up script memory: collected once (10 ms), a while after closing
     Timer { interval: 20000; running: !root.open && !root.shown; onTriggered: gc() }
     Timer { id: toastTimer; interval: 1400; onTriggered: root.toast = "" }
@@ -1961,15 +2083,15 @@ ShellRoot {
                 Quickshell.execDetached([home + "/.local/bin/nexus-reminder", "add", "@" + Math.round(r.at / 1000), r.text])
             })]
         case "pending":
-            return [A("Cancel reminder", ["enter", "del"], "alarm_off", () => runP("remindcancel", [home + "/.local/bin/nexus-reminder", "cancel", it.rid], () => { loadReminders(); flash("Reminder cancelled") }), { confirm: true }),
+            return [A("Cancel reminder", ["enter", "del"], "alarm_off", () => act([home + "/.local/bin/nexus-reminder", "cancel", it.rid], "The reminder was NOT cancelled", () => { loadReminders(); flash("Reminder cancelled") }), { confirm: true }),
                     A("Copy text", ["ctrl+c"], "content_copy", () => copyClose(it.title))]
         case "file": {
             const dir = it.path.replace(/\/[^/]*$/, "")
-            return [A("Open", ["enter"], "open_in_new", () => { hide(); Quickshell.execDetached(["xdg-open", it.path]) }),
-                    A("Reveal in Files", ["ctrl+enter"], "folder_open", () => { hide(); Quickshell.execDetached(["nautilus", "--select", it.path]) }),
+            return [A("Open", ["enter"], "open_in_new", () => { hide(); launch(["xdg-open", it.path], "Couldn't open " + it.path.split("/").pop()) }),
+                    A("Reveal in Files", ["ctrl+enter"], "folder_open", () => { hide(); launch(["nautilus", "--select", it.path], "Couldn't show the file") }),
                     A("Copy path", ["ctrl+c"], "content_copy", () => copyClose(it.path)),
-                    A("Copy file", ["ctrl+shift+c"], "file_copy", () => { hide(); Quickshell.execDetached(["sh", "-c", 'printf "file://%s\\n" "$1" | wl-copy -t text/uri-list', "sh", it.path]) }),
-                    A("Open terminal here", ["ctrl+t"], "terminal", () => { hide(); Quickshell.execDetached(["kitty", "--directory", it.dir ? it.path : dir]) })]
+                    A("Copy file", ["ctrl+shift+c"], "file_copy", () => { hide(); Quickshell.execDetached([nxdo, "--wait", "Couldn't copy the file", "--", "sh", "-c", 'printf "%s\\r\\n" "$1" | wl-copy -t text/uri-list', "sh", fileUri(it.path)]) }),
+                    A("Open terminal here", ["ctrl+t"], "terminal", () => { hide(); launch(["kitty", "--directory", it.dir ? it.path : dir], "Couldn't open a terminal") })]
         }
         case "clip":
             return [A("Paste", ["enter"], "content_paste", () => clipCopy(it, true)),
@@ -1983,7 +2105,7 @@ ShellRoot {
             return [A("Paste", ["enter", "shift+enter"], "content_paste", () => pastePlain({ pin: true, text: it.text })),
                     A("Copy", ["ctrl+enter", "ctrl+c"], "content_copy", () => copyClose(it.text)),
                     A("Rename", ["ctrl+r"], "edit", () => snipAsk(it.text, it.title)),
-                    A("Edit snippets file", ["ctrl+e"], "edit_note", () => { hide(); Quickshell.execDetached(["kitty", "micro", snippetsPath]) }),
+                    A("Edit snippets file", ["ctrl+e"], "edit_note", () => { hide(); launch(["kitty", "micro", snippetsPath], "Couldn't open the editor") }),
                     A("Delete", ["del"], "delete", () => { saveSnippets(Snippets.remove(snippets, it.title)); rebuild(); flash("Deleted") }, { confirm: true })]
         case "snipsave":
             return [A("Save", ["enter"], "save", () => snipSave())]
@@ -1994,10 +2116,10 @@ ShellRoot {
             return [A("Bring here and focus", ["enter"], "move_down", () => focusWindow(it, true)),
                     A("Go to window", ["ctrl+enter"], "arrow_outward", () => focusWindow(it, false)),
                     A("Copy title", ["ctrl+c"], "content_copy", () => copyClose(it.title)),
-                    A("Close window", ["ctrl+w"], "close", () => { Hyprland.dispatch(`hl.dsp.window.close({ window = "address:${it.addr}" })`); windows = windows.filter(w => w.addr !== it.addr); rebuild(); flash("Closed") })]
+                    A("Close window", ["ctrl+w"], "close", () => { Hyprland.dispatch(`hl.dsp.window.close({ window = "address:${it.addr}" })`); flash("Asked it to close"); closedTimer.restart() })]
         case "svc":
             return [A("View logs", ["enter"], "receipt_long", () => serviceLogs(it)),
-                    A("Show status", ["ctrl+enter"], "info", () => { hide(); Quickshell.execDetached(["kitty", "--hold", "systemctl"].concat(it.user ? ["--user"] : []).concat(["status", "--no-pager", it.unit])) }),
+                    A("Show status", ["ctrl+enter"], "info", () => { hide(); launch(["kitty", "--hold", "systemctl"].concat(it.user ? ["--user"] : []).concat(["status", "--no-pager", it.unit]), "Couldn't open a terminal") }),
                     A("Copy status", ["ctrl+c"], "content_copy", () => copyClose(it.unit + ": " + it.status))]
         case "cmd": {
             const c = it.cmd
@@ -2005,17 +2127,18 @@ ShellRoot {
             const pinned = homePins().includes(c.id)
             if (!c.confirm && !c.id.startsWith("row:")) acts.push(A(pinned ? "Remove from Home" : "Pin to Home", ["ctrl+shift+p"], "push_pin", () => setHomePin(c.id, !pinned)))
             if (c.script) {
-                acts.push(A("Edit script", ["ctrl+e"], "edit", () => { hide(); Quickshell.execDetached(["kitty", "micro", c.script]) }))
-                acts.push(A("Reveal in Files", ["ctrl+enter"], "folder_open", () => { hide(); Quickshell.execDetached(["nautilus", "--select", c.script]) }))
+                acts.push(A("Edit script", ["ctrl+e"], "edit", () => { hide(); launch(["kitty", "micro", c.script], "Couldn't open the editor") }))
+                acts.push(A("Reveal in Files", ["ctrl+enter"], "folder_open", () => { hide(); launch(["nautilus", "--select", c.script], "Couldn't show the file") }))
             }
             return acts
         }
         case "tr":
             return [A("Copy translation", ["enter", "ctrl+c"], "content_copy", () => copyClose(it.value)),
                     A("Paste translation", ["ctrl+enter"], "content_paste", () => typeText(it.value)),
-                    A("Open in browser", ["ctrl+o"], "open_in_new", () => { hide(); Quickshell.execDetached(["xdg-open", "https://translate.google.com/?sl=auto&tl=" + it.lang + "&text=" + encodeURIComponent(it.text)]) })]
+                    A("Open in browser", ["ctrl+o"], "open_in_new", () => { hide(); launch(["xdg-open", "https://translate.google.com/?sl=auto&tl=" + it.lang + "&text=" + encodeURIComponent(it.text)], "Couldn't open the browser") })]
         case "web":
-            return [A("Search", ["enter"], "travel_explore", () => { hide(); Quickshell.execDetached(["xdg-open", (prefs.webSearchUrl || "https://www.google.com/search?q=") + encodeURIComponent(root.query)]) }),
+            if (it.noBrowser) return [A("Get a web browser", ["enter"], "download", () => { hide(); Quickshell.execDetached([home + "/.local/bin/nexus-open", "https://duckduckgo.com/?q=" + encodeURIComponent(query)]) })]
+            return [A("Search", ["enter"], "travel_explore", () => { hide(); launch(["xdg-open", (prefs.webSearchUrl || "https://www.google.com/search?q=") + encodeURIComponent(root.query)], "Couldn't open the browser") }),
                     A("Copy query", ["ctrl+c"], "content_copy", () => copyClose(root.query))]
         case "out":
             if (outMarkdown) return [A("Copy all", ["enter", "ctrl+c"], "select_all", () => copyClose(outText))]
@@ -2035,9 +2158,11 @@ ShellRoot {
         if (a.confirm && !(confirmKey === it.key && confirmAct?.label === a.label)) {
             confirmKey = it.key
             confirmAct = a
+            confirmAt = Date.now()
             confirmTimer.restart()
             return
         }
+        if (a.confirm && Date.now() - confirmAt < 300) { confirmAt = Date.now(); return }   // a double press, or many, is not an answer
         confirmKey = ""
         a.fn()
     }
@@ -2070,6 +2195,7 @@ ShellRoot {
         const k = event.key
         const ctrl = !!(event.modifiers & Qt.ControlModifier)
         const shift = !!(event.modifiers & Qt.ShiftModifier)
+        if (k === Qt.Key_Escape && dragArea.dragging) { event.accepted = true; dragArea.giveUp(); return }
         // Ctrl+1..8 = rail entries in order (DMS LauncherKeybinds: the digit row by physical key,
         // so it also works where the row types &é"… ; xkb keycodes 10..17 are the keys 1..8)
         if (ctrl && !menuEntry) {
@@ -2126,6 +2252,8 @@ ShellRoot {
         if (k === Qt.Key_Backspace && input.text.length === 0 && mode) { leaveMode(); return }
         if (ctrl && k === Qt.Key_K) { openActions(); return }
         const id = keyId(k, ctrl, shift)
+        // a key held down repeats: it must not answer its own question ("Clear all history" twice) or delete row after row
+        if (event.isAutoRepeat && id && (id === "enter" || confirmKey !== "" || (id.endsWith("del") && input.cursorPosition >= input.text.length))) return
         const textOwns = (id === "del" && input.cursorPosition < input.text.length) || (id === "ctrl+c" && input.selectedText.length > 0)
         if (id && !textOwns && trigger(id)) return
         const em = mode === "emoji"
@@ -2257,6 +2385,28 @@ ShellRoot {
     }
 
     // ---------- UI ----------
+    Variants { // the other screens, only while the grab rests
+        id: catchers
+        model: root.open && root.catching ? Quickshell.screens.filter(s => s.name !== root.targetScreen?.name) : []
+        PanelWindow {
+            id: other
+            required property var modelData
+            readonly property var osk: root.osk && root.osk.screen === modelData.name ? root.osk : null
+            readonly property var oskButton: root.oskButtons.find(b => b.screen === modelData.name) ?? null
+            screen: modelData
+            color: "transparent"
+            WlrLayershell.namespace: "spotlight-outside"
+            WlrLayershell.layer: WlrLayer.Overlay
+            exclusionMode: ExclusionMode.Ignore
+            anchors { top: true; bottom: true; left: true; right: true }
+            mask: Region {
+                item: otherCatch
+                Region { intersection: Intersection.Subtract; x: other.osk?.x ?? 0; y: other.osk?.y ?? 0; width: other.osk?.width ?? 0; height: other.osk?.height ?? 0 }
+                Region { intersection: Intersection.Subtract; x: other.oskButton?.x ?? 0; y: other.oskButton?.y ?? 0; width: other.oskButton?.width ?? 0; height: other.oskButton?.height ?? 0 }
+            }
+            MouseArea { id: otherCatch; anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: root.clickedOutside() }
+        }
+    }
     PanelWindow {
         id: win
         visible: root.shown || root.premap
@@ -2269,8 +2419,18 @@ ShellRoot {
         // full-screen, input-masked to the panel: the panel can be dragged anywhere and a drag
         // never leaves our surface, so it can't count as an outside click
         anchors { top: true; bottom: true; left: true; right: true }
-        mask: root.open ? panelRegion : noInput
+        mask: !root.open ? noInput : root.catching ? catchRegion : panelRegion
         Region { id: panelRegion; item: panel }
+        readonly property var osk: root.osk && root.osk.screen === screen?.name ? root.osk : null // on this screen
+        readonly property var oskButton: root.oskButtons.find(b => b.screen === screen?.name) ?? null
+        Region {
+            id: catchRegion
+            item: catcher
+            Region { intersection: Intersection.Subtract; x: win.osk?.x ?? 0; y: win.osk?.y ?? 0; width: win.osk?.width ?? 0; height: win.osk?.height ?? 0 }
+            Region { intersection: Intersection.Subtract; x: win.oskButton?.x ?? 0; y: win.oskButton?.y ?? 0; width: win.oskButton?.width ?? 0; height: win.oskButton?.height ?? 0 }
+            Region { item: panel }
+        }
+        MouseArea { id: catcher; anchors.fill: parent; enabled: root.catching; acceptedButtons: Qt.AllButtons; onPressed: root.clickedOutside() }
         Region { id: noInput }
 
         // the layer surface is 0x0 until the compositor configures it; drawing before that put the
@@ -2281,7 +2441,7 @@ ShellRoot {
 
         HyprlandFocusGrab {
             windows: [win]
-            active: root.open && root.grabOn
+            active: root.open && root.grabOn && !root.catching
             onCleared: {
                 root.lastGrabClear = Date.now()
                 if (root.open) console.info("spotlight: closed because the focus grab was cleared (click outside / another surface took focus)")
@@ -2309,9 +2469,9 @@ ShellRoot {
             id: panel
             visible: win.sized && root.shown
             // stored spot (or default), clamped so the whole panel stays on screen; if results grow past
-            // the bottom edge the panel is nudged up rather than cut off
+            // the bottom edge (or the on-screen keyboard) the panel is nudged up rather than cut off
             x: Math.max(8, Math.min(win.width - width - 8, root.posX >= 0 ? root.posX : root.curPos ? Math.round(root.curPos.fx * win.width) : win.defX))
-            y: Math.max(8, Math.min(win.height - height - 8, root.posY >= 0 ? root.posY : root.curPos ? Math.round(root.curPos.fy * win.height) : win.defY))
+            y: Math.max(8, Math.min((win.osk?.y ?? win.height) - height - 8, root.posY >= 0 ? root.posY : root.curPos ? Math.round(root.curPos.fy * win.height) : win.defY))
             width: root.panelWidth
             height: root.fieldHeight + (root.appsMode ? 1 + appsHeight + 8 : bodyShown ? 1 + bodyHeight + root.footerHeight : 0)
             readonly property bool bodyShown: !root.appsMode && (root.mode !== "" || root.items.length > 0)
@@ -2335,7 +2495,7 @@ ShellRoot {
             transform: Translate { y: panel.slide }
             ParallelAnimation {
                 id: disappear
-                Anim { target: panel; property: "slide"; to: -12; curve: panel.ease; baseDuration: 150 }
+                Anim { target: panel; property: "slide"; to: Tokens.reduceMotion ? 0 : -12; curve: panel.ease; baseDuration: 150 }
                 Anim { target: panel; property: "opacity"; to: 0; curve: panel.ease; baseDuration: 150 }
                 onFinished: root.finishClose()
             }
@@ -2391,23 +2551,43 @@ ShellRoot {
                         property real py: 0
                         property real sx: 0
                         property real sy: 0
+                        property real wasX: -1
+                        property real wasY: -1
                         property bool dragging: false
+                        property bool gaveUp: false   // until the next press of the left button
+                        // Esc, a right click or a lost pointer: the panel goes back to where it was taken
+                        function giveUp() {
+                            if (!dragging) return
+                            dragging = false; gaveUp = true
+                            if (Tokens.reduceMotion) atHome(); else glideBack.start()
+                        }
+                        function atHome() { root.posX = wasX; root.posY = wasY }
+                        ParallelAnimation {
+                            id: glideBack // not `home`: an id hides the property of that name, and every path built with it was wrong
+                            Anim { target: root; property: "posX"; to: dragArea.sx; type: Anim.StandardSmall; baseDuration: 150 }
+                            Anim { target: root; property: "posY"; to: dragArea.sy; type: Anim.StandardSmall; baseDuration: 150 }
+                            onFinished: dragArea.atHome()
+                        }
+                        onCanceled: giveUp()
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: dragging ? Qt.ClosedHandCursor : Qt.ArrowCursor
                         onPressed: m => {
                             if (m.button === Qt.RightButton) {
+                                if (dragging || (gaveUp && (pressedButtons & Qt.LeftButton))) { giveUp(); return }
                                 const c = mapToItem(content, m.x, m.y)
                                 root.menuX = Math.min(c.x, root.panelWidth - 196); root.menuY = c.y
                                 root.fieldMenu = true
                                 return
                             }
+                            if (glideBack.running) { glideBack.stop(); atHome() }
                             const p = mapToItem(null, m.x, m.y)
                             px = p.x; py = p.y; sx = panel.x; sy = panel.y
-                            dragging = false
+                            wasX = root.posX; wasY = root.posY
+                            dragging = false; gaveUp = false
                             input.forceActiveFocus()
                         }
                         onPositionChanged: m => {
-                            if (!pressed || !(pressedButtons & Qt.LeftButton)) return
+                            if (gaveUp || !pressed || !(pressedButtons & Qt.LeftButton)) return
                             const p = mapToItem(null, m.x, m.y)
                             const dx = p.x - px, dy = p.y - py
                             if (!dragging && Math.abs(dx) + Math.abs(dy) < 4) return
@@ -2416,7 +2596,7 @@ ShellRoot {
                             root.posY = Math.max(8, Math.min(win.height - panel.height - 8, sy + dy))
                         }
                         onReleased: m => {
-                            if (m.button === Qt.RightButton) return
+                            if (m.button === Qt.RightButton || gaveUp) return
                             if (dragging) root.savePosition(panel.x, panel.y)
                             else if (input.text.length) {
                                 const q = mapToItem(input, m.x, m.y)
@@ -2454,7 +2634,10 @@ ShellRoot {
                         Text {
                             id: chipText
                             anchors.centerIn: parent
-                            text: root.mode === "out" ? root.outTitle : (root.modeInfo[root.mode]?.name ?? "")
+                            readonly property string name: root.mode === "out" ? root.outTitle : (root.modeInfo[root.mode]?.name ?? "")
+                            property string last: ""
+                            onNameChanged: if (root.mode) last = name
+                            text: root.mode ? name : last     // the word it had, while the chip closes
                             font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie; font.weight: Font.Medium
                             color: root.cSelText
                         }
@@ -2525,8 +2708,9 @@ ShellRoot {
                             delegate: Rectangle {
                                 id: tile
                                 required property var modelData
+                                required property int index
                                 readonly property bool active: modelData.m === "" ? root.homeMode : modelData.m === "apps" ? root.appsMode : root.mode === modelData.m
-                                // Settings nav row: 38 px, radius verysmall, selected colSecondaryContainer, hover colLayer1Hover
+                                // Settings nav row: 38 px, radius verysmall, selected colSelected, hover colLayer1Hover
                                 Accessible.role: Accessible.PageTab
                                 Accessible.name: modelData.label
                                 Accessible.selectable: true
@@ -2550,10 +2734,13 @@ ShellRoot {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     onClicked: root.railSelect(tile.modelData.m)
+                                    property bool rested: false     // the desktop's one delay for tooltips (nexus Appearance.tooltips)
+                                    onContainsMouseChanged: rested = false
+                                    Timer { interval: 400; running: tileArea.containsMouse && !tileArea.rested; onTriggered: tileArea.rested = true }
                                 }
                                 // label bubble
                                 Rectangle {
-                                    visible: tileArea.containsMouse
+                                    visible: tileArea.rested
                                     x: parent.width + 10
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: tipText.implicitWidth + 16
@@ -2566,7 +2753,7 @@ ShellRoot {
                                     Text {
                                         id: tipText
                                         anchors.centerIn: parent
-                                        text: tile.modelData.label + "   Ctrl " + (root.railItems.indexOf(tile.modelData) + 1)
+                                        text: tile.modelData.label + "   Ctrl " + (tile.index + 1)
                                         font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie; font.weight: Font.Medium
                                         color: root.cText
                                     }
@@ -2576,8 +2763,19 @@ ShellRoot {
                     }
                 }
 
+                // What lies between the field and the footer. The lists take their new height at once and the panel glides after
+                // them: this uncovers only what the panel has room for, so no row lies on the footer or below the panel's edge.
+                Item {
+                    id: body
+                    width: parent.width
+                    height: panel.height - (footer.visible ? root.footerHeight : 0)
+                    clip: true
+                    Item { id: bodyHold; width: parent.width; height: content.height; y: root.bodyRise }
+                }
+
                 Item {
                     id: listWrap
+                    parent: bodyHold
                     y: root.fieldHeight + 1
                     x: root.railShown ? root.railW : 8
                     width: parent.width - x - 8
@@ -2601,12 +2799,20 @@ ShellRoot {
                         function onContentHeightChanged() { Qt.callLater(listWrap.updateFit) }
                         function onCountChanged() { Qt.callLater(listWrap.updateFit) }
                     }
-                    height: root.emptyView ? Math.max(root.railShown ? root.railMinH : 0, emptyCol.implicitHeight + 48)
+                    // while somebody types the panel only grows; it takes its new, smaller size once, when the typing pauses
+                    property real keptH: 0
+                    onWantHChanged: if (wantH >= keptH) keptH = wantH; else keep.restart()
+                    Timer { id: keep; interval: 700; onTriggered: listWrap.keptH = listWrap.wantH }
+                    Connections {
+                        target: root
+                        function onQueryChanged() { if (root.query) keep.restart(); else listWrap.keptH = listWrap.wantH }
+                        function onModeChanged() { listWrap.keptH = listWrap.wantH }
+                    }
+                    height: root.mode === "" && root.query && root.animateHeight ? Math.max(wantH, keptH) : wantH
+                    readonly property real wantH: root.emptyView ? Math.max(root.railShown ? root.railMinH : 0, emptyCol.implicitHeight + 48)
                           : root.detailMode ? root.modeListHeight
                           : Math.max(root.railShown ? root.railMinH : 0, overflow ? fitH : list.contentHeight + 12)
-                    opacity: root.appsMode || root.mode === "emoji" ? 0 : 1
-                    visible: opacity > 0
-                    Behavior on opacity { enabled: root.animateHeight; Anim { type: Anim.DefaultEffects } }
+                    visible: root.view === "list"
 
                     Column {
                         id: emptyCol
@@ -2752,14 +2958,14 @@ ShellRoot {
                                     width: 28; height: 28
                                     visible: !row.thumb && row.glyph.length > 0
                                     radius: Tokens.radius.verysmall
-                                    color: row.confirming ? Qt.rgba(root.cError.r, root.cError.g, root.cError.b, 0.18)
+                                    color: row.confirming ? Tokens.m3errorContainer : row.selected ? Qt.alpha(root.cSelText, 0.16)
                                                           : Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, row.kind === "info" ? 0.08 : 0.16)
                                     Text {
                                         anchors.centerIn: parent
                                         text: row.glyph
                                         font.family: Tokens.font.icon
                                         font.pixelSize: Tokens.iconSize.small
-                                        color: row.confirming ? root.cError : root.cAccent
+                                        color: row.confirming ? Tokens.m3onErrorContainer : row.selected ? root.cSelText : root.cAccent
                                     }
                                 }
                                 Text {
@@ -2805,9 +3011,7 @@ ShellRoot {
                                 font.family: Tokens.font.main
                                 font.pixelSize: Tokens.pixelSize.smallie
                                 font.weight: row.confirming ? Font.DemiBold : Font.Normal
-                                color: row.confirming ? root.cError
-                                     : row.selected ? Qt.alpha(root.cSelText, 0.75)
-                                                    : Tokens.colSubtext
+                                color: row.selected ? root.cSelText : row.confirming ? root.cError : Tokens.colSubtext
                             }
 
                             // service status
@@ -2820,8 +3024,8 @@ ShellRoot {
                                 width: 10; height: 10; radius: height / 2
                                 // running = filled success, failed = filled error, stopped = hollow ring (readable without colour)
                                 color: row.dot === "ok" ? root.cSuccess : row.dot === "err" ? root.cError : "transparent"
-                                border.width: row.dot === "off" ? 1.5 : 0
-                                border.color: Qt.rgba(root.cDim.r, root.cDim.g, root.cDim.b, 0.8)
+                                border.width: row.dot === "off" || row.selected ? 1.5 : 0
+                                border.color: row.selected ? root.cSelText : Qt.rgba(root.cDim.r, root.cDim.g, root.cDim.b, 0.8)
                                 Behavior on color { CAnim {} }
                             }
 
@@ -2997,13 +3201,12 @@ ShellRoot {
                 // emoji grid
                 Item {
                     id: egridWrap
+                    parent: bodyHold
                     y: root.fieldHeight + 1
                     x: root.railW
                     width: parent.width - x - 8
                     height: 372
-                    opacity: root.mode === "emoji" ? 1 : 0
-                    visible: opacity > 0
-                    Behavior on opacity { enabled: root.animateHeight; Anim { type: Anim.DefaultEffects } }
+                    visible: root.view === "emoji"
 
                     GridView {
                         id: egrid
@@ -3090,9 +3293,9 @@ ShellRoot {
                         id: footGlyph
                         x: 16
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.toast ? "check_circle" : (root.modeInfo[root.mode]?.glyph ?? "search")
+                        text: root.toast ? (root.toastBad ? "error" : "check_circle") : (root.modeInfo[root.mode]?.glyph ?? "search")
                         font.family: Tokens.font.icon; font.pixelSize: Tokens.iconSize.small
-                        color: root.toast ? root.cAccent : root.cDim
+                        color: root.toast ? (root.toastBad ? root.cError : root.cAccent) : root.cDim
                     }
                     Text {
                         anchors.left: footGlyph.right
@@ -3109,7 +3312,7 @@ ShellRoot {
                             : root.homeMode ? "Home  ·  cb clipboard  ·  w windows  ·  tr translate  ·  > commands"
                             : "NexusOS Spotlight"
                         font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie
-                        color: root.toast ? root.cAccent : root.cDim
+                        color: root.toast ? (root.toastBad ? root.cError : root.cAccent) : root.cDim
                     }
                     Row {
                         id: footHints
@@ -3165,7 +3368,7 @@ ShellRoot {
                     border.width: 1
                     border.color: Tokens.colHairline
                     opacity: root.actionsOpen ? 1 : 0
-                    scale: root.actionsOpen ? 1 : 0.96
+                    scale: root.actionsOpen || Tokens.reduceMotion ? 1 : 0.96
                     transformOrigin: Item.BottomRight
                     visible: opacity > 0
                     Behavior on opacity { Anim { type: Anim.DefaultEffects } }
@@ -3241,13 +3444,12 @@ ShellRoot {
                 // all applications (empty query)
                 Item {
                     id: gridWrap
+                    parent: bodyHold
                     y: root.fieldHeight + 1
                     x: root.railW
                     width: parent.width - x - 8
                     height: panel.appsHeight
-                    opacity: root.appsMode ? 1 : 0
-                    visible: opacity > 0
-                    Behavior on opacity { enabled: root.animateHeight; Anim { type: Anim.DefaultEffects } }
+                    visible: root.view === "apps"
 
                     GridView {
                         id: grid
@@ -3313,7 +3515,7 @@ ShellRoot {
                             anchors.fill: parent
                             acceptedButtons: Qt.NoButton
                             onWheel: wheel => {
-                                if (wheel.pixelDelta.y !== 0 || wheel.angleDelta.y === 0) { wheel.accepted = false; return }
+                                if (wheel.phase !== Qt.NoScrollPhase || wheel.angleDelta.y === 0) { wheel.accepted = false; return }
                                 const minY = grid.originY
                                 const maxY = Math.max(minY, grid.originY + grid.contentHeight - grid.height)
                                 const base = scrollAnim.running ? scrollAnim.to : grid.contentY

@@ -53,6 +53,7 @@ Item {
         root.thumbFailed = false
         root.thumb = ""        // set once the reader knows whether the cached thumbnail exists (no "Cannot open" per row)
         if (!root.path) return
+        if (reader.running) reader.dropped = true // it still delivers what it had read, after the new target is set
         reader.running = false
         reader.target = root.path
         reader.command = ["bash", "-c", `p="$1"
@@ -68,8 +69,10 @@ esac`, "sh", root.path, root.isDir ? "" : root.thumbFor(root.path)]
     Process {
         id: reader
         property string target: ""
+        property bool dropped: false
         stdout: StdioCollector {
             onStreamFinished: {
+                if (reader.dropped) { reader.dropped = false; return }
                 if (reader.target !== root.shownPath) return // a newer selection already started
                 const all = text.split("\n")
                 const cached = all[0] === "1"

@@ -64,11 +64,16 @@ def add(when, text):
         sys.exit(__doc__)
     if at <= now:
         sys.exit("nexus-reminder: that time has passed")
-    DIR.mkdir(parents=True, exist_ok=True)
     r = {"id": f"{at}-{time.time_ns() % 10**9}", "at": at, "text": " ".join(text.split()) or "Reminder"}
     tmp = DIR / f".{r['id']}"
-    tmp.write_text(json.dumps(r, ensure_ascii=False))
-    tmp.rename(path(r["id"]))
+    try:
+        DIR.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(json.dumps(r, ensure_ascii=False))
+        tmp.rename(path(r["id"]))
+    except OSError as e:
+        tmp.unlink(missing_ok=True)
+        notify("Couldn't set the reminder", f"{r['text']}: {e.strerror}")
+        sys.exit(1)
     if not arm(r):
         path(r["id"]).unlink()
         notify("Couldn't set the reminder", r["text"])

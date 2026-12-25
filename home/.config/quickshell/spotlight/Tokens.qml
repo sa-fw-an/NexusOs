@@ -24,17 +24,20 @@ Singleton {
         blockLoading: true
         printErrors: false     // not written yet = fallbacks
         watchChanges: true
-        onFileChanged: reload()
+        onFileChanged: { reload(); settled.restart() }
         onLoaded: { try { t.tj = JSON.parse(text()) ?? {}; t.tokensLoaded = true } catch (e) {} }
         onLoadFailed: { t.tj = ({}); t.tokensLoaded = false }
     }
     // a file that doesn't exist yet can't be watched: look for it once a minute until it appears
     Timer { interval: 60000; repeat: true; running: !t.tokensLoaded; onTriggered: tokensFile.reload() }
+    // a second write during that read is not announced: read once more when it is quiet
+    Timer { id: settled; interval: 300; onTriggered: { tokensFile.reload(); colorsFile.reload() } }
     FileView {
+        id: colorsFile
         path: t.genDir + "/colors.json"
         blockLoading: true
         watchChanges: true
-        onFileChanged: reload()
+        onFileChanged: { reload(); settled.restart() }
         onLoaded: { try { t.cj = JSON.parse(text()) ?? {} } catch (e) {} }
     }
     FileView {
@@ -95,6 +98,10 @@ Singleton {
     readonly property color colOnPrimary: d("colOnPrimary", m3onPrimary)
     readonly property color colSecondaryContainer: d("colSecondaryContainer", m3secondaryContainer)
     readonly property color colOnSecondaryContainer: d("colOnSecondaryContainer", m3onSecondaryContainer)
+    // chosen item (Appearance.colors: 3:1 against any surface); everything drawn on it uses colOnSelected
+    readonly property color colSelected: d("colSelected", m3primary)
+    readonly property color colOnSelected: d("colOnSelected", m3onPrimary)
+    readonly property color colFocus: d("colFocus", m3primary)
     readonly property color colOutlineVariant: d("colOutlineVariant", m3outlineVariant)
     readonly property color colHairline: d("colHairline", Qt.alpha(m3outlineVariant, 0.5))
     readonly property color colError: d("colError", m3error)
@@ -115,7 +122,7 @@ Singleton {
         r.windowRounding = r.window
         return r
     }
-    readonly property var pixelSize: Object.assign({ smallest: 10, smaller: 12, smallie: 13, small: 15, normal: 16, large: 17,
+    readonly property var pixelSize: Object.assign({ smallest: 12, smaller: 12, smallie: 13, small: 15, normal: 16, large: 17,
                                                      larger: 19, huge: 22, hugeass: 23, title: 22 }, t.tj?.pixelSize ?? {})
     readonly property var size: Object.assign({ header: 48, control: 34, field: 36, navRow: 40 }, t.tj?.size ?? {})
     // ---- motion: Appearance.motionScale from tokens.json (Settings > Typography & motion; 0 = Reduce
