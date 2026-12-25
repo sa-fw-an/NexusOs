@@ -4,6 +4,7 @@ import qs.modules.common.functions
 import qs.services
 import qs.modules.common.motion
 import qs.modules.common.widgets.states
+import qs.modules.ii.background.widgets.place
 import QtQuick
 
 // Tall pill slider (volume / brightness / mic), clock family: a primaryContainer fill rising from the
@@ -18,7 +19,7 @@ Item {
     property bool mutable: false
     signal moved(real v)
     signal iconClicked()
-    implicitWidth: 48
+    implicitWidth: Appearance.room(48)
     implicitHeight: 150
 
     readonly property real shown: Math.max(0, Math.min(1, mouse.dragging ? mouse.drag : root.value))
@@ -30,7 +31,7 @@ Item {
         id: track
         anchors.fill: parent
         radius: Math.min(width / 2, Appearance.rounding.full) // square in the sharp styles (Ink, Terminal, Pixel)
-        color: Appearance.colors.colSecondaryContainer // track, as StyledSlider
+        color: Appearance.colors.colTrack // track, as StyledSlider
         Rectangle {
             anchors.bottom: parent.bottom
             width: parent.width
@@ -66,31 +67,41 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
+        acceptedButtons: Qt.LeftButton | Qt.RightButton // right: gives a drag up
         property real drag: 0
-        property bool dragging: false
-        property real pressY: 0
+        readonly property bool dragging: hand.active
+        property bool moved: false
+        property real before: 0
+        property real grip: 0 // where on the knob it was taken, so that it does not jump under the pointer
         function at(y) { return Math.max(0, Math.min(1, 1 - (y - root.thumb / 2) / (height - root.thumb))); }
-        onPressed: ev => { pressY = ev.y; dragging = false; drag = root.value; }
-        onPositionChanged: ev => {
-            if (!pressed) return;
-            if (!dragging && Math.abs(ev.y - pressY) < 4) return;
-            dragging = true;
-            drag = at(ev.y);
-            root.moved(drag);
+        onPressed: ev => {
+            if (pressedButtons !== ev.button) return;
+            moved = false; before = root.value; drag = root.value;
+            const off = ev.y - (root.thumbY + root.thumb / 2);
+            grip = Math.abs(off) <= root.thumb / 2 ? off : 0;
         }
-        onReleased: ev => {
+        Grab {
+            id: hand
+            area: mouse
+            space: root
+            along: Qt.Vertical
+            threshold: 4
+            onStarted: mouse.moved = true
+            onMoved: { mouse.drag = mouse.at(py - mouse.grip); root.moved(mouse.drag); }
+            onCancelled: root.moved(mouse.before)
+        }
+        onClicked: ev => {
+            if (moved || hand.swallow || ev.button !== Qt.LeftButton) return;
             const onThumb = ev.y >= root.thumbY && ev.y <= root.thumbY + root.thumb;
-            if (!dragging) {
-                if (onThumb && root.mutable) root.iconClicked();
-                else { drag = at(ev.y); root.moved(drag); }
-            }
-            dragging = false;
+            if (onThumb && root.mutable) root.iconClicked();
+            else root.moved(at(ev.y));
         }
         // 5 % per wheel notch (120); a touchpad sends many small deltas, so they are added up. Same accumulator as
         // the bar workspaces.
         property real wheelAcc: 0
         onWheel: wheel => {
-            mouse.wheelAcc += wheel.angleDelta.y;
+            if (ScrollUtils.inPage(root)) { wheel.accepted = false; return; }
+            mouse.wheelAcc += ScrollUtils.valueDelta(wheel); // up = more, as in the bar
             const steps = Math.trunc(mouse.wheelAcc / 120);
             if (steps === 0) return;
             mouse.wheelAcc -= steps * 120;

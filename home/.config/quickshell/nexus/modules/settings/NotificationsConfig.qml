@@ -118,6 +118,16 @@ SettingsPage {
             options: [{ label: Translation.tr("Every day"), value: "every" }, { label: Translation.tr("Weekdays"), value: "weekdays" },
                 { label: Translation.tr("Weekends"), value: "weekends" }]
         }
+        CfgSwitch {
+            title: Translation.tr("Do Not Disturb in Focus mode")
+            subtitle: Translation.tr("Focus mode (Super+F12) darkens everything but the window you work in.")
+            path: "focusMode.dnd"
+        }
+        CfgSwitch { // KDE Plasma "Enable while screen sharing"
+            title: Translation.tr("Hold messages while the screen is shared")
+            subtitle: Translation.tr("In a call, others don't see them pop up. They wait in the list. Urgent ones still show.")
+            path: "notifications.holdWhileSharing"
+        }
         CfgSwitch { // the lock glance chip (count only)
             title: Translation.tr("Notifications on the lock screen")
             subtitle: Translation.tr("Show how many notifications are waiting.")

@@ -21,6 +21,24 @@ StyledPopup {
 
             StyledPopupHeaderRow {
                 icon: "memory"
+                label: Translation.tr("Processor")
+            }
+            Column {
+                spacing: Appearance.spacing.xs
+                StyledPopupValueRow {
+                    icon: "bolt"
+                    label: Translation.tr("Usage")
+                    value: ResourceUsage.cpuText
+                }
+            }
+        }
+
+        Column {
+            anchors.top: parent.top
+            spacing: Appearance.spacing.s
+
+            StyledPopupHeaderRow {
+                icon: "memory_alt"
                 label: Translation.tr("Memory")
             }
             Column {
@@ -68,24 +86,6 @@ StyledPopup {
                     icon: "empty_dashboard"
                     label: Translation.tr("Total")
                     value: root.formatKB(ResourceUsage.swapTotal)
-                }
-            }
-        }
-
-        Column {
-            anchors.top: parent.top
-            spacing: Appearance.spacing.s
-
-            StyledPopupHeaderRow {
-                icon: "planner_review"
-                label: Translation.tr("Processor")
-            }
-            Column {
-                spacing: Appearance.spacing.xs
-                StyledPopupValueRow {
-                    icon: "bolt"
-                    label: Translation.tr("Usage")
-                    value: ResourceUsage.cpuText
                 }
             }
         }

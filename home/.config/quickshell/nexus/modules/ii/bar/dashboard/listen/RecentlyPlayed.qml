@@ -9,6 +9,7 @@ import qs.modules.ii.bar.dashboard
 import qs.modules.ii.bar.dashboard.rows
 import QtQuick
 import Quickshell
+import qs.modules.common.themeicons
 
 // Dashboard > Media: what was played lately; click goes back to it.
 DashCard {
@@ -44,7 +45,7 @@ DashCard {
             detail: [row.modelData.artist, row.modelData.app].filter(x => x).join(" · ")
             trailing: NotificationUtils.getFriendlyNotifTimeString(row.modelData.at)
             icon: "music_note"
-            image: row.entry?.icon ? Quickshell.iconPath(row.entry.icon, true) : ""
+            image: row.entry?.icon ? ThemeIcons.path(row.entry.icon, true) : ""
             actionIcon: "close"
             actionTip: Translation.tr("Remove from the list")
             onOpened: { MediaHistory.open(row.modelData); Dashboard.hide(); }

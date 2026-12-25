@@ -54,13 +54,23 @@ Item {
         }
     }
     Connections { target: Wallpapers.folderModel; function onCountChanged() { Qt.callLater(root.locateCurrent); } }
-    Component.onCompleted: {
+    // the page is built ahead and kept: each visit starts here, and its end puts the search and the preview away
+    readonly property bool visited: Dashboard.open && Dashboard.tab === "wallpapers"
+    onVisitedChanged: root.visited ? root.begin() : root.end()
+    Component.onCompleted: if (root.visited) root.begin()
+    function begin() {
+        root.located = false;
         Wallpapers.generateThumbnail("large");
         if (root.currentDir.startsWith(root.wallRoot) && Wallpapers.effectiveDirectory !== root.currentDir)
             Wallpapers.setDirectory(root.currentDir);
         else Qt.callLater(root.locateCurrent);
     }
-    Component.onDestruction: { Wallpapers.searchQuery = ""; Dashboard.wallPreview = ""; }
+    function end() {
+        search.text = "";
+        Wallpapers.searchQuery = "";
+        if (Dashboard.tab !== "wallpapers") Dashboard.wallPreview = "";
+    }
+    Component.onDestruction: if (root.visited) { Wallpapers.searchQuery = ""; Dashboard.wallPreview = ""; }
     // where the wipe starts (centre of the clicked thumbnail, in this tab's coordinates)
     property point wipeFrom: Qt.point(width / 2, height / 2)
 
@@ -104,7 +114,7 @@ Item {
                     MaterialSymbol { visible: crumb.index > 0; anchors.verticalCenter: parent.verticalCenter; text: "chevron_right"; iconSize: 16; color: Appearance.colors.colSubtext }
                     Rectangle {
                         readonly property bool last: crumb.index === root.crumbs.length - 1
-                        width: crumbText.width + 16; height: 26; radius: Appearance.rounding.verysmall
+                        width: crumbText.width + 16; height: Appearance.room(26); radius: Appearance.rounding.verysmall
                         color: crumbMouse.containsMouse && !last ? Appearance.colors.colLayer1Hover : "transparent"
                         StyledText { id: crumbText; anchors.centerIn: parent; width: Math.min(implicitWidth, 220); elide: Text.ElideMiddle; text: crumb.modelData.name; /* long folder names elide */ color: parent.last ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext; font.pixelSize: Appearance.font.pixelSize.smallie; font.weight: parent.last ? Font.Medium : Font.Normal }
                         MouseArea { id: crumbMouse; anchors.fill: parent; hoverEnabled: true; enabled: !parent.last; cursorShape: Qt.PointingHandCursor; onClicked: Wallpapers.setDirectory(crumb.modelData.path) }
@@ -124,10 +134,10 @@ Item {
                     readonly property bool active: root.scheme === chip.modelData.id || (root.scheme === "auto" && chip.modelData.id === "scheme-tonal-spot")
                     // flat option, like a SettingsSegmented segment (no pills)
                     width: chipText.implicitWidth + 24; height: Appearance.sizes.controlHeight; radius: Appearance.rounding.verysmall
-                    color: chip.active ? Appearance.colors.colSecondaryContainer : chipMouse.containsMouse ? Appearance.colors.colLayer1Hover : Appearance.colors.colLayer1
+                    color: chip.active ? Appearance.colors.colSelected : chipMouse.containsMouse ? ColorUtils.over(Appearance.colors.colLayer1, Appearance.colors.colLayer1Hover) : Appearance.colors.colLayer1
                     border.width: chip.active ? 0 : 1
                     border.color: Qt.alpha(Appearance.colors.colOutlineVariant, 0.8)
-                    StyledText { id: chipText; anchors.centerIn: parent; text: chip.modelData.name; color: chip.active ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1; font.pixelSize: Appearance.font.pixelSize.smallie; font.weight: chip.active ? Font.Medium : Font.Normal }
+                    StyledText { id: chipText; anchors.centerIn: parent; text: chip.modelData.name; color: chip.active ? Appearance.colors.colOnSelected : Appearance.colors.colOnLayer1; font.pixelSize: Appearance.font.pixelSize.smallie; font.weight: chip.active ? Font.Medium : Font.Normal }
                     function pick() {
                         if (chip.active) return;
                         Config.options.appearance.palette.type = chip.modelData.id;
@@ -181,7 +191,7 @@ Item {
                 property real target: 0
                 onWheel: ev => {
                     const max = Math.max(0, grid.contentHeight - grid.height);
-                    const step = ev.pixelDelta.y !== 0 ? ev.pixelDelta.y : ev.angleDelta.y / 120 * grid.cellHeight * 0.75;
+                    const step = ScrollUtils.fromTouchpad(ev) ? ev.pixelDelta.y : ev.angleDelta.y / 120 * grid.cellHeight * 0.75;
                     target = Math.max(0, Math.min(max, (gridWheel.running ? target : grid.contentY) - step));
                     gridWheel.to = target;
                     gridWheel.restart();

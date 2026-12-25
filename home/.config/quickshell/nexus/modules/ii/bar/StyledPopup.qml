@@ -33,9 +33,10 @@ LazyLoader {
         || MediaIsland.open || DynamicIsland.current !== null || GlobalStates.screenLocked
         || HyprlandData.spotlightOpen || WidgetRegistry.storeOpen // Spotlight (own process, seen by its layer) + Widget Store
     property bool needsReenter: false
-    onOverlayUpChanged: if (overlayUp) { openDelay.stop(); closeGrace.stop(); shown = false; needsReenter = true; }
+    onOverlayUpChanged: if (overlayUp) { openDelay.stop(); closeGrace.stop(); shown = false; needsReenter = wanted; }
+        else if (wanted && !shown && !needsReenter) openDelay.restart(); // it was old news
     onWantedChanged: {
-        if (wanted) { closeGrace.stop(); if (!shown && !needsReenter && !overlayUp) openDelay.restart(); }
+        if (wanted) { closeGrace.stop(); if (!shown && !needsReenter) { HyprlandData.lookLayers(); openDelay.restart(); } } // overlayUp may be old: the timer looks
         else { needsReenter = false; openDelay.stop(); closeGrace.restart(); }
     }
     onPopupHoveredChanged: if (!popupHovered && !wanted) closeGrace.restart()

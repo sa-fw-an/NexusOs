@@ -17,6 +17,8 @@ import qs.modules.common.motion
 import qs.modules.common.widgets
 import qs.modules.common.widgets.states
 import qs.modules.common.functions
+import qs.modules.ii.bar.room
+import "room/BarRoom.js" as BarRoom
 
 Item { // Bar content region
     id: root
@@ -31,7 +33,7 @@ Item { // Bar content region
         if (ws === undefined) return true;
         return !HyprlandData.hyprlandClientsForWorkspace(ws).some(c => !c.floating || (c.fullscreen ?? 0) > 0);
     }
-    readonly property bool pillWanted: root.useShortenedForm < 2 && MediaIsland.showPill
+    readonly property bool pillWanted: MediaIsland.showPill
     // bar clicks open the Dashboard on THIS bar's screen (caelestia toggles drawers per
     // `screen`), not on the focused output; the old sidebar keeps its flag when it is turned on
     function togglePanel() {
@@ -59,8 +61,86 @@ Item { // Bar content region
         triggeredOnStart: true
         onTriggered: root.recNow = Date.now()
     }
-    property real useShortenedForm: (Appearance.sizes.barHellaShortenScreenWidthThreshold >= screen?.width) ? 2 : (Appearance.sizes.barShortenScreenWidthThreshold >= screen?.width) ? 1 : 0
-    readonly property int centerSideModuleWidth: (useShortenedForm == 2) ? Appearance.sizes.barCenterSideModuleWidthHellaShortened : (useShortenedForm == 1) ? Appearance.sizes.barCenterSideModuleWidthShortened : Appearance.sizes.barCenterSideModuleWidth
+    // ---- who gives way when the bar is full: room/BarRoom.js decides, here is what everything needs. The order used to hang on
+    // the width of the screen alone, so whatever came on top (Do not disturb, a recording, tray icons) was pushed over its neighbour.
+    // Right of the workspaces, in this order: tray icons go behind their arrow, the tool buttons, the date, the weather, the
+    // updates, wide gaps between the status icons, the recorder's minutes, the tray arrow; the battery last of all. Left: the
+    // window title, the readings, the words of the song. The time, the status icons, a running recording and every other sign stay.
+    readonly property var endOrder: ["tray", "tools", "date", "weather", "updates", "gaps", "minutes", "trayArrow", "battery"]
+    readonly property var startOrder: ["title", "readings", "song"]
+    property var plan: null
+    function goneAt(what: string, start: int, end: int): bool {
+        const e = root.endOrder.indexOf(what), s = root.startOrder.indexOf(what);
+        return e >= 0 ? end > e : start > s;
+    }
+    function gone(what: string): bool { return root.goneAt(what, root.plan?.start ?? 0, root.plan?.end ?? 0); }
+    readonly property real gap: Appearance.spacing.xs
+    readonly property real groupGap: root.gap + (Config.options?.bar.borderless ? 1 + root.gap : 0) // between the three middle groups
+    readonly property real titleLeast: Appearance.room(96)
+    readonly property real titleMargins: (Assistant.available ? Appearance.spacing.s : 10 + Appearance.rounding.screenRounding) + Appearance.rounding.screenRounding
+    // the left edge, without the window title
+    readonly property real startEdge: assistantButton.visible ? Appearance.spacing.s + assistantButton.implicitWidth : 0
+    function leftGroupNeed(level: int): real {
+        const readings = resourcesGroup.anyShown && !root.goneAt("readings", level, 0) ? resourcesGroup.implicitWidth : 0;
+        const song = !root.pillWanted ? 0 : root.goneAt("song", level, 0) ? mediaPill.least : Math.min(mediaPill.implicitWidth, Appearance.room(110));
+        return readings + song > 0 ? readings + song + 2 * leftCenterGroup.padding + 3 * root.gap : 0;
+    }
+    function startNeed(level: int): real {
+        return root.startEdge + (root.goneAt("title", level, 0) ? 0 : root.titleLeast + root.titleMargins) + root.leftGroupNeed(level) + root.groupGap;
+    }
+    function rightGroupNeed(level: int): real {
+        return 2 * rightCenterGroupContent.padding + clockWidget.timeWidth
+            + (Config.options.bar.verbose && !root.goneAt("date", 0, level) ? clockWidget.dateWidth : 0)
+            + (Config.options.bar.verbose && !root.goneAt("tools", 0, level) ? utilButtons.implicitWidth + root.gap : 0)
+            + (Battery.available && !root.goneAt("battery", 0, level) ? batteryIndicator.implicitWidth + root.gap : 0);
+    }
+    // the right edge; `now` = as wide as it is at this moment, in the middle of a movement too
+    function endEdge(level: int, now: bool): real {
+        const known = [rightSidebarButton, recButton, updatesButton, sysTray, edgeFiller, weatherSlot];
+        const parts = [
+            now ? rightSidebarButton.implicitWidth : indicatorsRowLayout.target(root.goneAt("gaps", 0, level)) + indicatorsRowLayout.extra,
+            recButton.visible ? recButton.need(root.goneAt("minutes", 0, level)) : 0,
+            Updates.count > 0 && !root.goneAt("updates", 0, level) ? updatesButton.implicitWidth * (now ? updatesRoom.amount : 1) : 0,
+            root.goneAt("trayArrow", 0, level) ? 0 : root.goneAt("tray", 0, level) ? Math.min(sysTray.foldedWidth, sysTray.openWidth) : sysTray.openWidth,
+            weatherSlot.active && !root.goneAt("weather", 0, level) ? (weatherSlot.implicitWidth + root.gap) * (now ? weatherRoom.amount : 1) : 0
+        ].filter(w => w > 0);
+        for (const c of rightSectionRowLayout.children) // whatever else is put into that row counts and stays
+            if (!known.includes(c) && c.visible && c.implicitWidth > 0) parts.push(c.implicitWidth);
+        return parts.reduce((a, b) => a + b + root.gap, Appearance.rounding.screenRounding);
+    }
+    readonly property var needs: ({
+        length: root.width, slack: Appearance.room(16), centred: true, soft: root.endOrder.indexOf("battery"),
+        start: [0, 1, 2, 3].map(l => root.startNeed(l)),
+        end: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(l => root.groupGap + root.rightGroupNeed(l) + root.endEdge(l, false)),
+        cells: root.allCells, cell: workspacesWidget.workspaceButtonWidth,
+        pad: 2 * middleCenterGroup.padding, least: 5
+    })
+    onNeedsChanged: {
+        if (root.width <= 0) return;
+        const p = BarRoom.plan(root.needs, root.plan);
+        if (!BarRoom.same(p, root.plan)) root.plan = p;
+    }
+    readonly property int allCells: Math.round(workspacesWidget.implicitWidth / workspacesWidget.workspaceButtonWidth)
+    readonly property int cells: Math.min(root.plan?.cells ?? 99, root.allCells)
+    readonly property real workspacesSize: root.cells * workspacesWidget.workspaceButtonWidth + 2 * middleCenterGroup.padding
+    readonly property real workspacesAt: Math.round(BarRoom.place(root.width, root.workspacesSize, root.needs.start[root.plan?.start ?? 0], root.needs.end[root.plan?.end ?? 0]))
+    // the groups beside the workspaces are as wide as before, narrower where the edges need the room, never narrower than what they hold
+    readonly property real leftGroupWidth: Math.max(root.leftGroupNeed(root.plan?.start ?? 0), Math.min(Appearance.sizes.barCenterSideModuleWidth,
+        root.workspacesAt - root.groupGap - root.startEdge - (root.gone("title") ? 0 : root.titleLeast + root.titleMargins)))
+    readonly property real rightGroupRoom: Math.min(Appearance.sizes.barCenterSideModuleWidth,
+        root.width - root.workspacesAt - root.workspacesSize - root.groupGap - root.endEdge(root.plan?.end ?? 0, true))
+    readonly property real rightGroupWidth: Math.max(root.rightGroupNeed(root.plan?.end ?? 0), Math.min(root.rightGroupRoom, rightGroupGlide.at))
+    // narrower at once, wider with a movement, so the clock glides
+    QtObject {
+        id: rightGroupGlide
+        property real at: Appearance.sizes.barCenterSideModuleWidth
+        readonly property Anim move: Anim { target: rightGroupGlide; property: "at"; type: Anim.DefaultEffects }
+    }
+    onRightGroupRoomChanged: {
+        rightGroupGlide.move.stop();
+        if (root.rightGroupRoom <= rightGroupGlide.at) rightGroupGlide.at = root.rightGroupRoom;
+        else { rightGroupGlide.move.to = root.rightGroupRoom; rightGroupGlide.move.start(); }
+    }
 
     component VerticalBarSeparator: Rectangle {
         Layout.topMargin: Appearance.sizes.baseBarHeight / 3
@@ -125,13 +205,13 @@ Item { // Bar content region
             anchors.fill: parent
             spacing: 0
 
-            AssistantButton { Layout.leftMargin: Appearance.spacing.s }
+            AssistantButton { id: assistantButton; Layout.leftMargin: Appearance.spacing.s }
             ActiveWindow {
                 Layout.leftMargin: Assistant.available ? Appearance.spacing.s : 10 + Appearance.rounding.screenRounding
                 Layout.rightMargin: Appearance.rounding.screenRounding
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                visible: root.useShortenedForm === 0
+                visible: !root.gone("title")
             }
         }
     }
@@ -142,14 +222,15 @@ Item { // Bar content region
         anchors {
             top: parent.top
             bottom: parent.bottom
-            horizontalCenter: parent.horizontalCenter
+            left: parent.left
+            leftMargin: root.workspacesAt - root.groupGap - root.leftGroupWidth
         }
         spacing: Appearance.spacing.xs
 
         BarGroup {
             id: leftCenterGroup
             anchors.verticalCenter: parent.verticalCenter
-            implicitWidth: root.centerSideModuleWidth
+            implicitWidth: root.leftGroupWidth
             // keeps its slot (no workspace jump) but fades out while it has nothing to show
             opacity: (resourcesGroup.visible || root.pillWanted) ? 1 : 0
             Behavior on opacity { Anim { type: Anim.DefaultEffects; baseDuration: 200 } }
@@ -163,17 +244,19 @@ Item { // Bar content region
                 id: resourcesGroup
                 hideCpu: root.desktopVisible && (WidgetRegistry.shows?.("cpu") ?? false)
                 hideMemory: root.desktopVisible && (WidgetRegistry.shows?.("ram") ?? false)
-                visible: anyShown
-                alwaysShowAllResources: root.useShortenedForm === 2
-                Layout.fillWidth: root.useShortenedForm === 2
+                visible: anyShown && !root.gone("readings")
             }
 
             Media { // NexusOS media island pill (hides itself when nothing is playing)
                 id: mediaPill
                 visible: Layout.preferredWidth > 0.5
                 clip: true
-                Layout.preferredWidth: root.pillWanted ? Math.min(maxPillWidth, implicitWidth) : 0
-                Behavior on Layout.preferredWidth { Anim { type: Anim.DefaultSpatial } }
+                // only what the readings leave free: a long title ran on over the desktop dots
+                readonly property real room: leftCenterGroup.width - 2 * leftCenterGroup.padding - 3 * Appearance.spacing.xs - (resourcesGroup.visible ? resourcesGroup.implicitWidth : 0)
+                readonly property real least: Appearance.spacing.s * 2 + 16 // the note alone, or the little visualizer
+                property real wish: root.pillWanted ? Math.min(maxPillWidth, implicitWidth) : 0
+                Layout.preferredWidth: Math.max(0, Math.min(wish, room)) // the room is a wall, only the wish moves
+                Behavior on wish { Anim { type: Anim.DefaultSpatial } }
                 opacity: root.dashHere || !root.pillWanted ? 0 : 1 // keeps its slot: nothing in the bar shifts
                 Behavior on opacity { Anim { type: Anim.DefaultEffects; baseDuration: 160 } }
             }
@@ -190,9 +273,18 @@ Item { // Bar content region
             anchors.verticalCenter: parent.verticalCenter
             padding: workspacesWidget.widgetPadding ?? 5
 
-            Workspaces { // right-click toggles the overview in Workspaces.onPressed (the duplicate MouseArea is gone)
-                id: workspacesWidget
+            Item { // a very narrow screen shows some of the desktops, the one in use always among them
                 Layout.fillHeight: true
+                implicitWidth: root.cells * workspacesWidget.workspaceButtonWidth
+                implicitHeight: workspacesWidget.implicitHeight
+                clip: root.cells < root.allCells
+                Workspaces { // right-click toggles the overview in Workspaces.onPressed (the duplicate MouseArea is gone)
+                    id: workspacesWidget
+                    anchors { top: parent.top; bottom: parent.bottom; left: parent.left }
+                    width: implicitWidth
+                    anchors.leftMargin: -workspaceButtonWidth * Math.max(0, Math.min(workspaceIndexInGroup - Math.floor(root.cells / 2), root.allCells - root.cells))
+                    Behavior on anchors.leftMargin { Anim { type: Anim.FastSpatial } }
+                }
             }
         }
 
@@ -203,7 +295,7 @@ Item { // Bar content region
         MouseArea {
             id: rightCenterGroup
             anchors.verticalCenter: parent.verticalCenter
-            implicitWidth: root.centerSideModuleWidth
+            implicitWidth: root.rightGroupWidth
             implicitHeight: rightCenterGroupContent.implicitHeight
 
             onPressed: root.togglePanel() // on this bar's screen
@@ -223,7 +315,7 @@ Item { // Bar content region
                 anchors.fill: parent
                 ClockWidget {
                     id: clockWidget
-                    showDate: (Config.options.bar.verbose && root.useShortenedForm < 2)
+                    showDate: Config.options.bar.verbose && !root.gone("date")
                     Layout.alignment: Qt.AlignVCenter
                     Layout.fillWidth: true
                     MouseArea { // the clock opens the Dashboard (the rest of the group: sidebar)
@@ -237,12 +329,14 @@ Item { // Bar content region
                 }
 
                 UtilButtons {
-                    visible: (Config.options.bar.verbose && root.useShortenedForm === 0)
+                    id: utilButtons
+                    visible: Config.options.bar.verbose && !root.gone("tools")
                     Layout.alignment: Qt.AlignVCenter
                 }
 
                 BatteryIndicator {
-                    visible: (root.useShortenedForm < 2 && Battery.available)
+                    id: batteryIndicator
+                    visible: Battery.available && !root.gone("battery")
                     Layout.alignment: Qt.AlignVCenter
                 }
             }
@@ -327,26 +421,15 @@ Item { // Bar content region
                 Accessible.description: statusTip.text
                 Accessible.onPressAction: root.togglePanel()
 
-                // the status icons in words after 600 ms of hover (GNOME / macOS status menus name the
+                // the status icons in words (GNOME / macOS status menus name the
                 // network); a PopupToolTip under the button, so it is not clipped by the bar surface
-                property bool tipArmed: false
-                onHoveredChanged: tipArmed = false
-                Timer {
-                    running: rightSidebarButton.hovered && !rightSidebarButton.tipArmed && !root.dashHere
-                    interval: 600
-                    onTriggered: rightSidebarButton.tipArmed = true
-                }
                 PopupToolTip {
                     id: statusTip
-                    extraVisibleCondition: rightSidebarButton.tipArmed && !root.dashHere
+                    extraVisibleCondition: rightSidebarButton.hovered && !root.dashHere
                     anchorEdges: Edges.Bottom
                     text: {
                         const p = [];
-                        p.push(Network.ethernet ? Translation.tr("Wired network")
-                            : Network.wifiStatus === "connected" ? (Network.networkName || Translation.tr("Wi-Fi"))
-                            : Network.wifiStatus === "connecting" ? Translation.tr("Connecting to Wi-Fi")
-                            : Network.wifiStatus === "disabled" ? Translation.tr("Wi-Fi off")
-                            : Translation.tr("No network"));
+                        p.push(Network.statusText);
                         if (BluetoothStatus.available)
                             p.push(BluetoothStatus.connected ? Translation.tr("Bluetooth connected")
                                 : BluetoothStatus.enabled ? Translation.tr("Bluetooth on") : Translation.tr("Bluetooth off"));
@@ -361,14 +444,27 @@ Item { // Bar content region
                 RowLayout {
                     id: indicatorsRowLayout
                     anchors.centerIn: parent
-                    property real realSpacing: 16 // 4/8 px grid
+                    property real realSpacing: root.gone("gaps") ? 8 : 16 // 4/8 px grid
+                    // how wide the button will be when everything that is moving has arrived
+                    function target(tight: bool): real {
+                        const icon = networkIcon.implicitWidth;
+                        const w = [Audio.sink?.audio?.muted ? icon : 0, Audio.source?.audio?.muted ? icon : 0, xkbIndicator.active ? xkbIndicator.implicitWidth : 0,
+                            Notifications.silent || Notifications.unread > 0 ? notificationUnreadCount.implicitWidth : 0,
+                            heartbeat.known ? 16 : 0, icon, BluetoothStatus.available ? bluetoothIcon.implicitWidth : 0].filter(x => x > 0);
+                        return w.reduce((a, b) => a + b, 0) + (w.length - 1) * (tight ? 8 : 16) + 10 * 2;
+                    }
+// and what is still on its way out (a hidden icon closes with a movement)
+                    readonly property real extra: [soundIcon, micIcon, bellIcon, heartbeat, bluetoothIcon].reduce((a, i) => a + (i.beside > 0 && !i.wanted ? i.beside * 16 + i.implicitWidth : 0), 0)
                     spacing: 0
 
                     Revealer {
+                        id: soundIcon
+                        readonly property bool wanted: reveal
                         reveal: Audio.sink?.audio?.muted ?? false
                         Layout.fillHeight: true
-                        Layout.rightMargin: reveal ? indicatorsRowLayout.realSpacing : 0
-                        Behavior on Layout.rightMargin {
+                        property real beside: reveal ? 1 : 0
+                        Layout.rightMargin: beside * indicatorsRowLayout.realSpacing
+                        Behavior on beside {
                             animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                         }
                         MaterialSymbol {
@@ -378,10 +474,13 @@ Item { // Bar content region
                         }
                     }
                     Revealer {
+                        id: micIcon
+                        readonly property bool wanted: reveal
                         reveal: Audio.source?.audio?.muted ?? false
                         Layout.fillHeight: true
-                        Layout.rightMargin: reveal ? indicatorsRowLayout.realSpacing : 0
-                        Behavior on Layout.rightMargin {
+                        property real beside: reveal ? 1 : 0
+                        Layout.rightMargin: beside * indicatorsRowLayout.realSpacing
+                        Behavior on beside {
                             animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                         }
                         MaterialSymbol {
@@ -391,17 +490,21 @@ Item { // Bar content region
                         }
                     }
                     HyprlandXkbIndicator {
+                        id: xkbIndicator
                         Layout.alignment: Qt.AlignVCenter
                         Layout.rightMargin: indicatorsRowLayout.realSpacing
                         color: rightSidebarButton.colText
                     }
                     Revealer {
+                        id: bellIcon
+                        readonly property bool wanted: reveal
                         reveal: Notifications.silent || Notifications.unread > 0
                         Layout.fillHeight: true
-                        Layout.rightMargin: reveal ? indicatorsRowLayout.realSpacing : 0
+                        property real beside: reveal ? 1 : 0
+                        Layout.rightMargin: beside * indicatorsRowLayout.realSpacing
                         implicitHeight: reveal ? notificationUnreadCount.implicitHeight : 0
                         implicitWidth: reveal ? notificationUnreadCount.implicitWidth : 0
-                        Behavior on Layout.rightMargin {
+                        Behavior on beside {
                             animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                         }
                         NotificationUnreadCount {
@@ -413,13 +516,15 @@ Item { // Bar content region
                         Layout.alignment: Qt.AlignVCenter
                         implicitHeight: 16
                         readonly property bool known: DynamicIsland.serves
+                        readonly property bool wanted: known
                         // reveals with an animated width (like the unread-count Revealer), no pop
                         implicitWidth: known ? 16 : 0
-                        Layout.rightMargin: known ? indicatorsRowLayout.realSpacing : 0
+                        property real beside: known ? 1 : 0
+                        Layout.rightMargin: beside * indicatorsRowLayout.realSpacing
                         opacity: known ? 1 : 0
                         visible: implicitWidth > 0.5
                         Behavior on implicitWidth { Anim { type: Anim.FastSpatial } }
-                        Behavior on Layout.rightMargin { Anim { type: Anim.FastSpatial } }
+                        Behavior on beside { Anim { type: Anim.FastSpatial } }
                         Behavior on opacity { Anim { type: Anim.FastEffects } }
                         MaterialShape {
                             id: heartShape
@@ -455,19 +560,23 @@ Item { // Bar content region
                         }
                     }
                     MaterialSymbol {
+                        id: networkIcon
                         text: Network.materialSymbol
                         iconSize: Appearance.font.pixelSize.larger
                         color: rightSidebarButton.colText
                     }
                     MaterialSymbol {
                         // animated width instead of a pop when Bluetooth appears / goes
-                        Layout.leftMargin: BluetoothStatus.available ? indicatorsRowLayout.realSpacing : 0
+                        id: bluetoothIcon
+                        readonly property bool wanted: BluetoothStatus.available
+                        property real beside: BluetoothStatus.available ? 1 : 0
+                        Layout.leftMargin: beside * indicatorsRowLayout.realSpacing
                         Layout.preferredWidth: BluetoothStatus.available ? implicitWidth : 0
                         opacity: BluetoothStatus.available ? 1 : 0
                         visible: Layout.preferredWidth > 0.5
                         clip: true
                         Behavior on Layout.preferredWidth { Anim { type: Anim.FastSpatial } }
-                        Behavior on Layout.leftMargin { Anim { type: Anim.FastSpatial } }
+                        Behavior on beside { Anim { type: Anim.FastSpatial } }
                         Behavior on opacity { Anim { type: Anim.FastEffects } }
                         text: BluetoothStatus.connected ? "bluetooth_connected" : BluetoothStatus.enabled ? "bluetooth" : "bluetooth_disabled"
                         iconSize: Appearance.font.pixelSize.larger
@@ -481,7 +590,8 @@ Item { // Bar content region
                 visible: root.recStart > 0
                 Layout.alignment: Qt.AlignVCenter
                 Layout.fillWidth: false
-                implicitWidth: recRow.implicitWidth + 10 * 2
+                function need(tight: bool): real { return 10 + 10 * 2 + (tight ? 0 : 6 + recTime.implicitWidth); }
+                implicitWidth: need(root.gone("minutes"))
                 implicitHeight: recRow.implicitHeight + 5 * 2
                 buttonRadius: Appearance.rounding.small
                 colBackground: ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
@@ -505,6 +615,8 @@ Item { // Bar content region
                         color: Appearance.m3colors.m3error
                     }
                     StyledText {
+                        id: recTime
+                        visible: !root.gone("minutes")
                         text: {
                             const s = Math.max(0, Math.floor((root.recNow - root.recStart) / 1000));
                             return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -516,12 +628,43 @@ Item { // Bar content region
                 }
             }
 
+            RippleButton { // a program shares the screen; click: which one, and Stop (GNOME Shell remoteAccess.js)
+                id: shareButton
+                visible: ScreenShare.shown
+                Layout.alignment: Qt.AlignVCenter
+                Layout.fillWidth: false
+                implicitWidth: shareIcon.implicitWidth + 10 * 2
+                implicitHeight: shareIcon.implicitHeight + 5 * 2
+                buttonRadius: Appearance.rounding.small
+                colBackground: ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
+                colBackgroundHover: Appearance.colors.colLayer1Hover
+                colRipple: Appearance.colors.colLayer1Active
+                onClicked: ScreenShare.ask()
+                Accessible.name: ScreenShare.line
+                PopupToolTip {
+                    extraVisibleCondition: shareButton.hovered
+                    anchorEdges: Config.options.bar.bottom ? Edges.Top : Edges.Bottom
+                    text: ScreenShare.line
+                }
+                MaterialSymbol {
+                    id: shareIcon
+                    anchors.centerIn: parent
+                    text: "screen_share"
+                    iconSize: Appearance.font.pixelSize.larger
+                    color: Appearance.m3colors.m3error
+                }
+            }
+
             RippleButton { // updates waiting (DankMaterialShell SystemUpdate): icon and number, only while there are some
                 id: updatesButton
-                visible: Updates.count > 0
+                visible: Updates.count > 0 && updatesRoom.amount > 0
+                RoomSlot { id: updatesRoom; wanted: !root.gone("updates") }
+                opacity: updatesRoom.amount
+                clip: updatesRoom.amount < 1
                 Layout.alignment: Qt.AlignVCenter
                 Layout.fillWidth: false
                 implicitWidth: updatesRow.implicitWidth + 8 * 2
+                Layout.preferredWidth: implicitWidth * updatesRoom.amount
                 implicitHeight: updatesRow.implicitHeight + 5 * 2
                 buttonRadius: Appearance.rounding.small
                 colBackground: ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
@@ -550,20 +693,29 @@ Item { // Bar content region
             }
 
             SysTray {
-                visible: root.useShortenedForm === 0
+                id: sysTray
+                visible: !root.gone("trayArrow")
+                folded: root.gone("tray") && foldedWidth < openWidth
                 Layout.fillWidth: false
                 Layout.fillHeight: true
                 invertSide: Config?.options.bar.bottom
             }
 
             Item {
+                id: edgeFiller
                 Layout.fillWidth: true
                 Layout.fillHeight: true
             }
 
             // Weather
             Loader {
-                Layout.leftMargin: Appearance.spacing.xs
+                id: weatherSlot
+                RoomSlot { id: weatherRoom; wanted: !root.gone("weather") }
+                visible: active && weatherRoom.amount > 0
+                opacity: weatherRoom.amount
+                clip: weatherRoom.amount < 1
+                Layout.preferredWidth: implicitWidth * weatherRoom.amount
+                Layout.leftMargin: Appearance.spacing.xs * weatherRoom.amount
                 active: Config.options.bar.weather.enable && !(WidgetRegistry.shows?.("weather") ?? false) // no duplicate of the desktop Sky widget
 
                 sourceComponent: BarGroup {

@@ -7,7 +7,7 @@ import qs.modules.common.widgets.states
 import QtQuick
 import QtQuick.Layouts
 
-// Toggle tile: a card (token radius / colour / border) with the icon in a tonal cookie, title + subtitle. On = primary container.
+// Toggle tile: a card (token radius / colour / border) with the icon in a tonal cookie, title + subtitle. On = the tint of the current item (Appearance.colors).
 Rectangle {
     id: root
     // (DMS dux-qml-common DFab / SettingsDropdownRow: every control names itself for AT-SPI / Orca)
@@ -32,7 +32,7 @@ Rectangle {
     readonly property bool moreShown: root.hasMore && (mouse.containsMouse || moreMouse.containsMouse)
     // DMS CcTile.qml bodyRadius: pressed = the corners tighten (card 12 -> 8) instead of scaling the
     // whole tile, so the text stays pixel-sharp; hover: the off cookie starts to form
-    implicitHeight: 56
+    implicitHeight: Appearance.room(56)
     // DMS FocusNavigation / FocusRing: Tab reaches the tile, Space / Enter toggles it, the menu
     // key (or Shift+Enter) opens its picker; a 2 px primary ring shows keyboard focus only
     activeFocusOnTab: true
@@ -50,17 +50,18 @@ Rectangle {
     opacity: root.enabled ? 1 : 0.45
     radius: mouse.pressed ? Appearance.rounding.verysmall : Appearance.rounding.card
     Behavior on radius { Anim { type: Anim.FastSpatial } }
-    color: root.on ? Appearance.colors.colPrimaryContainer
-        : mouse.containsMouse ? Appearance.colors.colLayer2Hover
+    color: root.on ? Appearance.colors.colCurrent
         : Appearance.colors.colCard
     border.width: root.on ? 0 : 1
     border.color: Appearance.colors.colCardBorder
+    // box, icon and words change together; hover lies on top, so neither is ever brighter on the way than at its end
     Behavior on color { CAnim { baseDuration: Appearance.animation.motion.defaultEffects } }
+    HoverLayer { hovered: mouse.containsMouse }
 
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: Appearance.spacing.s
-        anchors.rightMargin: root.moreShown ? 30 : 12
+        anchors.rightMargin: root.moreShown ? 30 : Appearance.spacing.s // as on the left: "Do not disturb" fits
         spacing: Appearance.spacing.s
         Item { // DMS CcMetrics icon box ~36: 4 px more for the title; a cut title shows as a tooltip
             implicitWidth: 36
@@ -79,7 +80,9 @@ Rectangle {
                 text: root.icon
                 fill: 1
                 iconSize: 20
-                color: Appearance.style.filledIcons || root.on ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSurface
+                color: root.on ? Appearance.colors.colOnPrimary : !Appearance.style.filledIcons ? Appearance.colors.colOnSurface
+                    : Appearance.readableInk(Appearance.colors.colOnPrimary, [ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colCard, 0.55)])
+                Behavior on color { CAnim { baseDuration: Appearance.animation.motion.defaultEffects } }
             }
         }
         ColumnLayout {
@@ -90,20 +93,29 @@ Rectangle {
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 // wide style fonts (Terminal / Pixel mono) cut "Night light" to "Night lig…"; shrink a little first
-                fontSizeMode: Text.HorizontalFit
-                minimumPixelSize: Appearance.font.pixelSize.smallie - 2
+                // and what is still too wide goes on two lines, between the words
+                readonly property bool fits: smallTitle.advanceWidth <= width
+                TextMetrics { id: smallTitle; text: root.title; font.family: titleText.font.family; font.weight: titleText.font.weight; font.variableAxes: titleText.font.variableAxes; font.pixelSize: titleText.minimumPixelSize }
+                fontSizeMode: fits ? Text.HorizontalFit : Text.FixedSize
+                wrapMode: fits ? Text.NoWrap : Text.WordWrap
+                maximumLineCount: fits ? 1 : 2
+                lineHeight: fits ? 1 : 0.9
+                minimumPixelSize: Appearance.font.pixelSize.smaller
                 text: root.title
-                color: root.on ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSurface
+                color: root.on ? Appearance.colors.colOnCurrent : Appearance.colors.colOnSurface
+                Behavior on color { CAnim { baseDuration: Appearance.animation.motion.defaultEffects } }
                 font.pixelSize: Appearance.font.pixelSize.smallie
                 font.variableAxes: Appearance.font.variableAxes.title
                 Binding on font.weight { when: Appearance.style.boldHeadings; value: Font.Bold }
             }
             StyledText {
+                id: subText
                 Layout.fillWidth: true
                 visible: root.subtitle !== ""
                 elide: Text.ElideRight
                 text: root.subtitle
-                color: root.on ? ColorUtils.transparentize(Appearance.colors.colOnPrimaryContainer, 0.25) : Appearance.colors.colOnSurfaceVariant
+                color: root.on ? Appearance.colors.colOnCurrent : Appearance.colors.colOnSurfaceVariant
+                Behavior on color { CAnim { baseDuration: Appearance.animation.motion.defaultEffects } }
                 font.pixelSize: Appearance.font.pixelSize.smaller
             }
         }
@@ -122,12 +134,12 @@ Rectangle {
         anchors.rightMargin: Appearance.spacing.xs
         anchors.verticalCenter: parent.verticalCenter
         width: 26; height: 40; radius: Appearance.rounding.verysmall // flat, not a pill (user style)
-        color: moreMouse.containsMouse ? ColorUtils.transparentize(root.on ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSurface, 0.88) : "transparent"
-        MaterialSymbol { anchors.centerIn: parent; text: "chevron_right"; iconSize: 18; color: root.on ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSurfaceVariant }
+        color: moreMouse.containsMouse ? ColorUtils.transparentize(root.on ? Appearance.colors.colOnCurrent : Appearance.colors.colOnSurface, 0.88) : "transparent"
+        MaterialSymbol { anchors.centerIn: parent; text: "chevron_right"; iconSize: 18; color: root.on ? Appearance.colors.colOnCurrent : Appearance.colors.colOnSurfaceVariant }
         MouseArea { id: moreMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.moreClicked() }
     }
-    PopupToolTip { // DMS CcTile: an elided title keeps its full text: full title when it doesn't fit
-        extraVisibleCondition: mouse.containsMouse && titleText.truncated
+    PopupToolTip { // DMS CcTile: an elided title keeps its full text: full words when they don't fit
+        extraVisibleCondition: mouse.containsMouse && (titleText.truncated || subText.truncated)
         text: root.subtitle !== "" ? `${root.title} · ${root.subtitle}` : root.title
     }
 }

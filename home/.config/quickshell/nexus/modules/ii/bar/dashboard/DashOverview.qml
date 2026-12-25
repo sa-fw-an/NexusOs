@@ -26,6 +26,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
 import Quickshell.Services.Mpris
+import qs.modules.common.themeicons
 
 // Overview: stacked clock, user, sliders | calendar, weather, system | now playing, toggles, notifications.
 // No date chip (the bar shows the date right above).
@@ -48,8 +49,8 @@ Item {
         // ===== column A =====
         ColumnLayout {
             Layout.fillWidth: false
-            Layout.preferredWidth: 236
-            Layout.maximumWidth: 236
+            Layout.preferredWidth: Appearance.room(236)
+            Layout.maximumWidth: Appearance.room(236)
             Layout.fillHeight: true
             spacing: root.gap
 
@@ -59,7 +60,7 @@ Item {
                 LayoutMirroring.enabled: false // clock face
                 LayoutMirroring.childrenInherit: true
                 Layout.fillWidth: true
-                Layout.preferredHeight: 214
+                Layout.preferredHeight: Appearance.room(214)
                 pad: 8
                 SystemClock { id: clock; precision: SystemClock.Seconds; enabled: root.visible }
                 readonly property bool twelve: /a/i.test(Config.options?.time.format ?? "")
@@ -100,10 +101,12 @@ Item {
                             required property int index
                             x: (clockNumerals.width - width) / 2
                             text: modelData
-                            color: index === 0 ? Appearance.colors.colOnPrimaryContainer : ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colOnPrimaryContainer, 0.6)
+                            color: index === 0 ? Appearance.colors.colOnPrimaryContainer : Appearance.readableInk(ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colOnPrimaryContainer, 0.6), [Appearance.colors.colPrimaryContainer])
                             font.family: Appearance.font.family.expressive
                             font.weight: Font.Bold
                             font.pixelSize: 58
+                            font.letterSpacing: Appearance.font.digitSpacing(58)
+                            leftPadding: font.letterSpacing // the space after the last digit, so the pair stays centred
                         }
                     }
                 }
@@ -114,7 +117,6 @@ Item {
                     anchors.topMargin: -6
                     text: clock.date.getHours() < 12 ? "AM" : "PM"
                     color: Appearance.colors.colOnPrimaryContainer
-                    opacity: 0.7
                     font.family: Appearance.font.family.expressive
                     font.weight: Font.Bold
                     font.pixelSize: Appearance.font.pixelSize.smallie
@@ -125,7 +127,7 @@ Item {
             DashCard { // user
                 order: 1
                 Layout.fillWidth: true
-                Layout.preferredHeight: 76
+                Layout.preferredHeight: Appearance.room(76)
                 pad: 12
                 RowLayout {
                     anchors.fill: parent
@@ -210,7 +212,7 @@ Item {
                 }
                 RowLayout {
                     anchors.fill: parent
-                    anchors.bottomMargin: 38 // room for the two-line value / name under each slider
+                    anchors.bottomMargin: Appearance.room(38) // room for the two-line value / name under each slider
                     spacing: 0
                     Item { Layout.fillWidth: true }
                     DashVSlider {
@@ -227,7 +229,7 @@ Item {
                     DashVSlider {
                         Layout.fillHeight: true
                         icon: "brightness_medium"
-                        label: Translation.tr("Light")
+                        label: Translation.tr("Brightness")
                         enabled: slidersCard.mon !== null
                         opacity: enabled ? 1 : 0.4
                         value: slidersCard.mon?.brightness ?? 0
@@ -252,8 +254,8 @@ Item {
         // ===== column B =====
         ColumnLayout {
             Layout.fillWidth: false
-            Layout.preferredWidth: 300
-            Layout.maximumWidth: 300
+            Layout.preferredWidth: Appearance.room(300)
+            Layout.maximumWidth: Appearance.room(300)
             Layout.fillHeight: true
             spacing: root.gap
 
@@ -261,7 +263,7 @@ Item {
                 order: 1
                 id: cal
                 Layout.fillWidth: true
-                Layout.preferredHeight: 290
+                Layout.preferredHeight: Appearance.room(290)
                 property date today: clock.date
                 property int monthOffset: 0
                 readonly property date shown: new Date(cal.today.getFullYear(), cal.today.getMonth() + cal.monthOffset, 1)
@@ -332,7 +334,7 @@ Item {
                             model: 7
                             StyledText {
                                 required property int index
-                                width: 34; height: 22
+                                width: Appearance.room(34); height: Appearance.room(22)
                                 horizontalAlignment: Text.AlignHCenter
                                 text: DateTime.calendarLocale.dayName((index + DateTime.calendarLocale.firstDayOfWeek) % 7, Locale.NarrowFormat)
                                 color: Appearance.colors.colOnSurfaceVariant
@@ -347,21 +349,20 @@ Item {
                                 readonly property int day: index - cal.firstDow + 1
                                 readonly property bool inMonth: day >= 1 && day <= cal.daysIn
                                 readonly property bool isToday: inMonth && cal.monthOffset === 0 && day === cal.today.getDate()
-                                width: 34; height: 30
+                                width: Appearance.room(34); height: Appearance.room(30)
                                 // always six weeks, the neighbouring months' days dimmed (GNOME Shell js/ui/calendar.js)
                                 MaterialShape {
                                     visible: dayCell.isToday
                                     anchors.centerIn: parent
-                                    implicitSize: 30
-                                    width: 30; height: 30
+                                    implicitSize: Appearance.room(30)
+                                    width: Appearance.room(30); height: Appearance.room(30)
                                     shape: MaterialShape.Shape.Cookie9Sided
                                     color: Appearance.colors.colPrimary
                                 }
                                 StyledText {
                                     anchors.centerIn: parent
                                     text: dayCell.inMonth ? dayCell.day : new Date(cal.shown.getFullYear(), cal.shown.getMonth(), dayCell.day).getDate()
-                                    opacity: dayCell.inMonth ? 1 : 0.4
-                                    color: dayCell.isToday ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSurface
+                                    color: dayCell.isToday ? Appearance.colors.colOnPrimary : dayCell.inMonth ? Appearance.colors.colOnSurface : Appearance.colors.colSubtext
                                     font.family: Appearance.font.family.numbers
                                     font.pixelSize: Appearance.font.pixelSize.smallie
                                 }
@@ -376,7 +377,7 @@ Item {
                 order: 2
                 id: weatherCard
                 Layout.fillWidth: true
-                Layout.preferredHeight: 96
+                Layout.preferredHeight: Appearance.room(96)
                 pad: 14
                 readonly property bool ok: Weather.hasData // the one readiness flag
                 // loading / offline / no city are told apart; a tap retries or opens Settings
@@ -409,7 +410,7 @@ Item {
                             text: weatherCard.ok ? Weather.data.temp : Translation.tr("Weather")
                             color: Appearance.colors.colOnSurface
                             font.family: Appearance.font.family.title
-                            font.pixelSize: weatherCard.ok ? 28 : Appearance.font.pixelSize.normal
+                            font.pixelSize: weatherCard.ok ? Appearance.font.pixelSize.display : Appearance.font.pixelSize.normal
                         }
                         StyledText {
                             Layout.fillWidth: true
@@ -476,6 +477,7 @@ Item {
                                         font.family: Appearance.font.family.expressive
                                         font.weight: Font.Bold
                                         font.pixelSize: Appearance.font.pixelSize.huge
+                                        font.letterSpacing: Appearance.font.digitSpacing(Appearance.font.pixelSize.huge)
                                     }
                                     StyledText {
                                         text: rate.modelData === "down" ? Translation.tr("Download") : Translation.tr("Upload")
@@ -542,6 +544,7 @@ Item {
                                 font.family: Appearance.font.family.expressive
                                 font.weight: Font.Bold
                                 font.pixelSize: Appearance.font.pixelSize.huge
+                                font.letterSpacing: Appearance.font.digitSpacing(Appearance.font.pixelSize.huge)
                             }
                             StyledText {
                                 text: srv.modelData === "sessions" ? Translation.tr("RDP %1 · SSH %2").arg(HomeServerData.rdpClients).arg(HomeServerData.sshClients)
@@ -572,24 +575,16 @@ Item {
                             Rectangle {
                                 Layout.fillHeight: true
                                 implicitWidth: 10
-                                radius: 5
-                                color: Appearance.colors.colSecondaryContainer // track, as StyledSlider
+                                radius: Math.min(5, Appearance.rounding.full) // square in the sharp styles
+                                color: Appearance.colors.colTrack // track, as StyledSlider
                                 Rectangle {
-                                    // the cookie cap (18 px) sits at value/100 of the travel; the fill runs up to it
+                                    // a plain bar: only the sliders have a cap to drag
                                     anchors.bottom: parent.bottom
                                     width: parent.width
-                                    radius: 5
-                                    height: 18 + Math.max(0, parent.height - 18) * gauge.v
+                                    radius: parent.radius
+                                    height: gauge.v > 0 ? Math.max(width, parent.height * gauge.v) : 0
                                     color: gauge.v > 0.9 ? Appearance.colors.colError : Appearance.colors.colPrimary
                                     Behavior on height { Anim { type: Anim.StandardLarge } }
-                                    MaterialShape { // cookie cap, like the clock's hands
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        y: 0
-                                        width: 18; height: 18
-                                        implicitSize: 18
-                                        shape: MaterialShape.Shape.Cookie7Sided
-                                        color: parent.color
-                                    }
                                 }
                             }
                             ColumnLayout {
@@ -602,6 +597,7 @@ Item {
                                     font.family: Appearance.font.family.expressive
                                     font.weight: Font.Bold
                                     font.pixelSize: Appearance.font.pixelSize.hugeass
+                                    font.letterSpacing: Appearance.font.digitSpacing(Appearance.font.pixelSize.hugeass)
                                 }
                                 StyledText {
                                     text: `${gauge.modelData === "Disk" ? Translation.tr("Disk") : gauge.modelData} %`
@@ -626,7 +622,7 @@ Item {
                 order: 0
                 id: np
                 Layout.fillWidth: true
-                Layout.preferredHeight: np.has ? 120 : 64 // one line while nothing plays: the room goes to Notifications // the 96 px art + 2 x 12 pad, the 12 px go to Notifications
+                Layout.preferredHeight: np.has ? Appearance.room(120) : Appearance.room(64) // one line while nothing plays: the room goes to Notifications // the 96 px art + 2 x 12 pad, the 12 px go to Notifications
                 pad: 12
                 readonly property MprisPlayer player: MediaIsland.player
                 readonly property bool has: MediaIsland.hasMedia
@@ -789,7 +785,7 @@ Item {
                 MouseArea { // the title opens the whole list
                     parent: notifCard
                     enabled: !notifCard.empty
-                    width: parent.width - 80; height: 38
+                    width: parent.width - 80; height: Appearance.room(38)
                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                     onClicked: root.showNotifs(-1)
                 }
@@ -800,31 +796,34 @@ Item {
                     y: 8
                     spacing: Appearance.spacing.xxs
                     Repeater {
-                        // tooltips; clear-all only when there is something to clear
-                        model: [
-                            { icon: Notifications.silent ? "notifications_off" : "notifications_active", act: () => { Notifications.silent = !Notifications.silent; }, on: Notifications.silent,
-                              tip: Notifications.dndText + " · " + Translation.tr("right-click for a set time"), name: Notifications.dndText, show: true, menu: () => Notifications.dndEntries() },
-                            { icon: "clear_all", act: () => clearAllAnim.restart(), on: false, tip: Translation.tr("Clear all"), show: !notifCard.empty },
-                        ]
-                        Rectangle {
+                        // tooltips; clear-all only when there is something to clear, and left of the bell: the bell never moves
+                        // two fixed entries: a list that is worked out again on every change makes new buttons under the pointer
+                        model: ["clear", "bell"]
+                        delegate: Rectangle {
                             id: nbtn
-                            required property var modelData
-                            visible: nbtn.modelData.show
+                            required property string modelData
+                            readonly property var entry: nbtn.modelData === "clear" ? { icon: "clear_all", act: () => clearAllAnim.restart(), on: false, tip: Translation.tr("Clear all"), show: !notifCard.empty }
+                                : { icon: Notifications.silent ? "notifications_off" : "notifications_active", act: () => { Notifications.silent = !Notifications.silent; }, on: Notifications.silent,
+                              tip: Notifications.dndText + " · " + Translation.tr("right-click for a set time"), name: Notifications.dndText, show: true, menu: () => Notifications.dndEntries() }
+                            opacity: nbtn.entry.show ? 1 : 0
+                            enabled: nbtn.entry.show
+                            visible: opacity > 0
+                            Behavior on opacity { Anim { type: Anim.FastEffects } }
                             width: 28; height: 28; radius: height / 2
-                            color: nbtn.modelData.on ? Appearance.colors.colSecondaryContainer : "transparent"
+                            color: nbtn.entry.on ? Appearance.colors.colSelected : "transparent"
                             HoverLayer { hovered: nbMouse.containsMouse; pressed: nbMouse.pressed } 
-                            MaterialSymbol { anchors.centerIn: parent; text: nbtn.modelData.icon; iconSize: 18; color: Appearance.colors.colOnSurfaceVariant }
+                            MaterialSymbol { anchors.centerIn: parent; text: nbtn.entry.icon; iconSize: 18; color: nbtn.entry.on ? Appearance.colors.colOnSelected : Appearance.colors.colOnSurfaceVariant }
                             MouseArea { id: nbMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; 
-                                acceptedButtons: nbtn.modelData.menu ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
-                                onClicked: ev => { if (ev.button === Qt.RightButton) nbtn.openMenu(); else nbtn.modelData.act(); } }
+                                acceptedButtons: nbtn.entry.menu ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
+                                onClicked: ev => { if (ev.button === Qt.RightButton) nbtn.openMenu(); else nbtn.entry.act(); } }
                             // right-click (or the Menu key) on the bell: Do Not Disturb for a set time (DMS DndPresets)
-                            function openMenu() { const p = nbtn.mapToItem(ctxMenu, nbtn.width - 200, nbtn.height + 4); ctxMenu.open(nbtn.modelData.menu(), p.x, p.y); }
+                            function openMenu() { const p = nbtn.mapToItem(ctxMenu, nbtn.width - 200, nbtn.height + 4); ctxMenu.open(nbtn.entry.menu(), p.x, p.y); }
                             activeFocusOnTab: nbtn.visible
                             Accessible.role: Accessible.Button
-                            Accessible.name: nbtn.modelData.name ?? nbtn.modelData.tip
-                            Keys.onPressed: event => { if (nbtn.modelData.menu && (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier)))) { nbtn.openMenu(); event.accepted = true; } else if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { nbtn.modelData.act(); event.accepted = true; } }
+                            Accessible.name: nbtn.entry.name ?? nbtn.entry.tip
+                            Keys.onPressed: event => { if (nbtn.entry.menu && (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier)))) { nbtn.openMenu(); event.accepted = true; } else if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { nbtn.entry.act(); event.accepted = true; } }
                             FocusRing { show: nbtn.activeFocus }
-                            PopupToolTip { extraVisibleCondition: nbMouse.containsMouse; text: nbtn.modelData.tip }
+                            PopupToolTip { extraVisibleCondition: nbMouse.containsMouse; text: nbtn.entry.tip; anchorEdges: Edges.Left } // above it lies the power mode strip
                         }
                     }
                 }
@@ -867,8 +866,8 @@ Item {
                 SequentialAnimation {
                     id: clearAllAnim
                     ParallelAnimation {
-                        Anim { target: notifList; property: "opacity"; to: 0; type: Anim.FastEffects }
-                        Anim { target: notifList; property: "x"; to: notifList.width * 0.3; type: Anim.EmphasizedAccel }
+                        Anim { target: notifList; property: "opacity"; to: 0; type: Anim.EmphasizedAccel; baseDuration: Appearance.animation.motion.fastEffects }
+                        Anim { target: notifList; property: "x"; to: Appearance.reduceMotion ? 0 : notifList.width * 0.3; type: Anim.EmphasizedAccel; baseDuration: Appearance.animation.motion.fastEffects } // both end together: nothing waits in an empty box
                     }
                     ScriptAction { script: { Notifications.discardAllNotifications(); notifList.x = 0; notifList.opacity = 1; } }
                 }
@@ -886,7 +885,7 @@ Item {
                 Timer { id: settleTimer; interval: 450; onTriggered: notifCard.settled = notifList.count }
                 readonly property int bodyLines: !notifList.allFit || notifCard.settled === 0 || notifCard.settled < notifList.count ? 1
                     : Math.max(1, Math.min(8, Math.floor(((notifList.area + notifList.spacing) / notifCard.settled - notifList.spacing - 27) / 15)))
-                readonly property real rowH: notifList.allFit ? minRowH : Math.max(minRowH, Math.min(48, Math.floor((notifList.area - (notifList.roomForMore ? 28 : 0) + 4) / notifList.fitRows) - 4))
+                readonly property real rowH: notifList.allFit ? minRowH : Math.max(minRowH, Math.min(Appearance.room(48), Math.floor((notifList.area - (notifList.roomForMore ? 28 : 0) + 4) / notifList.fitRows) - 4))
                 StyledListView { // smooth wheel (end-4 StyledListView)
                     id: notifList
                     y: -6 // tuck under the title a little (the card's content starts 40 px down)
@@ -908,7 +907,7 @@ Item {
                     remove: Transition {
                         ParallelAnimation {
                             Anim { property: "opacity"; to: 0; type: Anim.FastEffects }
-                            Anim { property: "x"; to: 60; type: Anim.EmphasizedAccel }
+                            Anim { property: "x"; to: Appearance.reduceMotion ? 0 : 60; type: Anim.EmphasizedAccel }
                         }
                     }
                     displaced: Transition { Anim { properties: "x,y"; type: Anim.DefaultSpatial } }
@@ -929,7 +928,7 @@ Item {
                             for (const nm of names) {
                                 if (!nm) continue;
                                 if (nm.startsWith("/")) return "file://" + nm;
-                                const p = Quickshell.iconPath(nm, true);
+                                const p = ThemeIcons.path(nm, true);
                                 if (p) return p;
                             }
                             return "";
@@ -1023,7 +1022,7 @@ Item {
                             Rectangle { // "+N": the rest of this app's group
                                 visible: nrow.stack > 0
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: stackText.implicitWidth + 10; height: 22
+                                width: stackText.implicitWidth + 10; height: Appearance.room(22)
                                 radius: Appearance.rounding.verysmall
                                 color: Appearance.colors.colSecondaryContainer
                                 HoverLayer { hovered: stackMouse.containsMouse; pressed: stackMouse.pressed; tint: Appearance.colors.colOnSecondaryContainer }
@@ -1204,15 +1203,24 @@ Item {
         id: pickerLoader
         property string kind: "" // the last one, kept while it fades out
         Connections { target: root; function onPickerChanged() { if (root.picker !== "") pickerLoader.kind = root.picker; } }
-        active: root.picker !== "" || opacity > 0
+        active: root.picker !== "" || reveal > 0
         enabled: root.picker !== ""
-        x: colC.x
-        y: colC.y
+        // a solid sheet over the cards, from the right, as the tabs do (stage/TabStage.qml): two texts are never on top of each other
+        property real reveal: root.picker !== "" ? 1 : 0
+        Behavior on reveal { id: pickerSlide; Anim { type: Anim.EmphasizedDecel; baseDuration: pickerSlide.targetValue > 0 ? 220 : 180 } }
+        x: colC.width * (1 - reveal)
         width: colC.width
         height: colC.height
+        parent: pickerSheet
+        visible: reveal > 0
         sourceComponent: pickerLoader.kind === "tiles" ? editorC : pickerLoader.kind === "notifications" ? notifsC : pickerC
-        opacity: root.picker !== "" ? 1 : 0
-        Behavior on opacity { id: pickerFade; Anim { type: pickerFade.targetValue > 0 ? Anim.DefaultEffects : Anim.FastEffects } }
+    }
+    Item {
+        id: pickerSheet
+        x: colC.x; y: colC.y
+        width: colC.width; height: colC.height
+        clip: pickerLoader.reveal < 1
+        Rectangle { x: pickerLoader.x; width: parent.width; height: parent.height; visible: pickerLoader.reveal > 0; color: Appearance.m3colors.m3surfaceContainerLow } // the Dashboard's own ground
     }
     Component { id: notifsC; NotifList { focusId: root.notifFocus; onClosed: root.picker = "" } }
     Component { id: pickerC; DashPicker { kind: pickerLoader.kind; onClosed: root.picker = "" } }

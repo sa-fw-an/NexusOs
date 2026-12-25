@@ -26,7 +26,7 @@ Singleton {
         { id: "game", icon: "gamepad", name: Translation.tr("Game mode") },
         { id: "project", icon: "screen_share", name: Translation.tr("Project") },
         { id: "snip", icon: "screenshot_region", name: Translation.tr("Screen snip") },
-        { id: "picker", icon: "colorize", name: Translation.tr("Color picker") },
+        { id: "picker", icon: "colorize", name: Translation.tr("Colour picker") },
         { id: "music", icon: "music_note", name: Translation.tr("Identify music") },
         { id: "keyboard", icon: "keyboard", name: Translation.tr("On-screen keyboard") }
     ]

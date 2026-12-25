@@ -78,7 +78,9 @@ Singleton {
         }
 
         // Yesterday
-        if (messageTime.toDateString() === new Date(now.getTime() - 86400000).toDateString())
+        const yesterday = new Date(now); // the calendar day, not 24 h: a day has 25 when the clock goes back
+        yesterday.setDate(yesterday.getDate() - 1);
+        if (messageTime.toDateString() === yesterday.toDateString())
             return 'Yesterday';
 
         // Older dates

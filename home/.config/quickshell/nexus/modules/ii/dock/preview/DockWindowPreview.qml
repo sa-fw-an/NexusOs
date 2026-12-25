@@ -31,7 +31,7 @@ Item {
     // ---------------------------------------------------------------- hover (settle, then follow the pointer)
     property string pressedKey: ""  // clicked: stays closed until the pointer has left that icon
     property string testKey: ""     // testing aid (dock IPC): stands in for the pointer
-    property int testLive: -1       // ... and this tile is the one under it
+    property int testLive: -1       // ... and this tile is the one under it (the preview itself is a still)
     readonly property string hoverKey: testKey || dock.hoverKey
     onHoverKeyChanged: if (hoverKey !== pressedKey) pressedKey = ""
     readonly property string pointerKey: !blocked && hoverKey !== pressedKey && windowsOf(hoverKey).length > 0 ? hoverKey : ""
@@ -177,7 +177,7 @@ Item {
                     // the focus change is announced before a closed window leaves the list.
                     readonly property var source: modelData && ToplevelManager.toplevels.values.includes(modelData) ? modelData : null
                     readonly property string address: root.dockRoot.addressOf(source)
-                    readonly property string title: (root.dockRoot.isMinimizedAddr(address) ? Translation.tr("Minimized") + "  ·  " : "")
+                    readonly property string title: (root.dockRoot.isMinimizedAddr(address) ? Translation.tr("Minimised") + "  ·  " : "")
                         + (source?.title || root.dockRoot.labelFor(root.dockRoot.itemByKey[root.shownKey]))
                     readonly property bool hovered: tileArea.containsMouse || closeButton.hovered
 
@@ -199,7 +199,7 @@ Item {
                         root.dismiss();
                         root.dockRoot.focusAddress(a);
                     }
-                    function closeWindow() { source?.close(); }
+                    function closeWindow() { WindowClosings.expect(); source?.close(); }
 
                     MouseArea {
                         id: tileArea
@@ -234,7 +234,7 @@ Item {
                         buttonRadius: 6
                         colBackgroundHover: Appearance.colors.colErrorContainer
                         Accessible.name: Translation.tr("Close")
-                        releaseAction: () => tile.closeWindow()
+                        onClicked: tile.closeWindow()
                         contentItem: MaterialSymbol {
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
@@ -260,19 +260,11 @@ Item {
                             visible: !view.hasContent && root.revealed
                             source: visible ? root.dockRoot.iconFor(tile.source?.appId ?? "") : ""
                         }
-                        ScreencopyView {
+                        WindowShot {
                             id: view
-                            property bool rearm: false
                             property int tries: 0
-                            captureSource: rearm ? null : tile.source
-                            // Turning `live` on captures at once. While a window closes, its tile is taken down and Qt
-                            // re-sends hover before `source` has caught up, so a plain hover binding captured the dead
-                            // window (null handle: the shell lost its Wayland connection). Hence only from a timer,
-                            // where a close is either fully done or has not begun, and with the list asked directly.
-                            readonly property bool wantLive: tile.hovered || root.testLive === tile.index
-                            onWantLiveChanged: { live = false; if (wantLive) liveStart.restart(); else liveStart.stop(); }
-                            Component.onCompleted: if (wantLive) liveStart.restart()
-                            live: false
+                            window: tile.source
+                            // One still per window. A moving picture asked again and again, and a window that closed meanwhile ended the shell.
                             anchors.centerIn: parent
                             constraintSize: Qt.size(parent.width, parent.height)
                             width: implicitWidth
@@ -290,16 +282,11 @@ Item {
                             onHasContentChanged: latchShape()
                             onSourceSizeChanged: latchShape()
                         }
-                        Timer {
-                            id: liveStart
-                            interval: 80
-                            onTriggered: view.live = view.wantLive && root.open && ToplevelManager.toplevels.values.includes(tile.modelData)
-                        }
                         Timer { // Hyprland can refuse a capture (a window being resized): ask again (as Mission Control)
                             interval: 350
                             repeat: true
                             running: root.open && !view.hasContent && view.tries < 10
-                            onTriggered: { view.tries++; view.rearm = true; view.rearm = false; }
+                            onTriggered: { view.tries++; view.again(); }
                         }
                     }
                 }
@@ -312,7 +299,7 @@ Item {
                 height: root.titleHeight + root.extent + root.pad
                 buttonRadius: Appearance.rounding.verysmall
                 Accessible.name: Translation.tr("%1 more windows").arg(root.more)
-                releaseAction: () => { root.dismiss(); root.dockRoot.openMission(); }
+                onClicked: { root.dismiss(); root.dockRoot.openMission(); }
                 contentItem: StyledText {
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter

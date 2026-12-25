@@ -14,6 +14,8 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Widgets
+import qs.modules.common.act
+import qs.modules.common.themeicons
 
 // Pins: files, folders and apps kept at hand, over recent files and places to pin from. Drop also pins; click opens,
 // hover x removes. ~/.local/share/nexus/pins.json
@@ -25,7 +27,9 @@ Item {
         anchors.fill: parent
         keys: ["text/uri-list"]
         onDropped: ev => {
-            for (const u of ev.urls) Dashboard.addPin(u);
+            let left = 0;
+            for (const u of ev.urls) if (!Dashboard.addPin(u)) left++;
+            if (left > 0) root.sayFull(left);
             ev.acceptProposedAction();
         }
     }
@@ -36,24 +40,25 @@ Item {
         function onOpenChanged() { if (Dashboard.open && Dashboard.tab === "pins") Recents.refresh(); }
         function onTabChanged() { if (Dashboard.open && Dashboard.tab === "pins") Recents.refresh(); }
     }
-    function pin(path, kind) { if (!root.full) Dashboard.addPin(FileUtils.fileUrl(path), kind); else fullNote.restart(); }
-    Timer { id: fullNote; interval: 4000 }
+    function pin(path, kind) { if (!Dashboard.addPin(FileUtils.fileUrl(path), kind)) root.sayFull(1); }
+    property int leftOut: 0 // how many of the last drop found no room
+    function sayFull(n) { root.leftOut = n; fullNote.restart(); }
+    Timer { id: fullNote; interval: 4000; onTriggered: root.leftOut = 0 }
     // GNOME Files / macOS Dock: an app pin shows the app's own icon, a file its type icon
     function iconFor(pin) {
         if (pin.kind === "app") {
             const e = DesktopEntries.byId(pin.name) ?? DesktopEntries.heuristicLookup(pin.name);
-            return e?.icon ? Quickshell.iconPath(e.icon, true) : "";
+            return e?.icon ? ThemeIcons.path(e.icon, true) : "";
         }
         if (pin.kind !== "file") return "";
         const ext = (pin.name.split(".").pop() ?? "").toLowerCase();
         const by = [[/^(png|jpe?g|gif|webp|svg|bmp|avif|heic)$/, "image-x-generic"], [/^pdf$/, "application-pdf"],
             [/^(mp4|mkv|webm|mov|avi)$/, "video-x-generic"], [/^(mp3|flac|ogg|opus|wav|m4a)$/, "audio-x-generic"],
             [/^(zip|tar|gz|xz|zst|7z|rar|bz2)$/, "package-x-generic"], [/^(txt|md|log|conf|ini|json|toml|ya?ml|qml|js|py|sh|lua|c|h|cpp|rs)$/, "text-x-generic"]];
-        for (const [re, nm] of by) if (re.test(ext)) return Quickshell.iconPath(nm, true);
+        for (const [re, nm] of by) if (re.test(ext)) return ThemeIcons.path(nm, true);
         return "";
     }
-    // the store keeps 24 pins (Dashboard.addPin slices to 24) and a 25th drop vanished without a word
-    readonly property bool full: Dashboard.pins.length >= 24
+    readonly property bool full: Dashboard.pins.length >= Dashboard.maxPins
     Rectangle { // pins full: says so when one more is added
         z: 10
         visible: root.full && (drop.containsDrag || fullNote.running)
@@ -63,7 +68,7 @@ Item {
         width: fullText.implicitWidth + 32; height: 36
         radius: Appearance.rounding.verysmall
         color: Appearance.colors.colErrorContainer
-        StyledText { id: fullText; anchors.centerIn: parent; text: Translation.tr("Pins are full (24). Unpin one to add more."); color: Appearance.colors.colOnErrorContainer; font.pixelSize: Appearance.font.pixelSize.smallie }
+        StyledText { id: fullText; anchors.centerIn: parent; text: root.leftOut > 1 ? Translation.tr("Pins are full (24). %1 were not added. Unpin some to add more.").arg(root.leftOut) : Translation.tr("Pins are full (24). Unpin one to add more."); color: Appearance.colors.colOnErrorContainer; font.pixelSize: Appearance.font.pixelSize.smallie }
     }
     readonly property int cols: 6
     readonly property int cellH: 116
@@ -98,7 +103,7 @@ Item {
                     property real target: 0
                     onWheel: ev => {
                         const max = Math.max(0, pinsGrid.contentHeight - pinsGrid.height);
-                        const step = ev.pixelDelta.y !== 0 ? ev.pixelDelta.y : ev.angleDelta.y / 120 * pinsGrid.cellHeight * 0.75;
+                        const step = ScrollUtils.fromTouchpad(ev) ? ev.pixelDelta.y : ev.angleDelta.y / 120 * pinsGrid.cellHeight * 0.75;
                         target = Math.max(0, Math.min(max, (pinsWheel.running ? target : pinsGrid.contentY) - step));
                         pinsWheel.to = target;
                         pinsWheel.restart();
@@ -122,7 +127,7 @@ Item {
                         anchors.margins: Appearance.spacing.s
                         radius: Appearance.rounding.card
                         // the tile kept its hover while the pointer sits on its x; pressed darkens (Settings rows)
-                        color: tMouse.pressed ? Appearance.colors.colLayer2Active : (tMouse.containsMouse || xMouse.containsMouse) ? Appearance.colors.colLayer2Hover : Appearance.colors.colCard
+                        color: tMouse.containsPress ? ColorUtils.over(Appearance.colors.colCard, Appearance.colors.colLayer2Active) : (tMouse.containsMouse || xMouse.containsMouse) ? ColorUtils.over(Appearance.colors.colCard, Appearance.colors.colLayer2Hover) : Appearance.colors.colCard
                         // GNOME Files / macOS Finder sidebar: pins are keyboard-reachable: Tab, arrows in the grid,
                         // Enter opens, Delete unpins, the menu key opens the menu
                         function openMenuAt(x, y) {
@@ -130,7 +135,7 @@ Item {
                             const p = tileRect.mapToItem(root, x, y);
                             const entries = [{ icon: "open_in_new", label: Translation.tr("Open"), act: () => Dashboard.openPin(pin) }];
                             if (pin.kind !== "app")
-                                entries.push({ icon: "folder_open", label: Translation.tr("Reveal in Files"), act: () => { Quickshell.execDetached(["nautilus", "--select", pin.path]); Dashboard.hide(); } });
+                                entries.push({ icon: "folder_open", label: Translation.tr("Reveal in Files"), act: () => { Act.launch(["nautilus", "--select", pin.path], Translation.tr("Couldn't show the file")); Dashboard.hide(); } });
                             entries.push({ icon: "content_copy", label: Translation.tr("Copy path"), act: () => Quickshell.clipboardText = pin.path });
                             entries.push({ icon: "keep_off", label: Translation.tr("Unpin"), danger: true, act: () => Dashboard.removePin(pin.path) });
                             ctxMenu.open(entries, p.x, p.y);

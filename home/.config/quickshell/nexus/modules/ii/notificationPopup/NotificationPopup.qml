@@ -74,7 +74,10 @@ Scope {
         property bool grabArmed: false
         Timer { interval: 120; running: Notifications.replyFocus && root.visible; onTriggered: root.grabArmed = true }
         HyprlandFocusGrab {
-            windows: [root]
+            id: replyGrab
+            property bool begun: false // the on-screen keyboard joins later, as in GlobalFocusGrab
+            onActiveChanged: Qt.callLater(() => { replyGrab.begun = replyGrab.active; })
+            windows: begun && GlobalFocusGrab.keyboard ? [root, GlobalFocusGrab.keyboard] : [root]
             active: Notifications.replyFocus && root.visible && root.grabArmed
             onCleared: Notifications.replyFocus = false
         }

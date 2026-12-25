@@ -100,17 +100,10 @@ Item {
     onAppTextChanged: root.update()
     onTitleTextChanged: root.update()
 
-    // a cut window title shows in full after 600 ms of hover (GNOME top bar app menu / macOS)
+    // a cut window title shows in full (GNOME top bar app menu / macOS)
     HoverHandler { id: titleHover }
-    property bool tipArmed: false
-    Connections { target: titleHover; function onHoveredChanged() { root.tipArmed = false; } }
-    Timer {
-        running: titleHover.hovered && !root.tipArmed && (titleCopies.itemAt(root.current)?.cut ?? false)
-        interval: 600
-        onTriggered: root.tipArmed = true
-    }
     PopupToolTip {
-        extraVisibleCondition: root.tipArmed && titleHover.hovered
+        extraVisibleCondition: titleHover.hovered && (titleCopies.itemAt(root.current)?.cut ?? false)
         anchorEdges: Edges.Bottom
         text: root.shown[root.current]?.title ?? ""
     }
@@ -130,6 +123,7 @@ Item {
             Behavior on opacity { enabled: root.animateChange; Anim { type: Anim.DefaultEffects } }
 
             StyledText {
+                visible: Appearance.font.pixelSize.smaller + Appearance.font.pixelSize.small < root.height * 0.8 // with Large text only the title: two lines filled the bar edge to edge
                 Layout.fillWidth: true
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 color: Appearance.colors.colSubtext

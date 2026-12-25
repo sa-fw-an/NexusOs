@@ -1,18 +1,62 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Hyprland
 import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.modules.common.motion
 import qs.modules.ii.bar as Bar
+import "../bar/room/BarRoom.js" as BarRoom
 
 Item { // Bar content region
     id: root
 
     property var screen: root.QsWindow.window?.screen
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
+
+    // who gives way when the bar is full (../bar/room/BarRoom.js, as in the bar across): the readings, the tray icons go behind
+    // their arrow, the date, the tray arrow; then fewer desktops around the one in use, and the battery last. Time and status icons stay.
+    readonly property var endOrder: ["tray", "date", "trayArrow", "battery"]
+    property var plan: null
+    function gone(what: string): bool { return what === "readings" ? (root.plan?.start ?? 0) > 0 : (root.plan?.end ?? 0) > root.endOrder.indexOf(what); }
+    readonly property real gap: Appearance.spacing.xs
+    readonly property real groupGap: root.gap + (Config.options?.bar.borderless ? 1 + root.gap : 0)
+    readonly property real lineBetween: 2 * Appearance.spacing.m + 1 // a line between two things of one group (BarGroup rowSpacing)
+    readonly property real startEdge: topButton.visible ? topButton.Layout.topMargin + topButton.implicitHeight + root.gap : root.gap
+    function topGroupNeed(level: int): real {
+        return 2 * Appearance.spacing.s + mediaRing.implicitHeight + (level > 0 ? 0 : readings.implicitHeight + root.lineBetween) + root.groupGap;
+    }
+    function bottomGroupNeed(level: int): real {
+        return 2 * Appearance.spacing.s + clock.timeHeight + (level > 1 ? 0 : clock.dateHeight) + (Battery.available && level <= 3 ? battery.implicitHeight + root.lineBetween : 0) + root.groupGap;
+    }
+    function endEdge(level: int): real {
+        const known = [topFiller, sysTray, rightSidebarButton];
+        const parts = [indicatorsColumnLayout.target, level > 2 ? 0 : level > 0 ? Math.min(sysTray.foldedWidth, sysTray.openWidth) : sysTray.openWidth].filter(h => h > 0);
+        for (const c of bottomSectionColumnLayout.children) // whatever else is put into that column counts and stays
+            if (!known.includes(c) && c.visible && c.implicitHeight > 0) parts.push(c.implicitHeight);
+        return parts.reduce((a, b) => a + b + root.gap, Appearance.rounding.screenRounding);
+    }
+    readonly property var needs: ({
+        length: root.height, slack: Appearance.room(12), centred: false, soft: root.endOrder.indexOf("battery"),
+        start: [0, 1].map(l => root.startEdge + root.topGroupNeed(l)),
+        end: [0, 1, 2, 3, 4].map(l => root.bottomGroupNeed(l) + root.endEdge(l)),
+        cells: root.allCells, cell: workspacesWidget.workspaceButtonWidth,
+        pad: 2 * middleCenterGroup.padding, least: 5
+    })
+    onNeedsChanged: {
+        if (root.height <= 0) return;
+        const p = BarRoom.plan(root.needs, root.plan);
+        if (!BarRoom.same(p, root.plan)) root.plan = p;
+    }
+    readonly property int allCells: Math.round(workspacesWidget.implicitHeight / workspacesWidget.workspaceButtonWidth)
+    readonly property int cells: Math.min(root.plan?.cells ?? 99, root.allCells)
+    readonly property real middleAt: {
+        const s = root.plan?.start ?? 0, e = root.plan?.end ?? 0;
+        return BarRoom.place(root.height, root.topGroupNeed(s) + root.cells * workspacesWidget.workspaceButtonWidth + 2 * middleCenterGroup.padding + root.bottomGroupNeed(e), root.startEdge, root.endEdge(e));
+    }
 
     component HorizontalBarSeparator: Rectangle {
         Layout.leftMargin: Appearance.sizes.baseBarHeight / 3
@@ -49,7 +93,7 @@ Item { // Bar content region
         anchors.top: parent.top
         implicitHeight: topSectionColumnLayout.implicitHeight
         implicitWidth: Appearance.sizes.baseVerticalBarWidth
-        height: (root.height - middleSection.height) / 2
+        height: middleSection.y
         width: Appearance.sizes.verticalBarWidth
 
         onScrollDown: Brightness.decreaseBrightness()
@@ -66,6 +110,7 @@ Item { // Bar content region
             spacing: Appearance.spacing.s
 
             Bar.LeftSidebarButton { // Left sidebar button
+                id: topButton
                 Layout.alignment: Qt.AlignHCenter
                 Layout.topMargin: (Appearance.sizes.baseVerticalBarWidth - implicitWidth) / 2 + Appearance.sizes.hyprlandGapsOut
                 colBackground: barTopSectionMouseArea.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
@@ -80,20 +125,24 @@ Item { // Bar content region
 
     Column { // Middle section
         id: middleSection
-        anchors.centerIn: parent
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.middleAt
         spacing: Appearance.spacing.xs
 
         Bar.BarGroup {
             vertical: true
             padding: Appearance.spacing.s
             Resources {
+                id: readings
+                visible: !root.gone("readings")
                 Layout.fillWidth: true
                 Layout.fillHeight: false
             }
             
-            HorizontalBarSeparator {}
+            HorizontalBarSeparator { visible: readings.visible }
 
             VerticalMedia {
+                id: mediaRing
                 Layout.fillWidth: true
                 Layout.fillHeight: false
             }
@@ -108,17 +157,27 @@ Item { // Bar content region
             vertical: true
             padding: Appearance.spacing.s
 
-            Bar.Workspaces {
-                id: workspacesWidget
-                vertical: true
-                MouseArea {
-                    // Right click: Mission Control
-                    anchors.fill: parent
-                    acceptedButtons: Qt.RightButton
+            Item { // a very low screen shows some of the desktops, the one in use always among them
+                Layout.fillWidth: true
+                implicitWidth: workspacesWidget.implicitWidth
+                implicitHeight: root.cells * workspacesWidget.workspaceButtonWidth
+                clip: root.cells < root.allCells
+                Bar.Workspaces {
+                    id: workspacesWidget
+                    vertical: true
+                    anchors { left: parent.left; right: parent.right }
+                    height: implicitHeight
+                    y: -workspaceButtonWidth * Math.max(0, Math.min(workspaceIndexInGroup - Math.floor(root.cells / 2), root.allCells - root.cells))
+                    Behavior on y { Anim { type: Anim.FastSpatial } }
+                    MouseArea {
+                        // Right click: Mission Control
+                        anchors.fill: parent
+                        acceptedButtons: Qt.RightButton
 
-                    onPressed: event => {
-                        if (event.button === Qt.RightButton) {
-                            Hyprland.dispatch(`hl.dsp.event("mc:toggle")`);
+                        onPressed: event => {
+                            if (event.button === Qt.RightButton) {
+                                Hyprland.dispatch(`hl.dsp.event("mc:toggle")`);
+                            }
                         }
                     }
                 }
@@ -134,16 +193,19 @@ Item { // Bar content region
             padding: Appearance.spacing.s
             
             VerticalClockWidget {
+                id: clock
+                showDate: !root.gone("date")
                 Layout.fillWidth: true
                 Layout.fillHeight: false
             }
 
             HorizontalBarSeparator {
-                visible: Battery.available
+                visible: battery.visible
             }
 
             BatteryIndicator {
-                visible: Battery.available
+                id: battery
+                visible: Battery.available && !root.gone("battery")
                 Layout.fillWidth: true
                 Layout.fillHeight: false
             }
@@ -177,15 +239,46 @@ Item { // Bar content region
             spacing: Appearance.spacing.xs
 
             Item { 
+                id: topFiller
                 Layout.fillWidth: true
                 Layout.fillHeight: true 
             }
 
             Bar.SysTray {
+                id: sysTray
+                visible: !root.gone("trayArrow")
+                folded: root.gone("tray") && foldedWidth < openWidth
                 vertical: true
                 Layout.fillWidth: true
                 Layout.fillHeight: false
                 invertSide: Config?.options.bar.bottom
+            }
+
+            RippleButton { // a program shares the screen; click: which one, and Stop (as in BarContent.qml)
+                id: shareButton
+                visible: ScreenShare.shown
+                Layout.alignment: Qt.AlignHCenter
+                Layout.fillHeight: false
+                implicitWidth: shareIcon.implicitWidth + 5 * 2
+                implicitHeight: shareIcon.implicitHeight + 6 * 2
+                buttonRadius: Appearance.rounding.small
+                colBackground: ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
+                colBackgroundHover: Appearance.colors.colLayer1Hover
+                colRipple: Appearance.colors.colLayer1Active
+                onClicked: ScreenShare.ask()
+                Accessible.name: ScreenShare.line
+                PopupToolTip {
+                    extraVisibleCondition: shareButton.hovered
+                    anchorEdges: Config.options.bar.bottom ? Edges.Left : Edges.Right
+                    text: ScreenShare.line
+                }
+                MaterialSymbol {
+                    id: shareIcon
+                    anchors.centerIn: parent
+                    text: "screen_share"
+                    iconSize: Appearance.font.pixelSize.larger
+                    color: Appearance.m3colors.m3error
+                }
             }
 
             RippleButton { // Right sidebar button
@@ -220,10 +313,19 @@ Item { // Bar content region
                     id: indicatorsColumnLayout
                     anchors.centerIn: parent
                     property real realSpacing: 6
+                    // how high the button will be when everything that is moving has arrived, and what is still on its way out
+                    readonly property real target: {
+                        const icon = networkIcon.implicitHeight;
+                        const h = [soundIcon.reveal ? icon : 0, micIcon.reveal ? icon : 0, xkbIndicator.active ? xkbIndicator.implicitHeight : 0,
+                            bellIcon.reveal ? notificationUnreadCount.implicitHeight : 0, icon, BluetoothStatus.available ? icon : 0].filter(x => x > 0);
+                        return h.reduce((a, b) => a + b, 0) + (h.length - 1) * realSpacing + 4 * 2
+                            + [soundIcon, micIcon, bellIcon].reduce((a, i) => a + (!i.reveal && i.implicitHeight > 0 ? i.implicitHeight + realSpacing : 0), 0);
+                    }
                     spacing: 0
 
                     Revealer {
                         vertical: true
+                        id: soundIcon
                         reveal: Audio.sink?.audio?.muted ?? false
                         Layout.fillWidth: true
                         Layout.bottomMargin: reveal ? indicatorsColumnLayout.realSpacing : 0
@@ -238,10 +340,11 @@ Item { // Bar content region
                     }
                     Revealer {
                         vertical: true
+                        id: micIcon
                         reveal: Audio.source?.audio?.muted ?? false
                         Layout.fillWidth: true
                         Layout.bottomMargin: reveal ? indicatorsColumnLayout.realSpacing : 0
-                        Behavior on Layout.topMargin {
+                        Behavior on Layout.bottomMargin {
                             animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                         }
                         MaterialSymbol {
@@ -251,6 +354,7 @@ Item { // Bar content region
                         }
                     }
                     Bar.HyprlandXkbIndicator {
+                        id: xkbIndicator
                         vertical: true
                         Layout.alignment: Qt.AlignHCenter
                         Layout.bottomMargin: indicatorsColumnLayout.realSpacing
@@ -258,6 +362,7 @@ Item { // Bar content region
                     }
                     Revealer {
                         vertical: true
+                        id: bellIcon
                         reveal: Notifications.silent || Notifications.unread > 0
                         Layout.fillWidth: true
                         Layout.bottomMargin: reveal ? indicatorsColumnLayout.realSpacing : 0
@@ -271,6 +376,7 @@ Item { // Bar content region
                         }
                     }
                     MaterialSymbol {
+                        id: networkIcon
                         text: Network.materialSymbol
                         iconSize: Appearance.font.pixelSize.larger
                         color: rightSidebarButton.colText

@@ -36,34 +36,24 @@ PanelWindow {
         const t = Math.max(0, TimerService.pomodoroSecondsLeft);
         return `${Math.floor(t / 60)}:${(t % 60) < 10 ? "0" : ""}${t % 60} ${Translation.tr("left")}`;
     }
-    // DMS IslandContentHost: outgoing / incoming activity crossfade: a new event replacing an open
-    // one fades the old text out (FastEffects) before swapping, and the new text fades in while the width
-    // springs, so nothing is clipped mid-resize. The badge keeps its own morph.
-    property real contentFade: 1
-    property var pendingEv: null
+    // An event that takes the place of another is there at once, readable from its first frame, and rises the last few pixels:
+    // fading the old one out first left the box empty, and dropped every event that came in meanwhile. A slider that is
+    // being turned (same kind) only gets its new value. The badge keeps its own morph.
+    property real rise: 0
     onEvChanged: {
         if (!ev) return;
-        if (shownEv && shownEv !== ev && win.p > 0.5 && !Appearance.reduceMotion) {
-            pendingEv = ev;
-            if (!swapAnim.running) swapAnim.restart();
-        } else {
-            shownEv = ev;
-        }
+        const other = shownEv && shownEv !== ev && !(ev.slider && shownEv.kind === ev.kind);
+        shownEv = ev;
+        if (other && win.p > 0 && !Appearance.reduceMotion) riseAnim.restart();
     }
-    SequentialAnimation {
-        id: swapAnim
-        onFinished: if (win.pendingEv) Qt.callLater(swapAnim.restart) // one that came in during the fade-in
-        Anim { target: win; property: "contentFade"; to: 0; type: Anim.FastEffects; baseDuration: 90 }
-        ScriptAction { script: { if (win.pendingEv) win.shownEv = win.pendingEv; win.pendingEv = null; } }
-        Anim { target: win; property: "contentFade"; to: 1; type: Anim.FastEffects; baseDuration: 160 }
-    }
+    Anim { id: riseAnim; target: win; property: "rise"; from: 6; to: 0; type: Anim.EmphasizedDecel; baseDuration: 200 }
 
     readonly property real screenW: win.screen?.width ?? 1920
     // the capsule hangs under the bar, centred on the pill; width follows its content (clamped)
     readonly property real capMinW: 240
     readonly property real capMaxW: 400
     readonly property real capW: Math.max(capMinW, Math.min(capMaxW, row.implicitWidth + 8 + 16))
-    readonly property real capH: 52
+    readonly property real capH: Appearance.room(52)
     // DMS DIsland / macOS live activities, centred on the notch: the capsule settles on the bar's
     // horizontal centre, next to the clock, instead of ~300 px left under the media slot; it still grows
     // out of the pill (the morph travels there)
@@ -185,7 +175,7 @@ PanelWindow {
             onWheel: wheel => {
                 const k = DynamicIsland.current?.kind;
                 if (k !== "volume" && k !== "brightness") return;
-                const step = (wheel.pixelDelta.y !== 0 || wheel.pixelDelta.x !== 0) ? 50 : 120;
+                const step = ScrollUtils.fromTouchpad(wheel) ? 50 : 120;
                 const dy = ScrollUtils.valueDelta(wheel);
                 if (capMouse.wheelAcc !== 0 && Math.sign(dy) !== Math.sign(capMouse.wheelAcc)) capMouse.wheelAcc = 0;
                 capMouse.wheelAcc += dy;
@@ -204,15 +194,13 @@ PanelWindow {
 
         RowLayout {
             id: row
-            anchors {
-                left: parent.left
-                right: parent.right
-                verticalCenter: parent.verticalCenter
-                leftMargin: Appearance.spacing.s
-                rightMargin: Appearance.spacing.l
-            }
+            // laid out at its final width from the start and uncovered as the box grows, so the box is never empty and no word
+            // is cut and re-cut on the way; it goes with the box when that closes
+            x: Appearance.spacing.s
+            width: win.animCapW - Appearance.spacing.s - Appearance.spacing.l
+            anchors.verticalCenter: parent.verticalCenter
             spacing: Appearance.spacing.m
-            opacity: Math.max(0, Math.min(1, (win.p - 0.5) / 0.5))
+            opacity: DynamicIsland.current ? 1 : Math.max(0, Math.min(1, win.p / 0.6))
 
             // ---- badge: always 36 px, 8 px from the capsule's edge ----
             Item {
@@ -286,7 +274,7 @@ PanelWindow {
 
             // ---- text / slider ----
             ColumnLayout {
-                opacity: win.contentFade
+                transform: Translate { y: win.rise } // the words only: the badge stays where it is
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
                 Layout.maximumWidth: win.capMaxW - 8 - 36 - 12 - 16 - (actionChip.visible ? actionChip.implicitWidth + 12 : 0)
@@ -303,7 +291,7 @@ PanelWindow {
                     }
                     StyledText { // the app a notice comes from
                         visible: text !== ""
-                        text: win.shownEv?.source ?? ""
+                        text: (win.shownEv?.more ?? 0) > 0 ? [win.shownEv?.source ?? "", `+${win.shownEv.more}`].filter(t => t !== "").join(" · ") : win.shownEv?.source ?? ""
                         color: Appearance.colors.colOnSurfaceVariant
                         font.pixelSize: Appearance.font.pixelSize.smaller
                     }
@@ -338,7 +326,7 @@ PanelWindow {
                     to: 1
                     value: Math.max(0, Math.min(1, win.shownEv?.value ?? 0))
                     highlightColor: win.colStrong
-                    trackColor: Appearance.colors.colSecondaryContainer
+                    trackColor: Appearance.colors.colTrack
                     handleColor: "transparent" // cookie thumb below (clock family), as SettingsSliderRow
                     onMoved: {
                         const k = DynamicIsland.current?.kind;

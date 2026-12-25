@@ -15,7 +15,7 @@ import Quickshell.Wayland
 
 /**
  * NexusOS Dashboard: drops from under the bar clock, laid out at its final size; only its offset and opacity
- * move (panelmotion/PanelMotion.qml). Left icon rail with the tabs; only the active tab is loaded. Esc closes, 1-6 pick a
+ * move (panelmotion/PanelMotion.qml). Left icon rail with the tabs; only the active tab runs. Esc closes, 1-6 pick a
  * tab, Ctrl+Tab cycles. Click outside closes (focus grab). Built once in idle time and kept
  * (Dashboard.built): while hidden the window is unmapped and nothing in it runs.
  */
@@ -30,8 +30,8 @@ PanelWindow {
     // DMS DPopoutHost clamps the popout to the screen minus edge gaps: the panel is designed at
     // 940 x 648; on a smaller screen (1366x768 @1.25 = 1093x614 logical) the whole body scales down to fit
     // below the bar, instead of running off the bottom edge
-    readonly property real designW: 940
-    readonly property real designH: 648 // room for three notification rows
+    readonly property real designW: Appearance.room(940)
+    readonly property real designH: Appearance.room(648) // room for three notification rows
     readonly property real screenH: win.screen?.height ?? 1080
     readonly property real fit: Math.max(0.5, Math.min(1, (screenW - 16) / designW, (screenH - Appearance.sizes.barHeight - 6 - 12) / designH))
     readonly property real panelW: Math.round(designW * fit)
@@ -83,10 +83,7 @@ PanelWindow {
     PanelMotion {
         id: motion
         wanted: Dashboard.open
-        onClosed: { // the focus grab is held until then: dropping and taking it again within a reopen dismisses the panel
-            GlobalFocusGrab.removeDismissable(win);
-            Dashboard.closed();
-        }
+        onClosed: Dashboard.closed()
     }
     Timer { // join the focus grab once mapped (every opening: the window outlives a close)
         running: Dashboard.open && motion.mapped
@@ -102,6 +99,7 @@ PanelWindow {
         target: Dashboard
         function onOpenChanged() {
             if (Dashboard.open) keys.forceActiveFocus();
+            else GlobalFocusGrab.removeDismissable(win); // not when the fade is over: Hyprland gives the keyboard back once, when the panel lets go of it, and a grab that is still held refuses that
         }
     }
     // macOS / GNOME: Esc dismisses the innermost layer first: the Wi-Fi / Bluetooth picker and the
@@ -111,6 +109,36 @@ PanelWindow {
         if (it && typeof it.picker === "string" && it.picker !== "") { it.picker = ""; return; }
         if (Dashboard.wallPreview !== "") { Dashboard.wallPreview = ""; return; }
         Dashboard.hide();
+    }
+    function panelKey(event) {
+        const ctrl = event.modifiers & Qt.ControlModifier;
+        if (event.key === Qt.Key_Escape) win.goBack();
+        else if (ctrl && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab || event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp)) {
+            // browser / GNOME notebook tabs: Ctrl+Shift+Tab and Ctrl+Page Up go back a tab
+            const back = event.key === Qt.Key_Backtab || event.key === Qt.Key_PageUp || (event.modifiers & Qt.ShiftModifier);
+            const n = Dashboard.tabs.length, i = Dashboard.tabs.indexOf(Dashboard.tab);
+            Dashboard.tab = Dashboard.tabs[(i + (back ? n - 1 : 1)) % n];
+        } else if (!ctrl && event.key >= Qt.Key_1 && event.key <= Qt.Key_6) Dashboard.tab = Dashboard.tabs[event.key - Qt.Key_1];
+        else return;
+        event.accepted = true;
+    }
+    // What had the keys can go away with them: a finished editor, a deleted card, a note on a page that is left, a closed
+    // menu or password field. Then nothing answers and Esc is dead; so the panel takes them back
+    readonly property Item keysAt: panel.Window.activeFocusItem
+    readonly property bool keysSeen: win.keysAt?.visible ?? false
+    onKeysAtChanged: Qt.callLater(win.holdKeys)
+    onKeysSeenChanged: Qt.callLater(win.holdKeys)
+    function keysIn(where) {
+        for (let i = win.keysAt; i; i = i.parent) if (i === where) return true;
+        return false;
+    }
+    function holdKeys() {
+        if (win.keysAt?.isWhileHeld) return; // something is carried: Esc gives that up (place/WhileHeld.qml), and it hands the keys back itself
+        if (Dashboard.open && panel.Window.active && !(win.keysSeen && win.keysIn(panel))) keys.forceActiveFocus();
+    }
+    Connections { // another page: the one that is left still shows for a moment and must not get what is typed
+        target: Dashboard
+        function onTabChanged() { if (Dashboard.open && win.keysIn(pageLoader)) keys.forceActiveFocus(); }
     }
     Rectangle { // scrim: quiets the desktop widgets behind the panel; click to close
         id: inputArea
@@ -144,28 +172,13 @@ PanelWindow {
             id: keys
             focus: true
             Component.onCompleted: forceActiveFocus()
-            Keys.onPressed: event => {
-                if (event.key === Qt.Key_Escape) {
-                    win.goBack();
-                } else if ((event.modifiers & Qt.ControlModifier) && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab
-                        || event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp)) {
-                    // browser / GNOME notebook tabs: Ctrl+Shift+Tab and Ctrl+Page Up go back a tab
-                    const back = event.key === Qt.Key_Backtab || event.key === Qt.Key_PageUp || (event.modifiers & Qt.ShiftModifier);
-                    const n = Dashboard.tabs.length, i = Dashboard.tabs.indexOf(Dashboard.tab);
-                    Dashboard.tab = Dashboard.tabs[(i + (back ? n - 1 : 1)) % n];
-                } else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_6) {
-                    Dashboard.tab = Dashboard.tabs[event.key - Qt.Key_1];
-                } else {
-                    return;
-                }
-                event.accepted = true;
-            }
+            Keys.onPressed: event => win.panelKey(event)
         }
 
         Item {
             id: body
-            // Esc still closes when a tile / button has keyboard focus (keys bubble up to here)
-            Keys.onEscapePressed: win.goBack()
+            // the same keys when a tile, a button or a field has the focus (what it does not use bubbles up to here)
+            Keys.onPressed: event => win.panelKey(event)
             width: win.designW
             height: win.designH
             x: (panel.width - win.designW) / 2
@@ -178,7 +191,7 @@ PanelWindow {
                 id: rail
                 x: 12
                 y: 16
-                width: 56
+                width: Appearance.room(56)
                 spacing: Appearance.spacing.s
                 Repeater {
                     id: railRepeater
@@ -188,9 +201,9 @@ PanelWindow {
                         required property string modelData
                         required property int index
                         readonly property bool active: Dashboard.tab === railItem.modelData
-                        width: 56
-                        height: 60
-                        Rectangle { // Settings nav selection: secondaryContainer, radius verysmall
+                        width: Appearance.room(56)
+                        height: 41 + Appearance.room(19)
+                        Rectangle { // as the page list of Settings
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: 2
                             width: 48; height: 36
@@ -203,7 +216,7 @@ PanelWindow {
                                 height: parent.height
                                 width: railItem.active ? parent.width : parent.width * 0.4
                                 radius: parent.radius
-                                color: Appearance.colors.colSecondaryContainer
+                                color: Appearance.colors.colCurrent
                                 opacity: railItem.active ? 1 : 0
                                 Behavior on width { Anim { type: Anim.FastSpatial } }
                                 Behavior on opacity { Anim { type: Anim.FastEffects } }
@@ -212,6 +225,7 @@ PanelWindow {
                                 hovered: railMouse.containsMouse && !railItem.active
                                 pressed: railMouse.pressed
                             }
+                            FocusRing { show: railItem.activeFocus } // round the icon only: the name below is wider than the item
                         }
                         MaterialSymbol {
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -219,7 +233,7 @@ PanelWindow {
                             text: win.tabMeta[railItem.modelData].icon
                             fill: railItem.active ? 1 : 0
                             iconSize: 22
-                            color: railItem.active ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer1
+                            color: railItem.active ? Appearance.colors.colCurrentIcon : Appearance.colors.colOnLayer1
                         }
                         StyledText {
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -227,10 +241,10 @@ PanelWindow {
                             text: win.tabMeta[railItem.modelData].name
                             // wide fonts (Terminal mono, Pixel) pushed "Wallpapers" past the rail onto the border;
                             // keep it inside a 64 px column and shrink it to fit
-                            width: Math.min(implicitWidth, 64)
+                            width: Math.min(implicitWidth, Appearance.room(64))
                             horizontalAlignment: Text.AlignHCenter
                             fontSizeMode: Text.HorizontalFit
-                            minimumPixelSize: 8
+                            minimumPixelSize: 10
                             elide: Text.ElideRight
                             color: railItem.active ? Appearance.colors.colOnLayer0 : Appearance.colors.colSubtext
                             font.pixelSize: Appearance.font.pixelSize.smaller
@@ -241,6 +255,7 @@ PanelWindow {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
+                            onContainsMouseChanged: if (railMouse.containsMouse) pageLoader.expect(railItem.modelData)
                             onClicked: Dashboard.tab = railItem.modelData
                         }
                         // rail reachable with Tab, Space / Enter selects
@@ -256,12 +271,11 @@ PanelWindow {
                                 event.accepted = true;
                             }
                         }
-                        FocusRing { show: railItem.activeFocus; anchors.margins: 0; radius: Appearance.rounding.verysmall }
                     }
                 }
             }
 
-            // ---- content: only the active tab is alive ----
+            // ---- content: the active tab; the others wait unseen (stage/TabStage.qml) ----
             Item {
                 id: page
                 visible: motion.mapped || win.pageWarm
@@ -279,6 +293,10 @@ PanelWindow {
                     id: pageLoader
                     anchors.fill: parent
                     tab: Dashboard.tab
+                    names: Dashboard.tabs
+                    ground: panel.color
+                    ahead: !Battery.available || Battery.onAc // on battery a page is built when the pointer is on its tab
+                    shown: Dashboard.open || motion.mapped
                     animate: Dashboard.open && motion.mapped && motion.fade > 0.99
                     pages: name => ({ media: mediaTab, pins: pinsTab, kanban: kanbanTab, wallpapers: wallpapersTab, weather: weatherTab })[name] ?? overviewTab
                 }

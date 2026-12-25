@@ -3,11 +3,13 @@ import qs.modules.common.motion
 import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.common.widgets.notifications.reply
+import qs.modules.ii.background.widgets.place
 import qs.services
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
 import Quickshell.Services.Notifications
+import qs.modules.common.themeicons
 
 /**
  * NexusOS notification card (clock language), shared by the popups and the Dashboard list.
@@ -52,7 +54,8 @@ Item {
     readonly property string iconSource: {
         const a = notif?.appIcon ?? "";
         if (a.startsWith("material:")) return "";
-        if (a.startsWith("/") || a.startsWith("file:") || a.startsWith("image:")) return a;
+        if (a.startsWith("/")) return "file://" + a; // a bare path would be looked up inside the shell (snapd sends its icon this way)
+        if (a.startsWith("file:") || a.startsWith("image:")) return a;
         // the app's own icon (caelestia: Quickshell.iconPath(appIcon)); desktop entries may give an
         // absolute path (kitty: /usr/lib/kitty/logo/kitty.png), which iconPath would turn into a bad qrc: URL
         const entryIcon = DesktopEntries.heuristicLookup(notif?.appName ?? "")?.icon ?? "";
@@ -64,7 +67,7 @@ Item {
         for (const name of [a, hintIcon, hintEntryIcon, entryIcon]) {
             if (!name) continue;
             if (name.startsWith("/")) return "file://" + name;
-            const p = Quickshell.iconPath(name, true);
+            const p = ThemeIcons.path(name, true);
             if (p) return p;
         }
         return "";
@@ -231,35 +234,37 @@ Item {
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
             cursorShape: root.dragging ? Qt.ClosedHandCursor : root.popup || root.defaultAction || expandBtn.visible ? Qt.PointingHandCursor : Qt.ArrowCursor
-            property real startX: 0
-            property real lastX: 0
-            property double lastT: 0
-            property real vel: 0
             property bool moved: false
-            onPressed: ev => {
-                const p = mapToItem(root, ev.x, ev.y);
-                startX = p.x - root.dx; lastX = p.x; lastT = Date.now(); vel = 0; moved = false;
-            }
-            onPositionChanged: ev => {
-                if (!pressed || !(pressedButtons & Qt.LeftButton)) return;
-                const p = mapToItem(root, ev.x, ev.y);
-                const d = p.x - startX;
-                if (!root.dragging && Math.abs(d) > 8) { root.dragging = true; moved = true; }
-                if (root.dragging) {
+            onPressed: ev => { if (pressedButtons === ev.button) moved = false; }
+            Grab {
+                id: swipe
+                area: cardMouse
+                space: root
+                along: Qt.Horizontal
+                threshold: 8
+                property real from: 0 // taken while it was still gliding back
+                property real lastX: 0
+                property double lastT: 0
+                property real vel: 0
+                onDownChanged: if (down) { from = root.dx; lastX = px; lastT = Date.now(); vel = 0; }
+                onStarted: { root.dragging = true; cardMouse.moved = true; }
+                onMoved: {
                     const t = Date.now();
-                    if (t > lastT) vel = 0.6 * vel + 0.4 * (p.x - lastX) / (t - lastT);
-                    lastX = p.x; lastT = t;
-                    root.dx = d;
+                    if (t > lastT) vel = 0.6 * vel + 0.4 * (px - lastX) / (t - lastT);
+                    lastX = px; lastT = t;
+                    root.dx = from + px - startX;
                 }
-            }
-            onReleased: ev => {
-                if (!root.dragging) return;
-                root.dragging = false;
-                if (Math.abs(root.dx) > root.width * 0.35 || Math.abs(vel) > 1.1) root.dismiss(root.dx !== 0 ? root.dx : vel);
-                else root.dx = 0;   // glide back
+                onDropped: {
+                    root.dragging = false;
+                    // the speed at the moment of letting go counts, and only outwards: held still first = no flick, pushed back = keep it
+                    const v = Date.now() - lastT > 70 ? 0 : vel * Math.sign(root.dx);
+                    if (v > -0.4 && Math.abs(root.dx) > root.width * 0.35 || v > 1.1) root.dismiss(root.dx);
+                    else root.dx = 0;   // glide back
+                }
+                onCancelled: { root.dragging = false; root.dx = 0; }
             }
             onClicked: ev => {
-                if (moved) return;
+                if (moved || swipe.swallow) return;
                 if (ev.button === Qt.MiddleButton) { root.dismiss(1); return; }
                 if (!root.notif) return;
                 if (ev.button === Qt.RightButton) { // context menu at the pointer
@@ -284,9 +289,8 @@ Item {
             height: Math.max(cookie.height, textCol.height, thumb.visible ? thumb.height : 0)
 
             // app icon in a cookie
-            MaterialCookie {
+            StillCookie {
                 id: cookie
-                sides: 12
                 implicitSize: 44
                 color: root.urgent ? Appearance.m3colors.m3errorContainer : Appearance.colors.colPrimaryContainer
                 rotation: root.urgent ? 15 : 0
@@ -321,7 +325,7 @@ Item {
                 Item {
                     visible: root.showAppHeader
                     width: parent.width
-                    height: 18
+                    height: Appearance.room(18)
                     StyledText {
                         anchors.left: parent.left
                         anchors.right: expandBtn.visible ? expandBtn.left : moreChip.visible ? moreChip.left : closeBtn.left; anchors.rightMargin: Appearance.spacing.s
@@ -337,7 +341,7 @@ Item {
                         visible: root.stackCount > 0
                         anchors.right: closeBtn.left; anchors.rightMargin: Appearance.spacing.s
                         anchors.verticalCenter: parent.verticalCenter
-                        height: 22
+                        height: Appearance.room(22)
                         width: moreText.implicitWidth + 16
                         radius: Appearance.rounding.unsharpenmore
                         color: moreMouse.containsMouse ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colSecondaryContainer
@@ -400,7 +404,7 @@ Item {
                         opacity: root.hovered ? 1 : 0
                         visible: opacity > 0
                         Behavior on opacity { Anim { type: Anim.FastEffects } }
-                        color: closeMouse.containsMouse ? Appearance.colors.colLayer4Hover : Appearance.colors.colLayer4
+                        color: closeMouse.containsMouse ? ColorUtils.over(Appearance.colors.colLayer4, Appearance.colors.colLayer4Hover) : Appearance.colors.colLayer4
                         MaterialSymbol {
                             anchors.centerIn: parent
                             text: "close"; iconSize: 16
@@ -448,7 +452,7 @@ Item {
                 Item {
                     visible: root.progress >= 0
                     width: parent.width
-                    height: 22
+                    height: Appearance.room(22)
                     Rectangle {
                         id: track
                         anchors.left: parent.left

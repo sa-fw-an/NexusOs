@@ -10,6 +10,7 @@ import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
+import qs.modules.common.themeicons
 
 ButtonMouseArea {
     id: root
@@ -74,6 +75,44 @@ ButtonMouseArea {
         }
     }
 
+    // A window was sent to another desktop without going along (custom/carry.lua): the same label on that desktop's cell
+    // says where it went, for a moment
+    Item {
+        id: sentCell
+        property int wsId: -1
+        property string app: ""
+        readonly property int cell: {
+            for (let i = 0; i < wsModel.shownCount; i++)
+                if (wsModel.getWorkspaceIdAt(i) === wsId) return i;
+            return -1;
+        }
+        z: 20
+        x: root.vertical ? 0 : Math.max(0, cell) * root.workspaceButtonWidth
+        y: root.vertical ? Math.max(0, cell) * root.workspaceButtonWidth : 0
+        width: root.vertical ? root.barThickness : root.workspaceButtonWidth
+        height: root.vertical ? root.workspaceButtonWidth : root.barThickness
+        onXChanged: sentTip.updateAnchor()
+        onYChanged: sentTip.updateAnchor()
+        Connections {
+            target: Hyprland
+            function onRawEvent(ev) {
+                if (ev.name !== "custom" || !ev.data.startsWith("desk:sent|")) return;
+                const a = ev.data.split("|");
+                if (a[2] !== root.monitor?.name) return;
+                sentCell.app = DesktopEntries.heuristicLookup(a[3])?.name || a[3];
+                sentCell.wsId = +a[1];
+                sentTime.restart();
+            }
+        }
+        Timer { id: sentTime; interval: 1500; onTriggered: sentCell.wsId = -1 }
+        PopupToolTip {
+            id: sentTip
+            extraVisibleCondition: sentCell.cell >= 0 && !hoverTip.extraVisibleCondition
+            text: root.cellText(sentCell.wsId, sentCell.app)
+            anchorEdges: Config.options.bar.bottom ? Edges.Top : Edges.Bottom
+        }
+    }
+
     // "Desktop 3 · Firefox", or with a name "Mail · Firefox"
     function cellText(id: int, app: string): string {
         const name = HyprlandData.shortDeskName(id);
@@ -119,23 +158,13 @@ ButtonMouseArea {
         else if (mouse.button == Qt.BackButton) 
             toggleSpecial()
     }
-    // wheel accumulation (port of noctalia Modules/Bar/Widgets/Workspace.qml wheelAccumulatedDelta
-    // + 150 ms wheelDebounce, MIT): one switch per notch (120) or ~60 px of touchpad travel, so a
-    // two-finger flick moves one workspace, not ten. Direction follows the shared ScrollUtils rule.
-    property real wheelAccumulated: 0
-    property bool wheelCooldown: false
-    Timer { id: wheelDebounce; interval: 150; onTriggered: root.wheelCooldown = false }
+    // one desktop per notch, however quick; a touchpad swipe is paced by ScrollUtils.steps, so a flick moves one desktop,
+    // not ten. Direction follows the shared ScrollUtils rule.
     onWheel: event => {
-        if (root.wheelCooldown) return;
-        const touchpad = event.pixelDelta.y !== 0 || event.pixelDelta.x !== 0;
-        root.wheelAccumulated += ScrollUtils.valueDelta(event);
-        const step = touchpad ? 60 : 120;
-        if (Math.abs(root.wheelAccumulated) < step) return;
-        // like SUPER+scroll and a click on a dot: "r+1" skips the desktops that are on another screen
-        Hyprland.dispatch(`hl.dsp.focus({workspace = "${root.wheelAccumulated > 0 ? "-1" : "+1"}", on_current_monitor = true})`);
-        root.wheelAccumulated = 0;
-        root.wheelCooldown = true;
-        wheelDebounce.restart();
+        const n = ScrollUtils.steps("desktops", "", event) * (ScrollUtils.natural(event) ? -1 : 1);
+        // like SUPER+scroll and a click on a dot: stays on this screen
+        for (let i = 0; i < Math.abs(n); i++)
+            Hyprland.dispatch(`hl.dsp.focus({workspace = "${n > 0 ? "-1" : "+1"}", on_current_monitor = true})`);
     }
 
     // Indications
@@ -279,7 +308,7 @@ ButtonMouseArea {
                 delegate: WorkspaceItem {
                     id: wsApp
                     property var biggestWindow: wsModel.biggestWindow[index]
-                    property var mainAppIconSource: Quickshell.iconPath(AppSearch.guessIcon(biggestWindow?.class), "image-missing")
+                    property var mainAppIconSource: ThemeIcons.path(AppSearch.guessIcon(biggestWindow?.class), "image-missing")
 
                     AppIcon {
                         id: appIcon

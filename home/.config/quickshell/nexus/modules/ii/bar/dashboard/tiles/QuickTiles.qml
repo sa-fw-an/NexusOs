@@ -10,6 +10,7 @@ import QtQuick
 import QtQuick.Controls
 import Quickshell
 import Quickshell.Bluetooth
+import qs.modules.common.act
 
 // The Dashboard's quick toggles, in the user's order (TileCatalog). Two rows show; more scroll by whole rows, so the
 // notifications below keep their room. Arrow keys move between tiles (GNOME Quick Settings grid).
@@ -18,15 +19,15 @@ Item {
     signal openPicker(string kind) // "wifi" | "bt" | "tiles"
     signal openMenu(var entries, Item from, real x, real y)
     readonly property int gap: Appearance.spacing.s
-    readonly property int tileH: 56
+    readonly property int tileH: Appearance.room(56)
     readonly property int rows: Math.ceil(TileCatalog.ids.length / 2)
     readonly property int shownRows: Math.min(2, root.rows)
     implicitHeight: root.shownRows > 0 ? root.shownRows * (root.tileH + root.gap) - root.gap : 0
 
     // a tile's action needs the screen: close the Dashboard first, act once it is gone (this item is gone by then too)
-    function afterClose(cmd) {
+    function afterClose(cmd, fail) {
         Dashboard.hide();
-        Quickshell.execDetached(["bash", "-c", `sleep 0.4; exec ${cmd}`]);
+        Act.shell(`sleep 0.4; exec ${cmd}`, fail);
     }
     function tileMenu(id) {
         return (id === "wifi" ? [{ icon: "wifi_find", label: Translation.tr("Choose a network"), act: () => root.openPicker("wifi") }]
@@ -105,9 +106,13 @@ Item {
         Tile {
             hasMore: Network.wifiEnabled
             onMoreClicked: root.openPicker("wifi")
-            icon: Network.wifiEnabled ? "wifi" : "wifi_off"
+            icon: Network.wifiEnabled ? "wifi" : Network.known ? "wifi_off" : "signal_wifi_statusbar_null"
             title: "Wi-Fi"
-            subtitle: Network.wifiEnabled ? (Network.networkName || Translation.tr("On")) : Translation.tr("Off")
+            subtitle: !Network.known ? "…" : !Network.wifiEnabled ? Translation.tr("Off") : Network.wifiStatus === "connecting" ? Translation.tr("Connecting…")
+                : Network.wifiStatus === "hotspot" ? Translation.tr("Hotspot on")
+                : Network.wifiStatus === "portal" ? Translation.tr("Sign in") : Network.wifiStatus === "limited" ? Translation.tr("No internet") // short: with the name it was cut
+                : Network.wifiName !== "" ? Network.wifiName
+                : Network.wifiStatus === "disconnected" ? Translation.tr("No network") : Translation.tr("On")
             on: Network.wifiEnabled
             // turning off cuts SSH / Remote Desktop: the picker opens and asks (Network.enableWifi)
             onClicked: if (!Network.toggleWifi()) root.openPicker("wifi")
@@ -173,7 +178,7 @@ Item {
         Tile {
             icon: on ? "volume_up" : "volume_off"
             title: Translation.tr("Sound")
-            subtitle: on ? Translation.tr("On") : Translation.tr("Muted")
+            subtitle: !Audio.sink ? Translation.tr("No speaker") : on ? Translation.tr("On") : Translation.tr("Muted")
             enabled: Audio.sink !== null
             on: !(Audio.sink?.audio?.muted ?? true)
             onClicked: Audio.toggleMute()
@@ -184,7 +189,7 @@ Item {
         Tile {
             icon: on ? "mic" : "mic_off"
             title: Translation.tr("Microphone")
-            subtitle: on ? Translation.tr("On") : Translation.tr("Muted")
+            subtitle: !Audio.source ? Translation.tr("No microphone") : on ? Translation.tr("On") : Translation.tr("Muted")
             enabled: Audio.source !== null
             on: !(Audio.source?.audio?.muted ?? true)
             onClicked: Audio.toggleMicMute()
@@ -207,7 +212,7 @@ Item {
             title: Translation.tr("Project")
             subtitle: DisplayMode.hasExternal ? (DisplayMode.modeLabel(DisplayMode.current) || Translation.tr("Displays")) : Translation.tr("No second screen")
             on: DisplayMode.hasExternal && DisplayMode.current !== "internal" && DisplayMode.current !== ""
-            onClicked: root.afterClose("qs -c nexus ipc call displayMode open")
+            onClicked: root.afterClose("qs -c nexus ipc call displayMode open", Translation.tr("Couldn't open the display choices"))
         }
     }
     Component {
@@ -215,15 +220,15 @@ Item {
         Tile {
             icon: "screenshot_region"
             title: Translation.tr("Screen snip")
-            onClicked: root.afterClose("qs -c nexus ipc call region screenshot")
+            onClicked: root.afterClose("qs -c nexus ipc call region screenshot", Translation.tr("Couldn't take a screenshot"))
         }
     }
     Component {
         id: pickerC
         Tile {
             icon: "colorize"
-            title: Translation.tr("Color picker")
-            onClicked: root.afterClose("hyprpicker -a")
+            title: Translation.tr("Colour picker")
+            onClicked: root.afterClose("hyprpicker -a", Translation.tr("Couldn't start the colour picker"))
         }
     }
     Component {

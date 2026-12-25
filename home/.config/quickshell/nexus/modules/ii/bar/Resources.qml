@@ -5,6 +5,7 @@ import qs.services.core
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import qs.modules.common.act
 
 MouseArea {
     id: root
@@ -21,7 +22,7 @@ MouseArea {
     Accessible.role: Accessible.Button
     Accessible.onPressAction: root.openMonitor()
     cursorShape: Qt.PointingHandCursor
-    function openMonitor() { Quickshell.execDetached(["bash", "-c", `command -v missioncenter >/dev/null && exec missioncenter; ${Config.options.apps.taskManager}`]); }
+    function openMonitor() { Act.shell(`command -v missioncenter >/dev/null && exec missioncenter; ${Config.options.apps.taskManager}`, Translation.tr("Couldn't open the task manager")); }
     onClicked: if (!Config.options.bar.tooltips.clickToShow) root.openMonitor() // there a click shows the details
     Accessible.name: [!root.hideCpu ? Translation.tr("Processor %1").arg(ResourceUsage.cpuText) : "",
         !root.hideMemory ? Translation.tr("Memory %1").arg(ResourceUsage.memoryText) : ""].filter(s => s).join(", ")
@@ -44,8 +45,21 @@ MouseArea {
         anchors.rightMargin: Appearance.spacing.xs
 
         Resource {
+            id: cpu
             iconName: "memory"
+            visible: !root.hideCpu
+            percentage: ResourceUsage.cpuUsage
+            known: ResourceUsage.cpuReady
+            shown: Config.options.bar.resources.alwaysShowCpu || 
+                !(MprisController.activePlayer?.trackTitle?.length > 0) ||
+                root.alwaysShowAllResources
+            warningThreshold: Config.options.bar.resources.cpuWarningThreshold
+        }
+
+        Resource {
+            iconName: "memory_alt"
             visible: !root.hideMemory
+            Layout.leftMargin: cpu.visible && cpu.shown ? 6 : 0
             percentage: ResourceUsage.memoryUsedPercentage
             known: ResourceUsage.ready
             warningThreshold: Config.options.bar.resources.memoryWarningThreshold
@@ -65,18 +79,6 @@ MouseArea {
             shown: known && ResourceUsage.swapTotal > 0 && percentage >= 0.01 && (high || Config.options.bar.resources.alwaysShowSwap || root.alwaysShowAllResources)
             Layout.leftMargin: shown ? 6 : 0
             warningThreshold: Config.options.bar.resources.swapWarningThreshold
-        }
-
-        Resource {
-            iconName: "planner_review"
-            visible: !root.hideCpu
-            percentage: ResourceUsage.cpuUsage
-            known: ResourceUsage.cpuReady
-            shown: Config.options.bar.resources.alwaysShowCpu || 
-                !(MprisController.activePlayer?.trackTitle?.length > 0) ||
-                root.alwaysShowAllResources
-            Layout.leftMargin: shown ? 6 : 0
-            warningThreshold: Config.options.bar.resources.cpuWarningThreshold
         }
 
     }

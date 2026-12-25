@@ -12,7 +12,7 @@ Item {
     id: root
     anchors.fill: parent
     z: 100
-    visible: menu.opacity > 0
+    visible: root.shown || menu.opacity > 0 // at once: only what is visible can hold the keys
     property var entries: []
     property bool shown: false
     property int sel: -1 // Up / Down / Home / End move, Enter picks (GTK menu); the pointer moves it too
@@ -58,7 +58,7 @@ Item {
         border.width: 1
         border.color: Appearance.colors.colCardBorder
         opacity: root.shown ? 1 : 0
-        scale: root.shown ? 1 : 0.96
+        scale: root.shown || Appearance.reduceMotion ? 1 : 0.96
         transformOrigin: Item.TopLeft
         Behavior on opacity { Anim { type: Anim.FastEffects } }
         Behavior on scale { Anim { type: Anim.FastSpatial } }

@@ -23,7 +23,7 @@ Rectangle {
     signal opened()
     signal acted()
 
-    implicitHeight: 48
+    implicitHeight: Appearance.room(48)
     radius: Appearance.rounding.verysmall
     color: "transparent"
     activeFocusOnTab: root.opens

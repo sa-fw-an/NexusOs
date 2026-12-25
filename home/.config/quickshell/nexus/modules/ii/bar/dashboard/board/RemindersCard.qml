@@ -46,7 +46,8 @@ DashCard {
             icon: "add_alert"
             placeholderText: Translation.tr("Remind me to…")
             onAccepted: root.add(root.times[1])
-            Keys.onEscapePressed: event => { if (text !== "") { text = ""; event.accepted = true; } else event.accepted = false; }
+            Component.onCompleted: text = Dashboard.drafts.reminder ?? ""
+            onTextChanged: Dashboard.drafts.reminder = text
         }
         RowLayout { // Enter takes the filled one
             Layout.fillWidth: true

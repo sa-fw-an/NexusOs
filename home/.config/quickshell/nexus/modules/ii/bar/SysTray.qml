@@ -19,8 +19,19 @@ Item {
     property bool showOverflowMenu: true
     property var activeMenu: null
 
-    property list<var> pinnedItems: TrayService.pinnedItems
-    property list<var> unpinnedItems: TrayService.unpinnedItems
+    property bool folded: false // no room in the bar: every icon goes behind the arrow, and that never hides one for good
+    property list<var> pinnedItems: root.folded ? [] : TrayService.pinnedItems
+    property list<var> unpinnedItems: root.folded ? [...TrayService.pinnedItems, ...TrayService.unpinnedItems] : TrayService.unpinnedItems
+    // the length it needs open and folded, whichever it is now
+    function lengthOf(icons: int, arrow: bool): real {
+        const space = root.vertical ? gridLayout.rowSpacing : gridLayout.columnSpacing;
+        const parts = icons + (arrow ? 1 : 0) + (root.showSeparator && icons + (arrow ? 1 : 0) > 0 ? 1 : 0);
+        return icons * 20 + (arrow ? (root.vertical ? trayOverflowButton.implicitHeight : trayOverflowButton.implicitWidth) : 0)
+            + (root.showSeparator && parts > 0 ? (root.vertical ? separator.implicitHeight : separator.implicitWidth) : 0) + Math.max(0, parts - 1) * space;
+    }
+    readonly property bool arrowAnyway: root.showOverflowMenu && TrayService.unpinnedItems.length > 0
+    readonly property real openWidth: root.lengthOf(TrayService.pinnedItems.length, root.arrowAnyway)
+    readonly property real foldedWidth: root.showOverflowMenu ? root.lengthOf(0, TrayService.pinnedItems.length + TrayService.unpinnedItems.length > 0) : openWidth
     onUnpinnedItemsChanged: {
         if (unpinnedItems.length == 0) root.closeOverflowMenu();
     }
@@ -160,6 +171,7 @@ Item {
         }
 
         StyledText {
+            id: separator
             Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
             font.pixelSize: Appearance.font.pixelSize.larger
             color: Appearance.colors.colSubtext

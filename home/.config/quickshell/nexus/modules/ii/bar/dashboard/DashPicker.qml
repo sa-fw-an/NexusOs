@@ -110,8 +110,8 @@ Rectangle {
                     Layout.fillWidth: true
                     spacing: Appearance.spacing.s
                     Item { Layout.fillWidth: true }
-                    SettingsButton { label: Translation.tr("Cancel"); onClicked: root.confirmOff = false }
-                    SettingsButton { label: Translation.tr("Turn off"); destructive: true; onClicked: root.setOn(false) }
+                    SettingsButton { label: Translation.tr("Cancel"); question: true; onVisibleChanged: if (visible) forceActiveFocus(Qt.TabFocusReason); onClicked: root.confirmOff = false }
+                    SettingsButton { label: Translation.tr("Turn off"); question: true; destructive: true; onClicked: root.setOn(false) }
                 }
             }
         }

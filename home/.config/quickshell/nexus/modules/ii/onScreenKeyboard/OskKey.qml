@@ -33,10 +33,13 @@ RippleButton {
         "shift": 1,
         "control": 1
     })
-    toggled: isShift ? Ydotool.shiftMode : false
+    readonly property bool isCaps: type === "caps"
+    readonly property bool isSticky: type === "modkey" && !isShift // Ctrl, Alt: a tap holds, the next one lets go
+    property bool heldBefore: false
+    toggled: isCaps ? Ydotool.shiftMode === 2 : isShift ? Ydotool.shiftMode : isSticky && Ydotool.held.includes(keycode)
 
     enabled: shape != "empty"
-    colBackground: shape == "empty" ? ColorUtils.transparentize(Appearance.colors.colLayer1) : Appearance.colors.colLayer1
+    colBackground: shape == "empty" ? ColorUtils.transparentize(Appearance.colors.colLayer1) : Appearance.colors.colSurfaceContainerHighest
     buttonRadius: Appearance.rounding.small
     implicitWidth: baseWidth * widthMultiplier[shape] || baseWidth
     implicitHeight: baseHeight * heightMultiplier[shape] || baseHeight
@@ -56,7 +59,7 @@ RippleButton {
         id: capsLockTimer
         property bool hasStarted: false
         property bool canCaps: false
-        interval: 300
+        interval: 500 // two taps of a real hand: 1 in 7 is slower than 300 ms (typical)
         function startWaiting() {
             hasStarted = true;
             canCaps = true;
@@ -67,11 +70,38 @@ RippleButton {
         }
     }
 
+    Rectangle { // the edge of the key: its fill alone is nearly the colour of the board
+        anchors.fill: parent
+        visible: root.shape !== "empty" && !root.toggled
+        color: "transparent"
+        radius: root.buttonEffectiveRadius
+        border.width: 1
+        border.color: Appearance.colors.colOutline
+    }
+
+    Component.onDestruction: if (type === "normal" && Ydotool.held.includes(keycode)) Ydotool.release(keycode) // another layout while it is down
+
     downAction: () => {
+        if (isCaps) { // as pressing Shift twice
+            if (Ydotool.shiftMode === 2) Ydotool.releaseShiftKeys();
+            else { Ydotool.press(Ydotool.shiftKeys[0]); Ydotool.shiftMode = 2; }
+            return;
+        }
+        if (isSticky) {
+            heldBefore = Ydotool.held.includes(keycode);
+            if (!heldBefore) Ydotool.press(keycode);
+            return;
+        }
         Ydotool.press(root.keycode);
         if (isShift && Ydotool.shiftMode == 0) Ydotool.shiftMode = 1;
     }
     releaseAction: () => {
+        if (isCaps) return;
+        if (isSticky) {
+            if (heldBefore) Ydotool.release(keycode);
+            heldBefore = false;
+            return;
+        }
         if (root.type == "normal") {
             Ydotool.release(root.keycode);
             if (Ydotool.shiftMode == 1) {
@@ -91,17 +121,7 @@ RippleButton {
             } else if (Ydotool.shiftMode == 2) {
                 Ydotool.releaseShiftKeys();
             }
-        } else if (root.type == "modkey") {
-            root.toggled = !root.toggled;
-            if (!root.toggled) {
-                if (isShift) {
-                    Ydotool.releaseShiftKeys();
-                } else { 
-                    Ydotool.release(root.keycode);
-                }
-            }
         }
-
     }
 
     contentItem: StyledText {

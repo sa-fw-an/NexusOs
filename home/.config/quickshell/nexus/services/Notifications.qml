@@ -6,7 +6,10 @@ import qs
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Mpris
 import Quickshell.Services.Notifications
+import qs.modules.common.store
+import qs.modules.common.act
 
 /**
  * Provides extra features not in Quickshell.Services.Notifications:
@@ -24,8 +27,9 @@ Singleton {
         // runs them (nexusActions / runNexusAction). Saved with the entry, so they still work after a restart.
         property string nexusFile: `${notification?.hints?.["x-nexus-file"] ?? ""}`
         property string nexusPage: `${notification?.hints?.["x-nexus-settings"] ?? ""}`
+        property string nexusRestore: `${notification?.hints?.["x-nexus-restore"] ?? ""}` // an older copy of the settings
         property bool nexusReminder: `${notification?.hints?.["x-nexus-reminder"] ?? ""}` !== "" // nexus-reminder
-        property list<var> actions: root.nexusActions(nexusFile, nexusPage, nexusReminder).concat((notification?.actions ?? []).map((action) => ({
+        property list<var> actions: root.nexusActions(nexusFile, nexusPage, nexusReminder, nexusRestore).concat((notification?.actions ?? []).map((action) => ({
             "identifier": action.identifier,
             "text": action.text,
         })))
@@ -33,6 +37,9 @@ Singleton {
         property bool canReply: notification?.hasInlineReply ?? false
         property string replyPlaceholder: `${notification?.hints?.["x-kde-reply-placeholder-text"] ?? ""}` || Translation.tr("Reply")
         property bool popup: false
+        property bool held: false // came while nobody could see it (see `away`)
+        property bool passing: false // held, and meant for a moment only (a new song): stays in the list, is not counted
+        property string kind: `${notification?.hints?.category ?? ""}`
         property bool exiting: false // a popup timing out plays its exit before it is dropped
         property bool isTransient: notification?.hints.transient ?? false
         property string appIcon: notification?.appIcon ?? ""
@@ -62,6 +69,7 @@ Singleton {
             "actions": notif.actions,
             "nexusFile": notif.nexusFile || undefined, // left out when empty
             "nexusPage": notif.nexusPage || undefined,
+            "nexusRestore": notif.nexusRestore || undefined,
             "nexusReminder": notif.nexusReminder || undefined,
             "appIcon": notif.appIcon,
             "appName": notif.appName,
@@ -69,6 +77,9 @@ Singleton {
             "image": notif.image,
             "summary": notif.summary,
             "time": notif.time,
+            "held": notif.held || undefined,
+            "passing": notif.passing || undefined,
+            "kind": notif.passing ? notif.kind : undefined,
             "urgency": notif.urgency,
         }
     }
@@ -249,6 +260,145 @@ Singleton {
     readonly property bool hasCriticalPopup: root.popupList.some(n => parseInt(n?.urgency ?? "1") >= 2)
     function glance(n) { return !!n && !root.silent && !root.listShown && !root.isMuted(n.appName) && !n.popup; } // not beside an open list
 
+    // ---- while nobody can see the screen (locked, or off) ----------------------------------------
+    // GNOME Shell messageTray.js: a banner's time only runs out while the user is there, and what waits is shown urgent
+    // first. Android (heads-up) and macOS never replay the rest, it waits in the list: here that is one line.
+    // Nothing of this reaches the lock screen: a card that is held back is no popup until the screen is open.
+    readonly property string awayNow: GlobalStates.screenLocked ? "locked" : !HyprlandData.screensOn ? "off" : ScreenShare.hold ? "shared" : "" // why; the first one counts
+    readonly property bool away: root.awayNow !== ""
+    readonly property bool dark: root.away && root.awayNow !== "shared" // nobody sees the screen
+    property string awayLast: "" // the reason that ended last, until welcome() has dealt with what came
+    property var waitingCards: [] // ids, shown one after another
+    property int lastCard: -1
+    property double lastCardAt: 0
+    signal awaySummary(missed: var, reason: string) // the ones that get no card of their own
+    onAwayNowChanged: {
+        if (root.awayNow === "") return;
+        root.awayLast = root.awayNow;
+        if (root.awayNow === "shared") { root.shareStarts(); return; }
+        root.popupList.forEach(n => n.timer?.stop());
+        root.list.forEach(n => { if (n && root.waitingCards.includes(n.notificationId)) n.held = true; });
+        root.waitingCards = [];
+    }
+    // While a program shares the screen (services/ScreenShare.qml; KDE Plasma "Do not disturb while screen sharing") the
+    // others in the call would read along: everything waits in the list, one line at the end says how many. Urgent ones
+    // and the desktop's own answers to a click still show.
+    readonly property var ownNames: ["NexusOS", "Files", "Screenshot", Translation.tr("Screenshot"), "Screen recording", "Clipboard", "Displays", "Wallpaper switcher", "Text selection"]
+    function showsShared(n) { return parseInt(n.urgency ?? "1") >= 2 || root.ownNames.includes(n.appName); }
+    function shareStarts() {
+        root.popupList.forEach(n => { // what is up now would stay in the picture; a reply being written stays
+            if (root.replyingId === n.notificationId) return;
+            if (root.showsShared(n)) { n.timer?.restart(); return; }
+            n.timer?.destroy();
+            n.timer = null;
+            n.popup = false;
+            root.keep(n);
+        });
+        // opened from the lock screen into a running call: the urgent ones of that time do not wait for its end
+        const show = root.list.filter(n => n && (n.held || root.waitingCards.includes(n.notificationId)) && root.showsShared(n) && !root.isOver(n));
+        root.list.forEach(n => { if (n && root.waitingCards.includes(n.notificationId)) n.held = true; });
+        show.forEach(n => n.held = false);
+        root.waitingCards = show.map(n => n.notificationId);
+        root.heldAgain();
+        root.triggerListChange();
+    }
+    // Of the messages meant for a moment only the newest of its kind stays (ten songs, one entry), when the program names a
+    // kind or is a running media player. What somebody wrote always stays: no kind, or a chat, mail or call one. Browsers
+    // and programs built on one are players too while a page plays, but their messages may be a web chat's.
+    function folds(n) {
+        if (n.kind !== "") return !/^(im|email|call|presence)\b/.test(n.kind);
+        const names = [n.appName, `${n.notification?.hints?.["desktop-entry"] ?? ""}`].filter(x => x).map(x => x.toLowerCase());
+        return Mpris.players.values.some(p => !/^org\.mpris\.MediaPlayer2\.(chromium|chrome|brave|firefox|edge|vivaldi|opera|plasma-browser)/i.test(p.dbusName ?? "")
+            && [p.identity, p.desktopEntry].some(x => x && names.includes(x.toLowerCase())));
+    }
+    // into the list, unseen
+    function keep(n) {
+        n.held = root.holds(n);
+        n.passing = n.held && n.isTransient && parseInt(n.urgency ?? "1") < 2;
+        if (!n.passing || !root.folds(n)) return;
+        root.list.filter(x => x && x !== n && x.held && x.passing && x.appName === n.appName && x.kind === n.kind)
+            .forEach(x => root.discardNotification(x.notificationId));
+    }
+    // the shell started again in the middle of it: what was held before still counts at the end
+    property var heldBefore: []
+    function heldAgain() {
+        if (root.awayNow !== "shared" || root.heldBefore.length === 0) return;
+        root.awayLast = "shared";
+        root.list.forEach(n => { if (n && root.heldBefore.includes(n.notificationId)) n.held = true; });
+        root.heldBefore = [];
+    }
+    Timer { running: root.heldBefore.length > 0; interval: 10000; onTriggered: root.heldBefore = [] }
+    Timer {
+        interval: 800 // the bar and the desktop have to be back first
+        running: root.awayLast !== "" && !root.away
+        onTriggered: root.welcome()
+    }
+    // would be shown as if it were now: a call nobody took, a timer that has rung, a battery that is charging again
+    function isOver(n) {
+        if (n.appName === "Shell" && `${n.appIcon} ${n.image}`.includes("battery-empty")) // notify-send -i: an image today, an icon before
+            return !Battery.isCriticalAndNotCharging;
+        return Date.now() - n.time > 60000 && (n.appName === "Pomodoro" || /^call(\.incoming)?$/.test(`${n.notification?.hints?.category ?? ""}`));
+    }
+    function holds(n) {
+        if (root.awayNow === "shared") return !root.listShown && !root.showsShared(n); // also passing ones: nobody saw them
+        return root.away;
+    }
+    function welcome() {
+        const reason = root.awayLast;
+        root.awayLast = "";
+        root.popupList.forEach(n => { // on screen when it went dark: the time starts anew
+            if (root.isOver(n)) root.dropOver(n);
+            else if (root.replyingId !== n.notificationId) n.timer?.restart();
+        });
+        const held = root.list.filter(n => n?.held);
+        held.forEach(n => n.held = false);
+        if (held.length > 0) root.save();
+        held.filter(n => n.isTransient && root.isOver(n)).forEach(n => root.dropOver(n));
+        if (root.listInhibited) return; // they are in the open list
+        const fresh = held.filter(n => root.list.includes(n) && !n.passing && !root.isMuted(n.appName));
+        if (reason === "shared") { // one line, no cards: the call is often still open
+            if (!root.silent && fresh.length > 0) root.awaySummary(fresh, reason);
+            return;
+        }
+        const urgent = n => parseInt(n.urgency ?? "1") >= 2;
+        const cards = fresh.filter(n => !root.isOver(n) && !root.inhibitedFor(n) && (urgent(n) || n.canReply || n.actions.some(a => a.identifier !== "default")))
+            .sort((a, b) => (urgent(b) - urgent(a)) || b.time - a.time).slice(0, 3);
+        const rest = fresh.filter(n => !cards.includes(n));
+        // a single one that needs more room than the capsule
+        if (!root.silent && rest.length === 1 && !root.isOver(rest[0]) && root.wantsPopup(rest[0]) && cards.length < 3) cards.push(rest.pop());
+        root.waitingCards = cards.map(n => n.notificationId);
+        if (!root.silent && rest.length > 0) root.awaySummary(rest, reason); // Do Not Disturb counts its own at its end
+    }
+    function dropOver(n) {
+        if (n.isTransient) root.discardNotification(n.notificationId);
+        else root.timeoutNotification(n.notificationId);
+    }
+    Timer {
+        interval: 400
+        repeat: true
+        running: root.waitingCards.length > 0 && !root.dark
+        onTriggered: {
+            // the next one when this one is gone; an urgent one stays, so the next comes under it after the usual time
+            const last = root.list.find(n => n?.notificationId === root.lastCard);
+            if (last?.popup && (last.timer || Date.now() - root.lastCardAt < (Config?.options.notifications.timeout ?? 7000))) return;
+            const id = root.waitingCards[0];
+            root.waitingCards = root.waitingCards.slice(1);
+            const n = root.list.find(x => x?.notificationId === id);
+            if (!n || n.popup || root.inhibitedFor(n) || root.isMuted(n.appName) || root.isOver(n)) return;
+            root.lastCard = id;
+            root.lastCardAt = Date.now();
+            root.popUp(n);
+        }
+    }
+    function popUp(n) { // the card, and its time unless it stays (urgent, or the sender said so)
+        const t = n.notification?.expireTimeout ?? -1;
+        n.popup = true;
+        if (t !== 0 && parseInt(n.urgency ?? "1") < 2) n.timer = notifTimerComponent.createObject(root, {
+            "notificationId": n.notificationId,
+            "interval": t < 0 ? (Config?.options.notifications.timeout ?? 7000) : t,
+        });
+    }
+
     // Do Not Disturb for other processes (e.g. the Settings app):
     // qs -c nexus ipc call notifications setDnd true
     IpcHandler {
@@ -330,7 +480,6 @@ Singleton {
         interval: 1000
         onTriggered: notifFileView.setText(root.stringifyList(root.list))
     }
-    Component.onDestruction: if (saveTimer.running) { try { notifFileView.setText(root.stringifyList(root.list)); } catch (e) {} }
     // drop entries past the cap or the age limit (objects are destroyed once the views have let go of them).
     // A dropped entry is closed on the server too, or a `notify-send -A` waiting for it never exits. Runs on every
     // new notification and once an hour.
@@ -439,9 +588,10 @@ Singleton {
             const existing = root.list.find((notif) => notif?.notificationId === notification.id + root.idOffset);
             if (existing) {
                 existing.notification = notification;   // keeps its time and place (no jumping while a download ticks)
-                if (!existing.popup && !root.inhibitedFor(existing) && !root.isMuted(notification.appName) && root.wantsPopup(existing)) existing.popup = true;
+                if (!existing.popup && !root.waitingCards.includes(existing.notificationId) && (root.dark || root.holds(existing))) root.keep(existing);
+                else if (!existing.popup && !root.inhibitedFor(existing) && !root.isMuted(notification.appName) && root.wantsPopup(existing)) { existing.held = false; existing.popup = true; }
                 // a critical replacement stays up like a new critical one
-                if (existing.popup && root.replyingId !== existing.notificationId && notification.expireTimeout != 0 && notification.urgency !== NotificationUrgency.Critical) {
+                if (existing.popup && !root.dark && root.replyingId !== existing.notificationId && notification.expireTimeout != 0 && notification.urgency !== NotificationUrgency.Critical) {
                     if (existing.timer) existing.timer.restart();
                     else existing.timer = notifTimerComponent.createObject(root, { "notificationId": existing.notificationId,
                         "interval": notification.expireTimeout < 0 ? (Config?.options.notifications.timeout ?? 7000) : notification.expireTimeout });
@@ -462,18 +612,11 @@ Singleton {
             // Do Not Disturb still counts it as waiting (the bar badge, the lock screen count): only an
             // open list reads it at once (macOS / GNOME keep missed banners badged while DND is on)
             if (!root.listInhibited && !root.isMuted(notification.appName)) root.unread++;
-            if (!root.inhibitedFor(newNotifObject) && !root.isMuted(notification.appName) && root.wantsPopup(newNotifObject)) {
-                newNotifObject.popup = true;
-                if (notification.expireTimeout != 0 && notification.urgency !== NotificationUrgency.Critical) {
-                    newNotifObject.timer = notifTimerComponent.createObject(root, {
-                        "notificationId": newNotifObject.notificationId,
-                        "interval": notification.expireTimeout < 0 ? (Config?.options.notifications.timeout ?? 7000) : notification.expireTimeout,
-                    });
-                }
-            }
+            if (root.dark || root.holds(newNotifObject)) root.keep(newNotifObject);
+            else if (!root.inhibitedFor(newNotifObject) && !root.isMuted(notification.appName) && root.wantsPopup(newNotifObject)) root.popUp(newNotifObject);
             // a transient notification (hint "transient": volume / media / "copied" toasts) that only got the island
             // glance leaves the history once the glance is over
-            if (!newNotifObject.popup && newNotifObject.isTransient)
+            if (!newNotifObject.popup && !newNotifObject.held && newNotifObject.isTransient)
                 newNotifObject.timer = notifTimerComponent.createObject(root, { "notificationId": newNotifObject.notificationId, "interval": 6000 });
             root.notify(newNotifObject);
             root.save();
@@ -485,6 +628,9 @@ Singleton {
     property double lastReadAt: 0
     function markAllRead() {
         root.unread = 0;
+        root.waitingCards = [];
+        if (root.list.some(n => n?.held)) root.save();
+        root.list.forEach(n => { if (n) n.held = false; });
         root.lastReadAt = Date.now();
     }
     function forgetUnread(objs) {
@@ -527,7 +673,7 @@ Singleton {
     }
     function resumeTimeout(id) {
         const n = root.list.find((notif) => notif?.notificationId === id);
-        if (n?.timer && n.popup && root.replyingId !== id) n.timer.restart();
+        if (n?.timer && n.popup && !root.dark && root.replyingId !== id) n.timer.restart();
     }
 
     // (caelestia modules/notifications/Content.qml: ListView.onRemove -> delayRemove, slide out, then
@@ -573,9 +719,10 @@ Singleton {
     // Caelestia plugin notifdata.cpp (GPL-3.0): the notification carries the action as a hint and the shell runs it,
     // so the sender can exit. Here the hint is only a path or a page name, and the verbs are fixed: a hint never
     // carries a command. Button set: Noctalia screenshot_service.cpp notifySaved (MIT).
-    function nexusActions(file, page, reminder) {
+    function nexusActions(file, page, reminder, restore) {
         const A = (id, text) => ({ "identifier": id, "text": text });
         if (reminder) return [A("nexus:done", Translation.tr("Done")), A("nexus:snooze", Translation.tr("Again in 10 min"))];
+        if (restore) return [A("nexus:restore", Translation.tr("Put them back"))];
         if (file.startsWith("/")) {
             const image = /\.(png|jpe?g|webp)$/i.test(file), temp = /^\/(tmp|run)\//.test(file); // clipboard-only shots
             return [A("default", Translation.tr("Open")), A("nexus:open", Translation.tr("Open"))]
@@ -585,15 +732,23 @@ Singleton {
         if (page !== "") return [A("default", Translation.tr("Open")), A("nexus:open", Translation.tr("Open %1").arg(page))];
         return [];
     }
+    signal opening() // something comes up because a notification was clicked: what lies over the windows makes room (Dashboard)
     function runNexusAction(n, identifier) {
         if (n?.nexusReminder) {
-            if (identifier === "nexus:snooze") Quickshell.execDetached([`${Quickshell.env("HOME")}/.local/bin/nexus-reminder`, "add", "10", n.summary]);
+            if (identifier === "nexus:snooze") Act.launch([`${Quickshell.env("HOME")}/.local/bin/nexus-reminder`, "add", "10", n.summary], Translation.tr("No new reminder for %1").arg(n.summary));
+            root.discardNotification(n.notificationId);
+            return true;
+        }
+        if (n?.nexusRestore) {
+            if (identifier !== "nexus:restore") return false;
+            Quickshell.execDetached(["sh", "-c", 'out=$("$HOME/.local/bin/nexus-config-set" --restore "$1" 2>&1); notify-send -a NexusOS -i "$([ $? = 0 ] && echo object-select-symbolic || echo dialog-warning-symbolic)" -- "$2" "$out"', "sh", n.nexusRestore, Translation.tr("Settings")]);
             root.discardNotification(n.notificationId);
             return true;
         }
         if (!n || (n.nexusFile === "" && n.nexusPage === "")) return false;
         const verb = identifier === "default" ? "open" : identifier.startsWith("nexus:") ? identifier.slice(6) : "";
         if (!["open", "edit", "reveal", "trash"].includes(verb)) return false;
+        if (verb !== "trash") root.opening();
         if (!n.nexusFile.startsWith("/")) {
             Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "settings", "page", n.nexusPage]);
             root.discardNotification(n.notificationId);
@@ -602,11 +757,11 @@ Singleton {
         Quickshell.execDetached(["bash", "-c", `f=$2; say() { notify-send -a Files -i dialog-information -h int:transient:1 "$@"; }
 [ -e "$f" ] || { say "File not found" "\${f##*/} was moved or deleted."; exit 0; }
 case "$1" in
-open) exec xdg-open "$f" ;;
-edit) exec swappy -f "$f" ;;
-reveal) exec nautilus --select "$f" ;;
+open) exec "$3" "Couldn't open \${f##*/}" -- xdg-open "$f" ;;
+edit) exec "$3" "Couldn't edit \${f##*/}" -- swappy -f "$f" ;;
+reveal) exec "$3" "Couldn't show \${f##*/}" -- nautilus --select "$f" ;;
 trash) gio trash -- "$f" && say "Moved to trash" "\${f##*/}" || say "Couldn't delete the file" "\${f##*/}" ;;
-esac`, "nexus-notif", verb, n.nexusFile]);
+esac`, "nexus-notif", verb, n.nexusFile, Act.tool]);
         // Delete is final for the entry; after the others it stays in the list (open it now, edit it later)
         if (verb === "trash") root.discardNotification(n.notificationId);
         else if (n.popup) root.timeoutNotification(n.notificationId);
@@ -662,6 +817,7 @@ esac`, "nexus-notif", verb, n.nexusFile]);
             const notifServerNotif = notifServer.trackedNotifications.values[notifServerIndex];
             const action = notifServerNotif.actions.find((action) => action.identifier === notifIdentifier);
             action?.invoke()
+            if (action && notifIdentifier === "default") root.opening();
         } 
         else {
             console.log("Notification not found in server: " + id)
@@ -679,12 +835,15 @@ esac`, "nexus-notif", verb, n.nexusFile]);
 
     Component.onCompleted: {
         root.restoreTimers()
-        refresh()
     }
 
-    FileView {
+    SafeFile {
+        history: false // cleared means gone
         id: notifFileView
-        path: Qt.resolvedUrl(filePath)
+        path: root.filePath
+        label: "notification history"
+        kind: "array"
+        beforeFlush: () => { if (saveTimer.running) notifFileView.setText(root.stringifyList(root.list)); }
         onLoaded: {
             const fileContents = notifFileView.text()
             let saved = [];
@@ -701,6 +860,9 @@ esac`, "nexus-notif", verb, n.nexusFile]);
                     // an app's own actions are meaningless once the server no longer tracks it; ours (from the hint) still work
                     "nexusFile": notif.nexusFile ?? "",
                     "nexusPage": notif.nexusPage ?? "",
+                    "nexusRestore": notif.nexusRestore ?? "",
+                    "passing": notif.passing ?? false,
+                    "kind": notif.kind ?? "",
                     "nexusReminder": notif.nexusReminder ?? false,
                     "appIcon": notif.appIcon,
                     "appName": notif.appName,
@@ -718,6 +880,8 @@ esac`, "nexus-notif", verb, n.nexusFile]);
             })
 
             root.idOffset = maxId
+            root.heldBefore = saved.filter(n => n.held).map(n => n.notificationId);
+            root.heldAgain();
             // the saved history counts as read (unread starts at 0), so dismissing an old entry takes nothing off
             root.list.forEach(n => { if (n && (n.time ?? 0) > root.lastReadAt) root.lastReadAt = n.time; })
             root.initDone()

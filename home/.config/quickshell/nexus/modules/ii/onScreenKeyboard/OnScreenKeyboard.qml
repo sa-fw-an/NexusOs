@@ -13,6 +13,46 @@ import Quickshell.Hyprland
 Scope { // Scope
     id: root
     property bool pinned: Config.options?.osk.pinnedOnStartup ?? false
+    Component.onCompleted: {
+        Ydotool.load(); // lets go what the shell before this one left pressed
+        placeFile.setText("{}\n");
+    }
+
+    // $XDG_RUNTIME_DIR/nexus-osk.json: { screen, x, y, width, height } of the keys in logical pixels of that screen, {} while there is no
+    // keyboard. Read by Spotlight, another program. A window does not know its own place (a bar below or beside moves it): Hyprland is asked
+    FileView {
+        id: placeFile
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/nexus-osk.json`
+        preload: false
+        printErrors: false
+    }
+    Timer {
+        id: placeDelay
+        interval: 60
+        onTriggered: if (oskLoader.item?.keysBox) placeAsk.running = true; else placeFile.setText("{}\n")
+    }
+    Connections { target: oskLoader; function onItemChanged() { placeDelay.restart(); } }
+    Process {
+        id: placeAsk
+        command: ["hyprctl", "-j", "layers"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const win = oskLoader.item;
+                if (!win?.keysBox) return;
+                const [x, y, w, h] = JSON.parse(win.keysBox);
+                let name = win.screen?.name ?? "", at = null;
+                try {
+                    const all = JSON.parse(text);
+                    for (const n in all) for (const l of Object.values(all[n].levels).flat())
+                        if (l.namespace === "quickshell:osk") { name = n; at = l; }
+                } catch (e) {}
+                const s = Quickshell.screens.find(q => q.name === name) ?? win.screen;
+                if (!s) return;
+                const wx = at ? at.x - s.x : (s.width - win.width) / 2, wy = at ? at.y - s.y : s.height - win.height;
+                placeFile.setText(JSON.stringify({ screen: name, x: Math.round(wx + x), y: Math.round(wy + y), width: Math.round(w), height: Math.round(h) }) + "\n");
+            }
+        }
+    }
 
     component OskControlButton: GroupButton { // Pin button
         baseWidth: 40
@@ -59,10 +99,16 @@ Scope { // Scope
             // Make it usable with other panels
             Component.onCompleted: {
                 GlobalFocusGrab.addPersistent(oskRoot);
+                GlobalFocusGrab.keyboard = oskRoot;
             }
             Component.onDestruction: {
                 GlobalFocusGrab.removePersistent(oskRoot);
+                GlobalFocusGrab.keyboard = null;
             }
+            // Where the keys are (the window is as wide as the screen), for Spotlight, which must not take a tap on them for a click outside
+            readonly property string keysBox: oskRoot.visible && oskRoot.backingWindowVisible
+                ? JSON.stringify([oskBackground.x, oskBackground.y, oskBackground.width, oskBackground.height, oskRoot.width, oskRoot.height, root.pinned]) : ""
+            onKeysBoxChanged: placeDelay.restart()
 
             // Background
             StyledRectangularShadow {
@@ -128,6 +174,9 @@ Scope { // Scope
 
     IpcHandler {
         target: "osk"
+
+        // where its buttons in the bar are, for Spotlight: a click there must reach them
+        function buttons(): string { return OskButtons.places(); }
 
         function toggle(): void {
             GlobalStates.oskOpen = !GlobalStates.oskOpen;

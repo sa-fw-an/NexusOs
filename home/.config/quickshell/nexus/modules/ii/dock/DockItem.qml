@@ -64,7 +64,7 @@ Item {
     // (direction from targetValue: it is set before the animation starts, item.pressed may still be the old one here)
     Behavior on squeeze { id: squeezeMove; Anim { type: squeezeMove.targetValue < 1 ? Anim.EmphasizedAccel : Anim.EmphasizedDecel; baseDuration: squeezeMove.targetValue < 1 ? 90 : 200 } }
 
-    // Launch: one small lift and back (Windows gives one small dip); nothing repeats while the app loads
+    // Launch: one small lift and back (Windows gives one small dip), and the running dot at once; nothing repeats while the app loads
     property real bounceY: 0
     // omarchy DockWindow: `running: launching && !Style.reduceMotion`: no lift under
     // Reduce motion; the running dot pulses instead (launchPulse below)
@@ -171,16 +171,11 @@ Item {
         }
 
         // Minimized window: a still of the window with the app icon as a badge
-        ScreencopyView {
+        WindowShot {
             id: thumb
             visible: item.kind === "min" && hasContent
-            // capture only toplevels still in ToplevelManager (a closed one keeps a null wlr handle;
-            // capturing it sends a null arg to hyprland_toplevel_export and kills the Wayland connection)
-            captureSource: {
-                const t = item.kind === "min" ? (item.info?.toplevel ?? null) : null;
-                return t && ToplevelManager.toplevels.values.includes(t) ? t : null;
-            }
-            live: false
+            delay: 300 // not while the window is still on its way (or already closing)
+            window: item.kind === "min" ? (item.info?.toplevel ?? null) : null
             constraintSize: Qt.size(dockRoot.iconPixels, dockRoot.iconPixels)
             readonly property real aspect: implicitHeight > 0 ? implicitWidth / implicitHeight : 1
             width: aspect >= 1 ? parent.width * 0.94 : parent.height * 0.94 * aspect
@@ -209,8 +204,8 @@ Item {
         width: item.width
         height: 6
         y: item.height + (item.dock.glassBottom - item.dock.iconBottom - height) / 2
-        // under Reduce motion a launching app's dot pulses instead of the icon hopping
-        readonly property bool launchDot: item.launching && Appearance.reduceMotion && !item.isRunning
+        // the dot of an app that is starting (under Reduce motion it pulses instead of the icon hopping)
+        readonly property bool launchDot: item.launching && !item.isRunning
         opacity: ((item.isRunning || launchDot) && !item.dragged ? 1 : 0) * (launchDot ? item.launchPulse : 1)
         Behavior on opacity { enabled: !marks.launchDot; Anim { type: Anim.DefaultEffects } }
         Rectangle { // focused: a short flat bar (not a pill)

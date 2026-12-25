@@ -8,6 +8,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
+import qs.modules.common.act
 
 Item {
     id: root
@@ -60,7 +61,7 @@ Item {
             visible: Config.options.bar.utilButtons.showColorPicker
             sourceComponent: CircleUtilButton {
                 Layout.alignment: Qt.AlignVCenter
-                onClicked: Quickshell.execDetached(["hyprpicker", "-a"])
+                onClicked: Act.launch(["hyprpicker", "-a"], Translation.tr("Couldn't start the colour picker"))
                 tip: Translation.tr("Pick a colour")
                 MaterialSymbol {
                     horizontalAlignment: Qt.AlignHCenter
@@ -77,6 +78,9 @@ Item {
             visible: Config.options.bar.utilButtons.showKeyboardToggle
             sourceComponent: CircleUtilButton {
                 Layout.alignment: Qt.AlignVCenter
+                id: oskButton
+                Component.onCompleted: OskButtons.add(oskButton)
+                Component.onDestruction: OskButtons.remove(oskButton)
                 onClicked: GlobalStates.oskOpen = !GlobalStates.oskOpen
                 tip: Translation.tr("On-screen keyboard")
                 MaterialSymbol {
@@ -94,7 +98,7 @@ Item {
             visible: Config.options.bar.utilButtons.showMicToggle
             sourceComponent: CircleUtilButton {
                 Layout.alignment: Qt.AlignVCenter
-                onClicked: Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_SOURCE@", "toggle"])
+                onClicked: Act.run(["wpctl", "set-mute", "@DEFAULT_SOURCE@", "toggle"], Translation.tr("The microphone was not switched"))
                 tip: Translation.tr("Mute or unmute the microphone")
                 MaterialSymbol {
                     horizontalAlignment: Qt.AlignHCenter
@@ -146,9 +150,9 @@ Item {
                         PowerProfiles.profile = PowerProfiles.profile == PowerProfile.Balanced ? PowerProfile.PowerSaver : PowerProfile.Balanced
                     }
                 }
-                tip: PowerProfiles.profile === PowerProfile.PowerSaver ? Translation.tr("Power saver (click to change)")
+                tip: !Battery.profilesKnown ? Translation.tr("Power modes aren't available") : PowerProfiles.profile === PowerProfile.PowerSaver ? Translation.tr("Power saver (click to change)")
                     : PowerProfiles.profile === PowerProfile.Performance ? Translation.tr("Performance (click to change)")
-                    : Translation.tr("Balanced power (click to change)")
+                    : Translation.tr("Balanced (click to change)")
                 MaterialSymbol {
                     horizontalAlignment: Qt.AlignHCenter
                     fill: 0

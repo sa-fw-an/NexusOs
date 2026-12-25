@@ -18,7 +18,7 @@ Item {
         anchors.centerIn: parent
         value: root.known ? percentage : 0
         enableAnimation: false
-        colPrimary: root.warning ? Appearance.colors.colError : Appearance.colors.colOnSecondaryContainer
+        colPrimary: root.warning ? Appearance.colors.colError : Appearance.colors.colOnTrack
         accountForLightBleeding: !root.warning
 
         MaterialSymbol {
@@ -26,7 +26,7 @@ Item {
             fill: 0
             text: root.iconName
             iconSize: 13
-            color: Appearance.colors.colOnSecondaryContainer
+            color: Appearance.colors.colOnTrack
         }
     }
 

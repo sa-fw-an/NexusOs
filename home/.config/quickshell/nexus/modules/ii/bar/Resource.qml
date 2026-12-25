@@ -30,7 +30,7 @@ Item {
             lineWidth: Appearance.rounding.unsharpen
             value: root.known ? percentage : 0
             implicitSize: 20
-            colPrimary: root.warning ? Appearance.colors.colError : Appearance.colors.colOnSecondaryContainer
+            colPrimary: root.warning ? Appearance.colors.colError : Appearance.colors.colOnTrack
             accountForLightBleeding: !root.warning
             enableAnimation: false
 

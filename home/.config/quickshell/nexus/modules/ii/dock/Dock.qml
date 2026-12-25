@@ -14,6 +14,11 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.services.perfcount
+import qs.modules.common.act
+import qs.modules.common.themeicons
+import qs.modules.ii.background.widgets.place
+import "pick.js" as Pick
+import "room.js" as Room
 
 /**
  * macOS-style dock: flat box, optional cosine magnification anchored at the cursor (off by default),
@@ -127,6 +132,7 @@ Scope {
     property string dragKey: ""
     property int dragTarget: 0
     property bool dragOut: false
+    property bool dragPin: false    // a running app that is not pinned is held over the pinned ones: it lands there
 
     readonly property var items: {
         const res = [];
@@ -151,6 +157,10 @@ Scope {
                 const it = pins.splice(from, 1)[0];
                 if (!root.dragOut)
                     pins.splice(Math.max(0, Math.min(pins.length, root.dragTarget)), 0, it);
+            } else if (root.dragPin && root.running.map[root.dragKey.slice(4)]) {
+                const k = root.dragKey.slice(4);
+                seen[k] = true;
+                pins.splice(Math.max(0, Math.min(pins.length, root.dragTarget)), 0, { key: root.dragKey, kind: "app", appKey: k, appId: root.running.map[k].appId, pinned: true });
             }
         }
         for (const p of pins)
@@ -222,6 +232,7 @@ Scope {
         }
         return {
             centers: centers,
+            keys: root.items.map(it => it.key), // the icon row is made from these: a new icon's place is known before it is made
             width: x + 2 * root.sidePad
         };
     }
@@ -274,7 +285,7 @@ Scope {
     }
     // icon-theme spec order: the theme, then its Inherits chain (breadth first), hicolor LAST (it is only
     // queued once the chain is exhausted; an Inherits=hicolor is deferred, not searched early)
-    readonly property string iconIndexScript: 'q="$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null | tr -d "\'")"; seen=" hicolor "; last=0; '
+    readonly property string iconIndexScript: 'q="$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null | tr -d "\'" | sed -E "s/^(NexusOS-(dark|light))-[0-9a-f]{6}$/\\1/")"; seen=" hicolor "; last=0; '
         + 'while :; do set -- $q; if [ $# -eq 0 ]; then [ $last = 1 ] && break; last=1; set -- hicolor; seen=" "; fi; t=$1; shift; q="$*"; case "$seen" in *" $t "*) continue;; esac; seen="$seen$t "; '
         + 'for b in "$HOME/.local/share/icons" "$HOME/.icons" /usr/share/icons; do d="$b/$t"; [ -f "$d/index.theme" ] || continue; '
         + 'for s in scalable 512x512 256x256 192x192 128x128 96x96 72x72 64x64 48x48; do for c in apps places devices mimetypes status categories legacy; do '
@@ -334,13 +345,13 @@ Scope {
         command: ["gsettings", "get", "org.gnome.desktop.interface", "icon-theme"]
         stdout: StdioCollector {
             onStreamFinished: {
-                const t = text.trim();
+                const t = text.trim().replace(/^'(NexusOS-(dark|light))-[0-9a-f]{6}'$/, "'$1'"); // the tint changes no path of the index
                 if (root.iconThemeName !== "" && t !== root.iconThemeName) reindexDelay.restart();
                 root.iconThemeName = t;
             }
         }
     }
-    Component.onCompleted: themeCheck.running = true
+    Component.onCompleted: { themeCheck.running = true; root.keepOrder(); root.askPlaces(); }
     Timer {
         id: reindexDelay
         interval: 400
@@ -355,8 +366,9 @@ Scope {
         // squares. With nothing left DockIcon draws a symbol.
         for (const n of [name, fallback, "application-x-executable"]) {
             if (!n) continue;
-            const p = root.indexedIcon(n);
-            const found = p ? "file://" + p : Quickshell.iconPath(n, true);
+            // the tinted ones have a path per tint, so a new wallpaper's icons are drawn (and only those are drawn again)
+            const p = n in ThemeIcons.tinted ? "" : root.indexedIcon(n);
+            const found = p ? "file://" + p : ThemeIcons.path(n, true);
             if (found) return found;
         }
         return "";
@@ -377,7 +389,7 @@ Scope {
     function markLaunch(k) {
         const l = Object.assign({}, root.launching);
         l[k] = {
-            until: Date.now() + 3000,
+            until: Date.now() + 6000, // as long as starting() below: while the dot shows it, a click does not start it again
             count: root.running.map[k]?.toplevels.length ?? 0
         };
         root.launching = l;
@@ -397,11 +409,15 @@ Scope {
         if (changed)
             root.launching = l;
     }
-    onRunningChanged: if (Object.keys(root.launching).length > 0)
-        pruneLaunching()
+    onRunningChanged: {
+        for (const k in root.startedAt)
+            if (root.running.map[k]) delete root.startedAt[k];
+        if (Object.keys(root.launching).length > 0)
+            pruneLaunching();
+    }
 
     Timer {
-        interval: 150
+        interval: 500
         repeat: true
         running: Object.keys(root.launching).length > 0
         onTriggered: root.pruneLaunching()
@@ -430,41 +446,52 @@ Scope {
         lua += `hl.dispatch(hl.dsp.focus({ window = "address:${addr}" })); hl.dispatch(hl.dsp.window.bring_to_top()); `;
         if (min)
             lua += `end; `;
+        else
+            lua += `hl.dispatch(${root.inReach(addr)}); `;
         lua += `hl.config({ cursor = { no_warps = nw } }) end`;
         Hyprland.dispatch(lua);
     }
+
+    // a window whose title bar cannot be reached comes back to where it can (mission/snap/SnapOverlay.qml)
+    function inReach(addr) { return `hl.dsp.event("snap:reach,${addr}")`; }
 
     function isMinimizedAddr(addr) {
         return HyprlandData.windowByAddress[addr]?.workspace?.name === "special:minimized";
     }
 
+    // A second click within this time belongs to the first one: a double click on an icon is one wish, not two
+    readonly property int sameClick: 400
+    property var lastClick: ({ key: "", at: 0 })
     function activateApp(appKey, appId) {
+        const now = Date.now(), again = root.lastClick.key === appKey && now - root.lastClick.at < root.sameClick;
+        root.lastClick = { key: appKey, at: now };
+        if (again)
+            return;
         const tl = root.running.map[appKey]?.toplevels ?? [];
         if (tl.length === 0) {
-            root.launch(appKey, appId);
+            if (!root.starting(appKey)) // still coming up: more clicks do not start more of them
+                root.launch(appKey, appId);
             return;
         }
-        const wins = tl.map(t => ({
-                    t: t,
-                    addr: root.addressOf(t),
-                    hist: HyprlandData.windowByAddress[root.addressOf(t)]?.focusHistoryID ?? 999
-                }));
-        const visible = wins.filter(w => !root.isMinimizedAddr(w.addr));
-        const pool = (visible.length > 0 ? visible : wins).sort((a, b) => a.hist - b.hist);
-        const active = wins.find(w => w.t.activated);
-        if (active) {
-            // Already frontmost: cycle to the least recently used of its windows
-            if (pool.length > 1)
-                root.focusAddress(pool[pool.length - 1].addr);
-            return;
-        }
-        root.focusAddress(pool[0].addr);
+        const wins = tl.map(t => {
+            const addr = root.addressOf(t);
+            return { addr: addr, hist: HyprlandData.windowByAddress[addr]?.focusHistoryID ?? 999, min: root.isMinimizedAddr(addr), active: t.activated };
+        }), next = Pick.pick(wins), front = wins.find(w => w.active);
+        if (next)
+            root.focusAddress(next);
+        else if (front) // the only one, and in front already
+            Hyprland.dispatch(root.inReach(front.addr));
     }
+
+    // started here and no window yet; after 6 s a click may try again (it may have failed)
+    property var startedAt: ({})
+    function starting(appKey) { return Date.now() - (root.startedAt[appKey] ?? 0) < 6000; }
 
     function launch(appKey, appId) {
         const entry = DesktopEntries.heuristicLookup(appId);
         if (!entry)
             return;
+        root.startedAt[appKey] = Date.now();
         root.markLaunch(appKey);
         entry.execute();
     }
@@ -517,6 +544,38 @@ Scope {
         Config.options.dock.pinnedApps = ids;
     }
 
+    // pin an app at a place (a running app dragged to the left, an app file dropped there)
+    function pinAt(appId, target) {
+        const k = root.keyFor(appId);
+        const seen = {};
+        const ids = Config.options.dock.pinnedApps.filter(id => { const x = root.keyFor(id); if (x === k || seen[x]) return false; seen[x] = true; return true; });
+        ids.splice(Math.max(0, Math.min(ids.length, target)), 0, appId);
+        Config.options.dock.pinnedApps = ids;
+    }
+
+    // ------------------------------------------------------- things dropped on an icon
+    // what an icon does with what is held over it: "open" | "trash" | "pin" | "" (nothing: the pointer says so)
+    function dropAction(it, urls) {
+        if (!it || urls.length === 0) return "";
+        if (it.kind === "trash") return urls.every(u => `${u}`.startsWith("file://")) ? "trash" : "";
+        if (it.kind !== "app") return "";
+        if (urls.every(u => `${u}`.startsWith("file://") && `${u}`.endsWith(".desktop"))) return "pin";
+        const e = DesktopEntries.heuristicLookup(it.appId);
+        return e && /%[fFuU]/.test(e.execString) ? "open" : "";
+    }
+    function dropOn(it, urls, target) {
+        const list = urls.map(u => `${u}`), act = root.dropAction(it, list);
+        if (act === "trash") // by address, so that names with spaces or a leading dash are safe
+            Act.run(["gio", "trash"].concat(list), Translation.tr("Couldn't move it to the Trash"));
+        else if (act === "open") {
+            const e = DesktopEntries.heuristicLookup(it.appId);
+            root.markLaunch(it.appKey);
+            Act.launch(["gtk-launch", e.id].concat(list), Translation.tr("Couldn't open it with %1").arg(root.labelFor(it)));
+        } else if (act === "pin")
+            list.forEach((u, i) => root.pinAt(decodeURIComponent(u).split("/").pop().replace(/\.desktop$/, ""), target + i));
+        return act;
+    }
+
     // Applications button: Spotlight in all-apps mode (separate shell, qs -c spotlight)
     function openAppsLauncher() {
         Hyprland.dispatch(`hl.dsp.global("spotlight:apps")`);
@@ -530,7 +589,7 @@ Scope {
     // Show desktop: custom/showdesktop.lua (hides every window; again: brings them back as they were)
     readonly property bool desktopShown: (Hyprland.focusedWorkspace?.name ?? "").startsWith("nx-desktop-")
     function toggleDesktop() {
-        Quickshell.execDetached([`${Quickshell.env("HOME")}/.local/bin/nexus-show-desktop`]);
+        Act.run([`${Quickshell.env("HOME")}/.local/bin/nexus-show-desktop`], Translation.tr("Couldn't show the desktop"));
     }
 
     function moveAppTo(appKey, ws) {
@@ -556,15 +615,15 @@ Scope {
     readonly property bool trashFull: trashModel.count > 0
 
     function openTrash() {
-        Quickshell.execDetached(["gio", "open", "trash:///"]);
+        Act.run(["gio", "open", "trash:///"], Translation.tr("Couldn't open the Trash"));
     }
     // "Empty trash" deleted everything at once with no question and no feedback. Now Nautilus' own
     // "Empty all items from Trash?" dialog asks first (org.gnome.Nautilus.FileOperations2.EmptyTrash with
     // ask_confirmation = true: the call Dash to Dock's trash icon makes, micheleg/dash-to-dock locations.js).
     function emptyTrash() {
-        Quickshell.execDetached(["gdbus", "call", "--session", "--dest", "org.gnome.Nautilus",
+        Act.run(["gdbus", "call", "--session", "--dest", "org.gnome.Nautilus",
             "--object-path", "/org/gnome/Nautilus/FileOperations2",
-            "--method", "org.gnome.Nautilus.FileOperations2.EmptyTrash", "true", "{}"]);
+            "--method", "org.gnome.Nautilus.FileOperations2.EmptyTrash", "true", "{}"], Translation.tr("The Trash was not emptied"));
     }
 
     // ------------------------------------------------------- icon places for the minimize animation
@@ -588,6 +647,90 @@ Scope {
         path: `${Quickshell.env("XDG_RUNTIME_DIR")}/nexus-dock-icons.json`
         preload: false
         printErrors: false
+    }
+
+    // ------------------------------------------------------- who lies where (for making room)
+    // Windows and desktops in ONE answer, asked straight from Hyprland's request socket (a shell for hyprctl costs far more).
+    // Which answer counts: room.js.
+    property var places: null // { clients, monitors, held }
+    property var drag: null // the window that is being carried: { address, cx, cy, x, y, w, h }
+    property var asks: Room.asks()
+    property string placesText: ""
+    property int broken: 0 // answers in a row that were cut off
+    readonly property bool minds: !root.visibleByDefault || root.smartHide
+    onMindsChanged: root.askPlaces()
+    function askPlaces() { if (root.minds && Room.start(root.asks)) placesSocket.connected = true; }
+    function placesCame(text) {
+        if (!Room.arrived(root.asks)) return root.askPlaces();
+        const p = Room.parse(text);
+        root.broken = p ? 0 : root.broken + 1;
+        if (!p && root.broken < 4) return root.askPlaces(); // cut off: the event still waits for its answer
+        if (!p || (text === root.placesText && !root.places?.held)) return;
+        root.placesText = text;
+        if (root.drag) p.held = root.places?.held;
+        root.places = p;
+    }
+    Socket {
+        id: placesSocket
+        property string buf: ""
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/hypr/${Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")}/.socket.sock`
+        parser: SplitParser {
+            splitMarker: ""
+            onRead: data => placesSocket.buf += data
+        }
+        onConnectedChanged: {
+            if (connected) {
+                buf = "";
+                write("[[BATCH]]j/clients;j/monitors");
+                flush();
+            } else if (root.asks.busy)
+                Qt.callLater(root.placesCame, buf);
+        }
+        onError: e => { if (e !== 1 && !connected) root.asks.busy = false; } // 1 = the normal end of a reply; else the next event or look asks again
+    }
+    Timer { running: placesSocket.connected; interval: 2000; onTriggered: placesSocket.connected = false } // an answer that never ends
+    Connections {
+        target: HyprlandData
+        enabled: root.minds
+        property string shape: ""
+        function onWindowListChanged() { // a window that moved without an event of its own; a new title alone asks nothing
+            const now = HyprlandData.windowList.map(w => [w.address, w.at, w.size, w.fullscreen, w.workspace?.id].join()).join(";");
+            if (now !== shape) { shape = now; root.askPlaces(); }
+        }
+    }
+    Connections {
+        target: Hyprland
+        enabled: root.minds
+        function onRawEvent(ev) {
+            // a window carried with the mouse: the snapdrag plugin tells every step
+            if (ev.name === "snapdrag") {
+                const a = ev.data.split(",");
+                if (a[0] === "begin" && a.length >= 9)
+                    root.drag = { address: a[1], cx: +a[2], cy: +a[3], x: +a[4], y: +a[5], w: +a[6], h: +a[7] };
+                else if (a[0] === "move" && root.drag && root.places) {
+                    const d = root.drag;
+                    root.places = Object.assign({}, root.places, { held: { address: d.address, at: [d.x + (+a[1] - d.cx), d.y + (+a[2] - d.cy)], size: [d.w, d.h] } });
+                } else if (a[0] === "end") {
+                    root.drag = null;
+                    snapLook.restart();
+                }
+            }
+            if (Room.counts(ev.name, ev.data) && Room.event(root.asks)) placesSocket.connected = true;
+        }
+    }
+    Timer { id: snapLook; interval: 450; onTriggered: root.askPlaces() } // the snap overlay can place the window after the drop, without an event
+
+    // The wallpaper and the widgets are on the layer the resting Dock goes to, and the wallpaper comes back to it after every
+    // unlock: this rule keeps the Dock above them, whoever came last.
+    property bool ordered: false
+    function keepOrder() {
+        Hyprland.dispatch(`function() hl.layer_rule({ name = "nexus-dock-order", match = { namespace = "^quickshell:dock$" }, order = -1 }) end`);
+        orderDelay.restart();
+    }
+    Timer { id: orderDelay; running: true; interval: 600; onTriggered: root.ordered = true }
+    Connections {
+        target: Hyprland
+        function onRawEvent(ev) { if (ev.name === "configreloaded") { root.ordered = false; root.keepOrder(); } }
     }
 
     // ------------------------------------------------------------------ windows
@@ -617,8 +760,12 @@ Scope {
 
             WlrLayershell.namespace: "quickshell:dock"
             FrameTap { name: "dock" } // per-window frame counter (no connection unless perfProbe runs)
-            WlrLayershell.layer: WlrLayer.Top
-            WlrLayershell.keyboardFocus: menu.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            // A menu of a window that hangs down over the Dock is in front of it and gets the clicks, as on macOS, KDE and GNOME:
+            // at rest, with no window in its place, the Dock stands under the windows. In use, or where a window reaches it,
+            // it is on top. (Hyprland draws the menus of windows under everything on the top layer.)
+            readonly property bool resting: root.ordered && !hidden && hideProgress === 0 && !wantHidden && !overlapped && !engaged
+            WlrLayershell.layer: resting ? WlrLayer.Bottom : WlrLayer.Top
+            WlrLayershell.keyboardFocus: menu.open || hand.active /* for Esc */ ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             exclusionMode: ExclusionMode.Ignore
             exclusiveZone: 0
             color: "transparent"
@@ -632,7 +779,28 @@ Scope {
             signal dropped(string key, real x, real y)
 
             // -------------------------------------------------- base placement
-            readonly property real baseLeft: (width - root.layout.width) / 2
+            readonly property real baseLeft: (width - root.layout.width) / 2 + hold
+            // The dock grows from its middle when a program opens or closes: under the pointer that puts another icon where
+            // the hand is about to click. So while the pointer is on the dock, the icon under it stays where it is.
+            property real hold: 0
+            property var lastLayout: root.layout
+            readonly property bool pointed: hoverArea.containsMouse
+            onPointedChanged: if (!pointed) hold = 0
+            Connections {
+                target: root
+                function onLayoutChanged() {
+                    const old = win.lastLayout, now = root.layout, key = win.lastHoverKey;
+                    win.lastLayout = now;
+                    if (!win.pointed || root.dragKey !== "" || old.centers[key] === undefined || now.centers[key] === undefined) return;
+                    // only when one came or went: an icon that was dragged and goes home changes places, and nothing else may move then
+                    const own = l => l.keys.filter(k => !k.startsWith("sep:")).sort().join("\n");
+                    if (own(old) === own(now)) return;
+                    const free = Math.max(0, (win.width - now.width) / 2); // never over the edge of the screen
+                    win.hold = Math.max(-free, Math.min(free, win.hold + (old.centers[key] - old.width / 2) - (now.centers[key] - now.width / 2)));
+                }
+            }
+            property string lastHoverKey: ""
+            onHoverKeyChanged: if (hoverKey !== "") lastHoverKey = hoverKey
             readonly property real contentLeft: baseLeft + root.sidePad
             property real animLeft: baseLeft
             property real animRight: baseLeft + root.layout.width
@@ -669,7 +837,7 @@ Scope {
 
             // ---------------------------------------------------- magnification
             property real mx: width / 2
-            readonly property bool magnifyOn: root.maxScale > 1.001 && hoverArea.containsMouse && !menu.open && !win.hidden
+            readonly property bool magnifyOn: root.maxScale > 1.001 && pointerOn && !menu.open && !win.hidden
             property real amp: magnifyOn ? 1 : 0
             Behavior on amp {
                 id: ampMove
@@ -704,6 +872,8 @@ Scope {
             readonly property string hoverKey: {
                 if (!hoverArea.containsMouse || root.dragKey.length > 0 || win.hidden)
                     return "";
+                if (hoverArea.mouseY < hitArea.y) // rested on the menu that has just closed: no "leave" comes for that
+                    return "";
                 for (const it of root.items) {
                     if (it.kind === "sep")
                         continue;
@@ -714,61 +884,49 @@ Scope {
                 }
                 return "";
             }
+            // the icon under something dragged here from a program (hoverArea gets no pointer meanwhile)
+            readonly property string fileKey: filesOver.containsDrag ? win.keyAt(filesOver.drag.x) : ""
+            readonly property string fileAction: win.fileKey ? root.dropAction(root.itemByKey[win.fileKey], filesOver.urls) : ""
+            function keyAt(x) {
+                for (const it of root.items) {
+                    if (it.kind === "sep") continue;
+                    const c = contentLeft + root.layout.centers[it.key], w = root.slotW(it);
+                    if (x >= c - w / 2 && x < c + w / 2) return it.key;
+                }
+                return "";
+            }
             readonly property string pressedKey: hoverArea.pressed && root.dragKey.length === 0 && hoverArea.pressKey === hoverKey ? hoverKey : ""
 
             // -------------------------------------------------------- auto-hide
-            readonly property var monitorData: HyprlandData.monitors.find(m => m.name === win.screen?.name) ?? null
-            property var geomOverride: ({})
-            property string lastPoll: ""
-            Connections {
-                target: HyprlandData
-                function onWindowListChanged() {
-                    win.geomOverride = ({});
-                    win.lastPoll = "";
-                }
-            }
-            readonly property var wsWindows: {
-                const m = monitorData;
-                if (!m)
-                    return [];
-                const ws = m.activeWorkspace?.id;
-                const sp = m.specialWorkspace?.name ?? "";
-                return HyprlandData.windowList.filter(w => w.monitor === m.id && !w.hidden && w.mapped !== false && (w.workspace?.id === ws || (sp.length > 0 && w.workspace?.name === sp)));
-            }
+            readonly property var seen: Room.seen(root.places, win.screen?.name)
             readonly property bool overlapped: {
                 const s = win.screen;
                 if (!s)
                     return false;
-                const L = s.x + (s.width - root.layout.width) / 2;
-                const R = L + root.layout.width;
-                const B = s.y + s.height;
-                const T = B - root.screenMargin - root.glassHeight;
-                for (const w of wsWindows) {
-                    const o = geomOverride[w.address] ?? w;
-                    if ((o.fullscreen ?? 0) > 0)
-                        return true;
-                    const x = o.at[0], y = o.at[1], ww = o.size[0], hh = o.size[1];
-                    if (x < R && x + ww > L && y < B && y + hh > T)
-                        return true;
-                }
-                return false;
+                const l = s.x + (s.width - root.layout.width) / 2, b = s.y + s.height;
+                return Room.covered(seen, { l: l, r: l + root.layout.width, t: b - root.screenMargin - root.glassHeight, b: b });
             }
-            readonly property bool wantHidden: root.visibleByDefault ? (root.smartHide && overlapped) : (root.hoverToReveal || wsWindows.length > 0)
-            readonly property bool engaged: hoverArea.containsMouse || hoverArea.pressed || menu.open || previewOpen || root.dragKey.length > 0
+            readonly property bool wantHidden: root.visibleByDefault ? (root.smartHide && overlapped) : (root.hoverToReveal || seen.length > 0)
+            // on the Dock itself: after its menu closes under a resting pointer no "leave" comes, and containsMouse stays true
+            readonly property bool pointerOn: hoverArea.containsMouse && hoverArea.mouseY >= hitArea.y
+            readonly property bool engaged: pointerOn || hoverArea.pressed || menu.open || previewOpen || root.dragKey.length > 0 || filesOver.containsDrag
             readonly property bool previewOpen: preview.item?.open ?? false
             readonly property real inputTop: hitArea.y // where the dock itself starts taking the pointer
             property bool hidden: false
 
-            function reevaluate() {
+            // A window that takes its place: the Dock leaves with it, at once. The pointer that leaves the Dock: it waits a
+            // moment, so slipping off the edge does not take it away (that wait used to hold up the windows as well).
+            function reevaluate(linger) {
                 if (!wantHidden || engaged) {
                     hideTimer.stop();
                     hidden = false;
                 } else if (!hidden && !hideTimer.running) {
-                    hideTimer.restart();
+                    if (linger) hideTimer.restart();
+                    else hidden = true;
                 }
             }
-            onWantHiddenChanged: reevaluate()
-            onEngagedChanged: reevaluate()
+            onWantHiddenChanged: reevaluate(false)
+            onEngagedChanged: reevaluate(true)
             Component.onCompleted: hidden = wantHidden && !engaged
             Timer {
                 id: hideTimer
@@ -797,101 +955,12 @@ Scope {
                 Anim { type: hideMove.targetValue === 1 ? Anim.EmphasizedAccel : Anim.EmphasizedDecel; baseDuration: hideMove.targetValue === 1 ? 200 : 260 }
             }
 
-            // Geometry of windows changes without IPC events (mouse drags); sample the
-            // focused window cheaply while it could be moved over the dock.
-            // Talks to Hyprland's request socket directly: forking the shell for hyprctl
-            // every poll is far more expensive than the query itself.
-            Socket {
-                id: activePoll
-                property string buf: ""
-                path: `${Quickshell.env("XDG_RUNTIME_DIR")}/hypr/${Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")}/.socket.sock`
-                parser: SplitParser {
-                    splitMarker: ""
-                    onRead: data => {
-                        activePoll.buf += data;
-                        // Hang up as soon as the reply is complete, before Hyprland does
-                        if (/}\s*$/.test(activePoll.buf)) {
-                            const text = activePoll.buf;
-                            activePoll.buf = "";
-                            activePoll.connected = false;
-                            win.applyPoll(text);
-                        }
-                    }
-                }
-                onConnectedChanged: {
-                    if (connected) {
-                        buf = "";
-                        write("j/activewindow");
-                        flush();
-                    }
-                }
-            }
-            function applyPoll(text) {
-                if (text.length === 0 || text === win.lastPoll)
-                    return;
-                win.lastPoll = text;
-                try {
-                    const w = JSON.parse(text);
-                    if (!w.address || !w.at)
-                        return;
-                    const o = Object.assign({}, win.geomOverride);
-                    o[w.address] = {
-                        at: w.at,
-                        size: w.size,
-                        fullscreen: w.fullscreen
-                    };
-                    win.geomOverride = o;
-                } catch (e) {}
-            }
-            function pollNow() {
-                if (!activePoll.connected)
-                    activePoll.connected = true;
-            }
-            readonly property bool pollWanted: win.visible && root.visibleByDefault && root.smartHide && win.wsWindows.length > 0 && !win.engaged
-            // Mouse move-drags are event-driven: the snapdrag plugin reports begin/move/end on
-            // socket2, so the dragged window's box is tracked live without asking Hyprland.
-            property var drag: null // { addr, cx, cy, x, y, w, h }
-            Connections {
-                target: Hyprland
-                enabled: win.pollWanted || win.drag !== null
-                function onRawEvent(ev) {
-                    if (ev.name !== "snapdrag")
-                        return;
-                    const a = ev.data.split(",");
-                    if (a[0] === "begin" && a.length >= 9) {
-                        win.drag = {
-                            addr: a[1], cx: +a[2], cy: +a[3], x: +a[4], y: +a[5], w: +a[6], h: +a[7]
-                        };
-                    } else if (a[0] === "move" && win.drag) {
-                        const d = win.drag;
-                        const o = Object.assign({}, win.geomOverride);
-                        o[d.addr] = {
-                            at: [d.x + (+a[1] - d.cx), d.y + (+a[2] - d.cy)],
-                            size: [d.w, d.h],
-                            fullscreen: 0
-                        };
-                        win.geomOverride = o;
-                    } else if (a[0] === "end") {
-                        win.drag = null;
-                        // the snap overlay may place the window after the drop: settle twice
-                        win.lastPoll = "";
-                        win.pollNow();
-                        settlePoll.restart();
-                    }
-                }
-            }
-            Timer {
-                id: settlePoll
-                interval: 450
-                onTriggered: win.pollNow()
-            }
-            // Fallback for geometry changes that send no event at all (border resizes,
-            // keyboard moves of floating windows): a slow sample instead of 0.6 s polling.
+            // Geometry changes that send no event at all (border resizes, keyboard moves of floating windows): a slow look
             Timer {
                 interval: 2500
                 repeat: true
-                running: win.pollWanted && win.drag === null
-                onTriggered: win.pollNow()
+                running: win.visible && root.visibleByDefault && root.smartHide && win.seen.length > 0 && !win.engaged && root.drag === null
+                onTriggered: root.askPlaces()
             }
 
             // ------------------------------------------------------- input mask
@@ -926,8 +995,64 @@ Scope {
             }
 
             // ------------------------------------------------------- pointer
+            // The carried icon keeps the point it was taken at (Grab.qml, as the desktop widgets). dragX / dragY: its middle.
             property real dragX: 0
             property real dragY: 0
+            property real gripX: 0
+            property real gripY: 0
+            function follow() {
+                win.dragX = hand.px - win.gripX;
+                win.dragY = hand.py - win.gripY;
+                const held = root.dragKey.slice(4), own = root.isPinned(held);
+                // up and away, or onto the Trash: off the dock. A little room on both sides, so that a trembling hand does not make it flicker
+                const c = win.contentLeft + (root.layout.centers["trash"] ?? 0), room = root.dragOut ? 10 : -10;
+                const onTrash = Math.abs(hand.px - c) < root.slotWidth / 2 + room;
+                const away = hand.py < win.glassTop - root.iconSize * 0.9 + room;
+                const n = root.items.filter(i => i.kind === "app" && i.pinned && i.key !== root.dragKey).length;
+                const at = (win.dragX - win.contentLeft) / root.slotWidth - 0.5;
+                root.dragPin = !own && !away && at < n + (root.dragPin ? 0.4 : 0); // not pinned: only over the pinned ones
+                root.dragOut = own ? away || onTrash : !root.dragPin;
+                if (!root.dragOut) root.dragTarget = Math.max(0, Math.min(n, Math.round(at)));
+            }
+            function letGo() { root.dragKey = ""; root.dragOut = false; root.dragPin = false; }
+            Grab {
+                id: hand
+                area: hoverArea
+                space: hoverArea
+                threshold: 6
+                armed: hoverArea.pressKey.startsWith("app:") // set by onPressed below, before the grab hears of the press
+                onStarted: {
+                    const it = root.itemByKey[hoverArea.pressKey];
+                    if (!it || root.dragKey !== "") { cancel(); return; }
+                    const s = win.scaleAt(win.contentLeft + root.layout.centers[it.key]);
+                    win.gripX = startX - win.mapX(win.contentLeft + root.layout.centers[it.key]);
+                    win.gripY = startY - (win.iconBottom - root.iconSize * s / 2);
+                    root.dragTarget = root.items.filter(i => i.kind === "app" && i.pinned).findIndex(i => i.key === it.key);
+                    root.dragOut = false;
+                    root.dragPin = false;
+                    root.dragKey = it.key;
+                }
+                onMoved: if (root.dragKey !== "") win.follow()
+                onDropped: {
+                    const key = root.dragKey, appKey = key.slice(4);
+                    if (key === "") return;
+                    if (root.isPinned(appKey) && root.dragOut) {
+                        poof.play(win.dragX, win.dragY, ghost.lastIt?.appId ?? appKey);
+                        root.unpinKey(appKey);
+                    } else {
+                        if (root.dragPin) root.pinAt(ghost.lastIt?.appId ?? appKey, root.dragTarget);
+                        else if (!root.dragOut) root.movePinned(appKey, root.dragTarget);
+                        win.dropped(key, win.dragX, win.dragY);
+                    }
+                    win.letGo();
+                }
+                onCancelled: { // right click, Esc, pointer lost: the icon glides home
+                    const key = root.dragKey;
+                    if (key === "") return;
+                    win.letGo();
+                    win.dropped(key, win.dragX, win.dragY);
+                }
+            }
 
             MouseArea {
                 id: hoverArea
@@ -935,37 +1060,12 @@ Scope {
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                 property string pressKey: ""
-                property real pressX: 0
-                property real pressY: 0
-                property int pressButton: Qt.NoButton
 
                 onEntered: win.mx = mouseX
-                onPositionChanged: mouse => {
-                    if (!menu.open)
-                        win.mx = mouse.x;
-                    if (!pressed || pressButton !== Qt.LeftButton || !pressKey.startsWith("app:"))
-                        return;
-                    if (root.dragKey.length === 0) {
-                        const it = root.itemByKey[pressKey];
-                        if (!it?.pinned || Math.hypot(mouse.x - pressX, mouse.y - pressY) < 6)
-                            return;
-                        root.dragTarget = root.items.filter(i => i.kind === "app" && i.pinned).findIndex(i => i.key === pressKey);
-                        root.dragOut = false;
-                        root.dragKey = pressKey;
-                    }
-                    win.dragX = mouse.x;
-                    win.dragY = mouse.y;
-                    root.dragOut = mouse.y < win.glassTop - root.iconSize * 0.9;
-                    if (!root.dragOut) {
-                        const n = root.pinnedIds.length;
-                        const first = win.contentLeft + root.slotWidth / 2;
-                        root.dragTarget = Math.max(0, Math.min(n - 1, Math.round((mouse.x - first) / root.slotWidth)));
-                    }
-                }
+                onPositionChanged: mouse => { if (!menu.open) win.mx = mouse.x; }
                 onPressed: mouse => {
-                    pressButton = mouse.button;
-                    pressX = mouse.x;
-                    pressY = mouse.y;
+                    if (hand.active || hand.swallow && pressedButtons !== mouse.button) return; // another button while something is held
+                    hand.swallow = false;
                     if (menu.open) {
                         menu.close();
                         pressKey = "";
@@ -974,30 +1074,35 @@ Scope {
                     pressKey = win.hoverKey;
                     preview.item?.dismiss();
                 }
-                onCanceled: {
-                    root.dragKey = "";
-                    root.dragOut = false;
-                    pressKey = "";
-                }
+                onCanceled: pressKey = ""
                 onReleased: mouse => {
-                    if (root.dragKey.length > 0) {
-                        const key = root.dragKey;
-                        const appKey = key.slice(4); // "app:<key>"
-                        if (root.dragOut) {
-                            poof.play(win.dragX, win.dragY, ghost.lastIt?.appId ?? appKey);
-                            root.unpinKey(appKey);
-                        } else {
-                            root.movePinned(appKey, root.dragTarget);
-                            win.dropped(key, win.dragX, win.dragY);
-                        }
-                        root.dragKey = "";
-                        root.dragOut = false;
-                        pressKey = "";
-                        return;
-                    }
+                    if (hand.active || hand.swallow) return;
                     if (pressKey.length > 0 && pressKey === win.hoverKey)
                         win.activate(pressKey, mouse.button);
                     pressKey = "";
+                }
+            }
+
+            // Files, links and app files dragged here from a program: open them with the app, put them in the Trash, pin the app.
+            // Resting on a running app brings its window forward, so that anything can be dropped inside (macOS, Windows, KDE).
+            DropArea {
+                id: filesOver
+                anchors.fill: parent
+                property var urls: []
+                onEntered: ev => { urls = ev.hasUrls ? Array.from(ev.urls) : []; ev.accept(Qt.CopyAction); }
+                onPositionChanged: ev => { if (win.fileAction !== "") ev.accept(Qt.CopyAction); else ev.accepted = false; }
+                onExited: urls = []
+                onDropped: ev => {
+                    const it = root.itemByKey[win.keyAt(ev.x)], files = ev.hasUrls ? Array.from(ev.urls) : [];
+                    const n = root.items.filter(i => i.kind === "app" && i.pinned).length;
+                    if (root.dropOn(it, files, Math.max(0, Math.min(n, Math.round((ev.x - win.contentLeft) / root.slotWidth)))) !== "") ev.accept(Qt.CopyAction);
+                    else ev.accepted = false;
+                    urls = [];
+                }
+                Timer { // spring open
+                    interval: 700
+                    running: win.fileKey.startsWith("app:") && root.running.map[win.fileKey.slice(4)] !== undefined
+                    onTriggered: { const tl = root.running.map[win.fileKey.slice(4)]?.toplevels ?? []; if (!tl.some(t => t.activated)) root.activateApp(win.fileKey.slice(4), ""); }
                 }
             }
 
@@ -1042,7 +1147,7 @@ Scope {
                     for (const t of listed) {
                         const addr = root.addressOf(t);
                         entries.push({
-                            text: (root.isMinimizedAddr(addr) ? Translation.tr("Minimized") + "  ·  " : "") + (t.title || root.labelFor(it)),
+                            text: (root.isMinimizedAddr(addr) ? Translation.tr("Minimised") + "  ·  " : "") + (t.title || root.labelFor(it)),
                             checked: t.activated,
                             action: () => root.focusAddress(addr)
                         });
@@ -1184,20 +1289,20 @@ Scope {
                 }
 
                 Repeater {
-                    model: ScriptModel {
-                        objectProp: "key"
-                        values: root.items
-                    }
+                    // only the keys: with objects made anew at every change ScriptModel gives an icon another one's place,
+                    // and the last icons are thrown away and grow again
+                    model: ScriptModel { values: root.layout.keys }
                     delegate: DockItem {
-                        required property var modelData
-                        key: modelData.key
+                        required property string modelData
+                        key: modelData
                         dock: win
                         dockRoot: root
                     }
                 }
 
-                // an unpinned app that quits leaves with an exit (scale to 0 + fade, EmphasizedAccel)
-                // where it stood, while its slot closes and the neighbours glide in (they already animate);
+                // an unpinned app that quits leaves with an exit (scale to 0 + fade)
+                // where it stood, while its slot closes and the neighbours glide in, on their curve and in their time: it is
+                // always as wide as the gap that is left, so no icon lies over another;
                 // the in-tree "poof" pattern + caelestia notifications delayRemove (keep, animate, then drop)
                 property var lastCenters: ({})
                 property var leavingIcons: []
@@ -1233,6 +1338,8 @@ Scope {
                         width: root.iconSize; height: root.iconSize
                         x: modelData.x - width / 2
                         y: win.iconBottom - height
+                        property real gap: 1 // DockItem.baseCenter's curve; it swings past its end, a size cannot
+                        scale: Math.max(0, gap)
                         restSize: root.iconSize
                         maxSize: root.iconPixels
                         dark: root.dark
@@ -1240,7 +1347,7 @@ Scope {
                         Component.onCompleted: leaveAnim.restart()
                         ParallelAnimation {
                             id: leaveAnim
-                            Anim { target: leavingIcon; property: "scale"; from: 1; to: 0; type: Anim.EmphasizedAccel }
+                            Anim { target: leavingIcon; property: "gap"; from: 1; to: Appearance.reduceMotion ? 1 : 0; type: Anim.DefaultSpatial }
                             Anim { target: leavingIcon; property: "opacity"; from: 1; to: 0; type: Anim.FastEffects }
                             onFinished: body.leavingIcons = body.leavingIcons.filter(x => x.key !== leavingIcon.modelData.key)
                         }
@@ -1250,7 +1357,7 @@ Scope {
                 // Tooltip label above the hovered icon
                 Rectangle {
                     id: tooltip
-                    readonly property var target: root.itemByKey[win.hoverKey] ?? null
+                    readonly property var target: root.itemByKey[win.hoverKey || win.fileKey] ?? null
                     readonly property real centre: target ? win.contentLeft + root.layout.centers[target.key] : 0
                     property string text: ""
                     property real cx: 0
@@ -1264,10 +1371,10 @@ Scope {
                         running: tooltip.target !== null && !tooltip.settled
                         onTriggered: tooltip.settled = true
                     }
-                    onTargetChanged: if (target)
-                        text = root.labelFor(target);
-                    else
-                        settled = false
+                    readonly property string says: !target ? "" : win.fileAction === "open" ? Translation.tr("Open with %1").arg(root.labelFor(target))
+                        : win.fileAction === "trash" ? Translation.tr("Move to Trash") : win.fileAction === "pin" ? Translation.tr("Pin here") : root.labelFor(target)
+                    onSaysChanged: if (says !== "") text = says
+                    onTargetChanged: if (!target) settled = false
                     Binding on cx {
                         when: tooltip.target !== null
                         value: win.mapX(tooltip.centre)
@@ -1284,7 +1391,7 @@ Scope {
                     color: Appearance.m3colors.m3surfaceContainerHigh
                     border.width: 1
                     border.color: Appearance.colors.colCardBorder
-                    scale: shown ? 1 : 0.96
+                    scale: shown || Appearance.reduceMotion ? 1 : 0.96
                     transformOrigin: Item.Bottom
                     Behavior on scale { id: tipGrow; Anim { type: Anim.EmphasizedDecel; baseDuration: tipGrow.targetValue === 1 ? 150 : 90 } }
                     opacity: shown ? 1 : 0
@@ -1308,7 +1415,7 @@ Scope {
             // Dragged icon follows the pointer
             Item {
                 id: ghost
-                visible: root.dragKey.length > 0 && hoverArea.pressed // on the dock it is dragged on, not on every screen's
+                visible: root.dragKey.length > 0 && hand.active // on the dock it is dragged on, not on every screen's
                 readonly property var it: root.itemByKey[root.dragKey] ?? ghost.lastIt
                 property var lastIt: null
                 onItChanged: if (it)
@@ -1318,7 +1425,7 @@ Scope {
                 height: size
                 x: win.dragX - size / 2
                 y: Math.max(0, win.dragY - size / 2)
-                opacity: root.dragOut ? 0.6 : 1
+                opacity: root.dragOut && root.isPinned(root.dragKey.slice(4)) ? 0.6 : 1
                 Behavior on opacity {
                     Anim { type: Anim.FastEffects; baseDuration: 140 }
                 }
@@ -1330,7 +1437,7 @@ Scope {
                     mipmap: true
                 }
                 Rectangle {
-                    visible: root.dragOut
+                    visible: root.dragOut && root.isPinned(root.dragKey.slice(4))
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.top
                     anchors.bottomMargin: Appearance.spacing.s
