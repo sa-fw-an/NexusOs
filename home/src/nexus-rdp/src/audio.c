@@ -28,6 +28,7 @@
 #define CH 2
 #define FRAME_BYTES (CH * 2)
 #define RING (RATE * FRAME_BYTES) /* 1 s */
+#define AUDIO_BACKLOG (384 * 1024) /* unsent bytes above which sound is dropped (2 s of PCM) */
 #define SINK_NAME "nexus-rdp"
 #define MIC_NAME "nexus-rdp-mic"
 
@@ -173,6 +174,31 @@ static void on_cap_process(void *data)
 }
 static const struct pw_stream_events cap_events = { PW_VERSION_STREAM_EVENTS, .process = on_cap_process };
 
+/* A run that crashed or was killed leaves its null sink loaded, and it stays the default output: the computer is
+ * silent for whoever sits at it, and the next run would "restore" that same dead sink. The sound server picks another
+ * default by itself once the sink is gone. */
+void nx_audio_cleanup(void)
+{
+	FILE *f = popen("timeout 5 pactl list short modules 2>/dev/null", "r");
+	if (!f)
+		return;
+	char line[1024];
+	unsigned ids[16];
+	int n = 0;
+	while (fgets(line, sizeof(line), f))
+		if (strstr(line, "module-null-sink") && strstr(line, "sink_name=" SINK_NAME) && n < 16 &&
+		    sscanf(line, "%u", &ids[n]) == 1)
+			n++;
+	pclose(f);
+	for (int i = 0; i < n; i++) {
+		char id[16];
+		snprintf(id, sizeof(id), "%u", ids[i]);
+		const char *unl[] = { "pactl", "unload-module", id, NULL };
+		free(run_out(unl));
+		NX_LOG("audio: removed a Remote Desktop sink left behind by an earlier run");
+	}
+}
+
 static void capture_start(void)
 {
 	ensure_pw();
@@ -184,6 +210,11 @@ static void capture_start(void)
 	/* dedicated sink as default output while a client listens */
 	const char *get[] = { "pactl", "get-default-sink", NULL };
 	A.old_sink = run_out(get);
+	if (A.old_sink && !strcmp(A.old_sink, SINK_NAME)) { /* our own (left behind): nothing to go back to */
+		free(A.old_sink);
+		A.old_sink = NULL;
+		nx_audio_cleanup();
+	}
 	const char *load[] = { "pactl", "load-module", "module-null-sink", "sink_name=" SINK_NAME,
 		               "sink_properties=device.description=Remote\\ Desktop", NULL };
 	A.sink_module = run_out(load);
@@ -321,18 +352,22 @@ void nx_audio_pump(void)
 		size_t frames = got / FRAME_BYTES;
 		UINT16 ts = (UINT16)(GetTickCount64() & 0xffff);
 		for (int i = 0; i < A.npeers; i++)
-			if (A.peers[i]->active)
+			/* late sound is worse than missing sound, and a full socket would block everything */
+			if (A.peers[i]->active && nx_peer_unsent(A.peers[i]->p) < AUDIO_BACKLOG)
 				(void)A.peers[i]->ctx->SendSamples(A.peers[i]->ctx, buf, frames, ts);
 		A.frames_sent += frames;
 	}
 	static uint64_t t0, f0;
+	static bool said;
 	uint64_t now = nx_now_us();
 	if (!t0)
 		t0 = now;
 	if (now - t0 >= 5000000) {
-		NX_LOG("audio: %.1f kHz of PCM sent to %d client(s), %zu ms buffered",
+		if (!said) /* once: this line every 5 s was a third of the journal */
+			NX_LOG("audio: %.1f kHz of PCM sent to %d client(s), %zu ms buffered",
 		       (A.frames_sent - f0) / ((now - t0) / 1e6) / 1000.0, A.listeners,
 		       A.pcm.n / FRAME_BYTES * 1000 / RATE);
+		said = true;
 		t0 = now;
 		f0 = A.frames_sent;
 	}
@@ -387,6 +422,8 @@ static const struct pw_stream_events mic_events = { PW_VERSION_STREAM_EVENTS, .p
 static void mic_source_start(int rate, int ch)
 {
 	ensure_pw();
+	free(A.micbuf.buf); /* the ring of the last connection (nothing reads it: mic_source_stop destroyed the stream) */
+	A.micbuf.buf = NULL;
 	ring_init(&A.micbuf, (size_t)rate * ch * 2); /* 1 s max */
 	A.mic_rate = rate;
 	A.mic_ch = ch;

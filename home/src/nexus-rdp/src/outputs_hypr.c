@@ -1,5 +1,8 @@
 /* nexus-rdp: Hyprland headless output management via hyprctl.
  * (Hyprland 0.57 uses a Lua config, so monitor rules go through `hyprctl eval hl.monitor{}`.) */
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
 #include <spawn.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,6 +26,38 @@ static int run(const char *const argv[])
 	return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
 }
 
+/* hyprctl says "ok" or what is wrong, but leaves with 0 either way: read the answer, else a command that the
+ * compositor does not know fails for ever without a trace */
+static bool eval(const char *code)
+{
+	int fd[2], st;
+	char out[512];
+	size_t n = 0;
+	ssize_t r;
+	pid_t pid;
+	posix_spawn_file_actions_t fa;
+	const char *argv[] = { "hyprctl", "eval", code, NULL };
+	if (pipe2(fd, O_CLOEXEC) < 0)
+		return false;
+	posix_spawn_file_actions_init(&fa);
+	posix_spawn_file_actions_adddup2(&fa, fd[1], 1);
+	int bad = posix_spawnp(&pid, argv[0], &fa, NULL, (char *const *)argv, environ);
+	posix_spawn_file_actions_destroy(&fa);
+	close(fd[1]);
+	if (!bad) {
+		while (n < sizeof(out) - 1 && ((r = read(fd[0], out + n, sizeof(out) - 1 - n)) > 0 || (r < 0 && errno == EINTR)))
+			n += r > 0 ? (size_t)r : 0;
+		waitpid(pid, &st, 0);
+	}
+	close(fd[0]);
+	out[n] = 0;
+	if (bad || strncmp(out, "ok", 2)) {
+		NX_ERR("the compositor refused a command: %s", bad ? strerror(bad) : out);
+		return false;
+	}
+	return true;
+}
+
 int nx_outputs_set_mode(const char *name, int w, int h, int refresh, double scale,
                         const char *position)
 {
@@ -30,8 +65,7 @@ int nx_outputs_set_mode(const char *name, int w, int h, int refresh, double scal
 	snprintf(code, sizeof(code),
 	         "hl.monitor({output=\"%s\", mode=\"%dx%d@%d\", position=\"%s\", scale=%.3f})", name, w,
 	         h, refresh, position ? position : "auto-right", scale);
-	const char *argv[] = { "hyprctl", "-q", "eval", code, NULL };
-	return run(argv);
+	return eval(code) ? 0 : -1;
 }
 
 int nx_outputs_create(const char *name, int w, int h, int refresh, double scale,
@@ -55,8 +89,7 @@ int nx_outputs_focus(const char *name)
 {
 	char code[256];
 	snprintf(code, sizeof(code), "hl.dispatch(hl.dsp.focus({monitor=\"%s\"}))", name);
-	const char *argv[] = { "hyprctl", "-q", "eval", code, NULL };
-	return run(argv);
+	return eval(code) ? 0 : -1;
 }
 
 /* minimal scan of `hyprctl -j monitors`: calls fn for each monitor object */
@@ -134,15 +167,95 @@ bool nx_outputs_internal_active(void)
 	return on;
 }
 
+/* Moving workspaces between screens. take: every workspace with windows on screens called p...; give: moves them;
+ * show: what was on the screen is on the screen again. While locked, the NexusOS lock screen has desktop
+ * 2147483647 - N in front of N and goes back to N by that number (Lock.qml), so there that one is shown. */
+#define LOCKED_FROM "2147483647"
+static const char workspaces_lua[] =
+	"local function lock(id) return id > 1000000 end "
+	"local function front(m) local a = m and m.active_workspace local id = a and a.id or 0 "
+	"if lock(id) then return " LOCKED_FROM " - id end return id end "
+	"local function sel(w) return w.id > 0 and w.id or \"name:\" .. w.name end "
+	"local function move(w, to) hl.dispatch(hl.dsp.workspace.move({ workspace = w, monitor = to })) end "
+	"local function take(p) local t = {} for _, w in ipairs(hl.get_workspaces()) do local m = w.monitor "
+	"if m and m.name:sub(1, #p) == p and not w.special and not lock(w.id) and (w.windows or 1) > 0 then "
+	"t[#t + 1] = { sel(w), m.name, w.id == front(m), w.id } end end return t end "
+	"local function show(e, to) local m = hl.get_monitor(to) if not m then return end "
+	"hl.dispatch(hl.dsp.focus({ monitor = to })) local a = m.active_workspace "
+	"if a and lock(a.id) and e[4] > 0 then local k = " LOCKED_FROM " - e[4] "
+	"if hl.get_workspace(k) then move(k, to) end hl.dispatch(hl.dsp.focus({ workspace = k })) "
+	"else hl.dispatch(hl.dsp.focus({ workspace = e[1] })) end end "
+	/* bring: what the screen shows stays there, unless that is an empty desktop */
+	"local function bring(t, to) local m = hl.get_monitor(to) if not m then return end "
+	"local n = front(m) local w = n > 0 and hl.get_workspace(n) local empty = not w or w.windows == 0 "
+	"for _, e in ipairs(t) do move(e[1], to) end "
+	"for _, e in ipairs(t) do if e[3] and empty then show(e, to) empty = false end end end ";
+
 int nx_outputs_move_workspaces(const char *from, const char *to)
 {
-	char code[512];
+	char code[3072];
 	snprintf(code, sizeof(code),
-	         "for _, w in ipairs(hl.get_workspaces()) do if w.monitor and w.monitor.name == \"%s\" "
-	         "then hl.dispatch(hl.dsp.workspace.move_to_monitor({workspace = w.id, monitor = \"%s\"})) end end",
-	         from, to);
-	const char *argv[] = { "hyprctl", "-q", "eval", code, NULL };
-	return run(argv);
+	         "%s bring(take(\"%s\"), \"%s\")", workspaces_lua, from, to);
+	return eval(code) ? 0 : -1;
+}
+
+static const char *own_prefix(void)
+{
+	const char *pre = getenv("NX_OUTPUT_PREFIX");
+	return pre && *pre ? pre : "RDP-";
+}
+
+static void home_cb(void *ud, const char *name, double x, double w, double sc, bool dpms, bool dis)
+{
+	char *home = ud;
+	/* the built-in panel first, else the first screen that is on */
+	if (dis || !dpms || !strncmp(name, own_prefix(), strlen(own_prefix())))
+		return;
+	if (!*home || (!strncmp(name, "eDP", 3) && strncmp(home, "eDP", 3)))
+		snprintf(home, 64, "%s", name);
+}
+
+static bool home_screen(char home[64])
+{
+	home[0] = 0;
+	each_monitor(home_cb, home);
+	return home[0] != 0;
+}
+
+bool nx_outputs_focus_home(void)
+{
+	char home[64];
+	if (!home_screen(home))
+		return false;
+	nx_outputs_focus(home);
+	return true;
+}
+
+/* The compositor's Lua state remembers which workspace came from which of our screens, so the way back also works
+ * after this server was restarted. */
+bool nx_outputs_windows_home(void)
+{
+	char home[64], code[3072];
+	if (!home_screen(home))
+		return false;
+	snprintf(code, sizeof(code),
+	         "%s nexus_rdp_home = take(\"%s\") bring(nexus_rdp_home, \"%s\")",
+	         workspaces_lua, own_prefix(), home);
+	NX_LOG("windows of the remote screens go to %s until a client returns", home);
+	eval(code);
+	return true;
+}
+
+void nx_outputs_windows_back(const char *first)
+{
+	char code[3072];
+	snprintf(code, sizeof(code),
+	         "%s local t = nexus_rdp_home or {} nexus_rdp_home = nil "
+	         "local rest = {} for _, e in ipairs(t) do if not hl.get_workspace(e[1]) then e[3] = false "
+	         "elseif hl.get_monitor(e[2]) then move(e[1], e[2]) else rest[#rest + 1] = { e[1], e[2], e[3], e[4] } e[3] = false end end "
+	         "for _, e in ipairs(t) do if e[3] then show(e, e[2]) end end bring(rest, \"%s\")",
+	         workspaces_lua, first); /* fewer screens than before: the rest comes to the first */
+	eval(code);
 }
 
 /* global cursor position (logical px) straight from Hyprland's socket: ~0.2 ms, no fork */

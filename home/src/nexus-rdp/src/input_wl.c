@@ -37,6 +37,7 @@ struct nx_input {
 	int touch_n, touch_id0, t_last_y, t_last_x;
 	bool skip_next_numlock; /* Pause arrives as E1 1D + 45 */
 	uint8_t keys_down[256];
+	uint16_t utf16_high; /* first half of a surrogate pair */
 	uint32_t key_at; /* time of the last key event from the client, repeats included */
 	uint8_t btn_down[8];
 };
@@ -45,6 +46,7 @@ static bool g_scroll_invert;
 void nx_input_set_scroll_invert(bool invert) { g_scroll_invert = invert; }
 
 static uint32_t ms_now(void) { return (uint32_t)(nx_now_us() / 1000); }
+static void axis_source(struct nx_input *in, uint32_t source);
 static void ptr_button(struct nx_input *in, int idx, uint32_t btn, bool down);
 static void ptr_move(struct nx_input *in, int x, int y);
 
@@ -74,6 +76,12 @@ void nx_input_layout_from_lcid(uint32_t lcid, const char **layout, const char **
 		}
 	for (size_t i = 0; i < sizeof(map) / sizeof(map[0]); i++) /* language part only */
 		if ((map[i].id & 0xffff) == (lcid & 0xffff) && (map[i].id >> 16) == 0) {
+			*layout = map[i].l;
+			*variant = map[i].v;
+			return;
+		}
+	for (size_t i = 0; i < sizeof(map) / sizeof(map[0]); i++) /* same language, other country: Austria types German */
+		if (lcid && (map[i].id & 0x3ff) == (lcid & 0x3ff) && (map[i].id >> 16) == 0) {
 			*layout = map[i].l;
 			*variant = map[i].v;
 			return;
@@ -407,10 +415,24 @@ static bool find_sym(struct nx_input *in, xkb_keysym_t sym, xkb_keycode_t *kc, b
 	return false;
 }
 
-void nx_input_unicode(struct nx_input *in, uint16_t flags, uint16_t cp)
+void nx_input_unicode(struct nx_input *in, uint16_t flags, uint16_t unit)
 {
 	if (flags & KBD_FLAGS_RELEASE)
 		return; /* we type the whole character on press */
+	/* UTF-16: an emoji arrives as two events */
+	uint32_t cp = unit;
+	if (unit >= 0xd800 && unit < 0xdc00) {
+		in->utf16_high = unit;
+		return;
+	}
+	if (unit >= 0xdc00 && unit < 0xe000) {
+		if (!in->utf16_high)
+			return;
+		cp = 0x10000 + ((uint32_t)(in->utf16_high - 0xd800) << 10) + (unit - 0xdc00u);
+	}
+	in->utf16_high = 0;
+	if (cp == '\n')
+		cp = '\r'; /* phones send a line feed; the key is Return */
 	xkb_keysym_t sym = xkb_utf32_to_keysym(cp);
 	if (sym == XKB_KEY_NoSymbol)
 		return;
@@ -491,11 +513,14 @@ void nx_input_touch(struct nx_input *in, int id, int x, int y, int state)
 			in->t_last_x = x;
 			in->t_last_y = y;
 			uint32_t t = ms_now();
-			zwlr_virtual_pointer_v1_axis_source(in->ptr, WL_POINTER_AXIS_SOURCE_FINGER);
-			if (dy)
+			if (dy) {
 				zwlr_virtual_pointer_v1_axis(in->ptr, t, WL_POINTER_AXIS_VERTICAL_SCROLL, wl_fixed_from_int(-dy));
-			if (dx)
+				axis_source(in, WL_POINTER_AXIS_SOURCE_FINGER);
+			}
+			if (dx) {
 				zwlr_virtual_pointer_v1_axis(in->ptr, t, WL_POINTER_AXIS_HORIZONTAL_SCROLL, wl_fixed_from_int(-dx));
+				axis_source(in, WL_POINTER_AXIS_SOURCE_FINGER);
+			}
 		}
 	} else {
 		if (in->touch_n == 1)
@@ -505,13 +530,20 @@ void nx_input_touch(struct nx_input *in, int id, int x, int y, int state)
 		if (in->touch_n == 1 && in->ptr) {
 			uint32_t t = ms_now();
 			zwlr_virtual_pointer_v1_axis_stop(in->ptr, t, WL_POINTER_AXIS_VERTICAL_SCROLL);
+			axis_source(in, WL_POINTER_AXIS_SOURCE_FINGER);
 			zwlr_virtual_pointer_v1_axis_stop(in->ptr, t, WL_POINTER_AXIS_HORIZONTAL_SCROLL);
+			axis_source(in, WL_POINTER_AXIS_SOURCE_FINGER);
 		}
 	}
 	if (in->ptr)
 		zwlr_virtual_pointer_v1_frame(in->ptr);
 	wl_display_flush(in->wl->dpy);
 }
+
+/* The protocol lets the source come before or after the axis of a frame, but Hyprland and wlroots store it with the
+ * axis named last, and Hyprland resets it with every axis event: so it has to follow each of them. Sent first, a finger
+ * arrived as a mouse wheel and vice versa. */
+static void axis_source(struct nx_input *in, uint32_t source) { zwlr_virtual_pointer_v1_axis_source(in->ptr, source); }
 
 static void ptr_button(struct nx_input *in, int idx, uint32_t btn, bool down)
 {
@@ -569,8 +601,8 @@ static void ptr_wheel(struct nx_input *in, uint32_t axis, int rot120)
 		return;
 	*acc -= steps * 120;
 	uint32_t t = ms_now();
-	zwlr_virtual_pointer_v1_axis_source(in->ptr, WL_POINTER_AXIS_SOURCE_WHEEL);
 	zwlr_virtual_pointer_v1_axis_discrete(in->ptr, t, axis, wl_fixed_from_int(steps * 15), steps);
+	axis_source(in, WL_POINTER_AXIS_SOURCE_WHEEL);
 }
 
 void nx_input_mouse(struct nx_input *in, uint16_t flags, uint16_t x, uint16_t y)

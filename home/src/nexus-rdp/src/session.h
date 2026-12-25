@@ -48,6 +48,8 @@ struct nx_mon {
 	struct nx_cursor *cur;
 	struct nx_encoder *enc;
 	bool cap_pending, need_idr, have_frame;
+	unsigned enc_errors;
+	bool shm_only; /* zero-copy H.264 failed here: capture to memory */
 	bool missed; /* H.264: a frame was dropped, so its damage was never sent */
 	const struct nx_frame *last;
 	struct nx_mon_stats st;
@@ -97,6 +99,15 @@ struct nx_session {
 	struct nx_cursor_state cursor;
 	struct nx_ctheme *ctheme;
 	bool lid_takeover; /* we moved workspaces off the internal panel */
+	uint64_t home_at;  /* no client: when the windows go back to the computer's own screen */
+	bool home_late;     /* that screen was off when the last client left */
+	bool homed;        /* they went there; a reconnect fetches them */
+	struct nx_layout wish; /* wish_at != 0: a layout that could not be applied completely yet */
+	uint64_t wish_at;
+	bool no_avc;       /* no H.264 encoder on this computer */
+	bool no_avc_peer;  /* a client cannot decode H.264 */
+	bool reconfigure;  /* new captures and encoders on the next tick */
+	bool applying;     /* a layout is being applied: a frame of the old size is expected */
 };
 
 /* get/create the session and attach a peer with its initial layout */
@@ -122,4 +133,7 @@ void nx_session_reconfigure(struct nx_server *srv);
 /* normalize + clamp a client layout (even sizes, <= 2 monitors, origin 0,0) */
 void nx_layout_normalize(struct nx_layout *l);
 /* parse "WxH[@scale][+WxH...]" (monitors side by side), for tests / --layout */
+/* where each monitor lies in the compositor's logical pixels. Every monitor has its own scale, so dividing its position
+ * by its own scale is wrong: next to a 100 % screen of 1920 a 150 % one would start at 1280, on top of it. */
+void nx_layout_logical(const struct nx_layout *l, int x[NX_MAX_MONS], int y[NX_MAX_MONS]);
 bool nx_layout_parse(const char *spec, struct nx_layout *l);

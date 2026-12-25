@@ -8,3 +8,5 @@ bool nx_auth_pam(const char *user, const char *password);
  * authentication completed). */
 bool nx_auth_allowed(const char *ip);
 void nx_auth_result(const char *ip, bool ok);
+/* has this address signed in successfully since the server started? */
+bool nx_auth_known(const char *ip);

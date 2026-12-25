@@ -36,7 +36,7 @@ deps = [
 executable('nexus-rdpd',
   'src/main.c', 'src/peer.c', 'src/gfx.c', 'src/wl.c', 'src/capture_ext.c',
   'src/input_wl.c', 'src/encoder.c', 'src/outputs_hypr.c', 'src/auth.c',
-  'src/session.c', 'src/disp.c', 'src/pointer.c', 'src/channels.c',
+  'src/gate.c', 'src/session.c', 'src/disp.c', 'src/pointer.c', 'src/channels.c',
   'src/clip.c', 'src/clipboard_wl.c', 'src/audio.c', 'src/touch.c', 'src/mt_uinput.c', 'src/link.c', 'src/cursor_theme.c',
   proto_src,
   dependencies: deps, install: true)
@@ -47,7 +47,7 @@ executable('nexus-rdp-passwd', 'tools/nexus-rdp-passwd.c',
 test_clip = executable('test-clip-conv', 'tests/test_clip_conv.c', 'src/clipboard_wl.c', 'src/session.c',
   'src/gfx.c', 'src/disp.c', 'src/pointer.c', 'src/peer.c', 'src/channels.c', 'src/wl.c',
   'src/capture_ext.c', 'src/input_wl.c', 'src/encoder.c', 'src/outputs_hypr.c', 'src/auth.c',
-  'src/audio.c', 'src/touch.c', 'src/mt_uinput.c', proto_src,
+  'src/audio.c', 'src/touch.c', 'src/mt_uinput.c', 'src/gate.c', 'src/link.c', 'src/cursor_theme.c', proto_src,
   dependencies: deps, include_directories: include_directories('src'), build_by_default: false)
 executable('bench-refine', 'tests/bench_refine.c', dependencies: deps, build_by_default: false)
 executable('test-color', 'tests/test_color.c', 'src/encoder.c', dependencies: deps,

@@ -1,4 +1,5 @@
 /* nexus-rdp: native RDP server for Hyprland (NexusOS) - entry point + event loop */
+#include <errno.h>
 #include <getopt.h>
 #include <signal.h>
 #include <stdlib.h>
@@ -10,6 +11,7 @@
 #include <winpr/wtsapi.h>
 #include <freerdp/channels/channels.h>
 #include "audio.h"
+#include "clip.h"
 #include "encoder.h"
 #include "input.h"
 #include "peer.h"
@@ -18,10 +20,20 @@
 #include "session.h"
 
 static volatile sig_atomic_t quit;
-static void on_signal(int s) { quit = 1; }
 static volatile sig_atomic_t relayout, reload;
-static void on_hup(int s) { reload = 1; }
-static void on_usr1(int s) { relayout = 1; }
+/* The idle loop sleeps without a time limit and winpr's wait goes on after an interrupted poll: a signal has to wake it
+ * through its event, or a stop waits until systemd kills the program (write() is allowed in a signal handler). */
+static volatile sig_atomic_t wake_fd = -1;
+static void wake_loop(void)
+{
+	int e = errno;
+	uint64_t one = 1;
+	if (wake_fd >= 0 && write(wake_fd, &one, sizeof(one)) < 0) { /* already signalled */ }
+	errno = e;
+}
+static void on_signal(int s) { quit = 1; wake_loop(); }
+static void on_hup(int s) { reload = 1; wake_loop(); }
+static void on_usr1(int s) { relayout = 1; wake_loop(); }
 
 static void usage(void)
 {
@@ -38,7 +50,8 @@ static void usage(void)
 	        "      --no-lid-mode    do not move workspaces off a switched-off internal panel\n"
 	        "      --no-tls-pam     refuse TLS-only clients (NLA only)\n"
 	        "      --settle SEC     no new virtual monitor before this uptime (default 120)\n"
-	        "      --settle-load L  no new virtual monitor above this 1-min load (default 1.5)\n"
+	        "      --settle-load L  a 1-min load above L counts as busy (default: number of cores)\n"
+	        "      --busy-max SEC   a client waits at most this long for a busy computer (default 45)\n"
 	        "      --output-cooldown SEC  min gap between monitor removal and creation (default 60)\n"
 	        "      --preauth SEC    drop connections not authenticated within SEC (default 30)\n"
 	        "      --codec C        auto (default: progressive on LAN, H.264 on slow/far links) | progressive | avc\n"
@@ -116,14 +129,14 @@ int main(int argc, char **argv)
 		                          .allow_tls_pam = true, .dmabuf = true, .lid_mode = true,
 		                          .grace_sec = 900, .clipboard = true, .audio = true,
 		                          .mic = true, .refine = true, .paint_cursor = true, .codec = NX_CODEC_PROGRESSIVE, .codec_auto = true, .avc_full_range = true,
-		                          .settle_sec = 120, .settle_load = 1.5, .output_cooldown_sec = 60, .preauth_sec = 30 } };
+		                          .settle_sec = 120, .settle_load = 0, .busy_max_sec = 45, .output_cooldown_sec = 60, .preauth_sec = 30 } };
 	static const struct option opts[] = {
 		{ "bind", 1, 0, 'b' },       { "port", 1, 0, 'p' },        { "fps", 1, 0, 'f' },
 		{ "qp", 1, 0, 'q' },         { "grace", 1, 0, 'g' },       { "no-tls-pam", 0, 0, 1 },
 		{ "native-cursor", 0, 0, 2 }, { "codec", 1, 0, 11 }, { "avc-full-range", 0, 0, 12 }, { "focus", 0, 0, 3 },         { "shm", 0, 0, 4 },
 		{ "allow-wan", 0, 0, 5 },    { "no-lid-mode", 0, 0, 6 },   { "no-clipboard", 0, 0, 7 },
 		{ "no-audio", 0, 0, 8 },     { "no-mic", 0, 0, 9 }, { "no-refine", 0, 0, 10 }, { "max-mbps", 1, 0, 'm' },        { "help", 0, 0, 'h' },
-		{ "settle", 1, 0, 13 }, { "settle-load", 1, 0, 14 }, { "output-cooldown", 1, 0, 15 }, { "preauth", 1, 0, 16 },
+		{ "settle", 1, 0, 13 }, { "settle-load", 1, 0, 14 }, { "output-cooldown", 1, 0, 15 }, { "preauth", 1, 0, 16 }, { "busy-max", 1, 0, 17 },
 		{ 0 },
 	};
 	int c;
@@ -154,9 +167,12 @@ int main(int argc, char **argv)
 		case 14: srv.cfg.settle_load = atof(optarg); break;
 		case 15: srv.cfg.output_cooldown_sec = atoi(optarg); break;
 		case 16: srv.cfg.preauth_sec = atoi(optarg); break;
+		case 17: srv.cfg.busy_max_sec = atoi(optarg); break;
 		default: usage(); return c == 'h' ? 0 : 2;
 		}
 	}
+	if (srv.cfg.settle_load <= 0)
+		srv.cfg.settle_load = (double)sysconf(_SC_NPROCESSORS_ONLN);
 	config_paths(&srv.cfg);
 	nx_enc_set_max_mbps(srv.cfg.max_mbps);
 	nx_enc_set_full_range(srv.cfg.avc_full_range);
@@ -186,6 +202,10 @@ int main(int argc, char **argv)
 	if (!(srv.wl = nx_wl_connect()))
 		return 1;
 	HANDLE wlh = CreateFileDescriptorEventA(NULL, FALSE, FALSE, nx_wl_fd(srv.wl), WINPR_FD_READ);
+
+	srv.wake = CreateEvent(NULL, TRUE, FALSE, NULL); /* winpr has no auto-reset events: reset below */
+	wake_fd = GetEventFileDescriptor(srv.wake);
+	nx_audio_cleanup(); /* a crashed run may have left its sink as the default output */
 
 	srv.listener = freerdp_listener_new();
 	srv.listener->info = &srv;
@@ -225,7 +245,13 @@ int main(int argc, char **argv)
 		HANDLE h[MAXIMUM_WAIT_OBJECTS];
 		DWORD n = srv.listener->GetEventHandles(srv.listener, h, 16);
 		h[n++] = wlh;
+		h[n++] = srv.wake;
+		HANDLE clip = nx_clip_wake_handle();
+		if (clip)
+			h[n++] = clip;
 		for (int i = 0; i < srv.npeers; i++) {
+			if (((struct nx_peer *)srv.peers[i]->context)->auth_thread)
+				continue; /* its own thread reads the socket */
 			DWORD k = nx_peer_handles(srv.peers[i], &h[n], MAXIMUM_WAIT_OBJECTS - n);
 			if (k == 0) {
 				nx_peer_close(srv.peers[i]);
@@ -246,8 +272,10 @@ int main(int argc, char **argv)
 		uint64_t tnow = nx_now_us();
 		if (srv.npeers)
 			timeout = 100;
-		else if (srv.session && srv.session->remove_at)
-			timeout = srv.session->remove_at > tnow ? (DWORD)((srv.session->remove_at - tnow) / 1000 + 1) : 0;
+		else if (srv.session && srv.session->remove_at) {
+			uint64_t at = srv.session->home_at ? srv.session->home_at : srv.session->remove_at;
+			timeout = at > tnow ? (DWORD)((at - tnow) / 1000 + 1) : 0;
+		}
 		if (orphan_at) {
 			DWORD t = orphan_at > tnow ? (DWORD)((orphan_at - tnow) / 1000 + 1) : 0;
 			if (timeout == INFINITE || t < timeout)
@@ -258,6 +286,7 @@ int main(int argc, char **argv)
 			exit_code = 1;
 			break;
 		}
+		(void)ResetEvent(srv.wake); /* before looking at what it announces */
 		if (WaitForSingleObject(wlh, 0) == WAIT_OBJECT_0 && nx_wl_dispatch(srv.wl) < 0) {
 			NX_ERR("lost Wayland connection");
 			exit_code = 1;
@@ -268,18 +297,9 @@ int main(int argc, char **argv)
 			exit_code = 1;
 			break;
 		}
-		/* LoginGraceTime: a connection that has not authenticated in time is dropped, so
-		 * half-open or stalled handshakes can't hold the (NX_MAX_UNAUTH) slots */
-		for (int i = 0; i < srv.npeers; i++) {
-			struct nx_peer *pp = (struct nx_peer *)srv.peers[i]->context;
-			if (pp && !pp->authenticated && nx_now_us() - pp->connected_us > (uint64_t)srv.cfg.preauth_sec * 1000000) {
-				NX_LOG("%s did not authenticate within %d s: dropping", srv.peers[i]->hostname, srv.cfg.preauth_sec);
-				nx_peer_close(srv.peers[i]);
-				break; /* array changed */
-			}
-		}
+		nx_peers_auth_tick(&srv);
 		for (int i = 0; i < srv.npeers; i++)
-			if (!nx_peer_check(srv.peers[i])) {
+			if (!((struct nx_peer *)srv.peers[i]->context)->auth_thread && !nx_peer_check(srv.peers[i])) {
 				nx_peer_close(srv.peers[i]);
 				break; /* array changed */
 			}
@@ -309,6 +329,8 @@ int main(int argc, char **argv)
 		}
 		if (pcm && WaitForSingleObject(pcm, 0) == WAIT_OBJECT_0)
 			nx_audio_pump();
+		nx_clip_tick();
+		nx_peers_wait_tick(&srv);
 		nx_session_tick(&srv);
 	next:;
 	}

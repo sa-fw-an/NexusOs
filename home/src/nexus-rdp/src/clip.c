@@ -7,6 +7,9 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <pthread.h>
+#include <spawn.h>
+#include <sys/wait.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -31,6 +34,8 @@
 #define CHUNK (4u << 20)
 #define MAX_FMTS 64
 #define MAX_REQ 16
+#define AUTO_READ_US 700000
+#define ANSWER_US 15000000 /* a client that says nothing for this long will not answer any more */
 
 struct lfile {
 	char *path; /* absolute */
@@ -55,6 +60,9 @@ struct nx_clip {
 	FILEDESCRIPTORW *in;
 	UINT32 nin, in_idx;
 	uint64_t in_off, in_size;
+	char in_path[2048];  /* the file being written */
+	bool *in_ok;         /* per item: arrived completely */
+	unsigned in_failed;
 	int in_fd;
 	char in_dir[512];
 	uint32_t stream_id;
@@ -75,24 +83,24 @@ static struct {
 	} q[MAX_REQ];
 	int qn;
 	bool inflight;
-	uint64_t inflight_t;
+	uint64_t inflight_t;      /* last sign of life */
+	struct nx_clip *inflight_c; /* the client that was asked: the owner may change meanwhile */
+	uint64_t offered_t;       /* when the client's clipboard was offered here */
 	uint32_t inflight_fmt;
 	struct nx_clip *clips[NX_MAX_PEERS];
 	int nclips;
 } G;
 
 static void send_local_formats(struct nx_clip *c);
+extern char **environ;
+static pid_t notify_pid;
 
 /* ---------------- helpers ---------------- */
 
+/* to a file */
 static bool write_all(int fd, const uint8_t *d, size_t n)
 {
-	int fl = fcntl(fd, F_GETFL);
-	fcntl(fd, F_SETFL, fl & ~O_NONBLOCK);
 	while (n) {
-		struct pollfd pf = { fd, POLLOUT, 0 };
-		if (poll(&pf, 1, 5000) <= 0)
-			return false;
 		ssize_t w = write(fd, d, n);
 		if (w < 0 && errno == EINTR)
 			continue;
@@ -102,6 +110,57 @@ static bool write_all(int fd, const uint8_t *d, size_t n)
 		n -= (size_t)w;
 	}
 	return true;
+}
+
+/* To a program that pastes. It may read slowly, stop reading or never start: in its own thread, or the whole server
+ * stands still with it. Gives up when nothing was read for 30 s. */
+struct paste_out {
+	int fd;
+	uint8_t *d;
+	size_t n;
+};
+static void *paste_thread(void *arg)
+{
+	struct paste_out *o = arg;
+	size_t off = 0;
+	fcntl(o->fd, F_SETFL, fcntl(o->fd, F_GETFL) | O_NONBLOCK);
+	while (off < o->n) {
+		struct pollfd pf = { o->fd, POLLOUT, 0 };
+		int r = poll(&pf, 1, 30000);
+		if (r < 0 && errno == EINTR)
+			continue;
+		if (r <= 0)
+			break;
+		ssize_t w = write(o->fd, o->d + off, o->n - off);
+		if (w < 0 && (errno == EINTR || errno == EAGAIN))
+			continue;
+		if (w <= 0)
+			break;
+		off += (size_t)w;
+	}
+	close(o->fd);
+	free(o->d);
+	free(o);
+	return NULL;
+}
+/* takes over fd, copies d */
+static void paste_send(int fd, const uint8_t *d, size_t n)
+{
+	struct paste_out *o = calloc(1, sizeof(*o));
+	pthread_t t;
+	if (o && (o->d = malloc(n ? n : 1))) {
+		memcpy(o->d, d, n);
+		o->n = n;
+		o->fd = fd;
+		if (!pthread_create(&t, NULL, paste_thread, o)) {
+			pthread_detach(t);
+			return;
+		}
+	}
+	if (o)
+		free(o->d);
+	free(o);
+	close(fd);
 }
 
 static bool is_text_mime(const char *m)
@@ -222,14 +281,19 @@ static uint8_t *dib_to_png(const uint8_t *d, size_t n, size_t *out)
 	uint32_t hsize = d[0] | d[1] << 8 | d[2] << 16 | (uint32_t)d[3] << 24;
 	uint16_t bpp = (uint16_t)(d[14] | d[15] << 8);
 	uint32_t comp = d[16] | d[17] << 8 | d[18] << 16 | (uint32_t)d[19] << 24;
-	uint32_t clr = d[32] | d[33] << 8 | d[34] << 16 | (uint32_t)d[35] << 24;
 	size_t extra = 0;
+	/* winpr writes PNG from 24 and 32 bit only (and leaks when asked for anything else) */
+	if (hsize < 40 || hsize > n || (bpp != 24 && bpp != 32))
+		return NULL;
+	bool bitfields = comp == 3 && bpp == 32 && n >= 52;
 	if (hsize == 40 && comp == 3)
 		extra = 12; /* BI_BITFIELDS masks */
-	if (bpp <= 8)
-		extra += (clr ? clr : (1u << bpp)) * 4;
 	size_t off = 14 + hsize + extra;
+	if (off > n + 14)
+		return NULL;
 	uint8_t *bmp = malloc(n + 14);
+	if (!bmp)
+		return NULL;
 	bmp[0] = 'B';
 	bmp[1] = 'M';
 	uint32_t total = (uint32_t)(n + 14);
@@ -238,6 +302,52 @@ static uint8_t *dib_to_png(const uint8_t *d, size_t n, size_t *out)
 	uint32_t o = (uint32_t)off;
 	memcpy(bmp + 10, &o, 4);
 	memcpy(bmp + 14, d, n);
+	/* Windows screenshots are 32 bit with colour masks (BI_BITFIELDS), which winpr refuses: with the usual masks the
+	 * pixels are plain BGRX, so only the header has to say so */
+	if (bitfields) {
+		uint32_t mask[3];
+		memcpy(mask, d + 40, 12); /* same place behind a 40 byte header and inside a longer one */
+		if (mask[0] != 0xff0000 || mask[1] != 0xff00 || mask[2] != 0xff) {
+			for (size_t i = off; i + 4 <= n + 14; i += 4) {
+				uint32_t v, c[3];
+				memcpy(&v, bmp + i, 4);
+				for (int k = 0; k < 3; k++) {
+					uint32_t m = mask[k] ? mask[k] : 1;
+					int sh = __builtin_ctz(m);
+					uint32_t max = m >> sh;
+					c[k] = max == 255 ? (v & m) >> sh : (uint32_t)((uint64_t)((v & m) >> sh) * 255 / max);
+				}
+				v = c[0] << 16 | c[1] << 8 | c[2] | 0xff000000u;
+				memcpy(bmp + i, &v, 4);
+			}
+		}
+		memset(bmp + 14 + 16, 0, 4); /* BI_RGB */
+	}
+	/* The fourth byte is transparency only if the header says so and somebody filled it in. Most programs leave it 0:
+	 * taken literally, the picture would be invisible. */
+	if (bpp == 32) {
+		uint32_t amask = 0;
+		bool any = false;
+		if (hsize >= 56)
+			memcpy(&amask, d + 52, 4);
+		for (size_t i = off + 3; amask && !any && i < n + 14; i += 4)
+			any = bmp[i] != 0;
+		for (size_t i = off + 3; !any && i < n + 14; i += 4)
+			bmp[i] = 0xff;
+	}
+	/* biSizeImage may be 0 or wrong in what programs put on the clipboard; for plain pixels it follows from the rest */
+	if (comp == 0 || bitfields) {
+		int32_t w, h;
+		memcpy(&w, d + 4, 4);
+		memcpy(&h, d + 8, 4);
+		uint64_t row = w > 0 ? ((uint64_t)w * bpp + 31) / 32 * 4 : 0, rows = h < 0 ? -(int64_t)h : h;
+		if (!row || !rows || row > n || rows > n || row * rows > n + 14 - off) {
+			free(bmp);
+			return NULL;
+		}
+		uint32_t sz = (uint32_t)(row * rows);
+		memcpy(bmp + 14 + 20, &sz, 4);
+	}
 	wImage *img = winpr_image_new();
 	uint8_t *res = NULL;
 	if (img && winpr_image_read_buffer(img, bmp, n + 14) > 0)
@@ -293,7 +403,11 @@ static void lfiles_free(struct nx_clip *c)
 static void lfiles_add(struct nx_clip *c, const char *path, int *cap)
 {
 	struct stat st;
-	if (lstat(path, &st) < 0 || c->nlfiles > 10000)
+	/* what a link points to, not the link: its size is the length of the name, and the file arrived cut off. Not links
+	 * to folders inside a folder, though: they may point to a parent. Pipes, sockets and devices have no contents to
+	 * send, and opening a pipe waits for ever. */
+	if (c->nlfiles > 10000 || lstat(path, &st) < 0 || (S_ISLNK(st.st_mode) && stat(path, &st) < 0) ||
+	    (!S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode)))
 		return;
 	if (c->nlfiles == *cap) {
 		*cap = *cap ? *cap * 2 : 16;
@@ -312,6 +426,9 @@ static void lfiles_add(struct nx_clip *c, const char *path, int *cap)
 			continue;
 		char sub[4096];
 		snprintf(sub, sizeof(sub), "%s/%s", path, e->d_name);
+		struct stat ls, ts;
+		if (lstat(sub, &ls) == 0 && S_ISLNK(ls.st_mode) && stat(sub, &ts) == 0 && S_ISDIR(ts.st_mode))
+			continue;
 		lfiles_add(c, sub, cap);
 	}
 	closedir(d);
@@ -380,44 +497,153 @@ static void respond(struct nx_clip *c, const uint8_t *d, size_t n, bool ok)
 	(void)c->ctx->ServerFormatDataResponse(c->ctx, &r);
 }
 
+/* A paste on the client asks a local program for its data, and that program may take its time (a browser that converts
+ * a big picture, a program that hangs). It is read in a thread, one after the other because the answers carry no
+ * number; meanwhile keyboard, mouse and picture go on. */
+struct local_read {
+	struct local_read *next;
+	struct nx_clip *c; /* NULL: the client has left */
+	uint32_t id;
+	int fd, rc;
+	char mime[64];
+	uint8_t *raw;
+	size_t n;
+	uint8_t *out;
+	size_t on;
+	volatile int done;
+};
+static struct local_read *reads; /* first = being read */
+static HANDLE reads_wake;
+#define READ_IDLE_MS 5000
+#define READ_MAX (512u << 20)
+
+static void *read_thread(void *arg)
+{
+	struct local_read *l = arg;
+	size_t cap = 0;
+	l->rc = -1;
+	for (;;) {
+		struct pollfd pf = { l->fd, POLLIN, 0 };
+		if (poll(&pf, 1, READ_IDLE_MS) <= 0)
+			break;
+		if (l->n + 65536 > cap) {
+			cap = cap ? cap * 2 : 65536 * 2;
+			uint8_t *nb = cap > READ_MAX ? NULL : realloc(l->raw, cap);
+			if (!nb)
+				break;
+			l->raw = nb;
+		}
+		ssize_t r = read(l->fd, l->raw + l->n, cap - l->n);
+		if (r < 0 && errno == EINTR)
+			continue;
+		if (r <= 0) {
+			l->rc = r == 0 ? 0 : -1;
+			break;
+		}
+		l->n += (size_t)r;
+	}
+	close(l->fd);
+	if (l->rc == 0) {
+		const uint8_t *raw = l->raw;
+		size_t rn = l->n;
+		if (l->id == CF_UNICODETEXT)
+			l->out = utf8_to_cf_unicode(raw, rn, &l->on);
+		else if (l->id == CF_TEXT) {
+			l->out = (uint8_t *)strndup((const char *)raw, rn);
+			l->on = strlen((char *)l->out) + 1;
+		} else if (l->id == FMT_HTML)
+			l->out = html_to_cf_html(raw, rn, &l->on);
+		else if (l->id == FMT_PNG && !strcmp(l->mime, "image/png")) {
+			l->out = l->raw;
+			l->on = rn;
+			l->raw = NULL;
+		} else if (l->id == FMT_PNG) {
+			size_t dn = 0;
+			uint8_t *dib = image_to_dib(raw, rn, &dn);
+			l->out = dib ? dib_to_png(dib, dn, &l->on) : NULL;
+			free(dib);
+		} else if (l->id == CF_DIB)
+			l->out = image_to_dib(raw, rn, &l->on);
+	}
+	__atomic_store_n(&l->done, 1, __ATOMIC_RELEASE);
+	(void)SetEvent(reads_wake);
+	return NULL;
+}
+
+static void reads_start(void)
+{
+	while (reads && !reads->done && reads->fd < 0) {
+		struct local_read *l = reads;
+		pthread_t t;
+		l->fd = l->c && l->mime[0] ? nx_wlclip_open(G.wl, l->mime) : -1;
+		if (l->fd >= 0 && !pthread_create(&t, NULL, read_thread, l)) {
+			pthread_detach(t);
+			return;
+		}
+		if (l->fd >= 0)
+			close(l->fd);
+		l->rc = -1;
+		l->done = 1;
+	}
+}
+
+static void reads_finish(void)
+{
+	if (reads_wake)
+		(void)ResetEvent(reads_wake); /* before looking at what it announces */
+	while (reads && __atomic_load_n(&reads->done, __ATOMIC_ACQUIRE)) {
+		struct local_read *l = reads;
+		reads = l->next;
+		if (l->c) {
+			if (l->id == FMT_FILES && l->rc == 0) {
+				char *s = strndup((char *)l->raw, l->n);
+				l->out = build_file_list(l->c, s, &l->on);
+				free(s);
+			}
+			NX_LOG("clipboard: client %s pasted format 0x%x -> %zu bytes", l->c->p->ctx.peer->hostname, l->id, l->on);
+			respond(l->c, l->out, l->on, l->out != NULL);
+		}
+		free(l->raw);
+		free(l->out);
+		free(l);
+		reads_start();
+	}
+}
+
+static void reads_drop(struct nx_clip *c)
+{
+	for (struct local_read *l = reads; l; l = l->next)
+		if (l->c == c)
+			l->c = NULL;
+}
+
 static UINT on_client_data_request(CliprdrServerContext *ctx, const CLIPRDR_FORMAT_DATA_REQUEST *req)
 {
 	struct nx_clip *c = ctx->custom;
-	uint8_t *raw = NULL, *out = NULL;
-	size_t rn = 0, on = 0;
 	uint32_t id = req->requestedFormatId;
-	if ((id == CF_UNICODETEXT || id == CF_TEXT) && G.text &&
-	    !nx_wlclip_receive(G.wl, G.text_mime, &raw, &rn, 2000)) {
-		if (id == CF_UNICODETEXT)
-			out = utf8_to_cf_unicode(raw, rn, &on);
-		else {
-			out = (uint8_t *)strndup((char *)raw, rn);
-			on = strlen((char *)out) + 1;
-		}
-	} else if (id == FMT_HTML && G.html && !nx_wlclip_receive(G.wl, "text/html", &raw, &rn, 2000)) {
-		out = html_to_cf_html(raw, rn, &on);
-	} else if ((id == CF_DIB || id == FMT_PNG) && G.image &&
-	           !nx_wlclip_receive(G.wl, G.img_mime, &raw, &rn, 5000)) {
-		if (id == FMT_PNG && !strcmp(G.img_mime, "image/png")) {
-			out = raw;
-			on = rn;
-			raw = NULL;
-		} else if (id == FMT_PNG) {
-			size_t dn = 0;
-			uint8_t *dib = image_to_dib(raw, rn, &dn);
-			out = dib ? dib_to_png(dib, dn, &on) : NULL;
-			free(dib);
-		} else
-			out = image_to_dib(raw, rn, &on);
-	} else if (id == FMT_FILES && G.files && !nx_wlclip_receive(G.wl, "text/uri-list", &raw, &rn, 2000)) {
-		char *s = strndup((char *)raw, rn);
-		out = build_file_list(c, s, &on);
-		free(s);
+	const char *mime = (id == CF_UNICODETEXT || id == CF_TEXT) && G.text ? G.text_mime
+	                   : id == FMT_HTML && G.html                        ? "text/html"
+	                   : (id == CF_DIB || id == FMT_PNG) && G.image      ? G.img_mime
+	                   : id == FMT_FILES && G.files                      ? "text/uri-list"
+	                                                                     : "";
+	struct local_read *l = calloc(1, sizeof(*l)), **end = &reads;
+	int waiting = 0;
+	for (; *end; end = &(*end)->next)
+		waiting++;
+	if (!l || waiting >= MAX_REQ) {
+		free(l);
+		respond(c, NULL, 0, false);
+		return CHANNEL_RC_OK;
 	}
-	NX_LOG("clipboard: client %s pasted format 0x%x -> %zu bytes", c->p->ctx.peer->hostname, id, on);
-	respond(c, out, on, out != NULL);
-	free(raw);
-	free(out);
+	l->c = c;
+	l->id = id;
+	l->fd = -1;
+	snprintf(l->mime, sizeof(l->mime), "%s", mime);
+	*end = l;
+	if (!reads_wake)
+		reads_wake = CreateEvent(NULL, TRUE, FALSE, NULL); /* winpr has no auto-reset events */
+	reads_start();
+	reads_finish();
 	return CHANNEL_RC_OK;
 }
 
@@ -437,7 +663,7 @@ static UINT on_client_file_request(CliprdrServerContext *ctx, const CLIPRDR_FILE
 		} else if (r->dwFlags & FILECONTENTS_RANGE) {
 			uint64_t pos = ((uint64_t)r->nPositionHigh << 32) | r->nPositionLow;
 			uint32_t want = r->cbRequested > (16u << 20) ? (16u << 20) : r->cbRequested;
-			int fd = open(f->path, O_RDONLY | O_CLOEXEC);
+			int fd = open(f->path, O_RDONLY | O_CLOEXEC | O_NONBLOCK);
 			buf = malloc(want ? want : 1);
 			ssize_t got = fd >= 0 ? pread(fd, buf, want, (off_t)pos) : -1;
 			if (fd >= 0)
@@ -529,27 +755,48 @@ static void finish_req(const uint8_t *d, size_t n)
 	struct req r = G.q[0];
 	memmove(G.q, G.q + 1, (size_t)(--G.qn) * sizeof(G.q[0]));
 	G.inflight = false;
+	G.inflight_c = NULL;
 	if (d && n) {
 		if (!strcmp(r.mime, "x-special/gnome-copied-files")) {
 			/* "copy\nfile:///a\nfile:///b" */
-			write_all(r.fd, (const uint8_t *)"copy\n", 5);
-			char *s = strndup((const char *)d, n), *save = NULL;
-			bool first = true;
-			for (char *l = strtok_r(s, "\r\n", &save); l; l = strtok_r(NULL, "\r\n", &save)) {
-				if (!first)
-					write_all(r.fd, (const uint8_t *)"\n", 1);
-				write_all(r.fd, (const uint8_t *)l, strlen(l));
-				first = false;
+			uint8_t *o = malloc(n + 6);
+			size_t k = 0;
+			memcpy(o, "copy", k = 4);
+			for (size_t i = 0; i < n;) {
+				size_t j = i;
+				while (j < n && d[j] != '\r' && d[j] != '\n')
+					j++;
+				if (j > i) {
+					o[k++] = '\n';
+					memcpy(o + k, d + i, j - i);
+					k += j - i;
+				}
+				i = j + 1;
 			}
-			free(s);
+			paste_send(r.fd, o, k);
+			free(o);
 		} else
-			write_all(r.fd, d, n);
-	}
-	close(r.fd);
+			paste_send(r.fd, d, n);
+	} else
+		close(r.fd);
 	next_request();
 }
 
 static void start_transfer_next(struct nx_clip *c);
+
+/* a paste that brings less than was copied must not look like a success */
+static void tell(const char *title, unsigned failed, unsigned all)
+{
+	char body[128];
+	snprintf(body, sizeof(body), "%u of %u files or folders did not arrive from the other computer.", failed, all);
+	const char *argv[] = { "notify-send", "-a", "Remote Desktop", title, body, NULL };
+	pid_t pid;
+	posix_spawnattr_t at;
+	posix_spawnattr_init(&at);
+	if (!posix_spawnp(&pid, argv[0], NULL, &at, (char *const *)argv, environ))
+		notify_pid = pid;
+	posix_spawnattr_destroy(&at);
+}
 
 static void transfer_done(struct nx_clip *c)
 {
@@ -560,7 +807,7 @@ static void transfer_done(struct nx_clip *c)
 	for (UINT32 i = 0; i < c->nin; i++) {
 		char name[1024] = "";
 		(void)ConvertWCharNToUtf8(c->in[i].cFileName, 260, name, sizeof(name));
-		if (strchr(name, '\\') || strchr(name, '/'))
+		if (!c->in_ok[i] || !name[0] || strchr(name, '\\') || strchr(name, '/'))
 			continue;
 		char path[2048];
 		snprintf(path, sizeof(path), "%s/%s", c->in_dir, name);
@@ -575,12 +822,15 @@ static void transfer_done(struct nx_clip *c)
 	}
 	free(c->uri_cache);
 	c->uri_cache = u;
-	NX_LOG("clipboard: received %u item(s) into %s", c->nin, c->in_dir);
+	NX_LOG("clipboard: received %u of %u item(s) into %s", c->nin - c->in_failed, c->nin, c->in_dir);
+	if (c->in_failed)
+		tell("Not everything was copied", c->in_failed, c->nin);
 	finish_req((uint8_t *)u, len);
 }
 
 static void request_chunk(struct nx_clip *c)
 {
+	G.inflight_t = nx_now_us();
 	uint64_t left = c->in_size - c->in_off;
 	CLIPRDR_FILE_CONTENTS_REQUEST r = {
 		.common = { .msgType = CB_FILECONTENTS_REQUEST },
@@ -589,6 +839,38 @@ static void request_chunk(struct nx_clip *c)
 		.cbRequested = (UINT32)(left < CHUNK ? left : CHUNK),
 	};
 	(void)c->ctx->ServerFileContentsRequest(c->ctx, &r);
+}
+
+/* the current file is complete, or not: then nothing half stays behind */
+static void item_done(struct nx_clip *c, bool ok)
+{
+	if (c->in_fd >= 0)
+		ok = close(c->in_fd) == 0 && ok;
+	c->in_fd = -1;
+	if (!ok) {
+		if (c->in_path[0])
+			unlink(c->in_path);
+		c->in_failed++;
+		/* a folder with a part missing is not the folder */
+		NX_ERR("clipboard: item %u of %u did not arrive", c->in_idx + 1, c->nin);
+	}
+	c->in_ok[c->in_idx++] = ok;
+	c->in_path[0] = 0;
+}
+
+/* a name from the other side must stay below our folder */
+static bool safe_name(const char *n)
+{
+	if (!*n)
+		return false;
+	for (const char *p = n; p;) {
+		const char *e = strchr(p, '/');
+		size_t l = e ? (size_t)(e - p) : strlen(p);
+		if ((l == 1 && p[0] == '.') || (l == 2 && p[0] == '.' && p[1] == '.'))
+			return false;
+		p = e ? e + 1 : NULL;
+	}
+	return true;
 }
 
 static void start_transfer_next(struct nx_clip *c)
@@ -600,15 +882,15 @@ static void start_transfer_next(struct nx_clip *c)
 		for (char *q = name; *q; q++)
 			if (*q == '\\')
 				*q = '/';
-		if (strstr(name, "..")) { /* no path escapes */
-			c->in_idx++;
+		c->in_path[0] = 0;
+		if (!safe_name(name)) {
+			item_done(c, false);
 			continue;
 		}
 		char path[2048];
 		snprintf(path, sizeof(path), "%s/%s", c->in_dir, name);
 		if (f->dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-			mkdir(path, 0755);
-			c->in_idx++;
+			item_done(c, mkdir(path, 0755) == 0 || errno == EEXIST);
 			continue;
 		}
 		char *slash = strrchr(path, '/');
@@ -625,14 +907,13 @@ static void start_transfer_next(struct nx_clip *c)
 			mkdir(tmp, 0755);
 			*slash = '/';
 		}
-		c->in_fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+		c->in_fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0644);
+		if (c->in_fd >= 0)
+			snprintf(c->in_path, sizeof(c->in_path), "%s", path);
 		c->in_off = 0;
 		c->in_size = ((uint64_t)f->nFileSizeHigh << 32) | f->nFileSizeLow;
 		if (c->in_fd < 0 || c->in_size == 0) {
-			if (c->in_fd >= 0)
-				close(c->in_fd);
-			c->in_fd = -1;
-			c->in_idx++;
+			item_done(c, c->in_fd >= 0);
 			continue;
 		}
 		request_chunk(c);
@@ -644,28 +925,18 @@ static void start_transfer_next(struct nx_clip *c)
 static UINT on_client_file_response(CliprdrServerContext *ctx, const CLIPRDR_FILE_CONTENTS_RESPONSE *r)
 {
 	struct nx_clip *c = ctx->custom;
-	if (c->in_fd < 0)
+	if (c->in_fd < 0 || r->streamId != c->stream_id) /* an answer to something given up */
 		return CHANNEL_RC_OK;
-	if (r->common.msgFlags != CB_RESPONSE_OK || r->cbRequested == 0) {
-		NX_ERR("clipboard: file transfer failed at item %u", c->in_idx);
-		close(c->in_fd);
-		c->in_fd = -1;
-		c->in_idx++;
-		start_transfer_next(c);
-		return CHANNEL_RC_OK;
-	}
-	if (!write_all(c->in_fd, r->requestedData, r->cbRequested)) {
-		close(c->in_fd);
-		c->in_fd = -1;
-		c->in_idx++;
+	G.inflight_t = nx_now_us();
+	if (r->common.msgFlags != CB_RESPONSE_OK || r->cbRequested == 0 ||
+	    !write_all(c->in_fd, r->requestedData, r->cbRequested)) { /* refused, or the disk is full */
+		item_done(c, false);
 		start_transfer_next(c);
 		return CHANNEL_RC_OK;
 	}
 	c->in_off += r->cbRequested;
 	if (c->in_off >= c->in_size) {
-		close(c->in_fd);
-		c->in_fd = -1;
-		c->in_idx++;
+		item_done(c, true);
 		start_transfer_next(c);
 	} else
 		request_chunk(c);
@@ -675,7 +946,7 @@ static UINT on_client_file_response(CliprdrServerContext *ctx, const CLIPRDR_FIL
 static UINT on_client_data_response(CliprdrServerContext *ctx, const CLIPRDR_FORMAT_DATA_RESPONSE *r)
 {
 	struct nx_clip *c = ctx->custom;
-	if (!G.inflight || !G.qn)
+	if (!G.inflight || !G.qn || G.inflight_c != c || c->in_fd >= 0)
 		return CHANNEL_RC_OK;
 	const char *mime = G.q[0].mime;
 	const uint8_t *d = r->requestedFormatData;
@@ -708,6 +979,9 @@ static UINT on_client_data_response(CliprdrServerContext *ctx, const CLIPRDR_FOR
 		free(c->in);
 		c->in = list;
 		c->nin = cnt;
+		free(c->in_ok);
+		c->in_ok = calloc(cnt, sizeof(bool));
+		c->in_failed = 0;
 		c->in_idx = 0;
 		c->in_fd = -1;
 		time_t t = time(NULL);
@@ -721,7 +995,9 @@ static UINT on_client_data_response(CliprdrServerContext *ctx, const CLIPRDR_FOR
 		mkdir(base, 0755);
 		snprintf(c->in_dir, sizeof(c->in_dir), "%s/%04d%02d%02d-%02d%02d%02d", base, tm.tm_year + 1900,
 		         tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec);
-		mkdir(c->in_dir, 0755);
+		size_t bl = strlen(c->in_dir);
+		for (int i = 2; mkdir(c->in_dir, 0755) < 0 && errno == EEXIST && i < 100; i++) /* two pastes in one second */
+			snprintf(c->in_dir + bl, sizeof(c->in_dir) - bl, "-%d", i);
 		NX_LOG("clipboard: receiving %u item(s) from %s", cnt, c->p->ctx.peer->hostname);
 		start_transfer_next(c);
 		return CHANNEL_RC_OK;
@@ -751,6 +1027,7 @@ static void next_request(void)
 		CLIPRDR_FORMAT_DATA_REQUEST r = { .common = { .msgType = CB_FORMAT_DATA_REQUEST }, .requestedFormatId = fmt };
 		G.inflight = true;
 		G.inflight_fmt = fmt;
+		G.inflight_c = c;
 		G.inflight_t = nx_now_us();
 		(void)c->ctx->ServerFormatDataRequest(c->ctx, &r);
 	}
@@ -759,6 +1036,13 @@ static void next_request(void)
 static void wl_send(void *user, const char *mime, int fd)
 {
 	if (G.qn >= MAX_REQ) {
+		close(fd);
+		return;
+	}
+	/* Clipboard histories (wl-paste --type text --watch) read every new offer, and for them "text" includes
+	 * text/uri-list. Answering that would fetch the files themselves: gigabytes into ~/Downloads because somebody
+	 * pressed Ctrl+C on the other computer. Nobody pastes by hand this fast. */
+	if (is_file_mime(mime) && nx_now_us() - G.offered_t < AUTO_READ_US && !(G.owner && G.owner->uri_cache)) {
 		close(fd);
 		return;
 	}
@@ -781,7 +1065,6 @@ static UINT on_client_format_list(CliprdrServerContext *ctx, const CLIPRDR_FORMA
 	c->uri_cache = NULL;
 	for (UINT32 i = 0; i < fl->numFormats && c->nfmts < MAX_FMTS; i++) {
 		const CLIPRDR_FORMAT *f = &fl->formats[i];
-		NX_LOG("clipboard:   client format 0x%04x %s", f->formatId, f->formatName ? f->formatName : "");
 		c->ids[c->nfmts] = f->formatId;
 		c->names[c->nfmts++] = f->formatName ? strdup(f->formatName) : NULL;
 		if (f->formatId == CF_UNICODETEXT || f->formatId == CF_TEXT)
@@ -821,6 +1104,7 @@ static UINT on_client_format_list(CliprdrServerContext *ctx, const CLIPRDR_FORMA
 	if (n == 0)
 		return CHANNEL_RC_OK;
 	G.owner = c;
+	G.offered_t = nx_now_us();
 	nx_wlclip_set(G.wl, mimes, n);
 	return CHANNEL_RC_OK;
 }
@@ -840,6 +1124,25 @@ static UINT on_format_list_response(CliprdrServerContext *ctx, const CLIPRDR_FOR
 static UINT on_lock(CliprdrServerContext *ctx, const CLIPRDR_LOCK_CLIPBOARD_DATA *l) { return CHANNEL_RC_OK; }
 static UINT on_unlock(CliprdrServerContext *ctx, const CLIPRDR_UNLOCK_CLIPBOARD_DATA *l) { return CHANNEL_RC_OK; }
 static UINT on_temp_dir(CliprdrServerContext *ctx, const CLIPRDR_TEMP_DIRECTORY *t) { return CHANNEL_RC_OK; }
+
+HANDLE nx_clip_wake_handle(void) { return reads ? reads_wake : NULL; }
+
+void nx_clip_tick(void)
+{
+	reads_finish();
+	if (notify_pid > 0 && waitpid(notify_pid, NULL, WNOHANG) != 0)
+		notify_pid = 0;
+	struct nx_clip *c = G.inflight_c;
+	if (G.inflight && c && nx_now_us() - G.inflight_t > ANSWER_US) {
+		NX_ERR("clipboard: the client has stopped answering a paste");
+		if (c->in_fd >= 0) { /* in the middle of files: what is complete stays */
+			while (c->in_idx < c->nin)
+				item_done(c, false);
+			transfer_done(c);
+		} else
+			finish_req(NULL, 0);
+	}
+}
 
 /* ---------------- lifecycle ---------------- */
 
@@ -910,12 +1213,6 @@ BOOL nx_clip_check(struct nx_clip *c)
 	if (WaitForSingleObject(nx_clip_handle(c), 0) == WAIT_OBJECT_0)
 		if (c->ctx->CheckEventHandle(c->ctx) != CHANNEL_RC_OK)
 			return FALSE;
-	/* a paste the client never answered */
-	if (G.inflight && G.owner == c && nx_now_us() - G.inflight_t > 15000000 && c->in_fd < 0 &&
-	    c->in_idx >= c->nin) {
-		NX_ERR("clipboard: client did not answer a paste request");
-		finish_req(NULL, 0);
-	}
 	return TRUE;
 }
 
@@ -928,21 +1225,20 @@ void nx_clip_close(struct nx_clip *c)
 		if (G.clips[i] != c)
 			G.clips[j++] = G.clips[i];
 	G.nclips = j;
-	if (G.owner == c) {
+	reads_drop(c);
+	if (c->in_fd >= 0) /* the connection ended in the middle of a file */
+		item_done(c, false);
+	if (G.owner == c)
 		G.owner = NULL;
-		while (G.qn) { /* fail pending pastes */
-			G.inflight = true;
-			finish_req(NULL, 0);
-		}
-	}
-	if (c->in_fd >= 0)
-		close(c->in_fd);
+	if (G.inflight && G.inflight_c == c)
+		finish_req(NULL, 0); /* the rest of the queue goes to the present owner, or fails */
 	(void)c->ctx->Close(c->ctx);
 	cliprdr_server_context_free(c->ctx);
 	lfiles_free(c);
 	for (int i = 0; i < c->nfmts; i++)
 		free(c->names[i]);
 	free(c->in);
+	free(c->in_ok);
 	free(c->uri_cache);
 	free(c);
 }

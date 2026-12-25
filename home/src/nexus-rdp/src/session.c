@@ -20,6 +20,9 @@
 
 #define MAX_INFLIGHT 3
 #define LAYOUT_DEBOUNCE_US 200000
+#define HOME_DELAY_US 20000000
+#define HOME_AGAIN_US 3000000
+#define STATS_US 60000000 /* two journal lines per minute and screen; NX_STATS=seconds for measurements */
 
 static void mon_frame(void *user, const struct nx_frame *f);
 static void encode_and_send(struct nx_mon *m, const struct nx_frame *f, bool force_idr);
@@ -42,11 +45,15 @@ void nx_layout_normalize(struct nx_layout *l)
 		l->m[0] = l->m[1];
 		l->m[1] = t;
 	}
+	for (int i = 0; i < l->n; i++) { /* from the network: no overflow below */
+		l->m[i].x = clampi(l->m[i].x, -32768, 32767);
+		l->m[i].y = clampi(l->m[i].y, -32768, 32767);
+	}
 	int minx = l->m[0].x, miny = l->m[0].y;
 	for (int i = 0; i < l->n; i++) {
 		struct nx_layout_mon *m = &l->m[i];
 		m->w = clampi(m->w & ~1, 320, 4096);
-		m->h = clampi(m->h & ~1, 240, 2304);
+		m->h = clampi(m->h & ~1, 240, 4096); /* a 4K screen on its side is 3840 high */
 		if (m->scale_pct < 100 || m->scale_pct > 500)
 			m->scale_pct = 100;
 		if (m->x < minx) minx = m->x;
@@ -59,6 +66,33 @@ void nx_layout_normalize(struct nx_layout *l)
 		m->y -= miny;
 		if (m->x + m->w > l->w) l->w = m->x + m->w;
 		if (m->y + m->h > l->h) l->h = m->y + m->h;
+	}
+}
+
+static int along(int a, int alen, double as, int b, int blen, double bs)
+{
+	if (b >= a + alen) /* b lies after a: at a's end, keeping any gap */
+		return (int)(alen / as + 0.5) + (int)((b - a - alen) / as + 0.5);
+	if (b + blen <= a) /* before a */
+		return -(int)(blen / bs + 0.5) - (int)((a - b - blen) / bs + 0.5);
+	return (int)((b - a) / as); /* side by side in the other direction */
+}
+
+void nx_layout_logical(const struct nx_layout *l, int x[NX_MAX_MONS], int y[NX_MAX_MONS])
+{
+	x[0] = y[0] = 0;
+	int minx = 0, miny = 0;
+	const struct nx_layout_mon *a = &l->m[0];
+	for (int i = 1; i < l->n; i++) {
+		const struct nx_layout_mon *b = &l->m[i];
+		x[i] = along(a->x, a->w, a->scale_pct / 100.0, b->x, b->w, b->scale_pct / 100.0);
+		y[i] = along(a->y, a->h, a->scale_pct / 100.0, b->y, b->h, b->scale_pct / 100.0);
+		if (x[i] < minx) minx = x[i];
+		if (y[i] < miny) miny = y[i];
+	}
+	for (int i = 0; i < l->n; i++) {
+		x[i] -= minx;
+		y[i] -= miny;
 	}
 }
 
@@ -276,14 +310,14 @@ static void mon_free(struct nx_mon *m, bool remove_output)
 }
 
 static bool mon_configure(struct nx_session *s, struct nx_mon *m, const struct nx_layout_mon *lm,
-                          int base_x, bool may_create)
+                          int lx, int ly, bool may_create)
 {
 	struct nx_wl *wl = s->srv->wl;
 	double scale = lm->scale_pct / 100.0;
 	char pos[48];
-	snprintf(pos, sizeof(pos), "%dx%d", base_x + (int)(lm->x / scale), (int)(lm->y / scale));
+	snprintf(pos, sizeof(pos), "%dx%d", lx, ly);
 	bool changed = !m->out || m->l.w != lm->w || m->l.h != lm->h || m->l.scale_pct != lm->scale_pct ||
-	               m->l.x != lm->x || m->l.y != lm->y;
+	               m->l.x != lm->x || m->l.y != lm->y || strcmp(m->pos, pos);
 	bool just_created = false;
 	if (!m->out) {
 		m->out = nx_wl_wait_output(wl, m->name, 0);
@@ -334,7 +368,7 @@ static bool mon_configure(struct nx_session *s, struct nx_mon *m, const struct n
 	m->need_idr = true;
 	if (!m->cap) {
 		/* progressive needs the pixels on the CPU: shm (cached) beats reading a dmabuf */
-		bool dma = s->srv->cfg.dmabuf && s->srv->cfg.codec == NX_CODEC_AVC;
+		bool dma = s->srv->cfg.dmabuf && !m->shm_only && s->srv->cfg.codec == NX_CODEC_AVC;
 		m->cap = nx_capture_new(wl, m->out, s->srv->cfg.paint_cursor, dma, mon_frame, m);
 		m->cap_pending = false;
 	}
@@ -353,17 +387,32 @@ static void apply_layout(struct nx_session *s, const struct nx_layout *l)
 	uint64_t now = nx_now_us();
 	bool may_create = !s->srv->last_output_op_us ||
 	                  now - s->srv->last_output_op_us >= (uint64_t)s->srv->cfg.output_cooldown_sec * 1000000;
+	int lx[NX_MAX_MONS], ly[NX_MAX_MONS];
+	nx_layout_logical(l, lx, ly);
+	s->applying = true;
+	s->wish_at = 0;
 	for (int i = 0; i < l->n; i++) {
-		if (!mon_configure(s, &s->mons[i], &l->m[i], base_x, may_create)) {
+		if (!mon_configure(s, &s->mons[i], &l->m[i], base_x + lx[i], ly[i], may_create)) {
 			ok.n = i; /* drop the failed monitors */
 			break;
 		}
 	}
+	s->applying = false;
+	if (ok.n < l->n && ok.n > 0) { /* e.g. the second screen, within the cooldown: later, not never */
+		s->wish = *l;
+		uint64_t cool = (uint64_t)s->srv->cfg.output_cooldown_sec * 1000000;
+		uint64_t at = s->srv->last_output_op_us + cool;
+		s->wish_at = at > now + 1000000 ? at : now + 5000000;
+		NX_LOG("%d of %d screens for now, the rest in %llu s", ok.n, l->n, (unsigned long long)((s->wish_at - now) / 1000000));
+	}
 	if (ok.n == 0)
 		return;
 	l = &ok;
-	for (int i = l->n; i < s->nmons; i++)
+	for (int i = l->n; i < s->nmons; i++) {
+		/* else the compositor chooses where its windows go, and that may be the panel behind a closed lid */
+		nx_outputs_move_workspaces(s->mons[i].name, s->mons[0].name);
 		mon_free(&s->mons[i], true);
+	}
 	s->nmons = l->n;
 	s->layout = *l;
 	s->layout_serial++;
@@ -766,6 +815,11 @@ static void encode_and_send(struct nx_mon *m, const struct nx_frame *f, bool for
 		m->enc = nx_enc_new(f->width, f->height, s->srv->cfg.fps, s->srv->cfg.qp, dma);
 		if (!m->enc) {
 			NX_ERR("%s: encoder init failed (dmabuf=%d)", m->name, dma);
+			if (dma)
+				m->shm_only = true; /* nx_enc_new: without zero-copy there is still libx264 */
+			else
+				s->no_avc = true; /* no H.264 at all: progressive on every link */
+			s->reconfigure = true; /* not here: f belongs to the capture that would be freed */
 			return;
 		}
 		idr = true;
@@ -775,8 +829,14 @@ static void encode_and_send(struct nx_mon *m, const struct nx_frame *f, bool for
 	             : nx_enc_encode(m->enc, f->data, f->stride, idr, &bs, &len);
 	if (rc < 0 || len == 0) {
 		NX_ERR("%s: encode failed", m->name);
+		if (dma && ++m->enc_errors >= 3) { /* a lost GPU context stays lost: start over without zero-copy */
+			m->shm_only = true;
+			s->reconfigure = true;
+		}
+		m->missed = true;
 		return;
 	}
+	m->enc_errors = 0;
 	bool full = idr || m->missed; /* this frame's damage does not cover what a dropped one changed */
 	m->missed = false;
 	uint64_t t1 = nx_now_us();
@@ -815,6 +875,8 @@ static void mon_frame(void *user, const struct nx_frame *f)
 	m->cap_pending = false;
 	m->last = f;
 	m->have_frame = true;
+	if (m->s->applying)
+		return; /* in between two layouts: the new one starts with a full picture */
 	if (f->width != m->l.w || f->height != m->l.h) {
 		m->need_idr = true; /* output is being resized: wait for the right size */
 		/* something else changed our output (monitor rules re-applied, another tool):
@@ -910,9 +972,10 @@ struct nx_session *nx_session_attach(struct nx_server *srv, struct nx_peer *p,
 		if (s->remove_at)
 			NX_LOG("reconnect within grace period: reusing outputs");
 	}
-	s->remove_at = 0;
 	if (s->npeers >= NX_MAX_PEERS)
 		return NULL;
+	bool again = s->remove_at != 0;
+	s->remove_at = s->home_at = 0;
 	s->peers[s->npeers++] = p;
 	s->owner = p; /* latest client's layout wins */
 	if (fresh || !layout_equal(&s->layout, l))
@@ -929,6 +992,13 @@ struct nx_session *nx_session_attach(struct nx_server *srv, struct nx_peer *p,
 			s->lid_takeover = true;
 		}
 		if (srv->cfg.focus_output || lid)
+			nx_outputs_focus(s->mons[0].name);
+	}
+	if (!fresh && again) {
+		if (s->homed)
+			nx_outputs_windows_back(s->mons[0].name);
+		s->homed = false;
+		if (srv->cfg.focus_output)
 			nx_outputs_focus(s->mons[0].name);
 	}
 	for (int i = 0; i < s->nmons; i++)
@@ -955,6 +1025,10 @@ void nx_session_detach(struct nx_session *s, struct nx_peer *p)
 	if (s->npeers == 0) {
 		s->remove_at = nx_now_us() + (uint64_t)s->srv->cfg.grace_sec * 1000000;
 		NX_LOG("last client gone: keeping outputs for %d s", s->srv->cfg.grace_sec);
+		/* somebody may sit at the computer: keyboard and pointer return to its own screen at once, the windows
+		 * after a while, so that a short network failure does not move them to and fro */
+		s->home_late = !nx_outputs_focus_home();
+		s->home_at = nx_now_us() + HOME_DELAY_US;
 	}
 }
 
@@ -1014,6 +1088,7 @@ void nx_session_destroy(struct nx_server *srv, bool remove_outputs)
 		mon_free(&s->mons[i], remove_outputs);
 	nx_input_free(s->in);
 	free(s->cursor.argb);
+	nx_ctheme_free(s->ctheme);
 	free(s);
 	srv->session = NULL;
 }
@@ -1031,6 +1106,26 @@ void nx_session_tick(struct nx_server *srv)
 		if (!layout_equal(&s->layout, &s->pending))
 			apply_layout(s, &s->pending);
 	}
+	if (s->wish_at && now >= s->wish_at && s->npeers) {
+		struct nx_layout l = s->wish;
+		s->wish_at = 0;
+		NX_LOG("adding the screens that had to wait");
+		apply_layout(s, &l);
+	}
+	if (s->home_at && now >= s->home_at) {
+		/* its screen may be off (lid closed): the windows go there once somebody switches it on */
+		s->homed = nx_outputs_windows_home();
+		if (s->homed && s->home_late)
+			nx_outputs_focus_home();
+		s->home_late |= !s->homed;
+		s->home_at = s->homed ? 0 : now + HOME_AGAIN_US;
+	}
+	if (s->reconfigure) {
+		s->reconfigure = false;
+		if (s->no_avc)
+			srv->cfg.codec = NX_CODEC_PROGRESSIVE;
+		nx_session_reconfigure(srv);
+	}
 	if (s->remove_at && now >= s->remove_at) {
 		NX_LOG("grace period over: removing virtual monitors");
 		nx_session_destroy(srv, true);
@@ -1045,8 +1140,8 @@ void nx_session_tick(struct nx_server *srv)
 			for (int k = 0; k < s->nmons; k++)
 				if (s->mons[k].out && s->mons[k].out->gone)
 					s->mons[k].created = false; /* nothing left to remove */
-			while (srv->npeers)
-				nx_peer_close(srv->peers[0]);
+			while (s->npeers) /* not the ones that are still signing in */
+				nx_peer_close(s->peers[0]->ctx.peer);
 			nx_output_op_mark(srv);
 			nx_session_destroy(srv, true); /* removes any sibling output that is still there */
 			return;
@@ -1064,14 +1159,24 @@ void nx_session_tick(struct nx_server *srv)
 		nx_capture_free(m->cap);
 		m->last = NULL; /* pointed into the old capture */
 		m->have_frame = m->cap_pending = false;
-		bool dma = srv->cfg.dmabuf && srv->cfg.codec == NX_CODEC_AVC;
+		bool dma = srv->cfg.dmabuf && !m->shm_only && srv->cfg.codec == NX_CODEC_AVC;
 		m->cap = nx_capture_new(srv->wl, m->out, srv->cfg.paint_cursor, dma, mon_frame, m);
 		m->need_idr = true;
 		nx_session_kick(s);
 	}
 	for (int j = 0; j < s->npeers; j++)
 		nx_peer_net_tick(s->peers[j]);
-	if (srv->cfg.codec_auto && s->npeers) {
+	nx_session_kick(s); /* a client whose socket was full has no acknowledgement left to wake it */
+	s->no_avc_peer = false;
+	for (int j = 0; j < s->npeers; j++)
+		if (s->peers[j]->gfx_ready && !s->peers[j]->h264)
+			s->no_avc_peer = true;
+	if (s->no_avc_peer && srv->cfg.codec == NX_CODEC_AVC) { /* a client without H.264: all share one encoder */
+		srv->cfg.codec = NX_CODEC_PROGRESSIVE;
+		nx_session_reconfigure(srv);
+		return;
+	}
+	if (srv->cfg.codec_auto && s->npeers && !s->no_avc && !s->no_avc_peer) {
 		/* worst link decides. Far (tunnel / internet) or slow -> H.264 (5-10x smaller);
 		 * near and fast -> progressive + lossless (exact colours). Hysteresis: the wish must
 		 * hold 3 s and switches are >= 15 s apart (a switch re-creates captures/encoders). */
@@ -1114,9 +1219,12 @@ void nx_session_tick(struct nx_server *srv)
 				refine_planar(m);
 		}
 	}
+	static uint64_t stats_us;
+	if (!stats_us)
+		stats_us = getenv("NX_STATS") ? (uint64_t)atoi(getenv("NX_STATS")) * 1000000 + 1 : STATS_US;
 	for (int i = 0; i < s->nmons; i++) {
 		struct nx_mon *m = &s->mons[i];
-		if (!m->st.t0 || now - m->st.t0 < 5000000)
+		if (!m->st.t0 || now - m->st.t0 < stats_us)
 			continue;
 		if (m->refines) {
 			NX_LOG("%s: %u lossless/sharp refinement(s), %.1f KB, %.1f ms each", m->name, m->refines,
@@ -1205,7 +1313,7 @@ void nx_session_reconfigure(struct nx_server *srv)
 		m->lossy = NULL;
 		m->nrefine = 0;
 		m->refine_all = false;
-		bool dma = srv->cfg.dmabuf && srv->cfg.codec == NX_CODEC_AVC;
+		bool dma = srv->cfg.dmabuf && !m->shm_only && srv->cfg.codec == NX_CODEC_AVC;
 		m->cap = nx_capture_new(srv->wl, m->out, srv->cfg.paint_cursor, dma, mon_frame, m);
 		if (!srv->cfg.paint_cursor)
 			m->cur = nx_cursor_new(srv->wl, m->out, &cursor_cbs, m);

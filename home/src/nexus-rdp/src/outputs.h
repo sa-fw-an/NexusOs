@@ -16,3 +16,8 @@ bool nx_outputs_cursorpos(int *x, int *y);
 bool nx_outputs_internal_active(void);
 /* move every workspace from monitor `from` to `to` (lid-closed takeover) */
 int nx_outputs_move_workspaces(const char *from, const char *to);
+/* after the last client has left, if the computer has a screen of its own that is on: give it keyboard and pointer
+ * (false: there is none), move the windows there, and back to where they were when a client reconnects */
+bool nx_outputs_focus_home(void);
+bool nx_outputs_windows_home(void);
+void nx_outputs_windows_back(const char *first);

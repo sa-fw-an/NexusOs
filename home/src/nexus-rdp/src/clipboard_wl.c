@@ -130,49 +130,15 @@ bool nx_wlclip_has(struct nx_wlclip *c, const char *mime)
 	return false;
 }
 
-int nx_wlclip_receive(struct nx_wlclip *c, const char *mime, uint8_t **data, size_t *len, int timeout_ms)
+int nx_wlclip_open(struct nx_wlclip *c, const char *mime)
 {
-	*data = NULL;
-	*len = 0;
-	if (!c->sel)
-		return -1;
 	int p[2];
-	if (pipe2(p, O_CLOEXEC) < 0)
+	if (!c->sel || pipe2(p, O_CLOEXEC) < 0)
 		return -1;
 	ext_data_control_offer_v1_receive(c->sel->o, mime, p[1]);
 	close(p[1]);
 	wl_display_flush(c->wl->dpy);
-	size_t cap = 65536, n = 0;
-	uint8_t *buf = malloc(cap);
-	uint64_t deadline = nx_now_us() + (uint64_t)timeout_ms * 1000;
-	for (;;) {
-		int left = (int)((deadline - nx_now_us()) / 1000);
-		struct pollfd pf = { p[0], POLLIN, 0 };
-		if (left <= 0 || poll(&pf, 1, left) <= 0) {
-			NX_ERR("clipboard: timeout reading %s", mime);
-			break;
-		}
-		if (n + 65536 > cap) {
-			cap *= 2;
-			uint8_t *nb = realloc(buf, cap);
-			if (!nb)
-				break;
-			buf = nb;
-		}
-		ssize_t r = read(p[0], buf + n, cap - n);
-		if (r < 0 && errno == EINTR)
-			continue;
-		if (r <= 0) {
-			close(p[0]);
-			*data = buf;
-			*len = n;
-			return 0;
-		}
-		n += (size_t)r;
-	}
-	close(p[0]);
-	free(buf);
-	return -1;
+	return p[0];
 }
 
 static void src_send(void *d, struct ext_data_control_source_v1 *s, const char *mime, int32_t fd)

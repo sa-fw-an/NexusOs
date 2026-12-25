@@ -2,6 +2,7 @@
 #include <string.h>
 #include <freerdp/codec/color.h>
 #include <winpr/sysinfo.h>
+#include "gate.h"
 #include "peer.h"
 
 static UINT on_caps_advertise(RdpgfxServerContext *ctx, const RDPGFX_CAPS_ADVERTISE_PDU *adv)
@@ -30,13 +31,12 @@ static UINT on_caps_advertise(RdpgfxServerContext *ctx, const RDPGFX_CAPS_ADVERT
 			UINT rc = ctx->CapsConfirm(ctx, &pdu);
 			if (rc != CHANNEL_RC_OK)
 				return rc;
-			if (!p->h264) {
-				NX_ERR("client does not support AVC420 (planar fallback is TODO)");
-				return CHANNEL_RC_UNSUPPORTED_VERSION;
-			}
+			/* without H.264 the session stays with progressive (nx_session_tick); every version above has that */
 			p->gfx_ready = TRUE;
 			if (p->sess)
 				nx_session_peer_ready(p->sess, p);
+			else if (p->waiting)
+				p->wait_check = p->wait_shown = 0; /* show the message now */
 			return CHANNEL_RC_OK;
 		}
 	}
@@ -142,6 +142,26 @@ BOOL nx_gfx_reset(struct nx_peer *p)
 	p->layout_serial = s->layout_serial;
 	NX_LOG("peer %s: graphics reset to %dx%d, %d surface(s)", p->ctx.peer->hostname, s->layout.w,
 	       s->layout.h, s->nmons);
+	return TRUE;
+}
+
+BOOL nx_gfx_wait_surface(struct nx_peer *p, int w, int h)
+{
+	MONITOR_DEF mons[NX_MAX_MONS];
+	for (int i = 0; i < p->want.n; i++) {
+		const struct nx_layout_mon *l = &p->want.m[i];
+		mons[i] = (MONITOR_DEF){ l->x, l->y, l->x + l->w - 1, l->y + l->h - 1, i == 0 ? MONITOR_PRIMARY : 0 };
+	}
+	RDPGFX_RESET_GRAPHICS_PDU reset = { (UINT32)p->want.w, (UINT32)p->want.h, (UINT32)p->want.n, mons };
+	uint16_t id = ++p->next_surface;
+	RDPGFX_CREATE_SURFACE_PDU cs = { .surfaceId = id, .width = (UINT16)w, .height = (UINT16)h,
+		                         .pixelFormat = GFX_PIXEL_FORMAT_XRGB_8888 };
+	RDPGFX_MAP_SURFACE_TO_OUTPUT_PDU map = { .surfaceId = id, .outputOriginX = (UINT32)p->want.m[0].x,
+		                                 .outputOriginY = (UINT32)p->want.m[0].y };
+	if (p->gfx->ResetGraphics(p->gfx, &reset) != CHANNEL_RC_OK || p->gfx->CreateSurface(p->gfx, &cs) != CHANNEL_RC_OK ||
+	    p->gfx->MapSurfaceToOutput(p->gfx, &map) != CHANNEL_RC_OK)
+		return FALSE;
+	p->surface_ids[0] = id;
 	return TRUE;
 }
 

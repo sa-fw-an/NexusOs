@@ -1,5 +1,6 @@
 /* nexus-rdp: audio playback (RDPSND) and microphone (AUDIN) via PipeWire */
 #pragma once
+void nx_audio_cleanup(void); /* at start: remove what a crashed run left in the sound server */
 #include <winpr/wtypes.h>
 struct nx_peer;
 struct nx_audio;

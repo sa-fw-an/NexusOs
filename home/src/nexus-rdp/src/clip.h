@@ -1,5 +1,8 @@
 /* nexus-rdp: clipboard channel (CLIPRDR) */
 #pragma once
+#include <winpr/synch.h>
+HANDLE nx_clip_wake_handle(void); /* NULL = no reader at work */
+void nx_clip_tick(void);          /* finished reads, unanswered requests */
 #include <winpr/wtypes.h>
 struct nx_peer;
 struct nx_clip;

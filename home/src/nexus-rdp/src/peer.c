@@ -12,10 +12,13 @@
 #include <freerdp/heartbeat.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
+#include <linux/sockios.h>
 #include <winpr/wtsapi.h>
 #include "auth.h"
 #include "channels.h"
+#include "gate.h"
 #include "input.h"
 #include "peer.h"
 
@@ -28,8 +31,20 @@ static struct nx_input *IN(rdpInput *i)
 }
 
 /* ---------- called by the session ---------- */
+size_t nx_peer_unsent(const struct nx_peer *p)
+{
+	int n = 0;
+	return p->fd >= 0 && ioctl(p->fd, SIOCOUTQ, &n) == 0 && n > 0 ? (size_t)n : 0;
+}
+
+/* FreeRDP blocks in write() when the socket is full, and with it everything else here. So nothing big goes out while
+ * the kernel still holds more than the link can carry (a dead or stalled client, or one that does not acknowledge
+ * frames), whatever the frame counters say. */
+#define UNSENT_SLACK (256 * 1024)
 bool nx_peer_can_send(struct nx_peer *p)
 {
+	if (nx_peer_unsent(p) > nx_link_budget(&p->link) + UNSENT_SLACK)
+		return false;
 	return nx_link_can_send(&p->link, nx_gfx_inflight(p), p->srv->cfg.fps);
 }
 
@@ -228,9 +243,29 @@ static BOOL on_capabilities(freerdp_peer *client)
 
 static BOOL on_logon(freerdp_peer *client, const SEC_WINNT_AUTH_IDENTITY *id, BOOL automatic)
 {
+	P(client->context)->logon = true; /* TLS (and NLA, if chosen) is complete: the sign-in thread ends */
 	if (automatic) /* called after a successful NLA exchange */
 		P(client->context)->authenticated = true;
 	return TRUE; /* credentials (if any) land in settings Username/Password */
+}
+
+static BOOL start_session(struct nx_peer *p)
+{
+	struct nx_server *srv = p->srv;
+	rdpSettings *s = p->ctx.settings;
+	if (srv->session && srv->session->npeers >= NX_MAX_PEERS) {
+		/* most likely connections of the same person that died without a word: the newest one wins */
+		NX_LOG("%d clients already connected: dropping the oldest", srv->session->npeers);
+		nx_peer_close(srv->session->peers[0]->ctx.peer);
+	}
+	p->waiting = false;
+	p->sess = nx_session_attach(srv, p, &p->want, p->kbd);
+	if (!p->sess)
+		return FALSE;
+	/* the session may already have a different layout (another client): tell this one */
+	freerdp_settings_set_uint32(s, FreeRDP_DesktopWidth, (UINT32)p->sess->layout.w);
+	freerdp_settings_set_uint32(s, FreeRDP_DesktopHeight, (UINT32)p->sess->layout.h);
+	return TRUE;
 }
 
 static BOOL on_post_connect(freerdp_peer *client)
@@ -278,15 +313,46 @@ static BOOL on_post_connect(freerdp_peer *client)
 		p->ptr_cache_size = freerdp_settings_get_uint32(s, FreeRDP_ColorPointerCacheSize);
 	p->large_ptr = freerdp_settings_get_uint32(s, FreeRDP_LargePointerFlag) != 0;
 
-	struct nx_layout l;
-	layout_from_settings(s, &l);
-	p->sess = nx_session_attach(srv, p, &l, freerdp_settings_get_uint32(s, FreeRDP_KeyboardLayout));
-	if (!p->sess)
-		return FALSE;
-	/* the session may already have a different layout (another client): tell this one */
-	freerdp_settings_set_uint32(s, FreeRDP_DesktopWidth, (UINT32)p->sess->layout.w);
-	freerdp_settings_set_uint32(s, FreeRDP_DesktopHeight, (UINT32)p->sess->layout.h);
+	layout_from_settings(s, &p->want);
+	p->kbd = freerdp_settings_get_uint32(s, FreeRDP_KeyboardLayout);
+	int secs;
+	const char *why = nx_gate(srv, 0, &secs);
+	if (!why)
+		return start_session(p);
+	/* not refused: the client stays connected and sees why it has to wait (nx_peers_wait_tick) */
+	NX_LOG("client %s waits for its screens: %s (%d s)", client->hostname, why, secs);
+	p->waiting = true;
+	p->wait_since = nx_now_us();
 	return TRUE;
+}
+
+void nx_peers_wait_tick(struct nx_server *srv)
+{
+	uint64_t now = nx_now_us();
+	for (int i = 0; i < srv->npeers; i++) {
+		struct nx_peer *p = P(srv->peers[i]->context);
+		if (p->auth_thread || !p->waiting || now - p->wait_check < 1000000)
+			continue;
+		p->wait_check = now;
+		int secs;
+		const char *why = nx_gate(srv, now - p->wait_since, &secs);
+		if (why) {
+			if (why != p->wait_text || now - p->wait_shown > 5000000) {
+				p->wait_text = why;
+				p->wait_shown = now;
+				nx_waitpic_show(p, why, secs);
+			}
+			continue;
+		}
+		NX_LOG("client %s waited %.0f s for its screens", srv->peers[i]->hostname, (double)(now - p->wait_since) / 1e6);
+		if (!start_session(p)) {
+			nx_peer_close(srv->peers[i]);
+			return; /* array changed */
+		}
+		if (p->gfx_ready)
+			nx_session_peer_ready(p->sess, p);
+		return; /* one per round */
+	}
 }
 
 static BOOL on_activate(freerdp_peer *client)
@@ -308,6 +374,7 @@ static BOOL ctx_new(freerdp_peer *client, rdpContext *c)
 	p->srv = client->ContextExtra;
 	p->connected_us = nx_now_us();
 	nx_link_init(&p->link);
+	p->fd = -1;
 	p->vcm = WTSOpenServerA((LPSTR)c);
 	return p->vcm && p->vcm != INVALID_HANDLE_VALUE;
 }
@@ -384,59 +451,104 @@ static bool is_lan(const char *ip)
 	       !strncasecmp(ip, "fd", 2) || !strcmp(ip, "localhost");
 }
 
-/* Admission control, checked right after accept() and before TLS, so a refused attempt costs
- * one accept()+close() and never a handshake or a headless output.
- *  - storm guard: at most NX_ACCEPT_WINDOW admitted connections per 30 s and NX_MAX_UNAUTH
- *    unauthenticated ones at a time (the OpenSSH MaxStartups idea);
- *  - settle gate: a connection that would start a new desktop session (= create headless
- *    the 1-min load is <= settle_load and the last output create/remove is cooldown_sec old.
- *    A client inside the reconnect grace period reuses the outputs and skips the gate. */
-static const char *admission(struct nx_server *srv)
+/* Admission control, checked right after accept() and before TLS, so a refused attempt costs one accept() + close().
+ * Every limit is per address first: a stranger on the network may use up the stranger's share, not the owner's. */
+static bool in_auth(const struct nx_peer *p) { return p->auth_thread || !p->authenticated; }
+
+static const char *admission(struct nx_server *srv, const char *ip)
 {
 	static char why[128];
 	uint64_t now = nx_now_us();
-	uint64_t oldest = srv->accept_t[srv->accept_i % NX_ACCEPT_WINDOW];
-	if (oldest && now - oldest < NX_ACCEPT_WINDOW_US) {
-		snprintf(why, sizeof(why), "connection storm (%d connections in %llu s)", NX_ACCEPT_WINDOW,
-		         (unsigned long long)((now - oldest) / 1000000));
+	int all = 0, mine = 0;
+	for (int i = 0; i < NX_ACCEPT_ALL; i++)
+		if (srv->accepts[i].t && now - srv->accepts[i].t < NX_ACCEPT_WINDOW_US) {
+			all++;
+			mine += !strcmp(srv->accepts[i].ip, ip);
+		}
+	if (mine >= NX_ACCEPT_PER_IP || (all >= NX_ACCEPT_ALL && !nx_auth_known(ip))) {
+		snprintf(why, sizeof(why), "too many connections in %llu s (%d from this address, %d in all)",
+		         NX_ACCEPT_WINDOW_US / 1000000, mine, all);
 		return why;
 	}
-	int unauth = 0;
-	for (int i = 0; i < srv->npeers; i++)
-		if (srv->peers[i]->context && !P(srv->peers[i]->context)->authenticated)
-			unauth++;
-	if (unauth >= NX_MAX_UNAUTH) {
-		snprintf(why, sizeof(why), "%d connections still authenticating", unauth);
+	int unauth = 0, unauth_mine = 0;
+	freerdp_peer *oldest = NULL;
+	for (int i = 0; i < srv->npeers; i++) {
+		const struct nx_peer *p = P(srv->peers[i]->context);
+		if (!in_auth(p))
+			continue;
+		unauth++;
+		unauth_mine += !strcmp(srv->peers[i]->hostname, ip);
+		if (!nx_auth_known(srv->peers[i]->hostname) &&
+		    (!oldest || p->connected_us < P(oldest->context)->connected_us))
+			oldest = srv->peers[i];
+	}
+	if (unauth_mine >= NX_UNAUTH_PER_IP) {
+		snprintf(why, sizeof(why), "%d connections from this address are still signing in", unauth_mine);
 		return why;
 	}
-	if (srv->session)
-		return NULL; /* outputs exist (active or in grace): nothing expensive to do */
-	double up = 1e9, load = 0;
-	FILE *f = fopen("/proc/uptime", "r");
-	if (f) {
-		if (fscanf(f, "%lf", &up) != 1)
-			up = 1e9;
-		fclose(f);
-	}
-	if ((f = fopen("/proc/loadavg", "r"))) {
-		if (fscanf(f, "%lf", &load) != 1)
-			load = 0;
-		fclose(f);
-	}
-	if (up < srv->cfg.settle_sec) {
-		snprintf(why, sizeof(why), "system still settling (uptime %.0f s < %d s)", up, srv->cfg.settle_sec);
-		return why;
-	}
-	if (load > srv->cfg.settle_load) {
-		snprintf(why, sizeof(why), "system busy (load %.2f > %.2f)", load, srv->cfg.settle_load);
-		return why;
-	}
-	if (srv->last_output_op_us && now - srv->last_output_op_us < (uint64_t)srv->cfg.output_cooldown_sec * 1000000) {
-		snprintf(why, sizeof(why), "virtual monitors changed %llu s ago (cooldown %d s)",
-		         (unsigned long long)((now - srv->last_output_op_us) / 1000000), srv->cfg.output_cooldown_sec);
-		return why;
+	if (unauth >= NX_UNAUTH_ALL) { /* sshd's MaxStartups idea: the newcomer may be the owner */
+		if (!oldest)
+			return "too many connections are still signing in";
+		nx_peer_close(oldest);
 	}
 	return NULL;
+}
+
+/* TLS and NLA of one connection. FreeRDP waits in here for the other side (TLS handshake: without any limit), so in
+ * the main loop one silent connection from the network would freeze the running session. Everything after the sign-in
+ * is non-blocking and stays in the main loop. */
+static DWORD WINAPI auth_thread(LPVOID arg)
+{
+	freerdp_peer *client = arg;
+	struct nx_peer *p = P(client->context);
+	HANDLE h[16];
+	while (!freerdp_shall_disconnect_context(client->context)) {
+		DWORD n = client->GetEventHandles(client, h, 15);
+		if (!n)
+			break;
+		h[n++] = freerdp_abort_event(client->context);
+		(void)WaitForMultipleObjects(n, h, FALSE, 1000);
+		if (!client->CheckFileDescriptor(client))
+			break;
+		if (p->logon)
+			break;
+	}
+	__atomic_store_n(&p->auth_state, p->logon ? 1 : 2, __ATOMIC_RELEASE);
+	(void)SetEvent(p->srv->wake);
+	return 0;
+}
+
+static void auth_join(struct nx_peer *p)
+{
+	if (!p->auth_thread)
+		return;
+	if (!p->auth_state) { /* still running: wake it from any wait or blocked read / write */
+		(void)freerdp_abort_connect_context(&p->ctx);
+		shutdown(p->fd, SHUT_RDWR);
+	}
+	(void)WaitForSingleObject(p->auth_thread, INFINITE);
+	(void)CloseHandle(p->auth_thread);
+	p->auth_thread = NULL;
+}
+
+void nx_peers_auth_tick(struct nx_server *srv)
+{
+	for (int i = 0; i < srv->npeers; i++) {
+		struct nx_peer *p = P(srv->peers[i]->context);
+		if (p->auth_thread && __atomic_load_n(&p->auth_state, __ATOMIC_ACQUIRE)) {
+			auth_join(p);
+			if (p->auth_state == 1)
+				continue;
+			nx_peer_close(srv->peers[i--]);
+			continue;
+		}
+		/* LoginGraceTime: whoever does not sign in in time gives the place free */
+		if (in_auth(p) && nx_now_us() - p->connected_us > (uint64_t)srv->cfg.preauth_sec * 1000000) {
+			NX_LOG("%s did not sign in within %d s: dropping", srv->peers[i]->hostname, srv->cfg.preauth_sec);
+			p->auth_timeout = true;
+			nx_peer_close(srv->peers[i--]);
+		}
+	}
 }
 
 BOOL nx_peer_accepted(freerdp_listener *l, freerdp_peer *client)
@@ -447,7 +559,7 @@ BOOL nx_peer_accepted(freerdp_listener *l, freerdp_peer *client)
 		freerdp_peer_free(client);
 		return TRUE;
 	}
-	const char *why = admission(srv);
+	const char *why = admission(srv, client->hostname);
 	if (why) {
 		/* log the first refusal of a burst and then every 20th: a storm must not flood the journal */
 		if (srv->rejected++ % 20 == 0)
@@ -459,7 +571,7 @@ BOOL nx_peer_accepted(freerdp_listener *l, freerdp_peer *client)
 		freerdp_peer_free(client);
 		return TRUE;
 	}
-	if (srv->npeers >= NX_MAX_PEERS) {
+	if (srv->npeers >= NX_MAX_CONN) {
 		NX_LOG("rejecting %s: %d clients already connected", client->hostname, srv->npeers);
 		freerdp_peer_free(client);
 		return TRUE;
@@ -468,20 +580,20 @@ BOOL nx_peer_accepted(freerdp_listener *l, freerdp_peer *client)
 	client->ContextNew = ctx_new;
 	client->ContextFree = ctx_free;
 	client->ContextExtra = srv;
-	if (!freerdp_peer_context_new(client)) {
-		freerdp_peer_free(client);
-		return FALSE;
-	}
+	int fd = client->sockfd; /* FreeRDP takes it over (keepalive and a 9 s TCP_USER_TIMEOUT included) and sets it to -1 */
+	if (!freerdp_peer_context_new(client))
+		return FALSE; /* the listener frees the peer */
+	P(client->context)->fd = fd;
 	if (!setup_settings(srv, client->context->settings))
 		goto fail;
 	if (client->context->autodetect)
 		client->context->autodetect->RTTMeasureResponse = on_rtt_response;
-	if (client->sockfd >= 0) { /* detect dead peers (and keep NAT state) even when idle */
+	{ /* detect dead peers (and keep NAT state) even when idle */
 		int on = 1, idle = 15, intvl = 5, cnt = 4;
-		(void)setsockopt(client->sockfd, SOL_SOCKET, SO_KEEPALIVE, &on, sizeof(on));
-		(void)setsockopt(client->sockfd, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
-		(void)setsockopt(client->sockfd, IPPROTO_TCP, TCP_KEEPINTVL, &intvl, sizeof(intvl));
-		(void)setsockopt(client->sockfd, IPPROTO_TCP, TCP_KEEPCNT, &cnt, sizeof(cnt));
+		(void)setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &on, sizeof(on));
+		(void)setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
+		(void)setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &intvl, sizeof(intvl));
+		(void)setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &cnt, sizeof(cnt));
 	}
 	client->Capabilities = on_capabilities;
 	client->PostConnect = on_post_connect;
@@ -500,21 +612,25 @@ BOOL nx_peer_accepted(freerdp_listener *l, freerdp_peer *client)
 	if (!client->Initialize(client))
 		goto fail;
 	NX_LOG("incoming connection from %s", client->hostname);
-	srv->accept_t[srv->accept_i++ % NX_ACCEPT_WINDOW] = nx_now_us();
+	unsigned ai = srv->accept_i++ % NX_ACCEPT_ALL;
+	snprintf(srv->accepts[ai].ip, sizeof(srv->accepts[ai].ip), "%s", client->hostname);
+	srv->accepts[ai].t = nx_now_us();
 	srv->rejected = 0;
+	P(client->context)->auth_thread = CreateThread(NULL, 0, auth_thread, client, 0, NULL);
+	if (!P(client->context)->auth_thread)
+		goto fail;
 	srv->peers[srv->npeers++] = client;
 	return TRUE;
 fail:
 	freerdp_peer_context_free(client);
-	freerdp_peer_free(client);
-	return FALSE;
+	return FALSE; /* the listener frees the peer: freeing it here too was a double free */
 }
 
 DWORD nx_peer_handles(freerdp_peer *client, HANDLE *h, DWORD max)
 {
 	struct nx_peer *p = P(client->context);
 	DWORD n = client->GetEventHandles(client, h, max);
-	if (n == 0)
+	if (n == 0 || n + 6 > max)
 		return 0;
 	h[n++] = WTSVirtualChannelManagerGetEventHandle(p->vcm);
 	if (p->gfx) {
@@ -569,14 +685,14 @@ void nx_peer_close(freerdp_peer *client)
 {
 	struct nx_peer *p = P(client->context);
 	struct nx_server *srv = p->srv;
+	auth_join(p);
 	NX_LOG("client %s disconnected", client->hostname);
-	/* a connection that never authenticated counts as a failed attempt (NLA failures end
-	 * inside FreeRDP before PostConnect) unless it was a quick probe with no data */
+	/* a connection that never authenticated counts as a failed attempt (NLA failures end inside FreeRDP before
+	 * PostConnect), however fast it was: on a local network a wrong password takes a few milliseconds */
 	/* mstsc often drops its first connection right after a successful CredSSP exchange:
 	 * a plain transport reset is not a password failure */
 	UINT32 err = freerdp_get_last_error(client->context);
-	if (!p->authenticated && nx_now_us() - p->connected_us > 300000 &&
-	    err != FREERDP_ERROR_CONNECT_TRANSPORT_FAILED)
+	if (!p->authenticated && p->auth_state == 2 && !p->auth_timeout && err != FREERDP_ERROR_CONNECT_TRANSPORT_FAILED)
 		nx_auth_result(client->hostname, false);
 	int j = 0;
 	for (int i = 0; i < srv->npeers; i++)

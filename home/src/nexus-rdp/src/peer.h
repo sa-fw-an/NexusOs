@@ -46,24 +46,32 @@ struct nx_config {
 	 * headless outputs) only once the machine has settled, and never right after the last
 	 * output create/remove */
 	int settle_sec;        /* minimum uptime before the first output is created (default 120) */
-	double settle_load;    /* 1-min load average above which no new output is created (default 1.5) */
+	double settle_load;    /* 1-min load average that counts as busy (default: the number of cores, see gate.c) */
+	int busy_max_sec;      /* wait at most this long for a busy computer (default 45) */
 	int output_cooldown_sec; /* min gap between output removal/creation (default 60) */
 	int preauth_sec;       /* drop connections not authenticated after this (default 30) */
 };
 
-#define NX_ACCEPT_WINDOW 8 /* at most this many new connections per NX_ACCEPT_WINDOW_US */
 #define NX_ACCEPT_WINDOW_US (30ull * 1000000)
-#define NX_MAX_UNAUTH 2    /* concurrent not-yet-authenticated connections (mstsc: probe + real) */
+#define NX_ACCEPT_PER_IP 8 /* new connections per window from one address ... */
+#define NX_ACCEPT_ALL 64   /* ... and from all together */
+#define NX_UNAUTH_PER_IP 3 /* not yet signed in at the same time, per address (mstsc: probe + real) */
+#define NX_UNAUTH_ALL 12   /* ... and from all together: then the oldest gives way */
+#define NX_MAX_CONN 20
 
 struct nx_server {
 	struct nx_config cfg;
 	struct nx_wl *wl;
 	freerdp_listener *listener;
-	freerdp_peer *peers[NX_MAX_PEERS];
+	freerdp_peer *peers[NX_MAX_CONN]; /* every connection, signed in or not */
+	HANDLE wake;                      /* a sign-in thread has finished */
 	int npeers;
 	struct nx_session *session;
 	uint64_t last_output_op_us;          /* last headless output create/remove */
-	uint64_t accept_t[NX_ACCEPT_WINDOW]; /* ring of recent accept times (storm guard) */
+	struct {
+		char ip[64];
+		uint64_t t;
+	} accepts[NX_ACCEPT_ALL]; /* ring of recent connections (storm guard) */
 	unsigned accept_i;
 	unsigned rejected;                   /* storm/settle rejections (log throttling) */
 };
@@ -93,6 +101,19 @@ struct nx_peer {
 	unsigned acks;
 	uint64_t ack_us;
 	uint64_t connected_us;
+	/* Sign-in (TLS + NLA) runs in its own thread, because FreeRDP waits there for the other side without a time
+	 * limit. The main loop does not touch the connection until the thread has ended. */
+	HANDLE auth_thread;
+	int auth_state; /* 0 running, 1 signed in, 2 failed */
+	bool auth_timeout;        /* dropped because it took too long: not a wrong password */
+	bool logon;               /* set by the Logon callback: the exchange is complete */
+	int fd;                   /* the socket, owned by FreeRDP: only for shutdown() and SIOCOUTQ */
+	/* signed in, but the screens cannot be created yet (gate.c) */
+	bool waiting;
+	uint64_t wait_since, wait_check, wait_shown;
+	const char *wait_text;
+	struct nx_layout want;
+	uint32_t kbd;
 	/* native pointer */
 	uint32_t cursor_serial;
 	bool cursor_hidden;
@@ -112,6 +133,12 @@ BOOL nx_peer_accepted(freerdp_listener *l, freerdp_peer *client);
 DWORD nx_peer_handles(freerdp_peer *client, HANDLE *h, DWORD max);
 BOOL nx_peer_check(freerdp_peer *client); /* FALSE when the connection is gone */
 void nx_peer_close(freerdp_peer *client);
+/* main loop: take over connections whose sign-in has ended, drop those that take too long */
+void nx_peers_auth_tick(struct nx_server *srv);
+/* main loop: start the sessions of clients that wait for their screens */
+void nx_peers_wait_tick(struct nx_server *srv);
+/* bytes accepted by the kernel but not yet acknowledged by the client */
+size_t nx_peer_unsent(const struct nx_peer *p);
 
 /* called by the session */
 bool nx_peer_can_send(struct nx_peer *p);
@@ -124,6 +151,8 @@ void nx_peer_net_tick(struct nx_peer *p); /* auto-detect pings + network charact
 BOOL nx_gfx_open(struct nx_peer *p);
 void nx_gfx_close(struct nx_peer *p);
 BOOL nx_gfx_reset(struct nx_peer *p); /* ResetGraphics + surfaces for the session layout */
+/* the same for a client without a session: one surface on its first monitor, for the waiting picture */
+BOOL nx_gfx_wait_surface(struct nx_peer *p, int w, int h);
 BOOL nx_gfx_send_avc420(struct nx_peer *p, int mon, uint8_t *data, size_t len,
                         const struct nx_rect *rects, int nrects);
 uint32_t nx_gfx_inflight(struct nx_peer *p);

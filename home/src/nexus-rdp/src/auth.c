@@ -42,12 +42,14 @@ bool nx_auth_pam(const char *user, const char *password)
 #define NX_AUTH_PER_IP 5                          /* failures before an IP is locked */
 #define NX_AUTH_GLOBAL 20                         /* failures (all IPs) before global lock */
 #define NX_AUTH_GLOBAL_LOCK_US (5ull * 60 * 1000000)
+#define NX_AUTH_FRESH_US (10ull * 1000000)
 
 struct auth_slot {
 	char ip[64];
 	unsigned fails;
 	unsigned lockouts;
 	uint64_t first_fail, locked_until, last_seen;
+	bool known; /* signed in with the right password since the server started */
 };
 static struct auth_slot slots[NX_AUTH_SLOTS];
 static uint64_t g_fail_t[NX_AUTH_GLOBAL];
@@ -56,11 +58,12 @@ static uint64_t g_locked_until;
 
 static struct auth_slot *slot_for(const char *ip, bool create)
 {
+	/* a stranger with many addresses must not push out the entries that matter: known addresses go last */
 	struct auth_slot *oldest = &slots[0];
 	for (int i = 0; i < NX_AUTH_SLOTS; i++) {
 		if (!strcmp(slots[i].ip, ip))
 			return &slots[i];
-		if (slots[i].last_seen < oldest->last_seen)
+		if (slots[i].known != oldest->known ? oldest->known : slots[i].last_seen < oldest->last_seen)
 			oldest = &slots[i];
 	}
 	if (!create)
@@ -73,18 +76,31 @@ static struct auth_slot *slot_for(const char *ip, bool create)
 bool nx_auth_allowed(const char *ip)
 {
 	uint64_t now = nx_now_us();
-	if (g_locked_until > now) {
-		NX_LOG("auth: global lockout active (%llu s left), rejecting %s",
-		       (unsigned long long)((g_locked_until - now) / 1000000), ip);
-		return false;
-	}
 	struct auth_slot *s = slot_for(ip ? ip : "?", false);
+	/* The lock for everybody is against guessing from many addresses. It must not lock the owner out, or anyone on the
+	 * network could do that at will: an address the owner has signed in from keeps only its own limit, and an address
+	 * without a failure may try, one of them every 10 s. That keeps guessing as slow as a complete lock would. */
+	static uint64_t fresh_t;
+	if (g_locked_until > now && !(s && s->known)) {
+		if ((s && (s->fails || s->lockouts)) || now - fresh_t < NX_AUTH_FRESH_US) {
+			NX_LOG("auth: too many failures from everywhere (%llu s left), rejecting %s",
+			       (unsigned long long)((g_locked_until - now) / 1000000), ip);
+			return false;
+		}
+		fresh_t = now;
+	}
 	if (s && s->locked_until > now) {
 		NX_LOG("auth: %s locked out for %llu more s", ip,
 		       (unsigned long long)((s->locked_until - now) / 1000000));
 		return false;
 	}
 	return true;
+}
+
+bool nx_auth_known(const char *ip)
+{
+	struct auth_slot *s = slot_for(ip ? ip : "?", false);
+	return s && s->known;
 }
 
 void nx_auth_result(const char *ip, bool ok)
@@ -95,6 +111,7 @@ void nx_auth_result(const char *ip, bool ok)
 	if (ok) {
 		s->fails = 0;
 		s->lockouts = 0;
+		s->known = true;
 		return;
 	}
 	if (!s->fails || now - s->first_fail > NX_AUTH_WINDOW_US) {

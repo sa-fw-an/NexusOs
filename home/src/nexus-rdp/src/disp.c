@@ -32,6 +32,8 @@ static UINT on_layout(DispServerContext *ctx, const DISPLAY_CONTROL_MONITOR_LAYO
 	       l.w, l.h);
 	if (p->sess)
 		nx_session_request_layout(p->sess, p, &l);
+	else
+		p->want = l; /* still waiting for its screens */
 	return CHANNEL_RC_OK;
 }
 
