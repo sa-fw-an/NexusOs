@@ -15,21 +15,32 @@ Item {
     // the dialog itself holds focus while the field is disabled (fingerprint step, a check in progress), so
     // Esc still cancels: a disabled field drops focus and Esc went nowhere
     focus: true
-    Component.onCompleted: if (!inputField.enabled) root.forceActiveFocus()
+    Component.onCompleted: if (inputField.enabled) inputField.forceActiveFocus(); else root.forceActiveFocus() // enabled: the prompt was there before the window (after a reload)
 
     Keys.onPressed: event => { // Esc to close
-        if (event.key === Qt.Key_Escape) {
-            PolkitService.cancel();
-        }
+        if (event.key === Qt.Key_Escape) root.cancel(event);
+    }
+    // one press answers one question: not passed on to the item behind, not repeated while held, not the next question that just came up
+    function cancel(event) {
+        if (event) event.accepted = true;
+        if (!fresh.running && !event?.isAutoRepeat) PolkitService.cancel();
     }
 
     property bool details: false
     function submit() {
-        if (!PolkitService.responseRequired || !PolkitService.interactionAvailable) return;
+        if (!PolkitService.responseRequired || !PolkitService.interactionAvailable || fresh.running) return;
         PolkitService.submit(inputField.text);
     }
+    Timer { id: fresh; interval: 300 } // an Enter meant for the question before does not answer this one
     Connections {
         target: PolkitService
+        // the next question: nothing typed for the one before may go to it
+        function onNextRequest() {
+            fresh.restart();
+            root.details = false;
+            inputField.text = "";
+            if (inputField.enabled) inputField.forceActiveFocus(); else root.forceActiveFocus();
+        }
         // a new request while the last dialog was still fading out uses the same field
         function onActiveChanged() {
             if (!PolkitService.active) return;
@@ -144,17 +155,18 @@ Item {
                 Layout.fillWidth: true
                 visible: supplementaryText.text.length > 0
                 spacing: Appearance.spacing.s
-                readonly property bool isError: PolkitService.supplementary.length > 0 ? PolkitService.supplementaryIsError : PolkitService.failed
+                readonly property bool isError: PolkitService.lockNote.length > 0 || (PolkitService.supplementary.length > 0 ? PolkitService.supplementaryIsError : PolkitService.failed)
                 MaterialSymbol {
                     iconSize: 20
-                    text: /finger/i.test(PolkitService.supplementary) ? "fingerprint" : parent.isError ? "error" : "info"
+                    text: PolkitService.lockNote.length === 0 && /finger/i.test(PolkitService.supplementary) ? "fingerprint" : parent.isError ? "error" : "info"
                     color: parent.isError ? Appearance.colors.colError : Appearance.colors.colPrimary
                 }
                 StyledText {
                     id: supplementaryText
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    text: PolkitService.supplementary.length > 0 ? PolkitService.supplementary
+                    text: PolkitService.lockNote.length > 0 ? (PolkitService.failed && PolkitService.lockedUntil === 0 ? Translation.tr("That didn't work. Try again.") + " " : "") + PolkitService.lockNote
+                        : PolkitService.supplementary.length > 0 ? PolkitService.supplementary
                         : PolkitService.failed ? Translation.tr("That didn't work. Try again.") : ""
                     font.pixelSize: Appearance.font.pixelSize.smallie
                     color: parent.isError ? Appearance.colors.colError : Appearance.colors.colOnLayer0
@@ -172,9 +184,7 @@ Item {
                 onAccepted: root.submit();
 
                 Keys.onPressed: event => { // Esc to close
-                    if (event.key === Qt.Key_Escape) {
-                        PolkitService.cancel();
-                    }
+                    if (event.key === Qt.Key_Escape) root.cancel(event);
                 }
             }
 
@@ -187,7 +197,7 @@ Item {
                 }
                 SettingsButton {
                     label: Translation.tr("Cancel")
-                    onClicked: PolkitService.cancel();
+                    onClicked: root.cancel();
                 }
                 SettingsButton {
                     enabled: PolkitService.interactionAvailable && PolkitService.responseRequired

@@ -8,7 +8,7 @@ import qs.modules.common.motion
 
 // NexusOS power menu button (SessionScreen.qml): a big round tonal button - circle at rest, a cookie
 // under the pointer / keyboard focus (MaterialShape morph), a red 3 s countdown ring while armed,
-// a muted cookie with a tooltip when disabled.
+// a muted circle with a tooltip when disabled.
 ColumnLayout {
     id: pc
     property var item: ({})
@@ -17,9 +17,10 @@ ColumnLayout {
     property real progress: 0
     readonly property bool disabled: pc.item.disabled ?? false
     readonly property bool hovered: mouse.containsMouse
+    readonly property bool marked: (pc.focused || pc.hovered) && !pc.disabled
     // (caelestia modules/session/Content.qml: `radius: pressed ? medium : ...` - a press tightens the
     // shape): the cookie and its icon squeeze while held and spring back on release; disabled ones don't react
-    readonly property bool pressed: mouse.pressed && !pc.disabled
+    readonly property bool pressed: mouse.containsPress && !pc.disabled
     signal clicked()
     spacing: Appearance.spacing.s
 
@@ -32,10 +33,11 @@ ColumnLayout {
             implicitSize: 88
             scale: pc.pressed ? 0.9 : 1
             Behavior on scale { Anim { type: Anim.FastSpatial } }
-            shape: (pc.disabled || pc.focused || pc.hovered || pc.armed) ? pc.item.shape : MaterialShape.Shape.Circle
+            // the cookie belongs to the button Enter presses: one that is off stays a plain circle
+            shape: pc.marked || pc.armed ? pc.item.shape : MaterialShape.Shape.Circle
             // M3 disabled spec: a disabled button keeps its container and only its content drops to 0.38
             // armed: a normal button; the ring, the label and the message carry the error colour
-            color: (pc.focused || pc.hovered) && !pc.disabled && !pc.armed ? Appearance.colors.colPrimaryContainer : Appearance.colors.colSecondaryContainer
+            color: pc.marked && !pc.armed ? Appearance.colors.colSelected : Appearance.colors.colSecondaryContainer
             Behavior on color { CAnim { baseDuration: Appearance.animation.motion.defaultEffects } }
         }
         MaterialSymbol {
@@ -47,7 +49,7 @@ ColumnLayout {
             Behavior on scale { Anim { type: Anim.FastSpatial } }
             opacity: pc.disabled ? 0.38 : 1
             color: pc.armed ? Appearance.colors.colError
-                : (pc.focused || pc.hovered) && !pc.disabled ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSecondaryContainer
+                : pc.marked ? Appearance.colors.colOnSelected : Appearance.colors.colOnSecondaryContainer
         }
         Shape { // 3 s countdown ring
             anchors.fill: parent

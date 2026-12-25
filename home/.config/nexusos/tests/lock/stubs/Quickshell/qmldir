@@ -6,3 +6,5 @@ LazyLoader 1.0 LazyLoader.qml
 PanelWindow 1.0 PanelWindow.qml
 Region 1.0 Region.qml
 ExclusionMode 1.0 ExclusionMode.qml
+ShellRoot 1.0 ShellRoot.qml
+SystemClock 1.0 SystemClock.qml

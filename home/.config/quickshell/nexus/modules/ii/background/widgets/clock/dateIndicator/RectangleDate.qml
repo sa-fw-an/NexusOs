@@ -16,6 +16,7 @@ Rectangle {
             family: Appearance.font.family.expressive
             pixelSize: 20
             weight: 1000
+            letterSpacing: Appearance.font.digitSpacing(20)
         }
     }
 }

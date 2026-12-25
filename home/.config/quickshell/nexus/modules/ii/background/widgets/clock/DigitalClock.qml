@@ -23,6 +23,7 @@ ColumnLayout {
             pixelSize: Config.options.background.widgets.clock.digital.font.size
             weight: Config.options.background.widgets.clock.digital.font.weight
             family: Config.options.background.widgets.clock.digital.font.family
+            letterSpacing: family === Appearance.font.family.expressive ? Appearance.font.digitSpacing(pixelSize) : 0
             variableAxes: ({
                     "wdth": Config.options.background.widgets.clock.digital.font.width,
                     "ROND": Config.options.background.widgets.clock.digital.font.roundness
@@ -44,6 +45,7 @@ ColumnLayout {
                 pixelSize: timeTextTop.font.pixelSize
                 weight: timeTextTop.font.weight
                 family: timeTextTop.font.family
+                letterSpacing: timeTextTop.font.letterSpacing
                 variableAxes: timeTextTop.font.variableAxes
             }
         }

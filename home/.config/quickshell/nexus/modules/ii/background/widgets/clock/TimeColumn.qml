@@ -29,10 +29,12 @@ Column {
 
             anchors.horizontalCenter: root.horizontalCenter
             color: root.color
+            leftPadding: font.letterSpacing // the space after the last digit, so the pair stays centred
             font {
                 family: Appearance.font.family.expressive
                 weight: Font.Bold
                 pixelSize: numberSize
+                letterSpacing: isAmPm ? 0 : Appearance.font.digitSpacing(numberSize)
             }
 
             Behavior on numberSize {

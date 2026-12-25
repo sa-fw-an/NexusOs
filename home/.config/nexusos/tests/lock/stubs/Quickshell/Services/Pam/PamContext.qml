@@ -14,7 +14,8 @@ QtObject {
     signal completed(int result)
     function start() { if (refuses) return false; if (!active) { starts++; active = true; } return true; }
     function abort() { active = false; }
-    function respond(t) {}
+    property string answered: ""
+    function respond(t) { answered = t; }
     function say(m, err) { message = m; messageIsError = err; pamMessage(); }
     function end(r) { active = false; completed(r); }       // what a live conversation does
     function lateEnd(r) { completed(r); }                   // an answer that slipped through anyway

@@ -26,4 +26,8 @@ is("list text but failed", e(1, "Fingerprints for user a", false), [false, false
 is("lock", L.onLockRequest(false, false, false), "lock"); is("pending", L.onLockRequest(false, false, true), "ignore");
 is("locked", L.onLockRequest(true, false, false), "ignore"); is("leaving", L.onLockRequest(true, true, false), "relock");
 is("restore", [L.restoredFailures(true, 4, 5), L.restoredFailures(false, 4, 5), L.restoredFailures(true, 99, 5), L.restoredFailures(true, undefined, 5), L.restoredFailures(true, -1, 5)], [4, 0, 5, 5, 5]);
+for (const [t, w] of [["open", "open"], ["open\n", "open"], ["standin", "standin"], ["standin-unsure\n", "standin-unsure"], ["standinx", "locked"], ["locked", "locked"], ["", "locked"], [undefined, "locked"], [null, "locked"], ["Open", "locked"], ["not open", "locked"]])
+    is(`state ${t}`, L.sessionState(t), w);
+for (const s of ["open", "locked", "standin", "standin-unsure", "", undefined]) for (const f of [true, false]) for (const o of [true, false, undefined]) for (const w of [true, false])
+    is(`start ${s} ${f} ${o} ${w}`, L.atStart(s, f, o, w), String(s).startsWith("standin") ? "wait" : s !== "open" ? "relock" : f && (o === true || w) ? "lock" : "open");
 console.log(`${n - bad} passed, ${bad} failed`); process.exit(bad ? 1 : 0);

@@ -18,14 +18,39 @@ Scope {
     property alias context: lockContext
     property Component sessionLockSurface: WlSessionLockSurface {
         id: sessionLockSurface
-        color: "transparent"
+        // Opaque: nothing of the desktop is behind it. The scene (clock, field) is drawn in it as well.
+        color: Qt.rgba(Appearance.colors.colLayer0.r, Appearance.colors.colLayer0.g, Appearance.colors.colLayer0.b, 1)
+        Item {
+            id: stage
+            anchors.fill: parent
+            Connections { target: stage.Window.window; function onFrameSwapped() { root.drawn = true; } }
+        }
+        LockBackdrop { anchors.fill: parent; targetSize: Qt.size(sessionLockSurface.width, sessionLockSurface.height) }
+        // Takes the keys from the first frame on, until the password field is loaded.
+        TextInput {
+            id: earlyKeys
+            anchors.fill: parent
+            opacity: 0
+            focus: true
+            enabled: !GlobalStates.screenLocked
+            readOnly: root.earlyEnter
+            echoMode: TextInput.NoEcho
+            inputMethodHints: Qt.ImhSensitiveData
+            activeFocusOnPress: true
+            Component.onCompleted: forceActiveFocus()
+            onTextChanged: if (enabled) root.earlyText = text
+            onActiveFocusChanged: if (activeFocus) root.freeKeys()
+            onAccepted: root.earlyEnter = true
+            Keys.onEscapePressed: clear()
+            Connections {
+                target: root
+                function onEarlyTextChanged() { if (earlyKeys.text !== root.earlyText) earlyKeys.text = root.earlyText; }
+            }
+        }
         Loader {
             active: GlobalStates.screenLocked
             anchors.fill: parent
-            opacity: active ? 1 : 0
-            Behavior on opacity {
-                animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-            }
+            // no fade here: the lock UI rises in by itself (a colour animation on opacity stood here and stopped at 0: no field)
             sourceComponent: root.lockSurface
             // NexusOS: each surface knows its output (the password UI goes where the keyboard is)
             onLoaded: if (item && item.hasOwnProperty("screenName")) item.screenName = Qt.binding(() => sessionLockSurface.screen?.name ?? "")
@@ -47,6 +72,32 @@ Scope {
         })
     }
 
+    // ---- the lock itself, separate from how it looks ----------------------------------------
+    // 1. The curtain covers the desktop. 2. The session lock, with an opaque surface that is cheap to draw. 3. Once that is
+    // on screen (from then on Hyprland draws nothing else, whatever becomes of this process) the scene is built in it.
+    // The keys are held from the key press on (custom/lock.lua), and nexus-lock, a process of its own, locks when this one
+    // dies or stands still before step 2.
+    property bool held: false       // the session lock is asked for: nothing may count the session as open
+    property string earlyText: ""
+    property bool earlyEnter: false
+    property bool keyLost: false // Hyprland swallowed a key between Super+L and the lock
+    // A lock surface has been on screen. "secure" alone is no proof: Hyprland also says it after 5 s without a picture.
+    property bool drawn: false
+    onDrawnChanged: if (drawn && held) sceneTimer.restart()
+    property bool curtainFull: false
+    readonly property bool covered: root.curtainFull || root.drawn // nothing of the desktop can be seen
+    // (custom/lock.lua hides the windows itself when this does not come in time)
+    onCoveredChanged: if (covered) Quickshell.execDetached(["hyprctl", "eval", "if NXCOVERED then NXCOVERED(true) end"])
+    function engage() {
+        curtainLockTimer.stop();
+        root.drawn = false;
+        root.held = true;
+        sceneLateTimer.restart();
+    }
+    Timer { id: sceneTimer; interval: 1; onTriggered: { sceneLateTimer.stop(); if (root.held) GlobalStates.screenLocked = true; } }
+    Timer { id: sceneLateTimer; interval: 700; onTriggered: sceneTimer.restart() } // no frame was reported (screens off)
+    function freeKeys() { Hyprland.dispatch('hl.dsp.submap("reset")'); } // the key grab of custom/lock.lua has done its work
+
     // This stores all the information shared between the lock surfaces on each screen.
     // https://github.com/quickshell-mirror/quickshell-examples/tree/master/lockscreen
     LockContext {
@@ -60,6 +111,12 @@ Scope {
                     root.everLocked = true;
                     lockContext.beginLock(root.restoredFailures);
                     root.restoredFailures = 0;
+                    const typed = root.earlyText, enter = root.earlyEnter;
+                    root.earlyText = "";
+                    root.earlyEnter = false;
+                    lockContext.incomplete = root.keyLost;
+                    if (typed.length > 0) lockContext.currentText = typed;
+                    if (enter) lockContext.tryUnlock();
                     if (Persistent.ready) Persistent.states.lockFingerFailures = lockContext.fingerFailures;
                 }
             }
@@ -102,8 +159,11 @@ Scope {
         GlobalStates.lastUnlockAt = Date.now();
         // Unlock the screen before exiting, or the compositor will display a
         // fallback lock you can't interact with.
+        root.held = false;
+        root.curtainFull = false;
         GlobalStates.screenLocked = false;
         GlobalStates.screenUnlocking = false;
+        Quickshell.execDetached([root.guard, "--opened"]); // its watch ends (it asks Hyprland whether that is true)
 
         // Reset
         lockContext.reset();
@@ -118,33 +178,48 @@ Scope {
 
     WlSessionLock {
         id: lock
-        locked: GlobalStates.screenLocked
+        locked: root.held || GlobalStates.screenLocked
         surface: root.sessionLockSurface
+        onSecureChanged: {
+            if (!secure) root.drawn = false;
+            // the watch, also when the lock came another way than Super+L (one at a time: a second one leaves again)
+            if (secure) Quickshell.execDetached([root.guard, "--held"]);
+        }
     }
+    readonly property bool asked: curtainLockTimer.running // the curtain closes, the lock follows
+    readonly property string guard: `${Quickshell.env("HOME")}/.local/bin/nexus-lock`
+    // for the guard: open | holding (asked for, not confirmed by Hyprland: for long means refused) | secure | waiting (for takeOver)
+    readonly property string lockState: root.held || root.asked ? (lock.secure && root.drawn ? "secure" : "holding") : root.waiting ? "waiting" : "open"
 
+    // withCurtain: false = at once, without the fade (session start, before a suspend)
     function lock(withCurtain = true) {
         if (Config.options.lock.useHyprlock) {
             Quickshell.execDetached(["bash", "-c", "pidof hyprlock || hyprlock"]);
             return;
         }
-        const what = Logic.onLockRequest(GlobalStates.screenLocked, GlobalStates.screenUnlocking, curtainLockTimer.running);
+        const what = Logic.onLockRequest(GlobalStates.screenLocked, GlobalStates.screenUnlocking, root.asked || root.held);
         if (what === "relock") lockContext.beginLock(); // asked to lock while the lock was leaving: it stays
         if (what !== "lock") return;
-        if (!withCurtain) {   // session start: nothing on screen to hide yet
-            GlobalStates.lockRevealed = true;
-            GlobalStates.screenLocked = true;
-            return;
-        }
-        GlobalStates.lockRevealed = false; // the lock UI rises in when the curtain lifts
-        // NexusOS: cover the screen with the lock's blurred scene first, then
-        // lock. While Hyprland waits for the lock surface it keeps drawing the
-        // normal desktop (session_lock_xray), which flashed the unlocked
-        // desktop for ~170 ms. The curtain (a normal overlay layer, which Hyprland keeps drawing while the lock is
-        // pending) hides that
-        // and is removed once the lock is up and drawn underneath.
+        root.earlyText = "";
+        root.earlyEnter = false;
+        root.keyLost = false;
+        root.curtainFull = false;
+        root.drawn = false;
+        Quickshell.execDetached([root.guard, ...(withCurtain ? [] : ["--cover"])]); // its own process: it goes on when this one stands still
+        GlobalStates.lockRevealed = false; // the lock UI rises in once its scene is there
+        if (!withCurtain) { root.engage(); return; }
         root.curtainKilled = false;
         root.curtainShown = true;
         curtainLockTimer.restart();
+    }
+
+    // The session is locked already, but not by this shell: the last one died, or the guard's stand-in was up.
+    property bool waiting: false
+    function relock() {
+        if (root.held) return;
+        root.waiting = false;
+        GlobalStates.lockRevealed = false;
+        root.engage();
     }
 
     // ---- NexusOS lock curtain ------------------------------------------------
@@ -154,7 +229,7 @@ Scope {
     property bool curtainKilled: false
     property bool curtainUp: false // any curtain window still mapped (set by the windows)
     Timer {
-        running: root.curtainUp && !GlobalStates.screenLocked && !curtainLockTimer.running && !curtainPreviewTimer.running
+        running: root.curtainUp && !root.held && !GlobalStates.screenLocked && !curtainLockTimer.running && !curtainPreviewTimer.running
         interval: 2000
         onTriggered: {
             console.warn("[LockScreen] curtain still up 2 s after unlock: removed");
@@ -165,20 +240,20 @@ Scope {
     Timer {   // failsafe: lock even if the curtain never reports fully shown
         id: curtainLockTimer
         interval: 700
-        onTriggered: GlobalStates.screenLocked = true
+        onTriggered: root.engage()
     }
     Timer {   // the curtain is fully opaque on screen -> lock one frame later
         id: curtainShownTimer
         interval: 34
         onTriggered: {
-            curtainLockTimer.stop();
-            GlobalStates.screenLocked = true;
+            root.curtainFull = true;
+            root.engage();
         }
     }
-    Timer {   // lock is up and drawn underneath -> lift the curtain, the lock UI rises in
+    Timer {   // the scene is there: it fades in, the lock UI rises in. The curtain is behind the lock now: gone at once
         id: curtainLiftTimer
-        interval: 450 // the desktop layer's first full-size lock blur takes a moment on this GPU
-        onTriggered: { root.curtainShown = false; GlobalStates.lockRevealed = true; }
+        interval: 60
+        onTriggered: { root.curtainShown = false; root.curtainKilled = true; GlobalStates.lockRevealed = true; root.freeKeys(); }
     }
     Timer {
         id: curtainPreviewTimer
@@ -192,14 +267,14 @@ Scope {
     }
     Connections {
         target: lock
-        function onSecureChanged() {
-            if (lock.secure && root.curtainShown) curtainLiftTimer.restart();
-        }
+        function onSecureChanged() { root.liftWhenReady(); }
     }
+    function liftWhenReady() { if (lock.secure && GlobalStates.screenLocked && !GlobalStates.lockRevealed) curtainLiftTimer.restart(); }
     Connections {
         target: GlobalStates
         function onScreenLockedChanged() {
             if (!GlobalStates.screenLocked) { root.curtainShown = false; GlobalStates.lockRevealed = true; }
+            else root.liftWhenReady();
         }
     }
     Variants {
@@ -246,8 +321,20 @@ Scope {
         function activate(): void {
             root.lock();
         }
+        function cover(): void { // before a suspend: Hyprland's "locked" then also means "nothing to see"
+            root.lock(false);
+        }
+        function state(): string {
+            return root.lockState;
+        }
+        function covered(): bool {
+            return root.covered;
+        }
+        function recheck(): void { // the stand-in is gone: was it unlocked?
+            root.recheck();
+        }
         function isLocked(): bool {
-            return GlobalStates.screenLocked;
+            return root.held || GlobalStates.screenLocked;
         }
         function wasLocked(): bool {
             return root.everLocked;
@@ -339,40 +426,87 @@ Scope {
     }
 
     GlobalShortcut {
+        name: "lockKeyLost"
+        description: "A key was pressed between Super+L and the lock screen (custom/lock.lua)"
+
+        onPressed: {
+            root.keyLost = true;
+            if (GlobalStates.screenLocked) lockContext.incomplete = true;
+        }
+    }
+
+    GlobalShortcut {
         name: "lockFocus"
         description: "Re-focuses the lock screen. This is because Hyprland after waking up for whatever reason"
             + "decides to keyboard-unfocus the lock screen"
 
         onPressed: {
+            DateTime.refresh();
             lockContext.shouldReFocus();
-            lockContext.someoneIsHere(); // (hypridle calls this after a suspend)
+            lockContext.wokeUp(); // (hypridle calls this after a suspend)
         }
     }
 
     Timer {
         id: desktopGateTimer
-        interval: 600 // let the lock surface map (lock no longer pending) before the desktop panels load
+        running: GlobalStates.screenLocked && !GlobalStates.desktopGateOpen && root.sessionState !== ""
+        interval: 600 // the lock is on screen: now the desktop panels may load
         onTriggered: GlobalStates.desktopGateOpen = true
     }
 
+    // Is the session locked right now? Hyprland knows; our own notes may be older than the last lock or unlock.
+    // No answer counts as locked.
+    property string sessionState: "" // "" | locked | standin (the guard's own lock screen is up; -unsure: Hyprland did not say locked) | open
+    // This shell has seen Hyprland locked with the stand-in up. "open" after that can only mean: the stand-in was given the
+    // password (Hyprland ends a lock for nobody else, and this shell does not outlive its Hyprland). Never from a file.
+    property bool standinHeld: false
+    Process {
+        id: askState
+        running: true
+        command: [root.guard, "--state"]
+        stdout: StdioCollector { id: stateAnswer }
+        onExited: { root.sessionState = Logic.sessionState(stateAnswer.text); root.initIfReady(); }
+    }
+    Timer { // (it gives up by itself after 2 s; this is for a guard that is missing or hangs)
+        running: root.sessionState === ""
+        interval: 4000
+        onTriggered: { root.sessionState = "locked"; root.initIfReady(); }
+    }
+    Timer { // the stand-in keeps the screen until the password; look for ourselves in case it is gone
+        running: root.waiting
+        interval: 5000
+        repeat: true
+        onTriggered: root.recheck()
+    }
+
+    function recheck() { if (root.waiting) { root.initDone = false; askState.running = true; } }
+
     property bool initDone: false
     function initIfReady() {
-        if (root.initDone || !Config.ready || !Persistent.ready) return;
+        if (root.initDone || !Config.ready || !Persistent.ready || root.sessionState === "") return;
         root.initDone = true;
         // NexusOS: lock at session start (boot autologin), and re-lock if the
         // shell was restarted while the screen was locked.
-        if ((Config.options.lock.launchOnStartup && Persistent.isNewHyprlandInstance)
-                || Persistent.states.screenLocked) {
-            root.restoredFailures = Logic.restoredFailures(Persistent.states.screenLocked,
-                Persistent.states.lockFingerFailures, lockContext.fingerMaxFailures);
-            root.lock(false);
-            desktopGateTimer.start();
-        } else {
+        const what = Logic.atStart(root.sessionState, Persistent.isNewHyprlandInstance && !root.standinHeld, Config.options.lock.launchOnStartup, Persistent.states.screenLocked);
+        console.info(`[LockScreen] start: session ${root.sessionState} -> ${what}`);
+        if (what === "wait") { root.waiting = true; if (root.sessionState === "standin") root.standinHeld = true; return; }
+        root.waiting = false;
+        if (what === "open") {
+            Persistent.states.screenLocked = false; // (the shell that wrote it died locked: the next login would lock once more)
             GlobalStates.desktopGateOpen = true;
-            KeyringStorage.fetchKeyringData();
+            // only the chat keys are in it: without AI, a keyring that the login did not unlock must not ask for a password
+            if (Config.options.policies.ai !== 0) KeyringStorage.fetchKeyringData();
+            return;
         }
+        root.restoredFailures = Logic.restoredFailures(Persistent.states.screenLocked,
+            Persistent.states.lockFingerFailures, lockContext.fingerMaxFailures);
+        if (what === "relock") root.relock(); else root.lock(false); // the desktop panels load once that lock is on screen
     }
-    Component.onCompleted: root.initIfReady()
+    Component.onCompleted: {
+        // hyprland/general.lua says the same from the next login on; this session may still have the old value
+        Quickshell.execDetached(["hyprctl", "eval", "hl.config({ misc = { session_lock_xray = false } })"]);
+        root.initIfReady();
+    }
     Connections {
         target: Config
         function onReadyChanged() {

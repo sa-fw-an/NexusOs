@@ -86,30 +86,19 @@ ColumnLayout {
                 }
                 AiMessageControlButton {
                     id: saveCodeButton
-                    buttonIcon: activated ? "check" : "save"
+                    buttonIcon: "save"
 
                     onClicked: {
-                        const downloadPath = FileUtils.trimFileProtocol(Directories.downloads)
-                        Quickshell.execDetached(["bash", "-c", 
-                            `echo '${StringUtils.shellSingleQuoteEscape(segmentContent)}' > '${downloadPath}/code.${segmentLang || "txt"}'`
-                        ])
-                        Quickshell.execDetached(["notify-send", 
-                            Translation.tr("Code saved to file"), 
-                            Translation.tr("Saved to %1").arg(`${downloadPath}/code.${segmentLang || "txt"}`),
-                            "-a", "Shell"
-                        ])
-                        saveCodeButton.activated = true
-                        saveIconTimer.restart()
+                        // the language comes from the answer: letters and digits only. A new name instead of replacing
+                        // an older file, and "saved" only once it is
+                        const ext = `${segmentLang ?? ""}`.replace(/[^A-Za-z0-9_+-]/g, "") || "txt"
+                        Quickshell.execDetached(["bash", "-c", `mkdir -p "$1" 2>/dev/null; set -C; f="$1/code.$2"; n=2
+until (: > "$f") 2>/dev/null; do [ -e "$f" ] || { "$4" --say "$6" "$1"; exit 1; }; f="$1/code-$n.$2"; n=$((n + 1)); done
+if printf '%s\\n' "$3" >| "$f"; then notify-send -a Files -h "string:x-nexus-file:$f" -- "$5" "\${f##*/}"; else rm -f "$f"; "$4" --say "$6" "$1"; fi`,
+                            "nexus-save", FileUtils.trimFileProtocol(Directories.downloads), ext, segmentContent, Quickshell.env("HOME") + "/.local/bin/nexus-do",
+                            `${Translation.tr("Code saved to file")}`, `${Translation.tr("The code was not saved")}`])
                     }
 
-                    Timer {
-                        id: saveIconTimer
-                        interval: 1500
-                        repeat: false
-                        onTriggered: {
-                            saveCodeButton.activated = false
-                        }
-                    }
                     StyledToolTip {
                         text: Translation.tr("Save to Downloads")
                     }
@@ -209,13 +198,14 @@ ColumnLayout {
                         id: codeTextArea
                         Layout.fillWidth: true
                         readOnly: !editing
+                        activeFocusOnTab: editing // only shown: Tab goes past it
                         selectByMouse: enableMouseSelection || editing
                         renderType: Text.NativeRendering
                         font.family: Appearance.font.family.monospace
                         font.hintingPreference: Font.PreferNoHinting // Prevent wrong bold text
                         font.pixelSize: Appearance.font.pixelSize.small
-                        selectedTextColor: Appearance.m3colors.m3onSecondaryContainer
-                        selectionColor: Appearance.colors.colSecondaryContainer
+                        selectedTextColor: Appearance.colors.colOnSelected
+                        selectionColor: Appearance.colors.colSelected
                         color: messageData.thinking ? Appearance.colors.colSubtext : Appearance.colors.colOnLayer1
 
                         text: segmentContent
@@ -224,7 +214,7 @@ ColumnLayout {
                         }
 
                         Keys.onPressed: (event) => {
-                            if (event.key === Qt.Key_Tab) {
+                            if (event.key === Qt.Key_Tab && !codeTextArea.readOnly) {
                                 // Insert 4 spaces at cursor
                                 const cursor = codeTextArea.cursorPosition;
                                 codeTextArea.insert(cursor, "    ");

@@ -10,5 +10,6 @@ QtObject {
     property bool lockRevealed: true
     property bool lockPreviewOpen: false
     property bool desktopGateOpen: false
+    property bool lockSceneUp: false
     signal justUnlocked()
 }

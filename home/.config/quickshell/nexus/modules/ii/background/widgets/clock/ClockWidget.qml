@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs
 import qs.services
 import qs.services.pulse
@@ -21,9 +22,17 @@ AbstractBackgroundWidget {
     property bool held: false
     property var land: null
     readonly property bool elsewhere: land !== null && Math.abs(land.x - grab.itemX) + Math.abs(land.y - grab.itemY) > 2
-    animateXPos: !held
-    animateYPos: !held
-    acceptedButtons: held ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton // a right click opens the desktop menu, as before
+    property bool carried: false // the same, but changed first: the place and its animation both hung on `held`, and the
+                                 // place was quicker, so a widget let go jumped home in one frame instead of gliding
+    animateXPos: !carried
+    animateYPos: !carried
+    function letGo() { carried = false; held = false; land = null; }
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    onClicked: mouse => { // its own menu, like the other widgets
+        if (mouse.button !== Qt.RightButton || grab.swallow || GlobalStates.screenLocked) return;
+        const at = root.mapToItem(null, mouse.x, mouse.y);
+        WidgetRegistry.requestMenu("clock", root.QsWindow.window?.screen?.name ?? "", at.x, at.y);
+    }
     function stopMove() { grab.cancel(); }
     onHeldChanged: WidgetRegistry.clockHeld = held ? root : null
     Component.onDestruction: if (WidgetRegistry.clockHeld === root) WidgetRegistry.clockHeld = null
@@ -35,10 +44,10 @@ AbstractBackgroundWidget {
         area: root
         space: root.parent
         armed: root.placementStrategy === "free" && !GlobalStates.screenLocked
-        onStarted: root.held = true
+        onStarted: { root.carried = true; root.held = true; }
         onMoved: root.land = WidgetRegistry.clockPlace(itemX, itemY, root.width, root.height, root.scaledScreenWidth, root.scaledScreenHeight)
-        onDropped: { if (root.land) WidgetRegistry.moveClock(root.land.x, root.land.y); root.held = false; root.land = null; }
-        onCancelled: { root.held = false; root.land = null; }
+        onDropped: { if (root.land) WidgetRegistry.moveClock(root.land.x, root.land.y); root.letGo(); }
+        onCancelled: root.letGo()
     }
     Rectangle {
         visible: root.held && root.land !== null && root.elsewhere

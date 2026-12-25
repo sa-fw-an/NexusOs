@@ -1,5 +1,7 @@
 import qs
 import qs.services
+import qs.services.session
+import qs.modules.common.widgets.surface
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
@@ -17,9 +19,9 @@ import Quickshell.Hyprland
  * NexusOS session / power menu, in the clock language: a row of big round tonal buttons that morph
  * into cookies under the pointer or keyboard focus (inspiration ec9a7208).
  *   Lock · Log out · Sleep (off: this laptop is a server) · Restart · Shut down · ⋯ (Restart to firmware)
- *   - Log out, Restart, Shut down, firmware ask twice: the first press arms the button (it turns red
- *     and a 3 s ring counts down, then it acts); a second press acts at once; Esc, a click outside or
- *     moving away disarms.
+ *   - Log out, Restart, Shut down, firmware ask twice: the first press arms the button (it turns red) and shows
+ *     "Shut down now" and "Cancel"; a second press or that button acts; Esc, a click outside or moving away disarms.
+ *     Nothing ever happens by itself. Programs with unsaved work are waited for (services/session/EndSession.qml).
  *   - ← → (and Tab) move, Enter / Space press, Esc disarms or closes. Opens on the active screen
  *     over a compositor-blurred scrim (layer rule quickshell:session).
  *   - warns when SSH / Remote Desktop sessions are connected (RemoteSessions), downloads, package manager.
@@ -109,7 +111,6 @@ Scope {
             // ---- state ------------------------------------------------------------------
             property int current: 0
             property string armed: ""      // id counting down
-            property double armedAt: 0
             property bool moreOpen: false
             readonly property bool isPreview: root.preview
 
@@ -124,36 +125,22 @@ Scope {
                 sessionRoot.current = i;
                 sessionRoot.disarm();
             }
-            function disarm() { sessionRoot.armed = ""; countdown.stop(); }
+            function disarm() { sessionRoot.armed = ""; }
             function press(id) {
                 if (sessionRoot.leaving) return;
                 const it = root.items.find(x => x.id === id) ?? { id: id, confirm: true };
                 if (it.disabled) return;
                 if (id === "more") { sessionRoot.moreOpen = !sessionRoot.moreOpen; sessionRoot.disarm(); return; }
                 if (it.confirm || id === "firmware") {
-                    // second press acts now, but only a deliberate one (not within 400 ms of arming)
-                    if (sessionRoot.armed === id) {
-                        if (Date.now() - sessionRoot.armedAt < 400) return;
-                        countdown.stop(); root.act(id); return;
-                    }
-                    sessionRoot.armedAt = Date.now();
-                    sessionRoot.armed = id;
-                    countdown.restart();
+                    sessionRoot.armed = id; // the answer is given with the two buttons only: a second press here may be a double click
                     return;
                 }
                 root.act(id);
             }
-            property real countdownProgress: 0 // 0..1 of the 3 s
-            // the 3 s countdown acted on its own even with the package manager running (a restart in the
-            // middle of pacman can leave a broken system) or a download / remote session about to be cut. Then it
-            // waits for a second, explicit press (GNOME's end-session dialog lists what blocks it and waits;
-            // macOS asks to confirm when apps object).
-            readonly property bool risky: SessionWarnings.packageManagerRunning || SessionWarnings.downloadRunning
-                || (sessionRoot.armed !== "logout" && (RemoteSessions.ssh > 0 || RemoteSessions.rdp > 0))
-            readonly property bool waiting: sessionRoot.armed !== ""
-                && (sessionRoot.risky || (sessionRoot.countdownProgress >= 1 && !sessionRoot.leaving)) // also once the risk is gone: never by itself
-            // opened from the Dashboard power row with an action pre-armed (countdown + warnings)
-            Component.onCompleted: sessionRoot.takeArm()
+            // opened from the Dashboard power row with an action pre-armed (question + warnings)
+            Component.onCompleted: { sessionRoot.takeArm(); Qt.callLater(sessionRoot.focusRight); }
+            // a question that is there from the start (Dashboard) has the focus on Cancel too
+            function focusRight() { (sessionRoot.armed !== "" ? cancelButton : keys).forceActiveFocus(Qt.TabFocusReason); }
             function takeArm() {
                 const id = GlobalStates.sessionArm;
                 GlobalStates.sessionArm = "";
@@ -162,17 +149,6 @@ Scope {
                 sessionRoot.current = i;
                 sessionRoot.press(id);
             }
-            NumberAnimation {
-                id: countdown
-                target: sessionRoot
-                property: "countdownProgress"
-                from: 0; to: 1
-                duration: 3000 // motion-lint: ignore (hold-to-confirm countdown: functional timing)
-                onFinished: {
-                    if (!sessionRoot.leaving && sessionRoot.armed !== "" && sessionRoot.countdownProgress >= 1 && !sessionRoot.risky) root.act(sessionRoot.armed);
-                }
-            }
-
             // ---- scrim ----------------------------------------------------------------------
             Rectangle {
                 id: scrim
@@ -192,9 +168,17 @@ Scope {
             Item {
                 id: keys
                 focus: true
-                Component.onCompleted: forceActiveFocus()
+                Component.onCompleted: sessionRoot.focusRight()
                 Keys.onPressed: event => {
                     if (event.isAutoRepeat) { event.accepted = true; return; } // a held key never confirms anything
+                    if (sessionRoot.armed !== "") { // the question: Cancel has the focus, arrows or Tab go to the other answer
+                        if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space].includes(event.key)) return; // the button's own
+                        if ([Qt.Key_Left, Qt.Key_Right, Qt.Key_Tab, Qt.Key_Backtab].includes(event.key)) {
+                            (cancelButton.activeFocus ? goButton : cancelButton).forceActiveFocus(Qt.TabFocusReason);
+                            event.accepted = true;
+                            return;
+                        }
+                    }
                     if (event.key === Qt.Key_Escape) {
                         if (sessionRoot.armed !== "") sessionRoot.disarm();
                         else if (sessionRoot.moreOpen) sessionRoot.moreOpen = false;
@@ -214,7 +198,7 @@ Scope {
                         sessionRoot.disarm();
                     } else if (root.mnemonics[event.key] !== undefined && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
                         // wlogout / macOS power dialog letters: L lock, E log out, R restart, S shut down. They
-                        // focus + press the button like a click, so the 3 s confirm still applies.
+                        // focus + press the button like a click, so the question still comes.
                         const i = root.items.findIndex(x => x.id === root.mnemonics[event.key]);
                         sessionRoot.moreOpen = false;
                         if (sessionRoot.current !== i) { sessionRoot.current = i; sessionRoot.disarm(); }
@@ -264,7 +248,7 @@ Scope {
                             item: modelData
                             focused: sessionRoot.current === index
                             armed: sessionRoot.armed === modelData.id
-                            progress: sessionRoot.waiting ? 1 : sessionRoot.countdownProgress
+                            progress: 1
                             onHoveredChanged: if (hovered && !(modelData.disabled ?? false)) { if (sessionRoot.current !== index) { sessionRoot.current = index; sessionRoot.disarm(); } }
                             onClicked: { sessionRoot.current = index; sessionRoot.press(modelData.id); }
                         }
@@ -292,8 +276,7 @@ Scope {
                         }
                         StyledText {
                             text: sessionRoot.armed === "firmware"
-                                ? (sessionRoot.waiting ? Translation.tr("Restart to firmware? Press again to confirm")
-                                    : Translation.tr("Restarting to firmware in %1 s · press again").arg(Math.max(1, Math.ceil(3 - 3 * sessionRoot.countdownProgress))))
+                                ? Translation.tr("Restart to firmware?")
                                 : Translation.tr("Restart to firmware")
                             font.pixelSize: Appearance.font.pixelSize.normal
                             color: sessionRoot.armed === "firmware" ? Appearance.colors.colError : Appearance.colors.colOnSurface
@@ -323,12 +306,35 @@ Scope {
                     readonly property bool cutsAll: ["sleep", "restart", "shutdown", "firmware"].includes(at)
                     Layout.preferredHeight: Math.max(implicitHeight, statusMetrics.height)
                     FontMetrics { id: statusMetrics; font.pixelSize: Appearance.font.pixelSize.normal }
-                    text: armedItem ? (sessionRoot.waiting
-                            ? Translation.tr("%1? Press again to confirm · Esc to cancel").arg(armedItem.label) + (remote ? " · " + remote : "")
-                            : Translation.tr("%1 in %2 s · press again to go now · Esc to cancel").arg(armedItem.label).arg(Math.max(1, Math.ceil(3 - 3 * sessionRoot.countdownProgress))))
-                        : remote
+                    text: armedItem ? Translation.tr("%1? Open programs are asked to close first.").arg(armedItem.label) + (remote ? " · " + remote : "") : remote
                     font.pixelSize: Appearance.font.pixelSize.normal
-                    color: armedItem ? Appearance.colors.colError : Appearance.colors.colOnSurface
+                    color: Appearance.colors.colOnSurface
+                }
+                RowLayout { // the way back is always in sight; the row keeps its height, so the buttons above never move
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredHeight: Appearance.sizes.controlHeight
+                    spacing: Appearance.spacing.s
+                    readonly property string what: root.items.find(x => x.id === sessionRoot.armed)?.label ?? Translation.tr("Restart to firmware")
+                    SettingsButton {
+                        visible: sessionRoot.armed !== ""
+                        id: cancelButton
+                        question: true
+                        label: Translation.tr("Cancel")
+                        activeFocusOnTab: false
+                        Keys.forwardTo: [keys]
+                        onVisibleChanged: sessionRoot.focusRight()
+                        onClicked: sessionRoot.hide()
+                    }
+                    SettingsButton {
+                        visible: sessionRoot.armed !== ""
+                        label: Translation.tr("%1 now").arg(parent.what)
+                        id: goButton
+                        question: true
+                        destructive: true
+                        activeFocusOnTab: false
+                        Keys.forwardTo: [keys]
+                        onClicked: root.act(sessionRoot.armed)
+                    }
                 }
 
                 ColumnLayout {
@@ -416,10 +422,30 @@ Scope {
         }
     }
 
+    LazyLoader { // a program has unsaved work
+        active: EndSession.waiting && !GlobalStates.screenLocked
+        component: LeavingCard {}
+    }
+
+    Timer { // from the lock screen: nobody can answer the program there, so nothing is lost and it is said
+        interval: 4000
+        running: EndSession.waiting && GlobalStates.screenLocked
+        onTriggered: {
+            const names = EndSession.blockers.map(b => b.name).join(", ");
+            EndSession.cancel();
+            Quickshell.execDetached(["notify-send", "-a", "NexusOS", "-u", "critical", "-i", "dialog-warning", Translation.tr("The computer stays on"),
+                names ? Translation.tr("Not saved yet: %1. Unlock, save your work and try again.").arg(names) : EndSession.unknown ? Translation.tr("The desktop does not say which programs are open. Unlock and try again.") : Translation.tr("Programs are being installed. Try again in a few minutes.")]);
+        }
+    }
+
     IpcHandler {
         target: "session"
         function toggle(): void { root.preview = false; GlobalStates.sessionOpen = !GlobalStates.sessionOpen; }
         function close(): void { GlobalStates.sessionOpen = false; }
+        // log out / restart / shut down at once, but never over unsaved work (the shortcut with five keys)
+        function leave(id: string): void { if (["logout", "restart", "shutdown"].includes(id)) Session.powerAction(id); }
+        // from a key (scripts/session/leave-key.sh), with the second it was pressed: a shell that was frozen must not start leaving later
+        function leaveAt(id: string, at: string): void { if (Math.abs(Date.now() / 1000 - Number(at)) < 5) leave(id); }
         function open(): void { root.preview = false; GlobalStates.sessionOpen = true; }
         // dry run: opens the menu but never runs anything (QA, screenshots)
         function preview(): void { root.preview = true; root.lastPreviewAction = ""; GlobalStates.sessionOpen = true; }

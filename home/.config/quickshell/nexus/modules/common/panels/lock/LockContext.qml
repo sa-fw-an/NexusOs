@@ -33,6 +33,7 @@ Scope {
         root.lockEpoch += 1;
         GlobalStates.screenUnlocking = false;
         root.reset();
+        root.incomplete = false;
         root.resetFinger();
         root.fingerFailures = failures;
         root.tryFingerUnlock();
@@ -201,6 +202,8 @@ Scope {
     function reset() {
         root.resetTargetAction();
         root.clearText();
+        root.nextText = "";
+        root.nextEntries = [];
         root.unlockInProgress = false;
         root.failureReason = "";
         root.grantedBy = "";
@@ -233,11 +236,47 @@ Scope {
         passwordClearTimer.restart();
     }
 
+    // Typed while a password is being checked (LockSurface's second input): the next entry, not lost letters. A right password
+    // throws it away with everything else (reset).
+    property string nextText: ""
+    property var nextEntries: [] // finished with Enter, in the order they were typed; nextText is the one still being typed
+    function queueNext() {
+        if (root.nextText.length > 0) root.nextEntries = [...root.nextEntries, root.nextText];
+        root.nextText = "";
+    }
+    function takeNext() {
+        const locked = root.failureReason !== ""; // an account that is locked is not asked: only waiting helps. The newest entry stays in the field
+        if (root.nextEntries.length > 0 && !(locked && root.nextText.length > 0)) {
+            const entry = root.nextEntries[locked ? root.nextEntries.length - 1 : 0];
+            root.nextEntries = locked ? [] : root.nextEntries.slice(1);
+            root.currentText = entry;
+            if (!locked) root.tryUnlock();
+            if (root.unlockInProgress || root.nextText.length === 0) return;
+        }
+        root.nextEntries = [];
+        const text = root.nextText;
+        root.nextText = "";
+        if (text.length > 0) root.currentText = text;
+    }
+
+    // Letters of this entry were lost (typed in the moment of locking): Enter clears it. pam_faillock would count it as wrong.
+    property bool incomplete: false
+    Timer {
+        running: root.incomplete && root.currentText.length === 0
+        interval: 2000
+        onTriggered: root.incomplete = false
+    }
+
     function tryUnlock(alsoInhibitIdle = false) {
         // NexusOS: Enter on an empty field does nothing (GNOME / macOS). PAM would fail it, and pam_faillock
         // counts that as a wrong password: three stray Enters locked the account for 10 minutes.
         if (root.currentText.length === 0 || root.unlockInProgress) return;
         if (!GlobalStates.screenLocked || GlobalStates.screenUnlocking) return;
+        if (root.incomplete) {
+            root.incomplete = false;
+            root.currentText = "";
+            return;
+        }
         root.alsoInhibitIdle = alsoInhibitIdle;
         root.pamLastMessage = "";
         root.unlockInProgress = true;
@@ -253,6 +292,7 @@ Scope {
             root.unlockInProgress = false;
             root.clearText();
             root.shouldReFocus();
+            root.takeNext();
         }
     }
 
@@ -365,6 +405,7 @@ Scope {
                 GlobalStates.screenUnlockFailed = false; // edge, so a repeat failure re-triggers the feedback
                 GlobalStates.screenUnlockFailed = true;
                 root.showFailure = true;
+                root.takeNext();
             }
         }
     }

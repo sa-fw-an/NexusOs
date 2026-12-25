@@ -28,11 +28,13 @@ Item {
         id: bubbleText
         z: 6
         anchors.centerIn: parent
+        leftPadding: font.letterSpacing
         color: root.isMonth ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnTertiaryContainer
         font {
             family: Appearance.font.family.expressive
             pixelSize: root.isMonth ? 19 : 30
             weight: Font.Black
+            letterSpacing: root.isMonth ? 0 : Appearance.font.digitSpacing(30)
         }
     }
 }

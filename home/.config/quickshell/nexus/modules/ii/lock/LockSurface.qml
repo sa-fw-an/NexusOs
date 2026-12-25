@@ -4,6 +4,7 @@ import QtQuick.Window
 import qs.modules.common.effects
 import qs
 import qs.services
+import qs.services.session
 import qs.modules.common
 import qs.modules.common.motion
 import qs.modules.common.widgets
@@ -83,6 +84,7 @@ MouseArea {
 
     // Force focus on entry (the power menu keeps it while open)
     function forceFieldFocus() {
+        if (root.busy) { nextInput.forceActiveFocus(); return; } // (the field is off: the release of Enter sent the next letters nowhere)
         if (root.powerMenuOpen) powerMenu.forceActiveFocus();
         else passwordBox.forceActiveFocus();
     }
@@ -261,6 +263,7 @@ MouseArea {
             return;
         }
         root.context.resetClearTimer();
+        if (root.busy) { nextInput.forceActiveFocus(); return; }
         if (event.key === Qt.Key_Control) {
             root.ctrlHeld = true;
         }
@@ -280,11 +283,12 @@ MouseArea {
         if (!powerButton.activeFocus) forceFieldFocus();
     }
 
-    // ---- preview-only stand-in for the desktop layer's lock scene --------------------------
-    Loader {
+    // ---- the scene: clock and "Locked" pill on the blurred wallpaper (the lock surface has the wallpaper already) ----
+    LockPreviewScene {
         anchors.fill: parent
-        active: root.preview
-        source: "LockPreviewScene.qml"
+        backdrop: root.preview
+        opacity: root.preview || root.revealed ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } } // motion-lint: ignore (as the lock curtain)
         z: -1
     }
 
@@ -459,6 +463,7 @@ MouseArea {
                 : passwordBox.lockedOut ? (passwordBox.lockoutMinutes > 0
                     ? Translation.tr("Too many tries · wait %1 min").arg(passwordBox.lockoutMinutes) : Translation.tr("Too many tries · wait a few minutes"))
                 : passwordBox.errorShown ? (root.capsOn ? Translation.tr("Incorrect password · Caps Lock is on") : Translation.tr("Incorrect password"))
+                : root.leaveNotice !== "" ? root.leaveNotice
                 : passwordBox.armedAction === LockContext.ActionEnum.Poweroff ? Translation.tr("Password to shut down")
                 : passwordBox.armedAction === LockContext.ActionEnum.Reboot ? Translation.tr("Password to restart")
                 : passwordBox.armedAction === LockContext.ActionEnum.RebootFirmware ? Translation.tr("Password to restart to firmware")
@@ -466,7 +471,7 @@ MouseArea {
                 : root.fingerNotice.length > 0 ? root.fingerNotice
                 : (!root.preview && root.context.fingerState === "lockedOut") ? Translation.tr("Use your password")
                 : Translation.tr("Enter password")
-            placeholderTextColor: (passwordBox.errorShown || passwordBox.lockedOut || root.fingerNoticeIsError)
+            placeholderTextColor: (passwordBox.errorShown || passwordBox.lockedOut || root.leaveNotice !== "" || root.fingerNoticeIsError)
                 ? Appearance.colors.colError : Appearance.colors.colSubtext
             colBackground: passwordBox.errorShown ? Qt.tint(Appearance.colors.colLayer1, Qt.alpha(Appearance.colors.colError, 0.14)) : Appearance.colors.colLayer1
             Behavior on colBackground { CAnim { baseDuration: 160 } }
@@ -484,6 +489,7 @@ MouseArea {
             inputMethodHints: Qt.ImhSensitiveData
 
             // Synchronizing (across monitors) and unlocking
+            Component.onCompleted: if (!root.preview) text = root.context.currentText // typed before this field existed
             onTextChanged: if (!root.preview) root.context.currentText = this.text
             onAccepted: {
                 if (root.preview || root.releasing) return;
@@ -585,6 +591,20 @@ MouseArea {
         id: errorHold
         interval: 1400
         onTriggered: passwordBox.errorShown = false
+    }
+    // While a password is checked the field is off. What is typed then is the next entry (LockContext.takeNext): dropped
+    // letters made a right password a wrong try.
+    TextInput {
+        id: nextInput
+        opacity: 0
+        width: 1
+        enabled: root.busy
+        echoMode: TextInput.NoEcho
+        inputMethodHints: Qt.ImhSensitiveData
+        onEnabledChanged: { text = enabled ? root.context.nextText : ""; if (enabled) forceActiveFocus(); else if (!root.preview) root.forceFieldFocus(); }
+        onTextChanged: if (enabled) root.context.nextText = text
+        onAccepted: { root.context.queueNext(); clear(); }
+        Keys.onEscapePressed: { root.context.nextEntries = []; clear(); }
     }
     function showPasswordFail() {
         root.forceFieldFocus(); // the field was disabled while PAM checked: that dropped its focus
@@ -748,6 +768,20 @@ MouseArea {
             }
         }
     }
+
+    // Restart or shut down with unsaved work: it does not happen (sessionScreen/SessionScreen.qml), and this says why.
+    property string leaveNotice: ""
+    Connections {
+        target: EndSession
+        enabled: !root.preview
+        function onWaitingChanged() {
+            if (!EndSession.waiting || !GlobalStates.screenLocked) return;
+            root.leaveNotice = EndSession.installing ? Translation.tr("Installing · try again later")
+                : EndSession.unknown ? Translation.tr("Not certain that all is saved · unlock first") : Translation.tr("Unsaved work · unlock first");
+            leaveNoticeTimer.restart();
+        }
+    }
+    Timer { id: leaveNoticeTimer; interval: 15000; onTriggered: root.leaveNotice = "" }
 
     // ---- Power menu (one button -> popover above it) -----------------------
     property bool powerMenuOpen: false

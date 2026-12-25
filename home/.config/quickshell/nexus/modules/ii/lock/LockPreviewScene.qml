@@ -9,28 +9,32 @@ import qs.modules.common.widgets
 import qs.modules.common.panels.lock
 
 /**
- * Design preview only (`qs -c nexus ipc call lock preview on`): stands in for what the desktop layer
- * draws under a real lock (modules/ii/background: blurred wallpaper + the centred cookie clock and
- * its "Locked" pill), at the same geometry, so the preview shows the whole lock screen.
+ * What a locked screen shows behind the password field: the centred clock and its "Locked" pill, at the geometry of the
+ * desktop's clock (modules/ii/background). For the design preview also the wallpaper.
  */
 Item {
     id: root
     property real clockCenterY: height / 2 - 24
+    property bool backdrop: true
+    readonly property bool digital: Config.options.background.widgets.clock.styleLocked === "digital"
 
     LockBackdrop {
         anchors.fill: parent
+        visible: root.backdrop
     }
 
     Loader {
         id: clock
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.clockCenterY - height / 2
-        source: Quickshell.shellPath("modules/ii/background/widgets/clock/CookieClock.qml")
+        source: Quickshell.shellPath(`modules/ii/background/widgets/clock/${root.digital ? "DigitalClock" : "CookieClock"}.qml`)
         // Cookie Pulse (<= 1.5 %) - the real lock's clock is the desktop layer's ClockWidget
         scale: 1 + 0.015 * CookiePulse.bass
         Behavior on scale { Anim { type: Anim.StandardSmall; baseDuration: 66 } }
-        Component.onCompleted: CookiePulse.acquire()
-        Component.onDestruction: CookiePulse.release()
+        // not while every screen is off (nobody sees it; cava stops)
+        readonly property bool pulsing: HyprlandData.screensOn && (Config.options.background.widgets.cookiePulse ?? true)
+        onPulsingChanged: pulsing ? CookiePulse.acquire() : CookiePulse.release()
+        Component.onDestruction: if (pulsing) CookiePulse.release()
     }
 
     Rectangle {

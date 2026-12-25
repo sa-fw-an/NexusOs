@@ -3,7 +3,7 @@
 # itself at startup (lock.launchOnStartup). Meanwhile the session splash
 # (qs -c nexus-splash, drawn above the lock) continues the boot animation.
 # Once the lock is up and has had a moment to draw, the splash is told to fade
-# out. If the lock has not engaged within ~20 s, fall back to hyprlock so the
+# out. If the lock has not engaged within ~20 s, nexus-lock brings up a stand-in so the
 # desktop is never left open.
 cfg="$HOME/.config/nexusos/config.json"
 end_splash() {
@@ -24,4 +24,4 @@ for _ in $(seq 1 40); do
     sleep 0.5
 done
 end_splash
-pidof hyprlock >/dev/null || exec hyprlock
+exec "$HOME/.local/bin/nexus-lock"

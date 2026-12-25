@@ -43,3 +43,18 @@ function restoredFailures(wasLocked, saved, max) {
     if (!wasLocked) return 0;
     return Number.isInteger(saved) && saved >= 0 ? Math.min(saved, max) : max;
 }
+
+// The answer of `nexus-lock --state`. Anything unknown counts as locked.
+function sessionState(text) {
+    const t = String(text ?? "").trim();
+    return t === "open" || t === "standin" || t === "standin-unsure" ? t : "locked";
+}
+
+// A shell starts: lock (the usual way) | relock (take over a locked session, covered) | wait (for the stand-in) | open
+//   session: from sessionState(); known in this Hyprland session beats what the last shell wrote down
+//   fresh: a new Hyprland session (login, or Hyprland died); then the notes of the last one count: it was locked
+function atStart(session, fresh, lockOnStart, wasLocked) {
+    if (session === "standin" || session === "standin-unsure") return "wait";
+    if (session !== "open") return "relock";
+    return fresh && (lockOnStart === true || wasLocked === true) ? "lock" : "open";
+}

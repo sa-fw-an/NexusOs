@@ -1,0 +1,239 @@
+#!/bin/bash
+# nexus-lock: asks for the lock screen and stays for as long as the session is locked, so that a lock that was asked
+# for comes, stays, and can be opened with the password, whatever happens to the shell (qs -c nexus) that draws it.
+#   nexus-lock            lock (Super+L, hypridle, idle): the shell locks; this watches
+#   nexus-lock --cover    the same, but nothing of the desktop shows from the first locked frame (before a suspend)
+#   nexus-lock --held     the session is locked already (Hyprland died and came back): only watch
+#   nexus-lock --state    locked | standin | open   (what Hyprland says; no answer = locked, with a stand-in standin-unsure)
+#   nexus-lock --poke     "look now": the shell's wrapper calls it when the shell ended, the shell after an unlock
+#
+# It never unlocks and knows no way to: only Hyprland's session lock (ext-session-lock-v1) counts, and only the program
+# that holds it opens it after a password or a finger. Its files hold no state: deleting them changes nothing.
+#   not locked 2.5 s after asking (0.1 s when there is no shell) -> the stand-in lock screen (qs -c lock-standin)
+#   shell gone while locked            -> stand-in at once, and it stays until the password; the shell starts again and waits
+#   two lock screens                   -> Hyprland shows the later one and nobody can ask which that is: both end, one starts
+#   locked, but not covered yet        -> every screen to an empty desktop: no window in view
+#   shell stopped or silent (no answer within 4 s, then within 8 s; two more of 8 s while the whole computer is busy: then it is only slow) -> ended, then the same
+#   stand-in does not come up          -> again with software drawing, then hyprlock
+#   Hyprland gone while locked         -> waits for it; a session that comes back is locked before anything else
+# Ideas: KDE kscreenlocker (restarts its greeter, then with software drawing), swaylock and hyprlock (lock first, draw later).
+set -u
+export LANG=C.UTF-8 LC_ALL=C.UTF-8
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+R=$XDG_RUNTIME_DIR; FIFO=$R/nexus-lock.fifo; MARK=$R/nexus-lock.standin; LOCKF=$R/nexus-lock.lock
+LOG=${NEXUS_LOCK_LOG:-$HOME/.cache/nexus/lock.log}; mkdir -p "${LOG%/*}"
+B=$HOME/.local/bin
+log() { local m; printf -v m '%(%F %T)T [%s] %s' -1 "$$" "$*"; echo "$m" >> "$LOG"; }
+
+env_refresh() { # the Hyprland that runs now: HP, HYPRLAND_INSTANCE_SIGNATURE, WAYLAND_DISPLAY
+    local f p w; HP=""
+    for f in $(ls -t "$R"/hypr/*/hyprland.lock 2>/dev/null); do
+        p=""; w=""; { read -r p; read -r w; } 2>/dev/null < "$f"      # (it may vanish right now: Hyprland is ending)
+        is_proc "$p" Hyprland || continue
+        HP=$p; f=${f%/hyprland.lock}; export HYPRLAND_INSTANCE_SIGNATURE=${f##*/} WAYLAND_DISPLAY=$w; return 0
+    done; return 1
+}
+is_proc() { local a; [ -n "${1:-}" ] && read -r a 2>/dev/null < "/proc/$1/comm" && [ "$a" = "$2" ]; }
+locked() { # L = true | false | "" (no answer)
+    L=$(timeout 2 hyprctl -j locked 2>/dev/null); case $L in *true*) L=true ;; *false*) L=false ;; *) L="" ;; esac; }
+qs_pid() { # pid of `qs -c $1`, not of its ipc clients; from /proc, no programs
+    local p a
+    for p in /proc/[0-9]*; do
+        read -r a 2>/dev/null < "$p/comm" && [ "$a" = qs ] || continue
+        { IFS= read -r -d '' a && IFS= read -r -d '' a && [ "$a" = -c ] && IFS= read -r -d '' a && [ "$a" = "$1" ] \
+            && { ! IFS= read -r -d '' a || [ "$a" != ipc ]; }; } < "$p/cmdline" 2>/dev/null || continue
+        read -r a 2>/dev/null < "$p/stat"; a=${a##*) }; [ "${a%% *}" = Z ] && continue
+        echo "${p#/proc/}"; return 0
+    done; return 1
+}
+shell_pid() { # after its own crash handler the shell is a bare "/usr/bin/qs"
+    qs_pid nexus || timeout 3 qs list --all 2>/dev/null | awk -v m="$HOME/.config/quickshell/nexus/shell.qml" \
+        '/Process ID:/ {p=$3} /Config path:/ && index($0, m) {print p; f=1; exit} END {exit !f}'; }
+stopped() { local a; read -r a 2>/dev/null < "/proc/$1/stat" || return 1; a=${a##*) }; case ${a%% *} in T|t) return 0 ;; esac; return 1; }
+age() { local a u; read -r a 2>/dev/null < "/proc/$1/stat" || { echo 0; return; }; a=(${a##*) }); read -r u _ < /proc/uptime; echo $((${u%.*} - a[19] / HZ)); }
+ipc() { timeout -k 1 "$1" qs -c "$2" ipc call lock "$3" 2>/dev/null 7>&- 9>&- | tail -1; }
+
+case ${1:-} in
+    --state)
+        env_refresh; end=$((SECONDS + 2))
+        while locked; [ -z "$L" ] && [ $SECONDS -lt $end ]; do sleep 0.1; env_refresh; done
+        if [ "$L" = false ]; then echo open; elif qs_pid lock-standin >/dev/null || pidof -q hyprlock; then [ "$L" = true ] && echo standin || echo standin-unsure; else echo locked; fi; exit 0 ;;
+    --poke|--opened) [ -p "$FIFO" ] && { exec 7<>"$FIFO" && echo x >&7; }; exit 0 ;;
+    ""|--cover|--held) mode=${1:-} ;;
+    *) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 2 ;;
+esac
+
+env_refresh
+ask() { # the key bind has asked already; asking twice is harmless
+    # first of all the keys: idle and suspend come without the key press that holds them. Never on a locked screen: the
+    # password field needs them.
+    local keys=""; locked; [ "$L" = false ] && { grabbed=1; keys='if NXGRAB then NXGRAB() end; '; }
+    if [ "$mode" = --cover ]; then [ -n "$keys" ] && timeout 2 hyprctl eval "$keys" >/dev/null 2>&1; ipc 2 nexus cover >/dev/null &
+    else timeout 2 hyprctl eval "${keys}hl.dispatch(hl.dsp.global(\"quickshell:lock\"))" >/dev/null 2>&1; fi
+}
+let_go() { # Shift, Ctrl or Alt left on by the on-screen keyboard stays down in ydotoold, whoever draws the lock screen: the right
+    # password would arrive wrong. Only its virtual keys; a key held on a real keyboard is not touched.
+    [ -S "${YDOTOOL_SOCKET:-$R/.ydotool_socket}" ] && timeout 2 ydotool key --key-delay 0 $(printf '%s:0 ' {1..248}) >/dev/null 2>&1; }
+grabbed=0; [ "$mode" = --held ] || ask
+let_go &
+# one guard per user. A guard that is just ending may have missed this request: wait for it, then take over.
+exec 9>"$LOCKF"
+if ! flock -n 9; then
+    [ -p "$FIFO" ] && { exec 7<>"$FIFO"; echo x >&7; exec 7>&-; }
+    [ "$mode" = --held ] && { flock -w 1 9 || exit 0; }
+    seen=""     # the Hyprland that was locked while this request waited: then it is served, also when the password opened it since
+    for ((i = 0; ; i++)); do
+        flock -w 0.4 9 && break
+        env_refresh; locked; [ "$L" = true ] && seen=$HP; [ "$L" = true ] && [ $i -gt 8 ] && { # locked, and it is still there: it does the work
+            [ $grabbed = 1 ] && timeout 2 hyprctl dispatch 'hl.dsp.submap("reset")' >/dev/null 2>&1; exit 0; }
+        [ $i -gt 100 ] && { log "another nexus-lock hangs"; exit 1; }
+    done
+    # Do not lock a second time. (The keys are not touched here: they may be held for a newer Super+L by now.)
+    env_refresh; locked; [ -n "$seen" ] && [ "$seen" = "$HP" ] && [ "$L" = false ] && { sleep 0.1; locked; [ "$L" = false ] && {
+        log "opened while this request waited: done"; exit 0; }; }
+fi
+rm -f "$FIFO"; mkfifo -m 600 "$FIFO"; exec 7<>"$FIFO"
+nap() { local x; read -r -t "$1" -u 7 x; }        # sleep without a program; 0 = somebody poked
+HZ=$(getconf CLK_TCK)
+
+standin_try=0; standin_at=0; standin=""; used_standin=0
+start_standin() { # $1 = open: Hyprland is not locked yet
+    is_proc "$standin" qs && return
+    is_proc "$standin" hyprlock && return
+    [ "$standin_at" != 0 ] && [ $((SECONDS - standin_at)) -lt $((standin_try > 4 ? 8 : standin_try * 2)) ] && return
+    standin_try=$((standin_try + 1)); standin_at=$SECONDS; used_standin=1; rm -f "$MARK"
+    case $((standin_try % 4)) in
+        1|2) log "stand-in lock screen (try $standin_try)"; NEXUS_LOCK_FRESH=${1:-} setsid qs -c lock-standin >/dev/null 2>&1 7>&- 9>&- < /dev/null & ;;
+        3) log "stand-in with software drawing"; NEXUS_LOCK_FRESH=${1:-} QT_QUICK_BACKEND=software setsid qs -c lock-standin >/dev/null 2>&1 7>&- 9>&- < /dev/null & ;;
+        0) log "hyprlock as the last way"; setsid hyprlock >/dev/null 2>&1 7>&- 9>&- < /dev/null & ;;
+    esac
+    standin=$!
+}
+standin_locked() { [ -e "$MARK" ] || is_proc "$standin" hyprlock; }   # it has asked for the lock (written just before it does)
+desks() { # away: no window in view (when nothing covers them); back: to the desktops from before the lock
+    local lua='local T = 2147483647; for _, m in ipairs(hl.get_monitors() or {}) do local w = m.active_workspace
+        if w and w.id and (w.id > 1000000) == BACK and w.id > 0 then hl.dispatch(hl.dsp.focus({ monitor = m.name })); hl.dispatch(hl.dsp.focus({ workspace = T - w.id })) end end'
+    if [ "$1" = away ]; then lua="if NXLOCKAWAY then NXLOCKAWAY() else ${lua/BACK/false} end"
+    else lua="if NXLOCKBACK then NXLOCKBACK() else ${lua/BACK/true} end"; fi
+    timeout 2 hyprctl eval "$lua" >/dev/null 2>&1; }
+end_standin() { [ -n "$standin" ] && kill -KILL "$standin" 2>/dev/null; standin=""; standin_try=0; standin_at=0; }
+revive_n=0; revive_at=-999
+revive() { # a dead shell starts again; more slowly each time
+    local wait=$((revive_n > 5 ? 60 : revive_n * revive_n * 2))
+    [ $((SECONDS - revive_at)) -ge $wait ] || return
+    revive_n=$((revive_n + 1)); revive_at=$SECONDS; log "starting the shell again ($revive_n)"
+    timeout 10 "$B/nexus-qs-keeper" --revive >/dev/null 2>&1 7>&- 9>&-
+}
+crowded() { # programs wait for the processor, memory or disk (share of the last 10 s): a silent shell may just be slow
+    local f a; for f in cpu:40 memory:15 io:40; do
+        read -r _ a _ 2>/dev/null < "${NEXUS_LOCK_PSI:-/proc/pressure}/${f%:*}" || continue; a=${a#avg10=}
+        [ "${a%.*}" -ge "${f#*:}" ] 2>/dev/null && return 0; done; return 1
+}
+dark() { local f s; for f in ${NEXUS_LOCK_DPMS:-/sys/class/drm/card*-*/dpms}; do read -r s 2>/dev/null < "$f" && [ "$s" = On ] && return 1; done; return 0; }
+allow_relock() { # safe mode has it off, and then Hyprland refuses every new lock screen. The delay: until a new lock screen
+    # has drawn, Hyprland would show the windows for that long (Renderer.cpp, SessionLockManager.cpp of 0.57)
+    timeout 2 hyprctl eval 'hl.config({ misc = { allow_session_lock_restore = true, lockdead_screen_delay = 0, session_lock_xray = false } })' >/dev/null 2>&1; }
+
+# ---- 1. until Hyprland says "locked" ----
+until_locked() {
+local t0=${EPOCHREALTIME/./} n=0 ms said=0
+while :; do
+    locked; [ "$L" = true ] && break
+    ms=$(( (${EPOCHREALTIME/./} - t0) / 1000 ))
+    [ -z "$L" ] && ! is_proc "$HP" Hyprland && break
+    if [ "$L" = false ] && { [ $ms -gt 2500 ] || { [ $ms -gt 60 ] && ! shell_pid >/dev/null; }; }; then
+        [ $used_standin = 0 ] && log "not locked after $ms ms (shell: $(shell_pid || echo none))"
+        start_standin open
+        shell_pid >/dev/null || revive
+        n=$((n + 1)); [ $((n % 20)) = 0 ] && ask      # the shell may be ready now
+    fi
+    # say so, give the keyboard back, and go on trying: a late lock is better than none
+    [ $ms -gt 25000 ] && [ $said = 0 ] && { said=1; log "no lock screen in 25 s: still trying"
+        timeout 2 hyprctl dispatch 'hl.dsp.submap("reset")' >/dev/null 2>&1
+        desks back
+        "$B/nexus-do" --say "The screen is not locked" "No lock screen would start. Ctrl+Super+R restarts the desktop shell; then try again."; }
+    [ $ms -gt ${NEXUS_LOCK_GIVEUP:-120000} ] && { log "GIVING UP: no lock screen would come up"; end_standin; exit 1; }
+    nap 0.05
+done
+log "locked after $(( (${EPOCHREALTIME/./} - t0) / 1000 )) ms${mode:+ ($mode)}"
+}
+[ "$mode" = --held ] || until_locked
+# A recording does not go on behind a locked screen (nobody is there to see it, and it takes the sound
+# with it): it ends as with its stop button, record.sh saves it and says so. GNOME did the same at the lock.
+pkill -INT -x -u "$UID" wf-recorder && log "the screen recording was stopped and saved"
+
+# ---- 2. while it is locked ----
+sp=$(shell_pid); ping_at=-99; bad=0; open_seen=0; was_dark=0; holding_since=0; start=$SECONDS; look_at=0; had=""
+[ $used_standin = 0 ] && had=$sp      # it has locked (--held: it says so itself), so it is not "still loading"
+if [ $used_standin = 0 ]; then
+    c=""; for _ in 1 2 3; do c=$(ipc 0.5 nexus covered); [ "$c" = true ] && break; nap 0.15; done
+    [ "$c" = true ] || { log "locked, not covered yet: windows away"; desks away; }
+fi
+timeout 2 hyprctl dispatch 'hl.dsp.submap("reset")' >/dev/null 2>&1     # the keys go to the lock screen now
+while :; do
+    # poked, stand-in in use, or fresh: look closely. Otherwise every 2 s two small files.
+    pace=2; { [ -n "$standin" ] || [ $((SECONDS - start)) -lt 6 ]; } && pace=0.5
+    nap $pace && { ping_at=-99; start=$SECONDS; }
+    if ! is_proc "$HP" Hyprland; then
+        log "Hyprland is gone while locked: waiting for it"; end_standin; mode=--held
+        for ((i = 0; i < 200; i++)); do env_refresh && { locked; [ -n "$L" ] && break; }; nap 0.2; done
+        [ -n "$HP" ] || { log "no Hyprland any more: done"; break; }
+        log "Hyprland is back (pid $HP, locked=$L)"; start=$SECONDS; sp=""; ping_at=-99; holding_since=0
+        allow_relock
+        [ "$L" = false ] && { mode=""; ask; until_locked; }     # it was locked: it is locked again
+        nap 1.5; shell_pid >/dev/null || start_standin
+        continue
+    fi
+    # the shell
+    if ! is_proc "$sp" qs; then
+        old=$sp; sp=$(shell_pid)
+        if [ -z "$sp" ]; then
+            locked; if [ "$L" != false ]; then
+                [ -n "$old" ] && log "the shell (pid $old) is gone while locked"
+                allow_relock; start_standin; revive; continue
+            fi
+        else ping_at=-99; bad=0; holding_since=0; fi
+    fi
+    if [ -n "$sp" ]; then
+        d=0; dark && d=1; [ $d = 0 ] && [ $was_dark = 1 ] && ping_at=-99; was_dark=$d
+        if stopped "$sp"; then bad=$((bad + 1)); say="stopped"
+        elif [ $((SECONDS - ping_at)) -ge $((d ? 60 : 10)) ] || [ $bad -gt 0 ] || [ -n "$standin" ]; then
+            ping_at=$SECONDS; state=$(ipc $((bad ? 8 : 4)) nexus state); say="no answer"
+            case $state in
+                secure) bad=0; holding_since=0; had=$sp
+                    if [ -n "$standin" ]; then
+                        kill -KILL "$standin" 2>/dev/null; nap 0.1
+                        if standin_locked; then log "two lock screens: both end, one starts"; kill -KILL "$sp"; sp=""; end_standin; nap 0.2; allow_relock; start_standin; revive; continue; fi
+                        end_standin          # it had not asked for the lock yet
+                    fi ;;
+                waiting) bad=0; [ -z "$standin" ] && ipc 3 nexus recheck >/dev/null ;;
+                holding) bad=0; [ $holding_since = 0 ] && holding_since=$SECONDS
+                    [ $d = 1 ] && holding_since=$SECONDS   # a dark screen draws nothing
+                    [ $((SECONDS - holding_since)) -ge 12 ] && { log "the shell asked for the lock and does not get it"; bad=9; say="refused"; } ;;
+                open) bad=0; locked; [ "$L" = true ] && [ -z "$standin" ] && ! pidof -q hyprlock && { # Hyprland is locked, the shell thinks not
+                    nap 0.5; locked; [ "$L" = true ] && [ "$(ipc 4 nexus state)" = open ] && { log "locked, but the shell says open"; allow_relock; start_standin; }; } ;;
+                *) if [ "$had" = "$sp" ] || [ "$(age "$sp")" -ge 60 ]; then bad=$((bad + 1))
+                    else allow_relock; start_standin; fi ;;   # still loading
+            esac
+        fi
+        [ $bad -ge 2 ] && [ $bad -lt 4 ] && [ "$say" = "no answer" ] && crowded && continue   # (it stays locked meanwhile)
+        if [ $bad -ge 2 ]; then
+            locked; [ "$L" = false ] && { bad=0; continue; }
+            log "the shell (pid $sp) is $say while locked: ended"; kill -KILL "$sp"; bad=0; holding_since=0; sp=""
+            nap 0.2; allow_relock; start_standin; revive; continue
+        fi
+    fi
+    # a stand-in that died or never drew
+    if [ -n "$standin" ] && ! is_proc "$standin" qs && ! is_proc "$standin" hyprlock; then locked; [ "$L" = true ] && start_standin; fi
+    # opened? (the shell pokes after an unlock; the look every 15 s is for a shell that could not)
+    [ $pace = 2 ] && [ $look_at != 0 ] && [ $((SECONDS - look_at)) -lt 15 ] && continue
+    look_at=$SECONDS; locked
+    if [ "$L" = false ]; then
+        open_seen=$((open_seen + 1)); [ $open_seen -lt 2 ] && { nap 0.1; continue; }
+        log "opened"; break
+    else open_seen=0; fi
+done
+rm -f "$MARK"
+desks back; timeout 2 hyprctl eval 'hl.config({ misc = { lockdead_screen_delay = 1000 } })' >/dev/null 2>&1
+if [ $used_standin = 1 ]; then end_standin; ipc 3 nexus recheck >/dev/null; fi
+rm -f "$FIFO"; exit 0

@@ -1,0 +1,11 @@
+[Desktop Entry]
+# A window of NexusOS or of a helper it uses. Not in the app list; this file gives the window its name and icon in the bar, the dock,
+# Mission Control, Alt+Tab and notifications (all of them ask DesktopEntries for the window class).
+Version=1.5
+Type=Application
+Name=Password
+Comment=Asks for your password before a system change
+Icon=dialog-password
+Exec=true
+StartupWMClass=hyprpolkitagent
+NoDisplay=true

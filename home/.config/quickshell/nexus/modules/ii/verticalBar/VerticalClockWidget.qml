@@ -7,6 +7,9 @@ import qs.modules.ii.bar as Bar
 Item {
     id: root
     property bool borderless: Config.options.bar.borderless
+    property bool showDate: true
+    readonly property real timeHeight: timeColumn.implicitHeight // what each half needs, shown or not (VerticalBarContent)
+    readonly property real dateHeight: dateText.implicitHeight + column.spacing
     implicitHeight: column.implicitHeight
     implicitWidth: Appearance.sizes.verticalBarWidth
 
@@ -19,6 +22,7 @@ Item {
         spacing: root.hasAmPm ? 6 : 0
 
         Column {
+            id: timeColumn
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: -4
 
@@ -40,7 +44,13 @@ Item {
             }
         }
         StyledText {
+            id: dateText
+            visible: root.showDate
             anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(implicitWidth, Appearance.sizes.baseVerticalBarWidth - 2 * Appearance.spacing.xxs)
+            horizontalAlignment: Text.AlignHCenter
+            fontSizeMode: Text.HorizontalFit // Large text: the date fits the bar instead of running out of it
+            minimumPixelSize: 9
             font.pixelSize: Appearance.font.pixelSize.smallest
             color: Appearance.colors.colOnLayer1
             text: DateTime.shortDate
