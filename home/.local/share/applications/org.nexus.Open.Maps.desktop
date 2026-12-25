@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Maps
+Name[de]=Karten
+Name[es]=Mapas
+Name[fr]=Cartes
+Name[he]=מפות
+Name[id]=Peta
+Name[it]=Mappe
+Name[ja]=地図
+Name[pt_BR]=Mapas
+Name[ru]=Карты
+Name[tr]=Haritalar
+Name[uk]=Карти
+Name[vi]=Bản đồ
+Name[zh_CN]=地图
+Comment=Says what is missing for a file or link and offers it
+Icon=mark-location
+Exec=sh -f -c IFS=;PATH=~/.local/bin:$PATH;$@ sh nexus-open %U
+NoDisplay=true
+Terminal=false
+StartupNotify=false
+Categories=System;

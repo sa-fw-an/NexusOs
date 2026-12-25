@@ -1,0 +1,120 @@
+#!/bin/bash
+# nexus-do: runs what the user asked for and says so in plain words when it does not work.
+#   nexus-do TITLE -- COMMAND ARG...        start an app or a file; a missing program or an error in the first 5 s is reported
+#   nexus-do --wait TITLE -- COMMAND ARG... the same for a short command: waits for its end, gives its last error line
+#                                           (--wait-long: also when it takes longer than 30 s)
+#   nexus-do --shell TITLE COMMANDLINE      a command line from the settings file
+#   nexus-do --say TITLE [TEXT]             only the message (for scripts that check by themselves)
+#   nexus-do --window ADDRESS               true when that window has the focus; otherwise says that nothing was pasted
+#   nexus-do --lock                         lock the screen, and make sure that it is locked
+# TITLE is the message when it fails: "Couldn't open report.pdf". After GNOME Shell's misc/util.js, which reports a
+# command that could not be started. Nothing stays running: an app that is still there after 5 s started well.
+set -u
+
+say() { # title text: shown even under Do Not Disturb, because it answers something the user just did
+    local text=${2:-} urgency=normal
+    # quoted: a bare & in the replacement means "what was found" since bash 5.2
+    text=${text//&/'&amp;'}; text=${text//</'&lt;'}; text=${text//>/'&gt;'}
+    if [ "$(timeout 1 qs -c nexus ipc call notifications dnd 2>/dev/null | tail -n 1)" = true ]; then urgency=critical; fi
+    timeout 3 notify-send -a NexusOS -i dialog-error -u "$urgency" -h int:transient:1 \
+        -h string:x-canonical-private-synchronous:nexus-do -- "$1" "$text" 2>/dev/null ||
+        # the shell shows the notifications; when it is dead, Hyprland can still write on the screen
+        timeout 2 hyprctl notify 3 10000 "rgb(ffb4ab)" "$1. ${2:-}" >/dev/null 2>&1 ||
+        logger -t nexus-do -- "$1 $text"
+}
+
+present() { # program title
+    if command -v -- "$1" >/dev/null 2>&1; then return 0; fi
+    if [[ $1 == */* && -e $1 ]]; then say "$2" "${1##*/} may not be run as a program."
+    else say "$2" "${1##*/} isn't installed."; fi
+    return 1
+}
+
+reason() { # program exit-code
+    case ${1##*/}:$2 in
+        xdg-open:2) echo "It is not there any more." ;;
+        xdg-open:3) echo "No app is set for it. Choose one in Settings › Apps." ;;
+        xdg-open:4) echo "The app for it could not be started, or no app is set for it." ;;
+        qs:*) echo "The desktop shell didn't answer. Ctrl+Super+R restarts it." ;;
+        *) echo "${1##*/} stopped with an error (code $2)." ;;
+    esac
+}
+
+launch() { # title command...
+    local title=$1 pid rc; shift
+    present "$1" "$title" || return 127
+    "$@" </dev/null >/dev/null 2>&1 &
+    pid=$!
+    for _ in {1..25}; do
+        if ! kill -0 "$pid" 2>/dev/null; then
+            wait "$pid"; rc=$?
+            # 128 and more: ended by a signal, mostly because the user closed it
+            if [ "$rc" -gt 0 ] && [ "$rc" -lt 128 ]; then say "$title" "$(reason "$1" "$rc")"; return "$rc"; fi
+            return 0
+        fi
+        sleep 0.2
+    done
+    disown "$pid"
+}
+
+limit=30
+run() { # title command...
+    local title=$1 err out rc; shift
+    present "$1" "$title" || return 127
+    # a file, not $(...): wl-copy leaves a process behind that would keep a pipe open until the next copy
+    err=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/nexus-do.XXXXXX") || err=/dev/null
+    timeout "$limit" "$@" </dev/null >/dev/null 2>"$err"; rc=$?
+    out=$(grep -v '^[[:space:]]*$' "$err" | tail -n 1)
+    [ "$err" = /dev/null ] || rm -f "$err"
+    if [ "$rc" -eq 124 ]; then say "$title" "${1##*/} didn't answer within $limit seconds."
+    elif [ "$rc" -ne 0 ]; then
+        say "$title" "${out:-$(reason "$1" "$rc")}"
+    fi
+    return "$rc"
+}
+
+locked() { # Hyprland's word, not the shell's: a shell that hangs or was refused is no lock
+    [[ $(timeout 2 hyprctl -j locked 2>/dev/null) == *true* ]]
+}
+wait_locked() { for _ in {1..12}; do if locked; then return 0; fi; sleep 0.2; done; return 1; }
+
+lock() {
+    # the usual way: logind tells hypridle, hypridle tells the shell. Without hypridle nobody listens: ask the shell itself
+    if locked; then return 0; fi
+    # nexus-lock brings a stand-in when the shell cannot lock, so it may take a few seconds; it says itself when nothing works
+    if [ -x "$HOME/.local/bin/nexus-lock" ]; then setsid -f "$HOME/.local/bin/nexus-lock" >/dev/null 2>&1; for _ in {1..4}; do if wait_locked; then return 0; fi; done; fi
+    loginctl lock-session 2>/dev/null
+    if wait_locked; then return 0; fi
+    timeout 3 qs -c nexus ipc call lock activate >/dev/null 2>&1
+    if wait_locked; then return 0; fi
+    # a slow shell that has begun to lock is not pushed aside
+    [ "$(timeout 2 qs -c nexus ipc call lock isLocked 2>/dev/null | tail -n 1)" = true ] && wait_locked && return 0
+    if command -v hyprlock >/dev/null; then pidof -q hyprlock || setsid -f hyprlock >/dev/null 2>&1; if wait_locked; then return 0; fi; fi
+    say "The screen is not locked" "The lock screen didn't start. Ctrl+Super+R restarts the desktop shell; then try again."
+    return 1
+}
+
+window() { # address
+    [ -n "$1" ] || return 0
+    for _ in {1..8}; do
+        if [ "$(hyprctl activewindow -j 2>/dev/null | jq -r '.address // empty')" = "$1" ]; then return 0; fi
+        sleep 0.05
+    done
+    say "Copied, but not pasted" "The window you came from is closed or hidden. Paste where you want it."
+    return 1
+}
+
+usage() { sed -n '2,9s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+
+case ${1:-} in
+    --say) [ $# -ge 2 ] || usage; say "$2" "${3:-}" ;;
+    --lock) lock ;;
+    --window) window "${2:-}" ;;
+    --shell) [ $# -eq 3 ] || usage
+        # the first word that is a program, so that a missing one is named
+        read -r first _ <<<"$3"; first=${first/#\~/$HOME}
+        [[ $first == *[^[:alnum:]_./+-]* ]] || present "$first" "$2" || exit 127
+        launch "$2" bash -c "$3" ;;
+    --wait|--wait-long) [ "$1" = --wait ] || limit=0; shift; [ $# -ge 3 ] && [ "$2" = -- ] || usage; t=$1; shift 2; run "$t" "$@" ;;
+    *) [ $# -ge 3 ] && [ "$2" = -- ] || usage; t=$1; shift 2; launch "$t" "$@" ;;
+esac

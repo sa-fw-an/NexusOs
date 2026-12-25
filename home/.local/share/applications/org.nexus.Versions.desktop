@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Previous versions
+GenericName=Older versions of files
+Comment=See, open and restore older versions of a file or folder
+Exec=sh -f -c IFS=;PATH=~/.local/bin:$PATH;$@ sh nexus-versions %f
+Icon=document-open-recent
+Terminal=false
+Categories=Utility;
+Keywords=restore;recover;history;snapshot;backup;undo;time machine;file history;
+StartupNotify=true

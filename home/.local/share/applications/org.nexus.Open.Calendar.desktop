@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Calendar
+Name[de]=Kalender
+Name[es]=Calendario
+Name[fr]=Agenda
+Name[he]=לוח שנה
+Name[id]=Kalender
+Name[it]=Calendario
+Name[ja]=カレンダー
+Name[pt_BR]=Agenda
+Name[ru]=Календарь
+Name[tr]=Takvim
+Name[uk]=Календар
+Name[vi]=Lịch
+Name[zh_CN]=日历
+Comment=Says what is missing for a file or link and offers it
+Icon=x-office-calendar
+Exec=sh -f -c IFS=;PATH=~/.local/bin:$PATH;$@ sh nexus-open %U
+NoDisplay=true
+Terminal=false
+StartupNotify=false
+Categories=System;

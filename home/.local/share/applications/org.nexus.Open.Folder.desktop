@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Shared folder
+Name[de]=Freigegebener Ordner
+Name[es]=Carpeta compartida
+Name[fr]=Dossier partagé
+Name[he]=תיקייה משותפת
+Name[id]=Folder bersama
+Name[it]=Cartella condivisa
+Name[ja]=共有フォルダー
+Name[pt_BR]=Pasta compartilhada
+Name[ru]=Общая папка
+Name[tr]=Paylaşılan klasör
+Name[uk]=Спільна тека
+Name[vi]=Thư mục chia sẻ
+Name[zh_CN]=共享文件夹
+Comment=Says what is missing for a file or link and offers it
+Icon=folder-remote
+Exec=sh -f -c IFS=;PATH=~/.local/bin:$PATH;$@ sh nexus-open %U
+NoDisplay=true
+Terminal=false
+StartupNotify=false
+Categories=System;

@@ -1,0 +1,228 @@
+#!/usr/bin/python3 -I
+"""nexus-passwd: changes the password of the user who runs it, for the dialog in Settings > Users.
+
+stdin   two lines: the password now, the new password (nothing secret in arguments, environment, files or logs)
+stdout  one word: ok | ok-keyring | wrong | short | simple | similar | same | used | busy | failed
+        ok-keyring: changed, but the passwords saved by apps open with neither (their store had another password before)
+exit    0 when the password was changed
+
+/usr/bin/passwd does the work and applies the rules of the system; it is driven through pipes, the way GNOME Settings
+does it (gnome-control-center, panels/system/users/run-passwd.c).
+
+The login password and the store with the passwords of apps change together or not at all: the store gets the new
+password when the system has accepted it and only the last "again" is missing, and the old one back when that fails."""
+import fcntl, os, pwd, select, signal, subprocess, sys, time
+
+ANSWERS = [  # what passwd and the PAM modules say (LC_ALL=C)
+    ("wrong", ("authentication failure", "authentication token manipulation error", "incorrect password", "password incorrect")),
+    ("same", ("password unchanged", "same as the old", "the password has not been changed")),
+    ("used", ("already used", "has been already used")),
+    ("short", ("longer password", "too short", "shorter than", "too few", "must be at least")),
+    ("similar", ("too similar", "palindrome", "case changes", "rotated", "contains the user name", "too much like")),
+    ("simple", ("bad password", "too simple", "dictionary", "simplistic", "not enough different", "is a word")),
+    ("busy", ("database is locked", "cannot lock", "try again later")),  # "token lock busy" says nothing: also said for a disk that cannot be written; see locked()
+]
+
+
+# What each step can be told. The current password is only judged before it is accepted: the same "token manipulation error" comes
+# for a full disk at the end. The rules of pam_unix speak after the second "new", those of pwquality after the first.
+ALLOWED = {"old": ("wrong", "busy"), "new": ("same", "used", "short", "similar", "simple", "busy"), "again": ("used", "short", "similar", "simple", "busy")}
+
+
+def meaning(text, step):
+    # passwd ends every failure with "passwd: password unchanged": that is no reason
+    text = "\n".join(line for line in text.lower().splitlines() if not (line.startswith("passwd:") and "password unchanged" in line))
+    if "wait longer to change" in text:  # the current one was right, but it is too new (chage -m)
+        return None
+    return next((word for word, parts in ANSWERS if word in ALLOWED.get(step, ()) and any(p in text for p in parts)), None)
+
+
+def locked():
+    """Does another program hold the lock of the accounts? passwd waits for it much longer than anybody at a dialog."""
+    try:
+        inode = str(os.stat("/etc/.pwd.lock").st_ino)
+        with open("/proc/locks") as f:
+            return any(field.rpartition(":")[2] == inode for line in f if "->" not in line for field in line.split() if field.count(":") == 2)
+    except OSError:
+        return False
+
+
+def mine(password):
+    """Is this the password of the account now? True | False | None (cannot be told). Asked the way pam_unix itself asks for a program
+    without rights: its helper checks only the caller's own account, and pam_faillock does not count it."""
+    tool = next((t for t in ("/usr/bin/unix_chkpwd", "/usr/sbin/unix_chkpwd", "/sbin/unix_chkpwd") if os.path.exists(t)), None)
+    try:
+        code = subprocess.run([tool, pwd.getpwuid(os.getuid()).pw_name, "nullok"], input=password.encode() + b"\0", timeout=20,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={"PATH": "/usr/bin"}).returncode
+    except (OSError, KeyError, TypeError, subprocess.SubprocessError):
+        return None
+    return {0: True, 7: False}.get(code)  # PAM_SUCCESS, PAM_AUTH_ERR
+
+
+def stop(p):
+    """Ends passwd. It may finish its work in the same moment, or not let itself be ended: never waits for ever."""
+    for wait in (10, 60):
+        if p.poll() is not None:
+            return
+        try:
+            p.kill()  # allowed: the user who started it is still its real user
+        except OSError:
+            pass
+        try:
+            p.wait(wait)
+        except subprocess.TimeoutExpired:
+            pass
+
+
+def change(old, new):
+    p = subprocess.Popen(["/usr/bin/passwd"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         env={"LC_ALL": "C", "PATH": "/usr/bin"}, start_new_session=True)  # own session: it never asks on a terminal
+    out, seen, step, end, since = p.stdout.fileno(), "", "", time.monotonic() + 60, 0
+
+    def say(secret):
+        try:
+            os.write(p.stdin.fileno(), secret.encode() + b"\n")
+        except BrokenPipeError:
+            pass
+
+    result, store = "failed", "none"
+    while time.monotonic() < end:
+        if not select.select([out], [], [], 1)[0]:
+            if step == "again" and time.monotonic() - since > 20 and locked():
+                result = "busy"
+                break
+            continue
+        data = os.read(out, 4096)
+        if not data:
+            code = p.wait()
+            result = "ok" if code == 0 else meaning(seen, step) or ("busy" if since and locked() else "failed")
+            break
+        seen += data.decode(errors="replace")
+        if not seen.lower().rstrip(" ").endswith("password:"):
+            continue
+        ask = seen.lower().rstrip().splitlines()[-1]
+        if "retype" in ask or "again" in ask or "repeat" in ask:
+            if step == "again":
+                break
+            step = "again"
+            store = keyring(old, new)
+            if store == "failed":  # it did not answer: change nothing (it may still do it late, so take it back)
+                break
+            since = time.monotonic()
+            say(new)
+        elif "new" in ask:
+            if step in ("new", "again"):  # asked a second time: the system did not take it
+                result = meaning(seen, step) or "failed"
+                break
+            step = "new"
+            say(new)
+        elif step == "":
+            step = "old"
+            say(old)
+        else:
+            result = "wrong" if step == "old" else "failed"
+            break
+        seen = ""
+    if p.poll() is None:
+        stop(p)
+    # The new password was handed over and passwd did not say yes. When it was ended just as it wrote, no exit code tells what the
+    # login has now, so look, and let the store follow the login.
+    if since and result != "ok" and mine(new):
+        result = "ok"
+    if result == "ok":
+        return "ok-keyring" if store == "other" else "ok"
+    if store in ("moved", "failed"):
+        for _ in range(3):
+            if keyring(new, old) != "failed":
+                break
+    return result
+
+
+def keyring(old, new):
+    """Gives the store with the passwords of apps the new password: moved | none (there is no store) | other (it does not open with the old one) | failed"""
+    # nobody answers for a store that is there: the session is ending, or its program is gone. Then nothing may change.
+    absent = "failed" if os.path.exists(os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "keyrings/login.keyring")) else "none"
+    if not os.environ.get("DBUS_SESSION_BUS_ADDRESS") and not os.path.exists(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/nowhere"), "bus")):
+        return absent  # no desktop session, so no store that is open
+    try:
+        import gi
+        gi.require_version("Gio", "2.0")
+        from gi.repository import Gio, GLib
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+
+        def call(path, iface, method, args, reply=None):
+            return bus.call_sync("org.freedesktop.secrets", path, iface, method, args, GLib.VariantType(reply) if reply else None,
+                                 Gio.DBusCallFlags.NONE, 8000, None)
+        S = "/org/freedesktop/secrets"
+        login = call(S, "org.freedesktop.Secret.Service", "ReadAlias", GLib.Variant("(s)", ("login",)), "(o)").unpack()[0]
+        if login == "/":
+            login = S + "/collection/login"
+            names = call(S, "org.freedesktop.DBus.Properties", "Get", GLib.Variant("(ss)", ("org.freedesktop.Secret.Service", "Collections")), "(v)").unpack()[0]
+            if login not in names:
+                return "none" if absent == "none" else "other"  # none was made yet; or it is there and does not load
+        session = call(S, "org.freedesktop.Secret.Service", "OpenSession", GLib.Variant("(sv)", ("plain", GLib.Variant("s", ""))), "(vo)").unpack()[1]
+
+        def secret(s):
+            return (session, b"", s.encode(), "text/plain")
+        call(S, "org.gnome.keyring.InternalUnsupportedGuiltRiddenInterface", "ChangeWithMasterPassword",
+             GLib.Variant("(o(oayays)(oayays))", (login, secret(old), secret(new))))
+        return "moved"
+    except Exception as e:
+        if any(x in str(e) for x in ("No module named", "not available")):
+            return "none" if absent == "none" else "other"  # it can't be done here at all: said, not refused for ever
+        if any(x in str(e) for x in ("ServiceUnknown", "NameHasNoOwner")):
+            return absent
+        return "other" if any(x in str(e).lower() for x in ("invalid", "denied", "incorrect")) else "failed"
+
+
+def apart(work):
+    """Does the work in a process of its own: when Settings or the whole shell ends in the middle, it still finishes"""
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):  # also here: the answer is still given; it ends after a minute at the latest
+        signal.signal(sig, signal.SIG_IGN)
+    r, w = os.pipe()
+    if os.fork() == 0:
+        word = "failed"
+        try:
+            os.setsid()
+            os.close(r)
+            null = os.open("/dev/null", os.O_RDWR)
+            for fd in (0, 1, 2):
+                os.dup2(null, fd)
+            word = work()
+            os.write(w, word.encode())
+        finally:
+            os._exit(0)
+    os.close(w)
+    with os.fdopen(r) as f:
+        return f.read() or "failed"
+
+
+def alone(work):
+    """One change at a time: this process outlives the dialog, so a second one could start beside it, and one of them would take back
+    what the other has done. The lock ends with the process, however it ends; the programs it starts do not inherit it."""
+    folder = next((d for d in (os.environ.get("XDG_RUNTIME_DIR"), f"/run/user/{os.getuid()}") if d and os.access(d, os.W_OK | os.X_OK)), None)
+    if not folder:
+        folder = os.path.expanduser("~/.cache")
+        os.makedirs(folder, 0o700, exist_ok=True)
+    lock = os.open(os.path.join(folder, "nexus-passwd.lock"), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)  # stays there
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return "busy"
+    return work()
+
+
+def main():
+    old, new = (sys.stdin.readline().rstrip("\n") for _ in range(2))
+    if len(new) < 6:  # Arch has no rule of its own
+        word = "short"
+    elif old == new:
+        word = "same"
+    else:
+        word = apart(lambda: alone(lambda: change(old, new)))
+    print(word)
+    return 0 if word.startswith("ok") else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

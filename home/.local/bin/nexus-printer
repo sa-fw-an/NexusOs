@@ -1,0 +1,219 @@
+#!/usr/bin/python3 -I
+"""nexus-printer: printing for Settings > Printers. CUPS does the work and only starts when somebody prints or opens the page.
+
+  nexus-printer status           JSON: installed, printers with their state in plain words, waiting pages
+  nexus-printer find             JSON: printers in the network and at USB that are not added yet
+  nexus-printer add NAME URI     adds one (asks for the password)
+  nexus-printer remove NAME      nexus-printer default NAME      nexus-printer resume NAME
+  nexus-printer cancel JOB|all   nexus-printer test NAME
+  nexus-printer install          installs printing; `size` says how much
+Exit 126/127: the password was not given."""
+import json, os, re, shutil, socket, subprocess, sys, tempfile, time
+
+PKG = os.path.expanduser("~/.local/bin/nexus-pkg")
+PACKAGES = {"arch": ["cups", "cups-filters", "avahi", "nss-mdns", "ipp-usb"], "ubuntu": ["cups", "cups-client", "cups-filters", "cups-ipp-utils", "avahi-daemon", "avahi-utils", "libnss-mdns", "ipp-usb"]}
+# what a printer reports (RFC 8011 printer-state-reasons), without -error / -warning / -report
+WORDS = {"media-empty": "Out of paper", "media-needed": "Needs paper", "media-low": "Paper is running low", "media-jam": "Paper jam", "door-open": "A door is open", "cover-open": "The cover is open", "interlock-open": "A door is open",
+         "input-tray-missing": "The paper tray is missing", "output-area-full": "The output tray is full", "toner-empty": "Out of toner", "toner-low": "Toner is running low", "marker-supply-empty": "Out of ink", "marker-supply-low": "Ink is running low",
+         "marker-waste-full": "The waste ink container is full", "offline": "Not reachable: switched off or out of the network", "shutdown": "Switched off", "connecting-to-device": "Connecting…", "timed-out": "Does not answer", "paused": "Paused",
+         "cups-missing-filter": "Its driver is missing", "cups-insecure-filter": "Its driver is damaged", "fuser-over-temp": "Too hot, cooling down", "spool-area-full": "Its memory is full"}
+QUIET = {"none", "wifi-not-configured-report", "cups-ipp-conformance-failure-report", "cups-ipp-missing-cancel-job", "cups-ipp-missing-get-job-attributes"}
+
+
+def run(*c, t=20):
+    try:
+        return subprocess.run(c, capture_output=True, text=True, errors="replace", timeout=t, stdin=subprocess.DEVNULL, env={**os.environ, "LC_ALL": "C.UTF-8", "LANGUAGE": "C"})
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return subprocess.CompletedProcess(c, 1, "", str(e))
+
+
+def words(reasons):
+    out = []
+    for r in re.split(r"[,\s]+", reasons.strip()):
+        if r and r not in QUIET:
+            w = WORDS.get(re.sub(r"-(error|warning|report)$", "", r))
+            if w and w not in out:
+                out.append(w)
+    return out
+
+
+def status():
+    if not shutil.which("lpstat"):
+        return {"installed": False, "ready": False, "printers": [], "jobs": []}
+    for wait in (0, 1, 2):  # the first question only wakes the service up
+        time.sleep(wait)
+        p = run("lpstat", "-l", "-p")
+        if not (p.returncode and p.stderr.strip()) or "No destinations" in p.stderr:
+            break
+    if p.returncode and re.search(r"(?i)scheduler is not running|bad file descriptor|connect|refused|timed out", p.stderr):
+        return {"installed": True, "ready": False, "printers": [], "jobs": []}
+    d = re.search(r"destination: (\S+)", run("lpstat", "-d").stdout)
+    uris = dict(re.findall(r"(?m)^device for ([^:]+): (.*)$", run("lpstat", "-v").stdout))
+    jobs = []
+    for l in run("lpstat", "-W", "not-completed", "-o").stdout.splitlines():
+        if m := re.match(r"(\S+)-(\d+)\s+(\S+)\s+(\d+)\s+(.*)", l):
+            jobs.append({"id": f"{m[1]}-{m[2]}", "printer": m[1], "user": m[3], "size": int(m[4]), "when": m[5].strip(), "mine": m[3] == os.environ.get("USER", "")})
+    printers, cur = [], None
+    for l in p.stdout.splitlines():
+        if m := re.match(r"printer (\S+) (.*)", l):
+            s = m[2]
+            cur = {"name": m[1], "label": m[1].replace("_", " "), "place": "", "uri": uris.get(m[1], ""), "default": bool(d and d[1] == m[1]), "stopped": "disabled" in s, "busy": "now printing" in s, "problems": []}
+            printers.append(cur)
+        elif cur is None:
+            continue
+        elif m := re.match(r"\s+Description: (.+)", l): cur["label"] = m[1].strip()
+        elif m := re.match(r"\s+Location: (.+)", l): cur["place"] = m[1].strip()
+        elif m := re.match(r"\s+Alerts: (.+)", l): cur["problems"] = cur["problems"] if WORDS["offline"] in cur["problems"] else words(m[1]) or cur["problems"]
+        elif re.search(r"(?i)may not exist or is unavailable|unable to (connect|locate|get printer)|not responding|unreachable|host is down", l): cur["problems"] = [WORDS["offline"]]
+        elif re.search(r"(?i)filter\b.*failed|job.*(aborted|failed)", l) and not cur["problems"]: cur["problems"] = ["The last page could not be printed"]
+    return {"installed": True, "ready": True, "printers": printers, "jobs": jobs}
+
+
+def find():
+    """What answers in the network now (driverless printing: IPP Everywhere, AirPrint). USB printers come the same way through ipp-usb."""
+    have = {p["uri"].rstrip("/") for p in status()["printers"]}
+    seen, out = set(), []
+    if not shutil.which("ippfind"):
+        return {"ok": False, "found": []}
+    p = run("ippfind", "-T", "5", "_ipps._tcp", "_ipp._tcp", "--exec", "echo", "{service_name}\t{}\t{txt_ty}\t{txt_note}", ";", t=15)
+    for l in p.stdout.splitlines():
+        f = (l.split("\t") + ["", "", ""])[:4]
+        if f[1].startswith(("ipp://", "ipps://")) and f[0] not in seen:
+            seen.add(f[0])
+            out.append({"name": f[0], "uri": f[1], "model": f[2], "place": f[3], "added": f[1].rstrip("/") in have})
+    return {"ok": p.returncode == 0 or "\t" in p.stdout or p.stderr == "", "found": [x for x in out if not x["added"]]}
+
+
+def queue_name(label):
+    n = re.sub(r"[^A-Za-z0-9]+", "_", label).strip("_")[:100] or "Printer"
+    taken = {p["name"].lower() for p in status()["printers"]}
+    i, out = 1, n
+    while out.lower() in taken:
+        i += 1
+        out = f"{n}_{i}"
+    return out
+
+
+# Arch does not look up .local names even with nss-mdns installed, so a printer that was just found "does not answer". This is the line of the
+# Arch Wiki (Avahi), and what Debian and Ubuntu write by themselves. The file as it was stays next to it.
+NAMES = r"""f=/etc/nsswitch.conf
+if [ -e /usr/lib/libnss_mdns_minimal.so.2 ] && ! grep -q '^hosts:.*mdns' $f; then
+  [ -e $f.before-printing ] || cp -p $f $f.before-printing
+  sed -i -E '/^hosts:/ s/ (resolve|dns)( |$)/ mdns_minimal [NOTFOUND=return] \1\2/' $f
+fi
+"""
+# a failed lpadmin leaves a printer without a description behind: it goes again
+ADD = 'n=$1; shift; lpadmin -p "$n" "$@"; r=$?; [ $r = 0 ] || lpadmin -x "$n" 2>/dev/null; exit $r'
+
+
+def local_unknown(uri):
+    host = re.sub(r":\d+$", "", uri.split("/")[2])
+    if not host.endswith(".local"):
+        return False
+    try:
+        return not socket.getaddrinfo(host, None)
+    except OSError:
+        return True
+
+
+def add(label, uri):
+    if not re.fullmatch(r"(ipps?|https?|socket|lpd|dnssd|usb)://[^\s\"'\\]+", uri):
+        host = uri.strip()
+        if not re.fullmatch(r"[A-Za-z0-9.\-]+(:\d+)?|\[[0-9A-Fa-f:]+\](:\d+)?", host):
+            sys.exit("That is not the address of a printer.")
+        uri = f"ipp://{host}/ipp/print"
+    if uri.startswith("http"):
+        uri = "ipp" + uri[4:]
+    label = "".join(c for c in label if c.isprintable()).strip()[:100] or uri.split("/")[2]
+    n = queue_name(label)
+    # retry-job: paper out or switched off, the page waits; a fault must not leave the printer stopped until an administrator comes, and a page
+    # that can never be printed is given up after five tries (retry-current-job would try it for ever, many times a second)
+    p = run("pkexec", "sh", "-c", (NAMES if local_unknown(uri) else "") + ADD, "sh", n, "-D", label, "-v", uri, "-m", "everywhere", "-o", "printer-error-policy=retry-job", "-o", "printer-is-shared=false", "-E", t=120)
+    if p.returncode == 0:
+        if not any(x["default"] for x in status()["printers"]):
+            run("lpoptions", "-d", n)
+        return 0
+    if p.returncode in (126, 127) and "lpadmin" not in p.stderr:
+        return p.returncode
+    e = p.stderr.strip()
+    print("The printer does not answer. Is it switched on and in the same network?" if re.search(r"(?i)unable to (connect|query|create ppd)|timed out|not found|unreachable|refused", e)
+          else "This printer needs a driver from its maker." if re.search(r"(?i)unsupported|not supported|bad-request", e) else "The printer answers, but could not be set up. It may need a driver from its maker.")
+    print(e, file=sys.stderr)
+    return 1
+
+
+def install():
+    be = run(PKG, "backend").stdout.strip()
+    if be not in PACKAGES:
+        return 1
+    # one password for all of it. On a system that had printing already nothing about its service is changed.
+    # cups.socket starts cupsd when somebody prints; it ends by itself after a minute, but only (scheduler/main.c) with its web pages switched off,
+    # no printer offered to other computers and no copies of printed files kept: it waits a day to delete those. cups.path starts it after a restart of the computer when pages still wait.
+    # Avahi (the search in the network) stays as it is where it already starts with the computer, or is masked. Elsewhere it starts when it
+    # is asked: D-Bus does that by the name dbus-org.freedesktop.Avahi.service, a link that "disable" takes away, so it is made again.
+    get = 'pacman -S --needed --noconfirm --noprogressbar -- "$@"' if be == "arch" else 'export DEBIAN_FRONTEND=noninteractive; apt-get update -q; apt-get install -y -q -o Acquire::Retries=3 --no-install-recommends -- "$@"'
+    before = 'command -v cupsd >/dev/null || [ -e /usr/sbin/cupsd ] && cups=1; avahi=$(systemctl is-enabled avahi-daemon.service 2>/dev/null)'
+    after = '''
+      if [ -z "$cups" ]; then
+        c=/etc/cups/cupsd.conf
+        for k in Browsing WebInterface PreserveJobFiles; do grep -q "^$k " $c && sed -i "s/^$k .*/$k No/" $c || echo "$k No" >> $c; done
+        systemctl disable --now cups.service cups-browsed.service >/dev/null 2>&1
+        systemctl enable --now cups.socket cups.path
+      fi
+      case $avahi in enabled|masked) ;; *)
+        systemctl disable --now avahi-daemon.service >/dev/null 2>&1
+        for d in /usr/lib/systemd/system /lib/systemd/system; do
+          [ -e $d/avahi-daemon.service ] && ln -sf $d/avahi-daemon.service /etc/systemd/system/dbus-org.freedesktop.Avahi.service && break
+        done
+        systemctl daemon-reload; systemctl enable --now avahi-daemon.socket
+      esac'''
+    p = subprocess.run(["pkexec", "sh", "-c", f"{before}; {get} || exit 1{after}", "sh", *PACKAGES[be]], stdin=subprocess.DEVNULL)
+    return p.returncode
+
+
+def simple(root, *c):
+    p = run(*(["pkexec"] if root else []), *c, t=120)
+    if p.returncode and not (root and p.returncode in (126, 127)):
+        print(p.stderr.strip())
+    return p.returncode
+
+
+def known(n):
+    if n not in {p["name"] for p in status()["printers"]}:
+        sys.exit("This printer is not there any more.")
+    return n
+
+
+def page(lines):
+    """A page as PDF. Plain text would go through the text filter of CUPS, which does not work with some fonts."""
+    esc = lambda l: l.encode("cp1252", "replace").replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
+    text = b"BT /F 14 Tf 22 TL 60 760 Td " + b" ".join(b"(" + esc(l) + b") Tj T*" for l in lines) + b" ET 60 100 475 1 re f 60 100 1 700 re f 534 100 1 700 re f 60 800 475 1 re f"
+    objects = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>", b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F 5 0 R>>>>>>",
+               b"<</Length %d>>stream\n" % len(text) + text + b"\nendstream", b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>"]
+    out, at = b"%PDF-1.4\n", []
+    for k, o in enumerate(objects, 1):
+        at.append(len(out))
+        out += b"%d 0 obj" % k + o + b"endobj\n"
+    return out + b"xref\n0 6\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % a for a in at) + b"trailer<</Size 6/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n" % len(out)
+
+
+def test(n):
+    with tempfile.NamedTemporaryFile("wb", suffix=".pdf") as f:
+        f.write(page(["", "   NexusOS test page", "", f"   Printer: {n}", "", "   ABCDEFGHIJKLMNOPQRSTUVWXYZ", "   abcdefghijklmnopqrstuvwxyz", "   0123456789  .,;:!?  ÄÖÜ äöü ß é è ñ € £"]))
+        f.flush()
+        return simple(False, "lp", "-d", n, "-t", "Test page", f.name)
+
+
+a = sys.argv[1:]
+if a == ["status"]: print(json.dumps(status(), ensure_ascii=False))
+elif a == ["find"]: print(json.dumps(find(), ensure_ascii=False))
+elif a == ["install"]: sys.exit(install())
+elif a == ["size"]: r = run(PKG, "size", *PACKAGES.get(run(PKG, "backend").stdout.strip(), ["-"])); print(r.stdout.strip()); sys.exit(r.returncode)
+elif len(a) == 3 and a[0] == "add": sys.exit(add(a[1], a[2]))
+elif len(a) == 2 and a[0] == "remove": sys.exit(simple(True, "lpadmin", "-x", known(a[1])))
+elif len(a) == 2 and a[0] == "default": sys.exit(simple(False, "lpoptions", "-d", known(a[1])))
+elif len(a) == 2 and a[0] == "resume": sys.exit(simple(True, "cupsenable", known(a[1])))
+elif len(a) == 2 and a[0] == "test": sys.exit(test(known(a[1])))
+elif a == ["cancel", "all"]: sys.exit(max([simple(False, "cancel", j["id"]) for j in status()["jobs"] if j["mine"]] or [0]))
+elif len(a) == 2 and a[0] == "cancel" and re.fullmatch(r"\S+-\d+", a[1]) and not a[1].startswith("-"): sys.exit(simple(False, "cancel", a[1]))
+else: print(__doc__); sys.exit(2)

@@ -1,0 +1,4 @@
+#!/bin/sh
+# nexus-open FILE or LINK...: opens what no installed program opens, or says in one sentence what is missing and offers it.
+# The rest is in ~/.config/quickshell/nexus/scripts/open (main.py, table.py).
+exec python3 -I "$HOME/.config/quickshell/nexus/scripts/open/main.py" "$@"

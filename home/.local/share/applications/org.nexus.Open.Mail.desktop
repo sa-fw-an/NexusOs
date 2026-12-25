@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Mail
+Name[de]=E-Mail
+Name[es]=Correo
+Name[fr]=E-mail
+Name[he]=דואר
+Name[id]=Surel
+Name[it]=Posta
+Name[ja]=メール
+Name[pt_BR]=E-mail
+Name[ru]=Почта
+Name[tr]=E-posta
+Name[uk]=Пошта
+Name[vi]=Thư
+Name[zh_CN]=邮件
+Comment=Says what is missing for a file or link and offers it
+Icon=internet-mail
+Exec=sh -f -c IFS=;PATH=~/.local/bin:$PATH;$@ sh nexus-open %U
+NoDisplay=true
+Terminal=false
+StartupNotify=false
+Categories=System;

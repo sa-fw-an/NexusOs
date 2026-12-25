@@ -3,7 +3,7 @@ Type=Application
 Name=Disk Image Mounter
 Comment=Open a disk image as a read-only drive
 Icon=drive-removable-media
-Exec=sh -c "exec ~/.local/bin/nexus-mount-image \\"\\$@\\"" sh %U
+Exec=sh -f -c IFS=;PATH=~/.local/bin:$PATH;$@ sh nexus-mount-image %U
 MimeType=application/x-iso9660-image;application/x-cd-image;application/x-raw-disk-image;
 NoDisplay=true
 Terminal=false

@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Phone
+Name[de]=Telefon
+Name[es]=Teléfono
+Name[fr]=Téléphone
+Name[he]=טלפון
+Name[id]=Telepon
+Name[it]=Telefono
+Name[ja]=電話
+Name[pt_BR]=Telefone
+Name[ru]=Телефон
+Name[tr]=Telefon
+Name[uk]=Телефон
+Name[vi]=Điện thoại
+Name[zh_CN]=电话
+Comment=Says what is missing for a file or link and offers it
+Icon=phone
+Exec=sh -f -c IFS=;PATH=~/.local/bin:$PATH;$@ sh nexus-open %U
+NoDisplay=true
+Terminal=false
+StartupNotify=false
+Categories=System;

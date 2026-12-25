@@ -5,6 +5,8 @@ import Quickshell
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.settings.components
+import qs.modules.settings.users
+import qs.modules.common.act
 
 SettingsPage {
     id: page
@@ -113,17 +115,31 @@ SettingsPage {
         }
         SettingsRow {
             title: Translation.tr("Password")
-            subtitle: Translation.tr("Opens a terminal to change your password.")
             SettingsButton {
                 label: Translation.tr("Change…")
-                onClicked: Quickshell.execDetached(["bash", "-c", Config.options.apps.changePassword])
+                onClicked: passwordDialog.start()
             }
         }
         SettingsRow {
             visible: page.message.length > 0
             title: page.message
+            wrapTitle: true
             minHeight: 44
         }
+    }
+
+    SettingsGroup {
+        title: Translation.tr("Other people")
+        SettingsRow {
+            icon: "group"
+            title: Translation.tr("One account on this computer")
+            subtitle: Translation.tr("NexusOS is set up for one person. A second person can't be added here yet.")
+        }
+    }
+
+    PasswordDialog {
+        id: passwordDialog
+        onChanged: message => page.message = message
     }
 
     FilePicker {
