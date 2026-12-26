@@ -908,7 +908,8 @@ Scope {
             }
             readonly property bool wantHidden: root.visibleByDefault ? (root.smartHide && overlapped) : (root.hoverToReveal || seen.length > 0)
             // on the Dock itself: after its menu closes under a resting pointer no "leave" comes, and containsMouse stays true
-            readonly property bool pointerOn: hoverArea.containsMouse && hoverArea.mouseY >= hitArea.y
+            // (measured from the largest size the Dock takes, not from hitArea: that one follows the pointer itself)
+            readonly property bool pointerOn: hoverArea.containsMouse && (hitArea.grabbing || hoverArea.mouseY >= glassTop - root.iconSize * (root.maxScale - 1))
             readonly property bool engaged: pointerOn || hoverArea.pressed || menu.open || previewOpen || root.dragKey.length > 0 || filesOver.containsDrag
             readonly property bool previewOpen: preview.item?.open ?? false
             readonly property real inputTop: hitArea.y // where the dock itself starts taking the pointer

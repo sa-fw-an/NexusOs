@@ -164,7 +164,7 @@ ShellRoot {
     property string calcFor: ""     // query the calc result belongs to
     property string calcValue: ""
     property var files: []
-    readonly property var preferredDirs: ["Documents", "Downloads", "Desktop", "Pictures", "Videos", "Music", ".config/nexusos"].map(d => home + "/" + d)
+    readonly property var preferredDirs: ["Documents", "Downloads", "Desktop", "Pictures", "Videos", "Music", ".config/nexusos"].map(d => root.home + "/" + d)
     property string filesFor: ""
     property var fileProc: null
     property var usage: ({ apps: {}, queries: {}, emoji: [] })
@@ -925,7 +925,7 @@ ShellRoot {
 
     function runCommand(c) {
         const offer = ({ "get:mail": "mail", "get:office": "office", "get:calendar": "calendar", "get:camera": "camera", "get:text": "editor" })[c.id] // these have one answer: ask at once
-        if (offer) { hide(); Quickshell.execDetached([home + "/.local/bin/nexus-open", "offer", offer]); return }
+        if (offer) { hide(); Quickshell.execDetached([root.home + "/.local/bin/nexus-open", "offer", offer]); return }
         if (c.id.startsWith("mode:")) { enterMode(c.id.slice(5), false); return }
         if (c.id === "remind") { if (mode) leaveMode(); input.text = "remind "; onQueryEdited(input.text); return }
         if (c.sh) { runSwitch(c); return }
@@ -1083,7 +1083,7 @@ ShellRoot {
     function searchFiles() {
         const q = query, deep = mode === "files"
         const pathQ = q.includes("/"), ql = pathQ ? q.toLowerCase().split("/").pop() : q.toLowerCase(), qp = q.toLowerCase()
-        const list = [], all = fileIndex, want = pathQ && qp.startsWith("~") ? home + qp.slice(1) : qp
+        const list = [], all = fileIndex, want = pathQ && qp.startsWith("~") ? root.home + qp.slice(1) : qp
         // the rest of a line from the query on; without a "/" in the query only inside the name (no "/" may follow).
         // İ and ẞ by hand: "ignore case" does not pair them with their small letters
         const hits = new RegExp(want.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/i\u0307/g, "(?:i\u0307|\u0130)").replace(/ß/g, "[ß\u1e9e]")
@@ -1842,7 +1842,7 @@ ShellRoot {
     property var reminders: []
     property bool remindShown: false // the list is read once, when the query becomes a reminder
     function loadReminders() {
-        runP("remind", [home + "/.local/bin/nexus-reminder", "list", "--json"], out => {
+        runP("remind", [root.home + "/.local/bin/nexus-reminder", "list", "--json"], out => {
             try { root.reminders = JSON.parse(out) } catch (e) { root.reminders = [] }
             root.rebuild()
         })
@@ -2080,10 +2080,10 @@ ShellRoot {
                 const r = Remind.parse(it.expr, Date.now(), clock12)
                 if (!r?.at) { rebuild(); return }
                 hide()
-                Quickshell.execDetached([home + "/.local/bin/nexus-reminder", "add", "@" + Math.round(r.at / 1000), r.text])
+                Quickshell.execDetached([root.home + "/.local/bin/nexus-reminder", "add", "@" + Math.round(r.at / 1000), r.text])
             })]
         case "pending":
-            return [A("Cancel reminder", ["enter", "del"], "alarm_off", () => act([home + "/.local/bin/nexus-reminder", "cancel", it.rid], "The reminder was NOT cancelled", () => { loadReminders(); flash("Reminder cancelled") }), { confirm: true }),
+            return [A("Cancel reminder", ["enter", "del"], "alarm_off", () => act([root.home + "/.local/bin/nexus-reminder", "cancel", it.rid], "The reminder was NOT cancelled", () => { loadReminders(); flash("Reminder cancelled") }), { confirm: true }),
                     A("Copy text", ["ctrl+c"], "content_copy", () => copyClose(it.title))]
         case "file": {
             const dir = it.path.replace(/\/[^/]*$/, "")
@@ -2137,7 +2137,7 @@ ShellRoot {
                     A("Paste translation", ["ctrl+enter"], "content_paste", () => typeText(it.value)),
                     A("Open in browser", ["ctrl+o"], "open_in_new", () => { hide(); launch(["xdg-open", "https://translate.google.com/?sl=auto&tl=" + it.lang + "&text=" + encodeURIComponent(it.text)], "Couldn't open the browser") })]
         case "web":
-            if (it.noBrowser) return [A("Get a web browser", ["enter"], "download", () => { hide(); Quickshell.execDetached([home + "/.local/bin/nexus-open", "https://duckduckgo.com/?q=" + encodeURIComponent(query)]) })]
+            if (it.noBrowser) return [A("Get a web browser", ["enter"], "download", () => { hide(); Quickshell.execDetached([root.home + "/.local/bin/nexus-open", "https://duckduckgo.com/?q=" + encodeURIComponent(query)]) })]
             return [A("Search", ["enter"], "travel_explore", () => { hide(); launch(["xdg-open", (prefs.webSearchUrl || "https://www.google.com/search?q=") + encodeURIComponent(root.query)], "Couldn't open the browser") }),
                     A("Copy query", ["ctrl+c"], "content_copy", () => copyClose(root.query))]
         case "out":

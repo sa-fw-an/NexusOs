@@ -24,6 +24,7 @@ Singleton {
     readonly property bool wanted: root.powered && !root.expired && root.users.length > 0
     readonly property bool wantedVisible: root.wanted && root.users.some(u => u.visible)
     property int tries: 0
+    property int visibleTries: 0
     property bool asked: false // what BlueZ was asked for last
 
     PersistentProperties { // a reload ends the lists but not the search; it is ours to end
@@ -48,7 +49,7 @@ Singleton {
     // once per event-loop turn: a view that opens and closes in the same moment asks for nothing
     function later() { Qt.callLater(root.follow); }
     onWantedChanged: { root.tries = 0; root.later(); }
-    onWantedVisibleChanged: root.later()
+    onWantedVisibleChanged: { root.visibleTries = 0; root.later(); }
     onDiscoveringChanged: {
         if (root.discovering) root.tries = 0;
         else if (!root.wanted) kept.started = false; // ended; the next one may be somebody else's
@@ -58,8 +59,10 @@ Singleton {
     onAdapterChanged: { root.tries = 0; root.later(); }
 
     function follow() {
-        if (!root.adapter) return;
-        if (root.powered && root.wantedVisible !== root.discoverable && (root.wantedVisible || kept.madeVisible)) {
+        if (!root.adapter || settle.running) return;
+        if (root.powered && root.wantedVisible !== root.discoverable && (root.wantedVisible || kept.madeVisible) && root.visibleTries < 6) {
+            root.visibleTries++;
+            settle.restart();
             kept.madeVisible = root.wantedVisible;
             root.adapter.discoverable = root.wantedVisible;
         }
@@ -73,8 +76,11 @@ Singleton {
         if (root.wanted) kept.started = true;
         root.asked = root.wanted;
         again.restart(); // before asking: the answer can come at once
+        settle.restart();
         root.adapter.discovering = root.wanted;
     }
+    // BlueZ answers "Busy" to a start that comes right after a stop (a page left and opened again): one request, then a pause
+    Timer { id: settle; interval: 1600; onTriggered: root.follow() }
     Timer { id: again; interval: 1500; onTriggered: root.follow() }
     Timer { id: limiter; interval: root.limit; onTriggered: root.expired = true }
 }
