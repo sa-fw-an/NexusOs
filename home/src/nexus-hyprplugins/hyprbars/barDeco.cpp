@@ -30,6 +30,7 @@
 #include "BarPassElement.hpp"
 
 #include <climits>
+#include <tuple>
 
 using namespace Render::GL;
 
@@ -86,15 +87,32 @@ std::string CHyprBar::getDisplayName() {
     return "Hyprbar";
 }
 
-bool CHyprBar::inputIsValid() {
+// The screen a finger is on, and the place it touches there
+static std::pair<PHLMONITOR, Vector2D> touchPoint(const ITouch::SDownEvent& e) {
+    PHLMONITOR monitor = Desktop::focusState()->monitor();
+    for (auto& m : State::monitorState()->monitors()) {
+        if (!e.device->m_boundOutput.empty() && m->m_name == e.device->m_boundOutput) {
+            monitor = m;
+            break;
+        }
+    }
+    if (!monitor)
+        return {nullptr, Vector2D{}};
+    return {monitor, monitor->m_position + e.pos * monitor->m_size};
+}
+
+bool CHyprBar::inputIsValid(const std::optional<ITouch::SDownEvent>& touchEvent) {
     if (!g_pGlobalState->config.enabled->value() || m_hidden)
         return false;
 
     if (g_pSeatManager->m_seatGrab && !g_pSeatManager->m_seatGrab->accepts(m_pWindow->wlSurface()->resource()))
         return false;
 
-    const auto MOUSE    = g_pInputManager->getMouseCoordsInternal();
-    auto       PMONITOR = Desktop::focusState()->monitor();
+    // NexusOS: a tap counts where the finger is. The pointer stays where it was, often over another window.
+    auto PMONITOR = Desktop::focusState()->monitor();
+    auto MOUSE    = g_pInputManager->getMouseCoordsInternal();
+    if (touchEvent)
+        std::tie(PMONITOR, MOUSE) = touchPoint(*touchEvent);
 
     if (!PMONITOR)
         return false;
@@ -148,7 +166,7 @@ void CHyprBar::onMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEvent 
 
 void CHyprBar::onTouchDown(Event::SCallbackInfo& info, ITouch::SDownEvent e) {
     // Don't do anything if you're already grabbed a window with another finger
-    if (!inputIsValid() || e.touchID != 0)
+    if (e.touchID != 0 || !inputIsValid(e))
         return;
 
     handleDownEvent(info, e);
@@ -211,18 +229,8 @@ void CHyprBar::handleDownEvent(Event::SCallbackInfo& info, std::optional<ITouch:
     const auto PWINDOW = m_pWindow.lock();
 
     auto       COORDS = cursorRelativeToBar();
-    if (m_bTouchEv) {
-        ITouch::SDownEvent e        = touchEvent.value();
-        PHLMONITOR         PMONITOR = nullptr;
-        for (auto& m : State::monitorState()->monitors()) {
-            if (m->m_name == (!e.device->m_boundOutput.empty() ? e.device->m_boundOutput : "")) {
-                PMONITOR = m;
-                break;
-            }
-        }
-        PMONITOR = PMONITOR ? PMONITOR : Desktop::focusState()->monitor();
-        COORDS   = Vector2D(PMONITOR->m_position.x + e.pos.x * PMONITOR->m_size.x, PMONITOR->m_position.y + e.pos.y * PMONITOR->m_size.y) - assignedBoxGlobal().pos();
-    }
+    if (m_bTouchEv)
+        COORDS = touchPoint(*touchEvent).second - assignedBoxGlobal().pos();
 
     const auto HEIGHT           = g_pGlobalState->config.barHeight->value();
     const auto BARBUTTONPADDING = g_pGlobalState->config.barButtonPadding->value();
