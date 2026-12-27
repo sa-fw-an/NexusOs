@@ -26,6 +26,7 @@
 #include <hyprland/src/animation/AnimationManager.hpp>
 #include <hyprland/src/protocols/LayerShell.hpp>
 #include <hyprland/src/event/EventBus.hpp>
+#include <hyprland/src/ipc/s2/S2.hpp>
 #include <hyprland/src/layout/LayoutManager.hpp>
 #include <hyprland/src/render/OpenGL.hpp>
 #include <hyprland/src/state/MonitorState.hpp>
@@ -175,6 +176,13 @@ void CHyprBar::onMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEvent 
         if (VECINRECT(COORDS, 0, 0, assignedBoxGlobal().w, g_pGlobalState->config.barHeight->value() - 1) && !m_pWindow->hasPopupAt(COORDS + assignedBoxGlobal().pos())) {
             info.cancelled   = true;
             m_bCancelledDown = true;
+            if (e.button == BTN_RIGHT) { // the window menu is drawn by the snap overlay (mission/snap/WindowMenu.qml)
+                const auto WINDOW = m_pWindow.lock();
+                const auto AT     = g_pInputManager->getMouseCoordsInternal();
+                if (Desktop::focusState()->window() != WINDOW)
+                    Desktop::focusState()->fullWindowFocus(WINDOW, Desktop::FOCUS_REASON_CLICK);
+                IPC::Socket2::sock()->postEvent({.event = "custom", .data = std::format("snap:menuat,0x{:x},{},{}", (uintptr_t)WINDOW.get(), (int)AT.x, (int)AT.y)});
+            }
         }
         return;
     }

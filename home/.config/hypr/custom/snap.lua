@@ -7,6 +7,8 @@
 -- * SUPER+Left/Right/Up/Down snap like Windows (halves, quarters, maximize, restore/minimize).
 --   Focus in a direction moved from SUPER+arrows to SUPER+ALT+arrows.
 -- * SUPER+Z opens the Snap layouts picker for the active window.
+-- * ALT+Space or a right-click on the title bar opens the window menu.
+-- * The edge between snapped windows moves both sides when one of them is resized (the plugin does it).
 --
 -- The snapdrag plugin (~/.cache/nexus/hp/snapdrag) reports drags on socket2 (Hyprland has no drag
 -- events); the overlay draws previews and places windows with hl.plugin.snapdrag.place().
@@ -36,3 +38,4 @@ for i, k in ipairs(arrows) do
     hl.bind("SUPER + ALT + " .. k, function() NXFRONT.go(dirs[i]) end, { description = "Window: Focus " .. k })
 end
 hl.bind("SUPER + Z", send("pick"), { description = "Window: Snap layouts" })
+hl.bind("ALT + Space", send("menu"), { description = "Window: Menu" })

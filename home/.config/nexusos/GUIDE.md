@@ -87,6 +87,8 @@ Open it with **Super+Tab** or a four-finger swipe up. The desktop strip runs alo
 - **Keyboard:** **Super+←/→/↑/↓** snaps like on Windows. **Super+Z** opens the layout picker:
   numbers choose a layout, arrows choose a zone, and Enter applies it.
 - Drag a snapped window away and it gets its old size back.
+- **Resize a snapped window** at the edge it shares with another one, and both change together.
+- **Right-click a title bar**, or press **Alt+Space**, for the window menu: minimize, maximize, snap, move to another desktop, close.
 
 ### Desktop widgets
 - **Add widgets:** right-click the desktop and choose **Widgets…** to open the Widget Store.
@@ -225,6 +227,7 @@ Good to know:
 | Super+Shift+Tab | Workspace grid |
 | Alt+Tab / Alt+Shift+Tab | Switch windows |
 | Alt+` / Alt+Shift+` | Switch windows of the same app |
+| Alt+Space or right-click the title bar | Window menu |
 | Super+←/→/↑/↓ | Snap the window |
 | Super+Z | Snap layouts |
 | Super+Alt+arrows | Focus the window in that direction |

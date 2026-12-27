@@ -7,6 +7,7 @@
 //   custom>>snap:key:<left|right|up|down>,<addr>,<x>,<y>,<w>,<h>,<fullscreen>     (SUPER+arrows)
 //   custom>>snap:reach,<addr>                                                     (a click in the Dock)
 //   custom>>snap:pick,<addr>,<x>,<y>,<w>,<h>,<fullscreen>                          (SUPER+Z)
+//   custom>>snap:menuat,<addr>,<cx>,<cy>    (right-click on a title bar, hyprbars)    custom>>snap:menu,<addr>,...    (ALT+Space)
 // Output: hl.plugin.snapdrag.place/regrab and Hyprland dispatchers over the Hyprland socket.
 //
 // Idle: one layer surface per screen stays mapped (mapping costs ~250 ms, too slow for a drag) but sits on
@@ -95,7 +96,7 @@ Scope {
     property real cy: 0
     property string zone: ""               // "" | left right tl tr bl br max | panel
     property bool panelOpen: false
-    property string mode: ""               // "" | "drag" | "pick" | "assist"
+    property string mode: ""               // "" | "drag" | "pick" | "assist" | "menu"
     property int hoverL: -1
     property int hoverZ: -1
     property bool lingering: false         // keep the surface up while things fade out
@@ -104,13 +105,15 @@ Scope {
     property var pickBox: null
     property var saved: ({})               // addr -> content box before it was snapped
     property var snapped: ({})             // addr -> { key, frac, layout }
+    // the plugin moves the shared edge of snapped windows itself (an older one, until the next login, cannot)
+    function tellSnapped() { Hyprland.dispatch(`function() if hl.plugin.snapdrag and hl.plugin.snapdrag.snapped then hl.plugin.snapdrag.snapped("${Object.keys(snapped).join()}") end end`); }
     // Snap assist
     property var assistZones: []           // [{ frac, rect }]
     property var assistWins: []            // client objects
     property var assistMon: null
 
     readonly property bool active: mode !== "" || lingering
-    readonly property bool interactive: mode === "pick" || mode === "assist"
+    readonly property bool interactive: mode === "pick" || mode === "assist" || mode === "menu"
 
     // ---------------- colours: NexusOS tokens (Tokens.qml: tokens.json, colors.json fallback; inotify only) ----------------
     readonly property color cAccent: Tokens.colPrimary
@@ -245,7 +248,7 @@ Scope {
         ext = [+a[8], +a[9], +a[10], +a[11]];
         lingering = false;
         endAssist(false);
-        if (mode === "pick") closePick();
+        if (mode === "pick" || mode === "menu") closePick();
         dragAddr = addr;
         dragging = true;
         zone = ""; panelOpen = false; hoverL = -1; hoverZ = -1;
@@ -254,7 +257,7 @@ Scope {
             // dragged out of a snap: back to the size it had before, under the cursor
             const s = saved[addr];
             if (s) Hyprland.dispatch(`function() hl.plugin.snapdrag.regrab(${s.w}, ${s.h}) end`);
-            const sn = snapped; delete sn[addr]; snapped = sn;
+            const sn = snapped; delete sn[addr]; snapped = sn; tellSnapped();
         } else {
             const sv = saved; sv[addr] = box; saved = sv;
         }
@@ -343,7 +346,7 @@ Scope {
         }
         // a layout zone that is a half or a quarter behaves like one for SUPER+arrows
         if (frac) for (const k in edgeFrac) if (edgeFrac[k].every((v, i) => Math.abs(v - frac[i]) < .001)) key = k;
-        const sn = snapped; sn[addr] = { key: key, frac: frac, layout: layout }; snapped = sn;
+        const sn = snapped; sn[addr] = { key: key, frac: frac, layout: layout }; snapped = sn; tellSnapped();
     }
     // focus without Hyprland moving the pointer to the middle of the window (hypr/custom/still.lua); extra runs with it.
     // With a rect (where the window goes) the pointer does go along when it is outside: the next move would take the focus away
@@ -352,7 +355,7 @@ Scope {
         Hyprland.dispatch(`function() local c, nw = hl.get_cursor_pos(), hl.get_config("cursor.no_warps"); if ${over} then hl.config({ cursor = { no_warps = true } }) end; pcall(function() ${r ? extra : ""}hl.dispatch(hl.dsp.focus({ window = "address:${addr}" })); ${r ? "" : extra}end); hl.config({ cursor = { no_warps = nw == true or nw == 1 } }) end`);
     }
     function restore(addr, fs, box, m) {
-        const sn = snapped; delete sn[addr]; snapped = sn;
+        const sn = snapped; delete sn[addr]; snapped = sn; tellSnapped();
         if (fs) {
             // Hyprland puts a maximized window back where it was by itself
             Hyprland.dispatch(`hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", window = "address:${addr}" })`);
@@ -391,7 +394,7 @@ Scope {
     })
     function onKey(dir, a) {
         const addr = a[1], box = { x: +a[2], y: +a[3], w: +a[4], h: +a[5] }, fs = +a[6] !== 0;
-        if (mode === "pick") closePick();
+        if (mode === "pick" || mode === "menu") closePick();
         endAssist(false);
         fetchThen(() => {
             const m = monAt(box.x + box.w / 2, box.y + box.h / 2);
@@ -427,11 +430,78 @@ Scope {
         });
     }
     function closePick() {
-        if (mode !== "pick") return;
+        if (mode !== "pick" && mode !== "menu") return;
         mode = ""; panelOpen = false; hoverL = -1; hoverZ = -1;
         root.previewHideReq();
         linger();
     }
+    // ---------------- window menu (WindowMenu.qml) ----------------
+    property var menuWin: null             // hyprctl's client
+    property var menuItems: []
+    property int menuAt: -1
+    property real menuX: 0
+    property real menuY: 0
+    // px, py: the pointer; without them (ALT+Space) the menu hangs under the title bar
+    function openMenu(addr, px, py) {
+        if (mode === "menu" && menuWin?.address === addr && px === undefined) { closePick(); return; }
+        if (dragging) return;
+        endAssist(false);
+        fetchThen(() => {
+            const c = clients.find(x => x.address === addr);
+            const m = c ? (px === undefined ? mons.find(x => x.id === c.monitor) : monAt(px, py)) : null;
+            if (!m) return;
+            const has = t => (c.tags ?? []).some(x => x === t || x === t + "*"), dialog = has("nx-modal"), big = c.fullscreen !== 0;
+            menuWin = c;
+            menuItems = [
+                { id: "min", icon: "minimize", text: "Minimize", off: dialog },
+                { id: "max", icon: big ? "close_fullscreen" : "open_in_full", text: big ? "Restore" : "Maximize", off: dialog },
+                { line: true },
+                { id: "left", icon: "splitscreen_left", text: "Snap to the left", off: dialog || !c.floating },
+                { id: "right", icon: "splitscreen_right", text: "Snap to the right", off: dialog || !c.floating },
+                { id: "layouts", icon: "dashboard", text: "Snap layouts…", off: dialog || !c.floating },
+                { line: true },
+                { id: "pin", icon: "keep", text: "Keep on all desktops", on: c.pinned, off: !c.floating || big },
+                { id: "prev", icon: "arrow_back", text: "Move to the previous desktop", off: c.pinned || !(c.workspace?.id > 1) },
+                { id: "next", icon: "arrow_forward", text: "Move to the next desktop", off: c.pinned || !(c.workspace?.id > 0) },
+                { line: true },
+                { id: "close", icon: "close", text: "Close" }
+            ];
+            const w = 268, h = menuItems.reduce((t, i) => t + (i.line ? 9 : 34), 12);
+            const x = (px ?? c.at[0]) - m.x, y = (py ?? Math.max(c.at[1], m.y + (m.reserved?.[1] ?? 0) + 4)) - m.y;
+            menuX = Math.round(Math.max(8, Math.min(mW(m) - w - 8, x)));
+            menuY = Math.round(Math.max(8, y + h > mH(m) - 8 ? Math.min(mH(m) - h - 8, y - h) : y));
+            menuAt = px === undefined ? 0 : -1;
+            dragMon = m;
+            lingering = false;
+            mode = "menu";
+        });
+    }
+    function menuStep(by) {
+        const n = menuItems.length;
+        let i = menuAt < 0 && by < 0 ? n : menuAt;
+        for (let k = 0; k < n; k++) {
+            i = (i + by + n) % n;
+            if (!menuItems[i].line && !menuItems[i].off) { menuAt = i; return; }
+        }
+    }
+    // once the menu has given the keyboard back: Hyprland then focuses the window under the pointer, on the desktop left behind
+    Timer { id: menuCarry; property string lua: ""; interval: 120; onTriggered: Hyprland.dispatch(lua) }
+    function menuPick(id) {
+        const c = menuWin, addr = c.address, fs = c.fullscreen !== 0, m = mons.find(x => x.id === c.monitor) ?? dragMon;
+        const box = { x: c.at[0], y: c.at[1], w: c.size[0], h: c.size[1] };
+        closePick();
+        if (id === "min") Hyprland.dispatch(`function() if NXMIN and NXMIN.minimize then NXMIN.minimize("${addr}") else hl.dispatch(hl.dsp.window.move({ workspace = "special:minimized", follow = false, window = "address:${addr}" })) end end`);
+        else if (id === "max") { if (fs) restore(addr, true, box, m); else snapTo(addr, "max", null, -1, false, m); }
+        else if (id === "left" || id === "right") {
+            if (!fs && !snapped[addr]) { const sv = saved; sv[addr] = box; saved = sv; }
+            snapTo(addr, id, edgeFrac[id], -1, fs, m);
+            offerAssist(addr, m, edgeFrac[id], edgeRest[id].map(k => edgeFrac[k]));
+        } else if (id === "layouts") openPick(["pick", addr, box.x, box.y, box.w, box.h, c.fullscreen]);
+        else if (id === "pin") Hyprland.dispatch(`hl.dsp.window.pin({ window = "address:${addr}" })`);
+        else if (id === "prev" || id === "next") { menuCarry.lua = `function() hl.dispatch(hl.dsp.focus({ window = "address:${addr}" })); NXCARRY.carry("r${id === "prev" ? "-1" : "+1"}") end`; menuCarry.restart(); }
+        else if (id === "close") Hyprland.dispatch(`hl.dsp.window.close({ window = "address:${addr}" })`);
+    }
+
     // [x, y, w, h] as fractions -> words, for screen readers ("Layout 2: left, 67 percent wide")
     function zoneName(f, l, z) {
         const h = f[2] > .99 ? "" : f[0] < .01 ? "left" : f[0] + f[2] > .99 ? "right" : "middle";
@@ -456,7 +526,15 @@ Scope {
     property int assistSel: 0
     function snapKey(event) {
         const k = event.key;
-        if (mode === "pick") {
+        if (mode === "menu") {
+            if (k === Qt.Key_Down || k === Qt.Key_Tab) menuStep(1);
+            else if (k === Qt.Key_Up || k === Qt.Key_Backtab) menuStep(-1);
+            else if (k === Qt.Key_Home) { menuAt = -1; menuStep(1); }
+            else if (k === Qt.Key_End) { menuAt = -1; menuStep(-1); }
+            else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) { if (menuItems[menuAt] && !menuItems[menuAt].off) menuPick(menuItems[menuAt].id); }
+            else return;
+            event.accepted = true;
+        } else if (mode === "pick") {
             // digit row by physical key (xkb keycodes 10..15 = 1..6), so it also works on AZERTY
             const sc = event.nativeScanCode ?? 0;
             const dg = sc >= 10 && sc <= 15 ? sc - 9 : (k >= Qt.Key_1 && k <= Qt.Key_6 ? k - Qt.Key_0 : 0);
@@ -497,7 +575,7 @@ Scope {
         target: "snap"
         function state(): string {
             return JSON.stringify({ mode: root.mode, screen: root.surfMon?.name ?? "", layout: root.hoverL, zone: root.hoverZ,
-                                    assistWins: root.assistWins.length, assistSel: root.assistSel,
+                                    assistWins: root.assistWins.length, assistSel: root.assistSel, menu: root.mode === "menu" ? root.menuItems[root.menuAt]?.id ?? "" : null,
                                     reduce: Tokens.reduceMotion, motionScale: Tokens.motionScale });
         }
         function key(name: string): void {
@@ -538,7 +616,7 @@ Scope {
         const r = z.rect;
         const sv = saved; if (!snapped[c.address]) sv[c.address] = { x: c.at[0], y: c.at[1], w: c.size[0], h: c.size[1] }; saved = sv;
         focusStill(c.address, `hl.plugin.snapdrag.place("${c.address}", ${r.x}, ${r.y}, ${r.w}, ${r.h}); `, r);
-        const sn = snapped; sn[c.address] = { key: "assist", frac: z.frac, layout: -1 }; snapped = sn;
+        const sn = snapped; sn[c.address] = { key: "assist", frac: z.frac, layout: -1 }; snapped = sn; tellSnapped();
         const rest = assistWins.filter(w => w.address !== c.address);
         const zs = assistZones.slice(1);
         if (!rest.length || !zs.length) return endAssist(true);
@@ -571,13 +649,16 @@ Scope {
                 const a = d.slice(5).split(",");
                 if (a[0].startsWith("key:")) root.onKey(a[0].slice(4), a);
                 else if (a[0] === "reach") root.inReach(a[1], null);
+                else if (a[0] === "menu") root.openMenu(a[1]);
+                else if (a[0] === "menuat") root.openMenu(a[1], +a[2], +a[3]);
                 else if (a[0] === "pick") { if (root.mode === "pick") root.closePick(); else root.openPick(a); }
                 return;
             }
             if (ev.name === "closewindow") {
                 const addr = "0x" + ev.data;
-                if (root.snapped[addr]) { const sn = root.snapped; delete sn[addr]; root.snapped = sn; }
+                if (root.snapped[addr]) { const sn = root.snapped; delete sn[addr]; root.snapped = sn; root.tellSnapped(); }
                 if (root.saved[addr]) { const sv = root.saved; delete sv[addr]; root.saved = sv; }
+                if (root.mode === "menu" && root.menuWin?.address === addr) root.closePick();
                 if (root.mode === "assist") {
                     root.assistWins = root.assistWins.filter(w => w.address !== addr);
                     if (!root.assistWins.length) root.endAssist(true);
@@ -648,6 +729,7 @@ Scope {
                 MouseArea {
                     anchors.fill: parent
                     enabled: root.interactive
+                    acceptedButtons: Qt.AllButtons
                     onClicked: { root.closePick(); root.endAssist(true); }
                 }
 
@@ -752,6 +834,16 @@ Scope {
                             }
                         }
                     }
+                }
+
+                // ---- window menu ----
+                WindowMenu {
+                    x: root.menuX; y: root.menuY
+                    shown: root.mode === "menu" && win.mine
+                    entries: root.menuItems
+                    current: root.menuAt
+                    onPointed: i => root.menuAt = i
+                    onPicked: id => { if (root.mode === "menu") root.menuPick(id); }
                 }
 
                 // ---- Snap assist: pick a window for the next free zone ----
