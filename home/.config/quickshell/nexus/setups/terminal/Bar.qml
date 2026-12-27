@@ -141,12 +141,17 @@ Scope {
                     anchors { right: parent.right; rightMargin: 8 }
                     height: parent.height - 1
                     spacing: Tui.cw
+                    Do { visible: Recording.active; anchors.verticalCenter: parent.verticalCenter; boxed: false; say: "rec " + Recording.time; tone: Tui.red; name: Translation.tr("Stop recording"); onPressed: Recording.stop() }
+                    Sep { visible: Recording.active }
+                    Do { visible: ScreenShare.shown; anchors.verticalCenter: parent.verticalCenter; boxed: false; say: "share"; tone: Tui.red; name: ScreenShare.line; onPressed: ScreenShare.ask() }
+                    Sep { visible: ScreenShare.shown }
                     Do {
                         visible: MediaIsland.hasMedia && win.width > 1300 && !win.event
                         anchors.verticalCenter: parent.verticalCenter
                         boxed: false
+                        readonly property int most: Recording.active || ScreenShare.shown ? 14 : 38 // room for the signs before the time
                         readonly property string song: [MediaIsland.mediaTitle, MediaIsland.player?.trackArtist ?? ""].filter(x => x !== "").join(" - ")
-                        say: (MediaIsland.playing ? "|> " : "|| ") + (song.length > 38 ? song.slice(0, 37).trim() + "\u2026" : song)
+                        say: (MediaIsland.playing ? "|> " : "|| ") + (song.length > most ? song.slice(0, most - 1).trim() + "\u2026" : song)
                         name: song
                         onPressed: Dashboard.show(win.output, "media")
                         onPressedRight: MprisController.togglePlaying()

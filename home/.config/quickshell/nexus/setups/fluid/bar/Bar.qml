@@ -165,6 +165,22 @@ Item {
                 width: parent.width
                 y: 6
                 StatusIcon {
+                    visible: Recording.active
+                    symbol: "stop_circle"
+                    color: Appearance.m3colors.m3error
+                    onClicked: Recording.stop()
+                    Accessible.role: Accessible.Button
+                    Accessible.name: Translation.tr("Stop recording")
+                }
+                StatusIcon {
+                    visible: ScreenShare.shown
+                    symbol: "screen_share"
+                    color: Appearance.m3colors.m3error
+                    onClicked: ScreenShare.ask()
+                    Accessible.role: Accessible.Button
+                    Accessible.name: ScreenShare.line
+                }
+                StatusIcon {
                     popout: ""
                     visible: HyprlandXkb.layoutCodes.length > 1
                     symbol: ""

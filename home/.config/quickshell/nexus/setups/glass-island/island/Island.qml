@@ -246,6 +246,8 @@ PanelWindow {
         anchors { left: island.right; leftMargin: 34 }
         y: 11
         spacing: 8
+        Sign { look: win.skin; visible: Recording.active; symbol: "stop_circle"; text: Recording.time; name: Translation.tr("Stop recording"); onPressed: Recording.stop() }
+        Sign { look: win.skin; visible: ScreenShare.shown; symbol: "screen_share"; name: ScreenShare.line; onPressed: ScreenShare.ask() }
         Rectangle {
             width: state.width + 22; height: 30; radius: 15
             color: area.containsMouse ? Qt.tint(look.surface, look.fill) : look.surface

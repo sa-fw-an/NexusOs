@@ -153,6 +153,8 @@ Scope {
                         x: 6
                         anchors { bottom: parent.bottom; bottomMargin: 6 }
                         spacing: 10
+                        Mark { visible: Recording.active; sign: "stop_circle"; name: Translation.tr("Stop recording"); onPressed: Recording.stop() }
+                        Mark { visible: ScreenShare.shown; sign: "screen_share"; name: ScreenShare.line; onPressed: ScreenShare.ask() }
                         SysTray {
                             visible: TrayService.pinnedItems.length + TrayService.unpinnedItems.length > 0
                             anchors.horizontalCenter: parent.horizontalCenter
