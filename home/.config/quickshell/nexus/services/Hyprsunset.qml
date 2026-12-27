@@ -37,9 +37,9 @@ Singleton {
         if (root.schedule === "sun" && isNaN(root.sunLat)) sunTzProc.running = true;
         root.updateSun();
     }
-    onClockHourChanged: root.updateSun() // a new day moves sunset / sunrise by a minute or two
-    onFromChanged: root.reEvaluate()
-    onToChanged: root.reEvaluate()
+    onClockHourChanged: { root.updateSun(); Qt.callLater(root.reEvaluate); } // a new day moves sunset / sunrise by a minute or two
+    onFromChanged: Qt.callLater(root.reEvaluate)
+    onToChanged: Qt.callLater(root.reEvaluate)
     Process {
         id: sunTzProc
         running: root.schedule === "sun"
@@ -71,10 +71,9 @@ Singleton {
     property int clockMinute: DateTime.minutes
 
     property var manualActive
-    property int manualActiveHour
-    property int manualActiveMinute
+    property double manualActiveAt: 0
 
-    onClockMinuteChanged: reEvaluate()
+    onClockMinuteChanged: Qt.callLater(root.reEvaluate) // hour and minute change one after the other: look when both are there
     onAutomaticChanged: {
         root.manualActive = undefined;
         root.firstEvaluation = true;
@@ -90,17 +89,21 @@ Singleton {
         }
     }
 
+    // did the clock pass one of these minutes of the day between that moment and now (t)?
+    function switchedSince(ms, t, edges) {
+        if (Date.now() - ms >= 86400000) return true;
+        const d = new Date(ms), then = d.getHours() * 60 + d.getMinutes(), gone = (t - then + 1440) % 1440;
+        return edges.some(e => { const after = (e - then + 1440) % 1440; return after > 0 && after <= gone; });
+    }
     function reEvaluate() {
         const t = clockHour * 60 + clockMinute;
         const from = fromHour * 60 + fromMinute;
         const to = toHour * 60 + toMinute;
-        const manualActive = manualActiveHour * 60 + manualActiveMinute;
-
-        if (root.manualActive !== undefined && (inBetween(from, manualActive, t) || inBetween(to, manualActive, t))) {
-            root.manualActive = undefined;
-        }
+        // a choice by hand holds until the next time the schedule switches, also when the computer slept through it
+        const over = root.manualActive !== undefined && root.switchedSince(root.manualActiveAt, t, [from, to]);
+        if (over) root.manualActive = undefined;
         root.shouldBeOn = inBetween(t, from, to);
-        if (firstEvaluation) {
+        if (firstEvaluation || over) {
             firstEvaluation = false;
             root.ensureState();
         }
@@ -198,9 +201,8 @@ hyprctl hyprsunset temperature 2>/dev/null`, "nightlight"].concat(values);
     function toggleTemperature(active = undefined) {
         if (root.manualActive === undefined) {
             root.manualActive = root.temperatureActive;
-            root.manualActiveHour = root.clockHour;
-            root.manualActiveMinute = root.clockMinute;
         }
+        root.manualActiveAt = Date.now();
 
         root.manualActive = active !== undefined ? active : !root.manualActive;
         root.asked = true;
