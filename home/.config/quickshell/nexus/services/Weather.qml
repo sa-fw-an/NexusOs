@@ -34,7 +34,6 @@ Singleton {
     }
     // ---- one condition mapping for every view (lock glance, Dashboard, widgets): the wttr.in code
     // gives a kind; icon + text come from the kind, sun/moon variants by today's sunrise / sunset.
-    // (Same tables as the lock agent's LockGlance.qml, moved here so they can be shared.)
     function kindOf(code) {
         // the full wttr.in / WWO code list (125 to 161 = haze, smoke, smog, dust: treated as fog; the page shows the word); unknown codes read as cloudy,
         // never as a confident "Clear"

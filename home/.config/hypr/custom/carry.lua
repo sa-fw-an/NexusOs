@@ -8,7 +8,7 @@
 --
 -- Only a floating window can be pinned. Tiled, maximised, full-screen and grouped windows, and windows the user has pinned,
 -- move the plain way.
-local SLIDE_MS = 420      -- the slide has settled by then (animations.lua: workspaces, 370 ms measured)
+local SLIDE_MS = 420      -- the slide has settled by then (animations.lua: workspaces)
 local held = {}           -- address -> { desk = id, timer = } : pinned by us until the slide has settled
 local ours = false
 

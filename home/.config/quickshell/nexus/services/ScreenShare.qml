@@ -71,7 +71,7 @@ Singleton {
         id: stopped
         interval: 2500
         onTriggered: root.active ? root.say(Translation.tr("The screen is still shared"), Translation.tr("Please stop it in the program itself"), null)
-                                 : root.say(Translation.tr("Your screen is no longer sent"), Translation.tr("Also end it in the program: its last picture stays"), null) // browsers do not notice (tried: Chromium)
+                                 : root.say(Translation.tr("Your screen is no longer sent"), Translation.tr("Also end it in the program: its last picture stays"), null) // browsers do not notice
     }
 
     // for tests: qs -c nexus ipc call screenShare state

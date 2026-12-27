@@ -21,7 +21,7 @@ function M.tracking()
         end,
         update = function(e)
             if e.delta then
-                -- finger up = negative; natural scrolling turns only scrolling round, never gestures (measured)
+                -- finger up = negative; natural scrolling turns only scrolling round, never gestures
                 dy = dy + e.delta.y
                 hl.dispatch(mc(string.format("update:%.2f", dy)))
             end

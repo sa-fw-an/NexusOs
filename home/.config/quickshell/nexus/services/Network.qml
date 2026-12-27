@@ -56,7 +56,7 @@ Singleton {
     })
 
     // Control
-    // This laptop is used over SSH and Remote Desktop: turning Wi-Fi off cuts them, and nobody far away can turn it on
+    // Turning Wi-Fi off cuts SSH and Remote Desktop, and nobody far away can turn it on
     // again. So "off" needs a second, deliberate step, whoever asks. Not when a cable carries the connection or
     // when there is no connection to lose.
     // Not known yet counts as a connection to lose.

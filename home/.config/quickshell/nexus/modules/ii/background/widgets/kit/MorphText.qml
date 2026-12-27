@@ -12,8 +12,6 @@ StyledText {
     transform: Translate { id: shift; y: 0 }
     // caelestia#2376: live numerals change every 2-5 s; a 0.5 s morph each time kept the
     // widget surfaces rendering ~25 % of the time. Morph at most once per 60 s; changes in between snap.
-    // (the frame counter still measured 2.5 frames/s on an idle Server widget at a 10 s cooldown:
-    // one ~25-frame morph every 10 s from the CPU % numeral.)
     property bool cooling: false
     Timer { id: morphCooldown; interval: 60000; onTriggered: t.cooling = false }
     Behavior on text {

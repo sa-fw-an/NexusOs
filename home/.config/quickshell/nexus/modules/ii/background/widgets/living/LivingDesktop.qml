@@ -16,11 +16,11 @@ import qs.modules.ii.background.widgets.kit
  *  - bloom:     a soft light at the bottom of the screen breathing with AudioLevels.
  * Particles and bloom pause whenever nobody can enjoy them: a window on this screen's workspace,
  * fullscreen (desktop hidden), output DPMS-off, screen locked, or on battery below 20 %.
- * Config: background.living.{particles, bloom} (default on). The time-of-day tint is the lock agent's module.
+ * Config: background.living.{particles, bloom} (default on). The time-of-day tint is a module of its own.
  *
  * Drawn in its OWN click-through layer-shell surface above the wallpaper window: the wallpaper
  * window repaints whenever the clock's second hand or a widget moves, and a full-screen overlay in
- * that scene made every one of those frames expensive (measured +60 % CPU). Here particles and
+ * that scene made every one of those frames expensive. Here particles and
  * bloom repaint only this small scene.
  * The surface exists only while some part is visible.
  */

@@ -105,7 +105,7 @@ SettingsPage {
     }
 
     // Safe to paste twice: nothing is ever moved onto something that exists (-T), and a leftover copy stops the run.
-    // Between the two moves there is no "@"; `comeBack` repairs that too. Tried by newfeat/layout-test.sh.
+    // Between the two moves there is no "@"; `comeBack` repairs that too.
     readonly property string mountLine: `sudo mount -o subvolid=5 UUID=${page.diskId} /mnt &&`
     readonly property string commands: !page.chosen ? "" : [
         page.mountLine,

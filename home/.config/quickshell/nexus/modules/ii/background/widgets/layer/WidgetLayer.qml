@@ -10,8 +10,7 @@ import qs.services.perfcount
 /**
  * Every desktop widget of one screen, on ONE surface (Bottom layer: above the wallpaper, below the windows).
  * It is as large as the screen and stays so: picking a widget up, moving it and letting it go change neither its size
- * nor its layer, exactly like the clock in the wallpaper window. (Each widget used to have a small surface of its own
- * that grew to the whole screen and changed layer when it was picked up; both could show an old picture for a frame.)
+ * nor its layer, exactly like the clock in the wallpaper window.
  * A widget's tick repaints this surface only, not the wallpaper. Clicks beside the widgets reach the desktop.
  */
 PanelWindow {
@@ -93,7 +92,7 @@ PanelWindow {
                 ready: win.shown
             }
         }
-        Item { // frame times of a test move (desktopWidgets dragStats)
+        Item { // frame counter for desktopWidgets dragStats
             id: probe
             visible: false
             Connections {

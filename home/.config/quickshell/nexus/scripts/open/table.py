@@ -14,7 +14,7 @@ CATALOGUE = [
 ]
 
 # snap: what the store said in December 2026 (MB), for the packages of Ubuntu that only fetch a snap
-# ---- programs offered: packages for Arch (official repositories) and Ubuntu (archive), memory measured with one small file open
+# ---- programs offered: packages for Arch (official repositories) and Ubuntu (archive), memory with one small file open
 OFFERS = {
     "office": dict(name="LibreOffice", arch=["libreoffice-fresh"], ubuntu=["libreoffice-writer", "libreoffice-calc", "libreoffice-impress", "libreoffice-draw", "libreoffice-gtk3"], memory=240,
                    ids=["libreoffice-writer.desktop", "libreoffice-startcenter.desktop"]),

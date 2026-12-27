@@ -842,7 +842,7 @@ Singleton {
             theme.writeState();
             theme.applyApps();
         }
-        // app side: Hyprland look, kitty, btop, GTK (owned by the app agent's hook; background, debounced)
+        // app side: Hyprland look, kitty, btop, GTK (in the background, debounced)
         property bool applyWhenSaved: false // a click, not a slider: no need to wait for the next change
         function applyApps() {
             appsDebounce.restart();

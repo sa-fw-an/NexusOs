@@ -1488,8 +1488,8 @@ Scope {
                 id: menu
             }
 
-            // Window previews above the hovered app. Loaded on the first hover of a running app, then kept: DMS
-            // measured about 2 MB retained each time a preview was created and destroyed per hover.
+            // Window previews above the hovered app. Loaded on the first hover of a running app, then kept:
+            // creating and destroying one per hover retains memory each time.
             Loader {
                 id: preview
                 anchors.fill: parent

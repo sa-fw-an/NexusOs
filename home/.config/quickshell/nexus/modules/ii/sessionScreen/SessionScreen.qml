@@ -18,7 +18,7 @@ import Quickshell.Hyprland
 /**
  * NexusOS session / power menu, in the clock language: a row of big round tonal buttons that morph
  * into cookies under the pointer or keyboard focus (inspiration ec9a7208).
- *   Lock · Log out · Sleep (off: this laptop is a server) · Restart · Shut down · ⋯ (Restart to firmware)
+ *   Lock · Log out · Sleep (when it is allowed) · Restart · Shut down · ⋯ (Restart to firmware)
  *   - Log out, Restart, Shut down, firmware ask twice: the first press arms the button (it turns red) and shows
  *     "Shut down now" and "Cancel"; a second press or that button acts; Esc, a click outside or moving away disarms.
  *     Nothing ever happens by itself. Programs with unsaved work are waited for (services/session/EndSession.qml).
