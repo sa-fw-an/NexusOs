@@ -61,6 +61,7 @@ snap > $T/b1; $I uninstall --dry-run > $T/ud.log 2>&1; rc=$?; snap > $T/b2; m="u
 m="uninstall refuses inside a session"; HYPRLAND_INSTANCE_SIGNATURE=x $I uninstall > $T/us.log 2>&1; ok test $? != 0 -a -e .config/quickshell/nexus/shell.qml
 $I uninstall > $T/u.log 2>&1; rc=$?; m="uninstall: exit 0"; ok test $rc = 0; tail -3 $T/u.log | cut -c1-300
 m="folders I made stay, and are empty again"; ok rmdir Pictures/Wallpapers/mine Pictures/Wallpapers Pictures
+[ ! -d Downloads ] || rmdir Downloads      # the shell makes it for the download display; it stays, as people keep files there
 snap > $T/after; m="home folder as before"; ok test -z "$(diff $T/before $T/after)"; diff $T/before $T/after | head -20
 m="to-do list and my change saved aside"; ok test -n "$(grep -rl 'buy milk' nexusos-removed-*)" -a -n "$(grep -rl 'my change' nexusos-removed-*)"
 exit $bad
