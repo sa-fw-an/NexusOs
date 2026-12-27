@@ -116,6 +116,8 @@ Ideas from [hyprlock](https://github.com/hyprwm/hyprlock) (BSD-3-Clause, `Finger
 | VS Code syntax colours | <https://github.com/microsoft/vscode>, themes Dark Modern and Light Modern | MIT, Copyright (c) Microsoft Corporation | `~/.config/nexusos/theme/vscode/` |
 | Editor colour schemes | Leo Iannacone, through end-4 | LGPL-2.0-or-later | `~/.config/matugen/templates/ags/sourceviewtheme*.xml` |
 | micro "simple" scheme (extended, not copied) | <https://github.com/zyedidia/micro> | MIT | `~/.config/micro/colorschemes/nexusos.micro` |
+| Screen time | <https://github.com/andreumassanet/impasto> (`ScreenTimeService.qml`, `screentime.py`), <https://github.com/snowarch/iNiR> (`ScreenTime.qml`) | GPL-3.0 | `services/ScreenTime.qml`, `services/screenTime/usage.js` |
+| Calendars | <https://github.com/snowarch/iNiR> (`CalendarSync.qml`), <https://github.com/andreumassanet/impasto> (`AgendaService.qml`) | GPL-3.0 | `services/CalendarEvents.qml` |
 | Sunset times | NOAA General Solar Position formula | public domain | `modules/common/sun/SunTimes.js` |
 | Colourfulness measure | Hasler and Süsstrunk, 2003, through end-4 | method | `scripts/colors/scheme_for_image.py` |
 

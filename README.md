@@ -21,6 +21,7 @@ a shell written in QML for [Quickshell](https://quickshell.org), and an installe
 ## What it includes
 
 - Eight complete desktop setups to switch between, each with its own bar, widgets and wallpaper; save your own and share them as a file
+- Your calendars in the dashboard, the clock and the widgets (Google, Outlook, iCloud and others, by link), and screen time for each app, kept on your computer only
 - Bar with a dynamic island, dock, dashboard, notifications, lock screen, session menu and on-screen keyboard
 - Spotlight: apps, files, open windows, clipboard history, emoji, calculator and your own commands
 - Mission Control, Alt+Tab, snap layouts and window title bars (three small Hyprland plugins)
