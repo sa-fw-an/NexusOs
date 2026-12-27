@@ -3,26 +3,35 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs
 import qs.modules.common
+import qs.modules.common.functions
 
 // Complete desktop setups: bar, dock, dashboard, widgets, style and wallpaper together. One folder each in setups/<id>/
 // (setups/README.md has the format). "nexusos" is the desktop without a setup. Leaving a setup keeps what was changed
 // in it, coming back brings it back. State: ~/.local/state/nexusos/setups.json
+// The user's own setups are in ~/.config/nexusos/setups/<id>/ and hold values only: every part, face and widget comes from
+// the setup they were made from. scripts/setups/looks.py writes, checks, exports and imports them.
 Singleton {
     id: root
     readonly property string base: "nexusos"
-    property var list: [] // every setup's setup.json, in the order of setups/list.json
+    property var builtin: [] // every setup's setup.json, in the order of setups/list.json
+    property var mine: []    // the user's own, by name
+    readonly property var list: builtin.concat(mine.map(root.whole))
     property string current: base
     property var saved: ({})
     readonly property var data: list.find(s => s.id === current) ?? ({ id: base })
     readonly property bool active: current !== base
 
     // ---- what the current setup brings. File names are relative to its folder.
-    function url(file: string): string { return file ? Qt.resolvedUrl(`${Quickshell.shellPath("setups")}/${root.current}/${file}`) : ""; }
+    function url(file: string): string { return file ? Qt.resolvedUrl(`${Quickshell.shellPath("setups")}/${root.data.folder ?? root.current}/${file}`) : ""; }
     function has(part: string): bool { return (root.data.parts?.[part] ?? "") !== "" || root.leaving.includes(part); }
-    readonly property var parts: switching ? [] : Object.keys(data.parts ?? {}).filter(k => k !== "scene").map(k => ({ name: k, url: root.url(data.parts[k]) }))
+    // as text first: a new list with the same content must not build the panels again
+    readonly property string partList: JSON.stringify(switching ? [] : Object.keys(data.parts ?? {}).filter(k => k !== "scene").map(k => ({ name: k, url: root.url(data.parts[k]) })))
+    readonly property var parts: JSON.parse(partList)
     readonly property string scene: root.url(data.parts?.scene ?? "") // drawn on the wallpaper, under the clock and the widgets (Background.qml)
-    readonly property var widgetTypes: data.widgetTypes ?? []
+    readonly property string typeList: JSON.stringify(data.widgetTypes ?? [])
+    readonly property var widgetTypes: JSON.parse(typeList)
     function face(type: string): string { return root.url(root.data.faces?.[type]?.file ?? ""); }
     function box(type: string, size: string): var { // px, or null for the usual grid box
         const b = root.data.faces?.[type]?.boxes?.[size];
@@ -61,13 +70,16 @@ Singleton {
     function change(id: string): void {
         const all = Object.assign({}, root.saved);
         all[root.current] = root.snapshot();
-        const s = root.list.find(q => q.id === id), was = all[id], home = all[root.base];
         root.saved = all;
-        root.leaving = Object.keys(root.data.parts ?? {});
+        root.leaving = root.leaving.concat(Object.keys(root.data.parts ?? {})); // a reset goes away and back at once
         root.switching = true;
         settled.restart();
         root.current = id;
         root.save();
+        root.put(id);
+    }
+    function put(id: string): void {
+        const s = root.list.find(q => q.id === id), was = root.saved[id], home = root.saved[root.base];
         // the base's values first, then the setup's own, then what the user changed in it
         const values = Object.assign({}, home?.config ?? {}, s?.config ?? {}, was?.config ?? {});
         for (const k of root.configKeys) root.write(k, values[k]);
@@ -75,13 +87,18 @@ Singleton {
         const st = was?.style ?? { id: s?.style ?? root.base, overrides: s?.styleOverrides ?? {} };
         Appearance.style.setStyle(st.id);
         for (const k in st.overrides ?? {}) Appearance.style.setOverride(k, st.overrides[k]);
-        const wall = was?.wallpaper ?? (s?.wallpaper?.file ? `${root.wallpapers}/${s.wallpaper.file.split("/").pop()}` : "");
+        const wall = was?.wallpaper ?? root.wallpaperOf(s);
         wallLater.stop();
         setWall.running = false; // a download for the setup that was just left
         const wanted = wall !== "" && (wall !== Config.options.background.wallpaperPath || root.wallComing !== "");
         root.wallComing = wanted ? wall : "";
         if (wanted) wallLater.start(wall, s?.wallpaper);
         root.switched();
+    }
+    function wallpaperOf(s: var): string {
+        const w = s?.wallpaper;
+        if (w?.path) return w.path.startsWith("/") ? w.path : `${root.ownDir}/${s.id}/${w.path}`;
+        return w?.file ? `${root.wallpapers}/${w.file.split("/").pop()}` : "";
     }
     // after the style, so that the colours are made once; the setup's own picture is downloaded when it is not there
     readonly property string wallpapers: `${Quickshell.env("HOME")}/Pictures/Wallpapers/nexusos`
@@ -111,6 +128,145 @@ Singleton {
         return "ok";
     }
 
+    // ---- the user's own setups
+    readonly property string ownDir: `${Directories.shellConfig}/setups`
+    readonly property string helper: Quickshell.shellPath("scripts/setups/looks.py")
+    property var ownWidgets: [] // the ids of the widgets every setup has, from WidgetRegistry
+    property var gone: []       // deleted, but their folder is still there for a moment
+    property bool busy: false
+    signal told(text: string, bad: bool) // what came of save, share and the others, for the page that asked
+
+    // an own setup with everything it takes from the one it was made from
+    function whole(m: var): var {
+        const b = root.builtin.find(s => s.id === m.base);
+        return Object.assign({}, b ?? {}, m, { own: true, folder: b?.id ?? root.base, config: Object.assign({}, b?.config ?? {}, m.config ?? {}), wallpaper: m.wallpaper,
+            about: b ? Translation.tr("Made from %1.").arg(b.name) : m.base === root.base ? Translation.tr("Made from the standard desktop.")
+                : Translation.tr("The setup it was made from is no longer here. It uses the standard bar and widgets.") });
+    }
+    function isVideo(path: string): bool { return /\.(mp4|webm|mkv|avi|mov)$/i.test(path); }
+    function picture(s: var): string { // the standard desktop is shown by its wallpaper
+        if (s?.own) return s.stamp ? `${FileUtils.fileUrl(`${root.ownDir}/${s.id}/preview.webp`)}?${s.stamp}` : root.sparePicture(s);
+        if (s?.id !== root.base) return root.sparePicture(s);
+        const bg = Config.options.background, wall = root.active ? root.saved[root.base]?.wallpaper ?? "" : bg.wallpaperPath;
+        return !root.isVideo(wall) ? FileUtils.fileUrl(wall) || root.sparePicture(s) : !root.active && bg.thumbnailPath ? FileUtils.fileUrl(bg.thumbnailPath) : root.sparePicture(s);
+    }
+    function sparePicture(s: var): string { return FileUtils.fileUrl(Quickshell.shellPath(`setups/${s?.folder ?? s?.id ?? root.base}/preview.webp`)); }
+
+    readonly property var why: ({
+        name: Translation.tr("Give it a name."),
+        gone: Translation.tr("This setup is no longer here."),
+        missing: Translation.tr("The file can't be opened."),
+        big: Translation.tr("The file is too large."),
+        kind: Translation.tr("This is not a setup file."),
+        newer: Translation.tr("This file was made with a newer NexusOS. Update first."),
+        broken: Translation.tr("The file is damaged."),
+        unsafe: Translation.tr("The file holds things that don't belong in a setup. Nothing was added."),
+        values: Translation.tr("The file holds settings that are not allowed. Nothing was added."),
+        widgets: Translation.tr("It uses a widget that is not here."),
+        base: Translation.tr("It was made from a setup that is not here."),
+        picture: Translation.tr("The picture can't be used."),
+        wallpaper: Translation.tr("The wallpaper can't be used. Only pictures up to 30 MB can be shared."),
+        write: Translation.tr("The file could not be saved.")
+    })
+    Component {
+        id: job
+        Process {
+            id: proc
+            property var done: null
+            property bool started: false
+            stdout: StdioCollector { id: out }
+            stderr: StdioCollector { id: err }
+            onStarted: proc.started = true
+            onRunningChanged: if (!proc.running && !proc.started) { proc.done(127, "", ""); proc.destroy(); }
+            onExited: code => { proc.done(code, out.text.trim(), err.text.split("\n")[0].trim()); proc.destroy(); }
+        }
+    }
+    function run(args: var, done: var): void { job.createObject(root, { command: ["python3", "-I", root.helper, ...args], done: done }).running = true; }
+    // one at a time; `done` gets the output when it worked
+    function ask(args: var, done: var): string {
+        if (root.busy) return "busy";
+        root.busy = true;
+        root.run(args, (code, out, err) => {
+            root.busy = false;
+            if (code === 0) { done(out); return; }
+            const text = root.why[err] ?? Translation.tr("That did not work.");
+            console.warn("[Setups]", args[0], err || code);
+            root.told(text, true);
+        });
+        return "ok";
+    }
+    function refresh(done: var): void {
+        root.run(["list"], (code, out) => {
+            try { if (code === 0) root.mine = JSON.parse(out).filter(s => !root.gone.includes(s.id)); } catch (e) { console.warn("[Setups] own setups:", e); }
+            if (code === 0 && root.active && !root.list.some(s => s.id === root.current)) root.lost = true;
+            done?.();
+        });
+    }
+    function now(name: string): var { // the desktop as it is, for setup.json
+        const c = root.snapshot(), known = root.builtin.find(s => s.wallpaper?.file && root.wallpaperOf(s) === c.wallpaper)?.wallpaper;
+        return { name: name, base: root.active ? root.data.own ? root.data.base : root.current : root.base, style: c.style.id, styleOverrides: c.style.overrides, config: c.config,
+            widgets: c.widgets, wallpaper: known ?? (c.wallpaper ? { path: c.wallpaper } : null) };
+    }
+    function forget(id: string): void { root.saved = Object.assign({}, root.saved, { [id]: undefined }); }
+
+    // a new setup from the desktop as it is; it is the current one from then on, and nothing on the screen moves
+    function keep(name: string): string {
+        return root.ask(["save", JSON.stringify(root.now(name))], id => root.refresh(() => {
+            if (!root.list.some(s => s.id === id)) return;
+            root.saved = Object.assign({}, root.saved, { [root.current]: root.snapshot(), [id]: undefined });
+            root.current = id;
+            root.save();
+            const own = root.wallpaperOf(root.data), bg = Config.options.background; // it got a copy of a wallpaper that another own setup brought
+            if (own.startsWith(root.ownDir + "/") && own !== bg.wallpaperPath) bg.wallpaperPath = own;
+            root.shoot(id, Translation.tr("Saved."));
+        }));
+    }
+    function update(): string { // the current one, from the desktop as it is
+        const id = root.current;
+        if (!root.data.own) return "not your own setup";
+        return root.ask(["save", JSON.stringify(root.now(root.data.name)), id], () => { root.forget(id); root.save(); root.shoot(id, Translation.tr("Updated.")); });
+    }
+    function shoot(id: string, text: string): string {
+        const bg = Config.options.background;
+        if (GlobalStates.screenLocked) return "locked";
+        return root.ask(["shot", id, ActiveScreen.name, root.isVideo(bg.wallpaperPath) ? bg.thumbnailPath : bg.wallpaperPath], () => root.refresh(() => root.told(text, false)));
+    }
+    function setPicture(id: string, file: string): string { return root.ask(["picture", id, file], () => root.refresh()); }
+    function rename(id: string, name: string): string { return root.ask(["rename", id, name], () => root.refresh()); }
+    function share(id: string, folder: string, plain: bool, wallpaper: bool): string {
+        const s = root.list.find(q => q.id === id), wall = root.wallpaperOf(s);
+        return root.ask(["export", id, folder, ...(plain && !root.isVideo(wall) ? ["--plain", wall] : []), ...(wallpaper ? ["--wallpaper"] : [])],
+            path => root.told(Translation.tr("Saved as %1").arg(path.replace(Quickshell.env("HOME"), "~")), false));
+    }
+    function add(file: string): string {
+        const types = root.builtin.reduce((l, s) => l.concat((s.widgetTypes ?? []).map(t => t.id)), Array.from(root.ownWidgets));
+        return root.ask(["import", file, "--types", types.join(",")], id => root.refresh(() => root.told(Translation.tr("%1 was added.").arg(root.list.find(s => s.id === id)?.name ?? id), false)));
+    }
+    function remove(id: string): string {
+        if (!root.mine.some(s => s.id === id)) return `not your own setup: ${id}`;
+        const here = id === root.current;
+        const go = () => {
+            if (here) root.change(root.base);
+            root.gone = root.gone.concat(id);
+            root.mine = root.mine.filter(s => s.id !== id);
+            root.forget(id);
+            root.save();
+            // its wallpaper is on the screen until the other one is there
+            Quickshell.execDetached(["python3", "-I", root.helper, "delete", id, "--after", here ? "5" : "0"]);
+        };
+        if (here && typeof Appearance.style.wipeHook === "function") Appearance.style.wipeHook(go); else go();
+        return "ok";
+    }
+    // the current setup's folder is gone: back to the standard desktop
+    property bool lost: false
+    readonly property bool goHome: lost && Config.ready
+    onGoHomeChanged: if (root.goHome) Qt.callLater(() => {
+        root.lost = false;
+        root.current = root.base;
+        root.save();
+        if (root.saved[root.base]) root.put(root.base);
+    })
+
     // ---- files: read at once, the first frame already needs the right bar
     FileView { id: probe; preload: false; blockAllReads: true; printErrors: false }
     function readNow(path: string): string { probe.path = path; probe.reload(); return String(probe.text() ?? ""); }
@@ -126,13 +282,19 @@ Singleton {
             if (t === "") continue;
             try { found.push(Object.assign(JSON.parse(t), { id: id })); } catch (e) { console.warn("[Setups]", id, e); }
         }
-        root.list = found;
+        root.builtin = found;
         try {
             const s = JSON.parse(root.readNow(root.statePath) || "{}");
             root.saved = s.saved ?? {};
-            if (found.some(q => q.id === s.current)) root.current = s.current;
+            if (/^my-[a-z0-9-]+$/.test(s.current ?? "")) { // the others follow with refresh()
+                const t = root.readNow(`${root.ownDir}/${s.current}/setup.json`);
+                try { if (t !== "") root.mine = [Object.assign(JSON.parse(t), { id: s.current })]; } catch (e) { console.warn("[Setups]", s.current, e); }
+            }
+            if (root.list.some(q => q.id === s.current)) root.current = s.current;
+            else if (s.current && s.current !== root.base) root.lost = true;
         } catch (e) { console.warn("[Setups] setups.json:", e); }
         probe.path = "";
+        root.refresh();
     }
 
     IpcHandler {
@@ -141,5 +303,12 @@ Singleton {
         function current(): string { return root.current; }
         function apply(id: string): string { return root.apply(id); }
         function reset(): string { return root.reset(); }
+        function toggle(): void { GlobalStates.setupSwitcherOpen = !GlobalStates.setupSwitcherOpen; }
+        function save(name: string): string { return root.keep(name); }
+        function update(): string { return root.update(); }
+        function rename(id: string, name: string): string { return root.rename(id, name); }
+        function remove(id: string): string { return root.remove(id); }
+        function share(id: string, folder: string, wallpaper: bool): string { return root.share(id, folder, false, wallpaper); }
+        function add(file: string): string { return root.add(file); }
     }
 }

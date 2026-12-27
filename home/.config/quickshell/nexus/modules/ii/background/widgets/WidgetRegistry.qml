@@ -44,6 +44,7 @@ Singleton {
     property Component setupComponent: Component { DeskWidget { type: host?.instanceType ?? "" } } // a widget that only the current setup has
 
     readonly property var entries: ownEntries.concat(Setups.widgetTypes.map(t => Object.assign({ icon: "widgets", category: "Info", sizes: ["s", "m", "l"], description: "" }, t, { component: setupComponent })))
+    Binding { target: Setups; property: "ownWidgets"; value: root.ownEntries.map(e => e.id) } // what an imported setup may use
     readonly property var ownEntries: [
         { id: "bigTime", name: Translation.tr("Time"), icon: "schedule", category: "Time", component: bigTimeComponent, sizes: ["s", "m"],
           description: Translation.tr("The time in large digits, with the date.") },

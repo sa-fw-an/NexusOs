@@ -194,5 +194,8 @@ hl.bind("SUPER + P", hl.dsp.global("quickshell:displayModeCycle"), { description
 pcall(hl.unbind, "SUPER + ALT + P")
 hl.bind("SUPER + ALT + P", hl.dsp.window.pin(), { description = "Window: Pin" })
 
+-- all desktop setups as pictures: pick one to switch (modules/ii/setupSwitcher)
+hl.bind("SUPER + SHIFT + W", hl.dsp.global("quickshell:setupSwitcherToggle"), { description = "Shell: Switch setup" })
+
 -- NexusOS Focus mode: dim all but the focused window, Do Not Disturb, pomodoro (modules/ii/focusMode)
 hl.bind("SUPER + F12", hl.dsp.global("quickshell:focusModeToggle"), { description = "Focus mode" })

@@ -20,7 +20,7 @@ a shell written in QML for [Quickshell](https://quickshell.org), and an installe
 
 ## What it includes
 
-- Eight complete desktop setups to switch between, each with its own bar, widgets and wallpaper
+- Eight complete desktop setups to switch between, each with its own bar, widgets and wallpaper; save your own and share them as a file
 - Bar with a dynamic island, dock, dashboard, notifications, lock screen, session menu and on-screen keyboard
 - Spotlight: apps, files, open windows, clipboard history, emoji, calculator and your own commands
 - Mission Control, Alt+Tab, snap layouts and window title bars (three small Hyprland plugins)
@@ -61,6 +61,7 @@ The installer never touches disks, the boot loader, the kernel, drivers, SSH or 
 | Super+A | Dashboard |
 | Super+O | Chat with your own AI agent (once you set one up) |
 | Super+I | Settings |
+| Super+Shift+W | Switch the desktop setup |
 | Super+/ | All shortcuts |
 
 The full guide is [GUIDE.md](home/.config/nexusos/GUIDE.md). Your own additions go in `~/.config/nexusos/my/`; updates never change files there.

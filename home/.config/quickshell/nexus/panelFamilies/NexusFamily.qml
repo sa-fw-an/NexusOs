@@ -24,6 +24,7 @@ import qs.modules.ii.regionSelector
 import qs.modules.ii.screenCorners
 import qs.modules.ii.screenTranslator
 import qs.modules.ii.sessionScreen
+import qs.modules.ii.setupSwitcher
 import qs.modules.ii.sidebarLeft
 import qs.modules.ii.sidebarRight
 import qs.modules.ii.openWith
@@ -63,6 +64,7 @@ Scope {
     PanelLoader { component: ScreenCorners {} }
     PanelLoader { component: ScreenTranslator {} }
     PanelLoader { component: SessionScreen {} }
+    PanelLoader { component: SetupSwitcher {} } // SUPER+SHIFT+W
     PanelLoader { extraCondition: Config.options.sidebar.left?.enable ?? false; component: SidebarLeft {} } // off by default
     PanelLoader { extraCondition: Config.options.sidebar.right?.enable ?? false; component: SidebarRight {} } // Dashboard instead
     PanelLoader { extraCondition: Config.options.bar.vertical && !Setups.has("bar"); component: VerticalBar {} }

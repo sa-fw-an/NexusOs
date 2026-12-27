@@ -194,14 +194,15 @@ SettingsPage {
         title: Translation.tr("Setup")
         description: Translation.tr("The whole desktop at once: bar, dock, widgets, style and wallpaper. What you change in a setup stays in it.")
         SettingsRow {
-            title: Setups.active ? Setups.data.name : "NexusOS"
+            title: Setups.active ? Setups.data.name ?? "" : "NexusOS"
             subtitle: Setups.active ? (Setups.data.about ?? "") : Translation.tr("The standard desktop")
             SettingsButton {
                 visible: Setups.active
                 label: Translation.tr("Reset")
-                Accessible.description: Translation.tr("Put this setup back as it came")
+                Accessible.description: tip
+                readonly property string tip: Setups.data.own ? Translation.tr("Put this setup back as it was saved") : Translation.tr("Put this setup back as it came")
                 onClicked: Setups.reset()
-                StyledToolTip { text: Translation.tr("Put this setup back as it came") }
+                StyledToolTip { text: parent.tip }
             }
         }
         SettingsRow {
@@ -217,10 +218,12 @@ SettingsPage {
                     delegate: SetupCard {
                         required property var modelData
                         setup: modelData
+                        onMore: button => ownSetups.openMenu(modelData, button)
                     }
                 }
             }
         }
+        OwnSetups { id: ownSetups }
     }
 
     SettingsGroup {

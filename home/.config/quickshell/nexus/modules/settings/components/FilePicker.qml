@@ -10,6 +10,7 @@ Process {
     id: root
     property string title: Translation.tr("Choose a file")
     property bool images: false
+    property bool directory: false // a folder instead of a file
     property list<string> filters: [] // "Name:*.ext;*.ext2"
     property string folder: ""
     signal accepted(string path)
@@ -22,6 +23,7 @@ Process {
             const cmd = ["python3", Quickshell.shellPath("scripts/settings/pick-file.py"), "--title", root.title];
             root.filters.forEach(f => cmd.push("--filter", f));
             if (root.folder) cmd.push("--folder", root.folder);
+            if (root.directory) cmd.push("--directory");
             root.command = cmd;
         }
         root.running = true;

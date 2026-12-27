@@ -92,7 +92,7 @@ Scope {
     }
     readonly property bool userSurfaceOpen: Dashboard.open || GlobalStates.sessionOpen
         || GlobalStates.sidebarLeftOpen || GlobalStates.sidebarRightOpen
-        || GlobalStates.wallpaperSelectorOpen || root.spotlightOpen || root.cheatsheetOpen
+        || GlobalStates.wallpaperSelectorOpen || GlobalStates.setupSwitcherOpen || root.spotlightOpen || root.cheatsheetOpen
     onUserSurfaceOpenChanged: {
         root.forced = false;
         quietAfterSurface.restart(); // on open and on close

@@ -1,39 +1,33 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 
-// A desktop setup in Settings > Theme & colours: its picture and name
+// A desktop setup in Settings > Theme & colours: its picture and name, and for the user's own a button with more
 ColumnLayout {
     id: card
     required property var setup
     readonly property bool active: Setups.current === card.setup.id
+    signal more(button: Item)
     Layout.fillWidth: true
     Layout.preferredWidth: 1
     spacing: Appearance.spacing.s
-    Rectangle {
+    Item {
         id: shot
         Layout.fillWidth: true
         implicitHeight: width * 9 / 16
-        radius: Appearance.rounding.small
-        color: Appearance.m3colors.m3surfaceContainer
-        clip: true
         activeFocusOnTab: true
         Keys.onSpacePressed: Setups.apply(card.setup.id)
         Keys.onReturnPressed: Setups.apply(card.setup.id)
-        Image {
+        SetupPicture {
             anchors.fill: parent
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            sourceSize.width: 480
-            source: Quickshell.shellPath(`setups/${card.setup.id}/preview.webp`)
+            setup: card.setup
         }
         Rectangle {
             anchors.fill: parent
-            radius: parent.radius
+            radius: Appearance.rounding.small
             color: "transparent"
             border.width: card.active || shot.activeFocus ? 2 : 1
             border.color: card.active || shot.activeFocus ? Appearance.colors.colPrimary : Qt.alpha(Appearance.colors.colOnLayer1, cardMouse.containsMouse ? 0.35 : 0.12)
@@ -48,12 +42,42 @@ ColumnLayout {
         Accessible.role: Accessible.RadioButton
         Accessible.name: card.setup.name
         Accessible.checked: card.active
+        RippleButton {
+            id: moreButton
+            visible: card.setup.own === true
+            anchors { top: parent.top; right: parent.right; margins: Appearance.spacing.s }
+            implicitWidth: 32
+            implicitHeight: 32
+            buttonRadius: 16
+            colBackground: Appearance.m3colors.m3surfaceContainerHigh
+            colBackgroundHover: Appearance.m3colors.m3surfaceContainerHighest
+            activeFocusOnTab: true
+            Accessible.name: Translation.tr("More about %1").arg(card.setup.name)
+            onClicked: card.more(moreButton)
+            Keys.onSpacePressed: card.more(moreButton)
+            Keys.onReturnPressed: card.more(moreButton)
+            contentItem: MaterialSymbol {
+                anchors.centerIn: parent
+                horizontalAlignment: Text.AlignHCenter
+                text: "more_vert"
+                iconSize: 20
+                color: Appearance.colors.colOnLayer1
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: 16
+                color: "transparent"
+                border.width: moreButton.activeFocus ? 2 : 1
+                border.color: moreButton.activeFocus ? Appearance.colors.colFocus : Appearance.colors.colOutlineVariant
+            }
+        }
     }
     StyledText {
         Layout.fillWidth: true
         horizontalAlignment: Text.AlignHCenter
         elide: Text.ElideRight
         text: card.setup.name
+        textFormat: Text.PlainText
         color: card.active ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
     }
 }

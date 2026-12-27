@@ -4,6 +4,9 @@ A setup is a complete desktop: bar, dock, dashboard, widgets, style and wallpape
 Everything else (Spotlight, Mission Control, Settings, lock screen, notifications centre, shortcuts) is shared by all setups.
 
     qs -c nexus ipc call setups list | current | apply <id> | reset
+    qs -c nexus ipc call setups toggle                 # all of them as pictures (Super+Shift+W)
+    qs -c nexus ipc call setups save <name> | update | rename <id> <name> | remove <id>
+    qs -c nexus ipc call setups share <id> <folder> <with wallpaper: true/false> | add <file>
 
 ## setup.json
 
@@ -30,3 +33,13 @@ and saving belong to `DeskWidget`; a face takes only the clicks of its own butto
 A part's root is a `Scope`, a `PanelWindow` or `Variants`. A replacement answers the same IPC calls and `GlobalStates` flags as the panel it
 replaces, so shortcuts keep working. Layer namespaces start with `nexus-setup`; add `blur` to the name for a blurred background.
 Colours, radii, fonts and durations come from `Appearance`. Files in a setup refer to each other by relative path.
+
+## The user's own setups
+
+They are in `~/.config/nexusos/setups/my-<name>/`: `setup.json`, `preview.webp` and, if it came with one, `wallpaper.<ext>`.
+`setup.json` has `name`, `style`, `styleOverrides`, `config`, `widgets`, `wallpaper` and `base`, the id of the setup it was made from.
+All the rest (`parts`, `faces`, `widgetTypes`, `glass` and any key added later) is read from the base, so it is never copied. If the base
+is gone, the usual panels and widget styles are used.
+
+A shared setup (`.nexus-setup`) is a zip file with the same files. `scripts/setups/looks.py` writes and reads them and accepts values only:
+a new key in `configKeys`, or a new style token, also needs a line with its type and range there.

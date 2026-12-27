@@ -33,12 +33,12 @@ Singleton {
     // On a locked screen nothing opens, whoever asks (shortcut, IPC call, timer): panels are drawn below the lock surface,
     // which lets them through. What was open when the screen locked closes. The capture tools also refuse by themselves.
     readonly property bool panelOpen: sidebarLeftOpen || sidebarRightOpen || mediaControlsOpen || overlayOpen || cheatsheetOpen
-        || regionSelectorOpen || screenTranslatorOpen || sessionOpen || wallpaperSelectorOpen
+        || regionSelectorOpen || screenTranslatorOpen || sessionOpen || wallpaperSelectorOpen || setupSwitcherOpen
     readonly property bool panelOnLock: panelOpen && screenLocked
     onPanelOnLockChanged: if (panelOnLock) Qt.callLater(root.closePanels)
     function closePanels() {
         for (const p of ["sidebarLeftOpen", "sidebarRightOpen", "mediaControlsOpen", "overlayOpen", "cheatsheetOpen",
-            "regionSelectorOpen", "screenTranslatorOpen", "sessionOpen", "wallpaperSelectorOpen"]) if (root[p]) root[p] = false;
+            "regionSelectorOpen", "screenTranslatorOpen", "sessionOpen", "wallpaperSelectorOpen", "setupSwitcherOpen"]) if (root[p]) root[p] = false;
     }
     property bool screenLockContainsCharacters: false
     property bool screenUnlockFailed: false
@@ -46,6 +46,7 @@ Singleton {
     property bool sessionOpen: false
     property string sessionArm: "" // the Dashboard power row opens the Session screen with this action armed
     property bool superDown: false
+    property bool setupSwitcherOpen: false // modules/ii/setupSwitcher
     property bool wallpaperSelectorOpen: false
     property bool wallpaperSelectorOnline: false // opens on the online collection
     onWallpaperSelectorOpenChanged: if (!wallpaperSelectorOpen) wallpaperSelectorOnline = false

@@ -211,6 +211,7 @@ Good to know:
 | Super+M | Media controls |
 | Super+K | On-screen keyboard |
 | Super+J | Show or hide the bar |
+| Super+Shift+W | Switch the desktop setup |
 | Ctrl+Super+T | Change wallpaper |
 | Ctrl+Super+Alt+T | Random wallpaper |
 | Ctrl+Super+Shift+D | Light or dark mode |
