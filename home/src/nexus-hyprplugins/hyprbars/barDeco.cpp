@@ -1,6 +1,7 @@
 #include "barDeco.hpp"
 
 #include <linux/input-event-codes.h>
+#include <ranges>
 
 #include <hyprland/src/Compositor.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
@@ -241,6 +242,24 @@ void CHyprBar::onTouchMove(Event::SCallbackInfo& info, ITouch::SMotionEvent e) {
     }
 }
 
+// NexusOS: Hyprland keeps every floating window that was raised once above the
+// maximized one. They go behind it when its title bar is pressed, in the same
+// order; pinned windows and dialogs stay. For a click into the window itself
+// custom/front.lua does the same.
+static void uncover(PHLWINDOW window) {
+    if (!Fullscreen::controller()->isFullscreen(window))
+        return;
+
+    const auto WINDOWS = Desktop::windowState()->windows(); // a copy: lower() reorders them
+    for (const auto& w : WINDOWS | std::views::reverse) {
+        if (w == window || !validMapped(w) || w->m_workspace != window->m_workspace || !w->isFloating() || !w->isAllowedOverFullscreen())
+            continue;
+        if ((w->m_state & Desktop::View::WINDOW_STATE_PINNED) || w->m_ruleApplicator->m_tagKeeper.isTagged("nx-modal"))
+            continue;
+        Desktop::windowState()->lower(w);
+    }
+}
+
 void CHyprBar::handleDownEvent(Event::SCallbackInfo& info, std::optional<ITouch::SDownEvent> touchEvent) {
     m_bTouchEv = touchEvent.has_value();
     if (m_bTouchEv)
@@ -287,8 +306,9 @@ void CHyprBar::handleDownEvent(Event::SCallbackInfo& info, std::optional<ITouch:
     if (Desktop::focusState()->window() != PWINDOW)
         Desktop::focusState()->fullWindowFocus(PWINDOW, Desktop::FOCUS_REASON_CLICK);
 
-    if (PWINDOW->isFloating())
+    if (PWINDOW->isFloating() || Fullscreen::controller()->isFullscreen(PWINDOW))
         Desktop::windowState()->raise(PWINDOW);
+    uncover(PWINDOW);
 
     info.cancelled   = true;
     m_bCancelledDown = true;

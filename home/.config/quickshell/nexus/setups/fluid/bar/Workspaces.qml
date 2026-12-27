@@ -142,7 +142,7 @@ Rectangle {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: Hyprland.dispatch(`hl.dsp.focus({ window = "address:${app.modelData}" })`)
+                                onClicked: Hyprland.dispatch(`function() hl.dispatch(hl.dsp.focus({ window = "address:${app.modelData}" })); hl.dispatch(hl.dsp.window.bring_to_top()) end`)
                             }
                             PopupToolTip {
                                 extraVisibleCondition: appMouse.containsMouse

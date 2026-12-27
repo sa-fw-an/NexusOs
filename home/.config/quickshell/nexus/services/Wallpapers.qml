@@ -38,7 +38,7 @@ Singleton {
         // one picker at a time: a second request brings the open one to the front (-o: what the script starts and
         // leaves running does not hold the lock)
         Quickshell.execDetached(["sh", "-c", `flock -n -o -E 75 "$XDG_RUNTIME_DIR/nexus-wallpaper-picker.lock" "$1" --mode "$2"
-            [ $? -eq 75 ] && hyprctl dispatch 'hl.dsp.focus({ window = "title:^(Choose wallpaper)$" })'`,
+            [ $? -eq 75 ] && hyprctl eval 'hl.dispatch(hl.dsp.focus({ window = "title:^(Choose wallpaper)$" })); hl.dispatch(hl.dsp.window.bring_to_top())'`,
             "nexus", Directories.wallpaperSwitchScriptPath, darkMode ? "dark" : "light"]);
     }
 

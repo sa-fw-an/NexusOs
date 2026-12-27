@@ -33,6 +33,6 @@ local dirs = { "l", "r", "u", "d" }
 for i, k in ipairs(arrows) do
     hl.unbind("SUPER + " .. k)
     hl.bind("SUPER + " .. k, send("key:" .. k:lower()), { description = "Window: Snap " .. k })
-    hl.bind("SUPER + ALT + " .. k, hl.dsp.focus({ direction = dirs[i] }), { description = "Window: Focus " .. k })
+    hl.bind("SUPER + ALT + " .. k, function() NXFRONT.go(dirs[i]) end, { description = "Window: Focus " .. k })
 end
 hl.bind("SUPER + Z", send("pick"), { description = "Window: Snap layouts" })

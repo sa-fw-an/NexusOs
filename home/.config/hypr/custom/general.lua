@@ -19,6 +19,7 @@ require("custom.animations")
 hl.config({ input = { touchpad = { scroll_factor = 0.5 } } })
 require("custom.fullscreen")  -- macOS-style fullscreen spaces (several apps fullscreen at once)
 require("custom.keepmax")     -- several maximised windows on one desktop
+require("custom.front")       -- a chosen maximised window comes to the front
 
 -- compositor background = average colour of the boot splash background,
 -- so even Hyprland's very first frame blends with the splash
