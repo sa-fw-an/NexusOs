@@ -31,6 +31,7 @@ import "Remind.js" as Remind
 import "Snippets.js" as Snippets
 import "SearchMatch.js" as SearchMatch
 import "Rank.js" as Rank
+import "Zones.js" as Zones
 import "preview"
 import qs.themeicons
 
@@ -1598,10 +1599,7 @@ ShellRoot {
             const q = root.query
             const m = /^(?:time|now)\s+in\s+(.+)$/i.exec(q)
             if (!m) return
-            root.runP("tz", ["sh", "-c",
-                'q=$(printf %s "$1" | sed "s/ /_/g"); cd /usr/share/zoneinfo || exit 0;' +
-                ' f() { find . \\( -path ./posix -o -path ./right -o -path ./Etc \\) -prune -o -type f -iname "$1" -print | head -n 1 | cut -c3-; };' +
-                ' z=$(f "$q"); [ -n "$z" ] || z=$(f "*$q*"); [ -n "$z" ] && TZ="$z" date "+$2  ·  %A %-d %B|$z  ·  %Z (UTC%:z)"', "sh", m[1].trim(), root.clock12 ? "%-I:%M %p" : "%H:%M"], out => {
+            root.runP("tz", ["sh", "-c", Zones.FIND, "sh", Zones.place(m[1]), root.clock12 ? "%-I:%M %p" : "%H:%M"], out => {
                 const p = out.trim().split("|")
                 if (p.length === 2) { root.tzFor = q; root.tzValue = p[0]; root.tzSub = p[1] }
                 else { root.tzFor = ""; root.tzValue = "" }
@@ -1960,6 +1958,8 @@ ShellRoot {
     }
     function qalcExpr(q) {
         // "15% of 200" -> 30 (qalc reads "of" as a unit: "rem(15, 1 B)")
+        // "1,000 usd": qalc reads a comma as the end of a list item
+        q = q.replace(/[\d.,]*\d,\d[\d.,]*/g, t => Calc.plainNumber(t, root.decimalComma) ?? t)
         q = q.replace(/^(\s*[\d.,]+\s*)(?:%|per ?cent)\s+of\s+/i, "$1% * ")
         const m = /^(\s*[$€£¥৳]?\s*[\d.,]+\s*[a-zA-Z°$€£¥৳]*)\s+(in|to)\s+([a-zA-Z°$€£¥৳][a-zA-Z°$€£¥৳ ]*?)\s*$/i.exec(q)
         if (!m) return q

@@ -1,0 +1,55 @@
+.pragma library
+// "time in india": what people call a place -> its tzdata zone. Places not listed go on to the zone files themselves
+// (FIND: exact name, then country, then the start of a word).
+
+const ZONES = {
+    "America/New_York": ["us", "usa", "u.s.", "u.s.a.", "america", "united states", "united states of america", "nyc", "washington", "washington dc", "boston", "miami", "atlanta", "philadelphia", "florida", "est", "et"],
+    "America/Chicago": ["texas", "dallas", "houston", "austin", "ct"],
+    "America/Los_Angeles": ["la", "california", "san francisco", "sf", "seattle", "san diego", "san jose", "silicon valley", "las vegas", "pt", "pst"],
+    "America/Toronto": ["canada", "ottawa", "montreal"],
+    "America/Sao_Paulo": ["brazil", "brasil", "rio", "rio de janeiro", "brasilia"],
+    "America/Mexico_City": ["mexico"],
+    "America/Argentina/Buenos_Aires": ["argentina"],
+    "America/Santiago": ["chile"],
+    "Europe/London": ["uk", "u.k.", "england", "scotland", "wales", "britain", "great britain", "united kingdom", "manchester", "edinburgh"],
+    "Europe/Moscow": ["russia"],
+    "Europe/Berlin": ["germany", "munich", "frankfurt", "hamburg", "cologne"],
+    "Europe/Madrid": ["spain", "barcelona"],
+    "Europe/Lisbon": ["portugal"],
+    "Europe/Kyiv": ["ukraine", "kiev"],
+    "Europe/Amsterdam": ["holland", "netherlands"],
+    "Europe/Rome": ["milan"],
+    "Europe/Zurich": ["geneva"],
+    "Asia/Kolkata": ["india", "delhi", "new delhi", "mumbai", "bombay", "chennai", "madras", "bangalore", "bengaluru", "hyderabad", "pune", "ist"],
+    "Asia/Shanghai": ["china", "beijing", "shenzhen", "guangzhou"],
+    "Asia/Dubai": ["uae", "u.a.e.", "emirates", "abu dhabi"],
+    "Asia/Riyadh": ["saudi", "mecca", "jeddah"],
+    "Asia/Seoul": ["korea", "south korea"],
+    "Asia/Pyongyang": ["north korea"],
+    "Asia/Tokyo": ["osaka", "kyoto"],
+    "Asia/Jakarta": ["indonesia"],
+    "Asia/Almaty": ["kazakhstan"],
+    "Asia/Ulaanbaatar": ["mongolia"],
+    "Asia/Ho_Chi_Minh": ["vietnam", "hanoi"],
+    "Asia/Karachi": ["islamabad", "lahore"],
+    "Australia/Sydney": ["australia", "canberra"],
+    "Pacific/Auckland": ["new zealand", "nz", "wellington"],
+    "Africa/Johannesburg": ["south africa", "cape town"],
+    "Africa/Kinshasa": ["congo"]
+}
+function place(q) {
+    const t = q.toLowerCase().replace(/^the\s+/, "").replace(/[?!\s]+$/, "").replace(/\s+/g, " ").trim()
+    for (const z in ZONES) if (ZONES[z].includes(t)) return z
+    return t
+}
+// sh: $1 = place, $2 = time format -> "12:30  ·  Monday 1 June|Europe/Paris  ·  CEST (UTC+02:00)", nothing if unknown
+const FIND = `cd /usr/share/zoneinfo || exit 0
+q=$(printf %s "$1" | tr ' ' _)
+all() { find . \\( -path ./posix -o -path ./right -o -path ./Etc \\) -prune -o \\( -type f -o -type l \\) -path './[A-Z]*' -print | cut -c3- | LC_ALL=C sort; }
+z=$(all | awk -v q="$q" 'BEGIN { q = tolower(q) } { n = tolower($0); b = n; sub(/.*\\//, "", b); if (n == q || (b == q && f == "")) { f = $0; if (n == q) exit } } END { print f }')
+[ -n "$z" ] || z=$(awk -F '\\t' -v q="$1" 'BEGIN { q = tolower(q) }
+    /^#/ { next }
+    FNR == NR { n = tolower($2); if (n == q || (length(q) == 2 && tolower($1) == q)) c = $1; else if (length(q) > 3 && index(n, q) == 1 && p == "") p = $1; next }
+    c == "" { c = p } c != "" && $1 == c { print $3; exit }' iso3166.tab zone.tab)
+[ -n "$z" ] || [ \${#q} -lt 3 ] || z=$(all | awk -v q="$q" 'BEGIN { q = tolower(q) } { n = "/" tolower($0); if (index(n, "/" q) || index(n, "_" q)) { print; exit } }')
+[ -n "$z" ] && TZ="$z" date "+$2  ·  %A %-d %B|$z  ·  %Z (UTC%:z)"`
