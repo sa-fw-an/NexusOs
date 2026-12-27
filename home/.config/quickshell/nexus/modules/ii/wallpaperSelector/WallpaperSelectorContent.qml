@@ -14,6 +14,8 @@ MouseArea {
     property int columns: 4
     property real previewCellAspectRatio: 4 / 3
     property bool useDarkMode: Appearance.m3colors.darkmode
+    property bool online: GlobalStates.wallpaperSelectorOnline // the online collection instead of a folder
+    readonly property var view: online ? collection.item : grid
 
     function updateThumbnails() {
         const totalImageMargin = (Appearance.sizes.wallpaperSelectorItemMargins + Appearance.sizes.wallpaperSelectorItemPadding) * 2;
@@ -27,6 +29,8 @@ MouseArea {
             root.updateThumbnails();
         }
     }
+
+    onOnlineChanged: filterField.text = ""
 
     function handleFilePasting(event) {
         const currentClipboardEntry = Cliphist.entries[0];
@@ -71,19 +75,19 @@ MouseArea {
             Wallpapers.navigateForward();
             event.accepted = true;
         } else if (event.key === Qt.Key_Left) {
-            grid.moveSelection(-1);
+            root.view?.moveSelection(-1);
             event.accepted = true;
         } else if (event.key === Qt.Key_Right) {
-            grid.moveSelection(1);
+            root.view?.moveSelection(1);
             event.accepted = true;
         } else if (event.key === Qt.Key_Up) {
-            grid.moveSelection(-grid.columns);
+            root.view?.moveSelection(-root.columns);
             event.accepted = true;
         } else if (event.key === Qt.Key_Down) {
-            grid.moveSelection(grid.columns);
+            root.view?.moveSelection(root.columns);
             event.accepted = true;
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            grid.activateCurrent();
+            root.view?.activateCurrent();
             event.accepted = true;
         } else if (event.key === Qt.Key_Backspace) {
             if (filterField.text.length > 0) {
@@ -195,6 +199,12 @@ MouseArea {
                                 icon: "wallpaper",
                                 name: "Wallpapers",
                                 path: `${Directories.pictures}/Wallpapers`
+                            },
+                            {
+                                icon: "cloud_download",
+                                name: Translation.tr("Get more"),
+                                path: "",
+                                online: true
                             }]
                         delegate: RippleButton {
                             id: quickDirButton
@@ -203,9 +213,12 @@ MouseArea {
                                 left: parent.left
                                 right: parent.right
                             }
-                            onClicked: Wallpapers.setDirectory(quickDirButton.modelData.path)
+                            onClicked: {
+                                root.online = quickDirButton.modelData.online ?? false;
+                                if (!root.online) Wallpapers.setDirectory(quickDirButton.modelData.path);
+                            }
                             enabled: modelData.icon.length > 0
-                            toggled: Wallpapers.directory === Qt.resolvedUrl(modelData.path)
+                            toggled: root.online ? (modelData.online ?? false) : !modelData.online && Wallpapers.directory === Qt.resolvedUrl(modelData.path)
                             colBackgroundToggled: Appearance.colors.colCurrent
                             colBackgroundToggledHover: Appearance.colors.colCurrentHover
                             colRippleToggled: Appearance.colors.colSecondaryContainerActive
@@ -237,8 +250,40 @@ MouseArea {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
+                RowLayout {
+                    visible: root.online
+                    Layout.margins: Appearance.spacing.xs
+                    Layout.leftMargin: Appearance.spacing.m
+                    Layout.preferredHeight: addressBar.implicitHeight
+                    StyledText {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        color: WallpaperCollection.error !== "" && WallpaperCollection.all.length > 0 ? Appearance.colors.colError : Appearance.colors.colOnLayer0
+                        text: WallpaperCollection.fetching !== "" ? Translation.tr("Downloading…")
+                            : WallpaperCollection.all.length === 0 ? Translation.tr("NexusOS wallpapers")
+                            : WallpaperCollection.error === "exists" ? Translation.tr("Another picture with this name is already in the folder")
+                            : WallpaperCollection.error !== "" ? Translation.tr("The download did not finish. Try again.")
+                            : Translation.tr("%1 wallpapers. Choose one to download and use it.").arg(WallpaperCollection.all.length)
+                    }
+                    RippleButton {
+                        buttonRadius: Appearance.rounding.full
+                        implicitHeight: 34
+                        implicitWidth: pageLabel.implicitWidth + 28
+                        onClicked: {
+                            Qt.openUrlExternally(WallpaperCollection.page);
+                            GlobalStates.wallpaperSelectorOpen = false;
+                        }
+                        contentItem: StyledText {
+                            id: pageLabel
+                            horizontalAlignment: Text.AlignHCenter
+                            text: Translation.tr("View on GitHub")
+                        }
+                    }
+                }
+
                 AddressBar {
                     id: addressBar
+                    visible: !root.online
                     Layout.margins: Appearance.spacing.xs
                     Layout.fillWidth: true
                     Layout.fillHeight: false
@@ -256,7 +301,7 @@ MouseArea {
 
                     StyledIndeterminateProgressBar {
                         id: indeterminateProgressBar
-                        visible: Wallpapers.thumbnailGenerationRunning && value == 0
+                        visible: !root.online && Wallpapers.thumbnailGenerationRunning && value == 0
                         anchors {
                             bottom: parent.top
                             left: parent.left
@@ -267,14 +312,26 @@ MouseArea {
                     }
 
                     StyledProgressBar {
-                        visible: Wallpapers.thumbnailGenerationRunning && value > 0
+                        visible: !root.online && Wallpapers.thumbnailGenerationRunning && value > 0
                         value: Wallpapers.thumbnailGenerationProgress
                         anchors.fill: indeterminateProgressBar
                     }
 
+                    Loader {
+                        id: collection
+                        anchors.fill: parent
+                        active: root.online
+                        sourceComponent: CollectionGrid {
+                            columns: root.columns
+                            cellRatio: root.previewCellAspectRatio
+                            bottomMargin: extraOptions.implicitHeight
+                            darkMode: root.useDarkMode
+                        }
+                    }
+
                     GridView {
                         id: grid
-                        visible: Wallpapers.folderModel.count > 0
+                        visible: !root.online && Wallpapers.folderModel.count > 0
 
                         readonly property int columns: root.columns
                         readonly property int rows: Math.max(1, Math.ceil(count / columns))
@@ -363,6 +420,7 @@ MouseArea {
 
                             IconToolbarButton {
                                 implicitWidth: height
+                                visible: !root.online
                                 onClicked: {
                                     Wallpapers.randomFromCurrentFolder();
                                 }
@@ -391,7 +449,8 @@ MouseArea {
 
                                 // Search
                                 onTextChanged: {
-                                    Wallpapers.searchQuery = text;
+                                    if (root.online) WallpaperCollection.query = text;
+                                    else Wallpapers.searchQuery = text;
                                 }
 
                                 Keys.onPressed: event => {
@@ -401,12 +460,12 @@ MouseArea {
                                     } else if (text.length !== 0) {
                                         // No filtering, just navigate grid
                                         if (event.key === Qt.Key_Down) {
-                                            grid.moveSelection(grid.columns);
+                                            root.view?.moveSelection(root.columns);
                                             event.accepted = true;
                                             return;
                                         }
                                         if (event.key === Qt.Key_Up) {
-                                            grid.moveSelection(-grid.columns);
+                                            root.view?.moveSelection(-root.columns);
                                             event.accepted = true;
                                             return;
                                         }

@@ -19,16 +19,15 @@ FILES="$D/ubuntu/lib/files.py"        # copies with a backup, never over a file 
 DOWNLOADS=("$D/packages/downloads.tsv" "$D/ubuntu/packages/downloads.tsv")
 dry=0 yes=0 action=install preset="" work="" o_lm=0
 CHOICES=(plugins bluetooth extra_apps cjk_fonts gtk_look wallpapers)
-declare -A C=([plugins]=yes [bluetooth]=yes [extra_apps]=yes [cjk_fonts]=yes [gtk_look]=yes [wallpapers]=no [login_manager]=no)
+declare -A C=([plugins]=yes [bluetooth]=yes [extra_apps]=yes [cjk_fonts]=yes [gtk_look]=yes [wallpapers]=yes [login_manager]=no)
 declare -A TXT=(
     [plugins]="Window title bars and drag-to-edge snapping (compiled here)"
     [bluetooth]="Bluetooth"
     [extra_apps]="More apps: text editor, picture, document and video viewer, file previews, screen reader"
     [cjk_fonts]="Chinese, Japanese and Korean fonts"
     [gtk_look]="Use the NexusOS theme, icons and font in GTK apps (changes GNOME too)"
-    [wallpapers]="All wallpapers in ~/Pictures/Wallpapers (off: only the default one)")
+    [wallpapers]="A wallpaper for each desktop setup (more later in Settings > Wallpaper > Get more)")
 . "$D/lib/install.sh"
-[ ! -d "$D/Wallpapers" ] || TXT[wallpapers]+=", $(du -sh "$D/Wallpapers" | cut -f1)"
 trap '[ -z "$work" ] || rm -rf "$work"' EXIT
 trap 'exit 130' INT TERM
 
@@ -48,7 +47,7 @@ if [ "$action" != uninstall ]; then
         || die "NexusOS supports Arch Linux and Ubuntu 26.04, 26.10 and 27.04 on 64-bit PCs only. Nothing was changed."
 fi
 version() { pacman -Q "$1" 2>/dev/null | sed 's/^[^ ]* //;s/^[0-9]*://;s/-[^-]*$//'; }
-offered() { LC_ALL=C pacman -Si "$1" 2>/dev/null | sed -n 's/^Version *: *//p' | head -1 | sed 's/^[0-9]*://;s/-[^-]*$//'; }
+offered() { { LC_ALL=C pacman -Si "$1" 2>/dev/null | sed -n 's/^Version *: *//p' | head -1 | sed 's/^[0-9]*://;s/-[^-]*$//'; } || true; }
 at_least() { [ -n "$1" ] && [ "$(vercmp "$1" "$2")" -ge 0 ]; }
 
 # ------------------------------------------------------------------ uninstall
@@ -82,7 +81,7 @@ doctor() {
     done
     v=$(version hyprland); at_least "$v" 0.57 || miss "Hyprland 0.57 or newer (found ${v:-none})"
     v=$(qs --version 2>&1 | sed -nE 's/^[Qq]uickshell v?([0-9.]+).*/\1/p' | head -1); at_least "$v" 0.3 || miss "Quickshell 0.3 or newer that starts (found ${v:-none})"
-    for f in "Material Symbols Rounded" "JetBrains Mono NF" "Google Sans Flex" "Readex Pro" "Space Grotesk"; do [ -n "$(fc-list "$f")" ] || miss "the font $f"; done
+    for f in "Material Symbols Rounded" "JetBrains Mono NF" "Google Sans Flex" "Readex Pro" "Rubik" "Space Grotesk"; do [ -n "$(fc-list "$f")" ] || miss "the font $f"; done
     for f in .config/hypr/hyprland.lua .config/quickshell/nexus/shell.qml .config/nexusos/config.json \
              .local/state/quickshell/user/generated/material_colors.scss .local/state/quickshell/user/generated/colors.json; do [ -s "$HOME/$f" ] || miss "$HOME/$f"; done
     "$VENV/bin/python3" -c 'import materialyoucolor' 2>/dev/null || miss "the Python library materialyoucolor (colours from the wallpaper)"
@@ -200,7 +199,7 @@ else
 fi
 
 say "Downloading what the repositories do not have"
-FONT_FILES=(MaterialSymbolsRounded.ttf ReadexPro.ttf SpaceGrotesk.ttf)
+FONT_FILES=(MaterialSymbolsRounded.ttf ReadexPro.ttf Rubik.ttf SpaceGrotesk.ttf)
 if [ $dry = 1 ]; then echo "  would fetch ${FONT_FILES[*]} Bibata-Modern-Classic materialyoucolor"
 else
     mkdir -p "$DL"; newdir "$FONTS"; own "$FONTS"
@@ -216,8 +215,8 @@ fi
 if [ "${C[plugins]}" = yes ]; then say "Building the Hyprland plugins"; build_plugins; elif [ $dry = 0 ]; then drop_plugins; fi
 if [ $dry = 0 ]; then
     say "Wallpaper and colours"; first_colours
-    [ "${C[wallpapers]}" = no ] || all_wallpapers "$D/Wallpapers"
-    [ "${C[gtk_look]}" = no ] || gtk_look
+    [ "${C[wallpapers]}" = no ] || setup_wallpapers
+    gtk_look
     for f in mimeinfo intent; do f="$HOME/.local/share/applications/$f.cache"; [ -e "$f" ] || own "$f"; done
     update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null || true    # else a sandboxed program finds no app for Word files, phone numbers ...
     systemctl --user daemon-reload 2>/dev/null || true

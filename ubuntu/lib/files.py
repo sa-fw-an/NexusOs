@@ -122,7 +122,10 @@ def uninstall(home, state):
     old = set(m["backup"]); saved = os.environ.get("NEXUS_SAVED") or os.path.join(home, "nexusos-removed-" + time.strftime("%Y%m%d-%H%M%S")); ch = rest = gone = 0
     for r, h in m["files"].items():
         dst = os.path.join(home, r); there = os.path.lexists(dst)
-        if there and digest(dst) == "not a file": print(f"  ~/{r} is not the file that was installed: left alone"); continue
+        if there and digest(dst) == "not a file":
+            print(f"  ~/{r} is not the file that was installed: left alone" + (f"; the one you had before is in {saved}" if r in old else ""))
+            if r in old and not dry: put(os.path.join(state, "backup", r), os.path.join(saved, r))
+            continue
         if there and digest(dst) not in (h, pending.get(r)):
             ch += 1
             if not dry: s = os.path.join(saved, r); os.makedirs(os.path.dirname(s), exist_ok=True); shutil.copy2(dst, s, follow_symlinks=False)

@@ -47,6 +47,8 @@ Singleton {
     property string sessionArm: "" // the Dashboard power row opens the Session screen with this action armed
     property bool superDown: false
     property bool wallpaperSelectorOpen: false
+    property bool wallpaperSelectorOnline: false // opens on the online collection
+    onWallpaperSelectorOpenChanged: if (!wallpaperSelectorOpen) wallpaperSelectorOnline = false
     // ---- NexusOS lock motion (modules/common/panels/lock/LockScreen.qml, DESIGN.md "Motion spec") ----
     // Emitted once per unlock, right after the session lock is released (the desktop is on screen):
     // bar, dock, desktop widgets and the island play their "arrive" entrance from here.

@@ -6,6 +6,7 @@ DL="${XDG_CACHE_HOME:-$HOME/.cache}/nexusos-installer"
 VENV="$HOME/.local/state/quickshell/.venv"
 FONTS="$HOME/.local/share/fonts/nexusos"
 WALLPAPER="$HOME/Pictures/Wallpapers/nexusos.png"
+COLLECTION="${NEXUS_COLLECTION:-https://raw.githubusercontent.com/sa-fw-an/nexusos-wallpapers/main}"
 
 say()  { printf '\n==> %s\n' "$*"; }
 die()  { printf '\nStopped: %s\n' "$*" >&2; exit 1; }
@@ -52,6 +53,7 @@ mine()   { { [ ! -e "$1" ] && [ ! -L "$1" ]; } || grep -qxF "$1" "$STATE/downloa
 newdir() { local d=$1; while [ ! -e "$d" ]; do echo "$d" >> "$STATE/dirs"; d=$(dirname "$d"); done; mkdir -p "$1"; }
 note_runtime() { # what the desktop writes while it runs: uninstall moves it to nexusos-removed-DATE
     local f; [ ! -e "$STATE/runtime" ] || return 0
+    [ ! -e "$HOME/.config/kdeglobals" ] || cp -a "$HOME/.config/kdeglobals" "$STATE/kdeglobals"      # KDE colours: ours are written into it
     for f in .local/share/nexus .local/state/{quickshell,nexus,nexus-perf,nexusos,spotlight} .config/kdeglobals .config/nexusos/{capture.json,spotlight.json,desktop-names,a11y-off,actions,ai} \
              .config/hypr/custom/displays-ui.lua; do [ -e "$HOME/$f" ] || echo "$f"; done > "$STATE/runtime"
 }
@@ -105,34 +107,53 @@ first_colours() { # wallpaper and colour files, only if there are none
          python3 "$HOME/.config/nexusos/theme/nexus-qt.py" >/dev/null 2>&1 ); then echo "  done"
     else echo "  some colours could not be generated; choose a wallpaper in Settings after logging in"; fi
 }
-all_wallpapers() { # FOLDER: copy its pictures to ~/Pictures/Wallpapers, never over a file that is there
-    local f to n=0 kept=0
-    [ -d "$1" ] || { echo "  the wallpapers are not in this copy of the repository"; return 0; }
-    while IFS= read -r -d '' f; do
-        to="${WALLPAPER%/*}/${f#"$1"/}"
-        if [ -e "$to" ] || [ -L "$to" ]; then cmp -s "$f" "$to" || kept=$((kept + 1)); continue; fi
-        newdir "${to%/*}"; own "$to"; install -m644 "$f" "$to"; n=$((n + 1))
-    done < <(find "$1" -type f ! -name '*.md' -print0)
-    echo "  $n wallpapers copied$([ $kept = 0 ] || echo ", $kept of yours with the same name kept")"
+setup_wallpapers() { # the picture of each desktop setup; without internet the setups keep the wallpaper that is there
+    local f sum to n=0 had=0 lost=0 dir="${WALLPAPER%/*}/nexusos"
+    while IFS=$'\t' read -r f sum; do
+        to="$dir/${f##*/}"
+        if [ -e "$to" ] || [ -L "$to" ]; then had=$((had + 1)); continue; fi
+        newdir "$dir"; own "$to"
+        if curl -fsL --proto '=https' --connect-timeout 10 --retry 2 -o "$to.part" "$COLLECTION/$f" && echo "$sum  $to.part" | sha256sum -c --status >/dev/null 2>&1
+        then mv "$to.part" "$to"; n=$((n + 1)); else rm -f "$to.part"; lost=$((lost + 1)); fi
+    done < <(python3 -I - "$HOME/.config/quickshell/nexus/setups" <<'PY'
+import json, pathlib, sys
+for p in sorted(pathlib.Path(sys.argv[1]).glob("*/setup.json")):
+    w = json.loads(p.read_text()).get("wallpaper") or {}
+    if w.get("sha256"): print(w["file"], w["sha256"], sep="\t")
+PY
+)
+    echo "  $n wallpapers downloaded$([ $had = 0 ] || echo ", $had already there")$([ $lost = 0 ] || echo ", $lost not available now: the desktop gets them when it needs them")"
+    echo "  More: Settings > Wallpaper > Get more"
 }
-gtk_look() { # theme, icons, cursor and font of GTK apps; the old values are kept for uninstall
-    local kv old
-    [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ ! -e "$STATE/gsettings" ] || return 0
+gtk_look() { # keep the old theme, icons, cursor and fonts of GTK apps for uninstall (NexusOS changes some with the wallpaper); set ours if chosen
+    local s k kv old first=0
+    [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || return 0
+    if [ ! -e "$STATE/gsettings" ]; then
+        first=1
+        for k in gtk-theme icon-theme cursor-theme font-name color-scheme accent-color document-font-name monospace-font-name org.gnome.desktop.wm.preferences/titlebar-font; do
+            s=org.gnome.desktop.interface; [ "$k" = "${k#*/}" ] || s=${k%/*}
+            old=$(gsettings get "$s" "${k#*/}" 2>/dev/null) || continue
+            printf '%s\t%s\n' "$k" "$old" >> "$STATE/gsettings"
+        done
+    fi
+    if [ "${C[gtk_look]}" = no ]; then [ $first = 0 ] || : > "$STATE/gtk-look-off"; return 0; fi
+    [ $first = 1 ] || [ -e "$STATE/gtk-look-off" ] || return 0
+    rm -f "$STATE/gtk-look-off"
     for kv in "gtk-theme='adw-gtk3-dark'" "icon-theme='NexusOS'" "cursor-theme='Bibata-Modern-Classic'" "font-name='Google Sans Flex Medium 11'" "color-scheme='prefer-dark'"; do
-        old=$(gsettings get org.gnome.desktop.interface "${kv%%=*}" 2>/dev/null) || continue
-        printf '%s\t%s\n' "${kv%%=*}" "$old" >> "$STATE/gsettings"; gsettings set org.gnome.desktop.interface "${kv%%=*}" "${kv#*=}" || true
+        gsettings set org.gnome.desktop.interface "${kv%%=*}" "${kv#*=}" || true
     done
     echo "  GTK theme, icons and font set (they apply to GNOME too; uninstall puts the old ones back)"
 }
 remove_files() { # everything in the home folder; NEXUS_SAVED is where your own things go
-    local k v f moved=0 flag=()
+    local s k v f moved=0 flag=()
     [ "$dry" = 0 ] || flag=(--dry-run)
     run systemctl --user stop nexus-qs-watchdog.service nexus-qs-keeper.service nexus-drive-automount.service nexus-qs-logclean.timer 2>/dev/null || true
     run systemctl --user disable --now nexus-icons.path 2>/dev/null || true
     [ ! -x "$HOME/.local/bin/nexus-keep" ] || run "$HOME/.local/bin/nexus-keep" --off || true
     if [ -s "$STATE/gsettings" ]; then while IFS=$'\t' read -r k v; do
-        if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then run gsettings set org.gnome.desktop.interface "$k" "$v" || true
-        else echo "  no desktop session here; to put this setting back, run in one: gsettings set org.gnome.desktop.interface $k \"$v\""; fi
+        s=org.gnome.desktop.interface; [ "$k" = "${k#*/}" ] || s=${k%/*}
+        if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then run gsettings set "$s" "${k#*/}" "$v" || true
+        else echo "  no desktop session here; to put this setting back, run in one: gsettings set $s ${k#*/} \"$v\""; fi
     done < "$STATE/gsettings"; fi
     if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ "$(gsettings get org.gnome.desktop.wm.preferences button-layout 2>/dev/null)" = "':minimize,maximize,close'" ]; then run gsettings reset org.gnome.desktop.wm.preferences button-layout || true; fi
     if [ -s "$STATE/downloads" ]; then while read -r f; do case "$f" in "$HOME"/*) run rm -rf -- "$f" ;; esac; done < "$STATE/downloads"; fi
@@ -148,6 +169,7 @@ remove_files() { # everything in the home folder; NEXUS_SAVED is where your own 
         mkdir -p "$NEXUS_SAVED/${f%/*}"; mv -- "$HOME/$f" "$NEXUS_SAVED/$f"; moved=1
     done < "$STATE/runtime"; fi
     [ $moved = 0 ] || echo "  what you made while using it (settings, notes, to-do list, chats) is now in $NEXUS_SAVED"
+    [ ! -e "$STATE/kdeglobals" ] || run cp -a "$STATE/kdeglobals" "$HOME/.config/kdeglobals"
     python3 -I "$FILES" uninstall "$HOME" "$STATE" "${flag[@]}"
     run rm -rf -- "$DL"
     if [ "$dry" = 0 ]; then

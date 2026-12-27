@@ -3,6 +3,7 @@ import qs.modules.common.motion
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.functions
@@ -70,6 +71,7 @@ SettingsPage {
                     Repeater {
                         model: [
                             { icon: "folder_open", label: Translation.tr("Wallpaper browser"), sub: Translation.tr("See them all, large"), act: "browse" },
+                            { icon: "cloud_download", label: Translation.tr("Get more"), sub: Translation.tr("The NexusOS collection online"), act: "more" },
                             { icon: "image", label: Translation.tr("Other file…"), sub: Translation.tr("Pick any picture"), act: "file" }
                         ]
                         delegate: Rectangle {
@@ -120,7 +122,10 @@ SettingsPage {
                                 onClicked: {
                                     if (act.modelData.act === "browse")
                                         Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.global(\"quickshell:wallpaperSelectorToggle\")"]);
-                                    else
+                                    else if (act.modelData.act === "more") {
+                                        GlobalStates.wallpaperSelectorOnline = true;
+                                        GlobalStates.wallpaperSelectorOpen = true;
+                                    } else
                                         wallFile.open();
                                 }
                             }

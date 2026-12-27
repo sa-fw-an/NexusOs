@@ -71,6 +71,11 @@ Scope {
     IpcHandler {
         target: "wallpaperSelector"
 
+        function more(): void {
+            GlobalStates.wallpaperSelectorOnline = true;
+            GlobalStates.wallpaperSelectorOpen = true;
+        }
+
         function toggle(): void {
             root.toggleWallpaperSelector();
         }

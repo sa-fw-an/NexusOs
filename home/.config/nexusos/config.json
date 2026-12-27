@@ -563,7 +563,7 @@
         "enableCheck": true
     },
     "wallpaperSelector": {
-        "useSystemFileDialog": true
+        "useSystemFileDialog": false
     },
     "windows": {
         "centerTitle": true,

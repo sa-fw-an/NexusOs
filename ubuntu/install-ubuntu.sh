@@ -22,6 +22,7 @@ FONTS="$HOME/.local/share/fonts/nexusos"
 QS="$HOME/.local/share/nexusos/quickshell"
 PPA_LIST=/etc/apt/sources.list.d/nexusos-hyprland-ppa.sources
 PPA_KEY=/etc/apt/keyrings/nexusos-hyprland-ppa.asc
+COLLECTION="${NEXUS_COLLECTION:-https://raw.githubusercontent.com/sa-fw-an/nexusos-wallpapers/main}"
 PPA_PIN=/etc/apt/preferences.d/nexusos-hyprland-ppa
 SUPPORTED="NexusOS supports Ubuntu 26.04 LTS, 26.10 and 27.04 on 64-bit PCs (amd64) only. Nothing was changed."
 dry=0 yes=0 action=install preset="" ppa_new=0 before="" work="" t=""
@@ -30,14 +31,15 @@ trap '[ -z "$work" ] || rm -rf "$work"; [ -z "$t" ] || rm -rf "$t"; [ $ppa_new =
 trap 'exit 130' INT TERM
 
 # the choices: name, default, text
-CHOICES=(plugins bluetooth extra_apps cjk_fonts gtk_look)
-declare -A C=([plugins]=yes [bluetooth]=yes [extra_apps]=yes [cjk_fonts]=yes [gtk_look]=yes [use_ppa]=no [login_manager]=no)
+CHOICES=(plugins bluetooth extra_apps cjk_fonts gtk_look wallpapers)
+declare -A C=([plugins]=yes [bluetooth]=yes [extra_apps]=yes [cjk_fonts]=yes [gtk_look]=yes [wallpapers]=yes [use_ppa]=no [login_manager]=no)
 declare -A TXT=(
     [plugins]="Window title bars and drag-to-edge snapping (compiled here, needs developer packages)"
     [bluetooth]="Bluetooth"
     [extra_apps]="More apps: text editor, video player, file previews, LocalSend, screen reader"
     [cjk_fonts]="Chinese, Japanese and Korean fonts"
-    [gtk_look]="Use the NexusOS theme, icons and font in GTK apps (changes GNOME too)")
+    [gtk_look]="Use the NexusOS theme, icons and font in GTK apps (changes GNOME too)"
+    [wallpapers]="A wallpaper for each desktop setup (more later in Settings > Wallpaper > Get more)")
 
 say()  { printf '\n==> %s\n' "$*"; }
 die()  { printf '\nStopped: %s\n' "$*" >&2; exit 1; }
@@ -126,8 +128,9 @@ if [ "$action" = uninstall ]; then
     run systemctl --user stop nexus-qs-watchdog.service nexus-qs-keeper.service nexus-drive-automount.service nexus-qs-logclean.timer 2>/dev/null || true
     run systemctl --user disable --now nexus-icons.path 2>/dev/null || true
     if [ -s "$STATE/gsettings" ]; then while IFS=$'\t' read -r k v; do
-        if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then run gsettings set org.gnome.desktop.interface "$k" "$v" || true
-        else echo "  no desktop session here; to put this setting back, run in one: gsettings set org.gnome.desktop.interface $k \"$v\""; fi
+        s=org.gnome.desktop.interface; [ "$k" = "${k#*/}" ] || s=${k%/*}
+        if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then run gsettings set "$s" "${k#*/}" "$v" || true
+        else echo "  no desktop session here; to put this setting back, run in one: gsettings set $s ${k#*/} \"$v\""; fi
     done < "$STATE/gsettings"; fi
     if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ "$(gsettings get org.gnome.desktop.wm.preferences button-layout 2>/dev/null)" = "':minimize,maximize,close'" ]; then run gsettings reset org.gnome.desktop.wm.preferences button-layout || true; fi
     if [ -s "$STATE/downloads" ]; then while read -r f; do case "$f" in "$HOME"/*) run rm -rf -- "$f" ;; esac; done < "$STATE/downloads"; fi
@@ -162,6 +165,7 @@ if [ "$action" = uninstall ]; then
         if [ $dry = 1 ]; then echo "  would remove $PPA_LIST, $PPA_KEY and $PPA_PIN"; else remove_ppa; fi
     fi
     pk=""; if [ -s "$STATE/packages-added" ]; then while read -r p; do ! installed "$p" || pk+="$p "; done < "$STATE/packages-added"; fi
+    [ ! -e "$STATE/kdeglobals" ] || run cp -a "$STATE/kdeglobals" "$HOME/.config/kdeglobals"
     python3 -I "$D/lib/files.py" uninstall "$HOME" "$STATE" "${dryflag[@]}"
     run rm -rf -- "$DL"
     if [ $dry = 0 ]; then
@@ -191,7 +195,7 @@ doctor() {
     done
     v=$("$HOME/.local/bin/nexus-pkg" version hyprland 2>/dev/null); at_least "$v" 0.56 || miss "Hyprland 0.56 or newer (found ${v:-none})"
     v=$(qs --version 2>&1 | sed -nE 's/^[Qq]uickshell v?([0-9.]+).*/\1/p' | head -1); at_least "$v" 0.3 || miss "Quickshell 0.3 or newer that starts (found ${v:-none})"
-    for f in "Material Symbols Rounded" "JetBrains Mono NF" "Google Sans Flex" "Readex Pro" "Space Grotesk"; do [ -n "$(fc-list "$f")" ] || miss "the font $f"; done
+    for f in "Material Symbols Rounded" "JetBrains Mono NF" "Google Sans Flex" "Readex Pro" "Rubik" "Space Grotesk"; do [ -n "$(fc-list "$f")" ] || miss "the font $f"; done
     for f in .config/hypr/hyprland.lua .config/quickshell/nexus/shell.qml .config/nexusos/config.json .local/bin/nexus-pkg \
              .local/state/quickshell/user/generated/material_colors.scss .local/state/quickshell/user/generated/colors.json; do [ -s "$HOME/$f" ] || miss "$HOME/$f"; done
     "$VENV/bin/python3" -c 'import materialyoucolor' 2>/dev/null || miss "the Python library materialyoucolor (colours from the wallpaper)"
@@ -363,6 +367,7 @@ say "Copying files"
 if [ $dry = 1 ]; then echo "  would do what the plan says"; else mkstate; python3 -I "$D/lib/files.py" install "$TREE" "$HOME" "$STATE"; fi
 # what the desktop writes while it runs (to-do list, notes, chats, caches): uninstall moves it to nexusos-removed-DATE
 if [ $dry = 0 ] && [ ! -e "$STATE/runtime" ]; then
+    [ ! -e "$HOME/.config/kdeglobals" ] || cp -a "$HOME/.config/kdeglobals" "$STATE/kdeglobals"      # KDE colours: ours are written into it
     for f in .local/share/nexus .local/state/{quickshell,nexus,nexus-perf,nexusos,spotlight} .config/kdeglobals .config/nexusos/{capture.json,spotlight.json,desktop-names,a11y-off,actions,ai} \
              .config/hypr/custom/displays-ui.lua; do [ -e "$HOME/$f" ] || echo "$f"; done > "$STATE/runtime"
 fi
@@ -402,7 +407,7 @@ else
     own "$FONTS"
     f=$(fetch JetBrainsMono-Nerd) || die "a font could not be downloaded; run the installer again."
     tar -xJf "$f" -C "$FONTS" --no-same-owner --wildcards 'JetBrainsMonoNerdFont-*.ttf' OFL.txt
-    for n in MaterialSymbolsRounded.ttf ReadexPro.ttf SpaceGrotesk.ttf; do
+    for n in MaterialSymbolsRounded.ttf ReadexPro.ttf Rubik.ttf SpaceGrotesk.ttf; do
         f=$(fetch "$n") || die "$n could not be downloaded; run the installer again."; install -m644 "$f" "$FONTS/$n"
     done
     f=$(fetch adw-gtk3) || die "the GTK theme could not be downloaded; run the installer again."
@@ -458,6 +463,43 @@ elif [ $dry = 0 ]; then      # switched off, or a release where they do not work
 fi
 
 # ------------------------------------------------------------------ first colours and wallpaper
+gtk_look() { # keep the old theme, icons, cursor and fonts of GTK apps for uninstall (NexusOS changes some with the wallpaper); set ours if chosen
+    local s k kv old first=0
+    [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || return 0
+    if [ ! -e "$STATE/gsettings" ]; then
+        first=1
+        for k in gtk-theme icon-theme cursor-theme font-name color-scheme accent-color document-font-name monospace-font-name org.gnome.desktop.wm.preferences/titlebar-font; do
+            s=org.gnome.desktop.interface; [ "$k" = "${k#*/}" ] || s=${k%/*}
+            old=$(gsettings get "$s" "${k#*/}" 2>/dev/null) || continue
+            printf '%s\t%s\n' "$k" "$old" >> "$STATE/gsettings"
+        done
+    fi
+    if [ "${C[gtk_look]}" = no ]; then [ $first = 0 ] || : > "$STATE/gtk-look-off"; return 0; fi
+    [ $first = 1 ] || [ -e "$STATE/gtk-look-off" ] || return 0
+    rm -f "$STATE/gtk-look-off"
+    for kv in "gtk-theme='NexusOS-dark'" "icon-theme='NexusOS'" "cursor-theme='Bibata-Modern-Classic'" "font-name='Google Sans Flex Medium 11'" "color-scheme='prefer-dark'"; do
+        gsettings set org.gnome.desktop.interface "${kv%%=*}" "${kv#*=}" || true
+    done
+    echo "  GTK theme, icons and font set (they apply to GNOME too; uninstall puts the old ones back)"
+}
+setup_wallpapers() { # the picture of each desktop setup; without internet the setups keep the wallpaper that is there
+    local f sum to n=0 had=0 lost=0 dir="$HOME/Pictures/Wallpapers/nexusos"
+    while IFS=$'\t' read -r f sum; do
+        to="$dir/${f##*/}"
+        if [ -e "$to" ] || [ -L "$to" ]; then had=$((had + 1)); continue; fi
+        newdir "$dir"; own "$to"
+        if curl -fsL --proto '=https' --connect-timeout 10 --retry 2 -o "$to.part" "$COLLECTION/$f" && echo "$sum  $to.part" | sha256sum -c --status >/dev/null 2>&1
+        then mv "$to.part" "$to"; n=$((n + 1)); else rm -f "$to.part"; lost=$((lost + 1)); fi
+    done < <(python3 -I - "$HOME/.config/quickshell/nexus/setups" <<'PY'
+import json, pathlib, sys
+for p in sorted(pathlib.Path(sys.argv[1]).glob("*/setup.json")):
+    w = json.loads(p.read_text()).get("wallpaper") or {}
+    if w.get("sha256"): print(w["file"], w["sha256"], sep="\t")
+PY
+)
+    echo "  $n wallpapers downloaded$([ $had = 0 ] || echo ", $had already there")$([ $lost = 0 ] || echo ", $lost not available now: the desktop gets them when it needs them")"
+    echo "  More: Settings > Wallpaper > Get more"
+}
 if [ $dry = 0 ]; then
     say "Wallpaper and colours"
     w="$HOME/Pictures/Wallpapers/nexusos.png"
@@ -477,18 +519,14 @@ if [ $dry = 0 ]; then
           python3 "$HOME/.config/nexusos/theme/nexus-qt.py" >/dev/null 2>&1
         ) && echo "  done" || echo "  some colours could not be generated; choose a wallpaper in Settings after logging in"
     fi
-    if [ "${C[gtk_look]}" = yes ] && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ ! -e "$STATE/gsettings" ]; then
-        for kv in "gtk-theme='NexusOS-dark'" "icon-theme='NexusOS'" "cursor-theme='Bibata-Modern-Classic'" "font-name='Google Sans Flex Medium 11'" "color-scheme='prefer-dark'"; do
-            old=$(gsettings get org.gnome.desktop.interface "${kv%%=*}" 2>/dev/null) || continue
-            printf '%s\t%s\n' "${kv%%=*}" "$old" >> "$STATE/gsettings"; gsettings set org.gnome.desktop.interface "${kv%%=*}" "${kv#*=}" || true
-        done
-        echo "  GTK theme, icons and font set (they apply to GNOME too; uninstall puts the old ones back)"
-    elif [ -e "$STATE/gsettings" ] && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then      # an earlier version set the theme under its own name
+    [ "${C[wallpapers]}" = no ] || setup_wallpapers
+    if [ "${C[gtk_look]}" = yes ] && [ -e "$STATE/gsettings" ] && [ ! -e "$STATE/gtk-look-off" ] && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then      # an earlier version set the theme under its own name
         case "$(gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null)" in
             "'adw-gtk3-dark'") gsettings set org.gnome.desktop.interface gtk-theme NexusOS-dark || true ;;
             "'adw-gtk3'") gsettings set org.gnome.desktop.interface gtk-theme NexusOS || true ;;
         esac
     fi
+    gtk_look
     for f in mimeinfo intent; do f="$HOME/.local/share/applications/$f.cache"; [ -e "$f" ] || own "$f"; done
     update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null || true    # else a sandboxed program finds no app for Word files, phone numbers ...
     systemctl --user daemon-reload 2>/dev/null || true

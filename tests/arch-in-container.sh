@@ -42,13 +42,13 @@ m="Hyprland accepts the config, all shell configs load"; ~/nexusos/ubuntu/tests/
 m="helpers start"; ok .local/bin/nexus-session status; ok .local/bin/nexus-reminder list
 
 echo '-- my change' >> .config/hypr/custom/general.lua
-sudo sh -c 'cd /src && echo "-- a new version" >> home/.config/hypr/custom/general.lua && echo "# new" >> home/.config/hypr/hypridle.conf && mkdir -p Wallpapers && echo x > Wallpapers/a.webp && echo x > Wallpapers/b.webp && git add -A && git -c user.name=t -c user.email=t@example.com commit -qam new'
-printf 'wallpapers=yes\n' > $T/wp; mkdir -p Pictures/Wallpapers/mine; echo mine > Pictures/Wallpapers/a.webp
+sudo sh -c 'cd /src && echo "-- a new version" >> home/.config/hypr/custom/general.lua && echo "# new" >> home/.config/hypr/hypridle.conf && git add -A && git -c user.name=t -c user.email=t@example.com commit -qam new'
+printf 'wallpapers=yes\n' > $T/wp; mkdir -p Pictures/Wallpapers/mine; W=Pictures/Wallpapers/nexusos; P=$(ls $W | head -1); Q=$(ls $W | tail -1); rm $W/$Q; echo mine > $W/$P
 s=$SECONDS; $I update --yes --preset $T/wp < /dev/null > $T/i2.log 2>&1; rc=$?; m="update: exit 0, my change kept ($((SECONDS - s)) s)"; ok test $rc = 0 -a "$(tail -1 .config/hypr/custom/general.lua)" = "-- my change"
 [ $rc = 0 ] || tail $T/i2.log
 m="... the new version of that file is set aside, another file is updated"
 ok test "$(tail -1 .local/state/nexusos-installer/new/.config/hypr/custom/general.lua)" = "-- a new version" -a "$(tail -1 .config/hypr/hypridle.conf)" = "# new"
-m="... all wallpapers copied, mine with the same name kept"; ok test -s Pictures/Wallpapers/b.webp -a "$(cat Pictures/Wallpapers/a.webp)" = mine; rm Pictures/Wallpapers/a.webp
+m="... a missing setup wallpaper is downloaded, mine with the same name kept"; ok test -s "$W/$Q" -a "$(cat "$W/$P")" = mine; rm "$W/$P"
 m="... the plugins are marked as built for this Hyprland"; ok test "$(cat .local/lib/hypr/.built-for)" = "$(pacman -Q hyprland | cut -d' ' -f2)"
 m="... the backup is still the first one"; ok test "$(cat .local/state/nexusos-installer/backup/.config/hypr/hyprland.lua)" = "-- mine"
 $I --yes < /dev/null > $T/i3.log 2>&1; m="install again: nothing to add"; ok grep -q 'packages: nothing to add' $T/i3.log; grep '^files:' $T/i3.log

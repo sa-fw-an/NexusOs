@@ -13,13 +13,8 @@ NexusOS does not install an operating system. You need a working Arch Linux with
 
 Keep the folder: updating and uninstalling start from it.
 
-**Size.** `--depth 1` leaves out the history. The wallpapers are the largest part (172 MB). To clone without them:
-
-    git clone --depth 1 --filter=blob:none --sparse https://github.com/sa-fw-an/NexusOs.git nexusos
-    cd nexusos
-    git sparse-checkout set --no-cone '/*' '!/Wallpapers/'
-
-To get them later: `git sparse-checkout disable`.
+**Wallpapers.** The installer gets one for each desktop setup. All others are in [nexusos-wallpapers](https://github.com/sa-fw-an/nexusos-wallpapers):
+choose them in Settings › Wallpaper › Get more, which downloads only the ones you pick.
 
 ## 2. Look before you install
 
@@ -41,7 +36,7 @@ It asks what you want:
 | `extra_apps` | yes | text editor, picture, document and video viewer, file previews, screen reader |
 | `cjk_fonts` | yes | Chinese, Japanese and Korean fonts |
 | `gtk_look` | yes | theme, icons and font for GTK apps; changes them in GNOME too |
-| `wallpapers` | no | copies all wallpapers (172 MB) to `~/Pictures/Wallpapers`; without it you get the default one |
+| `wallpapers` | yes | one wallpaper for each desktop setup, in `~/Pictures/Wallpapers/nexusos` |
 
 If you have no login screen, it offers `greetd`, a small text login screen; the default is no. Then it shows a plan and asks before it starts:
 
@@ -53,7 +48,7 @@ If you have no login screen, it offers `greetd`, a small text login screen; the 
 
 At the end it lists what is missing, or says that nothing is.
 
-**Without questions:** `./install.sh --yes`. To change the defaults, write a file with lines like `bluetooth=no` or `wallpapers=yes` and add `--preset FILE`.
+**Without questions:** `./install.sh --yes`. To change the defaults, write a file with lines like `bluetooth=no` or `wallpapers=no` and add `--preset FILE`.
 `--yes` alone never enables a login screen; `--login-manager` does.
 
 ## 4. First login

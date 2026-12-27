@@ -5,5 +5,6 @@ bluetooth=yes
 extra_apps=yes       # text editor, video player, file previews, LocalSend, screen reader
 cjk_fonts=yes        # Chinese, Japanese, Korean
 gtk_look=yes         # NexusOS theme, icons and font in GTK apps and GNOME
+wallpapers=yes       # a wallpaper for each desktop setup
 use_ppa=no           # Ubuntu 26.04 needs yes: allows ppa:cppiber/hyprland, a package source not made by Ubuntu
 login_manager=no     # yes: install and enable greetd if there is no login screen
