@@ -1,0 +1,51 @@
+// node remind.test.mjs [Remind.js]   what Spotlight makes of "remind ..." (home/.config/quickshell/spotlight/Remind.js)
+import fs from "node:fs"
+import path from "node:path"
+const file = process.argv[2] ?? path.join(import.meta.dirname, "../../quickshell/spotlight/Remind.js")
+const R = new Function(fs.readFileSync(file, "utf8").replace(/^\.pragma.*$/m, "") + "\nreturn { parse, left }")()
+
+const NOW = new Date(2026, 11, 30, 14, 0, 0).getTime() // Wednesday 30 December 2026, 14:00
+const show = ms => { const d = new Date(ms), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}` }
+// [typed after "remind ", time or "" when it has to ask, text]
+const CASES = [
+    // short times
+    ["20 check the oven", "2026-12-30 14:20", "check the oven"], ["in 20 check the oven", "2026-12-30 14:20", "check the oven"],
+    ["me in 1h 30m to call", "2026-12-30 15:30", "call"], ["me in 1h30 to call", "2026-12-30 15:30", "call"], ["me to call in 5 min", "2026-12-30 14:05", "call"],
+    ["half an hour tea", "2026-12-30 14:30", "tea"], ["in an hour tea", "2026-12-30 15:00", "tea"], ["1 hour and 5 minutes tea", "2026-12-30 15:05", "tea"],
+    ["in 1.5 hours tea", "2026-12-30 15:30", "tea"], ["in two hours tea", "2026-12-30 16:00", "tea"], ["tea in ten minutes", "2026-12-30 14:10", "tea"],
+    ["me to call at 15:30", "2026-12-30 15:30", "call"], ["at 9 bins", "2026-12-31 09:00", "bins"], ["at 13:00 bins", "2026-12-31 13:00", "bins"],
+    ["tomorrow 9am bins", "2026-12-31 09:00", "bins"], ["bins tomorrow at 9", "2026-12-31 09:00", "bins"], ["bins at 9am tomorrow", "2026-12-31 09:00", "bins"],
+    ["noon lunch", "2026-12-31 12:00", "lunch"], ["at 5pm today call", "2026-12-30 17:00", "call"], ["today 9am call", "", "call"],
+    // days, weeks, months
+    ["in 2 days call", "2027-01-01 14:00", "call"], ["me in 2 weeks to call", "2027-01-13 14:00", "call"], ["call in 2 weeks", "2027-01-13 14:00", "call"],
+    ["in a week call", "2027-01-06 14:00", "call"], ["in two weeks call", "2027-01-13 14:00", "call"], ["2 weeks call", "2027-01-13 14:00", "call"],
+    ["in 2 months call", "2027-02-28 14:00", "call"], ["in a month call", "2027-01-30 14:00", "call"], ["in a year call", "2027-12-30 14:00", "call"], ["in 1 fortnight call", "2027-01-13 14:00", "call"],
+    ["in 2 weeks at 5pm call", "2027-01-13 17:00", "call"], ["call in 3 days at 9", "2027-01-02 09:00", "call"], ["call 2 weeks from now", "2027-01-13 14:00", "call"],
+    ["call next week at 9am", "2027-01-06 09:00", "call"], ["call the day after tomorrow at 9am", "2027-01-01 09:00", "call"],
+    // days of the week
+    ["me on friday at 5pm to call", "2027-01-01 17:00", "call"], ["call on friday at 5pm", "2027-01-01 17:00", "call"], ["friday 5pm call", "2027-01-01 17:00", "call"],
+    ["call at 5pm on Friday", "2027-01-01 17:00", "call"], ["call fri 17:00", "2027-01-01 17:00", "call"], ["call this friday at 5pm", "2027-01-01 17:00", "call"],
+    ["call next friday at 5pm", "2027-01-08 17:00", "call"], ["call next monday at 9am", "2027-01-04 09:00", "call"], ["call on wednesday at 5pm", "2026-12-30 17:00", "call"], ["call on wednesday at 9am", "2027-01-06 09:00", "call"],
+    ["friday call mum at 5pm", "2027-01-01 17:00", "call mum"], ["tomorrow call mum at 5pm", "2026-12-31 17:00", "call mum"], ["at 5pm call mum on friday", "2027-01-01 17:00", "call mum"], ["9am bins tomorrow", "2026-12-31 09:00", "bins"],
+    // dates
+    ["call on 5 january at 9am", "2027-01-05 09:00", "call"], ["call on january 5th at 9am", "2027-01-05 09:00", "call"], ["5 jan 9am call", "2027-01-05 09:00", "call"], ["call on friday 8 jan at 5pm", "2027-01-08 17:00", "call"],
+    ["call on the 5th at 9am", "2027-01-05 09:00", "call"], ["call on 31 december at 9am", "2026-12-31 09:00", "call"], ["call on 1 march 2028 at 9am", "2028-03-01 09:00", "call"], ["call on 2027-01-05 at 9am", "2027-01-05 09:00", "call"],
+    ["call on 30 february at 9am", "", null], ["call on 1 march 2020 at 9am", "", null],
+    // parts of the day
+    ["call tonight at 8", "2026-12-30 20:00", "call"], ["call tomorrow evening at 6", "2026-12-31 18:00", "call"], ["call tomorrow at 6 in the evening", "2026-12-31 18:00", "call"], ["call friday morning at 9", "2027-01-01 09:00", "call"], ["call tonight at 1", "2026-12-31 01:00", "call"],
+    ["tonight at 12 party", "2026-12-31 00:00", "party"], ["in the evening at 7 gym", "2026-12-30 19:00", "gym"], ["in an hour and a half tea", "2026-12-30 15:30", "tea"], ["on 29 february at 9am leap", "2028-02-29 09:00", "leap"],
+    // asks rather than guess
+    ["call on friday", "", null], ["tomorrow bins", "", null], ["call on 5/1 at 9am", "", null], ["every day at 9 take a pill", "", null], ["take a pill every day at 9am", "", null], ["in 2 business days call", "", null], ["pizza every friday at 5pm", "", null], ["call 05/01 at 9am", "", null], ["call on 5.1. at 9am", "", null], ["in 2 mon tea", "", null], ["call second week of january at 9am", "", null], ["call on friday tomorrow at 5pm", "", null], ["me", "", ""],
+    // stays text
+    ["buy 20 eggs", "", "buy 20 eggs"], ["at 5pm prepare for tomorrow", "2026-12-30 17:00", "prepare for tomorrow"], ["at 5pm sun cream", "2026-12-30 17:00", "sun cream"], ["sun cream at 5pm", "2026-12-30 17:00", "sun cream"], ["20 watch the weeks report", "2026-12-30 14:20", "watch the weeks report"], ["watch dune 2 at 9pm", "2026-12-30 21:00", "watch dune 2"], ["buy 2 weeks of food at 5pm", "2026-12-30 17:00", "buy 2 weeks of food"], ["at 9pm daily backup", "2026-12-30 21:00", "daily backup"], ["at 5pm buy sunday roast", "2026-12-30 17:00", "buy sunday roast"],
+]
+let bad = 0
+for (const [q, at, text] of CASES) {
+    const r = R.parse("remind " + q, NOW, false), got = r?.at ? show(r.at) : ""
+    if (got !== at || (text !== null && r?.text !== text)) { bad++; console.log(`FAIL  remind ${q}\n      wanted ${at || "ask"} | ${text}\n      got    ${got || "ask"} | ${r?.text}`) }
+}
+// a 12-hour clock: the next half past three
+for (const [q, at] of [["at 3:30 call", "2026-12-30 15:30"], ["at 1 call", "2026-12-31 01:00"]]) { const r = R.parse("remind " + q, NOW, true); if (show(r.at) !== at) { bad++; console.log("FAIL  12-hour: " + q, show(r.at)) } }
+for (const q of ["reminder list of things", "remainder", "calendar"]) if ((R.parse(q, NOW, false) !== null) !== /^reminder/.test(q)) { bad++; console.log("FAIL  not a reminder: " + q) }
+console.log(bad ? `${bad} FAILED of ${CASES.length + 5}` : `all ${CASES.length + 5} passed`)
+process.exit(bad ? 1 : 0)

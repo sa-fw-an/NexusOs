@@ -1853,7 +1853,7 @@ ShellRoot {
         const r = Remind.parse(raw, Date.now(), clock12)
         if (!r) return []
         const out = [r.at ? mk({ key: "remind", section: "Top Hit", title: r.text || "Reminder", subtitle: remindTime(r.at), glyph: "alarm", kind: "remind", expr: raw })
-                          : mk({ key: "remind:help", section: "Reminder", title: r.text ? "When?  Add a time: in 20 min, at 15:30, tomorrow 9am" : "remind 20 check the oven", subtitle: "remind me in 1 h to call home  ·  remind me to leave at 15:30", glyph: "alarm", kind: "info" })]
+                          : mk({ key: "remind:help", section: "Reminder", title: r.text ? "When?  Add a time: in 20 min, at 15:30, friday at 17:00, in 2 weeks" : "remind 20 check the oven", subtitle: "remind me in 1 h to call home  ·  remind me to leave at 15:30", glyph: "alarm", kind: "info" })]
         for (const p of reminders) out.push(mk({ key: "rem:" + p.id, section: "Pending reminders  ·  kept after a restart", title: p.text, subtitle: remindTime(p.at * 1000), glyph: "alarm_on", kind: "pending", rid: p.id }))
         return out
     }

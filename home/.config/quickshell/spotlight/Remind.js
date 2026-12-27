@@ -1,55 +1,132 @@
 .pragma library
-// "remind 20 check the oven", "remind me in 1h 30m to call", "remind me to call at 15:30", "remind tomorrow 9am bins"
-// -> { at: ms, text } ; null = not about reminders ; { at: 0 } = no time given yet
+// "remind 20 check the oven", "remind me in 1h 30m to call", "remind me to call on friday at 15:30", "remind 5 jan 9am bins"
+// -> { at: ms, text } ; null = not about reminders ; { at: 0 } = no time given yet, or one that is not understood
 
 const UNIT = { s: 1e3, m: 6e4, h: 36e5, d: 864e5 }
-const NUM = "\\d+(?:\\.\\d+)?"
-const U = "(?:s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?|d|days?)"
-const DUR = "(?:half an hour|an? (?:minute|hour|day)|" + NUM + "\\s*" + U + "(?:\\s*(?:and\\s+)?" + NUM + "\\s*" + U + "|\\d{1,2})?)(?![\\w:.])"
-const CLK = "(?:\\d{1,2}[:.]\\d{2}(?:\\s*[ap]m)?|\\d{1,2}\\s*[ap]m|noon|midnight)(?![\\w:])"
-const DAY = "(?:today|tomorrow)"
-const WHEN = "(?:(?:in\\s+)?" + DUR + "|in\\s+\\d+(?![\\w:.])|(?:" + DAY + "\\s+)?(?:at\\s+)?" + CLK + "(?:\\s+" + DAY + "\\b)?|(?:" + DAY + "\\s+)?at\\s+\\d{1,2}(?![\\w:.])(?:\\s+" + DAY + "\\b)?)"
+const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
+const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"], MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+const END = "(?![\\w:.]|-\\d)", SEP = "[\\s,]+"
+const NUM = "\\d+(?:\\.\\d+)?", WORD = "(?:an?|" + WORDS.slice(1).join("|") + ")"
+const LONG = "(?:seconds?|minutes?|hours?|days?|weeks?|fortnights?|months?|years?)"
+const U = "(?:" + LONG + "|s|secs?|m|mins?|h|hrs?|d|w|wks?|mos?|yrs?)"
+const NOW = "\\s+from\\s+(?:now|today)"
+const SPAN = "(?:" + NUM + "\\s*" + U + "(?:\\s*(?:and\\s+)?" + NUM + "\\s*" + U + "|\\d{1,2})?)" + END
+const SAID = "(?:half an hour|" + WORD + "\\s+" + LONG + "(?:\\s+and\\s+a\\s+half)?)" + END
+const DUR = "(?:in\\s+(?:" + SPAN + "|" + SAID + ")|(?:" + SPAN + "|" + SAID + ")" + NOW + ")"
+const CLK = "(?:\\d{1,2}[:.]\\d{2}(?:\\s*[ap]m)?|\\d{1,2}\\s*[ap]m|noon|midnight)(?![\\w:])", HOUR = "\\d{1,2}" + END
+const FULL = "(?:sun|mon|tues|wednes|thurs|fri|satur)day", SHORT = "(?:sun|mon|tues?|wed|thu(?:rs?)?|fri|sat)"
+const MON = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+const NTH = "\\d{1,2}(?:st|nd|rd|th)", YEAR = "(?:,?\\s+\\d{4}(?![\\d:]))?"
+const DATE = "(?:(?:the\\s+)?(?:" + NTH + "|\\d{1,2})\\s+(?:of\\s+)?" + MON + "\\b" + YEAR + "|" + MON + "\\s+(?:" + NTH + "|\\d{1,2})" + END + YEAR + "|the\\s+" + NTH + "|\\d{4}-\\d{2}-\\d{2})"
+const PART = "(?:morning|afternoon|evening|night)"
+const FAR = "(?:in\\s+(?:\\d+|" + WORD + ")\\s*(?:days?|weeks?|fortnights?|months?|years?)|(?:\\d+|" + WORD + ")\\s*(?:days?|weeks?|fortnights?|months?|years?)" + NOW + ")"
+// a day that is one in any place, and the short names, which are days only next to a time ("sun cream")
+const DAY = "(?:(?:the\\s+)?day after tomorrow|today|tomorrow|tonight|this\\s+" + PART + "|next\\s+(?:week|month)|" + FAR
+    + "|(?:on\\s+)?(?:" + DATE + "|(?:(?:this|next)\\s+)?" + FULL + ")|(?:on|this|next|on\\s+next)\\s+" + SHORT + ")\\b(?:\\s+" + PART + "\\b)?"
+const NEAR = "(?:" + DAY + "|" + SHORT + "\\b(?:\\s+" + PART + "\\b)?)", IN = "(?:in the (?:morning|afternoon|evening)|at night)\\b"
+const TIME = "(?:(?:at\\s+)?" + CLK + "|at\\s+" + HOUR + ")"
+const CLOCK = "(?:(?:" + NEAR + "|" + IN + ")" + SEP + ")*" + TIME + "(?:" + SEP + "(?:" + DAY + "|" + IN + "|" + SHORT + "(?=\\s*$)))*"
+const START = "(?:" + CLOCK + "|" + DUR + "|" + SPAN + "|(?:half an hour|an? (?:minute|hour|day))" + END + "|(?:in\\s+)?" + HOUR + ")"
 // at the end of the text only with its keyword, so "remind buy 20 eggs" stays text
-const TAIL = "(?:in\\s+" + DUR + "|in\\s+\\d+|(?:" + DAY + "\\s+)?at\\s+(?:" + CLK + "|\\d{1,2})(?:\\s+" + DAY + ")?|" + DAY + "\\s+" + CLK + ")"
+const TAIL = "(?:(?=at\\s|.*" + SEP + "at\\s|" + NEAR + ")" + CLOCK + "|" + TIME + "(?:" + SEP + "(?:" + DAY + "|" + IN + "|" + SHORT + "))+|" + DUR + "|in\\s+\\d+)"
+const re = (r, f) => new RegExp(r, f ?? "i")
 
+function later(from, n, unit) { // calendar units keep the time of day; 31 January + 1 month is the last of February
+    const d = new Date(from), whole = Number.isInteger(n), u = unit[0]
+    if (/^(mo|y)/.test(unit)) {
+        if (!whole) return from + n * (u === "y" ? 365 : 30) * UNIT.d
+        const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n * (u === "y" ? 12 : 1))
+        d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return d.getTime()
+    }
+    const days = u === "w" ? 7 : u === "f" ? 14 : u === "d" ? 1 : 0
+    if (!days) return from + n * UNIT[u]
+    if (!whole) return from + n * days * UNIT.d
+    d.setDate(d.getDate() + n * days); return d.getTime()
+}
+const count = w => /^an?$/.test(w) ? 1 : WORDS.includes(w) ? WORDS.indexOf(w) : Number(w)
+function span(t, now) {
+    if (/half an hour/.test(t)) return now + 30 * UNIT.m
+    let at = now, m
+    const each = re("(" + NUM + "|\\b" + WORD + "\\b)\\s*([a-z]*)", "g"), half = /and\s+a\s+half/.test(t)
+    t = t.replace(re("^in\\s+"), "").replace(re(NOW + "$"), "").replace(/\s+and\s+a\s+half/, "")
+    while ((m = each.exec(t)) !== null) at = later(at, count(m[1]) + (half ? 0.5 : 0), m[2] || "m")
+    return at
+}
+// the day in the words of t: { day: midnight, kind } ; null = none ; 0 = one that does not exist, or two different ones
+function dayOf(t, now) {
+    const mid = new Date(now); mid.setHours(0, 0, 0, 0)
+    const plus = n => { const d = new Date(mid); d.setDate(d.getDate() + n); return d.getTime() }
+    const real = (y, mo, d) => { const x = new Date(y, mo, d); return x.getMonth() === ((mo % 12) + 12) % 12 && x.getDate() === d ? x.getTime() : NaN }
+    const found = []
+    let m, date = false
+    const take = r => { m = re(r).exec(t); if (m) t = t.replace(m[0], " "); return m }
+    if (take("\\bday after tomorrow")) found.push(plus(2))
+    if (take("\\b" + FAR)) { const f = re("(\\d+|" + WORD + ")\\s*(" + LONG + ")").exec(m[0]); found.push(new Date(later(mid.getTime(), count(f[1]), f[2])).getTime()) }
+    if (take("\\bnext week\\b")) found.push(plus(7))
+    if (take("\\bnext month\\b")) found.push(later(mid.getTime(), 1, "month"))
+    if (take("\\btomorrow\\b")) found.push(plus(1))
+    if (take("\\b(?:today|tonight|this\\s+" + PART + ")\\b")) found.push(plus(0))
+    if (take("(\\d{4})-(\\d{2})-(\\d{2})")) { date = true; found.push(real(+m[1], m[2] - 1, +m[3])) }
+    else if (take("\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(" + MON + ")\\b(?:,?\\s+(\\d{4}))?") || take("\\b(" + MON + ")\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?")) {
+        const first = /^\d/.test(m[1]), d = +(first ? m[1] : m[2]), mo = MONTHS.indexOf((first ? m[2] : m[1]).slice(0, 3))
+        let y = m[3] ? +m[3] : mid.getFullYear(), at = real(y, mo, d)
+        if (!m[3]) for (let k = 0; k < 8 && !(at >= mid.getTime()); k++) at = real(++y, mo, d) // 29 February: the next leap year
+        date = true; found.push(at)
+    } else if (take("\\bthe\\s+(\\d{1,2})(?:st|nd|rd|th)")) {
+        let at = NaN
+        for (let k = 0; k < 3 && !(at > now); k++) at = real(mid.getFullYear(), mid.getMonth() + k, +m[1])
+        date = true; found.push(at)
+    }
+    let week = false
+    if (take("\\b(next\\s+)?(" + FULL + "|" + SHORT + ")\\b") && !date) { // the date counts in "friday 8 january"
+        const to = DAYS.indexOf(m[2].slice(0, 3)), today = mid.getDay(); week = !m[1]
+        found.push(plus(m[1] ? 7 - (today + 6) % 7 + (to + 6) % 7 : (to - today + 7) % 7))
+    }
+    if (!found.length) return null
+    return found.some(d => isNaN(d) || d !== found[0]) ? 0 : { day: found[0], week }
+}
 function when(t, now, h12) {
     t = t.toLowerCase().trim()
     let m = /^(?:in\s+)?(\d+)$/.exec(t)
     if (m) return now + Number(m[1]) * UNIT.m
-    if (new RegExp("^(?:in\\s+)?" + DUR + "$").test(t)) {
-        if (/half an hour/.test(t)) return now + 30 * UNIT.m
-        m = /\ban? (minute|hour|day)/.exec(t)
-        if (m) return now + UNIT[m[1][0]]
-        let ms = 0, last = ""
-        const re = /(\d+(?:\.\d+)?)\s*([a-z]*)/g
-        while ((m = re.exec(t)) !== null) { last = m[2] ? m[2][0] : "m"; ms += Number(m[1]) * UNIT[last] }
-        return now + ms
-    }
-    const tomorrow = /tomorrow/.test(t), today = /today/.test(t)
-    m = /(\d{1,2})(?:[:.](\d{2}))?\s*([ap]m)?/.exec(t)
-    let h = /noon/.test(t) ? 12 : /midnight/.test(t) ? 0 : m ? Number(m[1]) : NaN
-    const min = m && m[2] ? Number(m[2]) : 0, ap = m ? m[3] : "", word = /noon|midnight/.test(t)
-    if (isNaN(h) || h > 23 || min > 59 || (ap && (h < 1 || h > 12))) return 0
+    if (re("^(?:" + DUR + "|" + SPAN + "|" + SAID + ")$").test(t)) return span(t, now)
+    m = re("\\b(?:at\\s+)?(" + CLK + ")").exec(t) ?? re("\\bat\\s+(" + HOUR + ")").exec(t)
+    if (!m) return 0
+    const rest = t.replace(m[0], " "), on = dayOf(rest, now), word = /noon|midnight/.test(m[1])
+    if (on === 0) return 0
+    const c = /(\d{1,2})(?:[:.](\d{2}))?\s*([ap]m)?/.exec(m[1]), min = c && c[2] ? Number(c[2]) : 0, ap = c ? c[3] : ""
+    let h = m[1] === "noon" ? 12 : m[1] === "midnight" ? 0 : Number(c[1]), next = 0
+    if (h > 23 || min > 59 || (ap && (h < 1 || h > 12))) return 0
     if (ap) h = h % 12 + (ap === "pm" ? 12 : 0)
-    const at = (day, hour) => { const d = new Date(now); d.setDate(d.getDate() + day); d.setHours(hour, min, 0, 0); return d.getTime() }
-    if (tomorrow) return at(1, h)
-    if (at(0, h) > now) return at(0, h)
+    const part = (/morning|afternoon|evening|night/.exec(rest) ?? [""])[0]
+    if (part && !ap && !word) {
+        if (part === "night" ? h > 4 && h < 12 : part !== "morning" && h < 12) h += 12
+        else if (h === 12 && (part === "night" || part === "morning")) h = 0
+    }
+    if (part === "night" && on && h < 5 && new Date(now).getHours() > 4) next = 1 // "tonight at 1" is after midnight
+    const at = (day, hour) => { const d = new Date(on ? on.day : now); d.setDate(d.getDate() + day); d.setHours(hour, min, 0, 0); return d.getTime() }
+    if (at(next, h) > now) return at(next, h)
     // "at 3:30" after half past three in the morning: this afternoon, on a 12-hour clock
-    if (h12 && !ap && !word && h > 0 && h < 12 && at(0, h + 12) > now) return at(0, h + 12)
-    return today ? 0 : at(1, h)
+    if (h12 && !ap && !word && !part && h > 0 && h < 12 && at(0, h + 12) > now) return at(0, h + 12)
+    return !on ? at(1, h) : on.week ? at(7 + next, h) : 0
 }
 const lead = /^\s*remind(?:ers?)?(?:\s+me)?(?=\s|$)/i
 function parse(raw, now, h12) {
     if (!lead.test(raw)) return null
     const rest = raw.replace(lead, "").trim()
-    let m = new RegExp("^(" + WHEN + "|\\d+(?![\\w:.]))(?:\\s+([\\s\\S]*))?$", "i").exec(rest)
-    let t = "", text = rest
+    let m = re("^(" + START + ")(?:[\\s,]+([\\s\\S]*))?$").exec(rest), t = "", text = rest
     if (m) { t = m[1]; text = m[2] ?? "" }
-    else {
-        m = new RegExp("^([\\s\\S]+?)\\s+(" + TAIL + ")$", "i").exec(rest)
-        if (m) { text = m[1]; t = m[2] }
+    else if ((m = re("^([\\s\\S]+?)[\\s,]+(" + TAIL + ")$").exec(rest))) { text = m[1]; t = m[2] }
+    // the day at the other end: "friday call mum at 5pm", "9am bins tomorrow"; not "at 5pm prepare for tomorrow"
+    if (re(TIME).test(t) && dayOf(t.toLowerCase().replace(re(TIME), " "), now) === null) {
+        if ((m = re("^(" + DAY + ")[\\s,]+([\\s\\S]+)$").exec(text))) { t = m[1] + " " + t; text = m[2] }
+        else if ((m = re("^([\\s\\S]*?\\S)[\\s,]+(" + DAY + ")$").exec(text)) && !/\b(?:for|about|by|until|till|before|after|of|from|since|every)$/i.test(m[1])) { t += " " + m[2]; text = m[1] }
     }
-    const at = t ? when(t, now, h12) : 0
+    let at = t ? when(t, now, h12) : 0
+    // what a one-time reminder cannot say, or a time that is only half understood: ask, never guess
+    if (re("^(?:every|each)\\s|\\b(?:every|each)(?:\\s+(?:\\w+\\s+)?(?:" + LONG + "|" + PART + "|weekday|" + FULL + "|" + SHORT + "))?$|\\b" + MON + "$").test(text)
+        || /(?:^|\s)(?:\d{1,2}[\/.]\d{1,2}(?:[\/.](?:\d{2,4})?)?|on\s+\d{1,2}-\d{1,2}(?:-\d{2,4})?)$/i.test(text)
+        || (/^(?:in\s+)?\d+$/i.test(t) && re("^(?:(?:\\w+\\s+)?" + LONG + "|mon|yr|y)\\b").test(text))) at = 0
     return { at: at > now ? at : 0, text: text.trim().replace(/^(?:to|that|about)\s+/i, "").replace(/^[:,-]\s*/, "") }
 }
 // "in 20 min", "in 1 h 5 min", "in 2 days"
