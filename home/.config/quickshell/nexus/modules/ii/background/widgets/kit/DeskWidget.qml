@@ -119,7 +119,7 @@ AbstractBackgroundWidget {
         }
     }
 
-    // Moving: the widget follows the pointer 1:1 (place/Grab.qml), the outline in WidgetWindow shows where it lands,
+    // Moving: the widget follows the pointer 1:1 (place/Grab.qml), the outline in WidgetSpot shows where it lands,
     // the drop saves exactly that. A right click or Esc puts it back.
     enabled: !preview
     acceptedButtons: Qt.LeftButton | Qt.RightButton

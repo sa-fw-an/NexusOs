@@ -9,7 +9,7 @@ Loader {
     required property string instanceType
     required property var bgScreen
     property bool desktopShown: true
-    // window offset of the host surface (layer/WidgetWindow.qml): screen = window-local + offset
+    // window offset of the host surface (layer/WidgetLayer.qml): screen = window-local + offset
     property real hostOffsetX: 0
     property real hostOffsetY: 0
     readonly property bool preview: false

@@ -34,13 +34,13 @@ Variants {
 
         // Remote Desktop outputs (RDP-N) get the static wallpaper only: no desktop widgets,
         // living layers, grade tint or parallax. Every animated pixel there is captured, H.264-encoded
-        // and streamed, and each widget is its own layer surface built when the output appears (the
+        // and streamed, and the widgets are built when the output appears (the
         // per-output burst that hit the laptop on `hyprctl output create headless`). Opt back in with
         // Config.options.background.remoteWidgets = true.
         readonly property bool remoteLite: ActiveScreen.isRemote(modelData?.name ?? "") && !(Config.options?.background?.remoteWidgets ?? false)
 
         // The wallpaper stays under a full-screen window: taken away, the screen was empty and grey while the window grew
-        // or shrank. Only what moves on the desktop pauses (LivingDesktop here, widgets by themselves: WidgetWindow.covered).
+        // or shrank. Only what moves on the desktop pauses (LivingDesktop here, widgets by themselves: WidgetLayer.covered).
         property list<HyprlandWorkspace> workspacesForMonitor: Hyprland.workspaces.values.filter(workspace => workspace.monitor && workspace.monitor.name == monitor?.name)
         property var activeWorkspaceWithFullscreen: workspacesForMonitor.filter(workspace => ((workspace.toplevels.values.filter(window => window.wayland?.fullscreen)[0] != undefined) && workspace.active))[0]
         readonly property bool fullscreenOver: activeWorkspaceWithFullscreen != undefined
@@ -461,15 +461,13 @@ Variants {
         WidgetStore {
             screen: bgRoot.modelData
         }
-        // Widget instances, each in its own small layer surface (widgets/layer/WidgetWindow.qml) so a
+        // Widget instances, all on one layer surface (widgets/layer/WidgetLayer.qml) so a
         // widget tick never repaints this full-screen wallpaper window
-        Instantiator {
+        LazyLoader {
             active: !bgRoot.remoteLite
-            model: WidgetRegistry.instanceModel
-            delegate: WidgetWindow {
+            component: WidgetLayer {
                 bgScreen: bgRoot.modelData
                 monitor: bgRoot.monitor
-                desktopShown: true
             }
         }
         // Living desktop: its own click-through layer above the wallpaper (see LivingDesktop.qml)
