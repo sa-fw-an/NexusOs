@@ -58,6 +58,9 @@ Singleton {
           keywords: "wired ethernet vpn wireguard openvpn proxy" },
         { name: "Bluetooth", icon: "bluetooth", section: "connect", component: "BluetoothConfig.qml",
           keywords: "devices pair headphones speaker mouse keyboard" },
+        { name: "Calendars", icon: "calendar_month", section: "connect", component: "CalendarsConfig.qml",
+          aliases: ["calendar", "calendarsync", "events", "agenda"],
+          keywords: "calendar events appointments meetings agenda google outlook icloud nextcloud proton ical ics webcal subscribe sync link reminder" },
 
         { name: "Displays", icon: "monitor", section: "devices", component: "DisplaysConfig.qml",
           keywords: "screen monitor resolution refresh rate scale orientation rotate night light brightness" },

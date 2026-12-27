@@ -336,6 +336,8 @@ Singleton {
 
             property JsonObject calendar: JsonObject {
                 property string locale: "auto" // first day of the week and day names; "auto" = the system's
+                property list<var> sources: [] // Settings > Calendars, see services/CalendarEvents.qml; the links are in the keyring
+                property int remindBefore: 10 // minutes before an event; 0 = no notification
             }
 
             property JsonObject conflictKiller: JsonObject {

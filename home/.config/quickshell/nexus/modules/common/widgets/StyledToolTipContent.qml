@@ -40,6 +40,7 @@ Item {
             id: tooltipTextObject
             anchors.centerIn: parent
             text: root.text
+            textFormat: Text.PlainText // names of files, songs and events are never markup
             font.pixelSize: Appearance?.font.pixelSize.smaller ?? 14
             font.hintingPreference: Font.PreferNoHinting // Prevent shaky text
             color: Appearance?.colors.colOnTooltip ?? "#FFFFFF"

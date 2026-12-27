@@ -1,5 +1,6 @@
 // The month of impasto (github.com/andreumassanet/impasto), desktop/faces/Larges.qml. GPL-3.0.
 import QtQuick
+import qs.modules.common.widgets.events
 
 import "../theme"
 
@@ -66,6 +67,16 @@ Grid {
                 font.pixelSize: Theme.fontSizeSmall
                 font.weight: cell.today ? Font.DemiBold : Font.Normal
                 color: cell.today ? root.ink.accentText : root.ink.text
+            }
+
+            EventDots {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 1
+                date: new Date(root.month.getFullYear(), root.month.getMonth(), cell.modelData)
+                shown: root.visible && cell.modelData > 0 && !cell.today
+                dot: 3
+                ink: root.ink.text
             }
         }
     }

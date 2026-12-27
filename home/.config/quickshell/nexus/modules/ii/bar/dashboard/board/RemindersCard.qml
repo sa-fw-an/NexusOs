@@ -5,6 +5,7 @@ import qs.services.dashboard.notes
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.widgets.surface
+import qs.modules.common.widgets.events
 import qs.modules.ii.bar.dashboard
 import qs.modules.ii.bar.dashboard.rows
 import QtQuick
@@ -13,7 +14,7 @@ import QtQuick.Layouts
 // Dashboard > Board: reminders (macOS Reminders): write it, choose when. The same list as Spotlight's "remind".
 DashCard {
     id: root
-    title: Translation.tr("Reminders")
+    title: CalendarEvents.any ? Translation.tr("Reminders and events") : Translation.tr("Reminders")
     pad: 12
     titleX: 16
     Component.onCompleted: Notes.refresh()
@@ -31,6 +32,8 @@ DashCard {
             .concat(now.getHours() < 18 ? [{ label: Translation.tr("Evening"), at: eve.getTime() }] : [])
             .concat([{ label: Translation.tr("Tomorrow"), at: morn.getTime() }]);
     }
+    readonly property var events: root.visible ? CalendarEvents.upcoming(7, false) : [] // this week's, among the reminders
+    readonly property var entries: Notes.reminders.map(r => ({ at: r.at * 1000, reminder: r })).concat(root.events.map(e => ({ at: e.start, event: e }))).sort((a, b) => a.at - b.at)
     function add(t) {
         const what = field.text.trim();
         if (what === "") return;
@@ -70,7 +73,7 @@ DashCard {
         EmptyHint {
             Layout.fillWidth: true
             Layout.leftMargin: Appearance.spacing.xs
-            visible: Notes.reminders.length === 0 && !Notes.cancelled && field.text.trim() === ""
+            visible: root.entries.length === 0 && !Notes.cancelled && field.text.trim() === ""
             text: Translation.tr("Nothing planned. Write what, then choose when.")
         }
         RowLayout { // a cancelled one can be brought back for a few seconds
@@ -90,19 +93,29 @@ DashCard {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            model: Notes.reminders
-            delegate: TabRow {
-                id: row
+            model: root.entries
+            delegate: Loader {
+                id: entry
                 required property var modelData
                 width: ListView.view.width
-                opens: false
-                title: row.modelData.text
-                titleElide: Text.ElideRight
-                detail: DateTime.untilText(row.modelData.at * 1000)
-                icon: "alarm"
-                actionIcon: "close"
-                actionTip: Translation.tr("Cancel reminder")
-                onActed: Notes.cancel(row.modelData)
+                sourceComponent: entry.modelData.event ? eventRow : reminderRow
+                Component {
+                    id: eventRow
+                    EventLine { entry: entry.modelData.event }
+                }
+                Component {
+                    id: reminderRow
+                    TabRow {
+                        opens: false
+                        title: entry.modelData.reminder.text
+                        titleElide: Text.ElideRight
+                        detail: DateTime.untilText(entry.modelData.reminder.at * 1000)
+                        icon: "alarm"
+                        actionIcon: "close"
+                        actionTip: Translation.tr("Cancel reminder")
+                        onActed: Notes.cancel(entry.modelData.reminder)
+                    }
+                }
             }
         }
     }

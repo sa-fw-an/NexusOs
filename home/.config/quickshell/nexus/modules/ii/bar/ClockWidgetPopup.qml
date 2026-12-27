@@ -2,6 +2,8 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
 import qs.services.dashboard
+import qs.services.dashboard.notes
+import qs.modules.common.widgets.events
 import QtQuick
 import QtQuick.Layouts
 
@@ -21,6 +23,8 @@ StyledPopup {
         return out;
     }
     readonly property var openCards: boardCards(Dashboard.kanban)
+    readonly property var next: root.loaded ? CalendarEvents.upcoming(2, true) : [] // today and tomorrow
+    onShownChanged: if (root.shown) Notes.refresh()
     Component.onCompleted: Dashboard.loadData() // the Board file is read on first use
 
     ColumnLayout {
@@ -37,6 +41,23 @@ StyledPopup {
             icon: "timelapse"
             label: Translation.tr("Up for")
             value: DateTime.formatDuration(DateTime.uptimeSeconds, false)
+        }
+
+        StyledPopupValueRow {
+            visible: CalendarEvents.any || root.next.length > 0
+            icon: "event"
+            label: Translation.tr("Next")
+            value: root.next.length === 0 ? Translation.tr("Nothing today or tomorrow") : root.next.length > 3 ? Translation.tr("+%1 more").arg(root.next.length - 3) : ""
+        }
+        Repeater {
+            model: root.next.slice(0, 3)
+            EventLine {
+                required property var modelData
+                entry: modelData
+                Layout.fillWidth: true
+                Layout.preferredWidth: 280
+                Layout.leftMargin: 18
+            }
         }
 
         StyledPopupValueRow {

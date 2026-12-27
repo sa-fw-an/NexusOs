@@ -1,6 +1,7 @@
 import QtQuick
 import qs.services
 import qs.modules.common.widgets
+import qs.modules.common.widgets.events
 import qs.modules.ii.background.widgets.kit
 
 // This month, today marked: a small cookie (flat) or a filled square (ink). Week start from the locale.
@@ -54,6 +55,13 @@ Item {
             font.pixelSize: mg.fs
             font.weight: today ? Font.Bold : Font.Normal
             color: today ? mg.look.accentText : mg.look.fg
+            EventDots {
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: -1 }
+                date: new Date(mg.now.getFullYear(), mg.now.getMonth(), parent.index + 1)
+                shown: mg.visible && !parent.today
+                dot: 3
+                ink: mg.look.ink ? mg.look.fg : "transparent"
+            }
         }
     }
 }

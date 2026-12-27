@@ -3,6 +3,7 @@ import QtQuick
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.widgets.events
 
 // s: the day, m: this week, l: the month with arrows
 Card {
@@ -17,12 +18,12 @@ Card {
     readonly property date month: new Date(root.today.getFullYear(), root.today.getMonth() + root.shift, 1)
     onSizeChanged: root.shift = 0
 
-    // [{ day, inside, today }] from the first day of the week on
+    // [{ date, day, inside, today }] from the first day of the week on
     function days(from: date, count: int): var {
         const out = [];
         for (let i = 0; i < count; i++) {
             const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i);
-            out.push({ day: d.getDate(), inside: d.getMonth() === root.month.getMonth(), today: d.toDateString() === root.today.toDateString() });
+            out.push({ date: d, day: d.getDate(), inside: d.getMonth() === root.month.getMonth(), today: d.toDateString() === root.today.toDateString() });
         }
         return out;
     }
@@ -44,6 +45,12 @@ Card {
             font.weight: parent.modelData.today ? Font.Bold : Font.Normal
             color: parent.modelData.today ? Appearance.colors.colOnPrimary : root.ink
             opacity: parent.modelData.inside || parent.modelData.today ? 1 : 0.45
+        }
+        EventDots {
+            anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter; verticalCenterOffset: parent.cell * 0.37 }
+            date: parent.modelData.date
+            dot: 3
+            ink: parent.modelData.today ? Appearance.colors.colOnPrimary : root.ink
         }
     }
     component Names: Row {

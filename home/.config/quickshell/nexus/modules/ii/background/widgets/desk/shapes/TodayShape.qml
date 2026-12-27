@@ -4,6 +4,7 @@ import qs.modules.common.effects
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.widgets.events
 import qs.modules.ii.background.widgets.kit
 
 // Today in the clock's language: the month on a rounded-square Material shape (secondary container),
@@ -124,6 +125,12 @@ Item {
                         font.pixelSize: 14
                         font.weight: cell.isToday ? Font.Black : Font.Medium
                         color: cell.isToday ? Kit.c.colOnPrimary : Kit.c.colOnSecondaryContainer
+                    }
+                    EventDots {
+                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 1 }
+                        date: new Date(td.year, td.month, cell.modelData)
+                        shown: cell.modelData > 0 && !cell.isToday
+                        ink: Kit.c.colOnSecondaryContainer
                     }
                 }
             }

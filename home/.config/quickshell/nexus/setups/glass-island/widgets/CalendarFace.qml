@@ -1,5 +1,5 @@
 // From iNiR by snowarch (https://github.com/snowarch/inir), GPL-3.0-only
-// (families/iris/widgets/IrisCalendarFace.qml). The next to-dos stand where the original lists events.
+// (families/iris/widgets/IrisCalendarFace.qml). The next events, then the next to-dos.
 import QtQuick
 import qs.services
 import ".."
@@ -7,14 +7,15 @@ import ".."
 Face {
     id: root
     readonly property date now: DateTime.now
-    readonly property var open: Todo.list.filter(t => !t.done)
+    readonly property var open: CalendarEvents.upcoming(7, false).slice(0, 3).map(e => ({ content: root.large ? `${CalendarEvents.soonText(e)}  ${e.title}` : e.title, cal: e.cal })).concat(Todo.list.filter(t => !t.done))
     Component.onCompleted: Todo.refresh()
     component Task: Item {
         id: task
         property string text: ""
         property bool quiet: false
+        property string cal: ""
         height: 22
-        Rectangle { visible: !task.quiet; width: 3; height: 18; radius: 2; anchors.verticalCenter: parent.verticalCenter; color: root.look.accent }
+        Rectangle { visible: !task.quiet; width: 3; height: 18; radius: 2; anchors.verticalCenter: parent.verticalCenter; color: task.cal !== "" ? CalendarEvents.colorOf(task.cal) : root.look.accent }
         Label { look: root.look; x: task.quiet ? 0 : 11; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; text: task.text; size: 12.5; color: task.quiet ? root.look.third : root.look.ink }
     }
     Item {
@@ -29,7 +30,7 @@ Face {
             width: parent.width
             Repeater {
                 model: Math.max(1, Math.min(2, root.open.length))
-                Task { required property int index; width: parent.width; text: root.open[index]?.content ?? Translation.tr("Nothing to do"); quiet: root.open.length === 0 }
+                Task { required property int index; width: parent.width; text: root.open[index]?.content ?? Translation.tr("Nothing to do"); quiet: root.open.length === 0; cal: root.open[index]?.cal ?? "" }
             }
         }
     }
@@ -50,7 +51,7 @@ Face {
         Item { width: 1; height: 3 }
         Repeater {
             model: root.large ? Math.max(1, Math.min(3, root.open.length)) : 0
-            Task { required property int index; width: parent.width; text: root.open[index]?.content ?? Translation.tr("Nothing to do"); quiet: root.open.length === 0 }
+            Task { required property int index; width: parent.width; text: root.open[index]?.content ?? Translation.tr("Nothing to do"); quiet: root.open.length === 0; cal: root.open[index]?.cal ?? "" }
         }
     }
 }

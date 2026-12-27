@@ -318,13 +318,14 @@ Item { // Bar content region
                     showDate: Config.options.bar.verbose && !root.gone("date")
                     Layout.alignment: Qt.AlignVCenter
                     Layout.fillWidth: true
+                    // not inside the MouseArea: there it takes the hover from the popup of the clock
+                    HoverHandler { onHoveredChanged: Dashboard.hint(hovered, root.screen?.name ?? "") }
                     MouseArea { // the clock opens the Dashboard (the rest of the group: sidebar)
                         id: clockMouse
                         anchors.fill: parent
                         z: 10
                         cursorShape: Qt.PointingHandCursor
                         onPressed: Dashboard.toggle(root.screen?.name ?? "")
-                        HoverHandler { onHoveredChanged: Dashboard.hint(hovered, root.screen?.name ?? "") }
                     }
                 }
 

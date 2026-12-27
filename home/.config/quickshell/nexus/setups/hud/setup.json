@@ -30,7 +30,7 @@
     { "id": "hudClock", "name": "Time", "icon": "schedule", "category": "Time", "sizes": ["s", "m", "l"], "description": "The time in huge digits, with the date." },
     { "id": "hudWeather", "name": "Weather", "icon": "partly_cloudy_day", "category": "Info", "sizes": ["s", "m"], "description": "The weather now and on the next days." },
     { "id": "hudTodo", "name": "To do", "icon": "checklist", "category": "Info", "sizes": ["m", "l"], "description": "Your to-dos; a click on the circle marks one as done." },
-    { "id": "hudAgenda", "name": "Agenda", "icon": "event", "category": "Time", "sizes": ["m", "l"], "description": "The next reminders." },
+    { "id": "hudAgenda", "name": "Agenda", "icon": "event", "category": "Time", "sizes": ["m", "l"], "description": "The next events and reminders." },
     { "id": "hudSystem", "name": "System", "icon": "monitor_heart", "category": "System", "sizes": ["m"], "description": "Processor, memory, disk, temperature and network." },
     { "id": "hudMusic", "name": "Music", "icon": "lyrics", "category": "Media", "sizes": ["s", "m"], "description": "What is playing, with the words of the song." }
   ],

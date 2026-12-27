@@ -7,12 +7,12 @@ import qs.services.dashboard.notes
 import qs.modules.common
 import "."
 
-// The next reminders (Dashboard > Board, or "remind" in Spotlight).
+// The next events and reminders (Settings > Calendars, Dashboard > Board, or "remind" in Spotlight).
 Block {
     id: root
     heading: Translation.tr("Agenda")
     readonly property int room: Math.floor((root.body.height + 12) / 53)
-    readonly property var next: Notes.reminders.filter(r => r.at * 1000 > DateTime.now.getTime())
+    readonly property var next: CalendarEvents.upcoming(30, true)
     Component.onCompleted: Notes.refresh()
     TextMetrics { id: widest; font { family: Appearance.font.family.main; pixelSize: 16; weight: Font.Bold } text: root.clock(new Date(2000, 0, 1, 22, 0)) }
     function clock(at: var): string { return Qt.locale().toString(at, Config.options.time.format); }
@@ -35,9 +35,9 @@ Block {
                 width: parent.width
                 height: 41
                 readonly property real indent: Math.ceil(widest.advanceWidth) + 16
-                Words { text: root.clock(new Date(row.modelData.at * 1000)); color: Appearance.m3colors.m3primary; font.weight: Font.Bold }
-                Words { x: row.indent; width: parent.width - x; text: row.modelData.text }
-                Words { x: row.indent; y: 23; width: parent.width - x; text: root.day(row.modelData.at * 1000); font.pixelSize: 13 }
+                Words { text: row.modelData.allday ? Qt.locale().toString(CalendarEvents.dayOf(row.modelData), "ddd") : root.clock(new Date(row.modelData.start)); color: Appearance.m3colors.m3primary; font.weight: Font.Bold }
+                Words { x: row.indent; width: parent.width - x; text: row.modelData.title }
+                Words { x: row.indent; y: 23; width: parent.width - x; text: root.day(CalendarEvents.dayOf(row.modelData).getTime()); font.pixelSize: 13 }
             }
         }
         Words { visible: root.next.length === 0; text: Translation.tr("Nothing planned"); color: Appearance.m3colors.m3onSurfaceVariant }

@@ -2,6 +2,7 @@
 // (families/nihil/today/TodayCalendar.qml): the day, the month round it, and the ways to other months.
 import QtQuick
 import qs.services
+import qs.modules.common.widgets.events
 import ".."
 
 Item {
@@ -47,6 +48,7 @@ Item {
                 width: root.width / 7; height: root.cell
                 Rectangle { anchors.centerIn: parent; visible: step.today; width: 36; height: 36; radius: 18; color: Look.accent }
                 Words { anchors.centerIn: parent; figures: true; size: 13; text: step.day.getDate(); font.weight: step.today ? Font.DemiBold : Font.Normal; color: step.today ? Look.overAccent : !step.inside ? Qt.alpha(Look.ink, 0.35) : step.rest ? Look.second : Look.ink }
+                EventDots { anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter; verticalCenterOffset: 12 } date: step.day; shown: root.visible; dot: 3; ink: step.today ? Look.overAccent : Look.ink }
             }
         }
     }

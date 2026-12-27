@@ -42,6 +42,7 @@ Singleton {
     property Component chargeComponent: Component { ChargeWidget {} }
     property Component todayComponent: Component { TodayWidget {} }
     property Component screenTimeComponent: Component { ScreenTimeWidget {} }
+    property Component agendaComponent: Component { AgendaWidget {} }
     property Component setupComponent: Component { DeskWidget { type: host?.instanceType ?? "" } } // a widget that only the current setup has
 
     readonly property var entries: ownEntries.concat(Setups.widgetTypes.map(t => Object.assign({ icon: "widgets", category: "Info", sizes: ["s", "m", "l"], description: "" }, t, { component: setupComponent })))
@@ -51,6 +52,8 @@ Singleton {
           description: Translation.tr("The time in large digits, with the date.") },
         { id: "today", name: Translation.tr("Calendar"), icon: "calendar_month", category: "Time", component: todayComponent, sizes: ["s", "m", "l"],
           description: Translation.tr("Today, this month and your next to-dos.") },
+        { id: "agenda", name: Translation.tr("Agenda"), icon: "event", category: "Time", component: agendaComponent, sizes: ["s", "m", "l"],
+          description: Translation.tr("The next events of your calendars and your reminders.") },
         { id: "sky", name: Translation.tr("Weather"), icon: "partly_cloudy_day", category: "Info", component: skyComponent, sizes: ["s", "m", "l"],
           description: Translation.tr("Current weather, the next hours and the next days.") },
         { id: "beat", name: Translation.tr("Music"), icon: "music_note", category: "Media", component: beatComponent, sizes: ["s", "m", "l"],

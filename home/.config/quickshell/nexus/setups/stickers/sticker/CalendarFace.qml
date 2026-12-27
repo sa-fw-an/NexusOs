@@ -1,6 +1,7 @@
 // From impasto (github.com/andreumassanet/impasto), desktop/faces/sticker/CalendarFace.qml. GPL-3.0.
 import QtQuick
 import Quickshell
+import qs.modules.common.widgets.events
 
 import "../theme"
 import "../services"
@@ -195,6 +196,15 @@ Item {
                             font.pixelSize: Theme.fontSizeRegular
                             font.weight: cell.today ? Font.Bold : Font.Medium
                             color: cell.today ? tone.deep : Theme.paperInk
+                        }
+
+                        EventDots {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            date: new Date(root.today.getFullYear(), root.today.getMonth(), cell.modelData)
+                            shown: cell.modelData > 0 && !cell.today
+                            dot: 3
+                            ink: tone.hue
                         }
                     }
                 }

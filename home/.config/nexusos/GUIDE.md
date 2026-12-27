@@ -12,7 +12,7 @@ Tip: press **Super+/** to see the shortcuts on screen. In Spotlight, type `what`
   Scroll over the dots to switch desktops. Right-click them for Mission Control.
 - **The island** sits in the centre. See *Dynamic Island* below.
 - **The window title** shows the app's real name, like "Files", not `org.gnome.Nautilus`.
-- **Click the clock** to open the Dashboard. Hover it to see the date, uptime and your top Board tasks.
+- **Click the clock** to open the Dashboard. Hover it to see the date, uptime, your next events and your top Board tasks.
 - **Battery** shows a plug when the charger is in.
 - **The heartbeat cookie** beats when someone uses SSH or Remote Desktop. It turns grey if the remote access drops.
 - Hover popups close by themselves when another panel opens.
@@ -22,6 +22,7 @@ Open it by clicking the clock, or with **Super+A** or **Super+N**. It opens on t
 - **Tabs:** Overview, Media, Pins, Board, Wallpapers and Weather. Press **1–6** to jump to a tab, **Ctrl+Tab** to go to the next one, and **Esc** to close.
 - **Overview:** the clock, calendar, sliders, Wi-Fi and Bluetooth tiles, notifications and the power row.
   The power row warns you before it cuts off people connected over SSH or Remote Desktop.
+- **Your events:** Settings > Calendars adds Google Calendar, Outlook, iCloud and others by their calendar link, or an .ics file. Days with events have dots; click a day to see them. Events are only shown, never changed.
 - **Board:** add a card and press Enter. Right-click a card to edit, move or delete it.
   **Ctrl+←/→** moves the selected card to another column.
 - **Media:** player controls and one list of outputs. With nothing playing, buttons start your music app.
@@ -118,7 +119,7 @@ Open it with **Super+Tab** or a four-finger swipe up. The desktop strip runs alo
   This computer can receive only while the LocalSend window is open.
 - **Files and links without a program:** a double click tells you what the file is and offers one free program, with its size. Nothing is installed until you say so.
   All offers are listed in **Settings › Apps**, for example Word, Excel and PowerPoint files. A mail address asks once where you write your mail.
-- **Calendar invitations** show what, when (in your time) and where. The calendar of the bar does not keep events: take the reminder, or add it to the calendar in your browser.
+- **Calendar invitations** show what, when (in your time) and where. Take the reminder, or add the event in your calendar app or browser: a calendar added in Settings > Calendars then shows it here too.
 - **Printing:** **Settings › Printers** installs it in one step, finds printers in your network and at USB, and shows what waits or why it stopped. A plain text file sent with `lp` from a terminal can fail: the print filter of CUPS (libcupsfilters 2.2.1) crashes on the Nimbus fonts. Print it from an app instead.
 
 ---

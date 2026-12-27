@@ -18,6 +18,7 @@ import qs.modules.ii.bar.dashboard.tiles
 import qs.modules.common.widgets.surface
 import qs.modules.common.effects
 import qs.modules.common.widgets.states
+import qs.modules.common.widgets.events
 import qs.modules.common.motion
 import QtQuick
 import QtQuick.Layouts
@@ -269,6 +270,16 @@ Item {
                 readonly property date shown: new Date(cal.today.getFullYear(), cal.today.getMonth() + cal.monthOffset, 1)
                 readonly property int firstDow: (cal.shown.getDay() - DateTime.calendarLocale.firstDayOfWeek + 7) % 7
                 readonly property int daysIn: new Date(cal.shown.getFullYear(), cal.shown.getMonth() + 1, 0).getDate()
+                // with calendars, a day can be chosen: its events take the place of the card at the bottom
+                property var picked: null
+                property bool closed: false // the day's list, by its own button
+                readonly property bool busyToday: CalendarEvents.any && CalendarEvents.on(cal.today).some(e => e.end > CalendarEvents.minute || e.start >= CalendarEvents.minute)
+                readonly property var day: !CalendarEvents.any ? null : cal.picked ?? (cal.busyToday && !cal.closed ? cal.today : null)
+                function pick(date) { cal.picked = date; cal.monthOffset = (date.getFullYear() - cal.today.getFullYear()) * 12 + date.getMonth() - cal.today.getMonth(); }
+                Connections {
+                    target: Dashboard
+                    function onOpenChanged() { if (Dashboard.open) { cal.picked = null; cal.closed = false; } }
+                }
                 ColumnLayout {
                     anchors.fill: parent
                     spacing: Appearance.spacing.s
@@ -315,6 +326,14 @@ Item {
                     }
                     Grid {
                         id: calGrid
+                        activeFocusOnTab: CalendarEvents.any
+                        Keys.onPressed: event => {
+                            const step = { [Qt.Key_Left]: -1, [Qt.Key_Right]: 1, [Qt.Key_Up]: -7, [Qt.Key_Down]: 7 }[event.key];
+                            if (!step) return;
+                            const from = cal.day ?? cal.today;
+                            cal.pick(new Date(from.getFullYear(), from.getMonth(), from.getDate() + step));
+                            event.accepted = true;
+                        }
                         Layout.alignment: Qt.AlignHCenter
                         // GNOME Shell calendar: the wheel pages months
                         WheelHandler {
@@ -349,7 +368,18 @@ Item {
                                 readonly property int day: index - cal.firstDow + 1
                                 readonly property bool inMonth: day >= 1 && day <= cal.daysIn
                                 readonly property bool isToday: inMonth && cal.monthOffset === 0 && day === cal.today.getDate()
+                                readonly property date date: new Date(cal.shown.getFullYear(), cal.shown.getMonth(), dayCell.day)
+                                readonly property bool chosen: !!cal.day && cal.day.toDateString() === dayCell.date.toDateString()
                                 width: Appearance.room(34); height: Appearance.room(30)
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    visible: !dayCell.isToday && (dayCell.chosen || dayMouse.containsMouse)
+                                    width: Appearance.room(30); height: width
+                                    radius: Math.min(width / 2, Appearance.rounding.full)
+                                    color: dayCell.chosen ? "transparent" : Appearance.colors.colLayer1Hover
+                                    border.width: dayCell.chosen ? 2 : 0
+                                    border.color: Appearance.colors.colPrimary
+                                }
                                 // always six weeks, the neighbouring months' days dimmed (GNOME Shell js/ui/calendar.js)
                                 MaterialShape {
                                     visible: dayCell.isToday
@@ -365,6 +395,22 @@ Item {
                                     color: dayCell.isToday ? Appearance.colors.colOnPrimary : dayCell.inMonth ? Appearance.colors.colOnSurface : Appearance.colors.colSubtext
                                     font.family: Appearance.font.family.numbers
                                     font.pixelSize: Appearance.font.pixelSize.smallie
+                                }
+                                EventDots {
+                                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: dayCell.isToday ? 4 : 2 }
+                                    date: dayCell.date
+                                    shown: root.visible
+                                    dot: 3
+                                    opacity: dayCell.inMonth ? 1 : 0.5
+                                    ink: dayCell.isToday ? Appearance.colors.colOnPrimary : "transparent"
+                                }
+                                MouseArea {
+                                    id: dayMouse
+                                    anchors.fill: parent
+                                    enabled: CalendarEvents.any
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: cal.pick(dayCell.date)
                                 }
                             }
                         }
@@ -423,9 +469,19 @@ Item {
                 }
             }
 
+            DashDay {
+                order: 3
+                visible: cal.day !== null
+                date: cal.day ?? cal.today
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                onClosed: { cal.picked = null; cal.closed = true; }
+            }
+
             DashCard { // system
                 order: 3
                 id: sys
+                visible: cal.day === null
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 // the same numbers as the desktop Vitals widget (ResourceUsage + HomeServerData, Math.round);
@@ -442,7 +498,7 @@ Item {
                     const net = on && sys.netMode;
                     if (net !== sys.netHeld) { sys.netHeld = net; HomeServerData.addUser("net", net ? 1 : -1); }
                 }
-                readonly property bool live: root.visible
+                readonly property bool live: root.visible && sys.visible
                 onLiveChanged: sys.hold(sys.live)
                 onNetModeChanged: sys.hold(sys.live)
                 ColumnLayout { // network: down / up rate + the tunnel host

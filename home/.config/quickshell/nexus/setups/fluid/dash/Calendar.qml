@@ -4,6 +4,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.motion
 import qs.modules.common.widgets
+import qs.modules.common.widgets.events
 import QtQuick
 
 // The month. The wheel turns to another one, a middle click comes back.
@@ -64,12 +65,20 @@ Item {
                     color: day.current ? Appearance.m3colors.m3onPrimary : Appearance.m3colors.m3onSurface
                     opacity: day.current || day.date.getMonth() === root.first.getMonth() ? 1 : 0.5
                 }
+                EventDots { anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter; verticalCenterOffset: 12 } date: day.date; shown: root.visible; dot: 3; ink: day.current ? Appearance.m3colors.m3onPrimary : "transparent" }
             }
         }
     }
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.MiddleButton
+        hoverEnabled: CalendarEvents.any
+        readonly property var pointed: containsMouse ? days.childAt(mouseX - days.x, mouseY - days.y) : null
+        readonly property var events: pointed?.date ? CalendarEvents.on(pointed.date) : []
+        PopupToolTip { // what is on, on the day under the pointer
+            extraVisibleCondition: parent.events.length > 0
+            text: parent.events.slice(0, 6).map(e => `${CalendarEvents.timeText(e, parent.pointed?.date ?? null)}  ${e.title.length > 60 ? e.title.slice(0, 59) + "…" : e.title}`).concat(parent.events.length > 6 ? [Translation.tr("+%1 more").arg(parent.events.length - 6)] : []).join("\n")
+        }
         property real turned: 0
         onClicked: root.months = 0
         onWheel: event => {

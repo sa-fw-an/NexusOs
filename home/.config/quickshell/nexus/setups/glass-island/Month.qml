@@ -2,6 +2,7 @@
 // (families/iris/widgets/IrisCalendarFace.qml): the month, sized by the room it has.
 import QtQuick
 import qs.services
+import qs.modules.common.widgets.events
 
 Item {
     id: root
@@ -60,6 +61,7 @@ Item {
                 color: cell.today ? root.look.overAccent : cell.here ? root.look.ink : Qt.alpha(root.look.ink, 0.42)
                 font.weight: cell.today ? Font.Bold : Font.Medium
             }
+            EventDots { anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter; verticalCenterOffset: root.disc * 0.36 } date: cell.day; shown: root.visible; dot: 3; ink: cell.today ? root.look.overAccent : "transparent" }
         }
     }
 }

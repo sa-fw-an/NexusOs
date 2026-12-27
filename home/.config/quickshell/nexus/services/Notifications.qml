@@ -29,7 +29,8 @@ Singleton {
         property string nexusPage: `${notification?.hints?.["x-nexus-settings"] ?? ""}`
         property string nexusRestore: `${notification?.hints?.["x-nexus-restore"] ?? ""}` // an older copy of the settings
         property bool nexusReminder: `${notification?.hints?.["x-nexus-reminder"] ?? ""}` !== "" // nexus-reminder
-        property list<var> actions: root.nexusActions(nexusFile, nexusPage, nexusReminder, nexusRestore).concat((notification?.actions ?? []).map((action) => ({
+        property string nexusEvent: `${notification?.hints?.["x-nexus-event"] ?? ""}` // an event with a video call (CalendarEvents)
+        property list<var> actions: root.nexusActions(nexusFile, nexusPage, nexusReminder, nexusRestore, nexusEvent).concat((notification?.actions ?? []).map((action) => ({
             "identifier": action.identifier,
             "text": action.text,
         })))
@@ -71,6 +72,7 @@ Singleton {
             "nexusPage": notif.nexusPage || undefined,
             "nexusRestore": notif.nexusRestore || undefined,
             "nexusReminder": notif.nexusReminder || undefined,
+            "nexusEvent": notif.nexusEvent || undefined,
             "appIcon": notif.appIcon,
             "appName": notif.appName,
             "body": notif.body,
@@ -725,9 +727,10 @@ Singleton {
     // Caelestia plugin notifdata.cpp (GPL-3.0): the notification carries the action as a hint and the shell runs it,
     // so the sender can exit. Here the hint is only a path or a page name, and the verbs are fixed: a hint never
     // carries a command. Button set: Noctalia screenshot_service.cpp notifySaved (MIT).
-    function nexusActions(file, page, reminder, restore) {
+    function nexusActions(file, page, reminder, restore, event) {
         const A = (id, text) => ({ "identifier": id, "text": text });
         if (reminder) return [A("nexus:done", Translation.tr("Done")), A("nexus:snooze", Translation.tr("Again in 10 min"))];
+        if (event) return [A("default", Translation.tr("Join")), A("nexus:join", Translation.tr("Join"))];
         if (restore) return [A("nexus:restore", Translation.tr("Put them back"))];
         if (file.startsWith("/")) {
             const image = /\.(png|jpe?g|webp)$/i.test(file), temp = /^\/(tmp|run)\//.test(file); // clipboard-only shots
@@ -742,6 +745,13 @@ Singleton {
     function runNexusAction(n, identifier) {
         if (n?.nexusReminder) {
             if (identifier === "nexus:snooze") Act.launch([`${Quickshell.env("HOME")}/.local/bin/nexus-reminder`, "add", "10", n.summary], Translation.tr("No new reminder for %1").arg(n.summary));
+            root.discardNotification(n.notificationId);
+            return true;
+        }
+        if (n?.nexusEvent) {
+            if (!["default", "nexus:join"].includes(identifier)) return false;
+            root.opening();
+            CalendarEvents.joinKey(n.nexusEvent);
             root.discardNotification(n.notificationId);
             return true;
         }
@@ -870,6 +880,7 @@ esac`, "nexus-notif", verb, n.nexusFile, Act.tool]);
                     "passing": notif.passing ?? false,
                     "kind": notif.kind ?? "",
                     "nexusReminder": notif.nexusReminder ?? false,
+                    "nexusEvent": notif.nexusEvent ?? "",
                     "appIcon": notif.appIcon,
                     "appName": notif.appName,
                     "body": notif.body,

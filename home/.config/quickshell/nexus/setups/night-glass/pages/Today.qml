@@ -10,6 +10,7 @@ Item {
     property bool live: false
     readonly property var open: Todo.list.map((t, i) => Object.assign({ at: i }, t)).filter(t => !t.done)
     readonly property var news: Array.from(Notifications.list).filter(n => !!n).sort((a, b) => b.time - a.time)
+    readonly property var next: root.live ? CalendarEvents.upcoming(7, false) : []
     readonly property real half: Math.min(330, width * 0.45)
     onLiveChanged: if (live) Notifications.markAllRead()
     Month { id: month; width: root.half; height: implicitHeight }
@@ -38,9 +39,23 @@ Item {
             id: todo
             width: parent.width
             spacing: 4
+            Head { visible: root.next.length > 0; title: Translation.tr("Next"); count: root.next.length }
+            Repeater {
+                model: root.next.slice(0, 3)
+                Item {
+                    id: event
+                    required property var modelData
+                    width: todo.width; height: 38
+                    Rectangle { x: 2; anchors.verticalCenter: parent.verticalCenter; width: 3; height: 28; radius: 2; color: CalendarEvents.colorOf(event.modelData.cal) }
+                    Words { x: 16; y: 1; width: parent.width - x - 32; text: event.modelData.title }
+                    Words { x: 16; y: 20; width: parent.width - x - 32; text: event.modelData.place ? `${CalendarEvents.soonText(event.modelData)} · ${event.modelData.place}` : CalendarEvents.soonText(event.modelData); size: 12; color: Look.second }
+                    Key { visible: CalendarEvents.canJoin(event.modelData); anchors { right: parent.right; verticalCenter: parent.verticalCenter } bare: true; icon: "videocam"; iconSize: 16; name: Translation.tr("Join the video call"); onPressed: CalendarEvents.join(event.modelData) }
+                }
+            }
+            Item { visible: root.next.length > 0; width: 1; height: 4 }
             Head { title: Translation.tr("To do"); count: root.open.length; Key { bare: true; icon: "add"; iconSize: 16; name: Translation.tr("Open the board"); onPressed: Desk.show("", "board") } }
             Repeater {
-                model: root.open.slice(0, 4)
+                model: root.open.slice(0, root.next.length > 0 ? 3 : 4)
                 Item {
                     id: task
                     required property var modelData
