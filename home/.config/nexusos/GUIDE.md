@@ -77,6 +77,7 @@ Open it with **Super+Tab** or a four-finger swipe up. The desktop strip runs alo
   - **Shift+←/→** moves it one desktop, and **Shift+↑/↓** moves it to another screen;
   - Del closes the window, and **Ctrl+A** shows the windows of every screen.
 - **Alt+Tab** switches windows while you hold Alt. Alt+Shift+Tab goes back, and Esc cancels.
+- **Alt+`** (the key above Tab) switches between the windows of the app you are using, on every desktop.
 - **Super+Shift+Tab** opens the workspace grid.
 
 ### Snap (Windows 11 style)
@@ -223,6 +224,7 @@ Good to know:
 | Super+D or Super+Alt+D | Show the desktop; again brings the windows back |
 | Super+Shift+Tab | Workspace grid |
 | Alt+Tab / Alt+Shift+Tab | Switch windows |
+| Alt+` / Alt+Shift+` | Switch windows of the same app |
 | Super+←/→/↑/↓ | Snap the window |
 | Super+Z | Snap layouts |
 | Super+Alt+arrows | Focus the window in that direction |

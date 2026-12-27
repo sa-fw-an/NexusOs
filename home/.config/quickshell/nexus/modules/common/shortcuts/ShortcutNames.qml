@@ -40,6 +40,7 @@ Singleton {
         "Workspace: Toggle scratchpad": "Show scratchpad",
         "Clipboard history (Spotlight)": "Clipboard history",
         "Switch windows (back)": "Switch windows backwards",
+        "Switch windows of the same app (back)": "Switch windows of the same app backwards",
         "Spotlight: all apps": "All apps",
         "Media: Play/pause media": "Play / pause"
     })

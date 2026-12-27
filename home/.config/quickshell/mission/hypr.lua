@@ -64,6 +64,7 @@ end
 -- ALT+Tab window switcher on the Mission Control view (Windows/macOS style):
 -- ALT+Tab opens it with the previous window selected, Tab / Shift+Tab step while ALT is held,
 -- releasing ALT switches (restoring minimized windows), Escape cancels. A quick tap = instant switch.
+-- ALT+` does the same among the windows of the app in use, on every desktop and screen.
 function M.switcher()
     -- Releasing Alt commits. Release binds don't fire for a modifier that was pressed before the
     -- submap was entered, so a 30ms timer polls hl.is_key_down while the switcher is active.
@@ -92,7 +93,12 @@ function M.switcher()
     end
     hl.bind("ALT + Tab", enter("switch:next"), { description = "Switch windows" })
     hl.bind("ALT + SHIFT + Tab", enter("switch:prev"), { description = "Switch windows (back)" })
+    -- the key above Tab, by its place: ` on a US keyboard, ^ on a German one (GNOME: Above_Tab)
+    hl.bind("ALT + code:49", enter("switch:app:next"), { description = "Switch windows of the same app" })
+    hl.bind("ALT + SHIFT + code:49", enter("switch:app:prev"), { description = "Switch windows of the same app (back)" })
     hl.define_submap("mcswitch", function()
+        hl.bind("ALT + code:49", mc("switch:app:next"), { repeating = true })
+        hl.bind("ALT + SHIFT + code:49", mc("switch:app:prev"), { repeating = true })
         hl.bind("ALT + Tab", mc("switch:next"), { repeating = true })
         hl.bind("ALT + SHIFT + Tab", mc("switch:prev"), { repeating = true })
         hl.bind("ALT + Escape", function() leave("switch:cancel") end)

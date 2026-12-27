@@ -328,8 +328,10 @@ ShellRoot {
             .sort((a, b) => ((a.monitorID === m.id ? 0 : 1) - (b.monitorID === m.id ? 0 : 1)) || a.monitorID - b.monitorID || a.id - b.id)
             .map(x => x.id);
         if (root.mode === "switch") {
-            const all = root.allClients.filter(x => x.monitor === m.id && (!root.switchHere || x.workspace.id === root.activeWs))
-                .concat(root.switchHere ? [] : mini);
+            if (root.switchApp && !root.switchClass)
+                root.switchClass = root.allClients.filter(x => x.workspace.id === root.activeWs).sort((a, b) => a.focusHistoryID - b.focusHistoryID)[0]?.class ?? "";
+            const all = root.switchApp ? root.allClients.concat(mini).filter(x => x.class === root.switchClass)
+                : root.allClients.filter(x => x.monitor === m.id && (!root.switchHere || x.workspace.id === root.activeWs)).concat(root.switchHere ? [] : mini);
             all.sort((a, b) => a.focusHistoryID - b.focusHistoryID);   // most recent first
             const at = root.mru.indexOf(root.selAddr);                 // the chosen window closed: its neighbour is next
             root.mru = all.map(x => x.address);
@@ -544,14 +546,16 @@ ShellRoot {
     // waits 150), at its final size, in order of use. Idea: Windows 11 and KWin's thumbnail grid (no code copied).
     property bool switchShown: false
     property bool switchBack: false
+    property bool switchApp: false    // ALT+`: only the windows of the app in use, on every desktop and screen
+    property string switchClass: ""
     property var switchGrid: ({ cells: {}, w: 0, h: 0, th: 0 })
     Timer { id: switchHold; interval: 100; onTriggered: if (root.shown && root.mode === "switch" && root.haveData) root.switchShown = true }
-    function switchStep(dir) {
+    function switchStep(dir, app) {
         if (debug) console.log("mission: switchStep", dir, "shown", shown, "mode", mode, "sel", selAddr);
         if (!shown || mode !== "switch" || fading) {
             fadeAnim.stop();
             if (shown) finish();
-            mode = "switch"; selAddr = ""; pendingSwitch = ""; switchBack = dir < 0; switchShown = false;
+            mode = "switch"; switchApp = !!app; switchClass = ""; selAddr = ""; pendingSwitch = ""; switchBack = dir < 0; switchShown = false;
             prepare();
             target = 1;
             return;
@@ -1366,6 +1370,8 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                 else if (d === "mc:close") root.close();
                 else if (d === "mc:switch:next") root.switchStep(1);
                 else if (d === "mc:switch:prev") root.switchStep(-1);
+                else if (d === "mc:switch:app:next") root.switchStep(1, true);
+                else if (d === "mc:switch:app:prev") root.switchStep(-1, true);
                 else if (d === "mc:switch:commit") root.switchCommit();
                 else if (d === "mc:switch:cancel") root.switchCancel();
                 else if (d === "mc:begin") root.gestureBegin();
