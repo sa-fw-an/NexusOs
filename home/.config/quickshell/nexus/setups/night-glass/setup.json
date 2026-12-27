@@ -19,6 +19,7 @@
     "dashboard": "Panel.qml",
     "dock": "Dock.qml"
   },
+  "lock": "Lock.qml",
   "faces": {},
   "widgetTypes": [],
   "widgets": [],

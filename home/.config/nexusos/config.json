@@ -352,6 +352,7 @@
             "radius": 100
         },
         "centerClock": true,
+        "face": "match",
         "fingerprint": {
             "unlock": true
         },

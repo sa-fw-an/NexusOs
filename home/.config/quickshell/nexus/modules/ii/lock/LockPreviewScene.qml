@@ -16,6 +16,7 @@ Item {
     id: root
     property real clockCenterY: height / 2 - 24
     property bool backdrop: true
+    property bool clockShown: true
     readonly property bool digital: Config.options.background.widgets.clock.styleLocked === "digital"
 
     LockBackdrop {
@@ -25,6 +26,7 @@ Item {
 
     Loader {
         id: clock
+        active: root.clockShown
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.clockCenterY - height / 2
         source: Quickshell.shellPath(`modules/ii/background/widgets/clock/${root.digital ? "DigitalClock" : "CookieClock"}.qml`)
@@ -32,7 +34,7 @@ Item {
         scale: 1 + 0.015 * CookiePulse.bass
         Behavior on scale { Anim { type: Anim.StandardSmall; baseDuration: 66 } }
         // not while every screen is off (nobody sees it; cava stops)
-        readonly property bool pulsing: HyprlandData.screensOn && (Config.options.background.widgets.cookiePulse ?? true)
+        readonly property bool pulsing: root.clockShown && HyprlandData.screensOn && (Config.options.background.widgets.cookiePulse ?? true)
         onPulsingChanged: pulsing ? CookiePulse.acquire() : CookiePulse.release()
         Component.onDestruction: if (pulsing) CookiePulse.release()
     }
@@ -40,7 +42,7 @@ Item {
     Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.clockCenterY + 115 + 10
-        visible: Config.options.lock.showLockedText
+        visible: root.clockShown && Config.options.lock.showLockedText
         implicitHeight: pillRow.implicitHeight + 10
         implicitWidth: pillRow.implicitWidth + 10
         radius: Appearance.rounding.small

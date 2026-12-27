@@ -19,6 +19,7 @@
     "bar": "island/Bar.qml",
     "dock": "island/Dock.qml"
   },
+  "lock": "Lock.qml",
   "faces": {
     "bigTime": { "file": "widgets/ClockFace.qml" },
     "sky": { "file": "widgets/WeatherFace.qml" },

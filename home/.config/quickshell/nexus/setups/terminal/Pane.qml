@@ -9,6 +9,7 @@ Item {
     property string status: ""
     property string empty: ""
     property bool lit: false
+    property color tone: Tui.accent // of the line and the title while it is lit
     property string size: "m"
     property bool live: true
     property bool preview: false
@@ -31,7 +32,7 @@ Item {
         readonly property real x1: head.x + root.out + head.width + 4            // the line starts after the title
         readonly property real x2: root.status !== "" ? foot.x + root.out - 4 : width - e - r
         ShapePath {
-            strokeColor: root.lit ? Tui.accent : Tui.line
+            strokeColor: root.lit ? root.tone : Tui.line
             strokeWidth: 1
             fillColor: "transparent"
             startX: box.x1; startY: box.t
@@ -46,7 +47,7 @@ Item {
             PathArc { x: box.e + box.r; y: box.t; radiusX: box.r; radiusY: box.r }
         }
     }
-    T { id: head; x: root.padX + 2 - root.out; y: -root.out; text: root.title; font.bold: true; color: root.lit ? Tui.accent : Tui.soft; width: Math.min(implicitWidth, root.width - 2 * root.padX) }
+    T { id: head; x: root.padX + 2 - root.out; y: -root.out; text: root.title; font.bold: true; color: root.lit ? root.tone : Tui.soft; width: Math.min(implicitWidth, root.width - 2 * root.padX) }
     T { id: foot; y: -root.out; anchors { right: parent.right; rightMargin: root.padX + 2 - root.out } text: root.status; color: Tui.dim; visible: text !== ""; width: Math.min(implicitWidth, Math.max(0, root.width - head.width - 2 * root.padX - 30)) }
     Item { id: body; x: root.padX - root.out; y: root.padT - root.out; width: root.cols * Tui.cw; height: root.rows * Tui.ch; visible: root.empty === ""; clip: true }
     T { visible: root.empty !== ""; anchors.centerIn: parent; width: Math.min(implicitWidth, root.width - 4 * Tui.cw); text: root.empty; color: Tui.dim }

@@ -7,6 +7,7 @@
     "background.widgets.clock.enable": true, "background.widgets.clock.style": "cookie", "background.widgets.clock.x": 139, "background.widgets.clock.y": 12
   },
   "parts": { "scene": "parts/Scene.qml", "bars": "parts/Bars.qml", "bar": "parts/Bar.qml" },
+  "lock": "lock/Lock.qml",
   "faces": {
     "beat": { "file": "faces/MediaFace.qml", "boxes": { "s": [336, 160], "m": [424, 160], "l": [424, 424] } },
     "sky": { "file": "faces/WeatherFace.qml", "boxes": { "s": [160, 160], "m": [424, 160], "l": [424, 248] } },

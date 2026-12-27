@@ -1,7 +1,7 @@
 # Setups
 
 A setup is a complete desktop: bar, dock, dashboard, widgets, style and wallpaper. Each one is a folder here and is listed in `list.json`.
-Everything else (Spotlight, Mission Control, Settings, lock screen, notifications centre, shortcuts) is shared by all setups.
+Everything else (Spotlight, Mission Control, Settings, notifications centre, shortcuts) is shared by all setups.
 
     qs -c nexus ipc call setups list | current | apply <id> | reset
     qs -c nexus ipc call setups toggle                 # all of them as pictures (Super+Shift+W)
@@ -16,6 +16,7 @@ Everything else (Spotlight, Mission Control, Settings, lock screen, notification
 | `style`, `styleOverrides` | Base style (`scripts/colors/styles/<id>.json`) and token overrides on top (`"radius.scale": 1.2`). |
 | `config` | Values for the keys listed in `services/Setups.qml` (`configKeys`). |
 | `parts` | QML files for panels. `bar`, `dock`, `dashboard`, `notifications`, `osd` and `media` replace the usual panel; other names are additions. `scene` is an `Item` drawn on the wallpaper, under the clock and the widgets; its `clicked(x, y)` is called for a click on the desktop. |
+| `lock` | QML file for the look of the lock screen, see below. Without it the usual one is shown. |
 | `faces` | Widget type to `{ "file", "boxes": { "s": [w, h], "m": .., "l": .. } }`. Without `boxes` the usual grid sizes apply. |
 | `widgetTypes` | Widgets that only this setup has: `{ "id", "name", "icon", "category", "sizes", "description" }`. Each needs a face. |
 | `widgets` | Where they start: `{ "type", "x", "y", "size" }` on a 1920 x 1080 screen, positions on the 88 px grid. |
@@ -43,3 +44,41 @@ is gone, the usual panels and widget styles are used.
 
 A shared setup (`.nexus-setup`) is a zip file with the same files. `scripts/setups/looks.py` writes and reads them and accepts values only:
 a new key in `configKeys`, or a new style token, also needs a line with its type and range there.
+
+## Lock screen
+
+`lock` is a face drawn over the shared lock surface (`modules/ii/lock/LockSurface.qml`). It only draws. The password field, the keys, the check of
+the password, the fingerprint reader, the session lock, suspend and the power menu stay in the shared code. The field is always there and has the
+keyboard, hidden under the face; a face shows how many characters are typed, never which.
+
+    import QtQuick
+    import qs.modules.ii.lock
+
+    Item {
+        id: root
+        required property LockState lock          // what to show, documented in modules/ii/lock/LockState.qml
+        readonly property Item field: pill        // where the password is shown
+        readonly property Item clock: time
+        readonly property Item power: powerButton // the power menu opens above it, so keep it in the lower half
+        readonly property bool followsSong: true  // only with a progress bar: keeps lock.songPosition moving
+        ...
+    }
+
+| In `lock` | |
+|---|---|
+| `time`, `figures`, `half`, `now`, `user` | "9:26 AM", "09:26", "AM", the date, the user's name. |
+| `length`, `busy`, `wrong`, `lockedOut` | Characters typed; being checked; refused; too many tries. |
+| `prompt`, `message`, `alarm` | The text for the empty field; only what just happened (also Caps Lock); whether that is bad news. |
+| `finger` | `""` (no reader), `idle`, `scanning`, `failed`, `success`, `lockedOut`. |
+| `capsLock`, `layout`, `battery`, `weather`, `media`, `notifications`, `notices`, `remote` | As the settings allow. `battery`, `weather` and `media` are `null` when there is nothing to show, `notifications` is -1 when they are hidden, `notices` is empty unless their content may be shown. Show `remote` (somebody is connected from outside) on every screen. |
+| `here`, `resting`, `still` | This screen has the password field (the others show the clock and `remote`); nobody is there, the field may hide; stop every endless animation. |
+| `enter`, `leave`, `rise(k)`, `fall(k)`, `leaving` | How far the lock screen has come or gone, 0 to 1, whole and for the k-th element (0 to 4). Bind to them instead of starting animations. |
+| `submit()`, `openPower()`, `previousSong()`, `toggleSong()`, `nextSong()` | For the face's buttons. |
+| signals `refused`, `fingerRefused` | Shake. |
+
+A face that does not load, is no `Item` with these properties, needs more than 0.7 s or shows neither its field nor its clock is taken away and
+the usual lock screen appears; the reason is in the log. It is chosen when the screen is locked, a setup that is applied meanwhile brings its
+own the next time. `LockDots` draws one mark for each character. Look at every state without locking:
+
+    qs -c nexus ipc call lock preview on
+    qs -c nexus ipc call lock previewState idle | awake | typing | busy | fail | fingerfail | fingerretry | success | lockout | armed | caps | all

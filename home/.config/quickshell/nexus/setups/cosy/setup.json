@@ -9,6 +9,7 @@
     "background.widgets.skin": "cookie", "background.widgets.clock.enable": false
   },
   "parts": { "scene": "parts/Scene.qml", "bars": "parts/Bars.qml" },
+  "lock": "lock/Lock.qml",
   "faces": {
     "bigTime": { "file": "faces/DigitsFace.qml", "boxes": { "s": [248, 248], "m": [424, 160] } },
     "beat": { "file": "../shapes/faces/MediaFace.qml", "boxes": { "s": [336, 160], "m": [424, 160], "l": [424, 424] } },

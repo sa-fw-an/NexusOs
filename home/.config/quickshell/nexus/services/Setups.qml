@@ -30,6 +30,7 @@ Singleton {
     readonly property string partList: JSON.stringify(switching ? [] : Object.keys(data.parts ?? {}).filter(k => k !== "scene").map(k => ({ name: k, url: root.url(data.parts[k]) })))
     readonly property var parts: JSON.parse(partList)
     readonly property string scene: root.url(data.parts?.scene ?? "") // drawn on the wallpaper, under the clock and the widgets (Background.qml)
+    readonly property string lockFace: root.url(data.lock ?? "") // drawn over the lock screen (modules/ii/lock/LockFaceHost.qml)
     readonly property string typeList: JSON.stringify(data.widgetTypes ?? [])
     readonly property var widgetTypes: JSON.parse(typeList)
     function face(type: string): string { return root.url(root.data.faces?.[type]?.file ?? ""); }

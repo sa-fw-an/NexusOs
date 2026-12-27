@@ -1,3 +1,4 @@
+DigitsFace DigitsFace.qml
 singleton Kept Kept.qml
 singleton Zones Zones.qml
 singleton Countdown Countdown.qml

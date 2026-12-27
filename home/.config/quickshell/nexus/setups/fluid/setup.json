@@ -18,6 +18,7 @@
     "osd": "Merged.qml",
     "media": "Merged.qml"
   },
+  "lock": "Lock.qml",
   "widgets": [],
   "wallpaper": { "file": "na-ive/inkgirl.png", "sha256": "5c89e30b49260a6aec2a76ecc183e012db85f41616c9d5e271d97d4ea1b99da6" }
 }

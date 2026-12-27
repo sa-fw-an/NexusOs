@@ -13,6 +13,7 @@ Item {
     property bool live: true
     property bool preview: false
     property string heading: ""
+    property real unit: 1 // the lock screen is drawn to the size of the screen
     default property alias content: body.data
     readonly property alias body: body
     function enter(): void { if (!Appearance.reduceMotion) appear.restart(); }
@@ -39,18 +40,18 @@ Item {
             visible: root.heading !== ""
             text: root.heading.toUpperCase()
             color: Appearance.m3colors.m3primary
-            font { pixelSize: 12; weight: Font.Bold; letterSpacing: 2.4 }
+            font { pixelSize: Math.round(12 * root.unit); weight: Font.Bold; letterSpacing: 2.4 * root.unit }
         }
         Rectangle {
             visible: title.visible
-            y: 20
+            y: Math.round(20 * root.unit)
             width: parent.width
             height: 1
             color: Qt.alpha(Appearance.m3colors.m3primary, 0.35)
         }
         Item {
             id: body
-            y: title.visible ? 35 : 0
+            y: title.visible ? Math.round(35 * root.unit) : 0
             width: parent.width
             height: parent.height - y
         }

@@ -30,8 +30,8 @@ of the matugen templates, and of the settings for fuzzel, kitty, fish, wlogout a
   `modules/ii/onScreenDisplay/` (`osd/Wrapper.qml`), `modules/ii/sessionScreen/PowerCookie.qml` (`session/Content.qml`), the active window title in the bar (`ActiveWindow.qml`),
   the media card and Dashboard media tab (`Media.qml`), Bluetooth and network pages in Settings (`NetworkList.qml`, `BluetoothPairing.qml`, `NetworkDetailPage.qml`),
   the icon grade on dark surfaces (`MaterialIcon`), the qmllint setup of `nexus-lint` (`.qmllint.ini`, `lint.yml`).
-- Copied with changes, from commit 84a08ca45e2e9d1ad65080a50048d206e61a2804: the frame, bar, dashboard, volume display and session drawer of the setup `setups/fluid/`
-  (`plugin/src/Caelestia/Blobs`, `modules/{drawers,bar,dashboard,osd,session}`, `components/controls/FilledSlider.qml`, `utils/Icons.qml`).
+- Copied with changes, from commit 84a08ca45e2e9d1ad65080a50048d206e61a2804: the frame, bar, dashboard, volume display, session drawer and lock screen of the setup `setups/fluid/`
+  (`plugin/src/Caelestia/Blobs`, `modules/{drawers,bar,dashboard,osd,session,lock}`, `components/controls/FilledSlider.qml`, `utils/Icons.qml`).
 - Ideas: opening and closing of the launcher (`launcher/Wrapper.qml`, `AppList.qml`, `ContentList.qml`), one process with drawers, per-screen settings (`GlobalConfig.forScreen`),
   live rules through `hyprextras`, held items in lists (`ListEditor.qml`), previews built late (`AnimLoader.qml`), saving notifications (`Notifs.qml`, `notifdata.cpp`), `Audio.qml`, `Time.qml`,
   `Weather.qml`, `Wallpapers.qml`, `Recorder.qml`, corner and spacing scales (`appearanceconfig.hpp`), lock screen checks (`Pam.qml`), `NotifDock.qml`, counting frames per window (#2376).
@@ -39,7 +39,7 @@ of the matugen templates, and of the settings for fuzzel, kitty, fish, wlogout a
 ### iNiR
 <https://github.com/snowarch/iNiR> · GPL-3.0 · commit 7e2ae48f2a32f8473d7edbf36de0401e399c1062
 
-The desktop setups Glass Island, Night Glass and Terminal are based on iNiR by snowarch. Copied with changes: its iris, nihil and ansi families with the glass and gauge
+The desktop setups Glass Island, Night Glass and Terminal are based on iNiR by snowarch. Copied with changes: its iris, nihil and ansi families with their lock screens and the glass and gauge
 shaders, in `setups/glass-island/`, `setups/night-glass/` and `setups/terminal/`. The weather drawings in `setups/terminal/Skies.js` are Igor Chubin's (<https://github.com/chubin/wttr.in>, Apache-2.0).
 
 ### end4-pC
@@ -50,7 +50,7 @@ Copied with changes: the centred wallpaper, the desktop widgets with their cards
 ### impasto
 <https://github.com/andreumassanet/impasto> · GPL-3.0 · commit 311b808afaef4f5eb729fbbd4df8ed7e1db77bdb
 
-Copied with changes: the sticker, analogue and modern widgets, the island and the bar (`theme`, `components`, `desktop/faces`, `bar`), in the setup `setups/stickers/`.
+Copied with changes: the sticker, analogue and modern widgets, the island, the bar and the lock screen (`theme`, `components`, `desktop/faces`, `bar`, `lock`), in the setup `setups/stickers/`.
 
 ### caelestia-desktop-hud
 <https://github.com/atheon006/caelestia-desktop-hud> · GPL-3.0 · commit 284fd6429c2f230a981f4d4b1fcf7f67b1148c81

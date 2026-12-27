@@ -18,6 +18,7 @@
     "osd": "../fluid/Merged.qml",
     "media": "../fluid/Merged.qml"
   },
+  "lock": "Lock.qml",
   "faces": {
     "hudClock": { "file": "ClockFace.qml", "boxes": { "s": [390, 150], "m": [650, 250], "l": [936, 360] } },
     "hudWeather": { "file": "WeatherFace.qml", "boxes": { "s": [204, 124], "m": [380, 176] } },

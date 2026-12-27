@@ -18,6 +18,7 @@
     "bar": "Bar.qml",
     "dock": "Dock.qml"
   },
+  "lock": "Lock.qml",
   "faces": {
     "bigTime": { "file": "faces/ClockPane.qml", "boxes": { "s": [160, 160], "m": [424, 160] } },
     "today": { "file": "faces/CalendarPane.qml", "boxes": { "s": [248, 248], "m": [424, 248], "l": [424, 336] } },

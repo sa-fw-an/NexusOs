@@ -406,6 +406,7 @@ Singleton {
 
             property JsonObject lock: JsonObject {
                 property bool useHyprlock: false
+                property string face: "match" // "match": the desktop setup's own (services/Setups.qml), "standard": always the usual one
                 property bool launchOnStartup: false
                 property JsonObject blur: JsonObject {
                     property bool enable: true

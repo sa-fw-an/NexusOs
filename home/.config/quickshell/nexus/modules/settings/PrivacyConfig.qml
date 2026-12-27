@@ -10,6 +10,7 @@ SettingsPage {
     title: Translation.tr("Screen lock & privacy")
 
     readonly property var hs: HyprSettings
+    readonly property bool standardLock: Config.options.lock.face === "standard" || Setups.lockFace === "" // these switches are for its parts
     property bool rememberRecent: true
     property string message: ""
 
@@ -81,16 +82,22 @@ SettingsPage {
 
     SettingsGroup {
         title: Translation.tr("Lock screen look")
-        CfgSwitch { title: Translation.tr("Centre the clock"); path: "lock.centerClock" }
-        CfgSwitch { title: Translation.tr("Show “Locked”"); path: "lock.showLockedText" }
-        CfgSwitch { title: Translation.tr("Varied shapes for password characters"); path: "lock.materialShapeChars" }
+        CfgSegmented {
+            title: Translation.tr("Lock screen")
+            subtitle: Translation.tr("Match it to your desktop setup, or always use the standard one.")
+            path: "lock.face"
+            options: [{ label: Translation.tr("Match the setup"), value: "match" }, { label: Translation.tr("Standard"), value: "standard" }]
+        }
+        CfgSwitch { visible: page.standardLock; title: Translation.tr("Centre the clock"); path: "lock.centerClock" }
+        CfgSwitch { visible: page.standardLock; title: Translation.tr("Show “Locked”"); path: "lock.showLockedText" }
+        CfgSwitch { visible: page.standardLock; title: Translation.tr("Varied shapes for password characters"); path: "lock.materialShapeChars" }
         CfgSwitch { title: Translation.tr("Blur the wallpaper"); path: "lock.blur.enable" }
         CfgSwitch {
             title: Translation.tr("Animations")
             subtitle: Translation.tr("The lock screen rises in when locking and lifts away when unlocking.")
             path: "lock.animations"
         }
-        CfgSwitch { title: Translation.tr("Show the NexusOS name"); path: "lock.showWordmark" }
+        CfgSwitch { visible: page.standardLock; title: Translation.tr("Show the NexusOS name"); path: "lock.showWordmark" }
         CfgSlider {
             visible: Config.options.lock.blur.enable
             title: Translation.tr("Extra wallpaper zoom")

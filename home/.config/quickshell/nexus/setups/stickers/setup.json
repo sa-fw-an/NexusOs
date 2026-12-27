@@ -16,6 +16,7 @@
   "parts": {
     "bar": "bar/Bar.qml"
   },
+  "lock": "lock/Lock.qml",
   "faces": {
     "bigTime": { "file": "sticker/ClockFace.qml" },
     "sky": { "file": "sticker/WeatherFace.qml" },

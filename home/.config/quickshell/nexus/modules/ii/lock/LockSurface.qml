@@ -37,7 +37,7 @@ MouseArea {
 
     property string screenName: ""
     property bool preview: false
-    // idle | typing | fail | fingerfail | fingerretry | success | enter | media | charging | rdp | all | lockout | armed
+    // idle | awake | typing | busy | fail | fingerfail | fingerretry | success | enter | media | charging | rdp | all | lockout | armed | caps
     property string previewState: "idle"
     signal previewCloseRequested()
 
@@ -96,22 +96,45 @@ MouseArea {
     }
     hoverEnabled: true
     acceptedButtons: Qt.LeftButton
-    onPressed: mouse => {
-        root.wake();
+    property bool pointerSeen: false // the first report only says where the pointer lies, nobody moved it
+    function pointerHere(pressed) {
+        if (pressed || root.pointerSeen) root.wake();
+        root.pointerSeen = true;
         root.claimFocus();
-        root.powerMenuOpen = false; // a click outside the menu closes it
+        if (pressed) root.powerMenuOpen = false; // a click outside the menu closes it
         forceFieldFocus();
     }
-    onPositionChanged: mouse => {
-        root.wake();
-        root.claimFocus();
-        forceFieldFocus();
+    onPressed: root.pointerHere(true)
+    onPositionChanged: root.pointerHere(false)
+
+    // ---- the face of the current desktop setup (setups/README.md, "Lock screen") -----------
+    // It only draws. The password field below is hidden then, but stays the one that has the keys, and everything else in
+    // this file goes on as it is. `plain`: there is none, or it did not work; this file shows its own.
+    readonly property bool plain: faceHost.status === "none"
+    readonly property bool fingerShown: root.preview || root.context.fingerprintEnabled
+    property bool resting: true // nobody touched anything yet, or for a while
+    LockFaceHost {
+        id: faceHost
+        anchors.fill: parent
+        z: 2
+        ui: root
+        glance: glanceLoader.item
+        prompt: passwordBox.placeholderText
+        alarm: passwordBox.badNews
+        wrong: passwordBox.errorShown
+        lockedOut: passwordBox.lockedOut
+        action: ({ [LockContext.ActionEnum.Poweroff]: "shutdown", [LockContext.ActionEnum.Reboot]: "restart", [LockContext.ActionEnum.RebootFirmware]: "firmware" })[passwordBox.armedAction] ?? ""
+        powerFocus: powerButton.visualFocus
+        onSubmit: confirmButton.clicked()
+        onOpenPower: powerButton.clicked()
+        onStatusChanged: if (root.revealed) root.startEnter()
     }
 
     // ---- calm: stop the fingerprint's ring/breathing after a while without input ----------
     property bool calm: false
     function wake() {
         root.calm = false;
+        root.resting = false;
         calmTimer.restart();
         root.hintShown = false;
         hintTimer.restart();
@@ -138,7 +161,7 @@ MouseArea {
         id: calmTimer
         interval: 20000
         running: true
-        onTriggered: root.calm = true
+        onTriggered: { root.calm = true; root.resting = true; }
     }
 
     // Fingerprint feedback: a rejected finger shakes the glyph and shows the tries left
@@ -159,6 +182,7 @@ MouseArea {
         root.Accessible.announce(root.fingerNotice);
     }
     function showFingerFail(left) {
+        faceHost.given.fingerRefused();
         if (fingerprintLoader.item) fingerprintLoader.item.fail();
         if (left <= 0) {
             root.fingerNoticeIsError = false;
@@ -209,7 +233,7 @@ MouseArea {
         duration: root.exitMs
     }
     function startEnter() {
-        if (enterAnim.running || root.enterT >= 1) return;
+        if (faceHost.status === "wait" || enterAnim.running || root.enterT >= 1) return;
         if (!root.animationsOn) { root.enterT = 1; return; }
         enterAnim.restart();
     }
@@ -287,6 +311,7 @@ MouseArea {
     LockPreviewScene {
         anchors.fill: parent
         backdrop: root.preview
+        clockShown: root.plain
         opacity: root.preview || root.revealed ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } } // motion-lint: ignore (as the lock curtain)
         z: -1
@@ -300,7 +325,7 @@ MouseArea {
         // (an integer), scaled nearest-neighbour, placed on whole device pixels.
         readonly property real dpr: root.Window.window?.devicePixelRatio ?? 1
         readonly property int cell: Math.max(2, Math.round(3 * dpr))
-        visible: Config.options.lock.showWordmark ?? true
+        visible: root.plain && (Config.options.lock.showWordmark ?? true)
         width: 75 * cell / dpr
         height: 17 * cell / dpr
         x: Math.round((root.width - width) / 2 * dpr) / dpr
@@ -330,7 +355,7 @@ MouseArea {
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.clockCenterY + 115 + 16
         spacing: Appearance.spacing.s
-        opacity: (root.hintShown && root.interactive && root.textLength === 0 && !root.releasing ? 0.85 : 0) * root.enterOf(1)
+        opacity: (root.hintShown && root.plain && root.interactive && root.textLength === 0 && !root.releasing ? 0.85 : 0) * root.enterOf(1)
         visible: opacity > 0
         Behavior on opacity { Anim { type: Anim.EmphasizedDecel; baseDuration: 300 } }
         MaterialSymbol {
@@ -386,6 +411,7 @@ MouseArea {
         anchors.horizontalCenter: parent.horizontalCenter
         y: (Config.options.lock.centerClock ?? true) ? root.clockCenterY + 115 + 10 + 36 + 28 : wordmark.y + wordmark.height + 16
         source: "LockGlance.qml"
+        visible: root.plain
         onLoaded: {
             item.fake = Qt.binding(() => root.fakeGlance);
             item.full = Qt.binding(() => root.interactive);
@@ -403,7 +429,7 @@ MouseArea {
             bottom: mainIsland.top
             bottomMargin: Appearance.spacing.l
         }
-        active: root.showMedia
+        active: root.showMedia && root.plain
         width: mainIsland.width // edges line up with the password toolbar
         source: "LockMediaCard.qml"
         onLoaded: item.fake = Qt.binding(() => root.fakeMedia)
@@ -416,7 +442,7 @@ MouseArea {
 
     // ---- toolbars (password screen only; kept focusable on the others so typing still works) -
     readonly property real toolbarScale: (0.96 + 0.04 * root.enterOf(3)) * (1 + 0.05 * root.exitOf(3))
-    property real interactiveFade: root.interactive ? 1 : 0
+    property real interactiveFade: root.interactive && root.plain ? 1 : 0
     Behavior on interactiveFade { Anim { type: Anim.DefaultEffects; baseDuration: 200 } }
 
     // Main toolbar: password box
@@ -437,14 +463,14 @@ MouseArea {
             Layout.leftMargin: Appearance.spacing.xs
             Layout.rightMargin: Appearance.spacing.xxs
             Layout.alignment: Qt.AlignVCenter
-            active: root.preview || root.context.fingerprintEnabled
+            active: root.fingerShown
             visible: active
 
             sourceComponent: FingerprintIndicator {
                 size: 40
                 iconSize: Appearance.font.pixelSize.hugeass
                 fpState: root.fpState
-                animate: !root.calm
+                animate: !root.calm && root.plain
             }
         }
 
@@ -471,7 +497,8 @@ MouseArea {
                 : root.fingerNotice.length > 0 ? root.fingerNotice
                 : (!root.preview && root.context.fingerState === "lockedOut") ? Translation.tr("Use your password")
                 : Translation.tr("Enter password")
-            placeholderTextColor: (passwordBox.errorShown || passwordBox.lockedOut || root.leaveNotice !== "" || root.fingerNoticeIsError)
+            readonly property bool badNews: passwordBox.errorShown || passwordBox.lockedOut || root.leaveNotice !== "" || root.fingerNoticeIsError
+            placeholderTextColor: passwordBox.badNews
                 ? Appearance.colors.colError : Appearance.colors.colSubtext
             colBackground: passwordBox.errorShown ? Qt.tint(Appearance.colors.colLayer1, Qt.alpha(Appearance.colors.colError, 0.14)) : Appearance.colors.colLayer1
             Behavior on colBackground { CAnim { baseDuration: 160 } }
@@ -611,6 +638,7 @@ MouseArea {
         passwordBox.errorShown = true;
         errorHold.restart();
         fieldShakeAnim.play();
+        faceHost.given.refused();
     }
     Connections {
         target: GlobalStates
@@ -634,6 +662,7 @@ MouseArea {
         previewReplay.stop();
         root.previewReleasing = false;
         passwordBox.errorShown = false;
+        root.resting = root.previewState === "idle";
         root.fingerNotice = "";
         root.fingerNoticeIsError = false;
         if (root.previewState === "fail") root.showPasswordFail();
@@ -787,7 +816,7 @@ MouseArea {
     property bool powerMenuOpen: false
     property alias powerMenuCard: powerMenu
     onPowerMenuOpenChanged: {
-        if (powerMenuOpen) powerMenu.reset();
+        if (powerMenuOpen) { powerMenu.reset(); faceHost.locate(); }
         else powerMenu.cancel();
         forceFieldFocus();
     }
@@ -809,11 +838,10 @@ MouseArea {
     PowerMenu {
         id: powerMenu
         lockScreen: true
-        anchors {
-            right: rightIsland.right
-            bottom: rightIsland.top
-            bottomMargin: Appearance.spacing.s
-        }
+        readonly property rect over: root.plain ? Qt.rect(rightIsland.x, rightIsland.y, rightIsland.width, rightIsland.height) : faceHost.powerBox
+        x: Math.max(Appearance.spacing.s, Math.min(root.width - Appearance.spacing.s, over.x + over.width) - width)
+        y: over.y - height - Appearance.spacing.s
+        z: 3
         width: 280
         visible: opacity > 0
         opacity: root.powerMenuOpen ? 1 : 0
