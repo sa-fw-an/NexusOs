@@ -63,15 +63,17 @@ Singleton {
         running: false
         command: [`${Directories.scriptPath}/musicRecognition/recognize-music.sh`, "-i", root.timeoutInterval, "-t", root.timeoutDuration, "-s", root.monitorSourceString]
         stdout: StdioCollector {
+            id: recognized
             onStreamFinished: {
                 if (root.manuallyStopped) {
                     root.manuallyStopped = false
                     return
                 }
-                handleRecognition(this.text)
+                if (this.text.trim() !== "") handleRecognition(this.text) // else onExited says why
             }
         }
         onExited: (exitCode, exitStatus) => {
+            if (exitCode === 0 && recognized.text.trim() === "" && !root.manuallyStopped) root.handleRecognition("");
             if (exitCode === 1) {
                 Quickshell.execDetached(["notify-send", Translation.tr("Couldn't recognise music"), Translation.tr("Make sure you have songrec installed"), "-a", "Shell"])
             }

@@ -168,10 +168,10 @@ end
 -- (custom/displays.lua; falls back to plain DPMS if it isn't loaded)
 hl.bind("switch:on:Lid Switch", function()
     if NXD then NXD.lid(true) else hl.dispatch(hl.dsp.dpms({ action = "disable" })) end
-end, { locked = true })
+end, { locked = true, submap_universal = true })
 hl.bind("switch:off:Lid Switch", function()
     if NXD then NXD.lid(false) else hl.dispatch(hl.dsp.dpms({ action = "enable" })) end
-end, { locked = true })
+end, { locked = true, submap_universal = true })
 
 -- SUPER+1..0 brings that desktop to the screen you're on (laptop, external or Remote Desktop)
 -- instead of jumping focus to whichever screen currently shows it.

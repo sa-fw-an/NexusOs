@@ -15,7 +15,7 @@ ColumnLayout {
     property bool renderMarkdown: true
     property bool enableMouseSelection: false
     property var segmentContent: ({})
-    property var messageData: {}
+    property var messageData: ({})
     property bool done: true
     property bool forceDisableChunkSplitting: false
 
@@ -59,6 +59,7 @@ ColumnLayout {
     function handleRenderedLatex(hash, force = false) {
         if (renderedLatexHashes.includes(hash) || force) {
             const imagePath = LatexRenderer.renderedImagePaths[hash];
+            if (!imagePath) return;
             const markdownImage = `![latex](${imagePath})`;
 
             const expression = LatexRenderer.processedExpressions[hash];

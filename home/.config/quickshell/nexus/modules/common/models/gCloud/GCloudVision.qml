@@ -56,7 +56,7 @@ GCloudApi {
         seq.push([
             "bash", "-c",
             `curl -s -X POST \
--H "Authorization: Bearer ${GoogleCloud.token}" \
+-H @<(printf 'Authorization: Bearer %s\\n' '${GoogleCloud.token}') \
 -H "x-goog-user-project: ${GoogleCloud.projectId}" \
 -H "Content-Type: application/json" \
 https://vision.googleapis.com/v1/images:annotate \

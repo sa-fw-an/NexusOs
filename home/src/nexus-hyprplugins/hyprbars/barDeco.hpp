@@ -99,6 +99,7 @@ class CHyprBar : public IHyprWindowDecoration {
     void handleUpEvent(Event::SCallbackInfo& info);
     bool startTopEdgeResize(Event::SCallbackInfo& info, PHLWINDOW window, const Vector2D& coords);
     void handleMovement();
+    void endTouchDrag();
     bool doButtonPress(Config::INTEGER barPadding, Config::INTEGER barButtonPadding, Config::INTEGER barHeight, Vector2D COORDS, bool BUTTONSRIGHT);
 
     CBox assignedBoxGlobal();
@@ -117,6 +118,8 @@ class CHyprBar : public IHyprWindowDecoration {
     bool                m_bTouchEv       = false;
     bool                m_bDragPending   = false;
     bool                m_bCancelledDown = false;
+    bool                m_bTouchFloated  = false; // what a finger drag changed, for its end
+    bool                m_bTouchPinned   = false;
     int                 m_touchId        = 0;
 
     // store hover state for buttons as a bitfield

@@ -354,7 +354,7 @@ Singleton {
         root.lastFetch = Date.now();
         // bounded: on a network that drops packets (Wi-Fi up, no route, captive portal) curl would hang for
         // minutes with `fetcher.running` true, and every later getData() returned early
-        let command = "curl -s --connect-timeout 8 --max-time 20 'https://wttr.in";
+        let command = "reply=$(curl -s --connect-timeout 8 --max-time 20 'https://wttr.in";
 
         if (root.query) {
             command += `/${root.query}`;
@@ -366,8 +366,8 @@ Singleton {
         } // else wttr.in's own IP guess, the last resort
 
         // format as json
-        command += "?format=j1'";
-        command += " | ";
+        command += "?format=j1'); ";
+        command += "case $reply in *'location not found'*|*nknown' location'*) echo '{}'; exit;; esac; printf %s \"$reply\" | ";
         // only take the current weather, location, asytronmy data
         // plus the 3-hourly slots of today + tomorrow and the 3-day outlook (same j1 reply, no extra fetch)
         command += "jq '{current: .current_condition[0], location: .nearest_area[0], astronomy: .weather[0].astronomy[0], "

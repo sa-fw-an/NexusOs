@@ -509,7 +509,8 @@ ShellRoot {
         // window under the cursor), so focus the chosen window again once we're gone
         // plain close: back to the window that was in front (the pointer may be over another one)
         refocus.stay = !focusAfter;
-        if (!focusAfter && (!fading || was === "switch") && origAddr && byAddr[origAddr] && !isMinimized(origAddr)) focusAfter = origAddr;
+        if (!focusAfter && (!fading || was === "switch") && origAddr && byAddr[origAddr] && !isMinimized(origAddr)
+            && (was === "switch" || byAddr[origAddr].workspace?.id === activeWs)) focusAfter = origAddr;
         if (focusAfter) { refocus.addr = focusAfter; refocus.restart(); focusAfter = ""; }
         shown = false; ready = false; warmed = false; springing = false; p = 0; vel = 0; appOnly = false;
         clients = []; grid = {}; fading = false; fadeOpacity = 1;
@@ -800,6 +801,7 @@ ShellRoot {
             lua += `if MC_RULES[${old}] then MC_RULES[${old}]:set_enabled(false); MC_RULES[${old}] = nil; MC_RULES[${nw}] = hl.workspace_rule({ workspace = "${nw}", persistent = true, monitor = "${monName}" }) end; `;
         }
         lua += `if NXNAMES then NXNAMES.move({ ${remaining.map(o => `[${o}] = ${newId(o)}`).join(", ")} }, { ${list.join(", ")} }) end; `;
+        lua += `if NXSPACES_MOVE then NXSPACES_MOVE({ ${remaining.map(o => `[${o}] = ${newId(o)}`).join(", ")}, [${id}] = ${newId(nb)} }) end; `;
         // that screen keeps showing the desktop it showed (renumbered), or the neighbour if it was the closed one
         const m = monByName(monName);
         const act = m?.activeWorkspace?.id ?? activeWs;
@@ -818,7 +820,7 @@ ShellRoot {
         let lua = "";
         for (const c of wa) lua += mv(c.address, b);
         for (const c of wb) lua += mv(c.address, a);
-        lua += `if NXNAMES then NXNAMES.move({ [${a}] = ${b}, [${b}] = ${a} }, { ${a}, ${b} }) end; `;
+        lua += `if NXNAMES then NXNAMES.move({ [${a}] = ${b}, [${b}] = ${a} }, { ${a}, ${b} }) end; if NXSPACES_MOVE then NXSPACES_MOVE({ [${a}] = ${b}, [${b}] = ${a} }) end; `;
         // you stay with your windows: if the desktop you're on was swapped, follow it to its new slot
         // (Mission Control stays open; the active desktop is the one whose windows you were looking at)
         const follow = activeWs === a ? b : activeWs === b ? a : 0;

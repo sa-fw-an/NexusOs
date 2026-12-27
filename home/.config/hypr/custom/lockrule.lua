@@ -11,6 +11,7 @@ local ALLOWED = {
         "^wpctl set%-mute @DEFAULT_A?U?D?I?O?_?SINK@ [%w]+$",
         "^wpctl set%-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set%-volume @DEFAULT_AUDIO_SINK@ 2%%%+ %-l 1%.5$",
         "^playerctl play%-pause$",
+        "^bash ~/%.config/quickshell/nexus/scripts/media/key%.sh play%-pause$",
         "^hyprctl switchxkblayout [%w:%-]+ [%w]+$",
     },
 }

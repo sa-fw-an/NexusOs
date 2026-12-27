@@ -1,6 +1,7 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 
+import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import QtQuick
@@ -136,7 +137,7 @@ Singleton {
 
     Process {
         id: cava
-        running: root.configReady && (root.flowing || root.holding) && !root.silenced && !root.restarting
+        running: root.configReady && (root.flowing || root.holding) && !root.silenced && !root.restarting && HyprlandData.screensOn
         readonly property bool fast: root.fullRateUsers > 0
         onFastChanged: if (running) { root.restarting = true; cavaRestart.restart(); } // pick up the other rate
         command: ["cava", "-p", `${root.cfgDir}/audio_levels_${fast ? 24 : 15}.conf`]

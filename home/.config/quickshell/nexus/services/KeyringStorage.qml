@@ -29,7 +29,13 @@ Singleton {
     )
     property string keyringLabel: Translation.tr("%1 Safe Storage").arg("NexusOS")
 
+    property var queued: [] // set before the keyring was read: what it holds must not be replaced
     function setNestedField(path, value) {
+        if (!root.loaded) {
+            root.queued = root.queued.concat([[path, value]]);
+            if (getData.running) getData.again = true; else root.fetchKeyringData();
+            return;
+        }
         if (!root.keyringData) root.keyringData = {};
         let keys = path;
         let obj = root.keyringData;
@@ -66,12 +72,15 @@ Singleton {
     }
 
     function saveKeyringData() {
+        if (saveData.running) { saveData.again = true; return; }
         saveData.stdinEnabled = true;
         saveData.running = true;
     }
 
     Process {
         id: saveData
+        property bool again: false
+        onExited: if (again) { again = false; Qt.callLater(root.saveKeyringData); }
         command: [
             "secret-tool", "store", "--label=" + keyringLabel,
             ...propertiesAsArgs,
@@ -87,9 +96,8 @@ Singleton {
 
     Process {
         id: getData
-        command: [ // We need to use echo for a newline so splitparser does parse
-            "bash", "-c", `${Directories.scriptPath}/keyring/try_lookup.sh 2> /dev/null`,
-        ]
+        property bool again: false
+        command: ["bash", "-c", `${Directories.scriptPath}/keyring/try_lookup.sh 2> /dev/null`]
         stdout: StdioCollector {
             id: keyringDataOutputCollector
             onStreamFinished: {
@@ -113,6 +121,18 @@ Singleton {
             if (exitCode !== 2) {
                 root.loaded = true;
             }
+            const again = getData.again;
+            getData.again = false;
+            if (root.queued.length === 0) return;
+            if (!root.loaded) {
+                if (again) { Qt.callLater(root.fetchKeyringData); return; }
+                root.queued = [];
+                Quickshell.execDetached(["notify-send", "-a", "Shell", Translation.tr("The key was not saved"), Translation.tr("The keyring is locked. Unlock it, then enter the key again.")]);
+                return;
+            }
+            const waiting = root.queued;
+            root.queued = [];
+            waiting.forEach(x => root.setNestedField(x[0], x[1]));
         }
     }
     

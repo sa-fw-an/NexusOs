@@ -766,7 +766,7 @@ Item { // Bar content region
         activeAsync: here && Dashboard.built // built in the background, in small steps, and kept
         onWantedNowChanged: if (wantedNow) active = true // opened before that was done: finish it now
         component: DashboardPanel {
-            screen: root.screen
+            screen: root.screen ?? null
             anchorRect: {
                 const p = clockWidget.mapToItem(null, 0, 0);
                 if (!clockWidget.visible || clockWidget.width < 20 || p.x < 1) // not laid out yet: grow from top-centre

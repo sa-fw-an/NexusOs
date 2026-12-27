@@ -44,8 +44,14 @@ notify_mounted() { # dev  mountpoint  drive-object
 }
 
 eject_drive() { # dev  drive-object  label
-    local dev=$1 drive=$2 label=$3 err
-    if ! err=$(udisksctl unmount --no-user-interaction -b "$dev" 2>&1); then
+    local dev=$1 drive=$2 label=$3 err="" disk part
+    # every partition of the stick, or it would still be in use
+    disk=$(lsblk -rnspo PATH,TYPE "$dev" 2>/dev/null | awk '$2 == "disk" { print $1; exit }')
+    for part in $(lsblk -rnpo PATH,MOUNTPOINT "${disk:-$dev}" 2>/dev/null | awk '$2 != "" { print $1 }'); do
+        err=$(udisksctl unmount --no-user-interaction -b "$part" 2>&1) || break
+        err=""
+    done
+    if [[ -n $err ]]; then
         if [[ $err == *"target is busy"* || $err == *DeviceBusy* ]]; then
             notify-send -a Files -i drive-removable-media "$label is in use" "Close the files and apps using it, then eject again."
         else

@@ -18,7 +18,7 @@ ColumnLayout {
     property bool enableMouseSelection: false
     property var segmentContent: ({})
     property var segmentLang: "txt"
-    property var messageData: {}
+    property var messageData: ({})
     property bool isCommandRequest: segmentLang === "command"
     property var displayLang: (isCommandRequest ? "bash" : segmentLang)
 

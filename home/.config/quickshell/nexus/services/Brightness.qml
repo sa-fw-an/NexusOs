@@ -57,9 +57,9 @@ Singleton {
         const monitor = target ?? monitors.find(m => m.screen?.name === ActiveScreen.name);
         if (!monitor?.available)
             return;
-        if (monitor.brightness > 0)
+        if (monitor.brightness > 0.051) // setBrightness stops at 5 %
             monitor.setBrightness(monitor.brightness - 0.05);
-        // if brightness is 0, then decrease gamma
+        // at the lowest brightness, decrease gamma
         else {
             Hyprsunset.setGamma(Hyprsunset.gamma - 5);
         }
@@ -263,7 +263,7 @@ Singleton {
     // Anti-flashbang
     property int workspaceAnimationDelay: 500
     property int contentSwitchDelay: 30
-    property string screenshotDir: "/tmp/quickshell/brightness/antiflashbang"
+    property string screenshotDir: `${Directories.temp}/brightness/antiflashbang`
     function brightnessMultiplierForLightness(x: real): real {
         // I hand picked some values and fitted an exponential curve for this
         // 6.600135 + 216.360356 * e^(-0.0811129189x)

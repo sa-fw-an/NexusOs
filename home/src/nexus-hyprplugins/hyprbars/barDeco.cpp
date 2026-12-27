@@ -1,5 +1,7 @@
 #include "barDeco.hpp"
 
+#include <linux/input-event-codes.h>
+
 #include <hyprland/src/Compositor.hpp>
 #include <hyprland/src/desktop/state/FocusState.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
@@ -11,6 +13,7 @@
 #include <hyprland/src/helpers/MiscFunctions.hpp>
 #include <hyprland/src/keybinds/Manager.hpp>
 #include <hyprland/src/managers/SeatManager.hpp>
+#include <hyprland/src/managers/SessionLockManager.hpp>
 #include <hyprland/src/managers/input/InputManager.hpp>
 #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
 #include <hyprland/src/render/Renderer.hpp>
@@ -105,6 +108,10 @@ bool CHyprBar::inputIsValid(const std::optional<ITouch::SDownEvent>& touchEvent)
     if (!g_pGlobalState->config.enabled->value() || m_hidden)
         return false;
 
+    // NexusOS: a click on the lock screen is not for the windows under it
+    if (g_pSessionLockManager && g_pSessionLockManager->isSessionLocked())
+        return false;
+
     if (g_pSeatManager->m_seatGrab && !g_pSeatManager->m_seatGrab->accepts(m_pWindow->wlSurface()->resource()))
         return false;
 
@@ -161,6 +168,16 @@ void CHyprBar::onMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEvent 
         return;
     }
 
+    // NexusOS: only the left button presses a title bar button or moves the window
+    if (e.button != BTN_LEFT) {
+        const auto COORDS = cursorRelativeToBar();
+        if (VECINRECT(COORDS, 0, 0, assignedBoxGlobal().w, g_pGlobalState->config.barHeight->value() - 1) && !m_pWindow->hasPopupAt(COORDS + assignedBoxGlobal().pos())) {
+            info.cancelled   = true;
+            m_bCancelledDown = true;
+        }
+        return;
+    }
+
     handleDownEvent(info, std::nullopt);
 }
 
@@ -212,6 +229,9 @@ void CHyprBar::onTouchMove(Event::SCallbackInfo& info, ITouch::SMotionEvent e) {
 
     if (!m_bDraggingThis) {
         // Initial setup for dragging a window.
+        const auto WINDOW = m_pWindow.lock();
+        m_bTouchFloated   = !WINDOW->isFloating();
+        m_bTouchPinned    = !(WINDOW->m_state & Desktop::View::WINDOW_STATE_PINNED);
         (void)Config::Actions::floatWindow(Config::Actions::eTogglableAction::TOGGLE_ACTION_ENABLE, m_pWindow.lock());
         // Pin it so you can change workspaces while dragging a window
         (void)Config::Actions::pinWindow(Config::Actions::eTogglableAction::TOGGLE_ACTION_ENABLE, m_pWindow.lock());
@@ -249,9 +269,8 @@ void CHyprBar::handleDownEvent(Event::SCallbackInfo& info, std::optional<ITouch:
     if (!VECINRECT(COORDS, 0, 0, assignedBoxGlobal().w, HEIGHT - 1)) {
 
         if (m_bDraggingThis) {
-            if (m_bTouchEv)
-                (void)Config::Actions::floatWindow(Config::Actions::eTogglableAction::TOGGLE_ACTION_DISABLE);
             g_layoutManager->endDragTarget();
+            endTouchDrag();
             LOG(Log::DEBUG, "[hyprbars] Dragging ended on {:x}", (uintptr_t)PWINDOW.get());
         }
 
@@ -329,8 +348,7 @@ void CHyprBar::handleUpEvent(Event::SCallbackInfo& info) {
     if (m_bDraggingThis) {
         g_layoutManager->endDragTarget();
         m_bDraggingThis = false;
-        if (m_bTouchEv)
-            (void)Config::Actions::floatWindow(Config::Actions::eTogglableAction::TOGGLE_ACTION_DISABLE);
+        endTouchDrag();
 
         LOG(Log::DEBUG, "[hyprbars] Dragging ended on {:x}", (uintptr_t)m_pWindow.lock().get());
     }
@@ -338,6 +356,16 @@ void CHyprBar::handleUpEvent(Event::SCallbackInfo& info) {
     m_bDragPending = false;
     m_bTouchEv     = false;
     m_touchId      = 0;
+}
+
+// NexusOS: a window that floated or was pinned before the drag stays so
+void CHyprBar::endTouchDrag() {
+    const auto WINDOW = m_pWindow.lock();
+    if (WINDOW && m_bTouchPinned)
+        (void)Config::Actions::pinWindow(Config::Actions::eTogglableAction::TOGGLE_ACTION_DISABLE, WINDOW);
+    if (WINDOW && m_bTouchFloated)
+        (void)Config::Actions::floatWindow(Config::Actions::eTogglableAction::TOGGLE_ACTION_DISABLE, WINDOW);
+    m_bTouchPinned = m_bTouchFloated = false;
 }
 
 void CHyprBar::handleMovement() {

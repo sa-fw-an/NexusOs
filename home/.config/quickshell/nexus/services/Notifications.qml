@@ -133,11 +133,12 @@ Singleton {
         const now = root.quietNow();
         if (now === root.quietInWindow) return;
         root.quietInWindow = now;
-        root.silent = now || root.dndUntil > Date.now(); // the schedule's end doesn't cut a longer timed one short
+        root.silent = now || root.focusHold || root.dndUntil > Date.now(); // the schedule's end doesn't cut a longer timed one short
     }
     onQuietClockChanged: { root.quietEvaluate(); root.expireTimers(); }
     onQuietKeyChanged: root.quietEvaluate()
     onSilentChanged: {
+        root.keepSilent();
         if (!root.silent && root.timersReady && root.dndUntil > 0) Config.options.notifications.dndUntil = 0; // turned off by hand
         if (root.silent) { root.silentSince = Date.now(); return; }
         if (root.silentSince <= 0) return;
@@ -155,6 +156,10 @@ Singleton {
     readonly property double dndUntil: Config.options?.notifications?.dndUntil ?? 0
     property bool focusHold: false // Focus mode holds Do Not Disturb (FocusMode.qml): a timer that ends meanwhile leaves it on
     onTimersReadyChanged: root.restoreTimers()
+    // "until I turn it off" also holds after a restart
+    function keepSilent() { if (Persistent.ready) Persistent.states.notifications.silent = root.silent && !root.focusHold && !root.quietInWindow && root.dndUntil === 0; }
+    readonly property bool statesReady: Persistent.ready
+    onStatesReadyChanged: if (statesReady && Persistent.states.notifications.silent) root.silent = true
     function restoreTimers() {
         if (!root.timersReady) return;
         root.expireTimers();
@@ -185,6 +190,7 @@ Singleton {
     function setDnd(on, minutes) { // minutes 0 = until turned off
         Config.options.notifications.dndUntil = on && minutes > 0 ? Date.now() + minutes * 60000 : 0;
         root.silent = on;
+        root.keepSilent();
     }
     function mutedUntil(appName) { // 0 = no timed mute
         const m = (Config.options?.notifications?.mutedUntil ?? []).find(x => x?.app === appName);

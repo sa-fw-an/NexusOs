@@ -35,7 +35,7 @@ GCloudApi {
         seq.push([ //
             "bash", "-c", //
             `curl -sL -X POST \
--H "Authorization: Bearer ${GoogleCloud.token}" \
+-H @<(printf 'Authorization: Bearer %s\\n' '${GoogleCloud.token}') \
 -H "x-goog-user-project: ${GoogleCloud.projectId}" \
 -H "Content-Type: application/json" \
 -d '${StringUtils.shellSingleQuoteEscape(JSON.stringify(payload))}' \

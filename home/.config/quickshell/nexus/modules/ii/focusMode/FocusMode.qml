@@ -39,6 +39,7 @@ Scope {
         reloadableId: "nexusFocusMode"
         property bool on: false
         property bool savedSilent: false
+        property bool quietOff: false // turned off by hand inside the quiet hours
         property bool startedPomodoro: false
         property bool setDnd: false // Focus mode itself silenced notifications (restore on exit)
     }
@@ -62,8 +63,9 @@ Scope {
             saved.on = true;
             saved.setDnd = false;
             if (Config.options.focusMode?.dnd ?? true) {
-                // a timed Do Not Disturb is not "on" to restore: its own end time decides (dndUntil)
-                saved.savedSilent = Notifications.silent && (Notifications.dndUntil === 0 || Notifications.quietInWindow);
+                // a timed Do Not Disturb is not "on" to restore: its own end time decides (dndUntil), like that of the quiet hours
+                saved.savedSilent = Notifications.silent && Notifications.dndUntil === 0 && !Notifications.quietInWindow;
+                saved.quietOff = Notifications.quietInWindow && !Notifications.silent;
                 Notifications.focusHold = true;
                 Notifications.silent = true;
                 saved.setDnd = true;
@@ -79,7 +81,7 @@ Scope {
             saved.on = false;
             // restore whenever Focus mode changed DND, whatever the option says now
             Notifications.focusHold = false;
-            if (saved.setDnd) Notifications.silent = saved.savedSilent || Notifications.dndUntil > Date.now();
+            if (saved.setDnd) Notifications.silent = saved.savedSilent || Notifications.dndUntil > Date.now() || Notifications.quietInWindow && !saved.quietOff;
             saved.setDnd = false;
             if (saved.startedPomodoro && TimerService.pomodoroRunning) TimerService.togglePomodoro();
             saved.startedPomodoro = false;

@@ -106,7 +106,8 @@ Singleton {
     }
 
     function disconnectWifiNetwork(): void {
-        if (active) disconnectProc.exec(["nmcli", "connection", "down", active.ssid]);
+        const device = root.pick(DeviceType.Wifi)?.name ?? ""; // the profile may have another name than the network
+        if (active) disconnectProc.exec(device ? ["nmcli", "device", "disconnect", device] : ["nmcli", "connection", "down", active.ssid]);
     }
 
     function openPublicWifiPortal() {

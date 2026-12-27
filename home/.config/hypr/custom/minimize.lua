@@ -52,6 +52,7 @@ function NXMIN.hide(addr, quiet)
     local w = get(addr)
     if not w or (w.workspace and w.workspace.name == LIMBO) then return end
     if quiet ~= false then tag(addr, "+nx-still") end
+    if w.pinned then hl.dispatch(hl.dsp.window.pin({ action = "disable", window = "address:" .. addr })) end -- a pinned window cannot leave its desktop
     hl.dispatch(hl.dsp.window.move({ workspace = LIMBO, follow = false, window = "address:" .. addr }))
     later(quiet ~= false and 120 or 1, function() if get(addr) then tag(addr, "-nx-hid"); tag(addr, "-nx-still") end end)
 end

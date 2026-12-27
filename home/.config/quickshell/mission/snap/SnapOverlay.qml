@@ -336,6 +336,7 @@ Scope {
         const unmax = `hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", window = "address:${addr}" })); `;
         if (key === "max") {
             focusStill(addr, `hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "set", window = "address:${addr}" })); `);
+            return; // Hyprland itself keeps the size from before
         } else {
             const r = fracRect(m, frac);
             Hyprland.dispatch(`function() ${fs ? unmax : ""}hl.plugin.snapdrag.place("${addr}", ${r.x}, ${r.y}, ${r.w}, ${r.h}) end`);

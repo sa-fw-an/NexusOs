@@ -15,7 +15,7 @@ Item {
     property bool renderMarkdown: true
     property bool enableMouseSelection: false
     property var segmentContent: ({})
-    property var messageData: {}
+    property var messageData: ({})
     property bool done: true
     property bool completed: false
 

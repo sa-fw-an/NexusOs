@@ -114,9 +114,9 @@ Item {
         ColumnLayout {
             required property int index
             readonly property bool cut: titleLabel.truncated
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            anchors.right: parent.right
+            anchors.verticalCenter: parent?.verticalCenter
+            anchors.left: parent?.left
+            anchors.right: parent?.right
             spacing: -4
             opacity: root.current === index ? 1 : 0
             visible: opacity > 0

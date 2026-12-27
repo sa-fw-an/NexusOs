@@ -534,7 +534,8 @@ def letter(path):
         box = mailbox.mbox(path, create=False)
         first = next(iter(box), None)
         return email.message_from_bytes(first.as_bytes() if first else b"", policy=email.policy.default), len(box)
-    return email.message_from_bytes(read(path), policy=email.policy.default), 1
+    with open(path, "rb") as f:
+        return email.message_from_binary_file(f, policy=email.policy.default), 1
 
 
 def parts(m):

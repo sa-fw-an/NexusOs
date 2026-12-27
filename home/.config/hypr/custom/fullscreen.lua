@@ -229,4 +229,26 @@ hl.on("window.close", function(w)
     end
 end)
 
+-- minimised: its empty space goes, the view returns to the desktop it came from
+hl.on("window.move_to_workspace", function(w)
+    local s = w and spaces[w.address]
+    if not s or not w.workspace or w.workspace.name ~= "special:minimized" then return end
+    spaces[w.address] = nil
+    save()
+    if s.inplace then return end
+    local here = hl.get_active_workspace()
+    if here and here.id == s.space and not others_on(s.space, w.address) then
+        hl.dispatch(hl.dsp.focus({ workspace = s.origin, on_current_monitor = true }))
+    end
+end)
+
+-- Mission Control gave desktops other numbers (map: old -> new)
+function NXSPACES_MOVE(map)
+    for _, s in pairs(spaces) do
+        s.origin = map[s.origin] or s.origin
+        s.space = map[s.space] or s.space
+    end
+    save()
+end
+
 load()
