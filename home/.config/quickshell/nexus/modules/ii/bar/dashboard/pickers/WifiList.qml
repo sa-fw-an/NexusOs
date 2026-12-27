@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import qs.services
+import qs.services.dashboard
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.widgets.surface
@@ -77,12 +78,15 @@ Card {
                                                    : Translation.tr("Press again to switch. SSH and Remote Desktop will drop."))
                     : row.failed ? (joiner.reason === "password" ? Translation.tr("Wrong password. Try again.")
                                   : joiner.reason === "gone" ? Translation.tr("Out of range now.") : Translation.tr("Couldn't connect. Try again."))
-                    : row.current ? Translation.tr("Connected")
+                    : row.current ? (Network.wifiStatus === "portal" ? Translation.tr("Sign in") : Translation.tr("Connected"))
                     : row.enterprise && !joiner.isSaved(row.modelData) ? Translation.tr("Needs a user name (not supported)")
                     : joiner.isSaved(row.modelData) ? Translation.tr("Saved") : ""
                 onClicked: {
                     if (root.joining) return;
-                    if (row.current) {
+                    if (row.current && Network.wifiStatus === "portal") {
+                        Network.openPublicWifiPortal();
+                        Dashboard.hide();
+                    } else if (row.current) {
                         if (Network.remoteAtRisk && !row.armedHere) { root.arm(row.modelData); return; }
                         root.armed = "";
                         Network.disconnectWifiNetwork();

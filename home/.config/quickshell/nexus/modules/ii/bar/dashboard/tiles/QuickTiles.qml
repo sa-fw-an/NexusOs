@@ -115,7 +115,10 @@ Item {
                 : Network.wifiStatus === "disconnected" ? Translation.tr("No network") : Translation.tr("On")
             on: Network.wifiEnabled
             // turning off cuts SSH / Remote Desktop: the picker opens and asks (Network.enableWifi)
-            onClicked: if (!Network.toggleWifi()) root.openPicker("wifi")
+            onClicked: {
+                if (Network.wifiStatus === "portal") { Network.openPublicWifiPortal(); Dashboard.hide(); }
+                else if (!Network.toggleWifi()) root.openPicker("wifi");
+            }
         }
     }
     Component {
