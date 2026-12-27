@@ -43,6 +43,7 @@ ShellRoot {
         LowPower.load()
         PolkitService.load() // before a reload ends the old shell: open password questions go over to the new one
         BluetoothSearch.load()
+        ScreenTime.load()
     }
 
 

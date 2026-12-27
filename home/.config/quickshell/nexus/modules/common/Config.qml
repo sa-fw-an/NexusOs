@@ -615,6 +615,13 @@ Singleton {
                 property string savePath: "" // only copy to clipboard when empty
             }
 
+            property JsonObject screenTime: JsonObject { // services/ScreenTime.qml
+                property bool enable: false
+                property int keepDays: 90
+                property list<string> excluded: [] // app ids that are never counted
+                property list<var> limits: [] // [{ app, minutes }]: a notification, once a day
+            }
+
             property JsonObject sounds: JsonObject {
                 property bool battery: false
                 property bool pomodoro: false

@@ -41,6 +41,7 @@ Singleton {
     property Component beatComponent: Component { BeatWidget {} }
     property Component chargeComponent: Component { ChargeWidget {} }
     property Component todayComponent: Component { TodayWidget {} }
+    property Component screenTimeComponent: Component { ScreenTimeWidget {} }
     property Component setupComponent: Component { DeskWidget { type: host?.instanceType ?? "" } } // a widget that only the current setup has
 
     readonly property var entries: ownEntries.concat(Setups.widgetTypes.map(t => Object.assign({ icon: "widgets", category: "Info", sizes: ["s", "m", "l"], description: "" }, t, { component: setupComponent })))
@@ -58,6 +59,8 @@ Singleton {
           description: Translation.tr("CPU, memory and disk. Large adds history graphs.") },
         { id: "charge", name: Translation.tr("Battery"), icon: "battery_android_full", category: "System", component: chargeComponent, sizes: ["s", "m"],
           description: Translation.tr("Charge, time left, power and battery health.") },
+        { id: "screenTime", name: Translation.tr("Screen time"), icon: "hourglass", category: "Info", component: screenTimeComponent, sizes: ["s", "m", "l"],
+          description: Translation.tr("How long you used your apps today, and when.") },
         { id: "network", name: Translation.tr("Network"), icon: "lan", category: "System", component: networkComponent, sizes: ["s", "m", "l"],
           description: Translation.tr("Live speed, Wi-Fi, addresses and the tunnel.") },
         { id: "serverStatus", name: Translation.tr("Server"), icon: "dns", category: "System", component: serverStatusComponent, sizes: ["s", "m", "l"],
