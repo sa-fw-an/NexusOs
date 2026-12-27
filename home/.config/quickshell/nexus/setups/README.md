@@ -16,6 +16,7 @@ Everything else (Spotlight, Mission Control, Settings, notifications centre, sho
 | `style`, `styleOverrides` | Base style (`scripts/colors/styles/<id>.json`) and token overrides on top (`"radius.scale": 1.2`). |
 | `config` | Values for the keys listed in `services/Setups.qml` (`configKeys`). |
 | `parts` | QML files for panels. `bar`, `dock`, `dashboard`, `notifications`, `osd` and `media` replace the usual panel; other names are additions. `scene` is an `Item` drawn on the wallpaper, under the clock and the widgets; its `clicked(x, y)` is called for a click on the desktop. |
+| `barPlaces` | Edges where its `bar` can be: `"top"`, `"bottom"`, `"left"`, `"right"`, the usual one first. Without it, all four. Settings offers only these. |
 | `lock` | QML file for the look of the lock screen, see below. Without it the usual one is shown. |
 | `faces` | Widget type to `{ "file", "boxes": { "s": [w, h], "m": .., "l": .. } }`. Without `boxes` the usual grid sizes apply. |
 | `widgetTypes` | Widgets that only this setup has: `{ "id", "name", "icon", "category", "sizes", "description" }`. Each needs a face. |
@@ -39,7 +40,7 @@ Colours, radii, fonts and durations come from `Appearance`. Files in a setup ref
 
 They are in `~/.config/nexusos/setups/my-<name>/`: `setup.json`, `preview.webp` and, if it came with one, `wallpaper.<ext>`.
 `setup.json` has `name`, `style`, `styleOverrides`, `config`, `widgets`, `wallpaper` and `base`, the id of the setup it was made from.
-All the rest (`parts`, `faces`, `widgetTypes`, `glass` and any key added later) is read from the base, so it is never copied. If the base
+All the rest (`parts`, `barPlaces`, `faces`, `widgetTypes`, `glass` and any key added later) is read from the base, so it is never copied. If the base
 is gone, the usual panels and widget styles are used.
 
 A shared setup (`.nexus-setup`) is a zip file with the same files. `scripts/setups/looks.py` writes and reads them and accepts values only:

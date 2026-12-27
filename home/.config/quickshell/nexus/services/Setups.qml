@@ -39,6 +39,18 @@ Singleton {
         return b ? { w: b[0], h: b[1] } : null;
     }
 
+    // ---- where the bar can be. Messages, volume and menus go by this setting, so it never names an edge without a bar.
+    readonly property var barPlaces: data.barPlaces ?? ["top", "bottom", "left", "right"]
+    readonly property string barPlace: Config.options.bar.vertical ? (Config.options.bar.bottom ? "right" : "left") : (Config.options.bar.bottom ? "bottom" : "top")
+    function setBarPlace(place: string): void {
+        Config.options.bar.vertical = place === "left" || place === "right";
+        Config.options.bar.bottom = place === "bottom" || place === "right";
+    }
+    function keepBar(): void { if (Config.ready && !root.barPlaces.includes(root.barPlace)) root.setBarPlace(root.barPlaces[0]); }
+    onBarPlacesChanged: Qt.callLater(root.keepBar)
+    onBarPlaceChanged: Qt.callLater(root.keepBar)
+    Connections { target: Config; function onReadyChanged() { Qt.callLater(root.keepBar); } }
+
     // ---- switching
     readonly property var configKeys: ["bar.vertical", "bar.bottom", "bar.cornerStyle", "bar.floatStyleShadow", "bar.borderless", "bar.showBackground", "bar.autoHide.enable",
         "dock.enable", "dock.pinnedOnStartup", "dock.hoverToReveal", "dock.height", "appearance.fakeScreenRounding",

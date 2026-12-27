@@ -8,19 +8,16 @@ SettingsPage {
     id: page
     title: Translation.tr("Top bar")
 
-    readonly property int position: (Config.options.bar.bottom ? 1 : 0) | (Config.options.bar.vertical ? 2 : 0)
-
     SettingsGroup {
         title: Translation.tr("Layout")
         SettingsRow {
             title: Translation.tr("Position")
+            subtitle: Setups.barPlaces.length < 4 ? Translation.tr("This setup has its own bar with its own place.") : ""
             SettingsSegmented {
-                options: [{ label: Translation.tr("Top"), value: 0 }, { label: Translation.tr("Bottom"), value: 1 }, { label: Translation.tr("Left"), value: 2 }, { label: Translation.tr("Right"), value: 3 }]
-                currentValue: page.position
-                onSelected: v => {
-                    Config.options.bar.bottom = (v & 1) !== 0;
-                    Config.options.bar.vertical = (v & 2) !== 0;
-                }
+                options: [{ label: Translation.tr("Top"), value: "top" }, { label: Translation.tr("Bottom"), value: "bottom" }, { label: Translation.tr("Left"), value: "left" }, { label: Translation.tr("Right"), value: "right" }]
+                    .filter(o => Setups.barPlaces.includes(o.value))
+                currentValue: Setups.barPlace
+                onSelected: v => Setups.setBarPlace(v)
             }
         }
         CfgSwitch {

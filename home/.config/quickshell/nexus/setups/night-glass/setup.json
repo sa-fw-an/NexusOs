@@ -14,6 +14,7 @@
     "background.widgets.skin": "flat",
     "background.widgets.clock.enable": false
   },
+  "barPlaces": ["left"],
   "parts": {
     "bar": "Bar.qml",
     "dashboard": "Panel.qml",

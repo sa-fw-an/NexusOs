@@ -11,6 +11,7 @@
     "appearance.fakeScreenRounding": 0,
     "background.widgets.clock.enable": false
   },
+  "barPlaces": ["left"],
   "parts": {
     "bar": "../fluid/Frame.qml",
     "dashboard": "../fluid/Merged.qml",

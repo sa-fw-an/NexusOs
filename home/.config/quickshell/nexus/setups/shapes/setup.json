@@ -6,6 +6,7 @@
     "bar.vertical": false, "bar.bottom": true, "bar.autoHide.enable": false, "dock.enable": false, "background.widgets.skin": "cookie",
     "background.widgets.clock.enable": true, "background.widgets.clock.style": "cookie", "background.widgets.clock.x": 139, "background.widgets.clock.y": 12
   },
+  "barPlaces": ["bottom", "top"],
   "parts": { "scene": "parts/Scene.qml", "bars": "parts/Bars.qml", "bar": "parts/Bar.qml" },
   "lock": "lock/Lock.qml",
   "faces": {

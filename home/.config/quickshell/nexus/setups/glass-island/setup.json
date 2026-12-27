@@ -14,6 +14,7 @@
     "background.widgets.skin": "flat",
     "background.widgets.clock.enable": false
   },
+  "barPlaces": ["top"],
   "parts": {
     "frame": "island/Frame.qml",
     "bar": "island/Bar.qml",
