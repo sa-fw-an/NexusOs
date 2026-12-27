@@ -331,7 +331,7 @@ ShellRoot {
             if (root.switchApp && !root.switchClass)
                 root.switchClass = root.allClients.filter(x => x.workspace.id === root.activeWs).sort((a, b) => a.focusHistoryID - b.focusHistoryID)[0]?.class ?? "";
             const all = root.switchApp ? root.allClients.concat(mini).filter(x => x.class === root.switchClass)
-                : root.allClients.filter(x => x.monitor === m.id && (!root.switchHere || x.workspace.id === root.activeWs)).concat(root.switchHere ? [] : mini);
+                : root.allClients.filter(x => !root.switchHere || x.workspace.id === root.activeWs).concat(root.switchHere ? [] : mini);
             all.sort((a, b) => a.focusHistoryID - b.focusHistoryID);   // most recent first
             const at = root.mru.indexOf(root.selAddr);                 // the chosen window closed: its neighbour is next
             root.mru = all.map(x => x.address);

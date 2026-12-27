@@ -97,7 +97,7 @@ Scope {
                                 say: String(num)
                                 name: Translation.tr("Desktop %1").arg(num)
                                 onPressed: desks.go(num)
-                                onWheel: by => desks.go(by > 0 ? '"-1"' : '"+1"')
+                                onWheel: by => Hyprland.dispatch(`function() NXG.step(${by > 0 ? -1 : 1}) end`)
                             }
                         }
                     }

@@ -213,7 +213,7 @@ PanelWindow {
             color: look.surface
             WorkspaceModel { id: ws; monitor: Hyprland.monitorFor(win.screen) }
             function go(id) { Hyprland.dispatch(`hl.dsp.focus({workspace = ${id}, on_current_monitor = true})`); }
-            WheelHandler { onWheel: e => desks.go(e.angleDelta.y > 0 ? '"-1"' : '"+1"') }
+            WheelHandler { onWheel: e => Hyprland.dispatch(`function() NXG.step(${e.angleDelta.y > 0 ? -1 : 1}) end`) }
             Row {
                 id: dots
                 anchors.centerIn: parent

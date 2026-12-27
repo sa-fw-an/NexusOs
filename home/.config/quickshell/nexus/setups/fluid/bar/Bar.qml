@@ -44,7 +44,7 @@ Item {
             if (steps === 0) return;
             turned -= steps * 120;
             if (event.y > workspaces.y && event.y < workspaces.y + workspaces.height)
-                Hyprland.dispatch(`hl.dsp.focus({workspace = "${steps > 0 ? "-1" : "+1"}", on_current_monitor = true})`);
+                Hyprland.dispatch(`function() NXG.step(${steps > 0 ? -1 : 1}) end`);
             else if (event.y < root.height / 2) steps > 0 ? Audio.incrementVolume() : Audio.decrementVolume();
             else if (root.brightness?.available) root.brightness.setBrightness(root.brightness.brightness + steps * 0.05);
         }

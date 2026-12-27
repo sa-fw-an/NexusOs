@@ -21,10 +21,10 @@ require("custom.snap")
 -- SUPER+scroll and CTRL+SUPER+[ / ] step to the previous/next desktop on the screen you're on.
 -- The defaults ("+1"/"-1" by id) jumped focus to whichever screen showed that desktop, e.g. the laptop
 -- panel while you work over Remote Desktop.
-for _, b in ipairs({ { "SUPER + mouse_down", "+1" }, { "SUPER + mouse_up", "-1" },
-                     { "CTRL + SUPER + BracketRight", "+1" }, { "CTRL + SUPER + BracketLeft", "-1" } }) do
+for _, b in ipairs({ { "SUPER + mouse_down", 1 }, { "SUPER + mouse_up", -1 },
+                     { "CTRL + SUPER + BracketRight", 1 }, { "CTRL + SUPER + BracketLeft", -1 } }) do
     pcall(hl.unbind, b[1])
-    hl.bind(b[1], hl.dsp.focus({ workspace = b[2], on_current_monitor = true }))
+    hl.bind(b[1], function() NXG.step(b[2]) end)  -- custom/gestures.lua
 end
 
 -- SUPER+L locks; so does SUPER+SHIFT+L (server mode: suspend is masked, so "Sleep" silently did nothing).

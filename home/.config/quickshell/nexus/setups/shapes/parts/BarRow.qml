@@ -179,7 +179,7 @@ Item {
                         onPressed: event => event.button === Qt.RightButton ? Hyprland.dispatch(`hl.dsp.event("mc:toggle")`) : desks.go(String(desk.number))
                         onWheel: event => {
                             const n = ScrollUtils.steps("desktops", "", event) * (ScrollUtils.natural(event) ? -1 : 1);
-                            for (let i = 0; i < Math.abs(n); i++) desks.go(n > 0 ? '"-1"' : '"+1"');
+                            for (let i = 0; i < Math.abs(n); i++) Hyprland.dispatch(`function() NXG.step(${n > 0 ? -1 : 1}) end`);
                         }
                         Accessible.role: Accessible.Button
                         Accessible.name: HyprlandData.deskName(desk.number)

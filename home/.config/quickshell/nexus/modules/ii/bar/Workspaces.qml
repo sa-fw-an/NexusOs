@@ -164,7 +164,7 @@ ButtonMouseArea {
         const n = ScrollUtils.steps("desktops", "", event) * (ScrollUtils.natural(event) ? -1 : 1);
         // like SUPER+scroll and a click on a dot: stays on this screen
         for (let i = 0; i < Math.abs(n); i++)
-            Hyprland.dispatch(`hl.dsp.focus({workspace = "${n > 0 ? "-1" : "+1"}", on_current_monitor = true})`);
+            Hyprland.dispatch(`function() NXG.step(${n > 0 ? -1 : 1}) end`);
     }
 
     // Indications

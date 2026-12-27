@@ -73,7 +73,7 @@ Capsule {
                     travel += event.angleDelta.y
                     const steps = Math.trunc(travel / 120)
                     travel -= steps * 120
-                    if (steps !== 0) root.go(steps > 0 ? '"-1"' : '"+1"')
+                    if (steps !== 0) Hyprland.dispatch(`function() NXG.step(${steps > 0 ? -1 : 1}) end`)
                 }
             }
 

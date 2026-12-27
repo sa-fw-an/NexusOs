@@ -48,6 +48,22 @@ function NXG.neighbour(by)
     return best
 end
 
+-- One desktop back (-1) or on (1), also to an empty one (SUPER+scroll, the wheel over the bar's desktops). A desktop of
+-- another screen is passed over: going to it from here would swap it with this one.
+function NXG.step(by)
+    if NXDESK and NXDESK.leave and NXDESK.leave() then return end
+    local here, mon = hl.get_active_workspace(), hl.get_active_monitor()
+    if not here or not mon or here.id < 1 then return end
+    local on, other = {}, {}
+    for _, m in ipairs(hl.get_monitors() or {}) do on[m.name] = m.name ~= mon.name end
+    for _, ws in ipairs(hl.get_workspaces() or {}) do
+        if ws.monitor and on[ws.monitor.name] then other[ws.id] = true end
+    end
+    local id = here.id + by
+    while other[id] do id = id + by end
+    if id > 0 then d(hl.dsp.focus({ workspace = id, on_current_monitor = true })) end
+end
+
 -- the next window of this desktop, in a fixed order, so that swiping goes through all of them
 function NXG.window(by)
     local ws, act = hl.get_active_workspace(), hl.get_active_window()

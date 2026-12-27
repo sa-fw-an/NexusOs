@@ -76,7 +76,7 @@ Open it with **Super+Tab** or a four-finger swipe up. The desktop strip runs alo
   - **Ctrl+1–9** sends the window to that desktop, and **Ctrl+0** to a new one;
   - **Shift+←/→** moves it one desktop, and **Shift+↑/↓** moves it to another screen;
   - Del closes the window, and **Ctrl+A** shows the windows of every screen.
-- **Alt+Tab** switches windows while you hold Alt. Alt+Shift+Tab goes back, and Esc cancels.
+- **Alt+Tab** switches windows, also those on other desktops and screens, while you hold Alt. Alt+Shift+Tab goes back, and Esc cancels.
 - **Alt+`** (the key above Tab) switches between the windows of the app you are using, on every desktop.
 - **Super+Shift+Tab** opens the workspace grid.
 
