@@ -41,11 +41,12 @@ Scope {
     property string msgIcon: ""
     property string msgTitle: ""
     property string msgValue: ""
+    property int msgTime: 0 // ms, 0 = as long as the sliders
     property bool msgArmed: false // quiet start: no OSD for the state services report while (re)loading
     Timer { running: true; interval: 3000; onTriggered: root.msgArmed = true }
-    function showMessage(icon, title, value) {
+    function showMessage(icon, title, value, time = 0) {
         if (!root.msgArmed || DynamicIsland.ownsOsd) return;
-        root.msgIcon = icon; root.msgTitle = title; root.msgValue = value;
+        root.msgIcon = icon; root.msgTitle = title; root.msgValue = value; root.msgTime = time;
         root.protectionMessage = "";
         root.currentIndicator = "message";
         GlobalStates.osdVolumeOpen = true;
@@ -57,6 +58,10 @@ Scope {
             const m = Audio.source?.audio?.muted ?? false;
             root.showMessage(m ? "mic_off" : "mic", Translation.tr("Microphone"), m ? Translation.tr("Muted") : Translation.tr("On"));
         }
+    }
+    Connections {
+        target: DynamicIsland
+        function onPlain(ev) { root.showMessage(ev.icon, ev.title, ev.subtitle, ev.duration); }
     }
     Connections {
         target: LockKeys
@@ -83,7 +88,7 @@ Scope {
 
     Timer {
         id: osdTimeout
-        interval: Config.options.osd.timeout
+        interval: root.currentIndicator === "message" && root.msgTime > 0 ? root.msgTime : Config.options.osd.timeout
         repeat: false
         running: false
         onTriggered: {

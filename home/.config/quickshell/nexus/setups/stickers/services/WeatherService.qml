@@ -1,0 +1,40 @@
+pragma Singleton
+import QtQuick
+import qs.services as Nexus
+import "../theme"
+
+QtObject {
+    id: root
+    readonly property var source: Nexus.Weather.data ?? ({})
+    readonly property bool available: Nexus.Weather.hasData
+    readonly property string place: Nexus.Weather.placeName
+    readonly property string description: root.available ? Nexus.Weather.conditionText : ""
+    readonly property int temperature: root.number(root.source.temp)
+    readonly property int feelsLike: root.number(root.source.tempFeelsLike)
+    readonly property int high: root.number(root.source.days?.[0]?.max)
+    readonly property int low: root.number(root.source.days?.[0]?.min)
+    readonly property string range: root.source.days?.length > 0 ? `${root.high}° / ${root.low}°` : ""
+    readonly property string glyph: root.available ? root.glyphOf(root.source.wCode, Nexus.Weather.isNight) : "󰅤"
+    // sun | night | cloud: the shape a sticker takes
+    readonly property string sky: ["󰖨", "󰖕"].includes(root.glyph) ? "sun" : ["󰖔", "󰼱"].includes(root.glyph) ? "night" : "cloud"
+    readonly property var ahead: {
+        const now = Nexus.DateTime.now, today = now.toDateString()
+        return (root.source.hours ?? []).filter(h => h.ts > now.getTime()).slice(0, 6).map(h => {
+            const at = new Date(h.ts), minutes = at.getHours() * 60 + at.getMinutes()
+            const night = minutes < Nexus.Weather.minutesOf(root.source.sunrise, 390) || minutes >= Nexus.Weather.minutesOf(root.source.sunset, 1080)
+            return { hour: String(at.getHours()).padStart(2, "0"), tomorrow: at.toDateString() !== today, temperature: root.number(h.temp), glyph: root.glyphOf(h.code, night), rain: h.rain ?? 0 }
+        })
+    }
+    function number(text: var): int { return Math.round(parseFloat(text)) || 0 }
+    function glyphOf(code: var, night: bool): string {
+        switch (Nexus.Weather.kindOf(code)) {
+        case "clear": return night ? "󰖔" : "󰖨"
+        case "partly": return night ? "󰼱" : "󰖕"
+        case "fog": return "󰖑"
+        case "rain": return [299, 302, 305, 308, 356, 359].includes(parseInt(code)) ? "󰖖" : "󰼳"
+        case "snow": return "󰼶"
+        case "thunder": return "󰙾"
+        default: return "󰖐"
+        }
+    }
+}

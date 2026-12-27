@@ -41,8 +41,10 @@ Singleton {
     property Component beatComponent: Component { BeatWidget {} }
     property Component chargeComponent: Component { ChargeWidget {} }
     property Component todayComponent: Component { TodayWidget {} }
+    property Component setupComponent: Component { DeskWidget { type: host?.instanceType ?? "" } } // a widget that only the current setup has
 
-    readonly property var entries: [
+    readonly property var entries: ownEntries.concat(Setups.widgetTypes.map(t => Object.assign({ icon: "widgets", category: "Info", sizes: ["s", "m", "l"], description: "" }, t, { component: setupComponent })))
+    readonly property var ownEntries: [
         { id: "bigTime", name: Translation.tr("Time"), icon: "schedule", category: "Time", component: bigTimeComponent, sizes: ["s", "m"],
           description: Translation.tr("The time in large digits, with the date.") },
         { id: "today", name: Translation.tr("Calendar"), icon: "calendar_month", category: "Time", component: todayComponent, sizes: ["s", "m", "l"],
@@ -235,6 +237,8 @@ Singleton {
         return all.includes(z) ? z : all.includes("m") ? "m" : "s";
     }
     function boxOf(type, size, skin) {
+        const own = skin === "setup" ? Setups.box(type, sizeOf(type, size)) : null;
+        if (own) return own;
         const one = cell, mid = cell + step, two = 2 * cell + gap, z = sizeOf(type, size);
         if (skin === "cookie" && entry(type)?.component) return z === "s" ? { w: one, h: one } : z === "m" ? { w: mid, h: mid } : { w: two, h: two };
         return z === "s" ? { w: one, h: one } : z === "m" ? { w: two, h: one } : { w: two, h: two };
@@ -479,7 +483,8 @@ Singleton {
     function globalSkin() { return Config.options.background.widgets.skin ?? "flat"; }
     function setGlobalSkin(name) { Config.options.background.widgets.skin = name; }
     // the widget's own style, else the shell theme's (Ink / Terminal / Pixel ask for "ink"), else the global one
-    function skinName(i) { return i?.skin || Appearance.style?.widgetSkin || globalSkin(); }
+    // the setup's own face, unless this widget was given another look
+    function skinName(i) { return i?.skin || (Setups.face(i?.type ?? "") !== "" ? "setup" : "") || Appearance.style?.widgetSkin || globalSkin(); }
     function skinOf(uid) { return skinName(instance(uid)); }
 
     // ---------------------------------------------------------------- menu + store + settings

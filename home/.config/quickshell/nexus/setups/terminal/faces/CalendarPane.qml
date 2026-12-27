@@ -1,0 +1,48 @@
+// From iNiR by snowarch (https://github.com/snowarch/inir), GPL-3.0-only
+// (families/ansi/modules/CalendarPane.qml).
+import QtQuick
+import qs.services
+import ".."
+
+Pane {
+    id: root
+    property int shift: 0
+    readonly property date now: DateTime.now
+    readonly property date first: new Date(now.getFullYear(), now.getMonth() + shift, 1)
+    readonly property int start: DateTime.calendarLocale.firstDayOfWeek % 7
+    readonly property int lead: (first.getDay() - start + 7) % 7
+    readonly property int weeks: Math.ceil((lead + new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()) / 7)
+    readonly property int step: Math.min(6, Math.floor(cols / 7))
+    readonly property var open: Todo.list.filter(t => !t.done)
+    title: Tui.say(Qt.locale().toString(first, "MMMM yyyy"))
+    WheelHandler { onWheel: e => root.shift += e.angleDelta.y > 0 ? -1 : 1 }
+    Grid {
+        id: grid
+        x: Math.floor((root.cols - root.step * 7) / 2) * Tui.cw
+        columns: 7
+        Repeater {
+            model: 7
+            T { required property int index; width: root.step * Tui.cw; horizontalAlignment: Text.AlignRight; rightPadding: root.step > 3 ? Tui.cw : 0; elide: Text.ElideNone; text: Tui.say(Qt.locale().dayName((root.start + index) % 7, Locale.ShortFormat)).slice(0, root.step > 4 ? 3 : 2); color: Tui.dim }
+        }
+        Repeater {
+            model: root.weeks * 7
+            Item {
+                id: day
+                required property int index
+                readonly property date date: new Date(root.first.getFullYear(), root.first.getMonth(), index - root.lead + 1)
+                readonly property bool today: date.toDateString() === root.now.toDateString()
+                width: root.step * Tui.cw; height: Tui.ch
+                Rectangle { visible: day.today; anchors { right: parent.right; rightMargin: root.step > 3 ? Tui.cw / 2 : -Tui.cw / 2 } width: 3 * Tui.cw; height: Tui.ch; color: Tui.accent }
+                T { width: parent.width; horizontalAlignment: Text.AlignRight; rightPadding: root.step > 3 ? Tui.cw : 0; text: day.date.getDate(); font.bold: day.today; color: day.today ? Tui.overAccent : day.date.getMonth() !== root.first.getMonth() ? Tui.line : Tui.fg }
+            }
+        }
+    }
+    Column {
+        y: (root.weeks + 2) * Tui.ch
+        width: parent.width
+        Repeater {
+            model: root.open.slice(0, Math.max(0, root.rows - root.weeks - 2))
+            T { required property var modelData; width: parent.width; text: "- " + modelData.content; color: Tui.soft }
+        }
+    }
+}

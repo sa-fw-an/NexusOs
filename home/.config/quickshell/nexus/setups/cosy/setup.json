@@ -1,0 +1,49 @@
+{
+  "name": "Cosy",
+  "about": "The wallpaper in an arch over its own dark copy, glass cards for tasks, notes and time around it, and wide sound bars with a reflection.",
+  "style": "nexusos",
+  "glass": true,
+  "config": {
+    "bar.vertical": false, "bar.bottom": false, "bar.showBackground": false, "bar.borderless": false, "bar.autoHide.enable": false,
+    "dock.enable": true, "dock.pinnedOnStartup": false, "dock.hoverToReveal": true,
+    "background.widgets.skin": "cookie", "background.widgets.clock.enable": false
+  },
+  "parts": { "scene": "parts/Scene.qml", "bars": "parts/Bars.qml" },
+  "faces": {
+    "bigTime": { "file": "faces/DigitsFace.qml", "boxes": { "s": [248, 248], "m": [424, 160] } },
+    "beat": { "file": "../shapes/faces/MediaFace.qml", "boxes": { "s": [336, 160], "m": [424, 160], "l": [424, 424] } },
+    "sky": { "file": "../shapes/faces/WeatherFace.qml", "boxes": { "s": [160, 160], "m": [424, 160], "l": [424, 248] } },
+    "vitals": { "file": "../shapes/faces/StatsFace.qml", "boxes": { "s": [160, 160], "m": [424, 160], "l": [160, 512] } },
+    "today": { "file": "../shapes/faces/CalendarFace.qml", "boxes": { "s": [160, 160], "m": [336, 160], "l": [336, 336] } },
+    "cosyTodo": { "file": "faces/TodoFace.qml", "boxes": { "m": [248, 248], "l": [336, 336] } },
+    "cosyNotes": { "file": "faces/NotesFace.qml", "boxes": { "m": [248, 248], "l": [336, 336] } },
+    "cosyWorld": { "file": "faces/WorldFace.qml", "boxes": { "m": [248, 248] } },
+    "cosyTimers": { "file": "faces/TimersFace.qml", "boxes": { "s": [160, 160], "m": [424, 160], "l": [160, 512] } },
+    "cosyLyrics": { "file": "faces/LyricsFace.qml", "boxes": { "m": [248, 248], "l": [336, 336] } },
+    "cosyUser": { "file": "../shapes/faces/UserFace.qml", "boxes": { "s": [160, 160], "m": [336, 160], "l": [336, 248] } },
+    "cosyPicture": { "file": "../shapes/faces/PictureFace.qml", "boxes": { "s": [160, 160], "m": [248, 248], "l": [336, 336] } }
+  },
+  "widgetTypes": [
+    { "id": "cosyTodo", "name": "To-do", "icon": "checklist", "category": "Info", "sizes": ["m", "l"], "description": "The tasks of the Board. Tick them, or add one with the plus." },
+    { "id": "cosyNotes", "name": "Notes", "icon": "edit_note", "category": "Info", "sizes": ["m", "l"], "description": "The note pad of the Board, a card for each line." },
+    { "id": "cosyWorld", "name": "World clock", "icon": "public", "category": "Time", "sizes": ["m"], "description": "The time here and in four places that you choose." },
+    { "id": "cosyTimers", "name": "Timers", "icon": "timer", "category": "Time", "sizes": ["s", "m", "l"], "description": "Focus timer, stopwatch and countdown." },
+    { "id": "cosyLyrics", "name": "Lyrics", "icon": "lyrics", "category": "Media", "sizes": ["m", "l"], "description": "The lyrics of the song that plays." },
+    { "id": "cosyUser", "name": "User", "icon": "account_circle", "category": "Info", "sizes": ["s", "m", "l"], "description": "Your picture and name, with lock, settings and power." },
+    { "id": "cosyPicture", "name": "Picture", "icon": "imagesmode", "category": "Info", "sizes": ["s", "m", "l"], "description": "A picture in a shape. Drop a picture file on it to change it." }
+  ],
+  "widgets": [
+    { "type": "cosyUser", "x": 396, "y": 56, "size": "m" },
+    { "type": "bigTime", "x": 748, "y": 56, "size": "m" },
+    { "type": "today", "x": 1188, "y": 56, "size": "m" },
+    { "type": "vitals", "x": 132, "y": 232, "size": "m" },
+    { "type": "cosyTodo", "x": 44, "y": 408, "size": "m" },
+    { "type": "cosyWorld", "x": 308, "y": 408, "size": "m" },
+    { "type": "cosyTimers", "x": 132, "y": 672, "size": "m" },
+    { "type": "sky", "x": 1364, "y": 232, "size": "m" },
+    { "type": "cosyLyrics", "x": 1364, "y": 408, "size": "m" },
+    { "type": "cosyNotes", "x": 1628, "y": 408, "size": "m" },
+    { "type": "beat", "x": 1364, "y": 672, "size": "m" }
+  ],
+  "wallpaper": { "file": "NexusOS/wallhaven-w53elq.jpg", "sha256": "9733365cc93beeb781c82adda4282a0a8d2d6611b73853efc45e0992f7bf674b" }
+}

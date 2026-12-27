@@ -1,7 +1,10 @@
 import QtQuick
+import QtQml
 import Quickshell
+import qs
 
 import qs.modules.common
+import qs.services
 import qs.modules.ii.background
 import qs.modules.ii.bar
 import qs.modules.ii.bar.standalone
@@ -29,19 +32,29 @@ import qs.modules.ii.verticalBar
 import qs.modules.ii.wallpaperSelector
 
 Scope {
-    PanelLoader { extraCondition: !Config.options.bar.vertical; component: Bar {} }
-    PanelLoader { component: StandaloneDashboard {} }
+    // The current setup's own panels (services/Setups.qml). One named bar, dock, dashboard, notifications, osd or media
+    // stands in for the usual one; any other name is an addition.
+    Instantiator {
+        model: Setups.parts
+        delegate: LazyLoader {
+            required property var modelData
+            active: Config.ready && GlobalStates.desktopGateOpen
+            source: modelData.url
+        }
+    }
+    PanelLoader { extraCondition: !Config.options.bar.vertical && !Setups.has("bar"); component: Bar {} }
+    PanelLoader { extraCondition: !Setups.has("dashboard"); component: StandaloneDashboard {} }
     PanelLoader { component: Background {} }
     PanelLoader { component: Cheatsheet {} }
     PanelLoader { component: CaptureBar {} } // SUPER+SHIFT+5 screenshot / recording toolbar
     PanelLoader { component: DisplayModePanel {} }
-    PanelLoader { extraCondition: Config.options.dock.enable; component: Dock {} }
+    PanelLoader { extraCondition: Config.options.dock.enable && !Setups.has("dock"); component: Dock {} }
     PanelLoader { component: FocusMode {} }
     PanelLoader { component: NightServer {} }
     PanelLoader { ungated: true; component: Lock {} }
-    PanelLoader { component: MediaControls {} }
-    PanelLoader { component: NotificationPopup {} }
-    PanelLoader { component: OnScreenDisplay {} }
+    PanelLoader { extraCondition: !Setups.has("media"); component: MediaControls {} }
+    PanelLoader { extraCondition: !Setups.has("notifications"); component: NotificationPopup {} }
+    PanelLoader { extraCondition: !Setups.has("osd"); component: OnScreenDisplay {} }
     PanelLoader { component: OnScreenKeyboard {} }
     PanelLoader { component: OpenWith {} } // nexus-open: a file or link without a program
     PanelLoader { component: Overlay {} }
@@ -52,6 +65,6 @@ Scope {
     PanelLoader { component: SessionScreen {} }
     PanelLoader { extraCondition: Config.options.sidebar.left?.enable ?? false; component: SidebarLeft {} } // off by default
     PanelLoader { extraCondition: Config.options.sidebar.right?.enable ?? false; component: SidebarRight {} } // Dashboard instead
-    PanelLoader { extraCondition: Config.options.bar.vertical; component: VerticalBar {} }
+    PanelLoader { extraCondition: Config.options.bar.vertical && !Setups.has("bar"); component: VerticalBar {} }
     PanelLoader { component: WallpaperSelector {} }
 }

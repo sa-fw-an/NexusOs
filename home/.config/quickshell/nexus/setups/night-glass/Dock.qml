@@ -1,0 +1,169 @@
+// From iNiR by snowarch (https://github.com/snowarch/inir), GPL-3.0-only
+// (families/nihil/dock/NihilDock.qml): a small sheet of glass with the apps, and the key to all of them at its end.
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Io
+import Quickshell.Wayland
+import qs
+import qs.services
+import qs.services.core
+import qs.modules.common
+import qs.modules.common.motion
+import qs.modules.ii.dock
+
+Scope {
+    id: root
+    property bool alone: false // the usual panel is still there for a moment after a switch, with the same names
+    Timer { running: true; interval: 600; onTriggered: root.alone = true }
+    Apps { id: apps }
+    IpcHandler {
+        enabled: root.alone
+        target: "dock"
+        function reindexIcons(): string { return "ok"; }
+        function iconTheme(): string { return ""; }
+    }
+    Variants {
+        model: Config.options.dock.enable ? Screens.screens.filter(s => Config.options.dock.showOn !== "primary" || s.name === ActiveScreen.name) : []
+        LazyLoader {
+            id: slot
+            required property var modelData
+            active: !GlobalStates.screenLocked
+            component: PanelWindow {
+                id: win
+                screen: slot.modelData
+                readonly property int workspace: Hyprland.monitorFor(screen)?.activeWorkspace?.id ?? -1
+                readonly property var windows: HyprlandData.windowList.filter(w => w.workspace?.id === win.workspace && !w.hidden)
+                readonly property real top: (screen?.height ?? 1080) - dock.full
+                // a window in the way: one that reaches down to the dock and under it
+                readonly property bool blocked: windows.some(w => w.fullscreen > 0 || (w.at[1] + w.size[1] - (screen?.y ?? 0) > win.top
+                    && w.at[0] - (screen?.x ?? 0) < (win.screen.width + 62 + dock.width) / 2 && w.at[0] + w.size[0] - (screen?.x ?? 0) > (win.screen.width + 62 - dock.width) / 2))
+                readonly property bool pinned: Config.options.dock.pinnedOnStartup && !Config.options.dock.smartHide
+                property bool near: false
+                readonly property bool out: pinned || !blocked || near || menu.open
+                color: "transparent"
+                exclusionMode: pinned ? ExclusionMode.Normal : ExclusionMode.Ignore
+                exclusiveZone: pinned ? dock.full : 0
+                WlrLayershell.namespace: "nexus-setup-dock-blur"
+                WlrLayershell.layer: WlrLayer.Top
+                WlrLayershell.keyboardFocus: menu.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+                anchors.bottom: true
+                implicitWidth: Math.min(screen?.width ?? 1920, Math.max(700, dock.width + 200))
+                implicitHeight: 340
+                mask: Region { regions: menu.open ? [whole] : [shape] }
+                Region { id: whole; item: all }
+                Region { id: shape; item: reach }
+                Item { id: all; anchors.fill: parent }
+                MouseArea { anchors.fill: parent; enabled: menu.open; acceptedButtons: Qt.LeftButton | Qt.RightButton; onClicked: menu.close() }
+
+                Item { // what the pointer can reach: the dock, or the edge it waits behind
+                    id: reach
+                    anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+                    width: dock.width + (win.out ? 0 : 60)
+                    height: Math.max(dock.height, Config.options.dock.hoverToReveal ? Math.max(2, Config.options.dock.hoverRegionHeight) : 0)
+                    HoverHandler { onHoveredChanged: { if (hovered) { away.stop(); if (Config.options.dock.hoverToReveal) win.near = true; } else away.restart(); } }
+                    Timer { id: away; interval: 350; onTriggered: win.near = false }
+                }
+                Item {
+                    id: dock
+                    readonly property real icon: Math.max(28, Math.min(60, Config.options.dock.height * 0.58))
+                    readonly property real tall: icon + 20
+                    readonly property real full: tall + 10
+                    property real gone: win.out ? 0 : 1
+                    width: row.width + 28
+                    height: win.out ? full : 6
+                    anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+                    Behavior on gone { Anim { type: Anim.SlowSpatial } }
+                    Behavior on width { Anim { type: Anim.DefaultSpatial } }
+                    Glass {
+                        y: dock.height - dock.full + (dock.full + 30) * dock.gone
+                        width: parent.width; height: dock.tall
+                        radius: 20
+                        visible: dock.gone < 0.99
+                        Row {
+                            id: row
+                            x: 14
+                            y: 8
+                            height: dock.icon + 6
+                            spacing: 10
+                            Repeater {
+                                    model: ScriptModel { values: apps.list; objectProp: "key" }
+                                    Slot {
+                                        id: slotItem
+                                        required property var modelData
+                                        name: apps.name(modelData)
+                                        running: modelData.windows.length
+                                        focused: modelData.windows.some(w => w.activated)
+                                        onUsed: apps.activate(modelData)
+                                        onMore: menu.show([
+                                            { text: Translation.tr("New window"), icon: "add", action: () => apps.launch(slotItem.modelData) },
+                                            { text: slotItem.modelData.pinned ? Translation.tr("Unpin") : Translation.tr("Pin"), icon: "keep", action: () => apps.togglePin(slotItem.modelData) },
+                                            { separator: true },
+                                            { text: Translation.tr("Close"), icon: "close", enabled: slotItem.running > 0, action: () => apps.closeAll(slotItem.modelData) }
+                                        ], slotItem.mapToItem(all, slotItem.width / 2, 0).x, all.height - dock.full - 6)
+                                        DockIcon { width: dock.icon; height: width; anchors.centerIn: parent; restSize: width; maxSize: width; source: apps.icon(slotItem.modelData); dark: Look.dark }
+                                    }
+                            }
+                            Rectangle { width: 1; height: dock.icon * 0.55; y: (dock.icon - height) / 2; color: Look.fillHover }
+                            Slot { name: Translation.tr("Apps"); onUsed: Desk.flip(win.screen?.name ?? "", "apps"); Icon { anchors.centerIn: parent; text: "apps"; size: dock.icon * 0.5 } }
+                        }
+                    }
+                }
+                Rectangle { // the name over the icon under the pointer
+                    id: tip
+                    property var over: null
+                    visible: opacity > 0
+                    opacity: over && win.out && !menu.open ? 1 : 0
+                    Behavior on opacity { Anim { type: Anim.FastEffects } }
+                    property string text: ""
+                    property real middle: 0
+                    onOverChanged: if (over) { text = over.name; middle = over.mapToItem(all, over.width / 2, 0).x; }
+                    x: Math.round(middle - width / 2)
+                    y: all.height - dock.full - height - 6
+                    width: tipText.implicitWidth + 24; height: 28; radius: 14
+                    color: Qt.alpha(Look.ground, 0.92)
+                    Words { id: tipText; anchors.centerIn: parent; text: tip.text; size: 12.5 }
+                }
+                DockMenu { id: menu }
+
+                component Slot: Item {
+                    id: cell
+                    property string name: ""
+                    property int running: 0
+                    property bool focused: false
+                    default property alias inner: art.data
+                    signal used()
+                    signal more()
+                    width: dock.icon + 4; height: dock.icon + 6
+                    Item {
+                        id: art
+                        width: parent.width; height: dock.icon
+                        scale: press.pressed ? 0.92 : 1
+                        y: press.containsMouse ? -3 : 0
+                        Behavior on y { Anim { type: Anim.FastSpatial } }
+                        Behavior on scale { Anim { type: Anim.FastSpatial } }
+                    }
+                    Rectangle {
+                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: -1 }
+                        visible: cell.running > 0
+                        width: cell.focused ? 14 : 4; height: 4; radius: 2
+                        color: cell.focused ? Look.ink : Look.second
+                        Behavior on width { Anim { type: Anim.FastSpatial } }
+                    }
+                    MouseArea {
+                        id: press
+                        anchors { fill: parent; margins: -4 }
+                        hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        cursorShape: Qt.PointingHandCursor
+                        onContainsMouseChanged: { if (containsMouse) tip.over = cell; else if (tip.over === cell) tip.over = null; }
+                        onClicked: mouse => mouse.button === Qt.RightButton ? cell.more() : cell.used()
+                    }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: cell.name
+                    Accessible.onPressAction: cell.used()
+                }
+            }
+        }
+    }
+}

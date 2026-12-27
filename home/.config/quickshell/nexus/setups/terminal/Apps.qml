@@ -1,0 +1,54 @@
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Wayland
+import qs.services
+import qs.modules.common
+import qs.modules.common.themeicons
+
+// Pinned and running apps.
+QtObject {
+    id: root
+    readonly property var pinned: Config.options.dock.pinnedApps ?? []
+    readonly property var list: {
+        const ignored = (Config.options.dock.ignoredAppRegexes ?? []).map(p => new RegExp(p, "i")), out = [], byKey = {};
+        const add = (id, pinned) => {
+            const key = id.toLowerCase();
+            if (!byKey[key]) { byKey[key] = { key: key, id: id, pinned: pinned, windows: [] }; out.push(byKey[key]); }
+            return byKey[key];
+        };
+        for (const id of root.pinned) add(id, true);
+        for (const t of ToplevelManager.toplevels.values) if (t.appId && !ignored.some(r => r.test(t.appId))) add(t.appId, false).windows.push(t);
+        return out;
+    }
+    function entry(app) { return DesktopEntries.heuristicLookup(app.id); }
+    function name(app) { return root.entry(app)?.name ?? app.id; }
+    function icon(app) {
+        const own = root.entry(app)?.icon ?? "";
+        if (own.startsWith("/")) return "file://" + own;
+        return (own !== "" ? ThemeIcons.path(own, true) : "") || ThemeIcons.path(AppSearch.guessIcon(app.id), true) || ThemeIcons.path("application-x-executable", true);
+    }
+    function address(t) { const a = t?.HyprlandToplevel?.address; return a ? `0x${a}` : ""; }
+    function launch(app) { root.entry(app)?.execute(); }
+    // the window used last; the one before it when that one is in front already
+    function activate(app) {
+        if (app.windows.length === 0) { root.launch(app); return; }
+        const all = app.windows.map(t => ({ at: root.address(t), front: t.activated, age: HyprlandData.windowByAddress[root.address(t)]?.focusHistoryID ?? 999 })).sort((a, b) => a.age - b.age);
+        const next = all.find(w => !w.front && w.at !== "");
+        if (next && (all.length > 1 || !all[0].front)) root.focus(next.at);
+    }
+    function focus(at) {
+        let lua = `function() local nw = hl.get_config("cursor.no_warps"); hl.config({ cursor = { no_warps = true } }); if NXDESK then NXDESK.leave() end; `;
+        const put = `hl.dispatch(hl.dsp.focus({ window = "address:${at}" })); hl.dispatch(hl.dsp.window.bring_to_top()); `;
+        const ws = HyprlandData.activeWorkspace?.id ?? 1;
+        if (HyprlandData.windowByAddress[at]?.workspace?.name === "special:minimized")
+            lua += `if NXMIN then NXMIN.restore("${at}") else hl.dispatch(hl.dsp.window.move({ workspace = "${ws > 0 ? ws : "e+0"}", follow = false, window = "address:${at}" })); ${put} end; `;
+        else lua += ActiveScreen.bringLua(at) + put;
+        Hyprland.dispatch(lua + `hl.config({ cursor = { no_warps = nw } }) end`);
+    }
+    function togglePin(app) {
+        const now = Array.from(root.pinned);
+        Config.options.dock.pinnedApps = now.some(i => i.toLowerCase() === app.key) ? now.filter(i => i.toLowerCase() !== app.key) : [...now, app.id];
+    }
+    function closeAll(app) { for (const t of app.windows) t.close(); }
+}

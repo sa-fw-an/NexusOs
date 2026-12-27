@@ -1,0 +1,26 @@
+{
+  "name": "Night Glass",
+  "about": "A slim bar at the left edge, one large sheet of smoked glass with everything on it, and a small dock. Dark and calm.",
+  "style": "glass",
+  "styleOverrides": {},
+  "config": {
+    "bar.vertical": true,
+    "bar.bottom": false,
+    "bar.autoHide.enable": false,
+    "dock.enable": true,
+    "dock.pinnedOnStartup": false,
+    "dock.hoverToReveal": true,
+    "appearance.fakeScreenRounding": 0,
+    "background.widgets.skin": "flat",
+    "background.widgets.clock.enable": false
+  },
+  "parts": {
+    "bar": "Bar.qml",
+    "dashboard": "Panel.qml",
+    "dock": "Dock.qml"
+  },
+  "faces": {},
+  "widgetTypes": [],
+  "widgets": [],
+  "wallpaper": { "file": "iNiR/wallhaven-rqy6zm.png", "sha256": "f46f231de7d0f8ec6eca081add8ec4f8965172709bff4eb37d444dac68bc9c4c" }
+}

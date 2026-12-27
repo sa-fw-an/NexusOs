@@ -28,7 +28,7 @@ Singleton {
 
     property bool stopwatchRunning: Persistent.states.timer.stopwatch.running
     property int stopwatchTime: 0
-    property int stopwatchStart: Persistent.states.timer.stopwatch.start
+    property real stopwatchStart: Persistent.states.timer.stopwatch.start
     property var stopwatchLaps: Persistent.states.timer.stopwatch.laps
 
     // General
@@ -90,11 +90,9 @@ Singleton {
     onPomodoroRunningChanged: if (pomodoroRunning) refreshPomodoro()
 
     function togglePomodoro() {
+        // the start time first: `running` refreshes at once, and an old start would end the lap
+        if (!pomodoroRunning) Persistent.states.timer.pomodoro.start = getCurrentTimeInSeconds() + pomodoroSecondsLeft - pomodoroLapDuration;
         Persistent.states.timer.pomodoro.running = !pomodoroRunning;
-        if (Persistent.states.timer.pomodoro.running) {
-            // Start/Resume
-            Persistent.states.timer.pomodoro.start = getCurrentTimeInSeconds() + pomodoroSecondsLeft - pomodoroLapDuration;
-        }
     }
 
     function resetPomodoro() {
@@ -133,8 +131,8 @@ Singleton {
 
     function stopwatchResume() {
         if (stopwatchTime === 0) Persistent.states.timer.stopwatch.laps = [];
-        Persistent.states.timer.stopwatch.running = true;
         Persistent.states.timer.stopwatch.start = getCurrentTimeIn10ms() - stopwatchTime;
+        Persistent.states.timer.stopwatch.running = true;
     }
 
     function stopwatchReset() {

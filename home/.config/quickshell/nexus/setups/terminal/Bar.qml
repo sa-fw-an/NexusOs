@@ -1,0 +1,181 @@
+// From iNiR by snowarch (https://github.com/snowarch/inir), GPL-3.0-only
+// (families/ansi/bar/BarLine.qml): one line of text along the top.
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Io
+import Quickshell.Wayland
+import qs
+import qs.services
+import qs.services.core
+import qs.services.dashboard
+import qs.services.island
+import qs.services.media
+import qs.modules.common
+import qs.modules.common.models
+import qs.modules.ii.bar
+
+Scope {
+    id: root
+    readonly property var wanted: Config.options.bar.screenList ?? []
+    property bool alone: false // the usual bar is still there for a moment after a switch, with the same names
+    Timer { running: true; interval: 600; onTriggered: root.alone = true }
+    IpcHandler {
+        enabled: root.alone
+        target: "bar"
+        function toggle(): void { GlobalStates.setBar(!GlobalStates.barOpen, "ipc"); }
+        function close(): void { GlobalStates.setBar(false, "ipc"); }
+        function open(): void { GlobalStates.setBar(true, "ipc"); }
+        function state(): string {
+            return JSON.stringify({ open: GlobalStates.barOpen, hiddenBy: GlobalStates.barHiddenBy, hiddenForS: GlobalStates.barHiddenAt > 0 ? Math.round((Date.now() - GlobalStates.barHiddenAt) / 1000) : 0 });
+        }
+    }
+    GlobalShortcut { name: "barToggle"; description: "Toggles bar on press"; onPressed: GlobalStates.setBar(!GlobalStates.barOpen, "user") }
+    GlobalShortcut { name: "barOpen"; description: "Opens bar on press"; onPressed: GlobalStates.setBar(true, "user") }
+    GlobalShortcut { name: "barClose"; description: "Closes bar on press"; onPressed: GlobalStates.setBar(false, "user") }
+    LazyLoader {
+        activeAsync: Dashboard.built && GlobalStates.barOpen
+        readonly property bool now: Dashboard.mapped
+        onNowChanged: if (now) active = true
+        component: DashboardPanel {
+            screen: Screens.screens.find(s => s.name === Dashboard.screenName) ?? ActiveScreen.screen
+            fromClock: false
+        }
+    }
+    Connections { // the Dashboard's music page stands in for the media card
+        target: MediaIsland
+        function onOpenChanged() {
+            if (!MediaIsland.open) return;
+            const name = MediaIsland.screenName || ActiveScreen.name;
+            Qt.callLater(() => { MediaIsland.hide(); MediaIsland.closed(); Dashboard.show(name, "media"); });
+        }
+    }
+    Variants {
+        model: root.wanted.length === 0 ? Screens.screens : Screens.screens.filter(s => root.wanted.includes(s.name))
+        LazyLoader {
+            id: slot
+            required property var modelData
+            active: GlobalStates.barOpen && !GlobalStates.screenLocked
+            component: PanelWindow {
+                id: win
+                screen: slot.modelData
+                readonly property string output: screen?.name ?? ""
+                readonly property var event: output === ActiveScreen.name ? DynamicIsland.current : null
+                onEventChanged: if (!event && output === ActiveScreen.name) DynamicIsland.closed()
+                readonly property var sound: Audio.sink?.audio ?? null
+                readonly property real volume: sound?.muted ?? true ? 0 : Math.min(1, sound.volume)
+                color: Tui.ground
+                WlrLayershell.namespace: "nexus-setup-bar"
+                WlrLayershell.layer: WlrLayer.Top
+                anchors { top: true; left: true; right: true }
+                implicitHeight: Tui.ch + 9
+                Component.onCompleted: GlobalFocusGrab.addPersistent(win)
+                Component.onDestruction: GlobalFocusGrab.removePersistent(win)
+                component Sep: Rectangle { width: 1; height: Tui.size; anchors.verticalCenter: parent.verticalCenter; color: Tui.line }
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Tui.line }
+
+                Row {
+                    id: left
+                    x: 8
+                    height: parent.height - 1
+                    spacing: Tui.cw
+                    Do { anchors.verticalCenter: parent.verticalCenter; say: "nexus"; on: true; name: Translation.tr("Apps"); onPressed: Hyprland.dispatch('hl.dsp.global("spotlight:apps")') }
+                    Sep {}
+                    Row {
+                        id: desks
+                        anchors.verticalCenter: parent.verticalCenter
+                        WorkspaceModel { id: ws; monitor: Hyprland.monitorFor(win.screen) }
+                        function go(id) { Hyprland.dispatch(`hl.dsp.focus({workspace = ${id}, on_current_monitor = true})`); }
+                        Repeater {
+                            model: ws.shownCount
+                            Do {
+                                required property int index
+                                readonly property int num: ws.getWorkspaceIdAt(index)
+                                visible: num === ws.activeWorkspace || (ws.occupied[index] ?? false) || index < 3
+                                on: num === ws.activeWorkspace
+                                tone: ws.occupied[index] ? Tui.fg : Tui.dim
+                                say: String(num)
+                                name: Translation.tr("Desktop %1").arg(num)
+                                onPressed: desks.go(num)
+                                onWheel: by => desks.go(by > 0 ? '"-1"' : '"+1"')
+                            }
+                        }
+                    }
+                    Sep { visible: title.visible }
+                    T { id: title; visible: text !== "" && !win.event; anchors.verticalCenter: parent.verticalCenter; readonly property var front: ToplevelManager.activeToplevel; text: front?.activated ? front.title : ""; color: Tui.dim; width: Math.min(implicitWidth, Math.max(0, win.width * 0.5 - left.x - x - 170)) }
+                }
+
+                Do { // the time, or for a moment what just happened
+                    id: middle
+                    anchors.centerIn: parent
+                    visible: !win.event
+                    say: Tui.say(Qt.locale().toString(DateTime.now, "ddd d MMM")) + "  " + DateTime.time.toLowerCase()
+                    tone: Tui.fg
+                    name: Translation.tr("Dashboard")
+                    onPressed: Dashboard.toggle(win.output)
+                }
+                Rectangle {
+                    id: news
+                    visible: !!win.event
+                    anchors.centerIn: parent
+                    readonly property var e: win.event
+                    readonly property bool line: (e?.value ?? -1) >= 0 && (e.value < 1 || !!e.slider)
+                    width: words.width + 4 * Tui.cw; height: parent.height - 1
+                    color: hover.containsMouse ? Tui.hover : "transparent"
+                    MouseArea { id: hover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onContainsMouseChanged: DynamicIsland.hold = containsMouse; onClicked: DynamicIsland.runAction() }
+                    Row {
+                        id: words
+                        anchors.centerIn: parent
+                        spacing: Tui.cw
+                        readonly property color tone: news.e?.accent === "error" ? Tui.red : Tui.accent
+                        T { text: ">"; color: words.tone; font.bold: true }
+                        T { text: Tui.say(news.e?.title ?? ""); font.bold: true; width: Math.min(implicitWidth, 30 * Tui.cw) }
+                        Gauge { visible: news.line; width: 20 * Tui.cw; value: news.e?.value ?? 0; tone: words.tone }
+                        T { text: news.e?.subtitle ?? ""; visible: text !== ""; color: Tui.soft; width: Math.min(implicitWidth, 40 * Tui.cw) }
+                        T { text: news.e?.action?.label ? `[${Tui.say(news.e.action.label)}]` : ""; visible: text !== ""; color: Tui.accent }
+                    }
+                }
+
+                Row {
+                    id: right
+                    anchors { right: parent.right; rightMargin: 8 }
+                    height: parent.height - 1
+                    spacing: Tui.cw
+                    Do {
+                        visible: MediaIsland.hasMedia && win.width > 1300 && !win.event
+                        anchors.verticalCenter: parent.verticalCenter
+                        boxed: false
+                        readonly property string song: [MediaIsland.mediaTitle, MediaIsland.player?.trackArtist ?? ""].filter(x => x !== "").join(" - ")
+                        say: (MediaIsland.playing ? "|> " : "|| ") + (song.length > 38 ? song.slice(0, 37).trim() + "\u2026" : song)
+                        name: song
+                        onPressed: Dashboard.show(win.output, "media")
+                        onPressedRight: MprisController.togglePlaying()
+                    }
+                    Sep { visible: MediaIsland.hasMedia && win.width > 1300 && !win.event }
+                    Do { anchors.verticalCenter: parent.verticalCenter; boxed: false; say: "net " + (Network.ethernet ? "eth" : Network.wifiEnabled && Network.wifiName ? (Network.wifiName.length > 12 ? Network.wifiName.slice(0, 11) + "\u2026" : Network.wifiName) : Tui.say(Translation.tr("Off"))); name: Translation.tr("Network"); onPressed: Dashboard.toggle(win.output) }
+                    Sep {}
+                    Item {
+                        width: vol.width + 9 * Tui.cw + 5 * Tui.cw; height: Tui.ch
+                        anchors.verticalCenter: parent.verticalCenter
+                        T { id: vol; text: "vol"; color: Tui.soft }
+                        Gauge { x: 4 * Tui.cw; width: 8 * Tui.cw; value: win.volume; tone: Tui.accent }
+                        T { anchors.right: parent.right; text: win.sound?.muted ?? true ? "mute" : Math.round(win.volume * 100) + "%"; color: Tui.soft }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Audio.toggleMute(); onWheel: e => e.angleDelta.y > 0 ? Audio.incrementVolume() : Audio.decrementVolume() }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: Translation.tr("Volume")
+                    }
+                    Sep { visible: BluetoothStatus.enabled }
+                    Do { visible: BluetoothStatus.enabled; anchors.verticalCenter: parent.verticalCenter; boxed: false; say: "bt " + (BluetoothStatus.connected ? "+" : "-"); name: Translation.tr("Bluetooth"); onPressed: Dashboard.toggle(win.output) }
+                    Sep { visible: Battery.available }
+                    Do { visible: Battery.available; anchors.verticalCenter: parent.verticalCenter; boxed: false; say: `bat ${Math.round(Battery.percentage * 100)}%${Battery.onAc ? "+" : ""}`; tone: Battery.isLowAndNotCharging ? Tui.red : Tui.soft; name: Translation.tr("Battery"); onPressed: Dashboard.toggle(win.output) }
+                    Sep {}
+                    Do { anchors.verticalCenter: parent.verticalCenter; boxed: false; say: Notifications.silent ? "msg z" : "msg " + Notifications.unread; tone: Notifications.unread > 0 ? Tui.accent : Tui.soft; name: Translation.tr("Notifications"); onPressed: Dashboard.showNotifications(win.output); onPressedRight: Notifications.silent = !Notifications.silent }
+                    Sep { visible: tray.visible }
+                    SysTray { id: tray; visible: TrayService.pinnedItems.length + TrayService.unpinnedItems.length > 0; anchors.verticalCenter: parent.verticalCenter; height: Tui.ch; showSeparator: false }
+                    Sep {}
+                    Do { anchors.verticalCenter: parent.verticalCenter; boxed: false; say: "exit"; name: Translation.tr("Power"); onPressed: GlobalStates.sessionOpen = true }
+                }
+            }
+        }
+    }
+}

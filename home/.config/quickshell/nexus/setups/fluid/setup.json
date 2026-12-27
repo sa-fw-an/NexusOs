@@ -1,0 +1,23 @@
+{
+  "name": "Fluid",
+  "about": "A thin frame around the screen with a slim bar at the left; every panel flows out of its edges.",
+  "style": "nexusos",
+  "styleOverrides": {},
+  "config": {
+    "bar.vertical": true,
+    "bar.bottom": false,
+    "bar.autoHide.enable": false,
+    "dock.enable": false,
+    "appearance.fakeScreenRounding": 0,
+    "background.widgets.clock.enable": false
+  },
+  "parts": {
+    "bar": "Frame.qml",
+    "dashboard": "Merged.qml",
+    "notifications": "Merged.qml",
+    "osd": "Merged.qml",
+    "media": "Merged.qml"
+  },
+  "widgets": [],
+  "wallpaper": { "file": "na-ive/inkgirl.png", "sha256": "5c89e30b49260a6aec2a76ecc183e012db85f41616c9d5e271d97d4ea1b99da6" }
+}

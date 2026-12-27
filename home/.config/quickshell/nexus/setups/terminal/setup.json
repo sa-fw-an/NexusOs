@@ -1,0 +1,45 @@
+{
+  "name": "Terminal",
+  "about": "A line of text at the top and a board of panes on the desktop, all in one typeface: clock, calendar, weather, music, system, to do and notifications.",
+  "style": "terminal",
+  "styleOverrides": {},
+  "config": {
+    "bar.vertical": false,
+    "bar.bottom": false,
+    "bar.autoHide.enable": false,
+    "dock.enable": true,
+    "dock.pinnedOnStartup": false,
+    "dock.hoverToReveal": true,
+    "appearance.fakeScreenRounding": 0,
+    "background.widgets.skin": "ink",
+    "background.widgets.clock.enable": false
+  },
+  "parts": {
+    "bar": "Bar.qml",
+    "dock": "Dock.qml"
+  },
+  "faces": {
+    "bigTime": { "file": "faces/ClockPane.qml", "boxes": { "s": [160, 160], "m": [424, 160] } },
+    "today": { "file": "faces/CalendarPane.qml", "boxes": { "s": [248, 248], "m": [424, 248], "l": [424, 336] } },
+    "sky": { "file": "faces/WeatherPane.qml", "boxes": { "s": [160, 160], "m": [424, 248], "l": [424, 336] } },
+    "beat": { "file": "faces/MediaPane.qml", "boxes": { "s": [248, 160], "m": [424, 160], "l": [600, 248] } },
+    "vitals": { "file": "faces/SystemPane.qml", "boxes": { "s": [248, 160], "m": [424, 248], "l": [600, 512] } },
+    "charge": { "file": "faces/BatteryPane.qml", "boxes": { "s": [160, 160], "m": [248, 160] } },
+    "tasks": { "file": "faces/TodoPane.qml", "boxes": { "s": [248, 248], "m": [424, 248], "l": [424, 336] } },
+    "messages": { "file": "faces/NoticesPane.qml", "boxes": { "s": [248, 248], "m": [424, 248], "l": [424, 424] } }
+  },
+  "widgetTypes": [
+    { "id": "tasks", "name": "To do", "icon": "checklist", "category": "Time", "sizes": ["s", "m", "l"], "description": "What is still to do. A press ticks it off." },
+    { "id": "messages", "name": "Notifications", "icon": "notifications", "category": "System", "sizes": ["s", "m", "l"], "description": "The latest notifications." }
+  ],
+  "widgets": [
+    { "type": "bigTime", "x": 220, "y": 144, "size": "m" },
+    { "type": "today", "x": 220, "y": 320, "size": "m" },
+    { "type": "sky", "x": 220, "y": 584, "size": "l" },
+    { "type": "beat", "x": 660, "y": 144, "size": "l" },
+    { "type": "vitals", "x": 660, "y": 408, "size": "l" },
+    { "type": "tasks", "x": 1276, "y": 144, "size": "l" },
+    { "type": "messages", "x": 1276, "y": 496, "size": "l" }
+  ],
+  "wallpaper": { "file": "iNiR/wallhaven-rqgrz7.jpg", "sha256": "906d17f4dc896a6bd5d470c0554b1520b7cab127cbe34ec63417839584b0b6c1" }
+}

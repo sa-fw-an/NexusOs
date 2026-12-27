@@ -1,0 +1,34 @@
+{
+  "name": "Shapes",
+  "about": "The wallpaper in a large Material shape on a plain desktop, with loose pills for a bar, lyrics, and sound bars along the edge.",
+  "style": "nexusos",
+  "config": {
+    "bar.vertical": false, "bar.bottom": true, "bar.autoHide.enable": false, "dock.enable": false, "background.widgets.skin": "cookie",
+    "background.widgets.clock.enable": true, "background.widgets.clock.style": "cookie", "background.widgets.clock.x": 139, "background.widgets.clock.y": 12
+  },
+  "parts": { "scene": "parts/Scene.qml", "bars": "parts/Bars.qml", "bar": "parts/Bar.qml" },
+  "faces": {
+    "beat": { "file": "faces/MediaFace.qml", "boxes": { "s": [336, 160], "m": [424, 160], "l": [424, 424] } },
+    "sky": { "file": "faces/WeatherFace.qml", "boxes": { "s": [160, 160], "m": [424, 160], "l": [424, 248] } },
+    "vitals": { "file": "faces/StatsFace.qml", "boxes": { "s": [160, 160], "m": [424, 160], "l": [160, 512] } },
+    "today": { "file": "faces/CalendarFace.qml", "boxes": { "s": [160, 160], "m": [336, 160], "l": [336, 336] } },
+    "shapesPlayer": { "file": "faces/PlayerFace.qml", "boxes": { "m": [424, 248] } },
+    "shapesUser": { "file": "faces/UserFace.qml", "boxes": { "s": [160, 160], "m": [336, 160], "l": [336, 248] } },
+    "shapesPicture": { "file": "faces/PictureFace.qml", "boxes": { "s": [160, 160], "m": [248, 248], "l": [336, 336] } }
+  },
+  "widgetTypes": [
+    { "id": "shapesPlayer", "name": "Player with lyrics", "icon": "lyrics", "category": "Media", "sizes": ["m"], "description": "The player over its own cover, with the lyrics of the song." },
+    { "id": "shapesUser", "name": "User", "icon": "account_circle", "category": "Info", "sizes": ["s", "m", "l"], "description": "Your picture and name, with lock, settings and power." },
+    { "id": "shapesPicture", "name": "Picture", "icon": "imagesmode", "category": "Info", "sizes": ["s", "m", "l"], "description": "A picture in a shape. Drop a picture file on it to change it." }
+  ],
+  "widgets": [
+    { "type": "beat", "x": 44, "y": 280, "size": "l" },
+    { "type": "shapesPlayer", "x": 44, "y": 720, "size": "m" },
+    { "type": "sky", "x": 1452, "y": 16, "size": "m" },
+    { "type": "vitals", "x": 1452, "y": 192, "size": "m" },
+    { "type": "shapesUser", "x": 1540, "y": 368, "size": "l" },
+    { "type": "today", "x": 1452, "y": 632, "size": "m" },
+    { "type": "shapesPicture", "x": 1628, "y": 808, "size": "s" }
+  ],
+  "wallpaper": { "file": "NexusOS/wallhaven-yqkl97.jpg", "sha256": "3795160dabe783773c49d88e96550b6682fbeca2cec58d2d6822351eca5ccfb6" }
+}

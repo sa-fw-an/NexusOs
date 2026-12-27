@@ -124,6 +124,10 @@ Singleton {
                 }
             }
 
+            property JsonObject notifications: JsonObject {
+                property bool silent: false // Do Not Disturb until it is turned off
+            }
+
             property JsonObject timer: JsonObject {
                 property JsonObject pomodoro: JsonObject {
                     property bool running: false
@@ -133,7 +137,7 @@ Singleton {
                 }
                 property JsonObject stopwatch: JsonObject {
                     property bool running: false
-                    property int start: 0
+                    property real start: 0
                     property list<var> laps: []
                 }
             }

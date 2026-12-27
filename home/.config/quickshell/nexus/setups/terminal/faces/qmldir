@@ -1,0 +1,9 @@
+BatteryPane 1.0 BatteryPane.qml
+CalendarPane 1.0 CalendarPane.qml
+ClockPane 1.0 ClockPane.qml
+Machine 1.0 Machine.qml
+MediaPane 1.0 MediaPane.qml
+NoticesPane 1.0 NoticesPane.qml
+SystemPane 1.0 SystemPane.qml
+TodoPane 1.0 TodoPane.qml
+WeatherPane 1.0 WeatherPane.qml

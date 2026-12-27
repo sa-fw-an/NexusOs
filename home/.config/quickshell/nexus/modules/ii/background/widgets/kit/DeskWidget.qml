@@ -42,7 +42,7 @@ AbstractBackgroundWidget {
     // windows cover the desktop (host.desktopShown false), and come back when the desktop is shown
     opacity: Appearance.style.glass && !root.desktopShown && !root.preview ? 0.18 : 1
     Behavior on opacity { NumberAnimation { duration: Appearance.animation.motion.effect(240); easing.type: Easing.OutCubic } }
-    readonly property string skin: (inst.skin ?? "").length > 0 ? inst.skin
+    readonly property string skin: (inst.skin ?? "").length > 0 ? inst.skin : Setups.face(type) !== "" ? "setup"
         : (Appearance.style?.widgetSkin ?? "").length > 0 ? Appearance.style.widgetSkin : WidgetRegistry.globalSkin()
     // size: "s" / "m" / "l" = grid cells (WidgetRegistry.boxOf). The box never follows the content.
     readonly property string sizeName: WidgetRegistry.sizeOf(type, slot?.size ?? inst.size) // a crowded small screen may show it smaller
@@ -86,7 +86,7 @@ AbstractBackgroundWidget {
     Loader {
         id: frame
         anchors.fill: parent
-        sourceComponent: root.useCookie ? cookieFrame : tileFrame
+        sourceComponent: root.skin === "setup" ? setupFrame : root.useCookie ? cookieFrame : tileFrame
         onLoaded: if (root.live) item.enter()
     }
     Component {
@@ -101,6 +101,18 @@ AbstractBackgroundWidget {
             interactive: !root.preview
             body: root.body
             onMenuRequested: (x, y) => root.openMenu(x, y)
+        }
+    }
+    Component {
+        id: setupFrame // the current setup's face (setups/README.md)
+        Loader {
+            function enter() { item?.enter?.(); }
+            source: Setups.face(root.type)
+            onLoaded: {
+                if ("size" in item) item.size = Qt.binding(() => root.sizeName);
+                if ("live" in item) item.live = Qt.binding(() => root.live);
+                if ("preview" in item) item.preview = Qt.binding(() => root.preview);
+            }
         }
     }
     Component {

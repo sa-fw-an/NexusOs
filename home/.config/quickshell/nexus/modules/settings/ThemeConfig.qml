@@ -190,6 +190,40 @@ SettingsPage {
     }
 
     SettingsGroup {
+        visible: Setups.list.length > 0
+        title: Translation.tr("Setup")
+        description: Translation.tr("The whole desktop at once: bar, dock, widgets, style and wallpaper. What you change in a setup stays in it.")
+        SettingsRow {
+            title: Setups.active ? Setups.data.name : "NexusOS"
+            subtitle: Setups.active ? (Setups.data.about ?? "") : Translation.tr("The standard desktop")
+            SettingsButton {
+                visible: Setups.active
+                label: Translation.tr("Reset")
+                Accessible.description: Translation.tr("Put this setup back as it came")
+                onClicked: Setups.reset()
+                StyledToolTip { text: Translation.tr("Put this setup back as it came") }
+            }
+        }
+        SettingsRow {
+            belowContent: GridLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: Appearance.spacing.xs
+                Layout.bottomMargin: Appearance.spacing.xs
+                columns: width < 520 ? 2 : 3
+                columnSpacing: Appearance.spacing.m
+                rowSpacing: Appearance.spacing.m
+                Repeater {
+                    model: [{ id: Setups.base, name: "NexusOS" }].concat(Setups.list)
+                    delegate: SetupCard {
+                        required property var modelData
+                        setup: modelData
+                    }
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
         title: Translation.tr("Style")
         description: Translation.tr("How everything is shaped and moves: corners, surfaces, type and motion. Combine with any palette.")
         SettingsRow {

@@ -311,6 +311,14 @@ Variants {
                 source: Quickshell.shellPath("modules/ii/livingGrade/GradeLayer.qml")
             }
 
+            // What the current setup draws on the wallpaper
+            Loader {
+                id: setupScene
+                anchors.fill: parent
+                active: Setups.scene !== "" && !bgRoot.remoteLite && !GlobalStates.screenLocked
+                source: Setups.scene
+            }
+
             // NexusOS desktop input: right-click menu, left-click dismiss + feedback, drag selection.
             // Sits under the widget canvas so the clock/weather widgets keep their own drag.
             MouseArea {
@@ -351,6 +359,7 @@ Variants {
                     GlobalStates.sidebarRightOpen = false;
                     GlobalStates.mediaControlsOpen = false;
                     GlobalFocusGrab.dismiss();
+                    setupScene.item?.clicked?.(mouse.x, mouse.y);
                     clickRipple.x = mouse.x;
                     clickRipple.y = mouse.y;
                     clickRippleAnim.restart();

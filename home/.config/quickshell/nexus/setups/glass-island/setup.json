@@ -1,0 +1,43 @@
+{
+  "name": "Glass Island",
+  "about": "Glass cards on the wallpaper, an island at the top that opens into pages, and a dock that grows out of the lower edge.",
+  "style": "glass",
+  "styleOverrides": {},
+  "config": {
+    "bar.vertical": false,
+    "bar.bottom": false,
+    "bar.autoHide.enable": false,
+    "dock.enable": true,
+    "dock.pinnedOnStartup": false,
+    "dock.hoverToReveal": true,
+    "appearance.fakeScreenRounding": 0,
+    "background.widgets.skin": "flat",
+    "background.widgets.clock.enable": false
+  },
+  "parts": {
+    "frame": "island/Frame.qml",
+    "bar": "island/Bar.qml",
+    "dock": "island/Dock.qml"
+  },
+  "faces": {
+    "bigTime": { "file": "widgets/ClockFace.qml" },
+    "sky": { "file": "widgets/WeatherFace.qml" },
+    "today": { "file": "widgets/CalendarFace.qml" },
+    "vitals": { "file": "widgets/SystemFace.qml" },
+    "beat": { "file": "widgets/MediaFace.qml" },
+    "charge": { "file": "widgets/BatteryFace.qml" },
+    "quick": { "file": "widgets/ControlsFace.qml" }
+  },
+  "widgetTypes": [
+    { "id": "quick", "name": "Quick controls", "icon": "tune", "category": "System", "sizes": ["m", "l"], "description": "Wi-Fi, Bluetooth, focus, night light and the volume." }
+  ],
+  "widgets": [
+    { "type": "bigTime", "x": 40, "y": 72, "size": "m" },
+    { "type": "sky", "x": 40, "y": 248, "size": "m" },
+    { "type": "today", "x": 40, "y": 424, "size": "m" },
+    { "type": "vitals", "x": 1544, "y": 72, "size": "m" },
+    { "type": "beat", "x": 1544, "y": 248, "size": "m" },
+    { "type": "quick", "x": 1544, "y": 424, "size": "m" }
+  ],
+  "wallpaper": { "file": "iNiR/wallhaven-6lmkvq.png", "sha256": "46e0a5deaa94910f5852b52f443597a2f68b20d2c4d1d1ad47d5d953cbcb2f00" }
+}

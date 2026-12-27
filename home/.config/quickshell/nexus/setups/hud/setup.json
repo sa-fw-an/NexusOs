@@ -1,0 +1,46 @@
+{
+  "name": "HUD",
+  "about": "A huge clock, weather, to-dos, reminders, the system and the song's words written straight on the wallpaper, without boxes.",
+  "style": "nexusos",
+  "styleOverrides": { "type.main": "Rubik", "type.title": "Rubik", "type.numbers": "Rubik" },
+  "config": {
+    "bar.vertical": true,
+    "bar.bottom": false,
+    "bar.autoHide.enable": false,
+    "dock.enable": false,
+    "appearance.fakeScreenRounding": 0,
+    "background.widgets.clock.enable": false
+  },
+  "parts": {
+    "bar": "../fluid/Frame.qml",
+    "dashboard": "../fluid/Merged.qml",
+    "notifications": "../fluid/Merged.qml",
+    "osd": "../fluid/Merged.qml",
+    "media": "../fluid/Merged.qml"
+  },
+  "faces": {
+    "hudClock": { "file": "ClockFace.qml", "boxes": { "s": [390, 150], "m": [650, 250], "l": [936, 360] } },
+    "hudWeather": { "file": "WeatherFace.qml", "boxes": { "s": [204, 124], "m": [380, 176] } },
+    "hudTodo": { "file": "TodoFace.qml", "boxes": { "m": [380, 182], "l": [380, 336] } },
+    "hudAgenda": { "file": "AgendaFace.qml", "boxes": { "m": [418, 184], "l": [418, 336] } },
+    "hudSystem": { "file": "SystemFace.qml", "boxes": { "m": [418, 164] } },
+    "hudMusic": { "file": "MusicFace.qml", "boxes": { "s": [380, 128], "m": [380, 380] } }
+  },
+  "widgetTypes": [
+    { "id": "hudClock", "name": "Time", "icon": "schedule", "category": "Time", "sizes": ["s", "m", "l"], "description": "The time in huge digits, with the date." },
+    { "id": "hudWeather", "name": "Weather", "icon": "partly_cloudy_day", "category": "Info", "sizes": ["s", "m"], "description": "The weather now and on the next days." },
+    { "id": "hudTodo", "name": "To do", "icon": "checklist", "category": "Info", "sizes": ["m", "l"], "description": "Your to-dos; a click on the circle marks one as done." },
+    { "id": "hudAgenda", "name": "Agenda", "icon": "event", "category": "Time", "sizes": ["m", "l"], "description": "The next reminders." },
+    { "id": "hudSystem", "name": "System", "icon": "monitor_heart", "category": "System", "sizes": ["m"], "description": "Processor, memory, disk, temperature and network." },
+    { "id": "hudMusic", "name": "Music", "icon": "lyrics", "category": "Media", "sizes": ["s", "m"], "description": "What is playing, with the words of the song." }
+  ],
+  "widgets": [
+    { "type": "hudWeather", "x": 132, "y": 104, "size": "m" },
+    { "type": "hudTodo", "x": 132, "y": 368, "size": "m" },
+    { "type": "hudMusic", "x": 132, "y": 632, "size": "m" },
+    { "type": "hudClock", "x": 660, "y": 104, "size": "m" },
+    { "type": "hudAgenda", "x": 1452, "y": 104, "size": "m" },
+    { "type": "hudSystem", "x": 1452, "y": 368, "size": "m" }
+  ],
+  "wallpaper": { "file": "na-ive/forest-waterfall-03-1440p.jpg", "sha256": "8e87374537090dd3cdd615d79871e03843663c229de284da53949499accf380a" }
+}

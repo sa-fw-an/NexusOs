@@ -1,0 +1,12 @@
+singleton AudioService AudioService.qml
+singleton BatteryService BatteryService.qml
+singleton BluetoothService BluetoothService.qml
+singleton BrightnessService BrightnessService.qml
+singleton MediaService MediaService.qml
+singleton NetworkService NetworkService.qml
+singleton SettingsService SettingsService.qml
+singleton StatsService StatsService.qml
+singleton TasksService TasksService.qml
+singleton TimerService TimerService.qml
+singleton WeatherService WeatherService.qml
+Uses Uses.qml

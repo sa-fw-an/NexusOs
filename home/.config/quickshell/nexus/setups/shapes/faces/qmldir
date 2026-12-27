@@ -1,0 +1,9 @@
+singleton Account Account.qml
+Avatar Avatar.qml
+Card Card.qml
+Cover Cover.qml
+Glass Glass.qml
+Masked Masked.qml
+SeekWave SeekWave.qml
+Song Song.qml
+Uses Uses.qml

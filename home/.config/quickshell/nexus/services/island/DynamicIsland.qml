@@ -41,6 +41,9 @@ Singleton {
     property bool hold: false        // pointer is on the toast
     property double shownAt: 0
     readonly property bool suppressed: GlobalStates.screenLocked || MediaIsland.mapped || !GlobalStates.barOpen
+    // a vertical bar has no island: the OSD shows the event as text, messages come as popups
+    readonly property bool besideBar: Config.options.bar.vertical
+    signal plain(var ev)
     // the island owns the volume / brightness OSD while the bar is up on the user's screen
     // the open Overview shows volume, brightness and the notifications itself: nothing drops over it
     readonly property bool overviewShows: Dashboard.open && Dashboard.tab === "overview" && Dashboard.screenName === ActiveScreen.name
@@ -51,6 +54,10 @@ Singleton {
         ev = Object.assign({ icon: "info", title: "", subtitle: "", value: -1, accent: "primary", shape: 0,
             priority: 50, duration: 3500, action: null, wide: false }, ev);
         ev.id = Date.now() + Math.random();
+        if (root.besideBar) {
+            if (ev.kind !== "notification" && !GlobalStates.screenLocked) root.plain(ev);
+            return;
+        }
         if (root.suppressed && ev.priority < 85) return; // not worth replaying later
         const cur = root.current;
         if (cur && cur.kind === ev.kind) { // same kind: update in place
@@ -98,10 +105,13 @@ Singleton {
         } else {
             root.queue = []; // held back now, stale later
             root.current = null;
+            root.unmapUnseen();
         }
     }
+    // without its bar the toast's window is gone and nobody calls closed()
+    function unmapUnseen() { if ((root.suppressed || root.besideBar) && !root.current) root.mapped = false; }
     function dismiss() { lifeTimer.stop(); root.next(); }
-    function clear() { root.queue = []; root.current = null; }
+    function clear() { root.queue = []; root.current = null; root.unmapUnseen(); }
     function closed() { if (!root.current) root.mapped = false; }
     function runAction() {
         const a = root.current?.action;
@@ -116,7 +126,11 @@ Singleton {
             root.next();
         }
     }
-    onSuppressedChanged: if (suppressed && current && current.priority < 85) root.clear()
+    onBesideBarChanged: if (besideBar) root.clear()
+    onSuppressedChanged: {
+        if (suppressed && current && current.priority < 85) root.clear();
+        root.unmapUnseen();
+    }
 
     // a quiet start: no toasts for state the services report while (re)loading
     property bool armed: false
@@ -352,7 +366,7 @@ Singleton {
                     if (ev.startsWith("CREATE") || ev.startsWith("MOVED_TO")) d[f] = true;
                     else { delete d[f]; root.lastTemp = f; root.lastTempGone = Date.now(); }
                     root.activeDownloads = d;
-                    dlSize.restart();
+                    if (root.downloadNames.length > 0) dlSize.restart();
                 } else if (ev.startsWith("MOVED_TO") && Date.now() - root.lastTempGone < 3000) {
                     const path = `${root.downloadsDir}/${f}`;
                     root.post({ kind: "download", priority: 60, duration: 6000, accent: "tertiary", shape: 5,

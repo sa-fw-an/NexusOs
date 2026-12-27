@@ -20,6 +20,7 @@ a shell written in QML for [Quickshell](https://quickshell.org), and an installe
 
 ## What it includes
 
+- Eight complete desktop setups to switch between, each with its own bar, widgets and wallpaper
 - Bar with a dynamic island, dock, dashboard, notifications, lock screen, session menu and on-screen keyboard
 - Spotlight: apps, files, open windows, clipboard history, emoji, calculator and your own commands
 - Mission Control, Alt+Tab, snap layouts and window title bars (three small Hyprland plugins)
@@ -93,10 +94,12 @@ the command to remove the ones it added.
 
 The shell started as a fork of [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) and takes parts from
 [Caelestia](https://github.com/caelestia-dots/shell), [DankMaterialShell](https://github.com/AvengeMedia/DankMaterialShell),
-[Omarchy](https://github.com/basecamp/omarchy) and [Noctalia](https://github.com/noctalia-dev/noctalia-shell). The icons are Vince Liuice's
+[Omarchy](https://github.com/basecamp/omarchy) and [Noctalia](https://github.com/noctalia-dev/noctalia-shell). The desktop setups are based on
+[iNiR](https://github.com/snowarch/iNiR) by snowarch, [end4-pC](https://github.com/pctrade/end4-pC), [impasto](https://github.com/andreumassanet/impasto),
+Caelestia and [caelestia-desktop-hud](https://github.com/atheon006/caelestia-desktop-hud). The icons are Vince Liuice's
 [Tela circle](https://github.com/vinceliuice/Tela-circle-icon-theme). [CREDITS.md](home/.config/nexusos/CREDITS.md) lists what was taken from where.
 
 ## Licence
 
 The code is under the GNU General Public License, version 3 only: [LICENSE](LICENSE). Parts from other projects:
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Wallpaper sources: [Wallpapers/README.md](Wallpapers/README.md).
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Wallpapers and their sources: [nexusos-wallpapers](https://github.com/sa-fw-an/nexusos-wallpapers).
