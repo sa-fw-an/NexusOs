@@ -10,12 +10,13 @@ QtObject {
     readonly property string page: own !== "" ? own : Object.keys(tabs).find(k => tabs[k] === Dashboard.tab) ?? "today"
     function show(screen, name) {
         if (root.tabs[name]) { Dashboard.show(screen, root.tabs[name]); root.own = ""; }
-        else { Dashboard.show(screen); root.own = name; }
+        else { root.own = name; Dashboard.show(screen); } // first the page: an open Today reads the notifications
     }
     function flip(screen, name) {
         if (Dashboard.open && root.page === name && Dashboard.screenName === screen) Dashboard.hide();
         else root.show(screen, name);
     }
+    property Binding cover: Binding { target: Dashboard; property: "covered"; value: root.own !== "" }
     property Connections watch: Connections {
         target: Dashboard
         function onTabChanged() { root.own = ""; }

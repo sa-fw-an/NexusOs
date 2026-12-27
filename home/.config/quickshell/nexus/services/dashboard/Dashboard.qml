@@ -57,7 +57,8 @@ Singleton {
     Connections { target: Notifications; function onOpening() { root.hide(); } } // or it opens under the Dashboard
     function hide() { root.open = false; root.wallPreview = ""; root.focusCard = ""; }
     // the Overview lists the notifications: showing it reads them and holds the popups back
-    Binding { target: Notifications; property: "listShown"; value: root.open && root.tab === "overview" }
+    Binding { target: Notifications; property: "listShown"; value: root.open && root.tab === "overview" && !root.covered }
+    property bool covered: false // a setup shows a page of its own over the Overview
     readonly property bool rightSidebarOn: Config.options?.sidebar?.right?.enable ?? false
     readonly property bool leftSidebarOn: Config.options?.sidebar?.left?.enable ?? false
     readonly property bool leftSidebarKeys: root.leftSidebarOn && (Config.options?.sidebar?.left?.replacesDashboard ?? true)

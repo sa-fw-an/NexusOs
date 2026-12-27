@@ -184,7 +184,7 @@ Scope {
                             height: sheet.tall - 40
                             active: win.visible
                             source: carried === "" ? "" : Qt.resolvedUrl("pages/" + Look.cap(carried) + ".qml")
-                            onLoaded: { if (item.hasOwnProperty("screen")) item.screen = win.screen; if (item.hasOwnProperty("live")) item.live = Qt.binding(() => win.open); come.restart(); }
+                            onLoaded: { if (item.hasOwnProperty("screen")) item.screen = win.screen; if (item.hasOwnProperty("live")) item.live = Qt.binding(() => win.open && page.carried === page.wanted); come.restart(); }
                             transform: Translate { id: slide }
                             ParallelAnimation {
                                 id: come
