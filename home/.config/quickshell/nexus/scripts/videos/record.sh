@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Screen recording with wf-recorder. Running it again while a recording runs stops it.
 #   record.sh [--fullscreen [--output NAME]] [--sound] [--region "X,Y WxH"]
+#   record.sh --stop    only stops
+#   record.sh --check   clears the sign in the bar when the recorder is gone
 # adapted from Omarchy bin/omarchy-capture-screenrecording (MIT, basecamp/omarchy):
 #   - stop with SIGINT so wf-recorder finalises the file (SIGTERM could leave it truncated);
 #   - "Recording saved" notification with a preview frame (ffmpeg, 0.2 s in) and Open / Show in Files actions,
@@ -26,6 +28,10 @@ getactivemonitor() { hyprctl monitors -j | jq -r '.[] | select(.focused == true)
 # One recording at a time, also while the area is still being chosen or the recorder is starting: two at once
 # shared $STATE, and the end of the first took the stop button away from the second.
 exec 8>"$RUNTIME/nexus-recording.lock"
+if [[ $1 == --check ]]; then
+    ! pgrep -x wf-recorder >/dev/null && flock -n 8 && [[ -s $STATE ]] && : > "$STATE"
+    exit 0
+fi
 if pgrep -x wf-recorder >/dev/null || ! flock -n 8; then
     # the instance that started it posts "Recording saved" once the file is final; before that, close the area picker
     # Between the two (area chosen, recorder not up yet) there is nothing to end for a moment: then try again, or the
@@ -34,8 +40,13 @@ if pgrep -x wf-recorder >/dev/null || ! flock -n 8; then
         pkill -INT -x wf-recorder || pkill -x slurp || flock -n 8 || { sleep 0.1; continue; }
         break
     done
+    # the script that started it may be gone: then nobody else clears the sign
+    for _ in {1..50}; do pgrep -x wf-recorder >/dev/null || break; sleep 0.1; done
+    pgrep -x wf-recorder >/dev/null || { flock -n 8 && : > "$STATE"; }
     exit 0
 fi
+[[ -s $STATE ]] && : > "$STATE" # left by a recorder that was killed
+[[ $1 == --stop ]] && exit 0
 
 # never on a locked screen, whoever asks: a stranger could make the computer record sound (Hyprland's word; no answer = locked)
 [[ $(timeout 2 hyprctl -j locked 2>/dev/null) == *false* ]] || exit 1
@@ -76,11 +87,13 @@ fi
 audio=()
 [[ $SOUND_FLAG -eq 1 ]] && audio=(--audio="$(getaudiooutput)")
 
+trap ': > "$STATE"' EXIT
 printf '%s\t%s\n' "$(date +%s)" "$file" > "$STATE"
 wf-recorder --pixel-format yuv420p -f "$file" -t "${target[@]}" "${audio[@]}" 2>"$RUNTIME/nexus-recording.log" 8>&-
 rc=$?
 why=""; [[ $(timeout 2 hyprctl -j locked 2>/dev/null) == *true* ]] && why=$'\nStopped because the screen was locked'
 : > "$STATE"
+trap - EXIT
 exec 8>&- # the next recording may start while this one is being announced
 
 if [[ ! -s "$file" ]]; then

@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.ii.bar
@@ -10,40 +9,15 @@ import "../theme"
 Capsule {
     id: root
 
-    property string recording: ""
-    readonly property real since: root.recording !== "" ? (parseInt(root.recording.split("\t")[0]) || 0) * 1000 : 0
-    property real now: 0
-
-    visible: root.since > 0 || ScreenShare.shown || layout.active || (Audio.source?.audio?.muted ?? false) || Updates.count > 0
-
-    FileView { // written by scripts/videos/record.sh while it records
-        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/nexus-recording`
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: root.recording = text().trim()
-        onLoadFailed: error => {
-            root.recording = ""
-            if (error === FileViewError.FileNotFound) setText("") // a file that is not there cannot be watched
-        }
-    }
-
-    Timer {
-        running: root.since > 0
-        interval: 1000
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: root.now = Date.now()
-    }
+    visible: Recording.active || ScreenShare.shown || layout.active || (Audio.source?.audio?.muted ?? false) || Updates.count > 0
 
     Chip {
-        readonly property int seconds: Math.max(0, Math.floor((root.now - root.since) / 1000))
-        visible: root.since > 0
+        visible: Recording.active
         glyph: "󰑊"
         tint: Theme.indicatorBad
-        figure: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
+        figure: Recording.time
         tip: Tr.t("Stop recording")
-        onClicked: Quickshell.execDetached(["bash", Directories.recordScriptPath])
+        onClicked: Recording.stop()
     }
 
     Chip {

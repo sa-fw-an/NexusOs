@@ -17,8 +17,8 @@ Item { // Bar content region
     property var screen: root.QsWindow.window?.screen
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
 
-    // who gives way when the bar is full (../bar/room/BarRoom.js, as in the bar across): the readings, the tray icons go behind
-    // their arrow, the date, the tray arrow; then fewer desktops around the one in use, and the battery last. Time and status icons stay.
+    // who gives way when the bar is full (../bar/room/BarRoom.js, as in the bar across): the readings, the updates go and the
+    // tray icons go behind their arrow, the date, the tray arrow; then fewer desktops around the one in use, and the battery last. Time and status icons stay.
     readonly property var endOrder: ["tray", "date", "trayArrow", "battery"]
     property var plan: null
     function gone(what: string): bool { return what === "readings" ? (root.plan?.start ?? 0) > 0 : (root.plan?.end ?? 0) > root.endOrder.indexOf(what); }
@@ -33,8 +33,8 @@ Item { // Bar content region
         return 2 * Appearance.spacing.s + clock.timeHeight + (level > 1 ? 0 : clock.dateHeight) + (Battery.available && level <= 3 ? battery.implicitHeight + root.lineBetween : 0) + root.groupGap;
     }
     function endEdge(level: int): real {
-        const known = [topFiller, sysTray, rightSidebarButton];
-        const parts = [indicatorsColumnLayout.target, level > 2 ? 0 : level > 0 ? Math.min(sysTray.foldedWidth, sysTray.openWidth) : sysTray.openWidth].filter(h => h > 0);
+        const known = [topFiller, sysTray, updatesButton, rightSidebarButton];
+        const parts = [indicatorsColumnLayout.target, level > 2 ? 0 : level > 0 ? Math.min(sysTray.foldedWidth, sysTray.openWidth) : sysTray.openWidth, level > 0 || Updates.count === 0 ? 0 : updatesButton.implicitHeight].filter(h => h > 0);
         for (const c of bottomSectionColumnLayout.children) // whatever else is put into that column counts and stays
             if (!known.includes(c) && c.visible && c.implicitHeight > 0) parts.push(c.implicitHeight);
         return parts.reduce((a, b) => a + b + root.gap, Appearance.rounding.screenRounding);
@@ -252,6 +252,24 @@ Item { // Bar content region
                 Layout.fillWidth: true
                 Layout.fillHeight: false
                 invertSide: Config?.options.bar.bottom
+            }
+
+            SignButton { // updates waiting
+                id: updatesButton
+                visible: Updates.count > 0 && !root.gone("tray")
+                tip: Updates.count === 1 ? Translation.tr("1 update available") : Translation.tr("%1 updates available").arg(Updates.count)
+                symbol: "system_update_alt"
+                figure: Updates.count
+                onClicked: Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "settings", "open", "Updates"])
+            }
+
+            SignButton { // a recording: its length, and a click stops it
+                visible: Recording.active
+                tip: Translation.tr("Stop recording")
+                symbol: "stop_circle"
+                figure: Recording.time
+                ink: Appearance.m3colors.m3error
+                onClicked: Recording.stop()
             }
 
             RippleButton { // a program shares the screen; click: which one, and Stop (as in BarContent.qml)

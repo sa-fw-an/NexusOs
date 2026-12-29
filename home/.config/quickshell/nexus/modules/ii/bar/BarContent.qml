@@ -8,7 +8,6 @@ import qs.services.shapes
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import qs
 import qs.services
 import qs.services.media
@@ -39,27 +38,6 @@ Item { // Bar content region
     function togglePanel() {
         if (Dashboard.rightSidebarOn) GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
         else Dashboard.toggle(root.screen?.name ?? "");
-    }
-    // screen recording state for the stop button (record.sh writes "<start epoch>\t<file>" while
-    // wf-recorder runs, empties it after; GNOME's red top-bar indicator / macOS's menu-bar stop button)
-    property string recRaw: ""
-    readonly property real recStart: { const t = root.recRaw.trim(); return t ? parseInt(t.split("\t")[0]) * 1000 : 0; }
-    property real recNow: Date.now()
-    FileView {
-        id: recStateFile
-        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/nexus-recording`
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: root.recRaw = text()
-        onLoadFailed: error => { root.recRaw = ""; if (error == FileViewError.FileNotFound) setText(""); }
-    }
-    Timer {
-        running: root.recStart > 0
-        interval: 1000
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: root.recNow = Date.now()
     }
     // ---- who gives way when the bar is full: room/BarRoom.js decides, here is what everything needs. The order used to hang on
     // the width of the screen alone, so whatever came on top (Do not disturb, a recording, tray icons) was pushed over its neighbour.
@@ -588,7 +566,7 @@ Item { // Bar content region
 
             RippleButton { // recording indicator; click stops (record.sh toggles)
                 id: recButton
-                visible: root.recStart > 0
+                visible: Recording.active
                 Layout.alignment: Qt.AlignVCenter
                 Layout.fillWidth: false
                 function need(tight: bool): real { return 10 + 10 * 2 + (tight ? 0 : 6 + recTime.implicitWidth); }
@@ -598,8 +576,8 @@ Item { // Bar content region
                 colBackground: ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
                 colBackgroundHover: Appearance.colors.colLayer1Hover
                 colRipple: Appearance.colors.colLayer1Active
-                onClicked: Quickshell.execDetached(["bash", Directories.recordScriptPath])
-                Accessible.name: Translation.tr("Stop recording") 
+                onClicked: Recording.stop()
+                Accessible.name: Translation.tr("Stop recording")
                 PopupToolTip {
                     extraVisibleCondition: recButton.hovered
                     anchorEdges: Config.options.bar.bottom ? Edges.Top : Edges.Bottom
@@ -618,10 +596,7 @@ Item { // Bar content region
                     StyledText {
                         id: recTime
                         visible: !root.gone("minutes")
-                        text: {
-                            const s = Math.max(0, Math.floor((root.recNow - root.recStart) / 1000));
-                            return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-                        }
+                        text: Recording.time
                         font.family: Appearance.font.family.numbers
                         font.pixelSize: Appearance.font.pixelSize.small
                         color: Appearance.colors.colOnLayer0
