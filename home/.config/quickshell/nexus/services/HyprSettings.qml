@@ -176,7 +176,7 @@ Singleton {
     function addCurve() {
         if (!root.ready || !(root.touchpadRes > 0) || root.touchpadName.length === 0 || root.touchpadValue("accel_profile", "") === "flat") return;
         const curve = root.touchpadCurve(Number(root.touchpadValue("sensitivity", 0)) || 0), now = stateFile.text();
-        if (!now.includes(curve.accel_profile) || !now.includes(curve.scroll_points)) root.scheduleWrite();
+        if (!now.includes("-- @touchpad-curve 1") || !now.includes(curve.accel_profile) || !now.includes(curve.scroll_points)) root.scheduleWrite();
     }
     Process {
         id: resProc
