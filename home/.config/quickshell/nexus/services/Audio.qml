@@ -6,16 +6,16 @@ import Quickshell
 import Quickshell.Services.Pipewire
 
 /**
- * A nice wrapper for default Pipewire audio sink and source.
+ * The default PipeWire sink and source.
  */
 Singleton {
     id: root
 
-    // Misc props
+    // Other properties
     property bool ready: Pipewire.defaultAudioSink?.ready ?? false
     property PwNode sink: Pipewire.defaultAudioSink
     property PwNode source: Pipewire.defaultAudioSource
-    readonly property real hardMaxValue: 2.00 // People keep joking about setting volume to 5172% so...
+    readonly property real hardMaxValue: 2.00 // Upper limit, whatever is asked for
     property string audioTheme: Config.options.sounds.theme
     property real value: sink?.audio?.volume ?? 0
     
@@ -104,7 +104,13 @@ Singleton {
         objects: [sink, source]
     }
 
+    // another device has a volume of its own: not a jump from the one before
+    onSinkChanged: {
+        protection.lastVolume = root.sink?.audio?.volume ?? 0;
+        protection.lastReady = (root.sink?.ready ?? false) && protection.lastVolume > 0;
+    }
     Connections { // Protection against sudden volume changes
+        id: protection
         target: sink?.audio ?? null
         property bool lastReady: false
         property real lastVolume: 0

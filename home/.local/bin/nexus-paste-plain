@@ -2,10 +2,23 @@
 # nexus-paste-plain                 paste the clipboard into the active window without its formatting (SUPER+SHIFT+V)
 # nexus-paste-plain --id N          the same with entry N of the clipboard history (Spotlight)
 # nexus-paste-plain --text TEXT     the same with TEXT (Spotlight: pinned entries, snippets)
+# nexus-paste-plain --key           only press the paste key: the clipboard as it is, pictures too (Spotlight)
 # After PowerToys "Paste as plain text": the clipboard then holds only the plain text.
 # The paste key goes through Hyprland's send_shortcut, so Super and Shift may still be held down.
 set -u
 T='text/plain;charset=utf-8'
+press() {
+    # Spotlight names the window it was opened from: never paste into another one
+    "$HOME/.local/bin/nexus-do" --window "${NEXUS_PASTE_TO:-}" || exit 0
+    mods=CTRL
+    case "$(hyprctl activewindow -j | jq -r '.class // empty')" in
+    "") exit 0 ;;
+    # terminals: Ctrl+V means something else there
+    kitty|*[Tt]erm*|Alacritty|foot|footclient|com.mitchellh.ghostty|org.gnome.Ptyxis*|org.gnome.Console|org.kde.konsole|org.kde.yakuake|com.gexperts.Tilix|com.raggesilver.BlackBox) mods="CTRL SHIFT" ;;
+    esac
+    hyprctl dispatch "hl.dsp.send_shortcut({ mods = \"$mods\", key = \"V\", window = \"activewindow\" })" >/dev/null
+}
+[ "${1:-}" != --key ] || { press; exit; }
 f=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/nexus-plain.XXXXXX") || exit 1
 trap 'rm -f "$f"' EXIT
 case "${1:-}" in
@@ -21,11 +34,4 @@ if [ ! -s "$f" ]; then
     exit 1
 fi
 if ! wl-copy --type "$T" < "$f"; then "$HOME/.local/bin/nexus-do" --say "Couldn't copy the text"; exit 1; fi
-# Spotlight names the window it was opened from: never paste into another one
-"$HOME/.local/bin/nexus-do" --window "${NEXUS_PASTE_TO:-}" || exit 0
-mods=CTRL
-case "$(hyprctl activewindow -j | jq -r '.class // empty')" in
-"") exit 0 ;;
-kitty|*[Tt]erm*|Alacritty|foot|com.mitchellh.ghostty) mods="CTRL SHIFT" ;;
-esac
-hyprctl dispatch "hl.dsp.send_shortcut({ mods = \"$mods\", key = \"V\", window = \"activewindow\" })" >/dev/null
+press

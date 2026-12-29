@@ -11,14 +11,13 @@ import qs.modules.common
  */
 Singleton {
     id: root
-    // You can read these
+    // Read by other components
     property list<string> layoutCodes: []
     property var cachedLayoutCodes: ({})
     property string currentLayoutName: ""
     property string currentLayoutCode: ""
-    // For the service
+    // Used by this service only
     property var baseLayoutFilePath: "/usr/share/X11/xkb/rules/base.lst"
-    property bool needsLayoutRefresh: false
 
     // Update the layout code according to the layout name (Hyprland gives the name not the code)
     onCurrentLayoutNameChanged: root.updateLayoutCode()
@@ -69,7 +68,13 @@ Singleton {
         }
     }
 
-    // Find out available layouts and current active layout. Should only be necessary on init
+    // Find out available layouts and current active layout: at the start, and whenever Hyprland names a layout. It does so
+    // for every keyboard when the list changes (Settings applies a new one without a config reload), so once for all of them.
+    Timer {
+        id: fetchTimer
+        interval: 150
+        onTriggered: fetchLayoutsProc.running = true
+    }
     Process {
         id: fetchLayoutsProc
         running: true
@@ -97,10 +102,7 @@ Singleton {
         target: Hyprland
         function onRawEvent(event) {
             if (event.name === "activelayout") {
-                if (root.needsLayoutRefresh) {
-                    root.needsLayoutRefresh = false;
-                    fetchLayoutsProc.running = true;
-                }
+                fetchTimer.restart();
 
                 // If there's only one layout, the updated layout is always the same
                 if (root.layoutCodes.length <= 1) return;
@@ -111,9 +113,6 @@ Singleton {
 
                 // Update layout for on-screen keyboard (osk)
                 Config.options.osk.layout = root.currentLayoutName.split(" (")[0];
-            } else if (event.name == "configreloaded") {
-                // Mark layout code list to be updated when config is reloaded
-                root.needsLayoutRefresh = true;
             }
         }
     }

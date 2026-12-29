@@ -27,7 +27,7 @@ Singleton {
     }
     Connections {
         target: Notifications
-        function onInitDone() { if (root.counted && root.count === 0) root.withdrawNotices(-1); }
+        function onInitDone() { if (root.counted) root.setCount(root.count); }
         function onNotify(notification) { if (notification?.appName === "Updates") root.withdrawNotices(notification.notificationId); }
     }
     // Packages changed (nexus-update, pacman, yay): count again once the log has been quiet for a while
@@ -46,10 +46,13 @@ Singleton {
     function setCount(n) { // also called by Settings > Updates, so both show the same number
         root.count = n;
         root.counted = true;
-        // a notice with another number ("1 package" while 20 wait) is out of date
-        const now = n > 0 ? root.noticeText(n) : "";
-        Notifications.list.filter(x => x?.appName === "Updates" && x.body !== now).map(x => x.notificationId).forEach(id => Notifications.discardNotification(id));
+        if (n === 0) { root.withdrawNotices(-1); return; }
+        // a notice with another number ("1 package" while 20 wait) says the new one, without popping up again
+        const now = root.noticeText(n), old = Notifications.list.filter(x => x?.appName === "Updates" && x.summary === root.noticeTitle && x.body !== now);
+        old.forEach(x => x.body = now);
+        if (old.length > 0) Notifications.save();
     }
+    readonly property string noticeTitle: "Software updates available" // nexus-update sends others under the same name
     function noticeText(n) { return n === 1 ? Translation.tr("1 package can be updated.") : Translation.tr("%1 packages can be updated.").arg(n); }
 
     // GNOME Software /
@@ -61,8 +64,8 @@ read -r last cnt < "$f" 2>/dev/null; now=$(date +%s); age=$(( now - \${last:-0} 
 [ $age -ge 86400 ] && { [ "$1" -gt "\${cnt:-0}" ] || [ $age -ge 604800 ]; } || exit 0
 echo "$now $1" > "$f"
 # the hint adds the "Open Updates" button (Notifications.nexusActions): -A left a notify-send waiting for days
-notify-send -a Updates -i system-software-update -h string:x-nexus-settings:Updates "Software updates available" "$2"`, "upd", `${n}`,
-            root.noticeText(n)]);
+notify-send -a Updates -i system-software-update -h string:x-nexus-settings:Updates "$3" "$2"`, "upd", `${n}`,
+            root.noticeText(n), root.noticeTitle]);
     }
     function refresh() {
         if (!available) return;

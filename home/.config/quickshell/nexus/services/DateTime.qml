@@ -6,7 +6,7 @@ import Quickshell
 import Quickshell.Io
 
 /**
- * A nice wrapper for date and time strings.
+ * Date and time as strings.
  */
 Singleton {
     id: root
@@ -33,7 +33,10 @@ Singleton {
     readonly property int minutes: root.now.getMinutes()
     Connections {
         target: clock
-        function onDateChanged() { root.now = clock.date; }
+        function onDateChanged() {
+            Date.timeZoneUpdated(); // else the engine keeps the time zone it started with
+            root.now = clock.date;
+        }
     }
     Component.onCompleted: root.now = clock.date
     // SystemClock waits for the next minute on a timer that stands still while the computer sleeps, so the time stayed
