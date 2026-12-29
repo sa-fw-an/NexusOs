@@ -132,10 +132,15 @@ def finish(e):
     return e
 
 
-def upcoming(e, now):
-    """The start of the first occurrence that is not over yet; None when it is all past, "?" when the rule is too special to say."""
+def upcoming(e, now, running=False):
+    """The start of the first occurrence still to come, with `running` also of one that has begun and is not over;
+    None when it is all past, "?" when the rule is too special to say."""
     today = now.astimezone().date()
-    over = (lambda s: s < today) if e["allday"] else (lambda s: s < now)
+    length = e["end"] - e["start"]
+    if e["allday"]:  # the end is the day after the last one
+        over = lambda s: s < today and not (running and s + length > today)
+    else:
+        over = lambda s: s < now and not (running and s + length > now)
     if not e["rule"]:
         return None if over(e["start"]) else e["start"]
     r = dict(x.split("=", 1) for x in e["rule"].split(";") if "=" in x)

@@ -14,7 +14,7 @@ for f in "$@"; do
     for d in $(lsblk -rpno PATH "$loop"); do
         lsblk -no FSTYPE "$d" | grep -q . || continue
         m=$(lsblk -no MOUNTPOINT "$d" | head -n 1)
-        [ -n "$m" ] || m=$(udisksctl mount -b "$d" 2>/dev/null | sed -n 's/^Mounted .* at //p')
+        [ -n "$m" ] || m=$(udisksctl mount -b "$d" 2>/dev/null | sed -n 's/^Mounted [^ ]* at //p')
         [ -n "$mp" ] || mp=$m
     done
     if [ -n "$mp" ]; then

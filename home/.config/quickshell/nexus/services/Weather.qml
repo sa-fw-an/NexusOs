@@ -273,8 +273,8 @@ Singleton {
             temp.tempFeelsLike += "°C";
         }
         // forecast; ts = local ms of the slot ("2026-12-10" + "900" = 09:00)
-        const dayTs = d => { const m = /^(\d+)-(\d+)-(\d+)/.exec(d ?? ""); return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : 0; };
-        temp.hours = (data?.hours ?? []).map(h => ({ ts: dayTs(h.d) + Math.floor(parseInt(h.t || "0") / 100) * 3600000,
+        const dayTs = (d, hour = 0) => { const m = /^(\d+)-(\d+)-(\d+)/.exec(d ?? ""); return m ? new Date(+m[1], +m[2] - 1, +m[3], hour).getTime() : 0; };
+        temp.hours = (data?.hours ?? []).map(h => ({ ts: dayTs(h.d, Math.floor(parseInt(h.t || "0") / 100)),
             temp: `${root.useUSCS ? h.f : h.c}°`, code: h.code, rain: parseInt(h.r || "0") })).filter(h => h.ts > 0);
         temp.days = (data?.days ?? []).map(d => ({ ts: dayTs(d.d), max: `${root.useUSCS ? d.maxF : d.maxC}°`,
             min: `${root.useUSCS ? d.minF : d.minC}°`, code: d.code, rain: d.r ?? 0 })).filter(d => d.ts > 0);

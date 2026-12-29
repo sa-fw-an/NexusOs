@@ -60,7 +60,15 @@ arch_updates()        { checkupdates; }
 arch_updates_aur()    { if command -v yay >/dev/null; then yay -Qua 2>/dev/null; fi; }
 arch_upgrade()        { if [ "${1:-}" = --gui ]; then pkexec pacman -Syu --noconfirm --noprogressbar; else sudo pacman -Syu; fi; }
 arch_upgrade_aur()    { yay -Sua; }
-arch_is_busy()        { pidof yay paru dnf zypper apt apx xbps snap apk yum epsi pikman || ls /var/lib/pacman/db.lck; }
+arch_is_busy()        { pidof yay paru dnf zypper apt apx xbps snap apk yum epsi pikman || arch_locked; }
+# a power cut leaves the lock file behind: one from before this start counts only while pacman runs
+arch_locked() {
+    local lock=${NEXUS_PACMAN_LOCK:-/var/lib/pacman/db.lck} made boot
+    [ -e "$lock" ] || return 1
+    pidof pacman && return 0
+    made=$(stat -c %Y "$lock" 2>/dev/null) && boot=$(awk '$1 == "btime" { print $2 }' /proc/stat) && [ -n "$boot" ] || return 0
+    [ "$made" -ge "$boot" ]
+}
 # the running kernel's package: from its name when its files are gone (an upgrade removes them at once)
 arch_kernel() {
     cat "/usr/lib/modules/$(uname -r)/pkgbase" 2>/dev/null && return

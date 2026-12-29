@@ -459,7 +459,7 @@ def see_events(kind, path, uri):
     if not ev:
         return show(new(kind, "event_busy", T("There is no event in “%1”", name), T("The file is damaged or empty."), uris=[uri], buttons=[button("text", "Open as text"), button("close", "Close", main=True)]))
     now = dt.datetime.now(dt.timezone.utc)
-    nxt = [(e, ics.upcoming(e, now)) for e in ev[:2000]]
+    nxt = [(e, ics.upcoming(e, now) or ics.upcoming(e, now, running=True)) for e in ev[:2000]]
     rows, buttons = [], [button("close", "Close")]
     web = {"gmail": "google", "outlook": "outlook", "office365": "office365"}.get(conf().get("mail", ""), "google")
     if len(ev) == 1:
@@ -478,9 +478,11 @@ def see_events(kind, path, uri):
         elif past:
             text = T("This event is over.")
         else:
-            text = T("NexusOS has no calendar that keeps events. It can remind you, or add the event to your calendar on the web.")
+            soon = isinstance(ics.upcoming(e, now), dt.date) and not e["zone"]
+            text = T("NexusOS has no calendar that keeps events. It can remind you, or add the event to your calendar on the web.") if soon \
+                else T("NexusOS has no calendar that keeps events. It can add the event to your calendar on the web.")
             buttons.append(button("web:" + web, {"google": "Add to Google Calendar", "outlook": "Add to Outlook.com", "office365": "Add to Outlook"}[web]))
-            if isinstance(n, dt.date) and not e["zone"]:
+            if soon:
                 buttons.append(button("remind", "Remind me", main=True))
         r = new(kind, "event_busy" if e["cancelled"] else "event", title, text, rows=rows, body=body, uris=[uri])
     else:

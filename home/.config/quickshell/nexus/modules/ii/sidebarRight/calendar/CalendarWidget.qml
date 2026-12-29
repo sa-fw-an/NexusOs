@@ -9,7 +9,9 @@ import qs.modules.common.functions
 Item {
     anchors.topMargin: Appearance.spacing.s
     property int monthShift: 0
-    property var viewingDate: CalendarLayout.getDateInXMonthsTime(monthShift)
+    // the sidebar stays loaded: a new day has to move the mark
+    readonly property string today: Qt.formatDate(DateTime.now, "yyyy-MM-dd")
+    property var viewingDate: today ? CalendarLayout.getDateInXMonthsTime(monthShift) : new Date()
     property var calendarLayout: CalendarLayout.getCalendarLayout(viewingDate, monthShift === 0)
     width: calendarColumn.width
     implicitHeight: calendarColumn.height + 10 * 2
