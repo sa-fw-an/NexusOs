@@ -58,7 +58,7 @@ Block {
                 }
             }
         }
-        Words { visible: root.more; text: Translation.tr("%1 more").arg(root.tasks.length - root.room + 1); color: Appearance.m3colors.m3onSurfaceVariant; font.pixelSize: 14 }
+        Words { visible: root.more; text: Translation.tr("%1 more").arg(root.tasks.length - root.room + 1); color: Appearance.m3colors.m3onSurfaceVariant; font.pixelSize: Appearance.cardPx(14) }
         Words { visible: root.tasks.length === 0; text: Translation.tr("Nothing to do"); color: Appearance.m3colors.m3onSurfaceVariant }
     }
 }

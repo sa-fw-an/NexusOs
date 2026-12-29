@@ -20,10 +20,10 @@ Panel {
     property real maxHeight: 1000
     property real maxWidth: 1800
     readonly property var tabs: ({
-        home: { icon: "dashboard", name: Translation.tr("Dashboard"), page: homePage, height: 404 },
+        home: { icon: "dashboard", name: Translation.tr("Dashboard"), page: homePage, height: Appearance.room(404) },
         overview: { icon: "tune", name: Translation.tr("Controls"), page: controlsPage },
-        media: { icon: "queue_music", name: Translation.tr("Media"), page: mediaPage, height: 330 },
-        performance: { icon: "speed", name: Translation.tr("Performance"), page: performancePage, height: 278 },
+        media: { icon: "queue_music", name: Translation.tr("Media"), page: mediaPage, height: Appearance.room(330) },
+        performance: { icon: "speed", name: Translation.tr("Performance"), page: performancePage, height: Appearance.room(278) },
         kanban: { icon: "view_kanban", name: Translation.tr("Board"), page: boardPage },
         pins: { icon: "keep", name: Translation.tr("Pins"), page: pinsPage },
         wallpapers: { icon: "wallpaper", name: Translation.tr("Wallpapers"), page: wallpapersPage },
@@ -32,11 +32,11 @@ Panel {
     readonly property var order: root.frame.pages
     readonly property int current: Math.max(0, root.order.indexOf(Dashboard.tab))
     readonly property Item page: pages.itemAt(root.current)?.item ?? null
-    readonly property real bodyY: 90
+    readonly property real bodyY: 72 + Appearance.room(18)
     // the shared pages are larger than a small screen: the whole panel gets smaller then
-    readonly property real fit: Math.min(1, root.maxWidth / 872, root.maxHeight / (root.bodyY + 616 + 15))
+    readonly property real fit: Math.min(1, root.maxWidth / Math.max(872, Appearance.room(842) + 30), root.maxHeight / (root.bodyY + Math.max(616, Appearance.room(404)) + 15))
 
-    property real bodyWidth: root.page?.implicitWidth ?? 844
+    property real bodyWidth: root.page?.implicitWidth ?? (root.tabs[root.order[root.current]].height ? Appearance.room(842) : 844)
     property real bodyHeight: root.page?.implicitHeight ?? root.tabs[root.order[root.current]].height ?? 616
     Behavior on bodyWidth { enabled: root.offset < 0.5; Anim { type: Anim.DefaultSpatial } }
     Behavior on bodyHeight { enabled: root.offset < 0.5; Anim { type: Anim.DefaultSpatial } }
@@ -107,7 +107,9 @@ Panel {
                         width: Math.min(implicitWidth, tab.width - 6)
                         elide: Text.ElideRight
                         text: root.tabs[tab.modelData].name
-                        font.pixelSize: 15
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: 13
+                        font.pixelSize: Appearance.cardPx(15)
                         color: tab.ink
                     }
                     MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { root.frame.dashByHover = false; Dashboard.tab = tab.modelData; } }

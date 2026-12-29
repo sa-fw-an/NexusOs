@@ -10,8 +10,8 @@ import "."
 
 Item {
     id: root
-    implicitWidth: 835
-    implicitHeight: 278
+    implicitWidth: Appearance.room(835)
+    implicitHeight: Appearance.room(278)
     ServiceRef { service: ResourceUsage; active: root.visible }
     property bool counted: false
     function count(): void {
@@ -27,7 +27,7 @@ Item {
 
     Row {
         anchors.centerIn: parent
-        spacing: 56
+        spacing: Appearance.room(56)
         Gauge {
             anchors.verticalCenter: parent.verticalCenter
             value1: root.swap ? ResourceUsage.swapUsedPercentage : 0
@@ -67,14 +67,14 @@ Item {
         property string text2
         property string label1
         property string label2
-        readonly property real unit: primary ? 1.2 : 1
+        readonly property real unit: (primary ? 1.2 : 1) * Appearance.textRoom
         width: 200 * unit
         height: width
         Arc { anchors.fill: parent; stroke: 10 * gauge.unit; from: 45; sweep: 170; value: gauge.value1 }
         Arc { anchors.fill: parent; stroke: 10 * gauge.unit; from: 230; sweep: 130; value: gauge.value2; color: Appearance.m3colors.m3secondary }
         Column {
             anchors.centerIn: parent
-            spacing: 4
+            spacing: Appearance.room(4)
             StyledText { anchors.horizontalCenter: parent.horizontalCenter; text: gauge.text1; font.pixelSize: 34 * gauge.unit; color: Appearance.m3colors.m3onSurface }
             StyledText { anchors.horizontalCenter: parent.horizontalCenter; text: gauge.label1; font.pixelSize: 15 * gauge.unit; color: Appearance.m3colors.m3onSurfaceVariant }
         }

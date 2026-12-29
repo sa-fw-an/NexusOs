@@ -14,7 +14,7 @@ Block {
     readonly property int room: Math.floor((root.body.height + 12) / 53)
     readonly property var next: CalendarEvents.upcoming(30, true)
     Component.onCompleted: Notes.refresh()
-    TextMetrics { id: widest; font { family: Appearance.font.family.main; pixelSize: 16; weight: Font.Bold } text: root.clock(new Date(2000, 0, 1, 22, 0)) }
+    TextMetrics { id: widest; font { family: Appearance.font.family.main; pixelSize: Appearance.cardPx(16); weight: Font.Bold } text: root.clock(new Date(2000, 0, 1, 22, 0)) }
     function clock(at: var): string { return Qt.locale().toString(at, Config.options.time.format); }
     onLiveChanged: if (root.live) Notes.refresh()
     Connections { target: Dashboard; function onOpenChanged() { if (!Dashboard.open) Notes.refresh(); } }
@@ -37,7 +37,7 @@ Block {
                 readonly property real indent: Math.ceil(widest.advanceWidth) + 16
                 Words { text: row.modelData.allday ? Qt.locale().toString(CalendarEvents.dayOf(row.modelData), "ddd") : root.clock(new Date(row.modelData.start)); color: Appearance.m3colors.m3primary; font.weight: Font.Bold }
                 Words { x: row.indent; width: parent.width - x; text: row.modelData.title }
-                Words { x: row.indent; y: 23; width: parent.width - x; text: root.day(CalendarEvents.dayOf(row.modelData).getTime()); font.pixelSize: 13 }
+                Words { x: row.indent; y: Appearance.cardPx(23); width: parent.width - x; text: root.day(CalendarEvents.dayOf(row.modelData).getTime()); font.pixelSize: Appearance.cardPx(13) }
             }
         }
         Words { visible: root.next.length === 0; text: Translation.tr("Nothing planned"); color: Appearance.m3colors.m3onSurfaceVariant }

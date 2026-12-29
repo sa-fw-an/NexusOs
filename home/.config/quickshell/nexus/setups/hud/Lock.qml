@@ -27,6 +27,7 @@ Item {
     readonly property color news: root.lock.alarm || root.lock.wrong || root.lock.capsLock ? root.m3.m3error : root.m3.m3primary
 
     component Part: Block {
+        textScale: 1
         property int turn: 0
         unit: root.k
         opacity: root.lock.rise(turn) * (1 - root.lock.fall(turn))

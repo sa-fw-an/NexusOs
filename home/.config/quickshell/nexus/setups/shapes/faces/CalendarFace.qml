@@ -41,7 +41,7 @@ Card {
         StyledText {
             anchors.centerIn: parent
             text: parent.modelData.day
-            font.pixelSize: 14
+            font.pixelSize: Appearance.cardPx(14)
             font.weight: parent.modelData.today ? Font.Bold : Font.Normal
             color: parent.modelData.today ? Appearance.colors.colOnPrimary : root.ink
             opacity: parent.modelData.inside || parent.modelData.today ? 1 : 0.45
@@ -57,7 +57,7 @@ Card {
         id: names
         Repeater {
             model: root.names
-            Word { required property string modelData; width: names.width / 7; horizontalAlignment: Text.AlignHCenter; text: modelData; font.pixelSize: 13; font.weight: Font.Bold; opacity: 0.7 }
+            Word { required property string modelData; width: names.width / 7; horizontalAlignment: Text.AlignHCenter; text: modelData; font.pixelSize: Appearance.cardPx(13); font.weight: Font.Bold; opacity: 0.7 }
         }
     }
 
@@ -70,7 +70,7 @@ Card {
             topLeftRadius: root.radius
             topRightRadius: root.radius
             color: Appearance.colors.colPrimary
-            Word { anchors.centerIn: parent; text: root.locale.toString(root.today, "MMM ddd").toUpperCase(); font.pixelSize: 17; font.weight: Font.Bold; color: Appearance.colors.colOnPrimary }
+            Word { anchors.centerIn: parent; text: root.locale.toString(root.today, "MMM ddd").toUpperCase(); font.pixelSize: Appearance.cardPx(17); font.weight: Font.Bold; color: Appearance.colors.colOnPrimary }
         }
         StyledText { anchors.centerIn: parent; anchors.verticalCenterOffset: parent.height * 0.165; text: root.today.getDate(); font.pixelSize: 64; font.weight: Font.Bold; color: root.ink }
     }
@@ -85,7 +85,7 @@ Card {
             height: 32
             radius: 16
             color: Appearance.colors.colPrimary
-            Word { id: monthText; anchors.centerIn: parent; text: root.locale.toString(root.today, "MMMM yyyy"); font.pixelSize: 16; font.weight: Font.Bold; color: Appearance.colors.colOnPrimary }
+            Word { id: monthText; anchors.centerIn: parent; text: root.locale.toString(root.today, "MMMM yyyy"); font.pixelSize: Appearance.cardPx(16); font.weight: Font.Bold; color: Appearance.colors.colOnPrimary }
         }
         Column {
             width: parent.width
@@ -106,7 +106,7 @@ Card {
         Item {
             width: parent.width
             height: 32
-            Word { anchors.verticalCenter: parent.verticalCenter; x: 8; text: root.locale.toString(root.month, "MMMM yyyy"); font.pixelSize: 17; font.weight: Font.DemiBold }
+            Word { anchors.verticalCenter: parent.verticalCenter; x: 8; text: root.locale.toString(root.month, "MMMM yyyy"); font.pixelSize: Appearance.cardPx(17); font.weight: Font.DemiBold }
             Row {
                 anchors.right: parent.right
                 spacing: 6

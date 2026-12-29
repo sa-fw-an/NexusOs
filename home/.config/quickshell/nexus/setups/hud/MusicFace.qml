@@ -25,7 +25,7 @@ Item {
         id: verse
         visible: root.words
         anchors { left: parent.left; bottom: now.top; bottomMargin: 22 }
-        width: Math.min(parent.width, 300)
+        width: Math.min(parent.width, Appearance.room(300))
         height: Math.min(lines.implicitHeight, root.height - now.height - 22)
         clip: false
         Column {
@@ -33,8 +33,8 @@ Item {
             anchors.bottom: parent.bottom
             width: parent.width
             spacing: 7
-            Line { text: lyrics.line(-2); opacity: 0.45; font.pixelSize: 13 }
-            Line { text: lyrics.line(-1); opacity: 0.7; font.pixelSize: 15 }
+            Line { text: lyrics.line(-2); opacity: 0.45; font.pixelSize: Appearance.cardPx(13) }
+            Line { text: lyrics.line(-1); opacity: 0.7; font.pixelSize: Appearance.cardPx(15) }
             Line {
                 id: current
                 readonly property string wanted: lyrics.line(0) || "·  ·  ·"
@@ -42,7 +42,7 @@ Item {
                 Component.onCompleted: text = wanted
                 color: Appearance.m3colors.m3primary
                 maximumLineCount: 3
-                font { pixelSize: 19; weight: Font.Bold }
+                font { pixelSize: Appearance.cardPx(19); weight: Font.Bold }
                 SequentialAnimation {
                     id: turn
                     Anim { target: current; property: "opacity"; to: 0; type: Anim.FastEffects; baseDuration: 90 }
@@ -50,8 +50,8 @@ Item {
                     Anim { target: current; property: "opacity"; to: 1; type: Anim.FastEffects; baseDuration: 200 }
                 }
             }
-            Line { text: lyrics.line(1); opacity: 0.7; font.pixelSize: 15 }
-            Line { text: lyrics.line(2); opacity: 0.45; font.pixelSize: 13 }
+            Line { text: lyrics.line(1); opacity: 0.7; font.pixelSize: Appearance.cardPx(15) }
+            Line { text: lyrics.line(2); opacity: 0.45; font.pixelSize: Appearance.cardPx(13) }
         }
     }
 
@@ -66,12 +66,12 @@ Item {
             x: 80
             width: parent.width - x
             spacing: 4
-            Words { width: parent.width; text: root.player?.trackTitle || Translation.tr("Nothing playing"); font { pixelSize: 18; weight: Font.Bold } }
+            Words { width: parent.width; text: root.player?.trackTitle || Translation.tr("Nothing playing"); font { pixelSize: Appearance.cardPx(18); weight: Font.Bold } }
             Words {
                 width: parent.width
                 text: [root.player?.trackArtist, root.player?.trackAlbum].filter(t => t).join(" • ") || Translation.tr("Start some music and it shows here")
                 color: Appearance.m3colors.m3onSurfaceVariant
-                font.pixelSize: 13
+                font.pixelSize: Appearance.cardPx(13)
             }
             Item {
                 width: parent.width
@@ -101,6 +101,6 @@ Item {
             }
         }
     }
-    component Line: Words { width: parent.width; visible: text !== ""; wrapMode: Text.Wrap; maximumLineCount: 2 }
+    component Line: Words { width: parent.width; visible: text !== ""; wrapMode: Text.Wrap; maximumLineCount: Appearance.fontScale > 1 ? 1 : 2 }
     component Key: RoundButton { width: 28; height: 28; iconSize: 21; activeFocusOnTab: false }
 }

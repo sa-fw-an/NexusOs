@@ -47,9 +47,9 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 4
-                    Word { Layout.fillWidth: true; text: Translation.tr("Hi, %1!").arg(Account.firstName); font.pixelSize: 20; font.weight: Font.Bold }
-                    Word { Layout.fillWidth: true; text: root.greeting; font.pixelSize: 16; opacity: 0.85 }
-                    Word { Layout.fillWidth: true; text: DateTime.calendarLocale.toString(DateTime.now, "dddd d MMM"); font.pixelSize: 14; opacity: 0.75 }
+                    Word { Layout.fillWidth: true; text: Translation.tr("Hi, %1!").arg(Account.firstName); font.pixelSize: Appearance.cardPx(20); font.weight: Font.Bold }
+                    Word { Layout.fillWidth: true; text: root.greeting; font.pixelSize: Appearance.cardPx(16); opacity: 0.85 }
+                    Word { Layout.fillWidth: true; text: DateTime.calendarLocale.toString(DateTime.now, "dddd d MMM"); fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: Appearance.cardPx(14); opacity: 0.75 }
                 }
             }
         }
@@ -86,8 +86,8 @@ Item {
                 color: Appearance.colors.colPrimaryContainer
                 Column {
                     anchors { left: portraitHere.right; right: parent.right; leftMargin: 14; rightMargin: 14; top: parent.top; topMargin: 8 }
-                    Word { width: parent.width; text: Account.host ? `${Account.user}@${Account.host}` : Account.user; font.pixelSize: 16; font.weight: Font.DemiBold }
-                    Word { width: parent.width; text: Translation.tr("Up • %1").arg(DateTime.uptime); font.pixelSize: 13; opacity: 0.75 }
+                    Word { width: parent.width; text: Account.host ? `${Account.user}@${Account.host}` : Account.user; font.pixelSize: Appearance.cardPx(16); font.weight: Font.DemiBold }
+                    Word { width: parent.width; text: Translation.tr("Up • %1").arg(DateTime.uptime); font.pixelSize: Appearance.cardPx(13); opacity: 0.75 }
                 }
                 Avatar { id: portraitHere; x: 14; y: -36; width: 78; height: 78; border: 4; borderColor: Appearance.colors.colPrimaryContainer }
                 Row {
@@ -95,7 +95,7 @@ Item {
                     y: 56
                     spacing: 8
                     MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: Weather.hasData ? Weather.condition.icon : "waving_hand"; iconSize: 19; color: root.ink }
-                    Word { width: box.width - 32 - 27; text: Weather.hasData ? root.weather : root.greeting; font.pixelSize: 15 }
+                    Word { width: box.width - 32 - 27; text: Weather.hasData ? root.weather : root.greeting; font.pixelSize: Appearance.cardPx(15) }
                 }
                 RowLayout {
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 14 }
@@ -114,7 +114,7 @@ Item {
                                 anchors.centerIn: parent
                                 spacing: 6
                                 MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "lock"; iconSize: 18; color: Appearance.colors.colPrimaryContainer }
-                                Word { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Lock"); font.pixelSize: 15; font.weight: Font.DemiBold; color: Appearance.colors.colPrimaryContainer }
+                                Word { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Lock"); font.pixelSize: Appearance.cardPx(15); font.weight: Font.DemiBold; color: Appearance.colors.colPrimaryContainer }
                             }
                         }
                     }

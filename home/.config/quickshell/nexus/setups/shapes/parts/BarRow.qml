@@ -4,7 +4,6 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Widgets
 import qs
@@ -43,7 +42,7 @@ Item {
         color: Appearance.colors.colPrimaryContainer
     }
     component Divider: Rectangle { implicitWidth: 2; implicitHeight: 22; radius: 1; color: Appearance.colors.colPrimary; opacity: 0.6 }
-    component Word: StyledText { shouldUseNumberFont: false; elide: Text.ElideRight; font.pixelSize: 13; color: Appearance.colors.colOnPrimaryContainer }
+    component Word: StyledText { shouldUseNumberFont: false; elide: Text.ElideRight; font.pixelSize: Math.min(15, Appearance.cardPx(13)); color: Appearance.colors.colOnPrimaryContainer }
     component Press: RippleButton {
         id: press
         property string glyph: ""
@@ -97,10 +96,10 @@ Item {
                 Cover { width: 26; height: 26; pixels: 52; live: song.visible; topLeft: 13; topRight: 13; bottomLeft: 13; bottomRight: 13; anchors.verticalCenter: parent.verticalCenter }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
-                    readonly property real most: root.roomy ? 150 : 110
+                    readonly property real most: Appearance.room(root.roomy ? 150 : 110)
                     width: Math.min(most, Math.max(artist.implicitWidth, title.implicitWidth))
                     spacing: -4
-                    Word { id: artist; width: parent.width; visible: text !== ""; text: MediaIsland.artist; font.pixelSize: 12 }
+                    Word { id: artist; width: parent.width; visible: text !== ""; text: MediaIsland.artist; font.pixelSize: Math.min(14, Appearance.cardPx(12)) }
                     Word { id: title; width: parent.width; text: MediaIsland.title; font.weight: Font.Medium }
                 }
                 Rectangle {
@@ -165,7 +164,7 @@ Item {
                     StyledText {
                         anchors.centerIn: parent
                         text: desk.number
-                        font.pixelSize: 15
+                        font.pixelSize: Appearance.cardPx(15)
                         font.weight: desk.active ? Font.Bold : Font.Normal
                         color: desk.active ? Appearance.colors.colOnPrimary : desk.used ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer1
                         opacity: desk.active || desk.used ? 1 : 0.7
@@ -311,11 +310,11 @@ Item {
                 spacing: 2
                 Press { glyph: "screenshot_region"; tip: Translation.tr("Take a screenshot of an area"); onClicked: Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "screenshot"]) }
                 Press {
-                    glyph: root.recording ? "stop_circle" : "screen_record"
-                    iconFill: root.recording ? 1 : 0
-                    ink: root.recording ? Appearance.colors.colError : Appearance.colors.colOnPrimaryContainer
-                    tip: root.recording ? Translation.tr("Stop recording") : Translation.tr("Record the screen")
-                    onClicked: Quickshell.execDetached(["bash", Directories.recordScriptPath])
+                    glyph: Recording.active ? "stop_circle" : "screen_record"
+                    iconFill: Recording.active ? 1 : 0
+                    ink: Recording.active ? Appearance.colors.colError : Appearance.colors.colOnPrimaryContainer
+                    tip: Recording.active ? Translation.tr("Stop recording") : Translation.tr("Record the screen")
+                    onClicked: Recording.active ? Recording.stop() : Quickshell.execDetached(["bash", Directories.recordScriptPath])
                 }
             }
         }
@@ -363,7 +362,7 @@ Item {
                     tip: Translation.tr("Battery %1%").arg(Math.round(Battery.percentage * 100)) + (Battery.isCharging ? ` · ${Translation.tr("charging")}` : Battery.onAc ? ` · ${Translation.tr("plugged in")}` : "")
                     page: "Power"
                 }
-                StyledText { visible: Battery.available; anchors.verticalCenter: parent.verticalCenter; rightPadding: 6; text: `${Math.round(Battery.percentage * 100)}%`; font.pixelSize: 14; font.weight: Font.Medium; color: Appearance.colors.colOnTertiaryContainer }
+                StyledText { visible: Battery.available; anchors.verticalCenter: parent.verticalCenter; rightPadding: 6; text: `${Math.round(Battery.percentage * 100)}%`; font.pixelSize: Appearance.cardPx(14); font.weight: Font.Medium; color: Appearance.colors.colOnTertiaryContainer }
             }
         }
 
@@ -405,16 +404,16 @@ Item {
 
         Pill {
             id: weather
-            visible: root.width >= 1300 && Weather.hasData
+            visible: root.width >= Appearance.room(1300) && Weather.hasData
             anchors.verticalCenter: parent.verticalCenter
             width: weatherRow.implicitWidth + 14
-            Uses { service: Weather; active: root.width >= 1300 }
+            Uses { service: Weather; active: root.width >= Appearance.room(1300) }
             Row {
                 id: weatherRow
                 x: 11
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 7
-                Word { anchors.verticalCenter: parent.verticalCenter; text: Weather.hasData ? Weather.data.temp : ""; font.pixelSize: 15 }
+                Word { anchors.verticalCenter: parent.verticalCenter; text: Weather.hasData ? Weather.data.temp : ""; font.pixelSize: Appearance.cardPx(15) }
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 26
@@ -436,14 +435,14 @@ Item {
                 x: 11
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 8
-                Word { anchors.verticalCenter: parent.verticalCenter; visible: root.width >= 1300; text: DateTime.longDate; font.pixelSize: 15 }
+                Word { anchors.verticalCenter: parent.verticalCenter; visible: root.width >= Appearance.room(1300); text: DateTime.longDate; font.pixelSize: Appearance.cardPx(15) }
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     width: timeText.implicitWidth + 18
                     height: 26
                     radius: 13
                     color: clockArea.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary
-                    Word { id: timeText; anchors.centerIn: parent; text: DateTime.time; font.pixelSize: 15; font.weight: Font.Bold; color: Appearance.colors.colOnPrimary }
+                    Word { id: timeText; anchors.centerIn: parent; text: DateTime.time; font.pixelSize: Appearance.cardPx(15); font.weight: Font.Bold; color: Appearance.colors.colOnPrimary }
                 }
             }
             MouseArea {
@@ -458,15 +457,5 @@ Item {
             Accessible.role: Accessible.Button
             Accessible.name: DateTime.time + ", " + DateTime.longDate
         }
-    }
-
-    readonly property bool recording: recordFile.text().trim() !== ""
-    FileView {
-        id: recordFile
-        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/nexus-recording`
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoadFailed: error => { if (error === FileViewError.FileNotFound) setText(""); }
     }
 }

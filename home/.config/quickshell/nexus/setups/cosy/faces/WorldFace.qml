@@ -37,7 +37,7 @@ Item {
                 Layout.leftMargin: 4
                 spacing: 6
                 MaterialSymbol { text: Weather.hasData ? "location_on" : "schedule"; iconSize: 20; color: root.ink; opacity: 0.7 }
-                Word { Layout.fillWidth: true; text: Weather.hasData ? Weather.placeName : Translation.tr("World clock"); font.pixelSize: 15; font.weight: Font.Medium }
+                Word { Layout.fillWidth: true; text: Weather.hasData ? Weather.placeName : Translation.tr("World clock"); font.pixelSize: Appearance.cardPx(15); font.weight: Font.Medium }
                 Round { glyph: "settings"; Accessible.name: Translation.tr("Choose places"); onClicked: if (!root.preview) { Zones.list(); sheet.show(); } }
             }
             ColumnLayout {
@@ -45,7 +45,7 @@ Item {
                 Layout.rightMargin: 4
                 spacing: -2
                 StyledText { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; text: DateTime.time; font.pixelSize: 38; font.weight: Font.Bold; font.features: ({ "tnum": 1 }); color: Appearance.colors.colPrimary }
-                Word { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; text: DateTime.calendarLocale.toString(DateTime.now, "dddd, d MMMM yyyy"); font.pixelSize: 13; opacity: 0.75 }
+                Word { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; text: DateTime.calendarLocale.toString(DateTime.now, "dddd, d MMMM yyyy"); fontSizeMode: Text.HorizontalFit; minimumPixelSize: 13; font.pixelSize: Appearance.cardPx(13); opacity: 0.75 }
             }
             Item { Layout.fillHeight: true }
             Grid {
@@ -65,12 +65,12 @@ Item {
                         color: modelData.day ? Appearance.colors.colPrimary : Qt.alpha(root.ink, 0.08)
                         RowLayout {
                             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8; topMargin: 6 }
-                            Word { Layout.fillWidth: true; text: city.modelData.name; font.pixelSize: 12; font.weight: Font.Medium; color: city.ink }
+                            Word { Layout.fillWidth: true; text: city.modelData.name; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 12; font.pixelSize: Appearance.cardPx(12); font.weight: Font.Medium; color: city.ink }
                             Word { text: city.modelData.offset; font.pixelSize: 10; color: city.ink; opacity: 0.7 }
                         }
                         RowLayout {
                             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8; bottomMargin: 5 }
-                            StyledText { Layout.fillWidth: true; text: city.modelData.time; font.pixelSize: 15; font.weight: Font.Bold; font.features: ({ "tnum": 1 }); color: city.ink }
+                            StyledText { Layout.fillWidth: true; text: city.modelData.time; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 13; font.pixelSize: Appearance.cardPx(15); font.weight: Font.Bold; font.features: ({ "tnum": 1 }); color: city.ink }
                             MaterialSymbol { text: city.modelData.day ? "wb_sunny" : "bedtime"; iconSize: 14; color: city.ink }
                         }
                     }
@@ -92,7 +92,7 @@ Item {
                     return Zones.all.filter(z => z.toLowerCase().includes(q)).slice(0, 80);
                 }
                 Round { glyph: "arrow_back"; colBackground: "transparent"; Accessible.name: Translation.tr("Back"); onClicked: sheet.close() }
-                Word { anchors { left: parent.left; right: parent.right; leftMargin: 38 } height: 30; verticalAlignment: Text.AlignVCenter; text: Translation.tr("Places"); font.pixelSize: 16; font.weight: Font.Medium }
+                Word { anchors { left: parent.left; right: parent.right; leftMargin: 38 } height: 30; verticalAlignment: Text.AlignVCenter; text: Translation.tr("Places"); font.pixelSize: Appearance.cardPx(16); font.weight: Font.Medium }
                 Grid {
                     id: slots
                     y: 38
@@ -111,7 +111,7 @@ Item {
                             colBackground: chosen ? Appearance.colors.colPrimary : Qt.alpha(root.ink, 0.1)
                             colBackgroundHover: chosen ? Appearance.colors.colPrimaryHover : Qt.alpha(root.ink, 0.18)
                             onClicked: { page.slot = index; field.forceActiveFocus(); }
-                            contentItem: Word { leftPadding: 4; rightPadding: 4; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; text: Zones.city(parent.modelData); font.pixelSize: 13; color: parent.chosen ? Appearance.colors.colOnPrimary : root.ink }
+                            contentItem: Word { leftPadding: 4; rightPadding: 4; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; text: Zones.city(parent.modelData); font.pixelSize: Appearance.cardPx(13); color: parent.chosen ? Appearance.colors.colOnPrimary : root.ink }
                         }
                     }
                 }
@@ -133,7 +133,7 @@ Item {
                         Component.onCompleted: forceActiveFocus()
                         onAccepted: if (page.found.length > 0) page.pick(page.found[0])
                     }
-                    Word { anchors.fill: field; verticalAlignment: Text.AlignVCenter; visible: field.text === ""; text: Translation.tr("Search a city"); color: Appearance.colors.colOnLayer1; opacity: 0.6; font.pixelSize: 14 }
+                    Word { anchors.fill: field; verticalAlignment: Text.AlignVCenter; visible: field.text === ""; text: Translation.tr("Search a city"); color: Appearance.colors.colOnLayer1; opacity: 0.6; font.pixelSize: Appearance.cardPx(14) }
                 }
                 function pick(zone: string): void { Zones.put(page.slot, zone); field.text = ""; page.slot = (page.slot + 1) % 4; }
                 StyledListView {
@@ -148,8 +148,8 @@ Item {
                         colBackgroundHover: Qt.alpha(root.ink, 0.12)
                         onClicked: page.pick(modelData)
                         contentItem: RowLayout {
-                            Word { Layout.fillWidth: true; Layout.leftMargin: 6; text: Zones.city(parent.parent.modelData); font.pixelSize: 14 }
-                            Word { Layout.rightMargin: 6; text: parent.parent.modelData.split("/")[0]; font.pixelSize: 11; opacity: 0.6 }
+                            Word { Layout.fillWidth: true; Layout.leftMargin: 6; text: Zones.city(parent.parent.modelData); font.pixelSize: Appearance.cardPx(14) }
+                            Word { Layout.rightMargin: 6; text: parent.parent.modelData.split("/")[0]; font.pixelSize: Appearance.cardPx(11); opacity: 0.6 }
                         }
                     }
                 }

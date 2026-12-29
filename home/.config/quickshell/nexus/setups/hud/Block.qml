@@ -14,6 +14,7 @@ Item {
     property bool preview: false
     property string heading: ""
     property real unit: 1 // the lock screen is drawn to the size of the screen
+    property real textScale: Math.min(1.25, Appearance.fontScale)
     default property alias content: body.data
     readonly property alias body: body
     function enter(): void { if (!Appearance.reduceMotion) appear.restart(); }
@@ -40,7 +41,7 @@ Item {
             visible: root.heading !== ""
             text: root.heading.toUpperCase()
             color: Appearance.m3colors.m3primary
-            font { pixelSize: Math.round(12 * root.unit); weight: Font.Bold; letterSpacing: 2.4 * root.unit }
+            font { pixelSize: Math.round(12 * root.unit * root.textScale); weight: Font.Bold; letterSpacing: 2.4 * root.unit }
         }
         Rectangle {
             visible: title.visible

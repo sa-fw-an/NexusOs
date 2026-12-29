@@ -33,7 +33,7 @@ Item {
     onActiveChanged: if (!root.active) root.expanded = {}
 
     transform: Matrix4x4 { matrix: root.matrix }
-    width: 430
+    width: Appearance.room(430)
     height: root.active ? Math.min(root.maxHeight, stack.implicitHeight + 30) : 0
     clip: true
     visible: root.shown
@@ -112,10 +112,10 @@ Item {
             visible: root.hiddenCount > 0
             anchors.right: parent.right
             width: more.implicitWidth + 28
-            height: 30
-            radius: 15
+            height: Appearance.room(30)
+            radius: height / 2
             color: Appearance.m3colors.m3secondaryContainer
-            StyledText { id: more; anchors.centerIn: parent; text: Translation.tr("%1 more").arg(root.hiddenCount); font.pixelSize: 13; color: Appearance.m3colors.m3onSecondaryContainer }
+            StyledText { id: more; anchors.centerIn: parent; text: Translation.tr("%1 more").arg(root.hiddenCount); font.pixelSize: Appearance.px(13); color: Appearance.m3colors.m3onSecondaryContainer }
             HoverLayer { hovered: moreMouse.containsMouse; pressed: moreMouse.pressed }
             MouseArea { id: moreMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Dashboard.showNotifications(root.screenName) }
         }

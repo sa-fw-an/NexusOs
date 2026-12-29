@@ -47,7 +47,7 @@ Item {
         anchors.fill: parent
         transform: Scale { origin.x: card.width / 2; xScale: sheet.cardScale }
 
-        StyledText { x: 20; y: 12; width: parent.width - 82; height: 38; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; text: root.title; font.pixelSize: 22; font.weight: Font.Medium; color: root.ink }
+        StyledText { x: 20; y: 12; width: parent.width - 82; height: 38; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; text: root.title; font.pixelSize: Appearance.cardPx(22); font.weight: Font.Medium; color: root.ink }
         Fab { anchors { right: parent.right; top: parent.top; margins: 12 } iconText: "add"; Accessible.name: root.hint; onClicked: root.write(-1) }
 
         Column {
@@ -109,7 +109,7 @@ Item {
                     text: row.entry.text
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
-                    font.pixelSize: 15
+                    font.pixelSize: Appearance.cardPx(15)
                     font.weight: Font.Medium
                     font.strikeout: row.entry.done === true
                     color: row.rowInk

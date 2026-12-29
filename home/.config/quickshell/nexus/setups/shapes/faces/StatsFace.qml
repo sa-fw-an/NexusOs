@@ -39,8 +39,8 @@ Item {
         Column {
             anchors { left: parent.left; leftMargin: 18; bottom: parent.bottom; bottomMargin: root.small ? 11 : 15 }
             spacing: root.small ? -2 : 0
-            StyledText { text: tile.value; font.pixelSize: root.small ? 22 : 28; font.weight: Font.Bold; color: tile.ink }
-            StyledText { text: tile.label; font.pixelSize: root.small ? 13 : 16; color: tile.ink; opacity: 0.75 }
+            StyledText { text: tile.value; font.pixelSize: Appearance.cardPx(root.small ? 22 : 28); font.weight: Font.Bold; color: tile.ink }
+            StyledText { text: tile.label; font.pixelSize: Appearance.cardPx(root.small ? 13 : 16); color: tile.ink; opacity: 0.75 }
         }
     }
 

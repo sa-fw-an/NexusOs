@@ -84,7 +84,7 @@ Item {
         anchors { left: cover.left; right: play.left; rightMargin: 12; top: cover.bottom; topMargin: 6 }
         text: MediaIsland.hasMedia ? MediaIsland.title : Translation.tr("Nothing is playing")
         shouldUseNumberFont: false
-        font.pixelSize: 17
+        font.pixelSize: Appearance.cardPx(17)
         font.weight: Font.Medium
         color: root.ink
         elide: Text.ElideRight
@@ -94,7 +94,7 @@ Item {
         anchors { left: title.left; right: title.right; top: title.bottom }
         text: MediaIsland.hasMedia ? MediaIsland.artist : Translation.tr("Start a song")
         shouldUseNumberFont: false
-        font.pixelSize: 13
+        font.pixelSize: Appearance.cardPx(13)
         color: root.ink
         opacity: 0.8
         elide: Text.ElideRight
@@ -103,7 +103,7 @@ Item {
         anchors { left: title.left; top: artist.bottom; topMargin: 2 }
         visible: root.length > 0
         text: `${StringUtils.friendlyTimeForSeconds(root.position)} / ${StringUtils.friendlyTimeForSeconds(root.length)}`
-        font.pixelSize: 13
+        font.pixelSize: Appearance.cardPx(13)
         font.features: ({ tnum: 1 })
         color: root.ink
         opacity: 0.8

@@ -31,13 +31,14 @@ Item {
                 id: line
                 required property int index
                 readonly property int away: Math.abs(index - Lyrics.before)
-                visible: away < 3 || root.height >= 150 // two lines less in a low box
+                visible: away < 2 || root.height >= (away < 3 ? 90 : 150) * line.larger // two lines less in a low box, four with large text
+                readonly property real larger: Math.max(1, Math.min(1.25, Appearance.fontScale))
                 width: rows.width
                 horizontalAlignment: root.align
                 elide: Text.ElideRight
                 shouldUseNumberFont: false
                 text: Lyrics.lineAt(index)
-                font.pixelSize: Math.round((away === 0 ? 17 : away === 1 ? 15 : 13) * root.fontScale)
+                font.pixelSize: Appearance.cardPx((away === 0 ? 17 : away === 1 ? 15 : 13) * root.fontScale)
                 font.weight: away === 0 ? Font.DemiBold : Font.Normal
                 color: away === 0 ? root.activeColor : root.textColor
                 opacity: [1, 0.7, 0.45, 0.25][away]

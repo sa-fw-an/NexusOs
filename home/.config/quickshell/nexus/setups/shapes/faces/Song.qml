@@ -38,7 +38,7 @@ Item {
         StyledText {
             width: parent.width
             text: MediaIsland.hasMedia ? (MediaIsland.artist || MediaIsland.title) : Translation.tr("Nothing is playing")
-            font.pixelSize: root.compact ? 15 : 17
+            font.pixelSize: Appearance.cardPx(root.compact ? 15 : 17)
             font.weight: Font.DemiBold
             shouldUseNumberFont: false
             color: Appearance.colors.colOnPrimaryContainer
@@ -47,7 +47,7 @@ Item {
         StyledText {
             width: parent.width
             text: MediaIsland.hasMedia ? (MediaIsland.artist ? MediaIsland.title : "") : Translation.tr("Start a song")
-            font.pixelSize: root.compact ? 13 : 15
+            font.pixelSize: Appearance.cardPx(root.compact ? 13 : 15)
             shouldUseNumberFont: false
             color: Appearance.colors.colOnPrimaryContainer
             opacity: 0.75

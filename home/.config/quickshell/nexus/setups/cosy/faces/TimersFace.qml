@@ -81,8 +81,9 @@ Item {
         }
         Column {
             anchors { left: parent.left; right: parent.right; margins: 16; bottom: parent.bottom; bottomMargin: 14 }
-            StyledText { text: tile.value; font.pixelSize: 26; font.weight: Font.Bold; font.features: ({ "tnum": 1 }); color: tile.ink }
-            StyledText { width: parent.width; elide: Text.ElideRight; text: tile.label; font.pixelSize: 15; color: tile.ink; opacity: 0.75 }
+            // with buttons below there is no room to grow
+            StyledText { width: parent.width; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 15; text: tile.value; font.pixelSize: extra.height > 0 ? 26 : Appearance.cardPx(26); font.weight: Font.Bold; font.features: ({ "tnum": 1 }); color: tile.ink }
+            StyledText { width: parent.width; elide: Text.ElideRight; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 13; text: tile.label; font.pixelSize: Appearance.cardPx(15); color: tile.ink; opacity: 0.75 }
             Item { id: extra; width: parent.width; height: childrenRect.height }
         }
     }
@@ -129,7 +130,7 @@ Item {
         onToggled: Countdown.toggle()
         onCleared: Countdown.reset()
         Row {
-            topPadding: 6
+            topPadding: Appearance.fontScale > 1 ? 2 : 6
             spacing: 6
             Repeater {
                 model: [1, 5]
@@ -142,7 +143,7 @@ Item {
                     colBackgroundHover: Qt.alpha(third.ink, 0.2)
                     Accessible.name: Translation.tr("%1 more minutes").arg(modelData)
                     onClicked: Countdown.add(modelData)
-                    contentItem: StyledText { horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; text: `+${parent.modelData}m`; font.pixelSize: 12; font.weight: Font.DemiBold; color: third.ink }
+                    contentItem: StyledText { horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; text: `+${parent.modelData}m`; font.pixelSize: Appearance.cardPx(12); font.weight: Font.DemiBold; color: third.ink }
                 }
             }
         }

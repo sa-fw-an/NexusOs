@@ -10,7 +10,7 @@ import Quickshell.Services.Pipewire
 
 Column {
     id: root
-    width: 320
+    width: Appearance.room(320)
     spacing: 4
     PwObjectTracker { objects: Audio.outputDevices.concat(Audio.inputDevices) }
 
@@ -33,8 +33,8 @@ Column {
         onMoved: if (Audio.sink?.audio) Audio.sink.audio.volume = value
     }
 
-    component Heading: StyledText { font.pixelSize: 15; font.weight: Font.Medium; color: Appearance.m3colors.m3onSurface; bottomPadding: 4 }
-    component Hint: StyledText { font.pixelSize: 13; color: Appearance.m3colors.m3onSurfaceVariant; bottomPadding: 4 }
+    component Heading: StyledText { font.pixelSize: Appearance.px(15); font.weight: Font.Medium; color: Appearance.m3colors.m3onSurface; bottomPadding: 4 }
+    component Hint: StyledText { font.pixelSize: Appearance.px(13); color: Appearance.m3colors.m3onSurfaceVariant; bottomPadding: 4 }
     component Devices: Column {
         id: devices
         property alias model: repeater.model
@@ -47,7 +47,7 @@ Column {
                 id: row
                 required property var modelData
                 readonly property bool on: devices.current?.id === row.modelData.id
-                width: devices.width; height: 32
+                width: devices.width; height: Appearance.room(32)
                 radius: 10
                 color: "transparent"
                 HoverLayer { hovered: mouse.containsMouse; pressed: mouse.pressed }
@@ -64,7 +64,7 @@ Column {
                     anchors { left: parent.left; leftMargin: 34; right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
                     text: Audio.friendlyDeviceName(row.modelData)
                     elide: Text.ElideRight
-                    font.pixelSize: 14
+                    font.pixelSize: Appearance.px(14)
                     color: Appearance.m3colors.m3onSurface
                 }
                 MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: devices.picked(row.modelData) }

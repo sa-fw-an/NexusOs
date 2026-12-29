@@ -40,6 +40,8 @@ Singleton {
     // a fixed size that holds text: grows with Large text, never shrinks
     readonly property real textRoom: Math.max(1, root.fontScale)
     function room(px: real): int { return Math.round(px * root.textRoom); }
+    function px(size: real): int { return Math.round(size * root.fontScale); } // a text size outside the ramp
+    function cardPx(size: real): int { return Math.round(size * Math.min(1.25, root.fontScale)); } // the same on a card whose size is fixed
 
     // Transparency. The quadratic functions were derived from analysis of hand-picked transparency values.
     ColorQuantizer {

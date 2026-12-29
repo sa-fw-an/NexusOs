@@ -34,7 +34,7 @@ Card {
         property string text: ""
         spacing: 5
         MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: parent.icon; iconSize: 17; color: Appearance.colors.colPrimary }
-        Word { anchors.verticalCenter: parent.verticalCenter; text: parent.text; font.pixelSize: 13; font.weight: Font.Medium }
+        Word { anchors.verticalCenter: parent.verticalCenter; text: parent.text; font.pixelSize: Appearance.cardPx(13); font.weight: Font.Medium }
     }
 
     Item { // no reading yet: why, and a tap that helps
@@ -45,7 +45,7 @@ Card {
             width: parent.width - 32
             spacing: 10
             Sign { anchors.horizontalCenter: parent.horizontalCenter; text: Weather.stateIcon; iconSize: 26; padding: 12 }
-            Word { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; maximumLineCount: 2; text: Weather.stateText; font.pixelSize: 13 }
+            Word { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; maximumLineCount: 2; text: Weather.stateText; font.pixelSize: Appearance.cardPx(13) }
         }
         MouseArea { anchors.centerIn: parent; width: 56; height: 56; cursorShape: Qt.PointingHandCursor; onClicked: Weather.stateAction() }
     }
@@ -56,8 +56,8 @@ Card {
         Sign { anchors.right: parent.right; iconSize: 26; padding: 9 }
         Column {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            StyledText { text: root.data_?.temp ?? ""; font.pixelSize: 30; font.weight: Font.Bold; color: root.ink }
-            Word { width: parent.width; text: Weather.conditionText; font.pixelSize: 15; opacity: 0.8 }
+            StyledText { text: root.data_?.temp ?? ""; font.pixelSize: Appearance.cardPx(30); font.weight: Font.Bold; color: root.ink }
+            Word { width: parent.width; text: Weather.conditionText; font.pixelSize: Appearance.cardPx(15); opacity: 0.8 }
         }
     }
 
@@ -71,8 +71,8 @@ Card {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
-                Word { Layout.fillWidth: true; text: Weather.conditionText; font.pixelSize: 18; font.weight: Font.DemiBold }
-                Word { Layout.fillWidth: true; text: Weather.placeName; font.pixelSize: 15; opacity: 0.75 }
+                Word { Layout.fillWidth: true; text: Weather.conditionText; font.pixelSize: Appearance.cardPx(18); font.weight: Font.DemiBold }
+                Word { Layout.fillWidth: true; text: Weather.placeName; font.pixelSize: Appearance.cardPx(15); opacity: 0.75 }
             }
             Sign { iconSize: 30; padding: 13 }
         }
@@ -98,7 +98,7 @@ Card {
             visible: root.size === "l" && root.hours.length > 0
             Layout.fillWidth: true
             Layout.topMargin: 12
-            implicitHeight: 84
+            implicitHeight: Appearance.cardPx(18) + 66
             radius: Appearance.rounding.large
             color: Qt.alpha(root.ink, 0.08)
             Row {
@@ -109,9 +109,9 @@ Card {
                         required property var modelData
                         width: parent.width / Math.max(1, root.hours.length)
                         spacing: 3
-                        Word { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.locale().toString(new Date(parent.modelData.ts), (Config.options.time.format ?? "").toUpperCase().includes("AP") ? "h AP" : "hh:mm"); font.pixelSize: 12; opacity: 0.75 }
+                        Word { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.locale().toString(new Date(parent.modelData.ts), (Config.options.time.format ?? "").toUpperCase().includes("AP") ? "h AP" : "hh:mm"); font.pixelSize: Appearance.cardPx(12); opacity: 0.75 }
                         MaterialSymbol { anchors.horizontalCenter: parent.horizontalCenter; text: Weather.conditionFor(Weather.kindOf(parent.modelData.code), false).icon; iconSize: 24; fill: 1; color: Appearance.colors.colPrimary }
-                        Word { anchors.horizontalCenter: parent.horizontalCenter; text: parent.modelData.temp; font.pixelSize: 14; font.weight: Font.DemiBold }
+                        Word { anchors.horizontalCenter: parent.horizontalCenter; text: parent.modelData.temp; font.pixelSize: Appearance.cardPx(14); font.weight: Font.DemiBold }
                     }
                 }
             }

@@ -49,7 +49,7 @@ Item {
         textFormat: Text.PlainText
         transformOrigin: Item.TopLeft
         rotation: 90
-        font.pixelSize: 15
+        font.pixelSize: Math.min(20, Appearance.px(15))
         font.letterSpacing: 0.6
         color: Appearance.m3colors.m3primary
         opacity: root.current === label ? 1 : 0

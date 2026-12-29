@@ -43,7 +43,7 @@ Slider {
         StyledText {
             anchors.centerIn: parent
             text: Math.round(root.value * 100)
-            font.pixelSize: 12
+            font.pixelSize: Appearance.cardPx(12)
             color: Appearance.m3colors.m3inverseOnSurface
             opacity: root.moving ? 1 : 0
             scale: root.moving ? 1 : 0.3

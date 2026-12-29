@@ -35,13 +35,15 @@ Block {
             y: root.small ? 62 : 14
             width: parent.width - x
             spacing: 5
-            Words { width: parent.width; text: Weather.conditionText; font.pixelSize: root.small ? 16 : 19 }
+            Words { width: parent.width; text: Weather.conditionText; font.pixelSize: Appearance.cardPx(root.small ? 16 : 19) }
             Words {
                 visible: !root.small
                 width: parent.width
                 text: `${Translation.tr("Feels like %1").arg(Weather.data.tempFeelsLike)} • ${Translation.tr("Humidity %1").arg(Weather.data.humidity)}`
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 14
                 color: Appearance.m3colors.m3onSurfaceVariant
-                font.pixelSize: 14
+                font.pixelSize: Appearance.cardPx(14)
             }
         }
         Row {
@@ -54,8 +56,8 @@ Block {
                     id: day
                     required property var modelData
                     spacing: 3
-                    Words { text: DateTime.calendarLocale.toString(new Date(day.modelData.ts), "ddd"); font.pixelSize: 13 }
-                    Words { text: `${day.modelData.max} / ${day.modelData.min}`; font { pixelSize: 16; weight: Font.Bold } }
+                    Words { text: DateTime.calendarLocale.toString(new Date(day.modelData.ts), "ddd"); font.pixelSize: Appearance.cardPx(13) }
+                    Words { text: `${day.modelData.max} / ${day.modelData.min}`; font { pixelSize: Appearance.cardPx(16); weight: Font.Bold } }
                 }
             }
         }

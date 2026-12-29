@@ -10,11 +10,11 @@ import Quickshell.Services.UPower
 
 Column {
     id: root
-    width: 250
+    width: Appearance.room(250)
     spacing: 12
     StyledText {
         text: Battery.available ? Translation.tr("Remaining: %1%").arg(Math.round(Battery.percentage * 100)) : Translation.tr("No battery")
-        font.pixelSize: 16
+        font.pixelSize: Appearance.px(16)
         font.weight: Font.Medium
         color: Appearance.m3colors.m3onSurface
     }
@@ -22,7 +22,7 @@ Column {
         width: parent.width
         visible: Battery.available
         wrapMode: Text.WordWrap
-        font.pixelSize: 14
+        font.pixelSize: Appearance.px(14)
         color: Appearance.m3colors.m3onSurfaceVariant
         text: {
             const left = Battery.isCharging ? Battery.timeToFull : Battery.onAc ? 0 : Battery.timeToEmpty;
@@ -74,7 +74,7 @@ Column {
         anchors.horizontalCenter: parent.horizontalCenter
         visible: modes.visible
         text: modes.list[modes.current].name
-        font.pixelSize: 13
+        font.pixelSize: Appearance.px(13)
         color: Appearance.m3colors.m3onSurfaceVariant
     }
 }

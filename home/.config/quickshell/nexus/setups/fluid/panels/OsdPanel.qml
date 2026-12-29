@@ -59,8 +59,8 @@ Panel {
         spacing: 6
         readonly property color ink: root.message?.error ? Appearance.m3colors.m3error : Appearance.m3colors.m3onSurface
         MaterialSymbol { anchors.horizontalCenter: parent.horizontalCenter; text: root.message?.icon ?? ""; iconSize: 30; fill: 1; color: root.message?.error ? note.ink : Appearance.m3colors.m3primary }
-        StyledText { width: 110; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: root.message?.title ?? ""; font.pixelSize: 14; color: note.ink }
-        StyledText { width: 110; visible: text !== ""; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: root.message?.value ?? ""; font.pixelSize: 13; color: Appearance.m3colors.m3onSurfaceVariant }
+        StyledText { width: Appearance.room(110); horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: root.message?.title ?? ""; font.pixelSize: Appearance.px(14); color: note.ink }
+        StyledText { width: Appearance.room(110); visible: text !== ""; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: root.message?.value ?? ""; font.pixelSize: Appearance.px(13); color: Appearance.m3colors.m3onSurfaceVariant }
     }
     component Wheel: MouseArea {
         id: wheelArea

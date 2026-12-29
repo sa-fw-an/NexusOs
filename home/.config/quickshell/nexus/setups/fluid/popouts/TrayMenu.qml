@@ -22,7 +22,7 @@ Column {
         leftPadding: 8
         elide: Text.ElideRight
         text: root.item?.title || root.item?.id || ""
-        font.pixelSize: 15
+        font.pixelSize: Appearance.px(15)
         font.weight: Font.Medium
         color: Appearance.m3colors.m3onSurface
     }

@@ -37,7 +37,7 @@ Block {
         }
     }
 
-    component Small: Words { font.pixelSize: 13 }
+    component Small: Words { font.pixelSize: Appearance.cardPx(13) }
     component Level: Item {
         id: level
         property string label: ""
@@ -45,9 +45,9 @@ Block {
         property real value: -1 // -1: not known yet
         width: parent.width
         height: 16
-        Small { anchors.verticalCenter: parent.verticalCenter; width: 58; text: level.label }
+        Small { anchors.verticalCenter: parent.verticalCenter; width: Appearance.room(58); text: level.label }
         Rectangle {
-            anchors { left: parent.left; leftMargin: 70; right: parent.right; rightMargin: 94; verticalCenter: parent.verticalCenter }
+            anchors { left: parent.left; leftMargin: Appearance.room(70); right: parent.right; rightMargin: Appearance.room(94); verticalCenter: parent.verticalCenter }
             height: 5
             radius: 2.5
             color: Qt.alpha(Appearance.m3colors.m3onSurface, 0.18)
@@ -59,6 +59,6 @@ Block {
                 Behavior on width { enabled: root.live; Anim { type: Anim.StandardLarge } }
             }
         }
-        Words { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: level.value < 0 ? "--" : level.text; font.pixelSize: 13 }
+        Words { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: level.value < 0 ? "--" : level.text; font.pixelSize: Appearance.cardPx(13) }
     }
 }

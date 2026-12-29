@@ -30,7 +30,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
                 text: root.locale.dayName((root.weekStart + index) % 7, Locale.ShortFormat)
-                font.pixelSize: 15
+                font.pixelSize: Appearance.px(15)
                 font.weight: Font.Medium
                 color: Appearance.m3colors.m3onSurface
             }
@@ -42,12 +42,12 @@ Item {
         anchors.bottomMargin: -8
         visible: root.months !== 0
         text: root.locale.toString(root.first, "MMMM yyyy")
-        font.pixelSize: 12
+        font.pixelSize: Appearance.px(12)
         color: Appearance.m3colors.m3primary
     }
     Grid {
         id: days
-        y: 30
+        y: Appearance.room(30)
         columns: 7
         Repeater {
             model: 42
@@ -58,15 +58,15 @@ Item {
                 readonly property bool current: day.date.toDateString() === root.today.toDateString()
                 width: root.cell
                 height: (root.height - days.y - (root.months !== 0 ? 6 : 0)) / 6
-                Rectangle { anchors.centerIn: parent; visible: day.current; width: 32; height: 32; radius: 16; color: Appearance.m3colors.m3primary }
+                Rectangle { anchors.centerIn: parent; visible: day.current; width: Appearance.room(32); height: width; radius: width / 2; color: Appearance.m3colors.m3primary }
                 StyledText {
                     anchors.centerIn: parent
                     text: day.date.getDate()
-                    font.pixelSize: 15
+                    font.pixelSize: Appearance.px(15)
                     color: day.current ? Appearance.m3colors.m3onPrimary : Appearance.m3colors.m3onSurface
                     opacity: day.current || day.date.getMonth() === root.first.getMonth() ? 1 : 0.5
                 }
-                EventDots { anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter; verticalCenterOffset: 12 } date: day.date; shown: root.visible; dot: 3; ink: day.current ? Appearance.m3colors.m3onPrimary : "transparent" }
+                EventDots { anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter; verticalCenterOffset: Appearance.room(12) } date: day.date; shown: root.visible; dot: 3; ink: day.current ? Appearance.m3colors.m3onPrimary : "transparent" }
             }
         }
     }

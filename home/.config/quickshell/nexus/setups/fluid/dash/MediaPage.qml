@@ -12,8 +12,8 @@ import "."
 
 Item {
     id: root
-    implicitWidth: 842
-    implicitHeight: 330
+    implicitWidth: Appearance.room(842)
+    implicitHeight: Appearance.room(330)
     readonly property var player: MprisController.activePlayer
     readonly property real length: root.player?.length ?? 0
     readonly property bool live: root.visible && MprisController.isPlaying
@@ -22,7 +22,7 @@ Item {
 
     Item { // the cover in a ring of the sound's bars; at rest the ring is dots
         id: ring
-        width: 300; height: parent.height
+        width: Appearance.room(300); height: parent.height
         readonly property int count: 48
         Shape {
             anchors.fill: parent
@@ -37,7 +37,7 @@ Item {
                         const out = [], bars = AudioLevels.bars, half = ring.count / 2, cx = ring.width / 2, cy = ring.height / 2;
                         for (let i = 0; i < ring.count; i++) { // the same 24 values up both sides
                             const v = root.live ? bars[i < half ? i : ring.count - 1 - i] ?? 0 : 0;
-                            const a = Math.PI / 2 + (i + 0.5) * 2 * Math.PI / ring.count, from = 107, to = from + 0.5 + v * 38;
+                            const a = Math.PI / 2 + (i + 0.5) * 2 * Math.PI / ring.count, from = Appearance.room(107), to = from + 0.5 + v * Appearance.room(38);
                             out.push([Qt.point(cx + from * Math.cos(a), cy + from * Math.sin(a)), Qt.point(cx + to * Math.cos(a), cy + to * Math.sin(a))]);
                         }
                         return out;
@@ -45,24 +45,24 @@ Item {
                 }
             }
         }
-        Cover { anchors.centerIn: parent; width: 190; height: 190 }
+        Cover { anchors.centerIn: parent; width: Appearance.room(190); height: Appearance.room(190) }
     }
 
     Column {
-        x: 312
-        width: 250
+        x: Appearance.room(312)
+        width: Appearance.room(250)
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 8
-        Words { text: root.player?.trackTitle || Translation.tr("Nothing playing"); font.pixelSize: 21; font.weight: Font.Medium; color: Appearance.m3colors.m3primary; wrapMode: Text.WordWrap; maximumLineCount: 2 }
-        Words { visible: text !== ""; text: root.player?.trackAlbum ?? ""; font.pixelSize: 14; color: Appearance.m3colors.m3outline }
-        Words { visible: text !== ""; text: root.player?.trackArtist ?? ""; font.pixelSize: 16; color: Appearance.m3colors.m3secondary }
+        spacing: Appearance.room(8)
+        Words { text: root.player?.trackTitle || Translation.tr("Nothing playing"); font.pixelSize: Appearance.px(21); font.weight: Font.Medium; color: Appearance.m3colors.m3primary; wrapMode: Text.WordWrap; maximumLineCount: 2 }
+        Words { visible: text !== ""; text: root.player?.trackAlbum ?? ""; font.pixelSize: Appearance.px(14); color: Appearance.m3colors.m3outline }
+        Words { visible: text !== ""; text: root.player?.trackArtist ?? ""; font.pixelSize: Appearance.px(16); color: Appearance.m3colors.m3secondary }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
-            topPadding: 10
-            spacing: 12
-            RoundButton { anchors.verticalCenter: play.verticalCenter; symbol: "skip_previous"; name: Translation.tr("Previous"); width: 42; height: 42; iconSize: 26; enabled: MprisController.canGoPrevious; onClicked: MprisController.previous() }
-            RoundButton { id: play; symbol: MprisController.isPlaying ? "pause" : "play_arrow"; name: Translation.tr("Play or pause"); width: 56; height: 56; iconSize: 32; color: Appearance.m3colors.m3primary; ink: Appearance.m3colors.m3onPrimary; enabled: MprisController.canTogglePlaying; onClicked: MprisController.togglePlaying() }
-            RoundButton { anchors.verticalCenter: play.verticalCenter; symbol: "skip_next"; name: Translation.tr("Next"); width: 42; height: 42; iconSize: 26; enabled: MprisController.canGoNext; onClicked: MprisController.next() }
+            topPadding: Appearance.room(10)
+            spacing: Appearance.room(12)
+            RoundButton { anchors.verticalCenter: play.verticalCenter; symbol: "skip_previous"; name: Translation.tr("Previous"); width: Appearance.room(42); height: Appearance.room(42); iconSize: Appearance.room(26); enabled: MprisController.canGoPrevious; onClicked: MprisController.previous() }
+            RoundButton { id: play; symbol: MprisController.isPlaying ? "pause" : "play_arrow"; name: Translation.tr("Play or pause"); width: Appearance.room(56); height: Appearance.room(56); iconSize: Appearance.room(32); color: Appearance.m3colors.m3primary; ink: Appearance.m3colors.m3onPrimary; enabled: MprisController.canTogglePlaying; onClicked: MprisController.togglePlaying() }
+            RoundButton { anchors.verticalCenter: play.verticalCenter; symbol: "skip_next"; name: Translation.tr("Next"); width: Appearance.room(42); height: Appearance.room(42); iconSize: Appearance.room(26); enabled: MprisController.canGoNext; onClicked: MprisController.next() }
         }
         StyledSlider {
             width: parent.width
@@ -76,31 +76,31 @@ Item {
             onMoved: root.player.position = value * root.length
         }
         Item {
-            width: parent.width; height: 16
+            width: parent.width; height: Appearance.room(16)
             visible: root.length > 0
-            StyledText { text: root.clock(root.player?.position ?? 0); font.pixelSize: 13; color: Appearance.m3colors.m3onSurfaceVariant }
-            StyledText { anchors.right: parent.right; text: root.clock(root.length); font.pixelSize: 13; color: Appearance.m3colors.m3onSurfaceVariant }
+            StyledText { text: root.clock(root.player?.position ?? 0); font.pixelSize: Appearance.px(13); color: Appearance.m3colors.m3onSurfaceVariant }
+            StyledText { anchors.right: parent.right; text: root.clock(root.length); font.pixelSize: Appearance.px(13); color: Appearance.m3colors.m3onSurfaceVariant }
         }
     }
 
     Card {
-        x: 588
-        width: 254; height: parent.height
+        x: Appearance.room(588)
+        width: Appearance.room(254); height: parent.height
         Lyrics { id: lyrics; live: root.visible }
         ListView {
             id: words
-            anchors { fill: parent; margins: 14 }
+            anchors { fill: parent; margins: Appearance.room(14) }
             visible: lyrics.status === "ready"
             clip: true
             interactive: false
             model: lyrics.lines
             currentIndex: lyrics.index
-            preferredHighlightBegin: height / 2 - 20
-            preferredHighlightEnd: height / 2 + 20
+            preferredHighlightBegin: height / 2 - Appearance.room(20)
+            preferredHighlightEnd: height / 2 + Appearance.room(20)
             highlightRangeMode: ListView.StrictlyEnforceRange
             highlightMoveDuration: Appearance.animation.motion.scaled(400)
             highlightMoveVelocity: -1
-            spacing: 10
+            spacing: Appearance.room(10)
             delegate: StyledText {
                 id: line
                 required property var modelData
@@ -110,7 +110,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: line.modelData.text
-                font.pixelSize: 15
+                font.pixelSize: Appearance.px(15)
                 font.weight: line.away === 0 ? Font.DemiBold : Font.Normal
                 color: line.away === 0 ? Appearance.m3colors.m3primary : Appearance.m3colors.m3onSurfaceVariant
                 opacity: line.away === 0 ? 1 : line.away === 1 ? 0.75 : 0.45
@@ -122,9 +122,9 @@ Item {
         Column {
             anchors.centerIn: parent
             visible: lyrics.status !== "ready"
-            spacing: 8
-            MaterialSymbol { anchors.horizontalCenter: parent.horizontalCenter; text: "lyrics"; iconSize: 40; color: Appearance.m3colors.m3outline }
-            StyledText { anchors.horizontalCenter: parent.horizontalCenter; text: lyrics.status === "loading" ? Translation.tr("Looking for lyrics…") : lyrics.status === "none" ? Translation.tr("No lyrics found") : Translation.tr("Lyrics show up here"); font.pixelSize: 14; color: Appearance.m3colors.m3onSurfaceVariant }
+            spacing: Appearance.room(8)
+            MaterialSymbol { anchors.horizontalCenter: parent.horizontalCenter; text: "lyrics"; iconSize: Appearance.room(40); color: Appearance.m3colors.m3outline }
+            StyledText { anchors.horizontalCenter: parent.horizontalCenter; text: lyrics.status === "loading" ? Translation.tr("Looking for lyrics…") : lyrics.status === "none" ? Translation.tr("No lyrics found") : Translation.tr("Lyrics show up here"); font.pixelSize: Appearance.px(14); color: Appearance.m3colors.m3onSurfaceVariant }
         }
     }
     component Words: StyledText { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight }
