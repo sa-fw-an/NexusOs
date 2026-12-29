@@ -1,4 +1,4 @@
-# Else exist specifically for clang
+# The else branch is for clang
 ifeq ($(CXX),g++)
     EXTRA_FLAGS = --no-gnu-unique
 else

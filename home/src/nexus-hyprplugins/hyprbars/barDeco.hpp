@@ -97,6 +97,7 @@ class CHyprBar : public IHyprWindowDecoration {
 
     void handleDownEvent(Event::SCallbackInfo& info, std::optional<ITouch::SDownEvent> touchEvent);
     void handleUpEvent(Event::SCallbackInfo& info);
+    void watchTouchEnd(const ITouch::SDownEvent& e);
     bool startTopEdgeResize(Event::SCallbackInfo& info, PHLWINDOW window, const Vector2D& coords);
     void handleMovement();
     void endTouchDrag();
@@ -107,6 +108,8 @@ class CHyprBar : public IHyprWindowDecoration {
     CHyprSignalListener m_pMouseButtonCallback;
     CHyprSignalListener m_pTouchDownCallback;
     CHyprSignalListener m_pTouchUpCallback;
+    CHyprSignalListener m_pTouchCancelCallback;
+    CHyprSignalListener m_pTouchDestroyCallback;
 
     CHyprSignalListener m_pTouchMoveCallback;
     CHyprSignalListener m_pMouseMoveCallback;
@@ -121,6 +124,8 @@ class CHyprBar : public IHyprWindowDecoration {
     bool                m_bTouchFloated  = false; // what a finger drag changed, for its end
     bool                m_bTouchPinned   = false;
     int                 m_touchId        = 0;
+    uint32_t            m_heldButton     = 0; // the mouse button of the press this bar took
+    std::vector<uint32_t> m_otherButtons;    // pressed during that press, their releases are swallowed too
 
     // store hover state for buttons as a bitfield
     unsigned int m_iButtonHoverState = 0;

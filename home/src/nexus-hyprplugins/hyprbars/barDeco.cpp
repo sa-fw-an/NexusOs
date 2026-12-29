@@ -46,8 +46,8 @@ static CHyprColor configColor(Config::INTEGER color) {
 CHyprBar::CHyprBar(PHLWINDOW pWindow) : IHyprWindowDecoration(pWindow) {
     m_pWindow = pWindow;
 
-    const auto PMONITOR         = pWindow->m_monitor.lock();
-    PMONITOR->m_scheduledRecalc = true;
+    if (const auto PMONITOR = pWindow->m_monitor.lock()) // none while every screen is gone
+        PMONITOR->m_scheduledRecalc = true;
 
     // button events
     m_pMouseButtonCallback = Event::bus()->m_events.input.mouse.button.listen([&](IPointer::SButtonEvent e, Event::SCallbackInfo& info) { onMouseButton(info, e); });
@@ -96,7 +96,7 @@ std::string CHyprBar::getDisplayName() {
 static std::pair<PHLMONITOR, Vector2D> touchPoint(const ITouch::SDownEvent& e) {
     PHLMONITOR monitor = Desktop::focusState()->monitor();
     for (auto& m : State::monitorState()->monitors()) {
-        if (!e.device->m_boundOutput.empty() && m->m_name == e.device->m_boundOutput) {
+        if (e.device && !e.device->m_boundOutput.empty() && m->m_name == e.device->m_boundOutput) {
             monitor = m;
             break;
         }
@@ -155,20 +155,36 @@ bool CHyprBar::inputIsValid(const std::optional<ITouch::SDownEvent>& touchEvent)
 }
 
 void CHyprBar::onMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEvent e) {
-    // NexusOS: the release of a press this bar took always ends it, even if a layer (e.g. the
-    // snap overlay shown during the drag) is now under the cursor; otherwise the drag would stick.
-    if (e.state != WL_POINTER_BUTTON_STATE_PRESSED && (m_bDraggingThis || m_bCancelledDown || m_bDragPending) && !m_bTouchEv) {
-        handleUpEvent(info);
+    const bool PRESSED = e.state == WL_POINTER_BUTTON_STATE_PRESSED;
+
+    if ((m_bDraggingThis || m_bCancelledDown || m_bDragPending) && !m_bTouchEv) {
+        if (e.button == m_heldButton) {
+            // NexusOS: the release of a press this bar took always ends it, even if a layer (e.g. the
+            // snap overlay shown during the drag) is now under the cursor; otherwise the drag would stick.
+            if (!PRESSED) {
+                handleUpEvent(info);
+                return;
+            }
+
+            // pressed again: the release never came (mouse unplugged), this is a new press
+            Event::SCallbackInfo unused;
+            handleUpEvent(unused);
+        } else if (PRESSED) {
+            // NexusOS: another button during a press neither opens the window menu nor ends the drag
+            m_otherButtons.push_back(e.button);
+            info.cancelled = true;
+            return;
+        }
+    }
+
+    if (!PRESSED) {
+        if (std::erase(m_otherButtons, e.button) > 0)
+            info.cancelled = true;
         return;
     }
 
     if (!inputIsValid())
         return;
-
-    if (e.state != WL_POINTER_BUTTON_STATE_PRESSED) {
-        handleUpEvent(info);
-        return;
-    }
 
     // NexusOS: only the left button presses a title bar button or moves the window
     if (e.button != BTN_LEFT) {
@@ -176,6 +192,7 @@ void CHyprBar::onMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEvent 
         if (VECINRECT(COORDS, 0, 0, assignedBoxGlobal().w, g_pGlobalState->config.barHeight->value() - 1) && !m_pWindow->hasPopupAt(COORDS + assignedBoxGlobal().pos())) {
             info.cancelled   = true;
             m_bCancelledDown = true;
+            m_heldButton     = e.button;
             if (e.button == BTN_RIGHT) { // the window menu is drawn by the snap overlay (mission/snap/WindowMenu.qml)
                 const auto WINDOW = m_pWindow.lock();
                 const auto AT     = g_pInputManager->getMouseCoordsInternal();
@@ -187,15 +204,39 @@ void CHyprBar::onMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEvent 
         return;
     }
 
+    m_heldButton = e.button;
     handleDownEvent(info, std::nullopt);
 }
 
 void CHyprBar::onTouchDown(Event::SCallbackInfo& info, ITouch::SDownEvent e) {
-    // Don't do anything if you're already grabbed a window with another finger
+    // Nothing to do while another finger holds a window
     if (e.touchID != 0 || !inputIsValid(e))
         return;
 
     handleDownEvent(info, e);
+    if (m_bTouchEv)
+        watchTouchEnd(e);
+}
+
+// NexusOS: a touch can also end without an up event: the screen takes it back (palm, gesture) or the device goes away.
+// The event bus does not report either, so the bar listens to the device.
+void CHyprBar::watchTouchEnd(const ITouch::SDownEvent& e) {
+    m_pTouchCancelCallback.reset();
+    m_pTouchDestroyCallback.reset();
+    if (!e.device)
+        return;
+
+    const auto END = [this] {
+        if (!m_bTouchEv)
+            return;
+        Event::SCallbackInfo unused;
+        handleUpEvent(unused);
+    };
+    m_pTouchCancelCallback  = e.device->m_touchEvents.cancel.listen([this, END](const ITouch::SCancelEvent& event) {
+        if (event.touchID == m_touchId)
+            END();
+    });
+    m_pTouchDestroyCallback = e.device->m_events.destroy.listen([END] { END(); });
 }
 
 void CHyprBar::onTouchUp(Event::SCallbackInfo& info, ITouch::SUpEvent e) {
@@ -308,8 +349,10 @@ void CHyprBar::handleDownEvent(Event::SCallbackInfo& info, std::optional<ITouch:
     }
 
     // don't swallow clicks meant for xdg popups (e.g. context menus) overlapping the bar
-    if (PWINDOW->hasPopupAt(COORDS + assignedBoxGlobal().pos()))
+    if (PWINDOW->hasPopupAt(COORDS + assignedBoxGlobal().pos())) {
+        m_bTouchEv = false; // not this bar's press: the next mouse press must not count as a touch
         return;
+    }
 
     if (Desktop::focusState()->window() != PWINDOW)
         Desktop::focusState()->fullWindowFocus(PWINDOW, Desktop::FOCUS_REASON_CLICK);
@@ -325,7 +368,7 @@ void CHyprBar::handleDownEvent(Event::SCallbackInfo& info, std::optional<ITouch:
         return;
 
     if (!ON_DOUBLE_CLICK.empty() &&
-        std::chrono::duration_cast<std::chrono::milliseconds>(Time::steadyNow() - m_lastMouseDown).count() < 400 /* Arbitrary delay I found suitable */) {
+        std::chrono::duration_cast<std::chrono::milliseconds>(Time::steadyNow() - m_lastMouseDown).count() < 400 /* longest time between the clicks of a double click */) {
         Config::Supplementary::executor()->spawn(ON_DOUBLE_CLICK);
         m_bDragPending = false;
     } else {
@@ -388,7 +431,9 @@ void CHyprBar::handleUpEvent(Event::SCallbackInfo& info) {
 
 // NexusOS: a window that floated or was pinned before the drag stays so
 void CHyprBar::endTouchDrag() {
-    const auto WINDOW = m_pWindow.lock();
+    // One that closed under the finger is still here while it fades out, but the layout has let go of it:
+    // unpinning or tiling it now would give it a place on the desktop again.
+    const auto WINDOW = validMapped(m_pWindow) ? m_pWindow.lock() : nullptr;
     if (WINDOW && m_bTouchPinned)
         (void)Config::Actions::pinWindow(Config::Actions::eTogglableAction::TOGGLE_ACTION_DISABLE, WINDOW);
     if (WINDOW && m_bTouchFloated)
@@ -569,7 +614,7 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
         bool currentBit = (m_iButtonHoverState & (1 << i)) != 0;
         if (hovering != currentBit) {
             m_iButtonHoverState ^= (1 << i);
-            // damage to get rid of some artifacts when icons are "hidden"
+            // redraw: a hidden icon leaves traces otherwise
             damageEntire();
         }
     }
@@ -644,7 +689,7 @@ void CHyprBar::renderPass(Render::CRenderContext& ctx, PHLMONITOR pMonitor, cons
     const auto BARBUF = DECOBOX.size() * pMonitor->m_scale;
 
     CBox       titleBarBox = {DECOBOX.x - pMonitor->m_position.x, DECOBOX.y - pMonitor->m_position.y, DECOBOX.w,
-                              DECOBOX.h + ROUNDING * 3 /* to fill the bottom cuz we can't disable rounding there */};
+                              DECOBOX.h + ROUNDING * 3 /* fills the bottom, where the rounding cannot be switched off */};
 
     titleBarBox.translate(PWINDOW->presentation().floatingOffset()).scale(pMonitor->m_scale).round();
 
