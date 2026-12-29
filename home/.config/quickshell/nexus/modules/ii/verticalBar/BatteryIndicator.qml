@@ -26,7 +26,6 @@ MouseArea {
         valueBarWidth: 20
         valueBarHeight: 36
         value: percentage
-        // value: 1
         highlightColor: (isLow && !isCharging) ? Appearance.m3colors.m3error : Appearance.colors.colOnTrack
 
         font {

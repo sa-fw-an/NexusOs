@@ -1,4 +1,5 @@
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Controls
@@ -30,9 +31,8 @@ ListView {
         acceptedButtons: Qt.NoButton
         onWheel: function(wheelEvent) {
             const delta = wheelEvent.angleDelta.y / root.mouseScrollDeltaThreshold;
-            // The angleDelta.y of a touchpad is usually small and continuous,
-            // while that of a mouse wheel is typically in multiples of ±120.
-            var scrollFactor = Math.abs(wheelEvent.angleDelta.y) >= root.mouseScrollDeltaThreshold ? root.mouseScrollFactor : root.touchpadScrollFactor;
+            // by the device, not by the size of the event: a quick flick of the fingers is large, a fine wheel's step small
+            const scrollFactor = !ScrollUtils.fromTouchpad(wheelEvent) ? root.mouseScrollFactor : root.touchpadScrollFactor;
 
             const maxY = Math.max(0, root.contentHeight - root.height);
             const base = scrollAnim.running ? root.scrollTargetY : root.contentY;
@@ -131,7 +131,7 @@ ListView {
         ] : []
     }
 
-    // This is movement when something is removed, not removing animation!
+    // Moves the remaining items when one is removed; the removed item has its own animation
     removeDisplaced: Transition { 
         animations: animateAppearance ? [
             Appearance?.animation.elementMove.numberAnimation.createObject(this, {

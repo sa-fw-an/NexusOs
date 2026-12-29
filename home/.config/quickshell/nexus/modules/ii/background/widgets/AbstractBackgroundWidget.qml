@@ -77,7 +77,6 @@ AbstractWidget {
     Process {
         id: leastBusyRegionProc
         property string wallpaperPath: root.wallpaperPath
-        // TODO: make these less arbitrary
         property int contentWidth: 300
         property int contentHeight: 300
         property int horizontalPadding: 200

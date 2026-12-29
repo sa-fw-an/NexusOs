@@ -18,7 +18,7 @@ Item {
     rotation: (360 / 60 * clockSecond) + 90
 
     Behavior on rotation {
-        enabled: Config.options.background.widgets.clock.cookie.constantlyRotate && !Appearance.reduceMotion // ticks under Reduce motion. Animating every second is expensive...
+        enabled: Config.options.background.widgets.clock.cookie.constantlyRotate && !Appearance.reduceMotion // ticks under Reduce motion. Turning without a stop is expensive
         animation: RotationAnimation {
             direction: RotationAnimation.Clockwise
             duration: 1000 // 1 second

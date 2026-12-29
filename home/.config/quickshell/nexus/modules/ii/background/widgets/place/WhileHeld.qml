@@ -11,7 +11,7 @@ MouseArea {
     required property Item of   // any item of the window
     property bool on: false
     // Who has the focus is only known while the window has the keyboard: remembered, for a drag that starts without it
-    readonly property Item now: Window.activeFocusItem
+    property Item now: null
     property Item last: null
     readonly property bool isWhileHeld: true
     onNowChanged: {
@@ -21,7 +21,20 @@ MouseArea {
     }
     function take() { if (over.on && over.now) over.forceActiveFocus(); }
     signal giveUp()
-    parent: of.Window.contentItem ?? of
+    // `parent` and `now` are set, not bound: a window that is taken down changes both when no binding can be worked out any more
+    function place() { const top = over.of.Window.contentItem; if (top) over.parent = top; }
+    parent: null
+    onOfChanged: over.place()
+    Component.onCompleted: {
+        over.place();
+        if (!over.parent) over.parent = over.of;
+        over.now = over.of.Window.activeFocusItem;
+    }
+    Connections {
+        target: over.of.Window
+        function onContentItemChanged() { over.place(); }
+        function onActiveFocusItemChanged() { over.now = over.of.Window.activeFocusItem; }
+    }
     anchors.fill: parent
     z: 1e6
     visible: on || pressed

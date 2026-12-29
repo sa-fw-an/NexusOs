@@ -31,7 +31,7 @@ Singleton {
     function addUser(kind, delta) {
         if (kind === "server") serverUsers = Math.max(0, serverUsers + delta);
         else if (kind === "net") netUsers = Math.max(0, netUsers + delta);
-        else if (kind === "resources") ResourceUsage.refCount = Math.max(0, ResourceUsage.refCount + delta); // NexusOS T1
+        else if (kind === "resources") ResourceUsage.refCount = Math.max(0, ResourceUsage.refCount + delta);
     }
 
     // Placed (non-preview) widget instances, live or paused.

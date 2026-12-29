@@ -186,7 +186,7 @@ Scope {
         target: GlobalStates
         function onScreenLockedChanged() { if (GlobalStates.screenLocked) { root.hide(); CaptureFlow.cancel(); } }
     }
-    Timer { id: fadeOut; interval: 140 }
+    Timer { id: fadeOut; interval: Appearance.animation.motion.effect(110) + 30 }
     onOpenChanged: root.open ? recPoll.start() : fadeOut.restart()
 
     // one toolbar button: a 44 px flat square, selected = secondary container (SettingsSegmented look)

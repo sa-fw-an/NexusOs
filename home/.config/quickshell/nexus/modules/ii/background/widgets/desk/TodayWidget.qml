@@ -53,6 +53,7 @@ DeskWidget {
             }
             MonthGrid {
                 visible: !root.small
+                shown: !root.small
                 look: root.look
                 now: root.now
                 compact: !root.large

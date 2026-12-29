@@ -80,7 +80,7 @@ Scope {
         target: GlobalStates
         function onScreenLockedChanged() { if (GlobalStates.screenLocked) DisplayMode.closePanel(); }
     }
-    Timer { id: fadeOut; interval: 120 }
+    Timer { id: fadeOut; interval: Appearance.animation.motion.effect(110) + 20 }
 
     GlobalShortcut {
         name: "displayModeCycle"

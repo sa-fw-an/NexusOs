@@ -7,6 +7,7 @@ import Quickshell.Services.UPower
 import qs
 import qs.services
 import qs.services.media
+import qs.services.perfcount
 import qs.modules.common
 import qs.modules.ii.background.widgets.kit
 
@@ -16,6 +17,8 @@ import qs.modules.ii.background.widgets.kit
  *  - bloom:     a soft light at the bottom of the screen breathing with AudioLevels.
  * Particles and bloom pause whenever nobody can enjoy them: a window on this screen's workspace,
  * fullscreen (desktop hidden), output DPMS-off, screen locked, or on battery below 20 %.
+ * Particles draw the whole screen 60 times a second, so they also rest under Reduce motion, in the Power Saver profile and
+ * after a minute without input.
  * Config: background.living.{particles, bloom} (default on). The time-of-day tint is a module of its own.
  *
  * Drawn in its OWN click-through layer-shell surface above the wallpaper window: the wallpaper
@@ -46,12 +49,15 @@ Scope {
     }
     readonly property bool canAnimate: desktopShown && !covered && awake && !GlobalStates.screenLocked && !lowBattery
 
+    IdleMonitor { id: nobody; enabled: living.cfg.particles && living.canAnimate; timeout: 60; respectInhibitors: false }
+    readonly property bool resting: Appearance.reduceMotion || PowerProfiles.profile === PowerProfile.PowerSaver || nobody.isIdle
+
     // ---------------------------------------------------------------- weather particles
     // the shared Weather.condition kind (no local icon-name mapping)
     readonly property string wKind: Weather.hasData ? Weather.condition.kind : ""
     readonly property bool raining: wKind === "rain" || wKind === "thunder"
     readonly property bool snowing: wKind === "snow"
-    readonly property bool particlesOn: cfg.particles && canAnimate && (raining || snowing)
+    readonly property bool particlesOn: cfg.particles && canAnimate && !resting && (raining || snowing)
     property bool weatherUser: false
     function syncWeather() {
         const want = !!cfg.particles && living.awake; // no weather/GPS polling for a dark screen
@@ -86,6 +92,7 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             anchors { top: true; bottom: true; left: true; right: true }
             mask: Region {} // click-through
+            FrameTap { name: "living" } // per-window frame counter (no connection unless perfProbe runs)
             Item {
                 anchors.fill: parent
             Loader {

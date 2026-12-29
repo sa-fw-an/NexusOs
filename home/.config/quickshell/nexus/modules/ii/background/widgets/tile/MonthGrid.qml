@@ -10,6 +10,7 @@ Item {
     required property Look look
     property date now: new Date()
     property bool compact: false
+    property bool shown: true // the dots of the calendars; whoever hides the month says so (`visible` also changes while the widget is taken down)
     readonly property int weekStart: DateTime.calendarLocale.firstDayOfWeek % 7
     readonly property int lead: (new Date(now.getFullYear(), now.getMonth(), 1).getDay() - weekStart + 7) % 7
     readonly property int days: new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
@@ -58,7 +59,7 @@ Item {
             EventDots {
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: -1 }
                 date: new Date(mg.now.getFullYear(), mg.now.getMonth(), parent.index + 1)
-                shown: mg.visible && !parent.today
+                shown: mg.shown && !parent.today
                 dot: 3
                 ink: mg.look.ink ? mg.look.fg : "transparent"
             }

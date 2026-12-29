@@ -47,7 +47,7 @@ Scope {
             for (const g of gone) g.destroy();
         });
     }
-    Timer { id: unmapDelay; interval: 220 }
+    Timer { id: unmapDelay; interval: Kit.med + 20 }
 
     Connections {
         target: GlobalStates

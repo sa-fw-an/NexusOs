@@ -8,8 +8,8 @@ import qs.modules.common.widgets
 import qs.modules.ii.background.widgets.kit
 import qs.modules.ii.background.widgets.desk.cookie
 
-// Charge in the clock's language: a 9-sided cookie that fills with liquid; the surface waves only
-// while charging and visible. Percentage as the numeral, state in a pill below.
+// Charge in the clock's language: a 9-sided cookie that fills with liquid; while charging, one
+// wave passes when power arrives, when the desktop shows again and at each new percent. Percentage as the numeral, state in a pill below.
 Item {
     id: c
     property string skin: "cookie"
@@ -29,6 +29,15 @@ Item {
         : onAc ? (UPower.displayDevice.state === UPowerDeviceState.FullyCharged ? "Fully charged" : "Plugged in, not charging") : (hm(Battery.timeToEmpty) ? `${hm(Battery.timeToEmpty)} left` : "On battery")
     implicitWidth: 220
     implicitHeight: 236
+
+    readonly property int shownPct: Math.round(pct * 100)
+    // The path repeats every 180 px, so a full pass ends where it began and the surface can rest there.
+    function ripple() { if (charging && live && !Appearance.reduceMotion && !wave.running) wave.start(); }
+    onChargingChanged: ripple()
+    onLiveChanged: ripple()
+    onShownPctChanged: ripple()
+    Component.onCompleted: ripple()
+    NumberAnimation { id: wave; target: surface; property: "x"; from: 0; to: -180; duration: 2600; easing.type: Easing.InOutSine }
 
     function enter() { rise.restart(); }
     function pulse() {}
@@ -56,6 +65,7 @@ Item {
                 height: parent.height * liquid.level * liquid.intro
                 Rectangle { anchors.fill: parent; anchors.topMargin: 5; color: c.liquidColor }
                 Shape {
+                    id: surface
                     y: -5
                     width: 360; height: 12
                     preferredRendererType: Shape.CurveRenderer
@@ -70,7 +80,6 @@ Item {
                         PathLine { x: 360; y: 16 }
                         PathLine { x: 0; y: 16 }
                     }
-                    NumberAnimation on x { running: c.charging && c.live && !Appearance.reduceMotion; from: 0; to: -180; duration: 2200; loops: Animation.Infinite }
                 }
             }
         }

@@ -133,7 +133,7 @@ Rectangle {
         anchors.right: parent.right
         anchors.rightMargin: Appearance.spacing.xs
         anchors.verticalCenter: parent.verticalCenter
-        width: 26; height: 40; radius: Appearance.rounding.verysmall // flat, not a pill (user style)
+        width: 26; height: 40; radius: Appearance.rounding.verysmall // flat, not a pill
         color: moreMouse.containsMouse ? ColorUtils.transparentize(root.on ? Appearance.colors.colOnCurrent : Appearance.colors.colOnSurface, 0.88) : "transparent"
         MaterialSymbol { anchors.centerIn: parent; text: "chevron_right"; iconSize: 18; color: root.on ? Appearance.colors.colOnCurrent : Appearance.colors.colOnSurfaceVariant }
         MouseArea { id: moreMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.moreClicked() }

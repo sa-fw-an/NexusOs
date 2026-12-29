@@ -27,7 +27,7 @@ DeskWidget {
         return Weather.conditionFor(Weather.kindOf(code), h < 6 || h >= 18).icon;
     }
 
-    // GPS often has no fix here: with no reading after 20 s and no city, let wttr.in locate by address.
+    // GPS may have no fix: with no reading after 20 s and no city, let wttr.in locate by address.
     // Runtime only, no setting is changed.
     Timer {
         interval: 20000

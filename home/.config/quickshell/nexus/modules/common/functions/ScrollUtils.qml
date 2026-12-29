@@ -75,6 +75,21 @@ Singleton {
         return n;
     }
 
+    // Whole steps of a value (volume, brightness, a slider): + = more, 0 = nothing yet. One per notch of the wheel; on a
+    // touchpad one per `travel` units, as many as the fingers cover. A sideways or empty event counts nothing.
+    property var amount: ({})
+    function amounts(group, event, travel = 120): int {
+        const now = Date.now(), d = root.valueDelta(event), step = root.fromTouchpad(event) ? travel : 120;
+        let g = root.amount;
+        if (g.group !== group || now - g.at > 400) root.amount = g = { group: group, sum: 0 };
+        g.at = now;
+        if (g.sum * d < 0) g.sum = 0; // turned round
+        g.sum += d;
+        const n = Math.trunc(g.sum / step);
+        g.sum -= n * step;
+        return n;
+    }
+
     // signed amount in the same direction convention (for smooth controls)
     function valueDelta(event): real {
         const d = event.angleDelta.y;

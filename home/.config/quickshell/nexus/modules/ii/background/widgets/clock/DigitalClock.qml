@@ -23,7 +23,7 @@ ColumnLayout {
             pixelSize: Config.options.background.widgets.clock.digital.font.size
             weight: Config.options.background.widgets.clock.digital.font.weight
             family: Config.options.background.widgets.clock.digital.font.family
-            letterSpacing: family === Appearance.font.family.expressive ? Appearance.font.digitSpacing(pixelSize) : 0
+            letterSpacing: Config.options.background.widgets.clock.digital.font.family === Appearance.font.family.expressive ? Appearance.font.digitSpacing(Config.options.background.widgets.clock.digital.font.size) : 0
             variableAxes: ({
                     "wdth": Config.options.background.widgets.clock.digital.font.width,
                     "ROND": Config.options.background.widgets.clock.digital.font.roundness

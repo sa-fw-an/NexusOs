@@ -299,7 +299,7 @@ Item {
         }
     }
 
-    // ---- live preview (#14): the wallpaper wipes in as a growing circle from its thumbnail, with the
+    // ---- live preview: the wallpaper wipes in as a growing circle from its thumbnail, with the
     // scheme chips still above it; Apply runs switchwall (colours follow), Back returns to the grid
     Item {
         id: preview

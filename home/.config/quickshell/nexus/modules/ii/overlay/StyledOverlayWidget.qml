@@ -27,7 +27,7 @@ AbstractOverlayWidget {
     property bool showCenterButton: false
     property bool showClickabilityButton: true
 
-    // Defaults n stuff
+    // Defaults
     required property var modelData
     readonly property string identifier: modelData.identifier
     readonly property string materialSymbol: modelData.materialSymbol ?? "widgets"
@@ -75,8 +75,8 @@ AbstractOverlayWidget {
     }
 
     // Positioning & sizing
-    x: Math.round(persistentStateEntry.x) // Round or it'll be blurry
-    y: Math.round(persistentStateEntry.y) // Round or it'll be blurry
+    x: Math.round(persistentStateEntry.x) // whole pixels, else it is blurred
+    y: Math.round(persistentStateEntry.y) // whole pixels, else it is blurred
     pinned: persistentStateEntry.pinned
     clickthrough: persistentStateEntry.clickthrough
     drag {
@@ -103,7 +103,7 @@ AbstractOverlayWidget {
         OverlayContext.registerClickableWidget(contentItem, actuallyClickable);
     }
 
-    // Self-registeration with OverlayContext
+    // Self-registration with OverlayContext
     Component.onCompleted: {
         reportPinnedState();
         reportClickableState();
@@ -249,7 +249,6 @@ AbstractOverlayWidget {
                 implicitWidth: titleBarRow.implicitWidth + root.padding * 2
                 implicitHeight: titleBarRow.implicitHeight + root.padding * 2
                 color: root.fancyBorders ? "transparent" : Appearance.colors.colLayer1Base
-                // border.width: 1
                 
                 RowLayout {
                     id: titleBarRow
@@ -317,7 +316,7 @@ AbstractOverlayWidget {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.margins: root.fancyBorders ? root.padding : 0
-                Layout.topMargin: -border.border.width // Border of a rectangle is drawn inside its bounds, so we do this to make the gap not too big
+                Layout.topMargin: -border.border.width // A rectangle draws its border inside its bounds: without this the gap is too large
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                 implicitWidth: Math.max(root.persistentStateEntry.width, root.minimumWidth)
                 implicitHeight: Math.max(root.persistentStateEntry.height, root.minimumHeight)

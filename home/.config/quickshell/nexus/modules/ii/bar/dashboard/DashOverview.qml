@@ -338,13 +338,7 @@ Item {
                         // GNOME Shell calendar: the wheel pages months
                         WheelHandler {
                             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                            property real acc: 0
-                            onWheel: ev => {
-                                acc += ev.angleDelta.y;
-                                if (Math.abs(acc) < 120) return;
-                                cal.monthOffset += acc > 0 ? -1 : 1;
-                                acc = 0;
-                            }
+                            onWheel: event => cal.monthOffset -= ScrollUtils.steps("calendar", "", event)
                         }
                         columns: 7
                         columnSpacing: Appearance.spacing.xs
@@ -652,8 +646,8 @@ Item {
                                     color: Appearance.colors.colOnSurface
                                     font.family: Appearance.font.family.expressive
                                     font.weight: Font.Bold
-                                    font.pixelSize: Appearance.font.pixelSize.hugeass
-                                    font.letterSpacing: Appearance.font.digitSpacing(Appearance.font.pixelSize.hugeass)
+                                    font.pixelSize: Appearance.font.pixelSize.gigantic
+                                    font.letterSpacing: Appearance.font.digitSpacing(Appearance.font.pixelSize.gigantic)
                                 }
                                 StyledText {
                                     text: `${gauge.modelData === "Disk" ? Translation.tr("Disk") : gauge.modelData} %`
@@ -1142,7 +1136,7 @@ Item {
                 }
             }
 
-            DashCard { // power row (#13): round tonal cookies; reboot / power off need a second tap
+            DashCard { // power row: round tonal cookies; reboot / power off need a second tap
                 id: powerCard
                 order: 4
                 Layout.fillWidth: true
@@ -1238,7 +1232,7 @@ Item {
     }
     DashContextMenu { id: ctxMenu }
 
-    // Wi-Fi / Bluetooth picker over column C (tile chevron or right-click); Back or Esc-free close
+    // Wi-Fi / Bluetooth picker over column C (tile chevron or right-click); Back or Esc closes it
     property string picker: ""
     function takePicker() {
         const k = Dashboard.pickerRequest;

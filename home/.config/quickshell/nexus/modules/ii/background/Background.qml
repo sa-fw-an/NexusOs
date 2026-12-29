@@ -35,7 +35,7 @@ Variants {
         // Remote Desktop outputs (RDP-N) get the static wallpaper only: no desktop widgets,
         // living layers, grade tint or parallax. Every animated pixel there is captured, H.264-encoded
         // and streamed, and the widgets are built when the output appears (the
-        // per-output burst that hit the laptop on `hyprctl output create headless`). Opt back in with
+        // per-output burst of work on `hyprctl output create headless`). Opt back in with
         // Config.options.background.remoteWidgets = true.
         readonly property bool remoteLite: ActiveScreen.isRemote(modelData?.name ?? "") && !(Config.options?.background?.remoteWidgets ?? false)
 
@@ -60,11 +60,11 @@ Variants {
             const sensitiveNetwork = (CF.StringUtils.stringListContainsSubstring(Network.networkName.toLowerCase(), Config.options.workSafety.triggerCondition.networkNameKeywords));
             return enabled && sensitiveWallpaper && sensitiveNetwork;
         }
-        readonly property real parallaxRation: bgRoot.remoteLite ? 1 : Config.options.background.parallax.workspaceZoom
-        property real minSuitableScale: 1 // Some reasonable init, to be updated
-        property real effectiveWallpaperScale: minSuitableScale * parallaxRation
-        property int wallpaperWidth: modelData.width // Some reasonable init value, to be updated
-        property int wallpaperHeight: modelData.height // Some reasonable init value, to be updated
+        readonly property real parallaxRatio: bgRoot.remoteLite ? 1 : Config.options.background.parallax.workspaceZoom
+        property real minSuitableScale: 1 // initial value, updated below
+        property real effectiveWallpaperScale: minSuitableScale * parallaxRatio
+        property int wallpaperWidth: modelData.width // initial value, updated below
+        property int wallpaperHeight: modelData.height // initial value, updated below
         property real scaledWallpaperWidth: wallpaperWidth * effectiveWallpaperScale
         property real scaledWallpaperHeight: wallpaperHeight * effectiveWallpaperScale
         property real parallaxTotalPixelsX: Math.max(0, scaledWallpaperWidth - screen.width)
@@ -195,7 +195,7 @@ Variants {
                         usedFraction = fraction;
                     }
                     if (Config.options.background.parallax.enableSidebar && !Appearance.reduceMotion) {
-                        let sidebarFraction = bgRoot.parallaxRation / bgRoot.workspaceChunkSize / 2;
+                        let sidebarFraction = bgRoot.parallaxRatio / bgRoot.workspaceChunkSize / 2;
                         usedFraction += (sidebarFraction * GlobalStates.sidebarRightOpen - sidebarFraction * GlobalStates.sidebarLeftOpen);
                     }
                     return Math.max(0, Math.min(1, usedFraction));
@@ -246,7 +246,7 @@ Variants {
                 fillMode: Image.PreserveAspectCrop
                 // Its shape comes from the picture itself and it is asked for by the size it has to cover: with the size from
                 // getWallpaperSizeProc, which comes later, it was read a second time from the start
-                readonly property size cover: Qt.size(bgRoot.screen.width * bgRoot.parallaxRation, bgRoot.screen.height * bgRoot.parallaxRation)
+                readonly property size cover: Qt.size(bgRoot.screen.width * bgRoot.parallaxRatio, bgRoot.screen.height * bgRoot.parallaxRatio)
                 readonly property real fit: implicitWidth > 0 && implicitHeight > 0 ? Math.max(cover.width / implicitWidth, cover.height / implicitHeight) : 0
                 width: fit > 0 ? implicitWidth * fit : cover.width
                 height: fit > 0 ? implicitHeight * fit : cover.height
@@ -376,7 +376,7 @@ Variants {
                 acceptedButtons: Qt.NoButton // clicks on empty canvas fall through to desktopInput
                 readonly property real parallaxFactor: {
                     var f = Config.options.background.parallax.widgetsFactor;
-                    return f / bgRoot.parallaxRation;
+                    return f / bgRoot.parallaxRatio;
                 }
                 readonly property real baseWallpaperOffsetX: (bgRoot.screen.width - wallpaper.width) / 2
                 readonly property real baseWallpaperOffsetY: (bgRoot.screen.height - wallpaper.height) / 2

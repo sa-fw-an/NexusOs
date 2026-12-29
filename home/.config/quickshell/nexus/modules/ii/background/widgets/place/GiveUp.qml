@@ -7,7 +7,7 @@ import QtQuick.Templates as T
 Item {
     id: me
     required property T.Slider slider
-    property bool on: false   // now: no animation of the value, please
+    property bool on: false   // now: no animation of the value
     property bool put: false
     property bool off: false
     property real before: 0

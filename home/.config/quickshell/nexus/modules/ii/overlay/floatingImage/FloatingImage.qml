@@ -48,12 +48,8 @@ StyledOverlayWidget {
 
         WheelHandler {
             onWheel: (event) => {
-                if (event.angleDelta.y < 0) {
-                    Config.options.overlay.floatingImage.scale = Math.max(0.1, Config.options.overlay.floatingImage.scale - 0.1);
-                }
-                else if (event.angleDelta.y > 0) {
-                    Config.options.overlay.floatingImage.scale = Math.min(5.0, Config.options.overlay.floatingImage.scale + 0.1);
-                }
+                const n = ScrollUtils.amounts("floatingImage", event);
+                if (n !== 0) Config.options.overlay.floatingImage.scale = Math.max(0.1, Math.min(5.0, Config.options.overlay.floatingImage.scale + 0.1 * n));
             }
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         }

@@ -23,7 +23,7 @@ Item {
     KitText {
         id: lab
         anchors.verticalCenter: parent.verticalCenter
-        x: glyph.visible ? 24 : 0
+        x: row.icon.length > 0 ? 24 : 0 // not glyph.visible: that also changes while the widget is taken down
         width: Math.min(implicitWidth, row.width - x)
         text: row.label
         elide: Text.ElideRight

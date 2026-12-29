@@ -147,7 +147,7 @@ Item {
         anchors.bottom: parent.bottom
         width: trackCol.width + 32
         height: trackCol.implicitHeight + 14
-        radius: Appearance.style.radius(10) // flat label, not a pill (user style)
+        radius: Appearance.style.radius(10) // flat label, not a pill
         color: Kit.c.colSecondaryContainer
         layer.enabled: true
         layer.effect: DropShadow { radius: 8; samples: 17; color: Kit.c.colShadow; transparentBorder: true }

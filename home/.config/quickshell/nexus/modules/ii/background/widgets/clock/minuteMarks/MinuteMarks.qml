@@ -25,7 +25,7 @@ Item {
         }
     }
 
-    // 3-6-9-12 hour numbers (pls don't realize you can have more than 4 numbers)
+    // the hour numbers 3, 6, 9 and 12
     FadeLoader {
         id: bigHourNumbersLoader
         anchors.fill: parent

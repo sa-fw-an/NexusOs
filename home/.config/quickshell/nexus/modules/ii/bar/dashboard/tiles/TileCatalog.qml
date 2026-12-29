@@ -10,7 +10,7 @@ import qs.modules.common
  * The Dashboard's quick toggles: every tile there is, and the user's own choice and order (dashboard.tiles in
  * config.json). Idea: DMS (MIT) Modules/ControlCenter/Components/CcTileGrid.qml; a plain saved list instead of its
  * drag grid. Power mode is not offered (its segments are right below the tiles), nor toggles that can't work here
- * (Cloudflare WARP and EasyEffects are not installed; Anti-flashbang needs Hyprland's config auto-reload).
+ * (Cloudflare WARP and EasyEffects are programs that NexusOS does not install; Anti-flashbang needs Hyprland's config auto-reload).
  */
 Singleton {
     id: root

@@ -7,8 +7,8 @@ Item {
     id: root
 
     // Keys to props
-    // f, 0f, 1f, m are irrelevant as they're firing error stuff
-    // 0 is irrelevant because it's some profile stuff
+    // f, 0f, 1f and m describe firing errors and are not shown
+    // 0 belongs to the profile and is not shown
     property var propertyMap: ({
         "c": "color",
         "u": "colorCode",
