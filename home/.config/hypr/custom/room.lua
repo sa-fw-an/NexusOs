@@ -37,4 +37,45 @@ function M.keep(w)
     if y ~= w.at.y then hl.dispatch(hl.dsp.window.move({ x = math.floor(w.at.x), y = math.ceil(y), window = sel })) end
 end
 
+-- The bar came, or takes more room than before (at login windows open first; another setup has its bar elsewhere): windows
+-- that were clear of it step aside, and get smaller only if they no longer fit. One that somebody put half off the screen stays.
+local before = {}               -- monitor name -> its free area when last seen
+
+local function aside(w, o, n)   -- o, n: the free area before and now { left, top, right, bottom }
+    local b = M.bar(w)
+    local x, y, r, d = w.at.x, w.at.y, w.at.x + w.size.x, w.at.y + w.size.y
+    local W, H = w.size.x, w.size.y
+    if y - b >= o[2] and y - b < n[2] then y = n[2] + b end
+    if x >= o[1] and x < n[1] then x = n[1] end
+    if d <= o[4] and y + H > n[4] then y = math.max(n[2] + b, n[4] - H); H = math.min(H, n[4] - y) end
+    if r <= o[3] and x + W > n[3] then x = math.max(n[1], n[3] - W); W = math.min(W, n[3] - x) end
+    if W < 200 or H < 120 then return end
+    local sel = "address:" .. w.address
+    if W ~= w.size.x or H ~= w.size.y then hl.dispatch(hl.dsp.window.resize({ x = math.floor(W), y = math.floor(H), window = sel })) end
+    if x ~= w.at.x or y ~= w.at.y then hl.dispatch(hl.dsp.window.move({ x = math.ceil(x), y = math.ceil(y), window = sel })) end
+end
+
+function M.look()
+    for _, m in ipairs(hl.get_monitors()) do
+        local o, n = before[m.name], { M.area(m) }
+        before[m.name] = n
+        if o and (n[1] > o[1] or n[2] > o[2] or n[3] < o[3] or n[4] < o[4]) then
+            for _, w in ipairs(hl.get_windows()) do
+                if w.floating and (w.fullscreen or 0) == 0 and w.monitor and w.monitor.name == m.name
+                    and not (w.workspace and (w.workspace.name or ""):find("^special")) then pcall(aside, w, o, n) end
+            end
+        end
+    end
+end
+
+local waiting = false
+local function soon()
+    if waiting then return end
+    waiting = true
+    hl.timer(function() waiting = false; pcall(M.look) end, { timeout = 250, type = "oneshot" })
+end
+pcall(M.look)                   -- where things are now; nothing moves
+hl.on("layer.opened", soon)
+hl.on("layer.closed", soon)
+
 return M
