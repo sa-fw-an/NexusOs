@@ -39,6 +39,10 @@ def files():
                     if f.rsplit(".", 1)[-1].lower() in exts:
                         yield os.path.join(d, f)
 for p in files():
+    try:
+        p.encode()
+    except UnicodeEncodeError:  # the name is not UTF-8: the shell cannot open it either
+        continue
     uri = "file://" + urllib.parse.quote(p, safe="/!'()*~")  # same as encodeURIComponent per path part
     th = os.path.join(cache, hashlib.md5(uri.encode()).hexdigest() + ".png")
     try:

@@ -13,6 +13,10 @@ found = {}
 
 
 def note(path, at):
+    try:
+        path.encode()
+    except UnicodeEncodeError:  # the name is not UTF-8: JSON cannot carry it
+        return
     if at > found.get(path, 0):
         found[path] = at
 

@@ -18,7 +18,7 @@ Singleton {
     // fast niced vipsthumbnail generator (also used to pre-warm the whole wallpaper folder)
     property string wallthumbsScriptPath: `${FileUtils.trimFileProtocol(Directories.scriptPath)}/thumbnails/wallthumbs.sh`
     property alias directory: folderModel.folder
-    readonly property string effectiveDirectory: FileUtils.trimFileProtocol(folderModel.folder.toString())
+    readonly property string effectiveDirectory: root.folderPath(folderModel.folder)
     property url defaultFolder: Qt.resolvedUrl(`${Directories.pictures}/Wallpapers`)
     property alias folderModel: folderModel // Expose for direct binding when needed
     property string searchQuery: ""
@@ -34,6 +34,16 @@ Singleton {
     signal thumbnailGeneratedFile(filePath: string)
 
     function load () {} // For forcing initialization
+
+    // FolderListModel decodes a folder address twice (QQuickFolderListModelPrivate::resolvePath), so "#", "?" and "%" in
+    // a name are encoded twice. folderPath is the way back: the plain path of the folder that is listed.
+    function folderUrl(path) {
+        return Qt.resolvedUrl(path.replace(/[%#?]/g, c => encodeURIComponent(encodeURIComponent(c))));
+    }
+    function folderPath(url) {
+        const decoded = t => t.replace(/(%[0-9a-f]{2})+/gi, x => { try { return decodeURIComponent(x); } catch (e) { return x; } });
+        return decoded(decoded(FileUtils.trimFileProtocol(url)));
+    }
     
     function openFallbackPicker(darkMode = Appearance.m3colors.darkmode) {
         // one picker at a time: a second request brings the open one to the front (-o: what the script starts and
@@ -104,9 +114,9 @@ Singleton {
             onStreamFinished: {
                 const result = text.trim() // "" = no such folder: stay
                 if (result === "dir") {
-                    root.directory = Qt.resolvedUrl(validateDirProc.nicePath)
+                    root.directory = root.folderUrl(validateDirProc.nicePath)
                 } else if (result === "file") {
-                    root.directory = Qt.resolvedUrl(FileUtils.parentDirectory(validateDirProc.nicePath))
+                    root.directory = root.folderUrl(FileUtils.parentDirectory(validateDirProc.nicePath))
                 }
             }
         }
@@ -115,7 +125,7 @@ Singleton {
         validateDirProc.setDirectoryIfValid(path)
     }
     function navigateUp() {
-        folderModel.navigateUp()
+        root.setDirectory(FileUtils.parentDirectory(root.effectiveDirectory))
     }
     function navigateBack() {
         folderModel.navigateBack()
@@ -140,9 +150,9 @@ Singleton {
     // Thumbnail generation
     function generateThumbnail(size: string) {
         if (!["normal", "large", "x-large", "xx-large"].includes(size)) throw new Error("Invalid thumbnail size");
-        thumbgenProc.directory = root.directory
+        thumbgenProc.directory = root.folderPath(root.directory)
         thumbgenProc.running = false
-        thumbgenProc.command = [root.wallthumbsScriptPath, "--size", size, "--progress", FileUtils.trimFileProtocol(root.directory)]
+        thumbgenProc.command = [root.wallthumbsScriptPath, "--size", size, "--progress", thumbgenProc.directory]
         root.thumbnailGenerationProgress = 0
         thumbgenProc.running = true
     }
