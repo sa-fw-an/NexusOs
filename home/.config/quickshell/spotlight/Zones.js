@@ -3,22 +3,27 @@
 // (FIND: exact name, then country, then the start of a word).
 
 const ZONES = {
-    "America/New_York": ["us", "usa", "u.s.", "u.s.a.", "america", "united states", "united states of america", "nyc", "washington", "washington dc", "boston", "miami", "atlanta", "philadelphia", "florida", "est", "et"],
-    "America/Chicago": ["texas", "dallas", "houston", "austin", "ct"],
-    "America/Los_Angeles": ["la", "california", "san francisco", "sf", "seattle", "san diego", "san jose", "silicon valley", "las vegas", "pt", "pst"],
+    "America/New_York": ["us", "usa", "u.s.", "u.s.a.", "america", "united states", "united states of america", "nyc", "washington", "washington dc", "boston", "miami", "atlanta", "philadelphia", "florida", "est", "edt", "et"],
+    "America/Chicago": ["texas", "dallas", "houston", "austin", "cst", "cdt", "ct"],
+    "America/Los_Angeles": ["la", "california", "san francisco", "sf", "seattle", "san diego", "san jose", "silicon valley", "las vegas", "pt", "pst", "pdt"],
+    "America/Denver": ["mst", "mdt", "mt", "salt lake city"],
+    "America/Phoenix": ["arizona"],
+    "America/Anchorage": ["alaska"],
+    "Pacific/Honolulu": ["hawaii"],
     "America/Toronto": ["canada", "ottawa", "montreal"],
     "America/Sao_Paulo": ["brazil", "brasil", "rio", "rio de janeiro", "brasilia"],
     "America/Mexico_City": ["mexico"],
     "America/Argentina/Buenos_Aires": ["argentina"],
     "America/Santiago": ["chile"],
-    "Europe/London": ["uk", "u.k.", "england", "scotland", "wales", "britain", "great britain", "united kingdom", "manchester", "edinburgh"],
+    "Europe/London": ["uk", "u.k.", "england", "scotland", "wales", "britain", "great britain", "united kingdom", "manchester", "edinburgh", "bst"],
     "Europe/Moscow": ["russia"],
-    "Europe/Berlin": ["germany", "munich", "frankfurt", "hamburg", "cologne"],
+    "Europe/Berlin": ["germany", "munich", "frankfurt", "hamburg", "cologne", "koln", "cet", "cest"],
     "Europe/Madrid": ["spain", "barcelona"],
     "Europe/Lisbon": ["portugal"],
     "Europe/Kyiv": ["ukraine", "kiev"],
     "Europe/Amsterdam": ["holland", "netherlands"],
     "Europe/Rome": ["milan"],
+    "Europe/Prague": ["czechia"],
     "Europe/Zurich": ["geneva"],
     "Asia/Kolkata": ["india", "delhi", "new delhi", "mumbai", "bombay", "chennai", "madras", "bangalore", "bengaluru", "hyderabad", "pune", "ist"],
     "Asia/Shanghai": ["china", "beijing", "shenzhen", "guangzhou"],
@@ -26,7 +31,7 @@ const ZONES = {
     "Asia/Riyadh": ["saudi", "mecca", "jeddah"],
     "Asia/Seoul": ["korea", "south korea"],
     "Asia/Pyongyang": ["north korea"],
-    "Asia/Tokyo": ["osaka", "kyoto"],
+    "Asia/Tokyo": ["osaka", "kyoto", "jst"],
     "Asia/Jakarta": ["indonesia"],
     "Asia/Almaty": ["kazakhstan"],
     "Asia/Ulaanbaatar": ["mongolia"],
@@ -38,7 +43,8 @@ const ZONES = {
     "Africa/Kinshasa": ["congo"]
 }
 function place(q) {
-    const t = q.toLowerCase().replace(/^the\s+/, "").replace(/[?!\s]+$/, "").replace(/\s+/g, " ").trim()
+    const t = q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") // "são paulo": the zone files have no accents
+        .replace(/^the\s+/, "").replace(/[?!\s]+$/, "").replace(/\s+/g, " ").trim()
     for (const z in ZONES) if (ZONES[z].includes(t)) return z
     return t
 }

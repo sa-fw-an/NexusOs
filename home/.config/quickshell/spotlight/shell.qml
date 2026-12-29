@@ -95,7 +95,7 @@ ShellRoot {
     readonly property bool shown: open || closing
     // idle: the surface stays mapped on the Background layer, draws nothing, takes no input or focus.
     // Unmapped only while its screen's panel is off (DPMS): there Qt gets no frame callbacks, so the layer
-    // switch back to Background would never commit (smoke layers:stray-overlays, same rule as Mission)
+    // switch back to Background would never commit (Mission Control has the same rule)
     property bool premap: true
     // the focus grab starts once the surface has committed its switch to Overlay + exclusive keyboard focus:
     // grabbing while the (pre-mapped) surface is still on Background without focus clears the grab at once
@@ -1250,7 +1250,7 @@ ShellRoot {
         t = t.replace(/^[\s\u2500-\u259F$#>]+/, "")
         return t.trim() || one
     }
-    // user rule: the clipboard shows every entry in full; nothing is masked, hidden or redacted
+    // the clipboard shows every entry in full; nothing is masked, hidden or redacted
     function clipRow(c, sec) {
         return mk({ key: "clip:" + c.id, section: sec, title: c.image ? c.text : cleanTitle(c.text).slice(0, 200),
                     glyph: c.image && c.thumb ? "" : (c.image ? "image" : "notes"), thumb: c.thumb ? "file://" + c.thumb : "",
@@ -1282,8 +1282,7 @@ ShellRoot {
         return out
     }
     // copy (and paste into the window that had focus before Spotlight: Ctrl+V, or Ctrl+Shift+V in terminals).
-    // The key combo goes through ydotool (real evdev keycodes): wtype's private keymap made Hyprland read
-    // Ctrl+Shift+V as Ctrl+Shift+Escape (task manager bind).
+    // nexus-paste-plain --key presses it through Hyprland, so it is V on every keyboard layout.
     function clipCopy(it, paste) {
         let src
         // read first, copy then: an entry that is gone from the history must not empty the clipboard
@@ -1292,8 +1291,7 @@ ShellRoot {
         else src = 'f=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/nexus-clip.XXXXXX") || exit 1; trap \'rm -f "$f"\' EXIT;' +
             ' cliphist decode "$1" > "$f" 2>/dev/null && [ -s "$f" ] || { "$3" --say "That entry is no longer in the history" "The clipboard is unchanged."; exit 1; };' +
             ' wl-copy < "$f"' + bad
-        const pasteSh = '; "$3" --window "$4" || exit 0; c=$(hyprctl activewindow -j | jq -r ".class // empty");' +
-            ' case "$c" in "") ;; kitty|*[Tt]erm*|Alacritty|foot|com.mitchellh.ghostty) ydotool key 29:1 42:1 47:1 47:0 42:0 29:0 ;; *) ydotool key 29:1 47:1 47:0 29:0 ;; esac'
+        const pasteSh = '; NEXUS_PASTE_TO="$4" "$HOME/.local/bin/nexus-paste-plain" --key'
         const cmd = ["sh", "-c", src + (paste ? pasteSh : ""), "sh", it.id ?? "", it.image || it.text || "", nxdo, prevAddr]
         hide()
         if (paste) runAfterClose(cmd)
@@ -1956,25 +1954,12 @@ ShellRoot {
         if (m[4] === undefined) return day
         return Qt.formatTime(d, clock12 ? "h:mm AP" : "HH:mm") + "  ·  " + day + (m[6] ? "  ·  UTC" + (m[6] === "Z" ? "" : m[6]) : "")
     }
-    function qalcExpr(q) {
-        // "15% of 200" -> 30 (qalc reads "of" as a unit: "rem(15, 1 B)")
-        // "1,000 usd": qalc reads a comma as the end of a list item
-        q = q.replace(/[\d.,]*\d,\d[\d.,]*/g, t => Calc.plainNumber(t, root.decimalComma) ?? t)
-        q = q.replace(/^(\s*[\d.,]+\s*)(?:%|per ?cent)\s+of\s+/i, "$1% * ")
-        const m = /^(\s*[$€£¥৳]?\s*[\d.,]+\s*[a-zA-Z°$€£¥৳]*)\s+(in|to)\s+([a-zA-Z°$€£¥৳][a-zA-Z°$€£¥৳ ]*?)\s*$/i.exec(q)
-        if (!m) return q
-        // data sizes: qalc reads lower-case "kb" / "mb" as kilobarn / millibarn ("500 kb to mb" -> "500000000 mb")
-        const T = { f: "°F", c: "°C", k: "K", fahrenheit: "°F", celsius: "°C", kelvin: "K",
-                    kb: "kB", mb: "MB", gb: "GB", tb: "TB", pb: "PB", kib: "KiB", mib: "MiB", gib: "GiB", tib: "TiB", byte: "B", bytes: "B" }
-        const lhs = m[1].replace(/^(\s*[\d.,]+)\s*([a-zA-Z]+)$/, (a, n, u) => n + " " + (T[u.toLowerCase()] ?? u))
-        return lhs + " to " + (T[m[3].toLowerCase()] ?? m[3])
-    }
     property string calcFailFor: ""     // qalc had no answer for this query: "No result" instead of "…"
     Timer {
         id: calcTimer
         interval: 120
         onTriggered: {
-            const q = root.query, ex = root.qalcExpr(q)
+            const q = root.query, ex = Calc.qalcExpr(q, root.decimalComma)
             const fail = () => { root.calcFor = ""; root.calcValue = ""; root.calcFailFor = q; root.rebuild() }
             // degrees, as macOS Spotlight / Raycast: sin(90) = 1
             root.runP("calc", ["qalc", "-t", "-s", "angle 2", " " + ex], out => {
@@ -1985,9 +1970,9 @@ ShellRoot {
                 if (!v || v === q || v.replace(/\s+/g, "") === q.replace(/\s+/g, "") || junk || /error|warning/i.test(v)) return fail()
                 if (/[()]/.test(v) && !/[()]/.test(q)) return fail()       // "1 usd to xyz" -> "$(xyz) / (xyz)"
                 const set = val => { val = root.prettyDate(val); root.calcFor = q; root.calcValue = val; root.calcFailFor = ""; root.rebuild() }
-                // "6 mi + 376 yd + 4.79 in": ask again for one decimal number in the target unit
+                // "6 mi + 376 yd + 4.79 in" (below zero with minus signs): ask again for one decimal number in the target unit
                 const mm = /^(.*)\s+to\s+(.+)$/.exec(ex)
-                if (mm && /^\S+ \S+ \+ /.test(v)) {
+                if (mm && /^\S+ \S+ [+−-] /.test(v)) {
                     const unit = v.split(" ")[1]
                     root.runP("calc", ["qalc", "-t", " (" + mm[1] + ") / (1 " + unit + ")"], o2 => {
                         if (q !== root.query) return

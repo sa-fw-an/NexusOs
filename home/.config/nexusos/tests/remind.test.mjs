@@ -16,6 +16,11 @@ const CASES = [
     ["me to call at 15:30", "2026-12-30 15:30", "call"], ["at 9 bins", "2026-12-31 09:00", "bins"], ["at 13:00 bins", "2026-12-31 13:00", "bins"],
     ["tomorrow 9am bins", "2026-12-31 09:00", "bins"], ["bins tomorrow at 9", "2026-12-31 09:00", "bins"], ["bins at 9am tomorrow", "2026-12-31 09:00", "bins"],
     ["noon lunch", "2026-12-31 12:00", "lunch"], ["at 5pm today call", "2026-12-30 17:00", "call"], ["today 9am call", "", "call"],
+    // written another way
+    ["at 5 p.m. call", "2026-12-30 17:00", "call"], ["5 p.m call", "2026-12-30 17:00", "call"], ["call at 5 pm.", "2026-12-30 17:00", "call"], ["call at 9 a.m. tomorrow", "2026-12-31 09:00", "call"], ["at 5 o'clock call", "2026-12-31 05:00", "call"],
+    ["in 1 and a half hours tea", "2026-12-30 15:30", "tea"], ["in one and a half hours tea", "2026-12-30 15:30", "tea"], ["tea in 2 and a half hours", "2026-12-30 16:30", "tea"],
+    ["in fifteen minutes tea", "2026-12-30 14:15", "tea"], ["tea in forty-five minutes", "2026-12-30 14:45", "tea"], ["in twenty minutes tea", "2026-12-30 14:20", "tea"],
+    ["in 99999999999999999999 min tea", "", null], ["in 400 years tea", "", null],
     // days, weeks, months
     ["in 2 days call", "2027-01-01 14:00", "call"], ["me in 2 weeks to call", "2027-01-13 14:00", "call"], ["call in 2 weeks", "2027-01-13 14:00", "call"],
     ["in a week call", "2027-01-06 14:00", "call"], ["in two weeks call", "2027-01-13 14:00", "call"], ["2 weeks call", "2027-01-13 14:00", "call"],
@@ -37,7 +42,7 @@ const CASES = [
     // asks rather than guess
     ["call on friday", "", null], ["tomorrow bins", "", null], ["call on 5/1 at 9am", "", null], ["every day at 9 take a pill", "", null], ["take a pill every day at 9am", "", null], ["in 2 business days call", "", null], ["pizza every friday at 5pm", "", null], ["call 05/01 at 9am", "", null], ["call on 5.1. at 9am", "", null], ["in 2 mon tea", "", null], ["call second week of january at 9am", "", null], ["call on friday tomorrow at 5pm", "", null], ["me", "", ""],
     // stays text
-    ["buy 20 eggs", "", "buy 20 eggs"], ["at 5pm prepare for tomorrow", "2026-12-30 17:00", "prepare for tomorrow"], ["at 5pm sun cream", "2026-12-30 17:00", "sun cream"], ["sun cream at 5pm", "2026-12-30 17:00", "sun cream"], ["20 watch the weeks report", "2026-12-30 14:20", "watch the weeks report"], ["watch dune 2 at 9pm", "2026-12-30 21:00", "watch dune 2"], ["buy 2 weeks of food at 5pm", "2026-12-30 17:00", "buy 2 weeks of food"], ["at 9pm daily backup", "2026-12-30 21:00", "daily backup"], ["at 5pm buy sunday roast", "2026-12-30 17:00", "buy sunday roast"],
+    ["buy 20 eggs", "", "buy 20 eggs"], ["at 5pm prepare for tomorrow", "2026-12-30 17:00", "prepare for tomorrow"], ["at 5pm sun cream", "2026-12-30 17:00", "sun cream"], ["sun cream at 5pm", "2026-12-30 17:00", "sun cream"], ["20 watch the weeks report", "2026-12-30 14:20", "watch the weeks report"], ["buy 2 and a half hours of tape at 5pm", "2026-12-30 17:00", "buy 2 and a half hours of tape"], ["talk about twenty minutes of yoga at 5pm", "2026-12-30 17:00", "talk about twenty minutes of yoga"], ["watch dune 2 at 9pm", "2026-12-30 21:00", "watch dune 2"], ["buy 2 weeks of food at 5pm", "2026-12-30 17:00", "buy 2 weeks of food"], ["at 9pm daily backup", "2026-12-30 21:00", "daily backup"], ["at 5pm buy sunday roast", "2026-12-30 17:00", "buy sunday roast"],
 ]
 let bad = 0
 for (const [q, at, text] of CASES) {

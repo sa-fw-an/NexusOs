@@ -30,6 +30,20 @@ const START = "(?:" + CLOCK + "|" + DUR + "|" + SPAN + "|(?:half an hour|an? (?:
 // at the end of the text only with its keyword, so "remind buy 20 eggs" stays text
 const TAIL = "(?:(?=at\\s|.*" + SEP + "at\\s|" + NEAR + ")" + CLOCK + "|" + TIME + "(?:" + SEP + "(?:" + DAY + "|" + IN + "|" + SHORT + "))+|" + DUR + "|in\\s+\\d+)"
 const re = (r, f) => new RegExp(r, f ?? "i")
+const TEENS = ["thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"], TENS = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+const BIG = "(?:" + TEENS.join("|") + "|(?:" + TENS.join("|") + ")(?:[\\s-](?:" + WORDS.slice(1, 10).join("|") + "))?)"
+
+function big(w) { // "fifteen", "forty-five"
+    const p = w.toLowerCase().split(/[\s-]/)
+    return TEENS.includes(p[0]) ? 13 + TEENS.indexOf(p[0]) : 20 + 10 * TENS.indexOf(p[0]) + (p[1] ? WORDS.indexOf(p[1]) : 0)
+}
+// other ways to write a time -> the ways the patterns above know; the words of the reminder itself stay as they are
+function usual(t) {
+    return t.replace(/(\d\s*)([ap])\.\s?m\b\.?/gi, "$1$2m").replace(/(\d\s*[ap]m|\d[:.]\d\d)\.$/i, "$1")
+        .replace(/\bat\s+(\d{1,2})\s*o['\u2019]?\s?clock\b/gi, "at $1")
+        .replace(re("\\bin\\s+(" + BIG + ")(?=\\s+" + LONG + "\\b)", "gi"), (m, w) => "in " + big(w))
+        .replace(re("(^|\\bin\\s+)(\\d+|" + WORD + ")\\s+and\\s+a\\s+half\\s+(?=" + LONG + "\\b)", "gi"), (m, a, n) => a + count(n.toLowerCase()) + ".5 ")
+}
 
 function later(from, n, unit) { // calendar units keep the time of day; 31 January + 1 month is the last of February
     const d = new Date(from), whole = Number.isInteger(n), u = unit[0]
@@ -113,7 +127,7 @@ function when(t, now, h12) {
 const lead = /^\s*remind(?:ers?)?(?:\s+me)?(?=\s|$)/i
 function parse(raw, now, h12) {
     if (!lead.test(raw)) return null
-    const rest = raw.replace(lead, "").trim()
+    const rest = usual(raw.replace(lead, "").trim())
     let m = re("^(" + START + ")(?:[\\s,]+([\\s\\S]*))?$").exec(rest), t = "", text = rest
     if (m) { t = m[1]; text = m[2] ?? "" }
     else if ((m = re("^([\\s\\S]+?)[\\s,]+(" + TAIL + ")$").exec(rest))) { text = m[1]; t = m[2] }
@@ -127,7 +141,7 @@ function parse(raw, now, h12) {
     if (re("^(?:every|each)\\s|\\b(?:every|each)(?:\\s+(?:\\w+\\s+)?(?:" + LONG + "|" + PART + "|weekday|" + FULL + "|" + SHORT + "))?$|\\b" + MON + "$").test(text)
         || /(?:^|\s)(?:\d{1,2}[\/.]\d{1,2}(?:[\/.](?:\d{2,4})?)?|on\s+\d{1,2}-\d{1,2}(?:-\d{2,4})?)$/i.test(text)
         || (/^(?:in\s+)?\d+$/i.test(t) && re("^(?:(?:\\w+\\s+)?" + LONG + "|mon|yr|y)\\b").test(text))) at = 0
-    return { at: at > now ? at : 0, text: text.trim().replace(/^(?:to|that|about)\s+/i, "").replace(/^[:,-]\s*/, "") }
+    return { at: at > now && at < now + 36525 * UNIT.d ? at : 0, text: text.trim().replace(/^(?:to|that|about)\s+/i, "").replace(/^[:,-]\s*/, "") }
 }
 // "in 20 min", "in 1 h 5 min", "in 2 days"
 function left(ms) {

@@ -184,9 +184,41 @@ function looksQalc(s) {
     if (/^\s*[$€£¥৳]\s*[\d.,]+\s+(to|in)\s+[a-zA-Z$€£¥৳]+\s*$/.test(s)) return true           // $20 to eur
     if (!/\d|\bpi\b/.test(s)) return false
     if (/^\s*(sqrt|cbrt|sin|cos|tan|asin|acos|atan|log|ln|log10|log2|abs|exp|round|floor|ceil|factorial)\s*\(/i.test(s)) return true
-    if (/^\s*[\d.,]+\s*[a-zA-Z°$€£]+[23]?\s+(to|in)\s+[a-zA-Z°$€£]+[23]?\s*$/.test(s)) return true      // 5 km to mi
-    if (/^\s*[\d.,]+\s*(%|per ?cent)\s+of\s+[\d.,]+\s*$/i.test(s)) return true
-    if (/^\s*\d+\s*!\s*$/.test(s) || /^\s*[\d.]+\s+mod\s+[\d.]+\s*$/i.test(s)) return true           // 10!, 7 mod 3                           // 15% of 80
+    if (/^\s*[−-]?\s*[\d.,]+\s*[a-zA-Z°$€£]+[23]?(\/[a-zA-Z]+[23]?)?\s+(to|in)\s+[a-zA-Z°$€£]+[23]?(\/[a-zA-Z]+[23]?)?\s*$/.test(s)) return true      // 5 km to mi, -5 c to f, 100 km/h to mph
+    if (/^\s*[\d.,]+\s*(%|per ?cent)\s+of\s+[\d.,]+\s*$/i.test(s)) return true           // 15% of 80
+    if (/^\s*\d+\s*!\s*$/.test(s) || /^\s*[\d.]+\s+mod\s+[\d.]+\s*$/i.test(s)) return true           // 10!, 7 mod 3
     if (/^[\d\s.,+\-*/^%()×÷!]*(pi|e|sqrt|ln|log)[\d\s.,+\-*/^%()×÷!a-z]*$/i.test(s) && /[+\-*/^()]/.test(s)) return true
     return false
+}
+
+// log is the common logarithm, as on a calculator and in Excel; qalc's is the natural one, which people type as ln.
+// With a base, log(8, 2), it stays qalc's.
+function commonLog(s) {
+    return s.replace(/\blog(?![a-z\d])/gi, (word, at) => {
+        const rest = s.slice(at + word.length)
+        if (!/^\s*\(/.test(rest)) return "log10"
+        let depth = 0
+        for (const c of rest) {
+            if (c === "(") depth++
+            else if (c === ")" && --depth === 0) break
+            else if (c === "," && depth === 1) return word
+        }
+        return "log10"
+    })
+}
+
+// What was typed, in the way qalc reads it
+function qalcExpr(q, decimalComma) {
+    // "1,000 usd": qalc reads a comma as the end of a list item
+    q = q.replace(/[\d.,]*\d,\d[\d.,]*/g, t => plainNumber(t, decimalComma) ?? t).replace(/−/g, "-")
+    q = commonLog(q)
+    // "15% of 200" -> 30 (qalc reads "of" as a unit: "rem(15, 1 B)")
+    q = q.replace(/^(\s*[\d.,]+\s*)(?:%|per ?cent)\s+of\s+/i, "$1% * ")
+    const m = /^(\s*(?:-\s*)?[$€£¥৳]?\s*[\d.,]+\s*[a-zA-Z°$€£¥৳]*(?:[23]?\/[a-zA-Z]+[23]?)?)\s+(in|to)\s+([a-zA-Z°$€£¥৳][a-zA-Z°$€£¥৳ ]*?(?:[23]?\/[a-zA-Z]+[23]?)?)\s*$/i.exec(q)
+    if (!m) return q
+    // data sizes: qalc reads lower-case "kb" / "mb" as kilobarn / millibarn ("500 kb to mb" -> "500000000 mb")
+    const T = { f: "°F", c: "°C", k: "K", fahrenheit: "°F", celsius: "°C", kelvin: "K", kmh: "km/h",
+                kb: "kB", mb: "MB", gb: "GB", tb: "TB", pb: "PB", kib: "KiB", mib: "MiB", gib: "GiB", tib: "TiB", byte: "B", bytes: "B" }
+    const lhs = m[1].replace(/^(\s*(?:-\s*)?[\d.,]+)\s*([a-zA-Z]+)$/, (a, n, u) => n + " " + (T[u.toLowerCase()] ?? u))
+    return lhs + " to " + (T[m[3].toLowerCase()] ?? m[3])
 }
