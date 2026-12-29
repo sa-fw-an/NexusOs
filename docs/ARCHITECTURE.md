@@ -8,7 +8,8 @@
 | Main shell | `.config/quickshell/nexus/` | Bar, island, dock, dashboard, notifications, lock screen, widgets, Settings. One process: `qs -c nexus` |
 | Spotlight | `.config/quickshell/spotlight/` | The launcher. Its own process, so it opens even when the main shell is busy |
 | Mission Control | `.config/quickshell/mission/` | Overview, Alt+Tab and the snap overlay. Its own process |
-| Hyprland plugins | `src/nexus-hyprplugins/` | `hyprbars` draws title bars, `snapdrag` reports window drags, `xdgminimize` lets GTK apps minimize |
+| Hyprland plugins | `src/nexus-hyprplugins/` | `hyprbars` draws title bars, `snapdrag` reports window drags, `xdgminimize` lets GTK apps minimize, `shakecursor` makes the pointer grow when it is shaken |
+| Touchpad driver (optional) | `src/nexus-libinput/` | An Arch package of libinput: the pointer starts sooner, and swipes measure the distance of the fingers at every pointer speed. Build it with `makepkg -si`; `sudo pacman -S libinput` goes back. The desktop also works with the standard libinput |
 | Theme scripts | `.config/nexusos/theme/`, `.config/matugen/` | Colours for GTK, Qt, the terminal and the icons |
 | Helpers | `.local/bin/nexus-*` | Start and watch the shell, updates, reminders, sessions |
 | Services | `.config/systemd/user/` | Keep the shell running, mount USB drives, restore reminders |

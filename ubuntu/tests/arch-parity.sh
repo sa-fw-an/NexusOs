@@ -7,7 +7,7 @@ W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 for h in o p; do
     s=$1; [ $h = o ] || s=$2; mkdir -p "$W/$h/src/nexus-hyprplugins" "$W/$h/.local/lib/hypr"; touch "$W/$h/.local/lib/hypr/libhyprbars.so"
     (cd "$s" && cp -r --parents .config/quickshell/nexus .config/nexusos/commands .config/nexusos/config.json .local/bin/nexus-update "$W/$h/")
-    for q in hyprbars snapdrag xdgminimize; do mkdir "$W/$h/src/nexus-hyprplugins/$q"; printf 'all:\n\ttouch %s.so\nclean:\n\trm -f %s.so\n' $q $q > "$W/$h/src/nexus-hyprplugins/$q/Makefile"; done
+    for q in hyprbars snapdrag xdgminimize shakecursor; do mkdir "$W/$h/src/nexus-hyprplugins/$q"; printf 'all:\n\ttouch %s.so\nclean:\n\trm -f %s.so\n' $q $q > "$W/$h/src/nexus-hyprplugins/$q/Makefile"; done
 done
 for h in o p; do s=$1; [ $h = o ] || s=$2; [ ! -e "$s/.local/bin/nexus-pkg" ] || cp "$s/.local/bin/nexus-pkg" "$W/$h/.local/bin/"; done; O=$W/o; P=$W/p
 mkdir -p "$W/bin"
@@ -71,5 +71,5 @@ pg() { python3 -I -c "import re,sys; t=open(sys.argv[1]).read(); print(re.search
 export CU_RC=0 CU_OUT=$'a 1 -> 2\n'
 cmp2 "Updates page check, AUR on" "set -- 1; $(pg "$O")" "set -- 1; $(pg "$P")"
 cmp2 "Updates page check, AUR off" "set -- 0; $(pg "$O")" "set -- 0; $(pg "$P")"
-cmp2 "config.json update command" "pkexec pacman -Syu" "$K upgrade --gui"
+cmp2 "the graphical update" "pkexec pacman -Syu --noconfirm --noprogressbar" "$K upgrade --gui"
 exit $fail

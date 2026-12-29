@@ -102,6 +102,11 @@ DankMaterialShell was relicensed from GPL-3.0 to MIT on 2025-12-11; the commits 
 [Hyprland](https://github.com/hyprwm/Hyprland) source (BSD-3-Clause) as the reference (`ForeignToplevelWlr.cpp`, `XDGShell.cpp`, `WaylandBackend.cpp`, `IKeyboard.cpp`, `VirtualKeyboard.cpp`).
 Ideas from [hyprlock](https://github.com/hyprwm/hyprlock) (BSD-3-Clause, `Fingerprint.cpp`) and the Hyprland wiki.
 
+<https://github.com/VirtCode/hypr-dynamic-cursors> · MIT, Copyright 2024 Virt · commit 244cf683175f43c4144c8131972b810deaa7b977
+
+`~/src/nexus-hyprplugins/shakecursor/` is this plugin with changes: only the shake is used, Hyprland's own cursor functions run while the pointer has its normal size,
+the timer stops when the pointer rests, and XCursor themes get a sharp large image.
+
 ### Smaller parts
 
 | Part | From | Licence | Where |

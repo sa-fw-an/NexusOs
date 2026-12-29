@@ -8,6 +8,7 @@ both GPL-3.0. The parts below come from projects under other licences, all compa
 | Part | Files | Licence |
 |---|---|---|
 | Hyprbars plugin | `home/src/nexus-hyprplugins/hyprbars*` | BSD 3-Clause, Hypr Development |
+| Shake to find the pointer | `home/src/nexus-hyprplugins/shakecursor/` | MIT, Virt; `LICENSE` in that folder |
 | Parts of DankMaterialShell / dux-shell, dux-qml-common | named in CREDITS.md | MIT, Avenge Media LLC |
 | Parts of Omarchy | named in CREDITS.md | MIT, David Heinemeier Hansson |
 | Parts of Noctalia | named in CREDITS.md | MIT, noctalia-dev |
@@ -62,6 +63,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ```
 Copyright (c) 2025-2026 Avenge Media LLC
+Copyright 2024 Virt
 Copyright (c) David Heinemeier Hansson
 Copyright (c) 2025 noctalia-dev
 Copyright (c) 2018 Stephen Kamenar

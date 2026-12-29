@@ -36,7 +36,7 @@ m="old files backed up"; ok test "$(cat .local/state/nexusos-installer/backup/.c
 m="own files kept"; ok test -e .config/hypr/custom/mine.lua -a -x .local/bin/mytool -a "$(cat .config/nexusos/my/hyprland.lua)" = "-- my key"
 m="no path of another user"; grep -rIlE "/home/[a-z]|@HOME@" .config .local/bin .local/share/applications .local/share/nautilus-python src 2>/dev/null | xargs -r grep -nE '/home/[a-z]|@HOME@' | grep -v "/home/$USER/" > $T/paths; ok test ! -s $T/paths; head $T/paths
 m="colours generated"; G=.local/state/quickshell/user/generated; ok test -s $G/material_colors.scss -a -s $G/colors.json -a -s $G/terminal/kitty-theme.conf
-m="in /etc from this installer: only the rule for the on-screen keyboard"; unowned > $T/unowned; ok test "$(grep -iE 'nexus|greetd|sshd|NetworkManager' $T/unowned)" = /etc/udev/rules.d/70-nexusos-uinput.rules; sed 's/^/      made by packages: /' $T/unowned
+m="in /etc from this installer: only the rules for the on-screen keyboard and the touchpad"; unowned > $T/unowned; ok test "$(grep -iE 'nexus|greetd|sshd|NetworkManager' $T/unowned | sort | tr '\n' ' ')" = "/etc/udev/rules.d/70-nexusos-uinput.rules /etc/udev/rules.d/71-nexusos-touchpad.rules "; sed 's/^/      made by packages: /' $T/unowned
 m="no service enabled by the installer"; ok test -z "$(sudo find /etc/systemd -newer $T/before -name '*nexus*')"
 m="Hyprland accepts the config, all shell configs load"; ~/nexusos/ubuntu/tests/check-config.sh > $T/cc.log 2>&1; rc=$?; ok test $rc = 0; sed 's/^/      /' $T/cc.log
 m="helpers start"; ok .local/bin/nexus-session status; ok .local/bin/nexus-reminder list

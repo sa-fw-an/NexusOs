@@ -10,4 +10,5 @@
 .local/bin/nexus-smoke
 .local/bin/nexus-token-lint
 src/nexus-brand
+src/nexus-libinput
 src/nexus-rdp

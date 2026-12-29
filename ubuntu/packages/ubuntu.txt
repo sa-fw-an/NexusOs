@@ -211,3 +211,4 @@ qt6-declarative-private-dev
 qt6-shadertools-dev
 qt6-svg-dev
 wayland-protocols
+libxcursor-dev

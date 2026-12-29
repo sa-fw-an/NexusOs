@@ -148,6 +148,10 @@ if [ "$action" = uninstall ]; then
     done < "$STATE/runtime"; fi
     [ $moved = 0 ] || echo "  what you made while using it (settings, notes, to-do list, chats) is now in $NEXUS_SAVED"
     if [ -e /etc/udev/rules.d/70-nexusos-uinput.rules ]; then run sudo rm -f /etc/udev/rules.d/70-nexusos-uinput.rules || true; fi
+    if [ -e /etc/udev/rules.d/71-nexusos-touchpad.rules ] || [ -e /usr/local/lib/nexusos/touchpad-res ]; then
+        run sudo rm -f /etc/udev/rules.d/71-nexusos-touchpad.rules /usr/local/lib/nexusos/touchpad-res || true
+        if [ -d /usr/local/lib/nexusos ]; then run sudo rmdir --ignore-fail-on-non-empty /usr/local/lib/nexusos || true; fi
+    fi
     if [ -e "$STATE/greetd-enabled" ]; then
         echo "The login manager greetd was set up by this installer."
         run sudo systemctl disable greetd || true
@@ -200,7 +204,7 @@ doctor() {
              .local/state/quickshell/user/generated/material_colors.scss .local/state/quickshell/user/generated/colors.json; do [ -s "$HOME/$f" ] || miss "$HOME/$f"; done
     "$VENV/bin/python3" -c 'import materialyoucolor' 2>/dev/null || miss "the Python library materialyoucolor (colours from the wallpaper)"
     if [ "${C[plugins]}" = yes ] && [ "$release" != 26.10 ]; then
-        for p in hyprbars snapdrag xdgminimize; do [ -e "$HOME/.local/lib/hypr/lib$p.so" ] || miss "the Hyprland plugin $p (the desktop works without it)"; done
+        for p in hyprbars snapdrag xdgminimize shakecursor; do [ -e "$HOME/.local/lib/hypr/lib$p.so" ] || miss "the Hyprland plugin $p (the desktop works without it)"; done
     fi
     command -v nmcli >/dev/null || echo "  note: NetworkManager is not installed, so the Wi-Fi and network panels stay empty. This installer does not change networking."
     if nvidia; then
@@ -353,11 +357,18 @@ if [ ${#missing[@]} -gt 0 ]; then
             exec "$@" -y' sh "${get[@]}" "${missing[@]}" || die "apt failed (see above). Run the installer again, or: $0 uninstall"
     fi
 fi
-# the on-screen keyboard and paste in Spotlight: see the comment in the file
+# the on-screen keyboard: see the comment in the file
 if ! cmp -s "$D/../packages/70-nexusos-uinput.rules" /etc/udev/rules.d/70-nexusos-uinput.rules; then
-    if [ $dry = 1 ]; then echo "  would add /etc/udev/rules.d/70-nexusos-uinput.rules (on-screen keyboard, paste)"
+    if [ $dry = 1 ]; then echo "  would add /etc/udev/rules.d/70-nexusos-uinput.rules (on-screen keyboard)"
     else need_sudo; mkstate; sudo install -Dm644 "$D/../packages/70-nexusos-uinput.rules" /etc/udev/rules.d/70-nexusos-uinput.rules
         sudo udevadm control --reload 2>/dev/null && sudo udevadm trigger /dev/uinput 2>/dev/null || true; fi
+fi
+# how fine the touchpad measures, for the pointer speed: see the comment in the file
+if ! cmp -s "$D/../packages/71-nexusos-touchpad.rules" /etc/udev/rules.d/71-nexusos-touchpad.rules || ! cmp -s "$D/../packages/touchpad-res" /usr/local/lib/nexusos/touchpad-res; then
+    if [ $dry = 1 ]; then echo "  would add /etc/udev/rules.d/71-nexusos-touchpad.rules and /usr/local/lib/nexusos/touchpad-res (pointer speed of the touchpad)"
+    else need_sudo; mkstate; sudo install -Dm755 "$D/../packages/touchpad-res" /usr/local/lib/nexusos/touchpad-res
+        sudo install -Dm644 "$D/../packages/71-nexusos-touchpad.rules" /etc/udev/rules.d/71-nexusos-touchpad.rules
+        sudo udevadm control --reload 2>/dev/null && sudo udevadm trigger --subsystem-match=input --property-match=ID_INPUT_TOUCHPAD=1 2>/dev/null || true; fi
 fi
 [ -z "$before" ] || rm -f "$before"
 ppa_new=0      # from here on packages use it: keep it, uninstall removes it
@@ -449,17 +460,17 @@ fi
 PL="$HOME/.local/lib/hypr"
 if [ $plugins = 1 ]; then
     say "Building the Hyprland plugins"; built=0
-    [ $dry = 1 ] || { newdir "$PL"; own "$PL/.built-for"; rm -f "$PL/.built-for"; }
-    for p in hyprbars snapdrag xdgminimize; do
+    [ $dry = 1 ] || { newdir "$PL"; own "$PL/.built-for"; own "$PL/.shakecursor-loading"; rm -f "$PL"/.{built-for,shakecursor-loading}; }
+    for p in hyprbars snapdrag xdgminimize shakecursor; do
         if [ $dry = 1 ]; then echo "  would build $p"; continue; fi
         s="$HOME/src/nexus-hyprplugins/$p"; own "$s/$p.so"; rm -f "$s/$p.so"
         if ! mine "$PL/lib$p.so"; then echo "  ~/.local/lib/hypr/lib$p.so is yours: using that one"
         elif make -C "$s" -s >"$DL/$p.log" 2>&1; then own "$PL/lib$p.so"; install -m755 "$s/$p.so" "$PL/lib$p.so"; echo "  $p built"; built=$((built + 1))
         else echo "  $p did not build (log: $DL/$p.log): the desktop works without it"; fi
     done
-    [ $built != 3 ] || "$HOME/.local/bin/nexus-pkg" version hyprland > "$PL/.built-for"      # nexus-update builds them again when this changes
+    [ $built != 4 ] || "$HOME/.local/bin/nexus-pkg" version hyprland > "$PL/.built-for"      # nexus-update builds them again when this changes
 elif [ $dry = 0 ]; then      # switched off, or a release where they do not work: those of an earlier install must not be loaded
-    for f in "$PL"/{libhyprbars.so,libsnapdrag.so,libxdgminimize.so,.built-for}; do if [ -e "$f" ] && mine "$f"; then rm -f "$f"; fi; done
+    for f in "$PL"/{libhyprbars.so,libsnapdrag.so,libxdgminimize.so,libshakecursor.so,.built-for}; do if [ -e "$f" ] && mine "$f"; then rm -f "$f"; fi; done
 fi
 
 # ------------------------------------------------------------------ first colours and wallpaper

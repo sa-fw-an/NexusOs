@@ -24,7 +24,9 @@ a shell written in QML for [Quickshell](https://quickshell.org), and an installe
 - Your calendars in the dashboard, the clock and the widgets (Google, Outlook, iCloud and others, by link), and screen time for each app, kept on your computer only
 - Bar with a dynamic island, dock, dashboard, notifications, lock screen, session menu and on-screen keyboard
 - Spotlight: apps, files, open windows, clipboard history, emoji, calculator and your own commands
-- Mission Control, Alt+Tab, snap layouts and window title bars (three small Hyprland plugins)
+- Mission Control, Alt+Tab, snap layouts and window title bars (small Hyprland plugins)
+- Touchpad gestures that follow the fingers: four up for Mission Control, four down for the desktop, sideways to change desktops
+- A pointer that grows when you shake it
 - A Settings app for displays, sound, Wi-Fi, Bluetooth, printers, power, touchpad gestures, shortcuts, theme and accessibility
 - Colours from the wallpaper or from a preset, in the shell and in GTK, Qt and terminal apps, light and dark
 - Desktop widgets, screenshots, screen recording and text recognition

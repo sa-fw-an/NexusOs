@@ -1,8 +1,9 @@
 #!/bin/bash
 # nexus-update — safe full system update for NexusOS.
 #   1. upgrades all packages (through nexus-pkg; on Arch, --aur also updates AUR packages with yay)
-#   2. if the plugins were not built for the installed Hyprland: rebuilds hyprbars, snapdrag and xdgminimize
-#   3. tells you exactly what needs a restart
+#   2. if the plugins were not built for the installed Hyprland: rebuilds hyprbars, snapdrag, xdgminimize and shakecursor
+#   3. if the update replaced the touchpad driver of NexusOS (src/nexus-libinput): builds it again for the new version
+#   4. tells you exactly what needs a restart
 # --gui (Settings > Updates): no terminal. The password is asked in a window; what happens goes to
 # ~/.cache/nexus/update.log and, in one line, to update.state: "running PID TEXT", "done", "cancelled" or "failed TEXT".
 # The ESP kernel copy (/efi/nexus) is refreshed automatically by the 95-nexus-esp-sync pacman hook.
@@ -34,6 +35,8 @@ if [ "$gui" = 1 ]; then
     why="The updates could not be installed."
 fi
 
+QUIRKS=/usr/share/libinput/99-nexus-touchpad.quirks; LI_AGAIN="$LOGS/libinput-again" # the driver is ours; its last build failed
+libinput_ours=0; if [ -e "$QUIRKS" ] || [ -e "$LI_AGAIN" ]; then libinput_ours=1; fi
 kern_before=$("$PKG" version kernel)
 hypr_before=$("$PKG" version hyprland)
 
@@ -64,14 +67,14 @@ if [ ! -d "$PLUG" ] || { [ "${FORCE_PLUGINS:-0}" != 1 ] && ! ls "$LIB"/lib*.so >
     ok "No Hyprland plugins are installed"   # they are optional
 elif [ "$(cat "$STAMP" 2>/dev/null)" != "$hypr_after" ] || [ "${FORCE_PLUGINS:-0}" = 1 ]; then
     say "Rebuilding the plugins for Hyprland $hypr_after"
-    for p in hyprbars snapdrag xdgminimize; do
+    for p in hyprbars snapdrag xdgminimize shakecursor; do
         d="$PLUG/$p"
         [ -d "$d" ] || { warn "$p: source missing in $d"; failed=1; continue; }
         # remove the old result first: make keeps a plugin built for the old Hyprland when its source did not change
         rm -f -- "$d"/*.so
         if make -C "$d" -s >"$LOGS/update-$p.log" 2>&1; then
             so=$(ls "$d"/*.so | head -1)
-            if install -Dm755 "$so" "$LIB/lib$p.so"; then ok "$p rebuilt"; rebuilt=1
+            if install -Dm755 "$so" "$LIB/lib$p.so"; then ok "$p rebuilt"; rebuilt=1; rm -f "$LIB/.$p-loading" # may be loaded again
             else warn "$p could not be installed in $LIB"; failed=1; fi
         else
             failed=1
@@ -82,6 +85,23 @@ elif [ "$(cat "$STAMP" 2>/dev/null)" != "$hypr_after" ] || [ "${FORCE_PLUGINS:-0
     if [ "$failed" = 0 ]; then echo "$hypr_after" > "$STAMP"; fi
 else
     ok "The plugins match Hyprland $hypr_after"
+fi
+
+build_libinput() { # the installed version with our patch, as a package
+    local v d="$LOGS/libinput" f; v=$(pacman -Q libinput | sed -E 's/^libinput ([^-]+)-.*/\1/'); [ -n "$v" ] || return 1
+    rm -rf "$d"; mkdir -p "$d" && cp "$HOME"/src/nexus-libinput/{PKGBUILD,*.patch,*.quirks} "$d/" && cd "$d" || return 1
+    if [ "$(sed -n 's/^pkgver=//p' PKGBUILD)" != "$v" ]; then
+        sed -i -e "s/^pkgver=.*/pkgver=$v/" -e "s/^sha256sums=.*/sha256sums=(SKIP SKIP SKIP)/" PKGBUILD # over https, from the project itself
+    fi
+    PKGDEST="$d" nice makepkg -f --noconfirm || return 1
+    f=$(ls "$d"/libinput-"$v"-*.pkg.tar.* | head -1); [ -s "$f" ] || return 1
+    if [ "$gui" = 1 ]; then pkexec pacman -U --noconfirm "$f"; else sudo pacman -U --noconfirm "$f"; fi
+}
+libinput_new=0
+if [ "$libinput_ours" = 1 ] && [ ! -e "$QUIRKS" ] && [ -d "$HOME/src/nexus-libinput" ]; then
+    say "Rebuilding the touchpad driver"
+    if (build_libinput) >"$LOGS/update-libinput.log" 2>&1 </dev/null && [ -e "$QUIRKS" ]; then ok "The touchpad driver is rebuilt"; libinput_new=1; rm -rf "$LI_AGAIN" "$LOGS/libinput"
+    else : > "$LI_AGAIN"; warn "The touchpad driver could not be rebuilt (log: $LOGS/update-libinput.log). The standard one is in use; the next update tries again"; fi
 fi
 
 if [ -x "$HOME/.local/bin/nexus-build-quickshell" ] && ! "$HOME/.local/bin/nexus-build-quickshell" --if-needed; then
@@ -95,6 +115,8 @@ elif "$PKG" reboot-needed; then
     warn "The kernel was updated earlier: restart the computer to use it (sudo reboot)"
 elif [ "$hypr_before" != "$hypr_after" ]; then
     warn "Hyprland was updated: log out and back in (or reboot) so the new version and rebuilt plugins load"
+elif [ "$libinput_new" = 1 ]; then
+    warn "Log out and back in to use the touchpad driver"
 else
     ok "No restart needed"
 fi

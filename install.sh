@@ -56,6 +56,10 @@ if [ "$action" = uninstall ]; then
     [ $dry = 1 ] || [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || die "you are using NexusOS now, and it would write its files again. Log out, choose another desktop or a text console (Ctrl+Alt+F3), and run this there."
     say "Removing NexusOS files and restoring yours"
     if [ -e /etc/udev/rules.d/70-nexusos-uinput.rules ]; then run sudo rm -f /etc/udev/rules.d/70-nexusos-uinput.rules || true; fi
+    if [ -e /etc/udev/rules.d/71-nexusos-touchpad.rules ] || [ -e /usr/local/lib/nexusos/touchpad-res ]; then
+        run sudo rm -f /etc/udev/rules.d/71-nexusos-touchpad.rules /usr/local/lib/nexusos/touchpad-res || true
+        if [ -d /usr/local/lib/nexusos ]; then run sudo rmdir --ignore-fail-on-non-empty /usr/local/lib/nexusos || true; fi
+    fi
     if [ -e "$STATE/greetd-enabled" ]; then
         echo "  The login screen greetd was set up by this installer."
         run sudo systemctl disable greetd || true
@@ -86,7 +90,7 @@ doctor() {
              .local/state/quickshell/user/generated/material_colors.scss .local/state/quickshell/user/generated/colors.json; do [ -s "$HOME/$f" ] || miss "$HOME/$f"; done
     "$VENV/bin/python3" -c 'import materialyoucolor' 2>/dev/null || miss "the Python library materialyoucolor (colours from the wallpaper)"
     if [ "${C[plugins]}" = yes ]; then
-        for p in hyprbars snapdrag xdgminimize; do [ -e "$HOME/.local/lib/hypr/lib$p.so" ] || miss "the Hyprland plugin $p (the desktop works without it)"; done
+        for p in hyprbars snapdrag xdgminimize shakecursor; do [ -e "$HOME/.local/lib/hypr/lib$p.so" ] || miss "the Hyprland plugin $p (the desktop works without it)"; done
     fi
     if ! command -v nmcli >/dev/null; then echo "  note: NetworkManager is not installed, so the Wi-Fi and network panels stay empty. This installer does not change networking."; fi
     if [ "${C[bluetooth]}" = yes ] && ! systemctl -q is-enabled bluetooth 2>/dev/null; then echo "  note: Bluetooth is off. To turn it on: sudo systemctl enable --now bluetooth"; fi
@@ -182,11 +186,18 @@ if [ $dry = 0 ]; then
         || die "Hyprland 0.57 and Quickshell 0.3 are needed. Run 'sudo pacman -Syu', then this again. Your files were not changed."
 fi
 
-# the on-screen keyboard and paste in Spotlight: see the comment in the file
+# the on-screen keyboard: see the comment in the file
 if ! cmp -s "$D/packages/70-nexusos-uinput.rules" /etc/udev/rules.d/70-nexusos-uinput.rules; then
-    if [ $dry = 1 ]; then echo "  would add /etc/udev/rules.d/70-nexusos-uinput.rules (on-screen keyboard, paste)"
+    if [ $dry = 1 ]; then echo "  would add /etc/udev/rules.d/70-nexusos-uinput.rules (on-screen keyboard)"
     else need_sudo; mkstate; sudo install -Dm644 "$D/packages/70-nexusos-uinput.rules" /etc/udev/rules.d/70-nexusos-uinput.rules
         sudo udevadm control --reload 2>/dev/null && sudo udevadm trigger /dev/uinput 2>/dev/null || true; fi
+fi
+# how fine the touchpad measures, for the pointer speed: see the comment in the file
+if ! cmp -s "$D/packages/71-nexusos-touchpad.rules" /etc/udev/rules.d/71-nexusos-touchpad.rules || ! cmp -s "$D/packages/touchpad-res" /usr/local/lib/nexusos/touchpad-res; then
+    if [ $dry = 1 ]; then echo "  would add /etc/udev/rules.d/71-nexusos-touchpad.rules and /usr/local/lib/nexusos/touchpad-res (pointer speed of the touchpad)"
+    else need_sudo; mkstate; sudo install -Dm755 "$D/packages/touchpad-res" /usr/local/lib/nexusos/touchpad-res
+        sudo install -Dm644 "$D/packages/71-nexusos-touchpad.rules" /etc/udev/rules.d/71-nexusos-touchpad.rules
+        sudo udevadm control --reload 2>/dev/null && sudo udevadm trigger --subsystem-match=input --property-match=ID_INPUT_TOUCHPAD=1 2>/dev/null || true; fi
 fi
 
 # ------------------------------------------------------------------ files (checked and backed up before anything is written)

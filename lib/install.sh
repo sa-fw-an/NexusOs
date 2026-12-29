@@ -80,18 +80,18 @@ python_colours() { # REQUIREMENTS: the library that makes colours from the wallp
 PL="$HOME/.local/lib/hypr"
 build_plugins() { # the Hyprland plugins, for the installed Hyprland
     local p s built=0
-    [ "$dry" = 1 ] || { newdir "$PL"; own "$PL/.built-for"; rm -f "$PL/.built-for"; }
-    for p in hyprbars snapdrag xdgminimize; do
+    [ "$dry" = 1 ] || { newdir "$PL"; own "$PL/.built-for"; own "$PL/.shakecursor-loading"; rm -f "$PL"/.{built-for,shakecursor-loading}; }
+    for p in hyprbars snapdrag xdgminimize shakecursor; do
         if [ "$dry" = 1 ]; then echo "  would build $p"; continue; fi
         s="$HOME/src/nexus-hyprplugins/$p"; own "$s/$p.so"; rm -f "$s/$p.so"
         if ! mine "$PL/lib$p.so"; then echo "  ~/.local/lib/hypr/lib$p.so is yours: using that one"
         elif make -C "$s" -s >"$DL/$p.log" 2>&1; then own "$PL/lib$p.so"; install -m755 "$s/$p.so" "$PL/lib$p.so"; echo "  $p built"; built=$((built + 1))
         else echo "  $p did not build (log: $DL/$p.log): the desktop works without it"; fi
     done
-    [ $built != 3 ] || "$HOME/.local/bin/nexus-pkg" version hyprland > "$PL/.built-for"      # nexus-update builds them again when this changes
+    [ $built != 4 ] || "$HOME/.local/bin/nexus-pkg" version hyprland > "$PL/.built-for"      # nexus-update builds them again when this changes
 }
 drop_plugins() { # switched off: those of an earlier install must not be loaded
-    local f; for f in "$PL"/{libhyprbars.so,libsnapdrag.so,libxdgminimize.so,.built-for}; do if [ -e "$f" ] && mine "$f"; then rm -f "$f"; fi; done
+    local f; for f in "$PL"/{libhyprbars.so,libsnapdrag.so,libxdgminimize.so,libshakecursor.so,.built-for}; do if [ -e "$f" ] && mine "$f"; then rm -f "$f"; fi; done
 }
 first_colours() { # wallpaper and colour files, only if there are none
     local g="$HOME/.local/state/quickshell/user/generated" s="$HOME/.config/quickshell/nexus"
