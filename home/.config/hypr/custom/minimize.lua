@@ -16,6 +16,7 @@ pcall(hl.plugin.load, so)
 NXMIN = NXMIN or {}
 NXMIN.wait = NXMIN.wait or {}      -- address -> pending fallback timer
 NXMIN.coming = NXMIN.coming or {}  -- address -> restore announced, the window follows within 30 ms
+NXMIN.pins = NXMIN.pins or {}      -- address -> true: it was on all desktops when it was minimized
 local LIMBO = "special:minimized"
 local still = require("custom.still")
 
@@ -29,6 +30,10 @@ local function done(addr)
     return t ~= nil
 end
 local function on(v) return v == true or v == 1 end
+local function tagged(w, name)
+    for _, t in ipairs(type(w.tags) == "table" and w.tags or {}) do if t:gsub("%*$", "") == name then return true end end
+    return false
+end
 
 -- can the overlay show it? animations on, and the window's desktop is the one on its screen
 local function visible(w)
@@ -52,9 +57,16 @@ function NXMIN.hide(addr, quiet)
     local w = get(addr)
     if not w or (w.workspace and w.workspace.name == LIMBO) then return end
     if quiet ~= false then tag(addr, "+nx-still") end
+    NXMIN.pins[addr] = w.pinned and not (NXCARRY and NXCARRY.holds and NXCARRY.holds(addr)) or nil
     if w.pinned then hl.dispatch(hl.dsp.window.pin({ action = "disable", window = "address:" .. addr })) end -- a pinned window cannot leave its desktop
     hl.dispatch(hl.dsp.window.move({ workspace = LIMBO, follow = false, window = "address:" .. addr }))
     later(quiet ~= false and 120 or 1, function() if get(addr) then tag(addr, "-nx-hid"); tag(addr, "-nx-still") end end)
+end
+
+-- back from the Dock: on all desktops again (Mission Control, which moves the window itself, calls it too)
+function NXMIN.repin(addr)
+    if NXMIN.pins[addr] and get(addr) then hl.dispatch(hl.dsp.window.pin({ action = "enable", window = "address:" .. addr })) end
+    NXMIN.pins[addr] = nil
 end
 
 function NXMIN.minimize(addr)
@@ -63,9 +75,7 @@ function NXMIN.minimize(addr)
     local a = w.address
     if w.workspace and w.workspace.name == LIMBO then return end
     if NXMIN.wait[a] then
-        local back = false       -- on its way back from the Dock: it turns round; already leaving: nothing to do
-        for _, t in ipairs(type(w.tags) == "table" and w.tags or {}) do back = back or t:gsub("%*$", "") == "nx-hid" end
-        if not back then return end
+        if not tagged(w, "nx-hid") then return end       -- on its way back from the Dock: it turns round; already leaving: nothing to do
         done(a)
     end
     if not animated() or not visible(w) then return NXMIN.hide(a, false) end
@@ -85,6 +95,7 @@ function NXMIN.restore(addr, to)
     local w = addr and get(addr)
     if w and NXMIN.wait[addr] and w.workspace and w.workspace.name ~= LIMBO then   -- changed your mind before it had left
         done(addr)
+        if tagged(w, "nx-hid") then NXMIN.wait[addr] = later(700, function() NXMIN.reveal(addr) end) end     -- asked twice: still unseen
         announce("restore", w)
         return true
     end
@@ -107,6 +118,7 @@ function NXMIN.restore(addr, to)
             hl.dispatch(hl.dsp.focus({ window = target }))
             hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = target }))
         end)
+        NXMIN.repin(addr)
     end
     if NXMIN.coming[addr] then return true end
     if not fly then come(false) return true end

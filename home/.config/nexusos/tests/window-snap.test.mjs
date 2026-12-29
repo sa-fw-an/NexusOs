@@ -1,5 +1,6 @@
 // node window-snap.test.mjs [quickshell folder] : which zones Snap Assist still offers
 import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 const Q = process.argv[2] ?? process.env.HOME + "/.config/quickshell";
 const load = (f, names) => new Function(readFileSync(`${Q}/${f}`, "utf8").replace(/^\.pragma.*$/m, "") + `;return {${names}}`)();
 let bad = 0, n = 0;
@@ -55,5 +56,46 @@ const one = { x: 0, y: 40, w: 1920, h: 1040 }, two = { x: 1920, y: 40, w: 1536, 
 eq("between two screens: seen on the other", reach({ x: 1900, y: 200, w: 600, h: 400 }, 48, [one, two]), null);
 eq("two screens, behind both bars: on the one of the drop", reach({ x: 1900, y: 20, w: 600, h: 400 }, 48, [two, one]), { x: 1900, y: 88 });
 eq("no screen known", reach({ x: 0, y: 0, w: 9, h: 9 }, 48, []), null);
+
+// ---- functions of a QML file, run on their own
+const qml = (f, names) => { const t = readFileSync(`${Q}/${f}`, "utf8"); return names.map(n => { const at = t.indexOf(`function ${n}(`); let i = t.indexOf("{", at), d = 0; if (at < 0) return ""; do { d += t[i] === "{" ? 1 : t[i] === "}" ? -1 : 0; i++; } while (d); return t.slice(at, i); }).join("\n"); };
+// ---- SUPER+arrows (mission/snap/SnapOverlay.qml)
+function overlay() {
+    const t = readFileSync(`${Q}/mission/snap/SnapOverlay.qml`, "utf8"), prop = n => t.match(new RegExp(`readonly property var ${n}: \\((\\{[\\s\\S]*?\\})\\)`))[1];
+    const S = { snapped: {}, saved: {}, mode: "", assistWins: [], assistZones: [], assistSel: 0, gapsIn: 4, out: [], edgeFrac: null, keyMap: null, Hyprland: { dispatch: l => S.out.push(l) },
+        workArea: () => ({ x: 5, y: 45, w: 1910, h: 1030 }), monAt: () => ({}), tellSnapped() {}, endAssist() {}, closePick() {}, focusStill() {}, usualBox: () => ({}), fetchThen: f => f() };
+    S.edgeFrac = new Function("return " + prop("edgeFrac"))(); S.keyMap = new Function("return " + prop("keyMap"))();
+    new Function("S", `with (S) { ${qml("mission/snap/SnapOverlay.qml", ["fracRect", "zoneKey", "snapTo", "restore", "onKey", "assistPick"])}; S.onKey = onKey; S.snapTo = snapTo; S.assistPick = assistPick; }`)(S);
+    S.press = (dir, fs) => { S.out = []; S.onKey(dir, ["", "0xa", 100, 100, 600, 400, fs ? 1 : 0]); return S.snapped["0xa"]?.key ?? (S.out.join().includes("minimize(") ? "minimized" : "free"); };
+    return S;
+}
+for (const [dir, want] of [["up", "tr"], ["left", "free"], ["down", "br"], ["right", "right"]]) {
+    const S = overlay();
+    S.assistWins = [{ address: "0xa", at: [1, 2], size: [3, 4] }]; S.assistZones = [{ frac: [.5, 0, .5, 1], rect: {} }];
+    S.assistPick(S.assistWins[0]);
+    eq(`right half through Snap Assist, then ${dir}`, S.press(dir), want);
+}
+{ const S = overlay(); S.snapTo("0xa", "left", S.edgeFrac.left, -1, false, {}); S.press("down", true);
+  eq("left half, maximised, put back: still the left half", S.snapped["0xa"]?.key, "left"); eq("and down once more: the lower quarter", S.press("down"), "bl"); }
+
+// ---- Mission: an empty desktop that is kept, dragged onto another one (needs lua)
+const lua = ["lua", "luajit"].find(l => !spawnSync(l, ["-v"]).error);
+if (lua) {
+    const swap = (rules, wins) => {
+        const S = { allClients: wins.map(([address, id]) => ({ address, workspace: { id } })), activeWs: 1, wsMon: { 1: "eDP-1", 2: "eDP-1", 3: "eDP-1" }, mon: { name: "eDP-1" }, pulseTimer: { restart() {} }, refetch: { restart() {} }, hyprLua: l => S.lua = l };
+        new Function("S", `with (S) { ${qml("mission/shell.qml", ["swapDesktops"])}; swapDesktops(3, 1); }`)(S);
+        const src = `local rules, wins, at = {}, { ${wins.map(([a, id]) => `["${a}"] = ${id}`).join(", ")} }, 1
+hl = { dsp = { focus = function(o) return function() at = o.workspace end end, window = { move = function(o) return function() wins[o.window:sub(9)] = o.workspace end end } }, dispatch = function(f) f() end,
+  workspace_rule = function(o) local r = { id = tonumber(o.workspace), on = true }; function r:set_enabled(v) self.on = v end; rules[#rules + 1] = r; return r end }
+MC_RULES = {}; for _, i in ipairs({ ${rules.join(", ")} }) do MC_RULES[i] = hl.workspace_rule({ workspace = tostring(i) }) end
+${S.lua}
+local there = { [at] = true }; for _, i in pairs(wins) do there[i] = true end; for _, r in ipairs(rules) do if r.on then there[r.id] = true end end
+local out = {}; for i = 1, 3 do if there[i] then out[#out + 1] = i end end; print(table.concat(out, ","))`;
+        const r = spawnSync(lua, ["-"], { input: src, encoding: "utf8" }); return r.stdout.trim() || r.stderr;
+    };
+    eq("empty desktop 3 dragged onto 1: three desktops stay", swap([3], [["a", 1], ["b", 2]]), "1,2,3");
+    eq("both kept", swap([1, 3], [["a", 1], ["b", 2]]), "1,2,3");
+    eq("windows on both", swap([], [["a", 1], ["b", 2], ["c", 3]]), "1,2,3");
+}
 
 console.log(bad ? `${bad} of ${n} failed` : `all ${n} passed`); process.exit(bad ? 1 : 0);

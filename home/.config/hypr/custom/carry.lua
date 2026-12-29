@@ -36,6 +36,7 @@ local function plain(w)
 end
 
 NXCARRY = NXCARRY or {}
+function NXCARRY.holds(addr) return held[addr] ~= nil end     -- pinned by us, not by the user
 
 function NXCARRY.carry(where)
     local w = hl.get_active_window()

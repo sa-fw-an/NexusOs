@@ -346,9 +346,12 @@ Scope {
             const was = fs && !snapped[addr] ? `local w = hl.get_window("address:${addr}"); if w then hl.dispatch(hl.dsp.event(string.format("snap:was,${addr},%d,%d,%d,%d", math.floor(w.at.x), math.floor(w.at.y), math.floor(w.size.x), math.floor(w.size.y)))) end; ` : "";
             Hyprland.dispatch(`function() ${fs ? unmax + was : ""}hl.plugin.snapdrag.place("${addr}", ${r.x}, ${r.y}, ${r.w}, ${r.h}) end`);
         }
-        // a layout zone that is a half or a quarter behaves like one for SUPER+arrows
-        if (frac) for (const k in edgeFrac) if (edgeFrac[k].every((v, i) => Math.abs(v - frac[i]) < .001)) key = k;
-        const sn = snapped; sn[addr] = { key: key, frac: frac, layout: layout }; snapped = sn; tellSnapped();
+        const sn = snapped; sn[addr] = { key: zoneKey(frac, key), frac: frac, layout: layout }; snapped = sn; tellSnapped();
+    }
+    // a layout zone that is a half or a quarter behaves like one for SUPER+arrows
+    function zoneKey(frac, key) {
+        if (frac) for (const k in edgeFrac) if (edgeFrac[k].every((v, i) => Math.abs(v - frac[i]) < .001)) return k;
+        return key;
     }
     // focus without Hyprland moving the pointer to the middle of the window (hypr/custom/still.lua); extra runs with it.
     // With a rect (where the window goes) the pointer does go along when it is outside: the next move would take the focus away
@@ -370,12 +373,12 @@ Scope {
         saved = sv;
     }
     function restore(addr, fs, box, m) {
-        const sn = snapped; delete sn[addr]; snapped = sn; tellSnapped();
         if (fs) {
-            // Hyprland puts a maximized window back where it was by itself
+            // Hyprland puts a maximized window back where it was by itself, also into the zone it was snapped to
             Hyprland.dispatch(`hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", window = "address:${addr}" })`);
             return;
         }
+        const sn = snapped; delete sn[addr]; snapped = sn; tellSnapped();
         const s = saved[addr] ?? usualBox(m);
         Hyprland.dispatch(`function() hl.plugin.snapdrag.place("${addr}", ${s.x}, ${s.y}, ${s.w}, ${s.h}, true) end`);
     }
@@ -625,7 +628,7 @@ Scope {
         const r = z.rect;
         const sv = saved; if (!snapped[c.address]) sv[c.address] = { x: c.at[0], y: c.at[1], w: c.size[0], h: c.size[1] }; saved = sv;
         focusStill(c.address, `hl.plugin.snapdrag.place("${c.address}", ${r.x}, ${r.y}, ${r.w}, ${r.h}); `, r);
-        const sn = snapped; sn[c.address] = { key: "assist", frac: z.frac, layout: -1 }; snapped = sn; tellSnapped();
+        const sn = snapped; sn[c.address] = { key: zoneKey(z.frac, "assist"), frac: z.frac, layout: -1 }; snapped = sn; tellSnapped();
         const rest = assistWins.filter(w => w.address !== c.address);
         const zs = assistZones.slice(1);
         if (!rest.length || !zs.length) return endAssist(true);

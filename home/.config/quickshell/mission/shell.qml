@@ -539,7 +539,7 @@ ShellRoot {
     // ---- minimized: click brings it back to this desktop and flies it home
     function restore(addr) {
         restoreAddr = addr;
-        hyprLua(`hl.dispatch(hl.dsp.window.move({ workspace = ${activeWs}, follow = false, window = "address:${addr}" })); ` + focusLua(addr));
+        hyprLua(`hl.dispatch(hl.dsp.window.move({ workspace = ${activeWs}, follow = false, window = "address:${addr}" })); ` + focusLua(addr) + `if NXMIN and NXMIN.repin then NXMIN.repin("${addr}") end`);
         refetch.restart();
         restoreTimeout.restart();
     }
@@ -828,9 +828,12 @@ ShellRoot {
     function swapDesktops(a, b) {
         const wa = allClients.filter(c => c.workspace.id === a), wb = allClients.filter(c => c.workspace.id === b);
         const mv = (addr, to) => `hl.dispatch(hl.dsp.window.move({ workspace = ${to}, follow = false, window = "address:${addr}" })); `;
-        let lua = "";
+        // a desktop that is kept while empty (addDesktop): its rule goes along, or the empty one would be gone after the swap
+        const keep = (from, to) => `if MC_RULES[${from}] and not old[${to}] then MC_RULES[${to}] = hl.workspace_rule({ workspace = "${to}", persistent = true, monitor = "${wsMon[to] ?? mon?.name ?? ""}" }); MC_RULES[${from}] = nil end; `;
+        let lua = `MC_RULES = MC_RULES or {}; local old = { [${a}] = MC_RULES[${a}], [${b}] = MC_RULES[${b}] }; ` + `if not (old[${a}] and old[${b}]) then ${keep(a, b)}${keep(b, a)}end; `;
         for (const c of wa) lua += mv(c.address, b);
         for (const c of wb) lua += mv(c.address, a);
+        lua += `for id, rule in pairs(old) do if MC_RULES[id] ~= rule then rule:set_enabled(false) end end; `;
         lua += `if NXNAMES then NXNAMES.move({ [${a}] = ${b}, [${b}] = ${a} }, { ${a}, ${b} }) end; if NXSPACES_MOVE then NXSPACES_MOVE({ [${a}] = ${b}, [${b}] = ${a} }) end; `;
         // you stay with your windows: if the desktop you're on was swapped, follow it to its new slot
         // (Mission Control stays open; the active desktop is the one whose windows you were looking at)
