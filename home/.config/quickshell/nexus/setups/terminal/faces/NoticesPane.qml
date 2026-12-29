@@ -3,6 +3,7 @@
 import QtQuick
 import qs.services
 import qs.services.dashboard
+import qs.modules.common
 import ".."
 
 Pane {
@@ -24,7 +25,7 @@ Pane {
                 Row {
                     x: Tui.cw
                     spacing: Tui.cw
-                    T { id: time; text: Qt.formatTime(new Date(note.modelData.time), "HH:mm"); color: Tui.dim }
+                    T { id: time; text: Qt.locale().toString(new Date(note.modelData.time), Config.options?.time.format ?? "hh:mm"); color: Tui.dim }
                     T { id: app; text: note.modelData.appName; color: Tui.accent; width: Math.min(implicitWidth, 14 * Tui.cw) }
                     T { text: note.modelData.summary; font.bold: true; width: note.width - time.width - app.width - 4 * Tui.cw }
                 }

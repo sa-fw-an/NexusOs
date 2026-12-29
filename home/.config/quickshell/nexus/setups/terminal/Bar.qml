@@ -12,6 +12,7 @@ import qs.services.dashboard
 import qs.services.island
 import qs.services.media
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.models
 import qs.modules.ii.bar
 
@@ -47,7 +48,8 @@ Scope {
         function onOpenChanged() {
             if (!MediaIsland.open) return;
             const name = MediaIsland.screenName || ActiveScreen.name;
-            Qt.callLater(() => { MediaIsland.hide(); MediaIsland.closed(); Dashboard.show(name, "media"); });
+            Qt.callLater(() => { MediaIsland.hide(); MediaIsland.closed();
+                if (Dashboard.open && Dashboard.tab === "media" && Dashboard.screenName === name) Dashboard.hide(); else Dashboard.show(name, "media"); });
         }
     }
     Variants {
@@ -64,7 +66,13 @@ Scope {
                 onEventChanged: if (!event && output === ActiveScreen.name) DynamicIsland.closed()
                 readonly property var sound: Audio.sink?.audio ?? null
                 readonly property real volume: sound?.muted ?? true ? 0 : Math.min(1, sound.volume)
-                color: Tui.ground
+                color: "transparent"
+                exclusiveZone: hide.takesRoom ? implicitHeight : 0
+                mask: Region { width: win.width; height: hide.out ? win.height : hide.strip }
+                HoverHandler { id: pointer }
+                BarHide { id: hide; hovered: pointer.hovered; busy: !!win.event || tray.busy || Dashboard.open && Dashboard.screenName === win.output }
+                Translate { id: slide; y: -win.height * hide.away }
+                Rectangle { width: parent.width; height: parent.height; color: Tui.ground; transform: slide }
                 WlrLayershell.namespace: "nexus-setup-bar"
                 WlrLayershell.layer: WlrLayer.Top
                 anchors { top: true; left: true; right: true }
@@ -72,10 +80,11 @@ Scope {
                 Component.onCompleted: GlobalFocusGrab.addPersistent(win)
                 Component.onDestruction: GlobalFocusGrab.removePersistent(win)
                 component Sep: Rectangle { width: 1; height: Tui.size; anchors.verticalCenter: parent.verticalCenter; color: Tui.line }
-                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Tui.line }
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Tui.line; transform: slide }
 
                 Row {
                     id: left
+                    transform: slide
                     x: 8
                     height: parent.height - 1
                     spacing: Tui.cw
@@ -97,7 +106,10 @@ Scope {
                                 say: String(num)
                                 name: Translation.tr("Desktop %1").arg(num)
                                 onPressed: desks.go(num)
-                                onWheel: by => Hyprland.dispatch(`function() NXG.step(${by > 0 ? -1 : 1}) end`)
+                                onWheel: event => {
+                                    const n = ScrollUtils.steps("desktops", "", event) * (ScrollUtils.natural(event) ? -1 : 1);
+                                    for (let i = 0; i < Math.abs(n); i++) Hyprland.dispatch(`function() NXG.step(${n > 0 ? -1 : 1}) end`);
+                                }
                             }
                         }
                     }
@@ -107,6 +119,7 @@ Scope {
 
                 Do { // the time, or for a moment what just happened
                     id: middle
+                    transform: slide
                     anchors.centerIn: parent
                     visible: !win.event
                     say: Tui.say(Qt.locale().toString(DateTime.now, "ddd d MMM")) + "  " + DateTime.time.toLowerCase()
@@ -116,6 +129,7 @@ Scope {
                 }
                 Rectangle {
                     id: news
+                    transform: slide
                     visible: !!win.event
                     anchors.centerIn: parent
                     readonly property var e: win.event
@@ -138,6 +152,7 @@ Scope {
 
                 Row {
                     id: right
+                    transform: slide
                     anchors { right: parent.right; rightMargin: 8 }
                     height: parent.height - 1
                     spacing: Tui.cw
@@ -165,16 +180,28 @@ Scope {
                         T { id: vol; text: "vol"; color: Tui.soft }
                         Gauge { x: 4 * Tui.cw; width: 8 * Tui.cw; value: win.volume; tone: Tui.accent }
                         T { anchors.right: parent.right; text: win.sound?.muted ?? true ? "mute" : Math.round(win.volume * 100) + "%"; color: Tui.soft }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Audio.toggleMute(); onWheel: e => e.angleDelta.y > 0 ? Audio.incrementVolume() : Audio.decrementVolume() }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: Audio.toggleMute()
+                            onWheel: event => {
+                                const n = ScrollUtils.amounts("volume", event, 50);
+                                for (let i = 0; i < Math.abs(n); i++) n > 0 ? Audio.incrementVolume() : Audio.decrementVolume();
+                            }
+                        }
                         Accessible.role: Accessible.Button
                         Accessible.name: Translation.tr("Volume")
                     }
+                    Sep { visible: noMic.visible }
+                    Do { id: noMic; visible: Audio.source?.audio?.muted ?? false; anchors.verticalCenter: parent.verticalCenter; boxed: false; say: "mic off"; name: Translation.tr("Microphone muted"); onPressed: Audio.toggleMicMute() }
                     Sep { visible: BluetoothStatus.enabled }
                     Do { visible: BluetoothStatus.enabled; anchors.verticalCenter: parent.verticalCenter; boxed: false; say: "bt " + (BluetoothStatus.connected ? "+" : "-"); name: Translation.tr("Bluetooth"); onPressed: Dashboard.toggle(win.output) }
                     Sep { visible: Battery.available }
                     Do { visible: Battery.available; anchors.verticalCenter: parent.verticalCenter; boxed: false; say: `bat ${Math.round(Battery.percentage * 100)}%${Battery.onAc ? "+" : ""}`; tone: Battery.isLowAndNotCharging ? Tui.red : Tui.soft; name: Translation.tr("Battery"); onPressed: Dashboard.toggle(win.output) }
                     Sep {}
                     Do { anchors.verticalCenter: parent.verticalCenter; boxed: false; say: Notifications.silent ? "msg z" : "msg " + Notifications.unread; tone: Notifications.unread > 0 ? Tui.accent : Tui.soft; name: Translation.tr("Notifications"); onPressed: Dashboard.showNotifications(win.output); onPressedRight: Notifications.silent = !Notifications.silent }
+                    Sep { visible: Updates.count > 0 }
+                    Do { visible: Updates.count > 0; anchors.verticalCenter: parent.verticalCenter; boxed: false; say: "upd " + Updates.count; name: Updates.count === 1 ? Translation.tr("1 update available") : Translation.tr("%1 updates available").arg(Updates.count); onPressed: Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "settings", "open", "Updates"]) }
                     Sep { visible: tray.visible }
                     SysTray { id: tray; visible: TrayService.pinnedItems.length + TrayService.unpinnedItems.length > 0; anchors.verticalCenter: parent.verticalCenter; height: Tui.ch; showSeparator: false }
                     Sep {}

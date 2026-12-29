@@ -27,8 +27,8 @@ Scope {
 
     // Every way of opening the media controls
     // (shortcuts, `mediaControls` IPC, the bar) opens the island media card instead: the one media surface,
-    // in the shared look. This panel is only for the vertical bar, which has no island.
-    readonly property bool retired: !(Config.options?.bar?.vertical ?? false)
+    // in the shared look. This panel is only for the vertical bar, which has no island. A setup with its own dashboard has a music page there.
+    readonly property bool retired: !(Config.options?.bar?.vertical ?? false) || Setups.has("dashboard")
     Connections {
         target: GlobalStates
         function onMediaControlsOpenChanged() {
@@ -114,8 +114,8 @@ Scope {
             margins {
                 top: Config.options.bar.vertical ? ((panelWindow.screen.height / 2) - widgetHeight * 1.5) : Appearance.sizes.barHeight
                 bottom: Appearance.sizes.barHeight
-                left: Config.options.bar.vertical ? Appearance.sizes.barHeight : ((panelWindow.screen.width / 2) - (osdWidth / 2) - widgetWidth)
-                right: Appearance.sizes.barHeight
+                left: Config.options.bar.vertical ? Appearance.sizes.verticalBarWidth : ((panelWindow.screen.width / 2) - (osdWidth / 2) - widgetWidth)
+                right: Appearance.sizes.verticalBarWidth
             }
 
             mask: Region {
@@ -138,7 +138,7 @@ Scope {
             ColumnLayout {
                 id: playerColumnLayout
                 anchors.fill: parent
-                spacing: -Appearance.sizes.elevationMargin // Shadow overlap okay
+                spacing: -Appearance.sizes.elevationMargin // the shadows of two cards may overlap
 
                 Repeater {
                     model: ScriptModel {

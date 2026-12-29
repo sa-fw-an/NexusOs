@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import qs
 import qs.services
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.motion
 import qs.modules.common.widgets
 import QtQuick
@@ -62,15 +63,13 @@ Panel {
         StyledText { width: 110; visible: text !== ""; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: root.message?.value ?? ""; font.pixelSize: 13; color: Appearance.m3colors.m3onSurfaceVariant }
     }
     component Wheel: MouseArea {
-        property real angle: 0
+        id: wheelArea
         signal turned(bool up)
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
         onWheel: event => {
-            angle += event.angleDelta.y;
-            if (Math.abs(angle) < 120) return;
-            turned(angle > 0);
-            angle = 0;
+            const n = ScrollUtils.amounts(wheelArea, event, 50);
+            for (let i = 0; i < Math.abs(n); i++) turned(n > 0);
         }
     }
 }

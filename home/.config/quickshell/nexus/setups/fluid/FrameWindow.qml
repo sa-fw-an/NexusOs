@@ -5,6 +5,7 @@ import qs.services.dashboard
 import qs.services.perfcount
 import qs.modules.common
 import qs.modules.common.motion
+import qs.modules.ii.bar as Shared
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
@@ -30,6 +31,8 @@ Scope {
     readonly property bool sessionOpen: root.frame.sessionScreen === root.name
     readonly property bool modal: root.dashOpen && !root.frame.dashByHover || root.sessionOpen
 
+    Shared.BarHide { id: hide; busy: popout.shown || root.modal }
+
     component Edge: PanelWindow {
         screen: root.screen
         WlrLayershell.namespace: "nexus-setup-edge"
@@ -39,7 +42,7 @@ Scope {
         implicitWidth: 1
         implicitHeight: 1
     }
-    Edge { anchors.left: true; exclusiveZone: GlobalStates.barOpen ? 60 : 10 }
+    Edge { anchors.left: true; exclusiveZone: GlobalStates.barOpen && hide.takesRoom ? 60 : 10 }
     Edge { anchors.right: true; exclusiveZone: 10 }
     Edge { anchors.top: true; exclusiveZone: 10 }
     Edge { anchors.bottom: true; exclusiveZone: 10 }
@@ -61,7 +64,7 @@ Scope {
         Binding { target: win.contentItem; property: "LayoutMirroring.childrenInherit"; value: true }
 
         property real edge: root.fullscreen ? 0 : 10
-        property real side: root.fullscreen ? 0 : GlobalStates.barOpen ? 60 : 10
+        property real side: root.fullscreen ? 0 : GlobalStates.barOpen && hide.out ? 60 : 10
         Behavior on edge { Anim {} }
         Behavior on side { Anim {} }
 
@@ -119,11 +122,12 @@ Scope {
         HoverHandler {
             id: pointer
             onPointChanged: win.pointerAt(point.position.x, point.position.y)
-            onHoveredChanged: if (!hovered) { popout.leave(); win.leaveDash(); osd.edgeHovered = false; }
+            onHoveredChanged: if (!hovered) { hide.hovered = false; popout.leave(); win.leaveDash(); osd.edgeHovered = false; }
         }
         function pointerAt(x: real, y: real): void {
             if (!pointer.hovered || root.fullscreen) return;
-            if (x < win.side) bar.pointerAt(y);
+            hide.hovered = x < (hide.hovered ? 60 : win.edge);
+            if (x < win.side && win.side > 40) bar.pointerAt(y);
             else if (popout.shown && x < popout.x + popout.width + 8 && y > popout.y - 8 && y < popout.y + popout.height + 8) popout.stay();
             else popout.leave();
             // the dashboard: a short rest on the middle of the top edge

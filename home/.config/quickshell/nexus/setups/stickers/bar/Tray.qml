@@ -10,6 +10,7 @@ Capsule {
     id: root
 
     property var menu: null
+    readonly property bool busy: grab.active
 
     visible: SystemTray.items.values.length > 0
     pad: 10

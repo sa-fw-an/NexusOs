@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import qs.services
+import qs.modules.common.functions
 import qs.modules.common.models
 import qs.modules.common.widgets
 import "../theme"
@@ -64,16 +65,13 @@ Capsule {
 
             MouseArea {
                 id: mouse
-                property real travel: 0
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.go(slot.workspace)
                 onWheel: event => {
-                    travel += event.angleDelta.y
-                    const steps = Math.trunc(travel / 120)
-                    travel -= steps * 120
-                    if (steps !== 0) Hyprland.dispatch(`function() NXG.step(${steps > 0 ? -1 : 1}) end`)
+                    const n = ScrollUtils.steps("desktops", "", event) * (ScrollUtils.natural(event) ? -1 : 1);
+                    for (let i = 0; i < Math.abs(n); i++) Hyprland.dispatch(`function() NXG.step(${n > 0 ? -1 : 1}) end`);
                 }
             }
 

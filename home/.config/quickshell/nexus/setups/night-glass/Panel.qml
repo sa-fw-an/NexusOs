@@ -202,7 +202,7 @@ Scope {
         function onOpenChanged() {
             if (!MediaIsland.open) return;
             const name = MediaIsland.screenName || ActiveScreen.name;
-            Qt.callLater(() => { MediaIsland.hide(); MediaIsland.closed(); Desk.show(name, "media"); });
+            Qt.callLater(() => { MediaIsland.hide(); MediaIsland.closed(); Desk.flip(name, "media"); });
         }
     }
 }

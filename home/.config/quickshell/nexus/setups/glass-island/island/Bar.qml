@@ -16,6 +16,7 @@ Scope {
     property bool alone: false // the usual panel is still there for a moment after a switch, with the same names
     Timer { running: true; interval: 600; onTriggered: root.alone = true }
     signal asked(string screen, string page)
+    signal flipped(string screen, string page) // the same again closes it
     readonly property var wanted: Config.options.bar.screenList ?? []
 
     Variants {
@@ -42,7 +43,7 @@ Scope {
         function onOpenChanged() {
             if (!MediaIsland.open) return;
             const name = MediaIsland.screenName || ActiveScreen.name;
-            Qt.callLater(() => { MediaIsland.hide(); MediaIsland.closed(); root.asked(name, "media"); });
+            Qt.callLater(() => { MediaIsland.hide(); MediaIsland.closed(); root.flipped(name, "media"); });
         }
     }
 

@@ -20,6 +20,7 @@ Scope {
     // ---- dashboard. "home" is this setup's first page; the shared "overview" (tiles, notifications) is its Controls page.
     readonly property list<string> pages: ["home", "overview", "media", "performance", "kanban", "pins", "wallpapers", "weather"]
     property bool dashByHover: false // opened from the edge: it goes when the pointer leaves
+    Connections { target: Dashboard; function onOpenChanged() { if (!Dashboard.open) root.dashByHover = false; } }
     Component.onCompleted: {
         if (!Dashboard.open) Dashboard.tab = "home";
         Qt.callLater(() => { root.answering = true; });

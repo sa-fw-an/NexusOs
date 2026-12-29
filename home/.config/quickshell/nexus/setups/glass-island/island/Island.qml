@@ -10,6 +10,7 @@ import qs.services.dashboard
 import qs.services.island
 import qs.services.media
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.motion
 import qs.modules.common.models
 import qs.modules.ii.bar
@@ -45,7 +46,11 @@ PanelWindow {
         if (page !== "") { last = page; GlobalFocusGrab.addDismissable(win); } else GlobalFocusGrab.removeDismissable(win);
     }
     function flip(p: string): void { show(page === p ? "" : p); }
-    Connections { target: win.caller; function onAsked(name, p) { if (name === win.screen?.name) win.show(p); } }
+    Connections {
+        target: win.caller
+        function onAsked(name, p) { if (name === win.screen?.name) win.show(p); }
+        function onFlipped(name, p) { if (name === win.screen?.name) win.flip(p); }
+    }
     Connections { target: GlobalFocusGrab; function onDismissed() { win.page = ""; } }
     Connections { target: Dashboard; function onOpenChanged() { if (Dashboard.open) win.show(""); } }
     Component.onCompleted: GlobalFocusGrab.addPersistent(win)
@@ -53,19 +58,22 @@ PanelWindow {
 
     color: "transparent"
     exclusionMode: ExclusionMode.Normal
-    exclusiveZone: 42
+    exclusiveZone: hide.takesRoom ? 42 : 8 // hidden: the frame alone
     WlrLayershell.namespace: "nexus-setup-island"
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     anchors.top: true
-    implicitWidth: Math.min(1300, screen?.width ?? 1300)
+    implicitWidth: hide.on ? screen?.width ?? 1300 : Math.min(1300, screen?.width ?? 1300) // hidden: the whole edge brings it back
     implicitHeight: 460
-    mask: Region { regions: [Region { item: island }, Region { item: left }, Region { item: right }] }
+    mask: Region { regions: [Region { item: island }, Region { item: left }, Region { item: right }, Region { width: hide.on ? win.width : 0; height: hide.out ? 44 : Math.max(8, hide.strip) }] }
+    HoverHandler { id: pointer }
+    BarHide { id: hide; hovered: pointer.hovered; busy: win.open || !!win.event || tray.busy || Dashboard.open && Dashboard.screenName === (win.screen?.name ?? "") }
 
     readonly property Look skin: Look { id: look }
 
     Item {
         id: island
+        y: -46 * hide.away
         readonly property real edge: 8
         readonly property real wantW: win.open ? 430 : win.event ? Math.max(260, Math.min(400, toast.item?.implicitWidth ?? 260)) : rest.implicitWidth + 44
         readonly property real wantH: win.open ? edge + 50 + (pageBox.item?.implicitHeight ?? 200) + 18 : win.event ? 66 : 44
@@ -190,7 +198,7 @@ PanelWindow {
     Row {
         id: left
         anchors { right: island.left; rightMargin: 34 }
-        y: 11
+        y: 11 - 46 * hide.away
         spacing: 8
         layoutDirection: Qt.RightToLeft
         Rectangle { // what plays, with how far it is as a ring
@@ -213,7 +221,13 @@ PanelWindow {
             color: look.surface
             WorkspaceModel { id: ws; monitor: Hyprland.monitorFor(win.screen) }
             function go(id) { Hyprland.dispatch(`hl.dsp.focus({workspace = ${id}, on_current_monitor = true})`); }
-            WheelHandler { onWheel: e => Hyprland.dispatch(`function() NXG.step(${e.angleDelta.y > 0 ? -1 : 1}) end`) }
+            WheelHandler {
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                onWheel: event => {
+                    const n = ScrollUtils.steps("desktops", "", event) * (ScrollUtils.natural(event) ? -1 : 1);
+                    for (let i = 0; i < Math.abs(n); i++) Hyprland.dispatch(`function() NXG.step(${n > 0 ? -1 : 1}) end`);
+                }
+            }
             Row {
                 id: dots
                 anchors.centerIn: parent
@@ -244,10 +258,12 @@ PanelWindow {
     Row {
         id: right
         anchors { left: island.right; leftMargin: 34 }
-        y: 11
+        y: 11 - 46 * hide.away
         spacing: 8
         Sign { look: win.skin; visible: Recording.active; symbol: "stop_circle"; text: Recording.time; name: Translation.tr("Stop recording"); onPressed: Recording.stop() }
         Sign { look: win.skin; visible: ScreenShare.shown; symbol: "screen_share"; name: ScreenShare.line; onPressed: ScreenShare.ask() }
+        Sign { look: win.skin; tone: look.accent; visible: Notifications.unread > 0; symbol: "notifications_unread"; text: Notifications.unread; name: Translation.tr("Notifications"); onPressed: Dashboard.showNotifications(win.screen?.name ?? "") }
+        Sign { look: win.skin; tone: look.ink; visible: Updates.count > 0; symbol: "system_update_alt"; text: Updates.count; name: Updates.count === 1 ? Translation.tr("1 update available") : Translation.tr("%1 updates available").arg(Updates.count); onPressed: Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "settings", "open", "Updates"]) }
         Rectangle {
             width: state.width + 22; height: 30; radius: 15
             color: area.containsMouse ? Qt.tint(look.surface, look.fill) : look.surface
@@ -258,6 +274,7 @@ PanelWindow {
                 spacing: 9
                 Symbol { look: look; anchors.verticalCenter: parent.verticalCenter; size: 16; fill: 1; text: Network.materialSymbol }
                 Symbol { look: look; anchors.verticalCenter: parent.verticalCenter; size: 16; fill: 1; text: controls.volumeIcon }
+                Symbol { look: look; anchors.verticalCenter: parent.verticalCenter; size: 16; fill: 1; visible: Audio.source?.audio?.muted ?? false; text: "mic_off" }
                 Symbol { look: look; anchors.verticalCenter: parent.verticalCenter; size: 16; visible: BluetoothStatus.enabled; text: BluetoothStatus.connected ? "bluetooth_connected" : "bluetooth" }
                 Symbol { look: look; anchors.verticalCenter: parent.verticalCenter; size: 16; visible: Notifications.silent; text: "do_not_disturb_on" }
                 Row {
@@ -274,7 +291,10 @@ PanelWindow {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: win.flip("controls")
-                onWheel: wheel => wheel.angleDelta.y > 0 ? Audio.incrementVolume() : Audio.decrementVolume()
+                onWheel: event => {
+                    const n = ScrollUtils.amounts("volume", event, 50);
+                    for (let i = 0; i < Math.abs(n); i++) n > 0 ? Audio.incrementVolume() : Audio.decrementVolume();
+                }
                 Accessible.role: Accessible.Button
                 Accessible.name: Translation.tr("Quick controls")
             }

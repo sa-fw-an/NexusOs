@@ -2,6 +2,7 @@
 pragma ComponentBehavior: Bound
 import qs.services
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.motion
 import qs.modules.common.widgets
 import qs.modules.common.widgets.events
@@ -79,13 +80,7 @@ Item {
             extraVisibleCondition: parent.events.length > 0
             text: parent.events.slice(0, 6).map(e => `${CalendarEvents.timeText(e, parent.pointed?.date ?? null)}  ${e.title.length > 60 ? e.title.slice(0, 59) + "…" : e.title}`).concat(parent.events.length > 6 ? [Translation.tr("+%1 more").arg(parent.events.length - 6)] : []).join("\n")
         }
-        property real turned: 0
         onClicked: root.months = 0
-        onWheel: event => {
-            turned += event.angleDelta.y;
-            if (Math.abs(turned) < 120) return;
-            root.months += turned > 0 ? -1 : 1;
-            turned = 0;
-        }
+        onWheel: event => root.months -= ScrollUtils.steps("calendar", "", event)
     }
 }

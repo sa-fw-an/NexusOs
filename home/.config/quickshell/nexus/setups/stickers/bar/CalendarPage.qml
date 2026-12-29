@@ -2,6 +2,7 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.services
+import qs.modules.common.functions
 import "../theme"
 import "../components"
 
@@ -58,12 +59,54 @@ Page {
         month: root.month
 
         WheelHandler {
-            property real travel: 0
-            onWheel: event => {
-                travel += event.angleDelta.y
-                const steps = Math.trunc(travel / 120)
-                travel -= steps * 120
-                root.away -= steps
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => root.away -= ScrollUtils.steps("calendar", "", event)
+        }
+    }
+
+    Repeater { // what is next
+        model: root.away === 0 ? CalendarEvents.upcoming(14, false).slice(0, 3) : []
+
+        RowLayout {
+            id: event
+            required property var modelData
+            Layout.fillWidth: true
+            spacing: 10
+
+            Rectangle {
+                Layout.preferredWidth: 3
+                Layout.preferredHeight: 28
+                radius: 1.5
+                color: CalendarEvents.colorOf(event.modelData.cal)
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+
+                Text {
+                    Layout.fillWidth: true
+                    text: event.modelData.title
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeRegular
+                    color: Theme.text
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: [CalendarEvents.soonText(event.modelData), event.modelData.place].filter(part => part).join(" · ")
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.textMuted
+                }
+            }
+            IconButton {
+                visible: CalendarEvents.canJoin(event.modelData)
+                icon: "󰕧"
+                iconSize: 16
+                onClicked: CalendarEvents.join(event.modelData)
             }
         }
     }

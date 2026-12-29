@@ -2,6 +2,7 @@
 // (families/nihil/today/TodayCalendar.qml): the day, the month round it, and the ways to other months.
 import QtQuick
 import qs.services
+import qs.modules.common.functions
 import qs.modules.common.widgets.events
 import ".."
 
@@ -15,7 +16,13 @@ Item {
     readonly property real cell: 40
     implicitHeight: 60 + 24 + cell * 6
     function month(by) { first = new Date(first.getFullYear(), first.getMonth() + by, 1); }
-    WheelHandler { onWheel: e => root.month(e.angleDelta.y > 0 ? -1 : 1) }
+    WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: event => {
+            const n = ScrollUtils.steps("calendar", "", event);
+            if (n !== 0) root.month(-n);
+        }
+    }
     Words { id: day; y: -4; text: root.now.getDate(); size: 46; font.weight: Font.Light; figures: true }
     Column {
         anchors { left: day.right; leftMargin: 12; verticalCenter: day.verticalCenter }

@@ -2,6 +2,7 @@
 // (families/ansi/modules/CalendarPane.qml).
 import QtQuick
 import qs.services
+import qs.modules.common.functions
 import ".."
 
 Pane {
@@ -17,7 +18,10 @@ Pane {
     // the next events, then what is to do
     readonly property var lines: CalendarEvents.upcoming(14, false).slice(0, 6).map(e => ({ text: `${Tui.say(CalendarEvents.soonText(e))} ${e.title}`, event: true })).concat(root.open.map(t => ({ text: "- " + t.content, event: false })))
     title: Tui.say(Qt.locale().toString(first, "MMMM yyyy"))
-    WheelHandler { onWheel: e => root.shift += e.angleDelta.y > 0 ? -1 : 1 }
+    WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: event => root.shift -= ScrollUtils.steps("calendar", "", event)
+    }
     Grid {
         id: grid
         x: Math.floor((root.cols - root.step * 7) / 2) * Tui.cw

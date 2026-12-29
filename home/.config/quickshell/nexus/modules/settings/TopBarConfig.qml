@@ -7,6 +7,7 @@ import qs.modules.settings.components
 SettingsPage {
     id: page
     title: Translation.tr("Top bar")
+    readonly property bool ownBar: Setups.has("bar") // it reads the position, the hiding and the number of desktops
 
     SettingsGroup {
         title: Translation.tr("Layout")
@@ -27,17 +28,23 @@ SettingsPage {
         }
         CfgSegmented {
             title: Translation.tr("Style")
+            readonly property bool used: !page.ownBar || Setups.current === "shapes"
+            enabled: used
+            subtitle: used ? "" : Translation.tr("The bar of this setup doesn't use this.")
             path: "bar.cornerStyle"
             options: [{ label: Translation.tr("Attached"), value: 0 }, { label: Translation.tr("Floating"), value: 1 }, { label: Translation.tr("Flat"), value: 2 }]
         }
         CfgSegmented {
             title: Translation.tr("Groups")
+            enabled: !page.ownBar
+            subtitle: page.ownBar ? Translation.tr("The bar of this setup doesn't use this.") : ""
             path: "bar.borderless"
             options: [{ label: Translation.tr("Boxed"), value: false }, { label: Translation.tr("Separated by lines"), value: true }]
         }
         CfgSwitch {
             title: Translation.tr("Show tooltips on click")
-            subtitle: Translation.tr("Instead of when hovering.")
+            subtitle: page.ownBar ? Translation.tr("The bar of this setup doesn't use this.") : Translation.tr("Instead of when hovering.")
+            enabled: !page.ownBar
             path: "bar.tooltips.clickToShow"
         }
     }
@@ -51,20 +58,26 @@ SettingsPage {
         }
         CfgSwitch {
             title: Translation.tr("Always show numbers")
+            enabled: !page.ownBar
+            subtitle: page.ownBar ? Translation.tr("The bar of this setup doesn't use this.") : ""
             path: "bar.workspaces.alwaysShowNumbers"
         }
         CfgSwitch {
             title: Translation.tr("Show app icons")
+            enabled: !page.ownBar
+            subtitle: page.ownBar ? Translation.tr("The bar of this setup doesn't use this.") : ""
             path: "bar.workspaces.showAppIcons"
         }
         CfgSwitch {
             title: Translation.tr("Tint app icons")
             subtitle: Translation.tr("Match icons to the colour scheme.")
-            enabled: Config.options.bar.workspaces.showAppIcons
+            enabled: !page.ownBar && Config.options.bar.workspaces.showAppIcons
             path: "bar.workspaces.monochromeIcons"
         }
         SettingsRow {
             title: Translation.tr("Number style")
+            enabled: !page.ownBar
+            subtitle: page.ownBar ? Translation.tr("The bar of this setup doesn't use this.") : ""
             SettingsSegmented {
                 readonly property var han: ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八", "十九", "二十"]
                 readonly property var roman: ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX"]
@@ -80,20 +93,22 @@ SettingsPage {
 
     SettingsGroup {
         title: Translation.tr("Buttons")
-        description: Translation.tr("Quick actions shown in the bar.")
-        CfgSwitch { title: Translation.tr("Screenshot"); path: "bar.utilButtons.showScreenSnip" }
-        CfgSwitch { title: Translation.tr("Screen recording"); path: "bar.utilButtons.showScreenRecord" }
-        CfgSwitch { title: Translation.tr("Colour picker"); path: "bar.utilButtons.showColorPicker" }
+        description: page.ownBar ? Translation.tr("The bar of this setup doesn't use this.") : Translation.tr("Quick actions shown in the bar.")
+        CfgSwitch { title: Translation.tr("Screenshot"); path: "bar.utilButtons.showScreenSnip"; enabled: !page.ownBar }
+        CfgSwitch { title: Translation.tr("Screen recording"); path: "bar.utilButtons.showScreenRecord"; enabled: !page.ownBar }
+        CfgSwitch { title: Translation.tr("Colour picker"); path: "bar.utilButtons.showColorPicker"; enabled: !page.ownBar }
         CfgSwitch { title: Translation.tr("On-screen keyboard"); path: "bar.utilButtons.showKeyboardToggle" }
-        CfgSwitch { title: Translation.tr("Microphone mute"); path: "bar.utilButtons.showMicToggle" }
-        CfgSwitch { title: Translation.tr("Light and dark style"); path: "bar.utilButtons.showDarkModeToggle" }
-        CfgSwitch { title: Translation.tr("Power mode"); path: "bar.utilButtons.showPerformanceProfileToggle" }
+        CfgSwitch { title: Translation.tr("Microphone mute"); path: "bar.utilButtons.showMicToggle"; enabled: !page.ownBar }
+        CfgSwitch { title: Translation.tr("Light and dark style"); path: "bar.utilButtons.showDarkModeToggle"; enabled: !page.ownBar }
+        CfgSwitch { title: Translation.tr("Power mode"); path: "bar.utilButtons.showPerformanceProfileToggle"; enabled: !page.ownBar }
     }
 
     SettingsGroup {
         title: Translation.tr("Status")
         CfgSwitch {
             title: Translation.tr("Unread notification count")
+            enabled: !page.ownBar
+            subtitle: page.ownBar ? Translation.tr("The bar of this setup doesn't use this.") : ""
             path: "bar.indicators.notifications.showUnreadCount"
         }
         CfgSwitch {

@@ -1,5 +1,6 @@
 // From impasto (github.com/andreumassanet/impasto), components/CardLevel.qml. GPL-3.0.
 import QtQuick
+import qs.modules.common.functions
 import "../theme"
 import "../components"
 
@@ -54,6 +55,12 @@ Item {
         onPositionChanged: event => { if (pressed) { root.held = at(event); root.moved(root.held) } }
         onReleased: { root.released(root.held); root.held = -1 }
         onCanceled: root.held = -1
-        onWheel: event => root.moved(Math.max(0, Math.min(1, root.value + (event.angleDelta.y > 0 ? 0.05 : -0.05))))
+        onWheel: event => {
+            const n = ScrollUtils.amounts(root, event);
+            if (n === 0) return;
+            const v = Math.max(0, Math.min(Math.max(1, root.value), root.value + 0.05 * n));
+            root.moved(v);
+            root.released(v);
+        }
     }
 }

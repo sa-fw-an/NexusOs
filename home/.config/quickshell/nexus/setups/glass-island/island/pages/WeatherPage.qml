@@ -8,6 +8,7 @@ Page {
     id: root
     implicitHeight: sky.ready ? 232 : 90
     Sky { id: sky }
+    readonly property var hours: sky.hours.slice(0, Math.min(8, Math.floor(width / look.px(39)))) // fewer when "12 PM" gets wider with the text size
     Label { visible: !sky.ready; look: root.look; anchors.centerIn: parent; text: Translation.tr("No weather yet"); color: root.look.second }
     Item {
         anchors.fill: parent
@@ -27,12 +28,12 @@ Page {
             y: 134
             width: parent.width
             Repeater {
-                model: sky.hours.slice(0, 8)
+                model: root.hours
                 Column {
                     id: hour
                     required property var modelData
                     required property int index
-                    width: parent.width / Math.max(1, Math.min(8, sky.hours.length))
+                    width: parent.width / Math.max(1, root.hours.length)
                     spacing: 4
                     Label { look: root.look; anchors.horizontalCenter: parent.horizontalCenter; text: hour.modelData.when; size: 11.5; color: hour.index === 0 ? root.look.ink : root.look.second }
                     Symbol { look: root.look; anchors.horizontalCenter: parent.horizontalCenter; text: hour.modelData.icon; size: 19; color: root.look.warm }

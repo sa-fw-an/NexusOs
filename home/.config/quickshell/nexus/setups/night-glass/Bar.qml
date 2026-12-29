@@ -12,6 +12,7 @@ import qs.services.core
 import qs.services.dashboard
 import qs.services.media
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.motion
 import qs.modules.common.models
 import qs.modules.ii.bar
@@ -50,16 +51,21 @@ Scope {
                 WlrLayershell.namespace: "nexus-setup-bar-blur"
                 WlrLayershell.layer: WlrLayer.Top
                 anchors { left: true; top: true; bottom: true }
-                exclusiveZone: 62
+                exclusiveZone: hide.takesRoom ? 62 : 0
                 implicitWidth: 100
-                mask: Region { item: strip }
+                mask: Region {
+                    Region { item: strip }
+                    Region { width: !hide.on ? 0 : hide.out ? 62 : hide.strip; height: win.height }
+                }
+                HoverHandler { id: pointer }
+                BarHide { id: hide; hovered: pointer.hovered; busy: win.shown || tray.busy }
                 Component.onCompleted: GlobalFocusGrab.addPersistent(win)
                 Component.onDestruction: GlobalFocusGrab.removePersistent(win)
                 Controls { id: controls; screen: win.screen }
 
                 Glass {
                     id: strip
-                    x: 10; y: 10
+                    x: 10 - 72 * hide.away; y: 10
                     width: 52; height: parent.height - 20
                     radius: 26
                     light: Qt.point(width / 2, -40)
@@ -89,7 +95,13 @@ Scope {
                             width: 40; height: dots.height + 8
                             WorkspaceModel { id: ws; monitor: Hyprland.monitorFor(win.screen) }
                             function go(id) { Hyprland.dispatch(`hl.dsp.focus({workspace = ${id}, on_current_monitor = true})`); }
-                            WheelHandler { onWheel: e => Hyprland.dispatch(`function() NXG.step(${e.angleDelta.y > 0 ? -1 : 1}) end`) }
+                            WheelHandler {
+                                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                                onWheel: event => {
+                                    const n = ScrollUtils.steps("desktops", "", event) * (ScrollUtils.natural(event) ? -1 : 1);
+                                    for (let i = 0; i < Math.abs(n); i++) Hyprland.dispatch(`function() NXG.step(${n > 0 ? -1 : 1}) end`);
+                                }
+                            }
                             Column {
                                 id: dots
                                 y: 4
@@ -155,7 +167,9 @@ Scope {
                         spacing: 10
                         Mark { visible: Recording.active; sign: "stop_circle"; name: Translation.tr("Stop recording"); onPressed: Recording.stop() }
                         Mark { visible: ScreenShare.shown; sign: "screen_share"; name: ScreenShare.line; onPressed: ScreenShare.ask() }
+                        Key { visible: Updates.count > 0; width: 40; height: 40; bare: true; icon: "download"; iconSize: 19; name: Updates.count === 1 ? Translation.tr("1 update available") : Translation.tr("%1 updates available").arg(Updates.count); onPressed: Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "settings", "open", "Updates"]) }
                         SysTray {
+                            id: tray
                             visible: TrayService.pinnedItems.length + TrayService.unpinnedItems.length > 0
                             anchors.horizontalCenter: parent.horizontalCenter
                             vertical: true
@@ -171,6 +185,7 @@ Scope {
                                 spacing: 11
                                 Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 18; text: Network.ethernet ? "lan" : Network.wifiEnabled && Network.wifiName ? "wifi" : "wifi_off" }
                                 Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 18; text: controls.muted || controls.volume <= 0 ? "volume_mute" : controls.volume < 0.5 ? "volume_down" : "volume_up" }
+                                Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 18; visible: Audio.source?.audio?.muted ?? false; text: "mic_off" }
                                 Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 18; visible: BluetoothStatus.enabled; text: BluetoothStatus.connected ? "bluetooth_connected" : "bluetooth" }
                                 Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 18; visible: Notifications.silent; text: "moon" }
                                 Column {
@@ -192,7 +207,10 @@ Scope {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: Desk.flip(win.output, "control")
-                                onWheel: wheel => wheel.angleDelta.y > 0 ? Audio.incrementVolume() : Audio.decrementVolume()
+                                onWheel: event => {
+                                    const n = ScrollUtils.amounts("volume", event, 50);
+                                    for (let i = 0; i < Math.abs(n); i++) n > 0 ? Audio.incrementVolume() : Audio.decrementVolume();
+                                }
                                 Accessible.role: Accessible.Button
                                 Accessible.name: Translation.tr("Quick controls")
                             }

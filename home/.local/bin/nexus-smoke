@@ -18,7 +18,7 @@ declare -A BUDGET=([nexus]=286 [spotlight]=104 [mission]=90)
 declare -A SOFT=([nexus]=268 [spotlight]=98 [mission]=84)
 declare -A FRESH=([nexus]=412 [spotlight]=104 [mission]=90)
 mem() { awk '/^Rss:/ {r = $2} /^Pss:/ {p = $2} /^SwapPss:/ {s = $2; ok = 1} END {if (ok && p > 0) printf "%d %d %d %d", (p + s) / 1024, p / 1024, s / 1024, r / 1024}' "/proc/$1/smaps_rollup" 2>/dev/null; }      # PID -> all, PSS, swapped, RSS
-tree() { (cd "$HOME/.config/quickshell/$1" 2>/dev/null && find . -type f \( -name '*.qml' -o -name '*.js' -o -name qmldir \) -not -name '.*' -print0 | sort -z | xargs -0 md5sum | md5sum | cut -d' ' -f1); }      # the same line as in nexus-train
+tree() { (cd "$HOME/.config/quickshell/$1" 2>/dev/null && find . -type f \( -name '*.qml' -o -name '*.js' -o -name qmldir \) -not -name '.*' -print0 | sort -z | xargs -0 md5sum | md5sum | cut -d' ' -f1); }      # the same line as in the update runner
 started() { local e; e=$(ps -o etimes= -p "$1") && echo $(($(date +%s) - e)); }      # the date of /proc/PID is when somebody first looked, not the start
 T() { timeout "${2:-4}" bash -c "$1" 2>/dev/null; }
 
@@ -48,10 +48,10 @@ for i,l in enumerate(L):
     if hashlib.md5(l.encode()).hexdigest()==h: k=i
 print("\n".join(L[k+1:]))' "$ohash")
     fi
-    # how nexus-train left the files of this shell, when nobody has changed them since: "SUM TIME TEXT"
+    # how the update runner left the files of this shell, when nobody has changed them since: "SUM TIME TEXT"
     left=""; read -r lsum ltime ltext < <(cat "$STATE_DIR/train/tree.$c" 2>/dev/null) && [ "$lsum" = "$(tree "$c")" ] && left=$ltext
     # A delivery that did not load was taken back: the shell runs on with the version before, and its files are there again. That failure is over, also when a
-    # set that nothing loaded came after it. The train's log says so; every failed load since the last good one must lie in such a delivery, else a file is broken
+    # set that nothing loaded came after it. The runner's log says so; every failed load since the last good one must lie in such a delivery, else a file is broken
     over=""; if [[ "$left" == "taken back"* && "$(grep -E 'Configuration Loaded|Failed to load configuration' <<<"$log" | tail -1)" == *Loaded* ]]; then over=1      # it has loaded the old files again
     elif [ -n "$left" ] && [[ "$(grep -E 'Configuration Loaded|Failed to load configuration' <<<"$log" | tail -1)" == *Failed* ]]; then
         over=$(T "NO_COLOR=1 qs -c $c log --log-times" 20 | python3 -c 'import re, sys
@@ -59,7 +59,7 @@ s = lambda t: int(t[:2]) * 3600 + int(t[3:5]) * 60 + int(t[6:8]); failed = []
 for l in sys.stdin:
     if "Configuration Loaded" in l: failed = []
     elif "Failed to load configuration" in l: failed.append(s(l[11:19]))
-own = []; start = None      # from the moment the train began to write until it said what runs after the revert: a failed load in between is its own
+own = []; start = None      # from the moment the update runner began to write until it said what runs after the revert: a failed load in between is its own
 try:
     for l in open(sys.argv[2], errors="replace"):
         m = re.search(r" applied .*/train-\d{8}-(\d\d)(\d\d)(\d\d) ", l)
@@ -90,7 +90,7 @@ print("yes" if failed and all(any((f - a) % 86400 <= d for a, d in own) for f in
     if [ "${ft:-0}" -gt $((lt + 2)) ]; then   # changed since then: only now read the whole log
         lt=$(T "NO_COLOR=1 qs -c $c log --log-times" 20 | grep 'Configuration Loaded' | tail -1 | cut -c1-19); [ -z "$lt" ] || lt=$(date +%s -d "$lt")
     fi
-    if [ -n "$left" ]; then row PASS "fresh:$c" "as nexus-train left it at $(date -d "@$ltime" +%H:%M): ${left:0:150}"
+    if [ -n "$left" ]; then row PASS "fresh:$c" "as the update runner left it at $(date -d "@$ltime" +%H:%M): ${left:0:150}"
     elif [ -z "$ft" ] || [ -z "$lt" ]; then row FAIL "fresh:$c" "cannot tell when the files were loaded"
     elif [ "$ft" -gt $((lt + 2)) ]; then row FAIL "fresh:$c" "$fn was changed $((ft - lt)) s after the shell last loaded its files: it may run the old version"
     else row PASS "fresh:$c" "runs what is on the disk (loaded $(date -d "@$lt" +%H:%M:%S))"; fi
@@ -169,32 +169,42 @@ if [ -z "$mon" ]; then row FAIL "displays" "hyprctl monitors failed"; else
     case "$dres" in OK*) row PASS "displays" "${dres#OK }";; *) row FAIL "displays" "${dres#BAD }";; esac
 fi
 
-# 6b. layers: bar + dock on every output (auto-heal the bar), no lock curtain over the desktop while
+# 6b. layers: the bar and dock of the current setup on their outputs, no lock curtain over the desktop while
 #     unlocked, no full-screen overlay (preview, scrim, dashboard...) left open for more than 2 minutes
 lay=$(T "hyprctl layers -j")
 if ! jq -e 'length > 0' <<<"$lay" >/dev/null 2>&1 || [ -z "$mon" ]; then row FAIL "layers" "hyprctl layers failed: bar, dock, curtain and overlays were not checked"; else
     outs=$(jq -r '.[] | select(.disabled|not) | .name' <<<"$mon")
-    has() { jq -e --arg m "$1" --arg ns "$2" '.[$m].levels[][]? | select(.namespace==$ns)' <<<"$lay" >/dev/null 2>&1; }
-    miss=""; for o in $outs; do for ns in quickshell:bar quickshell:dock; do has "$o" "$ns" || miss+=" $o:${ns#quickshell:}"; done; done
-    bs=$(T "qs -c nexus ipc call bar state"); bopen=$(jq -r '.open // empty' <<<"$bs" 2>/dev/null)
+    has() { jq -e --arg m "$1" --arg re "$2" '.[$m].levels[][]? | select(.namespace | test($re))' <<<"$lay" >/dev/null 2>&1; }
+    opt() { jq -r "$1" "$HOME/.config/nexusos/config.json" 2>/dev/null; }
+    find_missing() { # -> bmiss, dmiss: outputs without the bar and the dock they should have
+        local o some="" su folder parts own bre='^quickshell:(bar|verticalBar)$' dre='^quickshell:dock$'
+        su=$(T "qs -c nexus ipc call setups current"); folder=$su      # an own setup has the parts of the one it was made from
+        own="$HOME/.config/nexusos/setups/$su/setup.json"; [ -n "$su" ] && [ -f "$own" ] && folder=$(jq -r '.base // empty' "$own" 2>/dev/null)
+        parts=$(jq -c '.parts // {}' "$HOME/.config/quickshell/nexus/setups/$folder/setup.json" 2>/dev/null); parts=${parts:-"{}"}
+        if jq -e '.bar' <<<"$parts" >/dev/null; then bre='^nexus-setup[-:](bar|island)(-blur)?$'
+            jq -e '.frame' <<<"$parts" >/dev/null || bre='^nexus-setup[-:](bar|island|frame)(-blur)?$'; fi      # Fluid and HUD: the bar is a part of the frame
+        jq -e '.dock' <<<"$parts" >/dev/null && dre='^nexus-setup-dock(-blur)?$'
+        look="${su:-setup unknown}"; bmiss=""; dmiss=""
+        for o in $outs; do
+            [ -n "$only" ] && ! grep -qxF "$o" <<<"$only" || has "$o" "$bre" || bmiss+=" $o:bar"
+            if has "$o" "$dre"; then some=1; else dmiss+=" $o:dock"; fi
+        done
+        [ "$(opt '.dock.enable')" != false ] || dmiss=""
+        [ "$(opt '.dock.showOn')" != primary ] || [ -z "$some" ] || dmiss=""      # on one output only
+    }
+    only=$(opt '.bar.screenList[]?')
+    bs=$(T "qs -c nexus ipc call bar state"); bopen=$(jq -r '.open | values' <<<"$bs" 2>/dev/null)      # not `// empty`: that drops false
     bby=$(jq -r '.hiddenBy // empty' <<<"$bs" 2>/dev/null); bfor=$(jq -r '.hiddenForS // 0' <<<"$bs" 2>/dev/null)
-    if [ "$bopen" = false ] && [ "$bby" = user ]; then
-        miss=$(sed 's/ [^ ]*:bar//g' <<<"$miss")   # the user hid the bar (SUPER+J): respect it
-        [ -z "$miss" ] && row PASS "layers:bar+dock" "dock ok; bar hidden by the user (shortcut), left alone"
-    elif [ "$bopen" = false ] && [ "$bby" = ipc ] && [ "$bfor" -le 120 ]; then
-        miss=$(sed 's/ [^ ]*:bar//g' <<<"$miss")
-        [ -z "$miss" ] && row PASS "layers:bar+dock" "bar hidden via IPC ${bfor}s ago (reopened after 120 s if still hidden)"
-    fi
-    if [ -z "$miss" ]; then
-        [ "$bopen" = false ] || row PASS "layers:bar+dock" "on $(echo $outs | tr '\n' ' ')"
-    else
-        heal=""
-        if [[ "$miss" == *":bar"* ]] && [[ "$l" == false ]]; then
-            T "qs -c nexus ipc call bar open" >/dev/null; sleep 1; heal=" -> auto-heal: ipc call bar open (hiddenBy=${bby:-?} ${bfor}s)"
-            lay=$(T "hyprctl layers -j"); m2=""; for o in $outs; do has "$o" quickshell:bar || m2+=" $o"; done
-            [ -z "$m2" ] && heal+=" (bar back)" || heal+=" (still missing:$m2)"
+    if [ "$l" = true ]; then row PASS "layers:bar+dock" "not checked: the screen is locked"; else
+        find_missing; [ -z "$dmiss" ] && { [ "$bopen" = false ] || [ -z "$bmiss" ]; } || { sleep 2; lay=$(T "hyprctl layers -j"); find_missing; }      # once more: a reload or a change of setup takes them away for a moment
+        said="$look, on $(echo $outs)"; heal=""
+        if [ "$bopen" = false ]; then
+            bmiss=""      # hidden: only a bar that a script hid and forgot is opened again
+            if [ "$bby" != ipc ]; then said="$look; bar hidden by the user, left alone"
+            elif [ "${bfor:-0}" -le 120 ]; then said="$look; bar hidden via IPC ${bfor}s ago (reopened after 120 s if still hidden)"
+            else T "qs -c nexus ipc call bar open" >/dev/null; bmiss=" bar"; heal=" -> hidden via IPC for ${bfor}s, opened again"; fi
         fi
-        row FAIL "layers:bar+dock" "missing:$miss$heal"
+        miss="$bmiss$dmiss"; [ -z "$miss" ] && row PASS "layers:bar+dock" "$said" || row FAIL "layers:bar+dock" "missing:$miss ($look)$heal"
     fi
     # overlay level is "3"
     ovl=$(jq -r 'to_entries[] | .key as $m | .value.levels["3"][]? | select(.w >= 800 and .h >= 500) | "\($m)|\(.namespace)"' <<<"$lay")
@@ -266,7 +276,7 @@ for f in "$HOME/.config/gtk-3.0/nexus.css" "$HOME/.config/gtk-4.0/nexus.css" "$H
 done
 [ -z "$tbad" ] && row PASS "theme-files" "no NUL, CSS complete" || row FAIL "theme-files" "$tbad"
 
-# 10. every Translation.tr user imports qs.services (six Settings pages rendered with no text)
+# 10. every Translation.tr user imports qs.services: without it its texts are empty
 NXROOT="$HOME/.config/quickshell/nexus"
 if command -v nexus-token-lint >/dev/null 2>&1 || [ -x "$HOME/.local/bin/nexus-token-lint" ]; then
     out=$("$HOME/.local/bin/nexus-token-lint" "$NXROOT" --cat IMPORT 2>/dev/null)      # its exit code is always 0

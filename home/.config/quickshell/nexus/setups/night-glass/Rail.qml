@@ -1,4 +1,5 @@
 import QtQuick
+import qs.modules.common.functions
 import qs.modules.common.motion
 
 // A level on a thin line, set by a press, a drag or the wheel.
@@ -37,7 +38,13 @@ Item {
         onPressed: mouse => read(mouse.x)
         onPositionChanged: mouse => { if (pressed) read(mouse.x); }
         onReleased: root.dropped(pulled)
-        onWheel: wheel => { const v = Math.max(0, Math.min(1, root.value + (wheel.angleDelta.y > 0 ? 0.05 : -0.05))); root.moved(v); root.dropped(v); }
+        onWheel: event => {
+            const n = ScrollUtils.amounts(root, event);
+            if (n === 0) return;
+            const v = Math.max(0, Math.min(Math.max(1, root.value), root.value + 0.05 * n));
+            root.moved(v);
+            root.dropped(v);
+        }
     }
     Accessible.role: Accessible.Slider
     Accessible.name: root.name

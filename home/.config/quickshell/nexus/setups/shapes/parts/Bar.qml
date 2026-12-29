@@ -31,7 +31,7 @@ Scope {
                 id: win
                 readonly property bool atBottom: Config.options.bar.bottom
                 readonly property bool hides: Config.options.bar.autoHide.enable
-                readonly property bool out: !hides || edge.hovered || superShow
+                readonly property bool out: !hides || edge.hovered || row.busy || superShow
                 property bool superShow: false
                 screen: loader.modelData
                 color: "transparent"

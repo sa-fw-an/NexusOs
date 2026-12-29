@@ -2,6 +2,7 @@
 // (families/iris/components/IrisCapsuleSlider.qml): a capsule filled up to its value, with the icon inside.
 import QtQuick
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.motion
 
 Item {
@@ -57,7 +58,11 @@ Item {
             held = false;
         }
         onCanceled: held = false
-        onWheel: wheel => root.moved(Math.max(0, Math.min(1, root.value + (wheel.angleDelta.y > 0 ? 0.05 : -0.05))))
+        onWheel: event => {
+            const n = ScrollUtils.amounts(root, event);
+            if (n === 0) return;
+            root.moved(Math.max(0, Math.min(Math.max(1, root.value), root.value + 0.05 * n)));
+        }
     }
     Accessible.role: Accessible.Slider
     Accessible.name: root.name

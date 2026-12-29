@@ -2,6 +2,7 @@
 // (families/iris/widgets/IrisCalendarFace.qml): the month, sized by the room it has.
 import QtQuick
 import qs.services
+import qs.modules.common.functions
 import qs.modules.common.widgets.events
 
 Item {
@@ -18,7 +19,10 @@ Item {
     readonly property real cellW: width / 7
     readonly property real cellH: (height - head - 16) / rows
     readonly property real disc: Math.min(cellW, cellH + 3, 30)
-    WheelHandler { onWheel: e => { if (Math.abs(e.angleDelta.y) >= 60) root.shift += e.angleDelta.y < 0 ? 1 : -1; } }
+    WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: event => root.shift -= ScrollUtils.steps("calendar", "", event)
+    }
     Label {
         visible: root.title
         look: root.look

@@ -18,6 +18,7 @@ Item {
     property bool showSeparator: true
     property bool showOverflowMenu: true
     property var activeMenu: null
+    readonly property bool busy: root.trayOverflowOpen || focusGrab.active // a menu or the hidden icons are open
 
     property bool folded: false // no room in the bar: every icon goes behind the arrow, and that never hides one for good
     property list<var> pinnedItems: root.folded ? [] : TrayService.pinnedItems

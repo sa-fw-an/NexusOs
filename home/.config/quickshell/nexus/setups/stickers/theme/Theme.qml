@@ -73,11 +73,12 @@ QtObject {
 
     readonly property string fontFamily: Appearance.font.family.main
     readonly property string fontMono: Appearance.font.family.iconNerd
-    readonly property int fontSizeLabel: 11
-    readonly property int fontSizeSmall: 12
-    readonly property int fontSizeRegular: 13
-    readonly property int fontSizeMedium: 14
-    readonly property int fontSizeLarge: 16
+    readonly property real textScale: Math.min(1.25, Appearance.fontScale) // Large text; the capsules and rows hold no more
+    readonly property int fontSizeLabel: Math.round(11 * root.textScale)
+    readonly property int fontSizeSmall: Math.round(12 * root.textScale)
+    readonly property int fontSizeRegular: Math.round(13 * root.textScale)
+    readonly property int fontSizeMedium: Math.round(14 * root.textScale)
+    readonly property int fontSizeLarge: Math.round(16 * root.textScale)
     readonly property int fontSizeWidget: 28
 
     readonly property real radiusSmall: 8

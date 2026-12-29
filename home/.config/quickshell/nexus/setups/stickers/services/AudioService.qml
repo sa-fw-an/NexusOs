@@ -12,7 +12,7 @@ QtObject {
     readonly property bool micMuted: Nexus.Audio.source?.audio?.muted ?? false
     readonly property bool micAvailable: !!Nexus.Audio.source?.audio
     readonly property string icon: !root.available || root.muted ? "󰝟" : root.volume === 0 ? "󰕿" : root.volume < 50 ? "󰖀" : "󰕾"
-    function setVolume(percent: real): void { if (root.available) Nexus.Audio.sink.audio.volume = Math.max(0, Math.min(100, percent)) / 100 }
+    function setVolume(percent: real): void { if (root.available) Nexus.Audio.sink.audio.volume = Math.max(0, Math.min(Nexus.Audio.volumeCeiling * 100, percent)) / 100 }
     function toggleMute(): void { Nexus.Audio.toggleMute() }
     function toggleMic(): void { Nexus.Audio.toggleMicMute() }
     function nameOf(node: var): string { return Nexus.Audio.friendlyDeviceName(node) }

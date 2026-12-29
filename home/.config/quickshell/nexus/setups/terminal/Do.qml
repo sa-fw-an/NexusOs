@@ -11,7 +11,7 @@ Rectangle {
     readonly property alias hovered: area.containsMouse
     signal pressed()
     signal pressedRight()
-    signal wheel(int by)
+    signal wheel(var event)
     implicitWidth: word.implicitWidth + (boxed ? 2 * Tui.cw : 0)
     implicitHeight: Tui.ch
     color: on ? Tui.accent : area.containsMouse && enabled ? Tui.hover : "transparent"
@@ -24,7 +24,7 @@ Rectangle {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
         onClicked: mouse => mouse.button === Qt.RightButton ? root.pressedRight() : root.pressed()
-        onWheel: e => root.wheel(e.angleDelta.y > 0 ? 1 : -1)
+        onWheel: e => root.wheel(e)
     }
     Accessible.role: Accessible.Button
     Accessible.name: root.name

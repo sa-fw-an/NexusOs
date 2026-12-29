@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import qs
 import qs.services
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.motion
 import qs.modules.common.widgets
 import qs.modules.common.widgets.states
@@ -37,16 +38,17 @@ Item {
     MouseArea { // wheel: desktops over their pill, else volume in the upper half and brightness in the lower
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
-        property real turned: 0
         onWheel: event => {
-            turned += event.angleDelta.y;
-            const steps = Math.trunc(turned / 120);
-            if (steps === 0) return;
-            turned -= steps * 120;
-            if (event.y > workspaces.y && event.y < workspaces.y + workspaces.height)
-                Hyprland.dispatch(`function() NXG.step(${steps > 0 ? -1 : 1}) end`);
-            else if (event.y < root.height / 2) steps > 0 ? Audio.incrementVolume() : Audio.decrementVolume();
-            else if (root.brightness?.available) root.brightness.setBrightness(root.brightness.brightness + steps * 0.05);
+            if (event.y > workspaces.y && event.y < workspaces.y + workspaces.height) {
+                const n = ScrollUtils.steps("desktops", "", event) * (ScrollUtils.natural(event) ? -1 : 1);
+                for (let i = 0; i < Math.abs(n); i++) Hyprland.dispatch(`function() NXG.step(${n > 0 ? -1 : 1}) end`);
+            } else if (event.y < root.height / 2) {
+                const n = ScrollUtils.amounts("volume", event, 50);
+                for (let i = 0; i < Math.abs(n); i++) n > 0 ? Audio.incrementVolume() : Audio.decrementVolume();
+            } else if (root.brightness?.available) {
+                const n = ScrollUtils.amounts("brightness", event, 50);
+                if (n !== 0) root.brightness.setBrightness(root.brightness.brightness + n * 0.05);
+            }
         }
     }
 
@@ -117,7 +119,13 @@ Item {
                             if (event.button === Qt.MiddleButton) entry.modelData.secondaryActivate();
                             else if (!entry.modelData.onlyMenu) entry.modelData.activate();
                         }
-                        onWheel: event => entry.modelData.scroll(Math.sign(event.angleDelta.y), false)
+                        property real turned: 0
+                        onWheel: event => { // as in SysTrayItem.qml
+                            turned += event.angleDelta.y;
+                            const steps = Math.trunc(turned / 120);
+                            turned -= steps * 120;
+                            if (steps !== 0) entry.modelData.scroll(steps, false);
+                        }
                         Accessible.role: Accessible.Button
                         Accessible.name: entry.modelData.title || entry.modelData.id
                         Accessible.onPressAction: entry.modelData.activate()
@@ -179,6 +187,13 @@ Item {
                     onClicked: ScreenShare.ask()
                     Accessible.role: Accessible.Button
                     Accessible.name: ScreenShare.line
+                }
+                StatusIcon {
+                    visible: Updates.count > 0
+                    symbol: "system_update_alt"
+                    onClicked: Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "settings", "open", "Updates"])
+                    Accessible.role: Accessible.Button
+                    Accessible.name: Updates.count === 1 ? Translation.tr("1 update available") : Translation.tr("%1 updates available").arg(Updates.count)
                 }
                 StatusIcon {
                     popout: ""

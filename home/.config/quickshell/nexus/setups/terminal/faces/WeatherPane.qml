@@ -55,7 +55,7 @@ Pane {
                 width: 5 * Tui.cw; height: hours.tall * Tui.ch
                 Rectangle { x: 0; y: parent.height - Tui.ch - height; width: 4 * Tui.cw; height: hour.high; color: root.warmth(hour.modelData.t); opacity: hour.index === 0 ? 1 : 0.6 }
                 T { y: parent.height - 2 * Tui.ch - hour.high; width: 4 * Tui.cw; horizontalAlignment: Text.AlignHCenter; text: Math.round(hour.modelData.t) + "\u00b0"; elide: Text.ElideNone }
-                T { y: parent.height - Tui.ch; width: 4 * Tui.cw; horizontalAlignment: Text.AlignHCenter; text: hour.modelData.when.slice(0, 2); color: Tui.dim }
+                T { y: parent.height - Tui.ch; width: 4 * Tui.cw; horizontalAlignment: Text.AlignHCenter; text: hour.modelData.when; color: Tui.dim }
             }
         }
     }

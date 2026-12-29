@@ -1,6 +1,7 @@
 // From impasto (github.com/andreumassanet/impasto), bar/widgets/BarChip.qml. GPL-3.0.
 import QtQuick
 import Quickshell
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import "../theme"
 
@@ -75,16 +76,13 @@ Item {
 
     MouseArea {
         id: mouse
-        property real travel: 0
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: event => event.button === Qt.RightButton ? root.secondary() : root.clicked()
         onWheel: event => {
-            travel += event.angleDelta.y
-            const steps = Math.trunc(travel / 120)
-            travel -= steps * 120
+            const steps = ScrollUtils.amounts(root, event)
             if (steps !== 0) root.turned(steps)
         }
     }

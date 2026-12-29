@@ -2,6 +2,7 @@
 // (families/nihil/today/TodayNotice.qml): one notification.
 import QtQuick
 import qs.services
+import qs.modules.common
 import qs.modules.common.themeicons
 import ".."
 
@@ -14,7 +15,7 @@ Rectangle {
     function when(time) {
         const minutes = Math.floor((DateTime.now.getTime() - time) / 60000), then = new Date(time);
         return minutes < 1 ? Translation.tr("Now") : minutes < 60 ? Translation.tr("%1 min").arg(minutes)
-            : then.toDateString() === DateTime.now.toDateString() ? Qt.formatTime(then, "HH:mm") : Qt.locale().toString(then, "d MMM");
+            : then.toDateString() === DateTime.now.toDateString() ? Qt.locale().toString(then, Config.options?.time.format ?? "hh:mm") : Qt.locale().toString(then, "d MMM");
     }
     height: Math.max(60, words.height + 24)
     radius: Look.card

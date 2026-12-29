@@ -26,6 +26,7 @@ Item {
     id: root
     required property var screen
     readonly property string screenName: root.screen?.name ?? ""
+    readonly property bool busy: tray.busy || root.dashHere
     readonly property bool dashHere: Dashboard.open && Dashboard.screenName === root.screenName
     readonly property bool roomy: width >= 1600
     readonly property var tipSide: Config.options.bar.bottom ? Edges.Top : Edges.Bottom
@@ -281,7 +282,7 @@ Item {
         anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
         spacing: 6
 
-        SysTray { anchors.verticalCenter: parent.verticalCenter; height: 32; showSeparator: false; invertSide: Config.options.bar.bottom }
+        SysTray { id: tray; anchors.verticalCenter: parent.verticalCenter; height: 32; showSeparator: false; invertSide: Config.options.bar.bottom }
 
         Press {
             visible: Updates.count > 0

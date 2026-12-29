@@ -23,7 +23,7 @@ Scope {
     readonly property string name: root.screen?.name ?? ""
     readonly property bool here: ActiveScreen.name === root.name
     readonly property bool autoHide: Config.options.bar.autoHide.enable
-    readonly property bool shown: !root.autoHide || barHover.hovered || island.busy || root.superShow
+    readonly property bool shown: !root.autoHide || barHover.hovered || island.busy || tray.busy || root.superShow
     property bool superShow: false
 
     // the page the island is opened to, "" when it is closed
@@ -65,8 +65,12 @@ Scope {
     Connections {
         target: GlobalStates
         enabled: root.autoHide && Config.options.bar.autoHide.showWhenPressingSuper.enable
-        function onSuperDownChanged() { root.superShow = GlobalStates.superDown }
+        function onSuperDownChanged() {
+            if (GlobalStates.superDown) superLater.restart()
+            else { superLater.stop(); root.superShow = false }
+        }
     }
+    Timer { id: superLater; interval: Config.options.bar.autoHide.showWhenPressingSuper.delay; onTriggered: root.superShow = true }
 
     PanelWindow {
         id: bar
@@ -144,7 +148,7 @@ Scope {
                 Status { bar: root }
                 Gauges { bar: root }
                 Signs {}
-                Tray {}
+                Tray { id: tray }
             }
         }
     }

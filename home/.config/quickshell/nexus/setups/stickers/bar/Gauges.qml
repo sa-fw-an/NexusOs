@@ -1,6 +1,7 @@
 // From impasto (github.com/andreumassanet/impasto), bar/widgets/BarZone.qml. GPL-3.0.
 import QtQuick
 import Quickshell
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import "../theme"
 import "../services"
@@ -66,15 +67,12 @@ Capsule {
         }
         MouseArea {
             id: mouse
-            property real travel: 0
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: root.bar.toggle(gauge.page)
             onWheel: event => {
-                travel += event.angleDelta.y
-                const steps = Math.trunc(travel / 120)
-                travel -= steps * 120
+                const steps = ScrollUtils.amounts(gauge, event)
                 if (steps !== 0) gauge.turned(steps)
             }
         }

@@ -1,5 +1,6 @@
 import QtQuick
 import qs.services
+import qs.modules.common
 
 // The weather as the cards and the island read it.
 QtObject {
@@ -15,7 +16,7 @@ QtObject {
     function night(ts) { const d = new Date(ts), m = d.getHours() * 60 + d.getMinutes(); return m < Weather.minutesOf(Weather.data?.sunrise, 390) || m >= Weather.minutesOf(Weather.data?.sunset, 1080); }
     function iconOf(code, night) { return Weather.conditionFor(Weather.kindOf(code), night).icon; }
     readonly property var hours: (Weather.data?.hours ?? []).filter(h => h.ts > now - 1800e3).map(h => ({ ts: h.ts, t: parseFloat(h.temp), temp: h.temp, rain: h.rain ?? 0,
-        when: Qt.formatTime(new Date(h.ts), "HH:mm"), icon: iconOf(h.code, night(h.ts)) }))
+        when: Qt.locale().toString(new Date(h.ts), /a/i.test(Config.options?.time.format ?? "") ? "h AP" : "HH:mm"), icon: iconOf(h.code, night(h.ts)) }))
     readonly property var days: (Weather.data?.days ?? []).map(d => ({ name: Qt.locale().toString(new Date(d.ts), "ddd"), min: d.min, max: d.max, lo: parseFloat(d.min), hi: parseFloat(d.max),
         rain: d.rain ?? 0, icon: iconOf(d.code, false) }))
     readonly property string range: days.length > 0 ? Translation.tr("H:%1  L:%2").arg(days[0].max).arg(days[0].min) : ""

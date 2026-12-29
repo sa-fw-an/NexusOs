@@ -9,6 +9,7 @@ Rectangle {
     required property Look look
     required property var control // { icon, name, state, on, ready, go, more }
     readonly property bool ready: control.ready ?? true
+    readonly property bool list: ready && !!control.more && width >= 80 + look.px(56) // networks or devices to choose from, where the name has room beside the arrow
     implicitHeight: 42
     radius: 11
     color: area.pressed ? look.fillDown : area.containsMouse && ready ? look.fillHover : look.quiet
@@ -30,7 +31,7 @@ Rectangle {
         }
     }
     Column {
-        anchors { left: disc.right; leftMargin: 9; right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+        anchors { left: disc.right; leftMargin: 9; right: parent.right; rightMargin: root.list ? 32 : 8; verticalCenter: parent.verticalCenter }
         Label { width: parent.width; look: root.look; text: root.control.name; size: 12.5; font.weight: Font.DemiBold; color: root.ready ? root.look.ink : root.look.second }
         Label { width: parent.width; look: root.look; text: root.ready ? root.control.state : Translation.tr("Unavailable"); size: 11; color: root.look.second }
     }
@@ -42,6 +43,17 @@ Rectangle {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
         onClicked: mouse => mouse.button === Qt.RightButton ? root.control.more?.() : root.control.go()
+    }
+    Press { // a right click opens the list as well
+        visible: root.list
+        look: root.look
+        anchors { right: parent.right; rightMargin: 3; verticalCenter: parent.verticalCenter }
+        width: 28; height: 28
+        bare: true
+        symbol: "chevron_right"
+        symbolSize: 17
+        name: root.control.name
+        onActivated: root.control.more()
     }
     Accessible.role: Accessible.CheckBox
     Accessible.name: root.control.name
