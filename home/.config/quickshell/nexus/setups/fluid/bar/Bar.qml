@@ -98,10 +98,13 @@ Item {
             width: parent.width
             spacing: 9
             visible: items.count > 0
+            readonly property int most: 8 // places; with more icons the last one opens the list of the others
+            readonly property var all: TrayService.pinnedItems.concat(TrayService.unpinnedItems)
+            readonly property int shown: all.length > most ? most - 1 : all.length
             function entryAt(y: real): Item { return childAt(width / 2, y); }
             Repeater {
                 id: items
-                model: ScriptModel { values: TrayService.pinnedItems.concat(TrayService.unpinnedItems).slice(0, 8) }
+                model: ScriptModel { values: tray.all.slice(0, tray.shown) }
                 Item {
                     id: entry
                     required property SystemTrayItem modelData
@@ -132,6 +135,14 @@ Item {
                     }
                 }
             }
+            Item {
+                readonly property string popout: "more"
+                visible: tray.all.length > tray.shown
+                width: 40; height: 20
+                MaterialSymbol { anchors.centerIn: parent; text: "more_horiz"; iconSize: 20; color: Appearance.m3colors.m3secondary }
+                Accessible.role: Accessible.Button
+                Accessible.name: Translation.tr("%1 more").arg(tray.all.length - tray.shown)
+            }
         }
 
         BarButton { // clock: the dashboard
@@ -154,7 +165,7 @@ Item {
                         anchors.horizontalCenter: parent?.horizontalCenter
                         text: String(index === 0 && twelve ? number % 12 || 12 : number).padStart(2, "0")
                         font.family: Appearance.font.family.monospace
-                        font.pixelSize: 16
+                        font.pixelSize: Math.min(22, Appearance.px(16))
                         color: Appearance.m3colors.m3tertiary
                     }
                 }
@@ -262,6 +273,6 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         MaterialSymbol { anchors.centerIn: parent; text: icon.symbol; iconSize: 20; fill: 1; color: icon.color; animateChange: true }
-        StyledText { anchors.centerIn: parent; text: icon.label; font.family: Appearance.font.family.monospace; font.pixelSize: 14; color: icon.color }
+        StyledText { anchors.centerIn: parent; text: icon.label; font.family: Appearance.font.family.monospace; font.pixelSize: Math.min(18, Appearance.px(14)); color: icon.color }
     }
 }

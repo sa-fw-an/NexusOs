@@ -64,7 +64,7 @@ Item {
             id: loader
             x: root.pad
             y: root.pad
-            sourceComponent: ({ audio: audio, battery: battery, wifi: network, bt: bluetooth, tray: menu })[root.name] ?? null
+            sourceComponent: ({ audio: audio, battery: battery, wifi: network, bt: bluetooth, tray: menu, more: rest })[root.name] ?? null
             Anim { id: fade; target: loader; property: "opacity"; from: 0; to: 1; type: Anim.SlowEffects }
         }
     }
@@ -73,9 +73,10 @@ Item {
     Component { id: network; Picker { kind: "wifi" } }
     Component { id: bluetooth; Picker { kind: "bt" } }
     Component { id: menu; TrayMenu { item: root.trayItem; onDone: root.close() } }
+    Component { id: rest; TrayRest { onDone: root.close(); onMenuWanted: item => root.show("tray", root.centre, item) } }
     component Picker: DashPicker { // the shared list, on this shape
-        implicitWidth: 340
-        implicitHeight: 380
+        implicitWidth: Appearance.room(340)
+        implicitHeight: Appearance.room(380)
         color: "transparent"
         onClosed: root.close()
     }

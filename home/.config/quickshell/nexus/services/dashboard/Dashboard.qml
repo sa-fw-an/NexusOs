@@ -26,6 +26,7 @@ Singleton {
     id: root
 
     readonly property var tabs: ["overview", "media", "pins", "kanban", "wallpapers", "weather"]
+    property var setupTabs: [] // the pages only the setup in use has
     property bool open: false
     property bool mapped: false
     property string screenName: ""
@@ -34,7 +35,7 @@ Singleton {
 
     function show(name, tabName) {
         root.screenName = Screens.has(name) ? name : ActiveScreen.name;
-        if (tabName && root.tabs.includes(tabName)) root.tab = tabName;
+        if (tabName && (root.tabs.includes(tabName) || root.setupTabs.includes(tabName))) root.tab = tabName;
         root.mapped = true;
         root.built = GlobalStates.barOpen;
         root.open = true;

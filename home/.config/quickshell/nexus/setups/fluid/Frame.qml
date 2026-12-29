@@ -22,11 +22,15 @@ Scope {
     property bool dashByHover: false // opened from the edge: it goes when the pointer leaves
     Connections { target: Dashboard; function onOpenChanged() { if (!Dashboard.open) root.dashByHover = false; } }
     Component.onCompleted: {
+        Dashboard.setupTabs = root.pages.filter(p => !Dashboard.tabs.includes(p));
         if (!Dashboard.open) Dashboard.tab = "home";
         Qt.callLater(() => { root.answering = true; });
     }
     property bool answering: false // the usual panels answer these IPC targets until they are gone
-    Component.onDestruction: if (!Dashboard.tabs.includes(Dashboard.tab)) Dashboard.tab = "overview"
+    Component.onDestruction: {
+        Dashboard.setupTabs = [];
+        if (!Dashboard.tabs.includes(Dashboard.tab)) Dashboard.tab = "overview";
+    }
     function toggleDash(name: string, page: string): void {
         if (Dashboard.open && Dashboard.screenName === name && Dashboard.tab === page) { Dashboard.hide(); return; }
         root.dashByHover = false;
