@@ -1,6 +1,6 @@
 # NexusOS design rules (every shell surface, widget, popup, app theme)
 
-Name: always "NexusOS" (never illogical-impulse / end-4 / ii / other distro or shell names).
+Name: always "NexusOS" in the interface. The projects it is built from are named in `CREDITS.md`.
 
 Look: the family of the desktop cookie clock and the lock screen.
 - Shapes: Material 3 expressive: cookie / sine-edged circles, bubbles and pills for small accents; cards with radius 12-16; hairline 1 px borders (onSurface at 8-12 %); no gradients, glow or heavy shadows (one soft shadow max, or the "Ink" skin's hard offset).
@@ -11,7 +11,7 @@ Look: the family of the desktop cookie clock and the lock screen.
 - Cost: no polling while hidden; one shared source per data type (AudioLevels, ResourceUsage, Network, Battery services).
 - Remote safety: the UI never stops sshd or NetworkManager without a confirm step; RDP outputs (RDP-N) are virtual: never mirrored, disabled or arranged.
 
-## Visual QA (mandatory for every UI change)
+## Visual check (for every UI change)
 After each change: screenshot (grim -o <active output>), crop at 2x, and check before moving on:
 - alignment to a 4/8 px grid, shared baselines, equal column widths, consistent insets (nothing touching or sticking out of an edge);
 - spacing rhythm 16/12/8, no dead empty areas, no lonely elements;
@@ -22,7 +22,7 @@ After each change: screenshot (grim -o <active output>), crop at 2x, and check b
 Compare against the lock screen and cookie clock polish. Add before/after crops to the pull request.
 
 ## Overall feeling
-What "cool" means here: generous but tight spacing, big confident numerals, one strong accent, soft depth, playful motion that never jitters, every element aligned.
+Generous but tight spacing, big confident numerals, one strong accent, soft depth, playful motion that never jitters, every element aligned.
 Unifying rule: one card language (radius 16, tonal surfaces, icon in a filled tonal square/cookie, title + subtitle), one accent, same sliders everywhere, same tile component everywhere.
 
 ## No redundant information (same fact shown twice on the same screen at the same time)
@@ -37,9 +37,9 @@ Everything must look like a sibling of the desktop cookie clock and the lock scr
 - Reuse the real components: MaterialCookie, SineCookie, MaterialShape, MaterialShapeWrappedMaterialSymbol, MaterialLoadingIndicator, morph.js, the clock's BubbleDate / HourMarks / TimeColumn, the lock's PasswordChars morphing.
 - Motion: shape-to-shape morphs on state change, springy numbers, gentle cookie rotation like the clock, a staggered entrance on show and after unlock (GlobalStates.justUnlocked), 60 fps via Shape/ShapePath or layer-cached items; never Canvas repaint per frame.
 - Colour and type exactly like the clock: primaryContainer/secondaryContainer cookies, onX text, the clock numeral font.
-- Review test: screenshot next to the cookie clock at 2x. If it doesn't obviously belong to the same family, it isn't done.
+- Check: a screenshot next to the cookie clock at 2x. Both must clearly belong to the same family.
 
-## Inventions backlog (NexusOS originals)
+## Ideas (some of them are built)
 1. Cookie Pulse: every cookie on screen (clock, widgets, island art) breathes very slightly with the music bass, synchronised, only while audio plays. One shared AudioLevels value.
 2. Server Heartbeat: a tiny cookie in the bar that beats on each SSH/RDP packet burst. It flashes the accent when someone connects and turns grey if the tunnel drops. 
 3. Morph states everywhere: one shape per state, shared by island, widgets and lock: sunny = good, clover = notification, puffy = busy, pill = progress, cookie-9 = charging. You learn the meaning by shape.
@@ -62,7 +62,7 @@ modules/common/Config.qml, GlobalStates.qml, Appearance.qml and keybinds.lua are
 ## Reloads and drawing cost
 Each reload of the main shell costs about 10 CPU-seconds and rebuilds every window, so save related files together. Never call `bar close` in a test (it hides the whole bar) and restore anything you open.
 Animated content lives in small layer windows, never inside the full-screen background/wallpaper window. Prefer stepped updates (≤15–20 fps) for continuous motion; no `layer.enabled` on animated items.
-Log reading: `qs -c nexus log` decodes the entire binary log (tens of MB after many reloads) and burns ~100 % CPU each call. Always use `qs -c nexus log -t 200` (tail); never in polling loops; never `-f` left running.
+Log reading: `qs -c nexus log` decodes the entire binary log (tens of MB after many reloads) and uses about 100 % of a core each time. Always use `qs -c nexus log -t 200` (tail); never in polling loops; never `-f` left running.
 
 ## Windows (one window design everywhere = the Settings window)
 Reference: NexusOS Settings (`modules/settings/SettingsApp.qml` header). Every app window has exactly ONE header that looks like it:

@@ -19,7 +19,7 @@ Scope {
 			// (only a failed reload still shows its error).
 			root.failed = false;
 			popupLoader.active = false;
-			// also stop Quickshell's own grey "Config reloaded" toast (the comment above wasn't enough)
+			// also stop Quickshell's own grey "Config reloaded" toast
 			Quickshell.inhibitReloadPopup();
 		}
 
@@ -50,7 +50,7 @@ Scope {
 
 			WlrLayershell.namespace: "quickshell:reloadPopup"
 
-			// color blending is a bit odd as detailed in the type reference.
+			// the type reference explains how the colors are blended.
 			color: "transparent"
 
 			Rectangle {

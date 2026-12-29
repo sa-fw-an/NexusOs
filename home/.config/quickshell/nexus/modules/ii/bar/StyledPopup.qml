@@ -34,7 +34,7 @@ LazyLoader {
         || HyprlandData.spotlightOpen || WidgetRegistry.storeOpen // Spotlight (own process, seen by its layer) + Widget Store
     property bool needsReenter: false
     onOverlayUpChanged: if (overlayUp) { openDelay.stop(); closeGrace.stop(); shown = false; needsReenter = wanted; }
-        else if (wanted && !shown && !needsReenter) openDelay.restart(); // it was old news
+        else if (wanted && !shown && !needsReenter) openDelay.restart(); // what covered it was already gone
     onWantedChanged: {
         if (wanted) { closeGrace.stop(); if (!shown && !needsReenter) { HyprlandData.lookLayers(); openDelay.restart(); } } // overlayUp may be old: the timer looks
         else { needsReenter = false; openDelay.stop(); closeGrace.restart(); }

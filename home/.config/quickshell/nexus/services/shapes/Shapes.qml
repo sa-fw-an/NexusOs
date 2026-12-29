@@ -4,7 +4,7 @@ import QtQuick
 import Quickshell
 
 /**
- * NexusOS morph-state vocabulary (DESIGN.md backlog #3): one shape per meaning, shared by the island,
+ * NexusOS morph-state vocabulary: one shape per meaning, shared by the island,
  * the bar, the Dashboard, desktop widgets and the lock screen, so a shape alone says what happened.
  *
  *   good          Sunny          done / healthy / unlocked / connected

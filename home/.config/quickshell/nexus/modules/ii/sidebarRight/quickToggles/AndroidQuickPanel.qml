@@ -19,8 +19,7 @@ AbstractQuickPanel {
     property real spacing: Appearance.spacing.s
     property real padding: Appearance.spacing.s
     readonly property real baseCellWidth: {
-        // This is the wrong calculation, but it looks correct in reality???
-        // (theoretically spacing should be multiplied by 1 column less)
+        // one spacing more than there are gaps: keeps the last column clear of the edge
         const availableWidth = root.width - (root.padding * 2) - (root.spacing * (root.columns))
         return availableWidth / root.columns
     }

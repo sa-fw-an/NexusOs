@@ -11,8 +11,8 @@ StartLimitBurst=5
 [Service]
 Type=simple
 # nexus-late-start: at login (Hyprland < 120 s old) wait 30 s, then until CPU < 40 % busy (max +30 s).
-# nexus-rdpd itself refuses to create virtual monitors before uptime 120 s / above load 1.5 /
-# within 60 s of the last monitor change, and caps connection storms.
+# nexus-rdpd itself waits with new virtual monitors until uptime 120 s, while the computer is busy and
+# for 60 s after the last monitor change (the client sees why), and caps connection storms.
 # --fps 30: RDP-N refresh = capture/encode cap (wayvnc's default max-fps; GRD caps at the monitor refresh)
 ExecStart=%h/.local/bin/nexus-late-start 30 %h/.local/bin/nexus-rdpd --focus --no-tls-pam --fps 30
 Restart=on-failure

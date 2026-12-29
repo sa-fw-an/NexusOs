@@ -24,7 +24,7 @@
 
 ```bash
 # 进入工具目录
-cd .config/quickshell/translations/tools
+cd .config/quickshell/nexus/translations/tools
 
 # 查看帮助
 ./manage-translations.sh --help
@@ -51,8 +51,8 @@ cd .config/quickshell/translations/tools
 或者从项目根目录运行：
 ```bash
 # 从项目根目录运行
-.config/quickshell/translations/tools/manage-translations.sh status
-.config/quickshell/translations/tools/manage-translations.sh update
+.config/quickshell/nexus/translations/tools/manage-translations.sh status
+.config/quickshell/nexus/translations/tools/manage-translations.sh update
 ```
 
 ## 详细使用说明
@@ -75,7 +75,7 @@ cd .config/quickshell/translations/tools
 ```
 
 参数说明：
-- `--translations-dir`, `-t`: 翻译文件目录（默认：`.config/quickshell/translations`）
+- `--translations-dir`, `-t`: 翻译文件目录（默认：`.config/quickshell/nexus/translations`）
 - `--source-dir`, `-s`: 源代码目录（默认：`.config/quickshell`）
 - `--language`, `-l`: 指定要处理的语言代码
 - `--extract-only`, `-e`: 仅提取可翻译文本
@@ -132,7 +132,7 @@ cd .config/quickshell/translations/tools
 
 1. **备份翻译文件**：
    ```bash
-   cp -r .config/quickshell/translations .config/quickshell/translations.backup
+   cp -r .config/quickshell/nexus/translations .config/quickshell/nexus/translations.backup
    ```
 
 2. **清理无用键**：
@@ -240,7 +240,6 @@ $ ./manage-translations.sh clean
 1. **备份重要**：在执行清理操作前，工具会自动创建备份，但建议手动备份重要文件
 
 2. **文本提取限制**：
-   - ~~只支持静态字符串，不支持动态构建的字符串~~
    - 动态资源（如变量拼接、运行时生成的文本）无法自动提取，需要在翻译文件中手动添加，并使用 `/*keep*/` 标记进行忽略管理。
    - 必须使用 `Translation.tr()` 格式
 ### 忽略标记功能
@@ -264,7 +263,7 @@ $ ./manage-translations.sh clean
 
 
 **Q: 添加了 Translation.tr 后文字不显示？**
-A: 需要在 QML 文件中使用 `import "root:/"` 导入翻译功能，否则无法正常显示翻译文本。
+A: 需要在 QML 文件中使用 `import qs.services` 导入翻译功能，否则无法正常显示翻译文本。
 
 **Q: 提取的文本数量与预期不符？**
 A: 检查是否所有可翻译文本都使用了 `Translation.tr()` 格式，确保没有动态构建的字符串。
@@ -279,8 +278,8 @@ A: 从自动创建的备份文件中恢复，检查源代码中是否正确使�
 
 ```bash
 # 恢复单个文件
-cp .config/quickshell/translations/zh_CN.json.backup .config/quickshell/translations/zh_CN.json
+cp .config/quickshell/nexus/translations/zh_CN.json.backup .config/quickshell/nexus/translations/zh_CN.json
 
 # 恢复所有文件
-cp .config/quickshell/translations.backup/* .config/quickshell/translations/
+cp .config/quickshell/nexus/translations.backup/* .config/quickshell/nexus/translations/
 ```

@@ -17,7 +17,7 @@ import Quickshell.Hyprland
 
 /**
  * NexusOS session / power menu, in the clock language: a row of big round tonal buttons that morph
- * into cookies under the pointer or keyboard focus (inspiration ec9a7208).
+ * into cookies under the pointer or keyboard focus.
  *   Lock · Log out · Sleep (when it is allowed) · Restart · Shut down · ⋯ (Restart to firmware)
  *   - Log out, Restart, Shut down, firmware ask twice: the first press arms the button (it turns red) and shows
  *     "Shut down now" and "Cancel"; a second press or that button acts; Esc, a click outside or moving away disarms.
@@ -223,7 +223,7 @@ Scope {
                         Layout.alignment: Qt.AlignHCenter
                         text: DateTime.time
                         font.family: Appearance.font.family.numbers
-                        font.pixelSize: Appearance.font.pixelSize.hugeass * 2.8 // 64: big numerals, like the clock
+                        font.pixelSize: Appearance.font.pixelSize.gigantic * 2.8 // 64: big numerals, like the clock
                         font.weight: Font.Medium
                         color: Appearance.colors.colOnLayer0
                     }
@@ -447,7 +447,7 @@ Scope {
         // from a key (scripts/session/leave-key.sh), with the second it was pressed: a shell that was frozen must not start leaving later
         function leaveAt(id: string, at: string): void { if (Math.abs(Date.now() / 1000 - Number(at)) < 5) leave(id); }
         function open(): void { root.preview = false; GlobalStates.sessionOpen = true; }
-        // dry run: opens the menu but never runs anything (QA, screenshots)
+        // dry run: opens the menu but never runs anything (screenshots)
         function preview(): void { root.preview = true; root.lastPreviewAction = ""; GlobalStates.sessionOpen = true; }
         function state(): string {
             return JSON.stringify({ open: GlobalStates.sessionOpen, preview: root.preview, lastPreviewAction: root.lastPreviewAction,

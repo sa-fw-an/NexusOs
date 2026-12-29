@@ -16,7 +16,7 @@ NestableObject {
         const n = /^nx-desktop-(\d+)$/.exec(ws?.name ?? "");
         return n ? parseInt(n[1]) : ws?.id ?? 1;
     }
-    readonly property bool currentWorkspaceNotFake: activeWindow?.activated ?? false // Active empty workspace = fake. At least, that's how I like to call it.
+    readonly property bool currentWorkspaceNotFake: activeWindow?.activated ?? false // Active empty workspace = fake.
     readonly property int fakeWorkspace: currentWorkspaceNotFake ? -9999 : activeWorkspace
     readonly property int shownCount: C.Config.options.bar.workspaces.shown
     readonly property int group: Math.floor((activeWorkspace - 1) / shownCount)

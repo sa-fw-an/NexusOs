@@ -468,7 +468,7 @@ MouseArea {
 
             sourceComponent: FingerprintIndicator {
                 size: 40
-                iconSize: Appearance.font.pixelSize.hugeass
+                iconSize: Appearance.font.pixelSize.gigantic
                 fpState: root.fpState
                 animate: !root.calm && root.plain
             }
@@ -556,7 +556,7 @@ MouseArea {
                 color: Appearance.colors.colError
             }
 
-            // We're drawing dots manually
+            // The dots are drawn here, not by the text field
             property bool materialShapeChars: Config.options.lock.materialShapeChars
             color: ColorUtils.transparentize(Appearance.colors.colOnLayer1, materialShapeChars ? 1 : 0)
             Loader {
@@ -783,7 +783,7 @@ MouseArea {
 
         IconToolbarButton {
             id: powerButton
-            activeFocusOnTab: true // P4 keyboard note: Tab reaches the power popover
+            activeFocusOnTab: true // Tab reaches the power popover
             // the keyboard focus ring is RippleButton's FocusRing (visualFocus: Tab only, not on click)
             text: "power_settings_new"
             toggled: root.powerMenuOpen || (!root.preview && root.context.targetAction !== LockContext.ActionEnum.Unlock)

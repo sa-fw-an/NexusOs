@@ -68,7 +68,7 @@ Rectangle {
         }
     }
 
-    ColumnLayout { // Main layout of the whole thing
+    ColumnLayout { // Main layout
         id: columnLayout
 
         anchors.left: parent.left

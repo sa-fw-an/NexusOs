@@ -44,7 +44,7 @@ Scope {
 
     // ------------------------------------------------------------------ memory log + notice
     // Read by a child `sh` from /proc/$PPID (= this shell): a FileView on /proc/self returned its first read again
-    // on every reload() (15:5x–17:17: "settled" always equal to "loaded"). One fork per sample: 2 per reload + 6/h.
+    // on every reload() (the "settled" value always equalled "loaded"). One fork per sample: 2 per reload + 6/h.
     readonly property string memDir: `${Quickshell.env("HOME")}/.local/state/nexus-perf`
     property var lastMem: ({ pss: 0, rss: 0, threads: 0, private: 0 })
     property int period: 600000              // ms between two looks

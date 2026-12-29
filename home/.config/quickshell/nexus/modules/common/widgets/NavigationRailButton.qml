@@ -28,7 +28,7 @@ TabButton {
     background: null
     PointingHandInteraction {}
 
-    // Real stuff
+    // Content
     contentItem: Item {
         id: buttonContent
         anchors {

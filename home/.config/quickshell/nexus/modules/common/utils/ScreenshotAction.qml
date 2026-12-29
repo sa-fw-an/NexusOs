@@ -59,7 +59,7 @@ Singleton {
                     + `elif ${cropInPlace}; then ${annotationCommand} < ${shot}; else ${failed}; fi; ${cleanup}`]
             case ScreenshotAction.Action.Search:
                 if (root.imageSearchEngineBaseUrl.includes("lens.google.com")) {
-                    // uguu.se, the upload host for uploadbyurl, is gone (NXDOMAIN, 2026-12), so
+                    // uguu.se, the upload host for uploadbyurl, is gone, so
                     // Lens opened with no image. lens-search.sh has the browser post the crop to
                     // Lens itself (a curl upload opens without the picture); no third-party host
                     // sees the image. The crop is passed by path and deleted right after.

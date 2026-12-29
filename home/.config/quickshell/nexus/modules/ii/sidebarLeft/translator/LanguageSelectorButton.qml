@@ -29,7 +29,7 @@ RippleButton {
             }
             MaterialSymbol {
                 Layout.alignment: Qt.AlignVCenter
-                iconSize: Appearance.font.pixelSize.hugeass
+                iconSize: Appearance.font.pixelSize.gigantic
                 text: "arrow_drop_down"
                 color: Appearance.colors.colOnLayer2
             }

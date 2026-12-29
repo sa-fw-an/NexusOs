@@ -371,7 +371,7 @@ Singleton {
         }
         // NexusOS type ramp (after DMS root.style.qml fontSize*): caption 12, body-s 13, body 15, title-s 17,
         // title-m 20, title 22, display 28. Every size x fontScale (DMS `Math.round(fontScale * size)`,
-        // Noctalia NText fontDefaultScale). The in-between names (normal, larger, hugeass) are aliases.
+        // Noctalia NText fontDefaultScale). The in-between names (normal, larger, gigantic) are aliases.
         property QtObject pixelSize: QtObject {
             readonly property real s: root.fontScale
             property int smaller: Math.round(12 * s)   // caption, and the smallest text there is (Windows 11: 12 px)
@@ -382,7 +382,7 @@ Singleton {
             property int large: Math.round(17 * s)     // title small (headers)
             property int larger: Math.round(20 * s)    // title medium
             property int huge: Math.round(22 * s)      // title (page titles)
-            property int hugeass: huge                 // alias
+            property int gigantic: huge                 // alias
             property int title: huge
             property int display: Math.round(28 * s)
             // semantic names (prefer these in new code)
@@ -563,9 +563,9 @@ Singleton {
             (baseBarHeight + root.sizes.hyprlandGapsOut * 2) : baseBarHeight
         property real barCenterSideModuleWidth: Config.options?.bar.verbose ? 360 : 140
         property real barCenterSideModuleWidthShortened: 280
-        property real barCenterSideModuleWidthHellaShortened: 190
+        property real barCenterSideModuleWidthShortest: 190
         property real barShortenScreenWidthThreshold: 1200 // Shorten if screen width is at most this value
-        property real barHellaShortenScreenWidthThreshold: 1000 // Shorten even more...
+        property real barShortestScreenWidthThreshold: 1000 // Shorten further at or below this width
         property real elevationMargin: 10
         property real fabShadowRadius: 5
         property real fabHoveredShadowRadius: 7
@@ -631,8 +631,8 @@ Singleton {
     //   scripts/colors/styles/<id>.json   bundled style presets (schema: nexusos.json)
     //   ~/.config/nexusos/theme.json      the user's choice: { "style": "<id>", "overrides": { "<token.path>": value } }
     // Every token falls back to the built-in NexusOS defaults, so a missing / broken style file = today's look.
-    // Inline here (not a separate singleton): a new qs.* module is not picked up reliably by the live hot reload
-    // (themes-p1, 17:30 / 17:36). Provenance: ~/.config/nexusos/CREDITS.md (themes-p1).
+    // Inline here (not a separate singleton): a new qs.* module is not picked up reliably by the live hot reload.
+    // Provenance: ~/.config/nexusos/CREDITS.md.
     readonly property QtObject style: QtObject {
         id: theme
 
@@ -975,7 +975,7 @@ Singleton {
             font: { main: f.main, title: f.title, mono: f.monospace, numbers: f.numbers, icon: f.iconMaterial,
                 iconNerd: f.iconNerd, reading: f.reading, expressive: f.expressive },
             pixelSize: { smallest: px.smallest, smaller: px.smaller, smallie: px.smallie, small: px.small, normal: px.normal,
-                large: px.large, larger: px.larger, huge: px.huge, hugeass: px.hugeass, title: px.title, display: px.display,
+                large: px.large, larger: px.larger, huge: px.huge, gigantic: px.gigantic, title: px.title, display: px.display,
                 caption: px.caption, bodySmall: px.bodySmall, body: px.body, titleSmall: px.titleSmall, titleMedium: px.titleMedium },
             fontScale: root.fontScale,
             spacing: { xxs: root.spacing.xxs, xs: root.spacing.xs, s: root.spacing.s, m: root.spacing.m, l: root.spacing.l, xl: root.spacing.xl },

@@ -5,7 +5,7 @@
 # ~/.config/quickshell/nexus/scripts/colors/presets.json (nexusos catppuccin dracula rosepine nord gruvbox
 # tokyonight everforest ink: fixed official hex values, no wallpaper analysis) | accent:#rrggbb.
 # The single colour pipeline stays switchwall.sh -> matugen templates -> applycolor.sh -> apply-app-theme.sh;
-# this is the stable entry point for the Settings picker / Theme service (scratchpad/themes/APP-HOOKS.md).
+# this is the stable entry point for the Settings picker / Theme service.
 # Idempotent: a palette that is already active and rendered returns at once (exit 0, nothing written).
 set -uo pipefail
 export PATH="$HOME/.local/bin:$PATH"

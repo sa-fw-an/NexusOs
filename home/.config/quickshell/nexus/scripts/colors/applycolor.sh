@@ -9,7 +9,7 @@ CACHE_DIR="$XDG_CACHE_HOME/quickshell"
 STATE_DIR="$XDG_STATE_HOME/quickshell"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-term_alpha=100 #Set this to < 100 make all your terminals transparent
+term_alpha=100 # Below 100 makes all terminals transparent
 if [ ! -d "$STATE_DIR"/user/generated ]; then
   mkdir -p "$STATE_DIR"/user/generated
 fi
@@ -66,7 +66,7 @@ PYK
   if ! pgrep -f kitty >/dev/null; then
     return
   fi
-  pkill -USR1 -x kitty || true # C25: one signal to every kitty, no word-split pid list
+  pkill -USR1 -x kitty || true # one signal to every kitty, no word-split pid list
 }
 
 apply_anyterm() {
@@ -109,7 +109,7 @@ else
   apply_term &
 fi
 
-# apply_qt & # Qt theming is already handled by kde-material-colors
+# Qt colours come from nexus-qt.py (see switchwall.sh)
 
 # btop follows the palette (~/.config/btop/themes/nexus.theme, reloaded with SIGUSR2; no-op when unchanged)
 python3 "$XDG_CONFIG_HOME/nexusos/theme/nexus-btop.py" >/dev/null 2>&1 &

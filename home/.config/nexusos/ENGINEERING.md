@@ -1,7 +1,6 @@
 # NexusOS engineering conventions
 
-How NexusOS code is laid out, written, linted and deployed. These rules are copied from proven sources, not
-invented: Qt's own QML docs, the Quickshell guide, and the Quickshell shells that do this well
+How NexusOS code is laid out, written, linted and deployed. These rules come from proven sources: Qt's own QML docs, the Quickshell guide, and the Quickshell shells that do this well
 (caelestia-dots/shell, DankMaterialShell, basecamp/omarchy, end-4/dots-hyprland, noctalia). Each rule names its source.
 Read this together with `DESIGN.md` (look) and `CREDITS.md` (provenance).
 
@@ -17,8 +16,8 @@ Read this together with `DESIGN.md` (look) and `CREDITS.md` (provenance).
 | `nexus/scripts/` | Shell/Python helpers called by services through `Process`. |
 | `~/.config/quickshell/{spotlight,mission}/` | Separate Quickshell configs (own daemons). They can't import nexus singletons, so they read tokens through `Tokens.qml`. |
 | `~/.config/hypr/` | Hyprland **Lua** config: `hyprland/*.lua` (upstream defaults), `custom/*.lua` (NexusOS). |
-| `~/.local/bin/nexus-*` | NexusOS command-line tools (smoke test, lint, update, shot mode, late start ...). |
-| `~/.config/nexusos/` | Docs (`DESIGN`, `DONE`, `ENGINEERING`, `CREDITS`), `config.json`, theme scripts, `lint-baseline.tsv`. |
+| `~/.local/bin/nexus-*` | NexusOS command-line tools (smoke test, lint, update, late start ...). |
+| `~/.config/nexusos/` | Docs (`DESIGN`, `ENGINEERING`, `CREDITS`), `config.json`, theme scripts, `lint-baseline.tsv`. |
 
 ## 2. QML conventions
 
@@ -81,7 +80,7 @@ Read this together with `DESIGN.md` (look) and `CREDITS.md` (provenance).
 17. **Format**: `qmlformat -i File.qml` with the existing `nexus/.qmlformat.ini`, **only on files you are already
     changing** (a mass reformat hides the real change).
 18. **File size**: a file over ~800 lines or ~40 functions gets split by feature into a folder of components plus a
-    service. Caelestia's launcher is 15 files and 1 640 lines; NexusOS Spotlight is one 2 639-line file.
+    service. Caelestia's launcher is 15 files and 1 640 lines; NexusOS Spotlight is not split yet.
 
 ## 3. Shell conventions (`nexus-*`, `scripts/*.sh`, hypr scripts)
 
@@ -144,13 +143,13 @@ Sources: [Google Shell Style Guide](https://google.github.io/styleguide/shellgui
 nexus-lint                      # everything: QML, shell, Lua, Python syntax, token leaks, secrets
 nexus-lint path/A.qml path/b.sh # only these files (quick)
 nexus-lint --only qml -v        # one section, every finding
-nexus-lint --update-baseline    # accept today's counts after a cleanup
+nexus-lint --update-baseline    # accept the present counts after a cleanup
 ```
 - **QML**: runs `qmllint` over a generated `qs.*` module tree (what Quickshell builds at run time), with the
   per-config `.qmllint.ini`. It filters the same Quickshell metadata false positives as caelestia's `lint.yml`.
 - **Shell**: `shellcheck` with DMS's exclusions. **Lua**: `luacheck` with `~/.config/hypr/.luacheckrc`, falling back to
   `luac -p`. **Python**: syntax only, writes nothing.
-- **Tokens**: the consistency audit's literal patterns (HEX, RADIUS, FONTPX ...). **Secrets**: API keys and private keys
+- **Tokens**: literal colours, radii and font sizes (HEX, RADIUS, FONTPX ...). **Secrets**: API keys and private keys
   in config or scripts (the value is never printed).
 - **Ratchet**: `~/.config/nexusos/lint-baseline.tsv` holds the count per (tool, category, file). If a count goes up,
   the run fails with exit 1; errors fail with exit 2. Fix the finding, or (only for a reviewed false positive)

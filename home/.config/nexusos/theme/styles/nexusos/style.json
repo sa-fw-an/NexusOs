@@ -1,4 +1,4 @@
 {
-  "_doc": "NexusOS (default): today's exact app look. Empty on purpose: every app file stays byte-identical to its base.",
+  "_doc": "NexusOS, the default look. Empty on purpose: every app file stays identical to its base.",
   "id": "nexusos", "name": "NexusOS"
 }

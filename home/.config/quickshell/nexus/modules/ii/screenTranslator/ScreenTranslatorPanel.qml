@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Wayland
 
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.utils
 import qs.modules.common.widgets
 import qs.services
@@ -82,7 +83,7 @@ PanelWindow {
         }
 
         onWheel: event => {
-            const zoomFactor = event.angleDelta.y > 0 ? 1.1 : 0.9;
+            const zoomFactor = Math.pow(1.1, ScrollUtils.valueDelta(event) / 120); // by the way covered, not per event
             const oldScale = root.scale;
             const newScale = Math.min(Math.max(0.1, oldScale * zoomFactor), 5);
 

@@ -1,7 +1,6 @@
 #!/bin/bash
 # nexus-drive-automount: mount USB sticks, SD cards and other removable drives when they are plugged in, and say so
 # with a notification that can open or eject the drive (GNOME: automount + "Drive connected" with Open / Eject).
-# Nothing did this on NexusOS: a USB stick only showed up unmounted in Nautilus' sidebar.
 #
 # Adapted from Omarchy bin/omarchy-drive-automount (MIT, basecamp/omarchy): a gdbus monitor on UDisks2 + bash instead
 # of udiskie (a ~23 MiB Python daemon). Mounts filesystems with HintAuto=true and HintIgnore=false (removable media;

@@ -27,7 +27,6 @@ else
     B64FLAGS="-w0"
 fi
 B64DATA="$(base64 $B64FLAGS "$RESIZED_IMG_PATH")"
-# echo $B64DATA
 
 # Prepare request data
 payload='{
@@ -51,7 +50,6 @@ payload='{
         "temperature": 0
     }
 }'
-# echo "$payload" | jq
 
 # Make the request
 response=$(curl "https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent" \
@@ -59,7 +57,6 @@ response=$(curl "https://generativelanguage.googleapis.com/v1beta/models/${MODEL
 -H 'Content-Type: application/json' \
 -X POST \
 -d "$payload" 2> /dev/null)
-# echo "$response" | jq
 
 # Write the result
 echo "$response" | jq -r '.candidates[0].content.parts[0].text'

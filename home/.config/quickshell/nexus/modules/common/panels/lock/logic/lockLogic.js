@@ -1,6 +1,6 @@
 .pragma library
 // Decisions of the lock screen, without a desktop (tests: ~/.config/nexusos/tests/lock)
-// and, with the real LockContext.qml, by tst_lock.qml there. Any doubt means: stay locked.
+// and, with the real LockContext.qml, by lock.cases.qml there. Any doubt means: stay locked.
 
 // Every lock has its own number (epoch). A check (finger or password) keeps the number it was started under;
 // its answer counts only while that same lock is up and nobody has been let in yet.

@@ -1,7 +1,7 @@
 #!/bin/bash
 # nexus-mount-image FILE...: open a disk image (.iso, .img) by mounting it read-only and showing it in Files.
-# GNOME's gnome-disk-image-mounter behaviour (double-click an ISO = it appears as a drive); NexusOS had no
-# app for ISO/IMG files at all. udisksctl loop-setup + mount; Arch's udisks2 policy asks for the admin password once
+# GNOME's gnome-disk-image-mounter: a double click on an ISO shows it as a drive.
+# udisksctl loop-setup + mount; Arch's udisks2 policy asks for the admin password once
 # (loop-setup = auth_admin_keep), through the shell's polkit dialog.
 for f in "$@"; do
     # only a file:// address is percent-encoded; a plain path may contain a real "%" or "\"

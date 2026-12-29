@@ -17,6 +17,6 @@ QtObject {
     property bool hasMenu: false
     property var altAction: null
 
-    // Allow stuff like Processes to be declared freely
+    // Allow objects such as Process to be declared freely
     default property list<QtObject> data
 }

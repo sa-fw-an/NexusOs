@@ -40,7 +40,7 @@ struct nx_mon_stats {
 struct nx_mon {
 	struct nx_session *s;
 	int idx;
-	char name[16]; /* RDP-1, RDP-2 (other agents rely on these names) */
+	char name[16]; /* RDP-1, RDP-2 (other parts of NexusOS rely on these names) */
 	struct nx_output *out;
 	bool created;
 	struct nx_layout_mon l;

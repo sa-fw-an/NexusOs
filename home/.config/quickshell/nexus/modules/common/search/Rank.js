@@ -2,7 +2,6 @@
 // How well a name fits what somebody typed. Used by the search in Settings and by Spotlight, which has the same file
 // (spotlight/Rank.js): whole words and names first, then the words people know from Windows and macOS, then beginnings of
 // words, then descriptions. Letters in the middle of another word ("date" in "Updates") count only when nothing else fits.
-// The words and their expected first result are checked by tests/search.
 
 // lower case, no accents, "Wi-Fi" = "wifi", everything that is not a letter or number is a space
 let _memo = {};

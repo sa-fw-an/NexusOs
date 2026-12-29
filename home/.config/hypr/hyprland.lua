@@ -1,5 +1,5 @@
 -- This file sources other files in `hyprland` and `custom` folders
--- You wanna add your stuff in files in `custom`
+-- Your own additions belong in the files in `custom`
 
 -- Internal stuff --
 require("hyprland.lib")

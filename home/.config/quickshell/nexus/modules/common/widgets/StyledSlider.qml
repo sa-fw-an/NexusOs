@@ -10,8 +10,8 @@ import QtQuick.Layouts
 
 /**
  * Material 3 slider. See https://m3.material.io/components/sliders/overview
- * It doesn't exactly match the spec because it does not make sense to have stuff on a computer that is this large.
- * Should be at 3/4 scale...
+ * The sizes in the spec are meant for touch screens and are too large on a computer.
+ * This one is drawn at about 3/4 of them.
  */
 
 Slider {

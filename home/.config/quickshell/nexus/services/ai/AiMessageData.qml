@@ -1,7 +1,7 @@
 import QtQuick;
 
 /**
- * Represents a message in an AI conversation. (Kind of) follows the OpenAI API message structure.
+ * Represents a message in an AI conversation. Largely follows the OpenAI API message structure.
  */
 QtObject {
     property string role

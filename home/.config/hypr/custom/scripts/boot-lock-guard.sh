@@ -1,5 +1,5 @@
 #!/bin/bash
-# NexusOS boot lock guard. The session autologins and the NexusOS shell locks
+# NexusOS boot lock guard. The session logs in automatically and the NexusOS shell locks
 # itself at startup (lock.launchOnStartup). Meanwhile the session splash
 # (qs -c nexus-splash, drawn above the lock) continues the boot animation.
 # Once the lock is up and has had a moment to draw, the splash is told to fade

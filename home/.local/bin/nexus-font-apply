@@ -29,7 +29,7 @@ for v in 3 4; do
     sed "s|^gtk-font-name=.*|gtk-font-name=$MAIN Medium $SIZE|" "$f" | write_if_changed "$f"
 done
 
-# fontconfig generics (hunt/apps2): Electron/Chromium UI (VS Code, Brave menus), web pages asking for `system-ui`,
+# fontconfig generics: Electron/Chromium UI (VS Code, Brave menus), web pages asking for `system-ui`,
 # and anything asking for `monospace` got Noto Sans / Noto Sans Mono, not the NexusOS fonts. Pattern: Omarchy
 # config/fontconfig/fonts.conf (monospace alias) + GNOME (system-ui = interface font). sans-serif/serif stay Noto
 # (web text coverage).

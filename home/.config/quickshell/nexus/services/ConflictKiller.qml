@@ -12,7 +12,7 @@ Singleton {
     property string killDialogQmlPath: FileUtils.trimFileProtocol(Quickshell.shellPath("killDialog.qml"))
 
     function load() {
-        // dummy to force init
+        // called at the start, so that the singleton exists
     }
 
     Component.onCompleted: if (Config.ready) checkConflictsProc.running = true

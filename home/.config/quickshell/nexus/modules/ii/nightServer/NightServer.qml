@@ -71,7 +71,7 @@ Scope {
             try { root.lidClosed = JSON.parse(text()).lid_closed === true; } catch (e) {}
         }
     }
-    property bool forced: false // `ipc call nightServer preview on` (design / QA)
+    property bool forced: false // `ipc call nightServer preview on` (preview)
     readonly property bool enabled: Config.options.nightServer?.enable ?? true
     // input ends either trigger by itself: the idle monitors stop being idle
     readonly property bool byLid: root.lidClosed && idleLid.isIdle
@@ -144,7 +144,7 @@ Scope {
             visible: win.wanted || scene.opacity > 0
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
-            // the desktop: under every window, never over one (the QA preview shows it on top, still input-free)
+            // the desktop: under every window, never over one (the preview shows it on top, still input-free)
             WlrLayershell.layer: root.forced ? WlrLayer.Overlay : WlrLayer.Bottom
             WlrLayershell.namespace: "nexus-night-server"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -361,7 +361,7 @@ Scope {
                 idle10: idleLong.isIdle, idleLid: idleLid.isIdle, idle3: idleShort.isIdle, events: root.events.length,
                 pulse: { active: CookiePulse.active, bass: Math.round(CookiePulse.bass * 100) / 100, consumers: CookiePulse.consumers, low: CookiePulse.debugLow } });
         }
-        // QA / design: show the scene now (any input still ends it)
+        // preview: show the scene now (any input still ends it)
         function preview(on: string): string {
             root.forced = (on === "on" || on === "true" || on === "1");
             return root.forced ? "on" : "off";

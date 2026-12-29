@@ -225,7 +225,7 @@ Scope {
     // ---- NexusOS lock curtain ------------------------------------------------
     property bool curtainShown: false
     // Failsafe: while unlocked the curtain may only be up for a lock that is starting (or the 1.5 s
-    // QA preview). Anything else (a stuck fade, a lost timer) is unmapped within 2 s.
+    // preview). Anything else (a stuck fade, a lost timer) is unmapped within 2 s.
     property bool curtainKilled: false
     property bool curtainUp: false // any curtain window still mapped (set by the windows)
     Timer {
@@ -353,7 +353,7 @@ Scope {
             root.previewShown = named || on === "on" || on === "true" || on === "1";
             return root.previewShown ? `on ${root.previewScreenName || ActiveScreen.name}` : "off";
         }
-        // QA: show the lock curtain alone for 1.5 s (never locks: the lock path isn't armed)
+        // preview: show the lock curtain alone for 1.5 s (never locks: the lock path isn't armed)
         function previewCurtain(): string {
             if (GlobalStates.screenLocked || curtainLockTimer.running) return "busy";
             root.curtainKilled = false;
@@ -437,8 +437,8 @@ Scope {
 
     GlobalShortcut {
         name: "lockFocus"
-        description: "Re-focuses the lock screen. This is because Hyprland after waking up for whatever reason"
-            + "decides to keyboard-unfocus the lock screen"
+        description: "Gives the lock screen the keyboard focus again; Hyprland can "
+            + "take it away when the computer wakes up"
 
         onPressed: {
             DateTime.refresh();

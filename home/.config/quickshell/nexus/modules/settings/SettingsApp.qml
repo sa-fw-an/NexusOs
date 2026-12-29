@@ -460,7 +460,7 @@ Item {
                                     anchors.centerIn: parent
                                     text: (Array.from(pc.realName || pc.user || "?")[0] ?? "?").toUpperCase() // code point, not half an emoji
                                     font.family: Appearance.font.family.title
-                                    font.pixelSize: Appearance.font.pixelSize.hugeass
+                                    font.pixelSize: Appearance.font.pixelSize.gigantic
                                     color: Appearance.colors.colOnPrimaryContainer
                                 }
                             }

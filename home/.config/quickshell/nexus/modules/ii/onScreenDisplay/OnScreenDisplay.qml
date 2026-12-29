@@ -34,7 +34,7 @@ Scope {
         },
     ]
 
-    // ---- remainder: microphone mute, Caps / Num Lock and keyboard layout had feedback only in
+    // ---- microphone mute, Caps / Num Lock and keyboard layout had feedback only in
     // the bar's Dynamic Island, so nothing showed with the bar hidden or vertical. Same events as the island
     // (DynamicIsland.qml), shown here as a text OSD whenever the island does not own the OSD
     // (caelestia modules/osd microphone OSD, noctalia Modules/OSD LockKey type).
@@ -305,7 +305,7 @@ Scope {
                                     MaterialSymbol {
                                         id: protectionMessageIcon
                                         text: "dangerous"
-                                        iconSize: Appearance.font.pixelSize.hugeass
+                                        iconSize: Appearance.font.pixelSize.gigantic
                                         color: Appearance.m3colors.m3onError
                                     }
                                     StyledText {

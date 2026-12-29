@@ -16,7 +16,7 @@ Item {
 
     property real valueIndicatorVerticalPadding: 9
     property real valueIndicatorLeftPadding: 10
-    property real valueIndicatorRightPadding: 20 // An icon is circle ish, a column isn't, hence the extra padding
+    property real valueIndicatorRightPadding: 20 // An icon is round and a column is not, hence the extra padding
 
     implicitWidth: Appearance.sizes.osdWidth + 2 * Appearance.sizes.elevationMargin
     implicitHeight: valueIndicator.implicitHeight + 2 * Appearance.sizes.elevationMargin
@@ -36,7 +36,7 @@ Item {
         implicitWidth: valueRow.implicitWidth
         implicitHeight: valueRow.implicitHeight
 
-        RowLayout { // Icon on the left, stuff on the right
+        RowLayout { // Icon on the left, name and value on the right
             id: valueRow
             Layout.margins: Appearance.spacing.s
             anchors.fill: parent
@@ -71,7 +71,7 @@ Item {
                 
                 }
             }
-            ColumnLayout { // Stuff
+            ColumnLayout { // Name, value and bar
                 Layout.alignment: Qt.AlignVCenter
                 Layout.rightMargin: valueIndicatorRightPadding
                 spacing: Appearance.spacing.xs

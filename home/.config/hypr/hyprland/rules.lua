@@ -51,7 +51,7 @@ hl.window_rule({match = {class = "^(Zotero)$" },                             flo
 hl.window_rule({match = {class = "^(Zotero)$" },                             size = {"(monitor_w*0.45)", "(monitor_h*0.45)"} })
 
 -- Move
--- kde-material-you-colors spawns a window when changing dark/light theme. This is to make sure it doesn't interfere at all.
+-- kde-material-you-colors spawns a window when changing dark/light theme. This is to keep it out of the way.
 hl.window_rule({match = {class = "^(plasma-changeicons)$" }, float = true})
 hl.window_rule({match = {class = "^(plasma-changeicons)$" }, no_initial_focus = true})
 hl.window_rule({match = {class = "^(plasma-changeicons)$" }, move = {999999, 999999}})
@@ -134,5 +134,5 @@ hl.layer_rule({ match = { namespace = "quickshell:verticalBar" }, animation = "s
 hl.layer_rule({ match = { namespace = "quickshell:osk" }, order = -1})
 hl.layer_rule({ match = { namespace = "quickshell:wallpaperSelector" }, animation = "slide top"})
 
--- Launchers need to be FAST
+-- Launchers appear without a delay
 hl.layer_rule({ match = { namespace = "gtk4-layer-shell" }, no_anim = true})

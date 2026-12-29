@@ -371,7 +371,6 @@ set_thumbnail_path() {
 
 categorize_wallpaper() {
     img_cat=$("$SCRIPT_DIR/../ai/gemini-categorize-wallpaper.sh" "$1")
-    # notify-send "Wallpaper category" "$img_cat"
     echo "$img_cat" > "$STATE_DIR/user/generated/wallpaper/category.txt"
 }
 
@@ -477,7 +476,7 @@ switch() {
                 generate_colors_material_args=(--path "$thumbnail")
                 create_restore_script "$video_path"
             else
-                echo "Cannot create image to colorgen"
+                echo "Cannot take a picture from the video for the colors"
                 remove_restore
                 exit 1
             fi

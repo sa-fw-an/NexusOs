@@ -84,14 +84,13 @@ Item {
         }
     }
 
-    // TabBar doesn't allow tabs to be of different sizes. That's what I thought...
-    // We use it only for the logic and draw stuff manually
+    // TabBar lays out its own tabs, so it is used only for the logic and the visible tabs are drawn here
     TabBar {
         id: tabBar
         z: -1
         background: null
         Repeater {
-            // This is to fool the TabBar that it has tabs so it does the indices properly
+            // Invisible tabs that give the TabBar the right number of indices
             model: root.tabButtonList.length
             delegate: TabButton {
                 background: null

@@ -1,5 +1,5 @@
 .pragma library
-// When the Dock makes room: tests/windows.test.mjs.
+// When the Dock makes room: tests/window-dock.test.mjs.
 // The rule: the Dock comes or goes only on an answer of Hyprland that was asked for after the last event. Answers and events
 // arrive in any order, so an older one can still show the picture from before; acting on it made the Dock leave, come back and
 // leave again. Until the right answer is there, everything stays as it is.

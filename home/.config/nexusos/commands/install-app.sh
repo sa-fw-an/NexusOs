@@ -2,7 +2,7 @@
 # @title Install apps
 # @icon download
 # @mode terminal
-# there was no way to install software from the shell (no Software / App Store). Pick packages from the
+# Pick packages from the
 # system repositories with a fuzzy finder (Tab picks several), see each description, then install them.
 # Adapted from Omarchy bin/omarchy-pkg-install (MIT, basecamp/omarchy).
 P="$HOME/.local/bin/nexus-pkg"

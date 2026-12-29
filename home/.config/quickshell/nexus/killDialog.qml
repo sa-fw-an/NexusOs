@@ -30,7 +30,7 @@ ApplicationWindow {
     onClosing: {
         Qt.quit()
     }
-    title: Translation.tr("Shell conflicts killer")
+    title: Translation.tr("Shell conflicts")
 
     Component.onCompleted: {
         Config.readWriteDelay = 0;

@@ -1,4 +1,4 @@
--- crisp, Mac-like motion.
+-- Short, crisp motion.
 -- Springs are near-critically damped (zeta ~0.95): they start fast, settle softly with no visible
 -- wobble and are ~90% done in ~150 ms, fully settled in ~250 ms. They are velocity-aware, so an
 -- interrupted animation (e.g. reopening a closing window) stays fluid.
@@ -10,7 +10,7 @@ hl.curve("nxGentle", { type = "spring", mass = 1, stiffness = 260, damping = 31,
 hl.curve("nxFade",   { type = "bezier", points = { { 0.25, 0.1 }, { 0.25, 1.0 } } }) -- ease (CSS default)
 hl.curve("nxOut",    { type = "bezier", points = { { 0.2, 0.0 }, { 0.0, 1.0 } } })   -- exits: ease-out, starts immediately
 
--- P2 (NexusOS motion): base speeds (Hyprland speed = deciseconds). NX_ANIM_APPLY(scale) re-registers every
+-- Base speeds (Hyprland speed = deciseconds). NX_ANIM_APPLY(scale) re-registers every
 -- animation with speed x scale, so Settings > Typography & motion > Animation speed slows / speeds windows and
 -- workspaces with the shell (one tempo). settings-ui.lua calls it at startup; Settings calls it live (hyprctl eval).
 -- Reduce motion is separate: animations.enabled = false (Settings, HyprSettings.setReduceMotion).
@@ -48,7 +48,7 @@ function NX_ANIM_APPLY(scale)
 end
 NX_ANIM_APPLY(NX_ANIM_SCALE or 1)
 
--- keep 60 fps on the Intel UHD 620: lighter blur (looks the same on glass), smooth resizes/drags
+-- keep 60 fps on integrated graphics: lighter blur (looks the same on glass), smooth resizes/drags
 hl.config({
     decoration = { blur = { size = 8, passes = 2 }, shadow = { range = 16 } },
     misc = { animate_manual_resizes = true, animate_mouse_windowdragging = false },

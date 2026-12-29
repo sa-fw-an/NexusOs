@@ -63,7 +63,7 @@ Item {
             verticalCenter: parent.verticalCenter
         }
         height: 28
-        radius: Appearance.rounding.verysmall // flat box, not a pill (user style)
+        radius: Appearance.rounding.verysmall // flat box, not a pill
         color: root.cardHere && MediaIsland.open ? Appearance.colors.colSecondaryContainer
             : mouseArea.containsMouse ? Appearance.colors.colLayer1Hover
             : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)

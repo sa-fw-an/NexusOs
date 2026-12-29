@@ -61,7 +61,7 @@ Canvas { // Visualizer
     }
 
     layer.enabled: true
-    layer.effect: MultiEffect { // Blur a bit to obscure away the points
+    layer.effect: MultiEffect { // a light blur hides the single points
         source: root
         saturation: 0.2
         blurEnabled: true

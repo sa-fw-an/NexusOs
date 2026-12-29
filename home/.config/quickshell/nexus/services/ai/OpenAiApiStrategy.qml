@@ -44,7 +44,7 @@ ApiStrategy {
             return { finished: true };
         }
         
-        // Real stuff
+        // The data itself
         try {
             const dataJson = JSON.parse(cleanData);
 

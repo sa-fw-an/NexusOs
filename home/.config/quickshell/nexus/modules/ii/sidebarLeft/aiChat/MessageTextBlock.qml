@@ -40,7 +40,6 @@ ColumnLayout {
 
     function renderLatex() {
         // Regex for $...$, $$...$$, \[...\]
-        // Note: This is a simple approach and may need refinement for edge cases
         let regex = /(\$\$([\s\S]+?)\$\$)|(\$([^\$]+?)\$)|(\\\[((?:.|\n)+?)\\\])|(\\\(([\s\S]+?)\\\))/g;
         let match;
         while ((match = regex.exec(segmentContent)) !== null) {

@@ -1,7 +1,7 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 
-// Took many bits from https://github.com/caelestia-dots/shell (GPLv3)
+// Parts taken from https://github.com/caelestia-dots/shell (GPLv3)
 
 import Quickshell
 import Quickshell.Io
@@ -115,7 +115,7 @@ Singleton {
     }
 
     function changePassword(network: WifiAccessPoint, password: string, username = ""): void {
-        // TODO: enterprise wifi with username
+        // Enterprise Wi-Fi with a user name is not supported here
         root.joinWifi(network, password);
     }
 
@@ -358,7 +358,7 @@ Singleton {
         })
         stdout: StdioCollector {
             onStreamFinished: {
-                const PLACEHOLDER = "STRINGWHICHHOPEFULLYWONTBEUSED";
+                const PLACEHOLDER = "__ESCAPED_COLON__";
                 const rep = new RegExp("\\\\:", "g");
                 const rep2 = new RegExp(PLACEHOLDER, "g");
 

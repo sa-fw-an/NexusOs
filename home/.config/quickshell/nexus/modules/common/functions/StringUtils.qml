@@ -5,7 +5,7 @@ Singleton {
     id: root
 
     /**
-     * Formats a string according to the args that are passed inc
+     * Formats a string according to the args that are passed in
      * @param { string } str
      * @param  {...any} args
      * @returns { string }
@@ -170,11 +170,11 @@ Singleton {
         title = title.replace(/^ *\([^)]*\) */g, " "); // Round brackets
         title = title.replace(/^ *\[[^\]]*\] */g, " "); // Square brackets
         title = title.replace(/^ *\{[^\}]*\} */g, " "); // Curly brackets
-        // Japenis brackets
+        // Japanese brackets
         title = title.replace(/^ *【[^】]*】/, ""); // Touhou
-        title = title.replace(/^ *《[^》]*》/, ""); // ??
-        title = title.replace(/^ *「[^」]*」/, ""); // OP/ED thingie
-        title = title.replace(/^ *『[^』]*』/, ""); // OP/ED thingie
+        title = title.replace(/^ *《[^》]*》/, ""); // Album or series
+        title = title.replace(/^ *「[^」]*」/, ""); // Opening and ending songs
+        title = title.replace(/^ *『[^』]*』/, ""); // Opening and ending songs
 
         return title.trim();
     }

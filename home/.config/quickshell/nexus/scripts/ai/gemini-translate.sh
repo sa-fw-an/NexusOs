@@ -43,7 +43,6 @@ payload=$(jq -n \
         }
     }'
 )
-# echo "$payload" | jq
 
 # Get API key
 API_KEY=$(secret-tool lookup 'application' 'nexusos' | jq -r '.apiKeys.gemini')
@@ -54,7 +53,7 @@ if [[ -z "$API_KEY" || "$API_KEY" == null ]]; then
 fi
 
 # Notify start
-notify-send "Translation started" "Will take 2 minutes, and you'll be notified when it's done, so feel free to do something else in the meantime." -a "$NOTIFICATION_APP_NAME"
+notify-send "Translation started" "This takes about 2 minutes. You get a message when it is done." -a "$NOTIFICATION_APP_NAME"
 
 # Make the request
 response=$(curl "https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent" \
@@ -62,7 +61,6 @@ response=$(curl "https://generativelanguage.googleapis.com/v1beta/models/${MODEL
 -H 'Content-Type: application/json' \
 -X POST \
 -d "$payload" 2> /dev/null)
-# echo "$response" | jq
 
 # Write the result
 target="${TRANSLATIONS_TARGET_DIR}/${TARGET_LOCALE}.json"
@@ -73,4 +71,4 @@ if ! jq -r '.candidates[0].content.parts[0].text // empty' <<<"$response" > "$ta
 fi
 mv "$target.tmp" "$target"
 "$HOME/.local/bin/nexus-config-set" language.ui "$(jq -n --arg v "$TARGET_LOCALE" '$v')"
-notify-send "Translation complete" "Enjoy! In case you wanna refine it, the file is in ${TRANSLATIONS_TARGET_DIR}/${TARGET_LOCALE}.json" -a "$NOTIFICATION_APP_NAME"
+notify-send "Translation complete" "To refine it, edit ${TRANSLATIONS_TARGET_DIR}/${TARGET_LOCALE}.json" -a "$NOTIFICATION_APP_NAME"

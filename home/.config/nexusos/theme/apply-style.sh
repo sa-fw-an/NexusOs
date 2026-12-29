@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # apply-style.sh <style> [--force] [--quiet]
 # apply the APP layer of a style (kitty, btop, fastfetch, GTK 3/4, Qt fonts, Hyprland look + hyprbars).
-# Styles: nexusos (default, today's exact look) | ink | terminal | glass | pastel | tiles | pixel
+# Styles: nexusos (default, the standard look) | ink | terminal | glass | pastel | tiles | pixel
 #         = the folders in ~/.config/nexusos/theme/styles/ (Omarchy-style packages: style.json + gtk.css).
-# Contract (scratchpad/themes/APP-HOOKS.md): idempotent, atomic writes, exit 0 = applied (or already applied),
+# Contract: idempotent, atomic writes, exit 0 = applied (or already applied),
 # 2 = unknown style, 1 = failed. Prints "changed <target>" lines. Never reloads Hyprland: hyprctl eval only.
 # Colours are not touched here (apply-palette.sh); the shell's Theme service calls both.
 set -uo pipefail

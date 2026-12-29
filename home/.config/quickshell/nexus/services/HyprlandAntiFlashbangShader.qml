@@ -17,7 +17,7 @@ Singleton {
     function enable() {
         HyprlandConfig.setMany({
             "decoration:screen_shader": root.shaderPath,
-            "debug:damage_tracking": 1, // Turn off dmg tracking to prevent wrong flashes. 1 = monitor only
+            "debug:damage_tracking": 1, // Turn off damage tracking to prevent wrong flashes. 1 = monitor only
         });
     }
 

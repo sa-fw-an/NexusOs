@@ -16,7 +16,7 @@ PopupWindow {
     property real popupBackgroundMargin: 0
 
     signal menuClosed
-    signal menuOpened(qsWindow: var) // Correct type is QsWindow, but QML does not like that
+    signal menuOpened(qsWindow: var) // the type is QsWindow, which QML does not accept here
 
     FrameTap { name: "menu" } // perfProbe frame counter
     color: "transparent"

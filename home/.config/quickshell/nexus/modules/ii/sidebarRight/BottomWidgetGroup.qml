@@ -79,7 +79,7 @@ Rectangle {
         }
     }
 
-    // The thing when collapsed
+    // Shown when collapsed
     RowLayout {
         id: collapsedBottomWidgetGroupRow
         opacity: collapsed ? 1 : 0
@@ -114,14 +114,13 @@ Rectangle {
             property int remainingTasks: Todo.list.filter(task => !task.done).length
             Layout.margins: Appearance.spacing.s
             Layout.leftMargin: 0
-            // text: `${DateTime.collapsedCalendarFormat}   •   ${remainingTasks} task${remainingTasks > 1 ? "s" : ""}`
             text: Translation.tr("%1   •   %2 tasks").arg(DateTime.collapsedCalendarFormat).arg(remainingTasks)
             font.pixelSize: Appearance.font.pixelSize.large
             color: Appearance.colors.colOnLayer1
         }
     }
 
-    // The thing when expanded
+    // Shown when expanded
     RowLayout {
         id: bottomWidgetGroupRow
 

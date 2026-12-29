@@ -293,10 +293,10 @@ function NXD.apply(opts)
 end
 
 -- Lid closed and the panel is the only screen: blank it (DPMS), the system keeps running.
--- input from Remote Desktop must not wake the panel behind a closed lid (misc.*_enables_dpms woke EVERY
+-- input from Remote Desktop must not wake the panel behind a closed lid (misc.*_enables_dpms woke every
 -- output, so eDP-1 rendered the whole desktop: GPU +5-7 %). Off while the lid is closed, back on when it opens.
 -- No idle blank listener exists (hypridle.conf), so the closed lid is the only DPMS-off source.
--- nexus-shotmode (~/.local/bin) turns the panel on for screenshots on purpose: its flag file wins until "off".
+-- A flag file keeps the panel on for screenshots until it says "off".
 NXD.shotmode_file = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/nexus-shotmode"
 function NXD.shotmode() return is_file_exists(NXD.shotmode_file) end
 function NXD.input_wake()

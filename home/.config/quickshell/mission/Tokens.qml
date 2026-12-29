@@ -123,12 +123,12 @@ Singleton {
         return r
     }
     readonly property var pixelSize: Object.assign({ smallest: 12, smaller: 12, smallie: 13, small: 15, normal: 16, large: 17,
-                                                     larger: 19, huge: 22, hugeass: 23, title: 22 }, t.tj?.pixelSize ?? {})
+                                                     larger: 19, huge: 22, gigantic: 23, title: 22 }, t.tj?.pixelSize ?? {})
     readonly property var size: Object.assign({ header: 48, control: 34, field: 36, navRow: 40 }, t.tj?.size ?? {})
     // ---- motion: Appearance.motionScale from tokens.json (Settings > Typography & motion; 0 = Reduce
     // motion = instant). Same durations / curves as Appearance.animation.motion and animationCurves; use
     // Anim.qml / CAnim.qml, or ms(n) for a hand-tuned length (DMS Theme.motionMs, omarchy Style.duration).
-    // tokens.json motion: { scale, reduce, reducedFade, durations, curves } (nexus Appearance, since 12:16);
+    // tokens.json motion: { scale, reduce, reducedFade, durations, curves };
     // older files only have the top-level motionScale. Reduce motion (nexus rule): movement is instant,
     // opacity / colour keep a short linear fade of reducedFade ms (Anim.qml / CAnim.qml apply it).
     readonly property var tm: t.tj?.motion ?? ({})

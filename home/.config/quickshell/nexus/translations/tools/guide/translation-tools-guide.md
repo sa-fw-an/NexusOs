@@ -24,7 +24,7 @@ This suite is used to manage project translation files, automatically extract tr
 
 ```bash
 # Enter the tools directory
-cd .config/quickshell/translations/tools
+cd .config/quickshell/nexus/translations/tools
 
 # Show help
 ./manage-translations.sh --help
@@ -51,8 +51,8 @@ cd .config/quickshell/translations/tools
 Or run from the project root:
 ```bash
 # Run from the project root
-.config/quickshell/translations/tools/manage-translations.sh status
-.config/quickshell/translations/tools/manage-translations.sh update
+.config/quickshell/nexus/translations/tools/manage-translations.sh status
+.config/quickshell/nexus/translations/tools/manage-translations.sh update
 ```
 
 ## Detailed Usage
@@ -75,7 +75,7 @@ Basic usage:
 ```
 
 Parameter description:
-- `--translations-dir`, `-t`: Translation files directory (default: `.config/quickshell/translations`)
+- `--translations-dir`, `-t`: Translation files directory (default: `.config/quickshell/nexus/translations`)
 - `--source-dir`, `-s`: Source code directory (default: `.config/quickshell`)
 - `--language`, `-l`: Specify the language code to process
 - `--extract-only`, `-e`: Only extract translatable texts
@@ -132,7 +132,7 @@ Parameter description:
 
 1. **Backup translation files**:
    ```bash
-   cp -r .config/quickshell/translations .config/quickshell/translations.backup
+   cp -r .config/quickshell/nexus/translations .config/quickshell/nexus/translations.backup
    ```
 
 2. **Clean unused keys**:
@@ -250,7 +250,6 @@ Example:
 1. **Backup is important**: The tool automatically creates backups before cleaning, but it is recommended to manually back up important files
 
 2. **Text extraction limitations**:
-   - ~~Only supports static strings, not dynamically constructed strings~~
    - Dynamic resources (such as variable concatenation or runtime-generated text) cannot be automatically extracted. You need to manually add them to the translation file and use the `/*keep*/` mark for ignore management.
    - Must use the `Translation.tr()` format
 
@@ -263,7 +262,7 @@ Example:
 ### Common Issues
 
 **Q: Text does not appear after adding Translation.tr?**
-A: You need to import the translation feature in your QML file using `import "root:/"`, otherwise the translation text will not be displayed correctly.
+A: You need to import the translation feature in your QML file using `import qs.services`, otherwise the translation text will not be displayed correctly.
 
 **Q: The number of extracted texts does not match expectations?**
 A: Check whether all translatable texts use the `Translation.tr()` format and ensure there are no dynamically constructed strings.
@@ -278,8 +277,8 @@ A: Restore from the automatically created backup file and check whether `Transla
 
 ```bash
 # Restore a single file
-cp .config/quickshell/translations/zh_CN.json.backup .config/quickshell/translations/zh_CN.json
+cp .config/quickshell/nexus/translations/zh_CN.json.backup .config/quickshell/nexus/translations/zh_CN.json
 
 # Restore all files
-cp .config/quickshell/translations.backup/* .config/quickshell/translations/
+cp .config/quickshell/nexus/translations.backup/* .config/quickshell/nexus/translations/
 ```

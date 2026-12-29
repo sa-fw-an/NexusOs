@@ -1,6 +1,6 @@
 /* nexus-rdp: screen capture interface (one session per output).
  * Implementations: capture_ext.c (ext-image-copy-capture-v1, damage-driven).
- * Planned: dmabuf zero-copy path, wlr-screencopy fallback, portal/pipewire. */
+ * Frames come as shm or as dmabuf (zero-copy). */
 #pragma once
 #include "common.h"
 

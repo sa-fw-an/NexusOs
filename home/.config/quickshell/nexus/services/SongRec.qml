@@ -23,7 +23,7 @@ Singleton {
         } else {
             recognizeMusicProc.running = !root.running
         }
-        musicReconizedProc.running = false
+        musicRecognizedProc.running = false
     }
 
     function toggleMonitorSource(source) {
@@ -52,9 +52,9 @@ Singleton {
                 subtitle: obj.track.subtitle,
                 url: obj.track.url
             }
-            musicReconizedProc.running = true
+            musicRecognizedProc.running = true
         } catch(e) {
-            Quickshell.execDetached(["notify-send", Translation.tr("Couldn't recognise music"), Translation.tr("Perhaps what you're listening to is too niche"), "-a", "Shell"])
+            Quickshell.execDetached(["notify-send", Translation.tr("Couldn't recognise music"), Translation.tr("This song may not be in the Shazam library."), "-a", "Shell"])
         }
     }
 
@@ -81,7 +81,7 @@ Singleton {
     }
 
     Process {
-        id: musicReconizedProc
+        id: musicRecognizedProc
         running: false
         command: [
             "timeout", "-s", "INT", "600", "notify-send", // INT: notify-send closes its notification, then exits

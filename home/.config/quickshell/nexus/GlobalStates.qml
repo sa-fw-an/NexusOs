@@ -9,7 +9,7 @@ Singleton {
     id: root
     signal settingsRequested(string page) // open the Settings window (modules/settings/SettingsWindow.qml), "" = last page
     property bool barOpen: true
-    // who hid the whole bar ("ipc" = a script/agent via `qs ipc call bar close|toggle`, "user" = a
+    // who hid the whole bar ("ipc" = a script via `qs ipc call bar close|toggle`, "user" = a
     // shortcut) and when. nexus-smoke reopens a bar hidden via IPC after 2 min; a user-hidden bar stays hidden.
     property string barHiddenBy: ""
     property real barHiddenAt: 0

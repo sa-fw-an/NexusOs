@@ -9,5 +9,5 @@ Kirigami.Icon {
     implicitHeight: implicitSize
 
     roundToIconSize: false
-    animated: true // It's just fading from one icon to another
+    animated: true // only a fade from one icon to the next
 }

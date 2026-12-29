@@ -213,17 +213,17 @@ ButtonMouseArea {
                     // The idea: over-stretch to occupied sides, animate this for a smooth transition.
                     //           masking already prevents wrong overlaps
                     Pill {
-                        property real undirectionalWidth: root.workspaceButtonWidth * wsBg.currentOccupied
+                        property real unidirectionalWidth: root.workspaceButtonWidth * wsBg.currentOccupied
                         property real undirectionalLength: root.workspaceButtonWidth * (1 + 0.5 * wsBg.previousOccupied + 0.5 * wsBg.nextOccupied) * currentOccupied
                         property real undirectionalOffset: (!wsBg.currentOccupied ? 0.5 : -0.5 * wsBg.previousOccupied) * root.workspaceButtonWidth
                         anchors.verticalCenter: root.vertical ? undefined : parent.verticalCenter
                         anchors.horizontalCenter: root.vertical ? parent.horizontalCenter : undefined
                         x: root.vertical ? 0 : undirectionalOffset
                         y: root.vertical ? undirectionalOffset : 0
-                        implicitWidth: root.vertical ? undirectionalWidth : undirectionalLength
-                        implicitHeight: root.vertical ? undirectionalLength : undirectionalWidth
+                        implicitWidth: root.vertical ? unidirectionalWidth : undirectionalLength
+                        implicitHeight: root.vertical ? undirectionalLength : unidirectionalWidth
 
-                        Behavior on undirectionalWidth {
+                        Behavior on unidirectionalWidth {
                             animation: Appearance.animation.elementMoveSmall.numberAnimation.createObject(this)
                         }
                         Behavior on undirectionalLength {
@@ -268,7 +268,7 @@ ButtonMouseArea {
                 radius: root.activeWorkspaceSize / 2
                 hover: root.containsMouse
                 press: root.containsPress
-                drag: true // There are too many layers so we need to force this to be a lil more opaque
+                drag: true // stronger tint: several layers lie on top of each other
                 contentColor: Appearance.colors.colPrimary
             }
         }
@@ -321,7 +321,7 @@ ButtonMouseArea {
                         }
 
                         animated: !wsApp.biggestWindow // Prevent the "image-missing" icon
-                        visible: false // Prevent dupe: the colorizer already copies the icon
+                        visible: false // Avoid a duplicate: the colorizer already copies the icon
 
                         source: wsApp.mainAppIconSource
                         implicitSize: NumberUtils.roundToEven(root.workspaceIconSize)
@@ -341,7 +341,7 @@ ButtonMouseArea {
                         diameter: appIcon.implicitSize
                     }
 
-                    Loader { // Somehow putting this multieffect in a loader prevents it from not showing up
+                    Loader { // in a Loader: the effect is not drawn otherwise
                         id: colorizer
                         anchors.fill: appIcon
                         sourceComponent: Colorizer {
@@ -384,17 +384,17 @@ ButtonMouseArea {
 
         sourceComponent: Pill {
             anchors.centerIn: parent
-            property real undirectionalWidth: root.activeWorkspaceSize
+            property real unidirectionalWidth: root.activeWorkspaceSize
             property real undirectionalLength: {
-                const base = root.workspaceButtonWidth * Math.min(1.35, wsModel.shownCount); // Who tf only configures only 2 workspaces shown anyway?
+                const base = root.workspaceButtonWidth * Math.min(1.35, wsModel.shownCount);
                 if (root.vertical)
                     return base;
-                return specialWsText.implicitWidth + undirectionalWidth;
+                return specialWsText.implicitWidth + unidirectionalWidth;
             }
             color: Appearance.colors.colPrimary
 
-            implicitWidth: root.vertical ? undirectionalWidth : undirectionalLength
-            implicitHeight: root.vertical ? undirectionalLength : undirectionalWidth
+            implicitWidth: root.vertical ? unidirectionalWidth : undirectionalLength
+            implicitHeight: root.vertical ? undirectionalLength : unidirectionalWidth
 
             StyledText {
                 id: specialWsText

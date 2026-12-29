@@ -259,7 +259,7 @@ PY
 }
 
 # ------------------------------------------------------------------ design-token leaks (QML literals)
-# Same patterns and exemptions as the consistency audit (audit-shell/REPORT.md §3): literals that
+# Literals that
 # should be Appearance / Tokens values. Informational; the baseline makes sure they only go down.
 lint_tokens() {
     python3 - "$QS" "$ROOT" "${FILES[@]+"${FILES[@]}"}" >> "$FIND" <<'PY'

@@ -11,14 +11,14 @@ import Quickshell.Hyprland
 /**
  * Provides access to some Hyprland data not available in Quickshell.Hyprland.
  *
- * NexusOS hot-path rewrite (2026-12-10), see ~/.config/nexusos/CREDITS.md:
+ * How it stays quick, see ~/.config/nexusos/CREDITS.md:
  *  - Event routing: each socket2 event marks only the data it can change dirty (clients, workspaces,
  *    monitors, layers). Routing table adapted from Caelestia services/Hypr.qml (GPL-3.0) and the fix
  *    proposed in end-4/dots-hyprland#3564.
  *  - Coalescing: one single-shot Timer (50 ms; 250 ms when only window titles changed) per burst.
  *  - Transport: one batched request on Hyprland's request socket ([[BATCH]]j/clients;j/monitors;...)
- *    instead of up to five `hyprctl` processes, the pattern NexusOS' own Mission Control (qs -c mission)
- *    has used since 2026-11. Falls back to `hyprctl` processes if the socket fails.
+ *    instead of up to five `hyprctl` processes, as Mission Control does (qs -c mission).
+ *    Falls back to `hyprctl` processes if the socket fails.
  *  - Unchanged replies are not re-assigned, so bindings over windowList/monitors don't re-run.
  *  - Per-workspace maps (clients, biggest window) are computed once per update.
  * Public API unchanged.
@@ -87,7 +87,7 @@ Singleton {
         onLoadFailed: root.savedDeskNames = ({})
     }
 
-    // Convenient stuff
+    // Convenience functions
 
     function hyprlandClientsForWorkspace(workspace) {
         return root.clientsByWorkspace[workspace] ?? [];
@@ -152,7 +152,7 @@ Singleton {
             root.markDirty({ clients: true, workspaces: true, monitors: true }, 0); return;
         case "monitoradded": case "monitorremoved": case "configreloaded":
             root.markDirty({ clients: true, workspaces: true, monitors: true, layers: true }, 0); return;
-        default: // unknown event: refresh what the old code refreshed, minus layers
+        default: // unknown event: refresh everything except the layers
             root.markDirty({ clients: true, workspaces: true, monitors: true }, 0);
         }
     }

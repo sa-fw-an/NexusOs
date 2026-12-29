@@ -9,7 +9,7 @@ import qs.modules.common.widgets
 GroupButton {
     id: root
     
-    // Info to be passed to by repeater
+    // Set by the repeater
     required property int buttonIndex
     required property var buttonData
     required property bool expandedSize
@@ -35,7 +35,7 @@ GroupButton {
     // Edit mode state
     property bool editMode: false
 
-    // Sizing shenanigans
+    // Sizing
     baseWidth: root.baseCellWidth * cellSize + cellSpacing * (cellSize - 1)
     baseHeight: root.baseCellHeight
     enableImplicitWidthAnimation: !editMode && root.mouseArea.containsMouse

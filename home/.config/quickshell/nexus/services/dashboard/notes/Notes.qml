@@ -33,7 +33,7 @@ Singleton {
         onLoadFailed: error => { if (error === FileViewError.FileNotFound) { root.ready = true; root.takeOld(); } }
         onSaved: if (root.taking && `\n${file.onDisk}\n`.includes(`\n${root.taking}\n`)) { root.taking = ""; oldFile.retire(); }
     }
-    // the overlay had a note of its own until 2026-12: it goes below this one
+    // the overlay had a note of its own in older versions: it goes below this one
     property string taking: ""
     property bool looked: false
     OldFile { id: oldFile; path: Directories.notesPath }

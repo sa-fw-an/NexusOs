@@ -1,6 +1,6 @@
 #!/bin/bash
-# Run nexus-rdpd in the foreground against the live Hyprland session (dev/testing only;
-# no autostart yet). Stops by itself after MINUTES (default 30). Ctrl-C removes RDP-1.
+# Run nexus-rdpd in the foreground against the live Hyprland session (for development and tests).
+# Stops by itself after MINUTES (default 30). Ctrl-C removes RDP-1.
 # Usage: tools/run-dev.sh [minutes] [nexus-rdpd options...]
 MIN=${1:-30}; shift || true
 cd "$(dirname "$0")/.."

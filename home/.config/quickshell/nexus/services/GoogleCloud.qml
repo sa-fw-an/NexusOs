@@ -67,7 +67,7 @@ Singleton {
                 try {
                     const data = JSON.parse(out)
                     root.token = data.token
-                    // Js wants millis instead of seconds
+                    // JavaScript expects milliseconds, not seconds
                     root.tokenExpiry = new Date(data.expiry * 1000) 
                     root.tokenError = false;
                 } catch(e) {

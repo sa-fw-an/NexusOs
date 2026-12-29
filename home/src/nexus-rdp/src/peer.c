@@ -452,7 +452,7 @@ static bool is_lan(const char *ip)
 }
 
 /* Admission control, checked right after accept() and before TLS, so a refused attempt costs one accept() + close().
- * Every limit is per address first: a stranger on the network may use up the stranger's share, not the owner's. */
+ * Every limit is per address first: a stranger on the network may use up the stranger's share, not the user's. */
 static bool in_auth(const struct nx_peer *p) { return p->auth_thread || !p->authenticated; }
 
 static const char *admission(struct nx_server *srv, const char *ip)
@@ -486,7 +486,7 @@ static const char *admission(struct nx_server *srv, const char *ip)
 		snprintf(why, sizeof(why), "%d connections from this address are still signing in", unauth_mine);
 		return why;
 	}
-	if (unauth >= NX_UNAUTH_ALL) { /* sshd's MaxStartups idea: the newcomer may be the owner */
+	if (unauth >= NX_UNAUTH_ALL) { /* sshd's MaxStartups idea: the newcomer may be the user of this computer */
 		if (!oldest)
 			return "too many connections are still signing in";
 		nx_peer_close(oldest);

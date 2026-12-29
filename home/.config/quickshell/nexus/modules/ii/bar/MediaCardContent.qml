@@ -553,7 +553,7 @@ Item {
         readonly property bool playing: bubble.modelData ? bubble.modelData.isPlaying : AudioLevels.flowing
         implicitHeight: 26
         implicitWidth: bubbleRow.implicitWidth + 22
-        radius: Appearance.rounding.verysmall // flat box, not a pill (user style)
+        radius: Appearance.rounding.verysmall // flat box, not a pill
         color: bubble.current ? ColorUtils.transparentize(win.colAccent, 0.8) : bubbleMouse.containsMouse ? win.colHover : "transparent"
         border.width: bubble.current ? 0 : 1
         border.color: Appearance.colors.colOutlineVariant

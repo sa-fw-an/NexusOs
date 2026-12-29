@@ -3,7 +3,7 @@ import qs.modules.common
 import qs.modules.common.functions
 
 /**
- * Material color scheme adapted to a given color. It's incomplete but enough for what we need...
+ * Material color scheme adapted to a given color. Only the roles in use are defined.
  */
 QtObject {
     id: root

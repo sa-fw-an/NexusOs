@@ -9,8 +9,7 @@ import qs.modules.common.act
 
 /**
  * Simple hyprsunset service with automatic mode.
- * In theory we don't need this because hyprsunset has a config file, but it somehow doesn't work.
- * It should also be possible to control it via hyprctl, but it doesn't work consistently either so we're just killing and launching.
+ * The schedule of hyprsunset's own config file and its control through hyprctl are not reliable, so this service starts and stops it.
  */
 Singleton {
     id: root
@@ -80,12 +79,12 @@ Singleton {
         reEvaluate();
     }
 
-    function inBetween(t, from, to) {
+    function inBetween(t, from, to) { // `to` is the first minute without it, the same minute switchedSince() ends a choice by hand
         if (from < to) {
-            return (t >= from && t <= to);
+            return (t >= from && t < to);
         } else {
             // Wrapped around midnight
-            return (t >= from || t <= to);
+            return (t >= from || t < to);
         }
     }
 

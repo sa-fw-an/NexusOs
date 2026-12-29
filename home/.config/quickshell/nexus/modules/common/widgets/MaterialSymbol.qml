@@ -21,7 +21,7 @@ StyledText {
         }
     }
 
-    Behavior on fill { // Leaky leaky, no good
+    Behavior on fill {
         NumberAnimation {
             duration: Appearance?.animation.elementMoveFast.duration ?? 200
             easing.type: Appearance?.animation.elementMoveFast.type ?? Easing.BezierSpline

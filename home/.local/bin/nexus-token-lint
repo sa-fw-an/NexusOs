@@ -6,7 +6,7 @@ Categories:
   FONTPX   literal pixelSize/pointSize FONTFAM  literal font family strings
   SPACING  spacing / margins / padding literals off the 2-4-8-12-16-24 scale (Appearance.spacing.*)
   IMPORT   a file that uses Translation.* (outside services/) without `import qs.services`: the strings render
-           empty because Translation is undefined (six Settings pages went blank)
+           empty because Translation is undefined
   MOTION   literal durations (`duration: 200`, `Math.round(120 * motionScale)`) and Easing.In*/Out* curves
            outside Appearance.qml and modules/common/motion/ (use Anim / CAnim / Appearance.animation.*);
            a line marked `// motion-lint: ignore (<reason>)` is functional timing (progress / loading / countdown)

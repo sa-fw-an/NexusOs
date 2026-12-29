@@ -9,7 +9,7 @@ import qs.modules.common.functions
 /**
  * NexusOS lock screen: the glance row under the clock's "Locked" pill, one line of chips in its style.
  *   weather · notifications (count only unless lock.widgets.notificationContent) · who is
- *   connected (Remote Desktop / SSH, the server owner's privacy indicator)
+ *   connected (Remote Desktop / SSH)
  * Every chip is optional (Config lock.widgets.*), every source is event driven except RemoteSessions
  * (10 s `ss` while locked). The date is not repeated: the clock already shows it.
  *   fake: preview data ({ weather: {temp, icon, text}, notifications: n, rdp: n, ssh: n, notifs: [] })

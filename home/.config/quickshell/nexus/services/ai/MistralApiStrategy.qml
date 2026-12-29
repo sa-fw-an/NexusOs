@@ -20,7 +20,7 @@ ApiStrategy {
                     }
                     if (hasFunctionCall) {
                         if (message.functionResponse?.length > 0) {
-                            messageData.name = message.functionName; // Does the func call also need this name? or just the func output?
+                            messageData.name = message.functionName; // The API asks for the name next to the output of a function
                             messageData.role = "tool";
                             messageData.content = message.functionResponse;
                             messageData.tool_call_id = message.functionCall.id
@@ -53,7 +53,7 @@ ApiStrategy {
             return { finished: true };
         }
         
-        // Real stuff
+        // The data itself
         try {
             const dataJson = JSON.parse(cleanData);
 
@@ -74,7 +74,7 @@ ApiStrategy {
             if (dataJson.choices[0]?.delta?.tool_calls) {
                 const functionCall = dataJson.choices[0].delta.tool_calls[0];
                 const functionName = functionCall.function.name;
-                const functionArgs = JSON.parse(functionCall.function.arguments) || {}; // Args are given as string???
+                const functionArgs = JSON.parse(functionCall.function.arguments) || {}; // The arguments arrive as a JSON string
                 const functionId = functionCall.id;
                 const newContent = `\n\n[[ Function: ${functionName}(${JSON.stringify(functionArgs, null, 2)}) ]]\n`;
                 message.rawContent += newContent;
@@ -84,7 +84,7 @@ ApiStrategy {
                 return { functionCall: { name: functionName, args: functionArgs, id: functionId } };
             }
 
-            // Thinking?
+            // Reasoning text
             if (responseContent && responseContent.length > 0) {
                 if (isReasoning) {
                     isReasoning = false;

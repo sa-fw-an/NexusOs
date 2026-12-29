@@ -265,7 +265,7 @@ Singleton {
     property int contentSwitchDelay: 30
     property string screenshotDir: `${Directories.temp}/brightness/antiflashbang`
     function brightnessMultiplierForLightness(x: real): real {
-        // I hand picked some values and fitted an exponential curve for this
+        // an exponential curve through values chosen by eye
         // 6.600135 + 216.360356 * e^(-0.0811129189x)
         // Division by 100 is to normalize to [0, 1]
         return (6.600135 + 216.360356 * Math.pow(Math.E, -0.0811129189 * x)) / 100.0;
@@ -297,7 +297,7 @@ Singleton {
 
             Timer {
                 id: screenshotTimer
-                interval: 700 // This is what I have for a Hyprland ws anim
+                interval: 700 // as long as the desktop change takes
                 property double lastRun: 0
                 onTriggered: {
                     if (!root.antiFlashbangPipeline || screenshotProc.running) return;

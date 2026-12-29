@@ -41,7 +41,7 @@ Singleton {
             !(player.dbusName?.endsWith('.mpd') && !player.dbusName.endsWith('MediaPlayer2.mpd')));
     }
 
-	// Original stuff from fox below
+	// The original code by outfoxxed starts here
 	Instantiator {
 		model: Mpris.players;
 

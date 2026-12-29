@@ -114,7 +114,6 @@ def find_largest_region(image_path, screen_width=None, screen_height=None, verbo
     if img is None:
         raise FileNotFoundError(f"Image not found: {image_path}")
     orig_h, orig_w = img.shape
-    # ...existing scaling logic...
     scale = 1.0
     if screen_width is not None and screen_height is not None:
         scale_w = screen_width / orig_w
@@ -235,7 +234,6 @@ def draw_region(image_path, coords, region_width=300, region_height=200, output_
     x, y = coords
     cv2.rectangle(img, (x, y), (x+region_width-1, y+region_height-1), (0,0,255), 3)
     cv2.imwrite(output_path, img)
-    # print removed for quieter operation
 
 def draw_largest_region(image_path, center, size, output_path='output.png', screen_width=None, screen_height=None, screen_mode="fill"):
     img = cv2.imread(image_path)
@@ -261,7 +259,6 @@ def draw_largest_region(image_path, center, size, output_path='output.png', scre
     y2 = cy + region_h // 2 - 1
     cv2.rectangle(img, (x1, y1), (x2, y2), (255,0,0), 3)
     cv2.imwrite(output_path, img)
-    # print removed for quieter operation
 
 def get_dominant_color(image_path, x, y, w, h, screen_width=None, screen_height=None, screen_mode="fill"):
     img = cv2.imread(image_path)

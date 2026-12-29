@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Wayland
 
 /**
- * A nice wrapper for date and time strings.
+ * Keeps the computer awake on request.
  */
 Singleton {
     id: root
@@ -41,7 +41,6 @@ Singleton {
             implicitWidth: 0
             implicitHeight: 0
             color: "transparent"
-            // Just in case...
             anchors {
                 right: true
                 bottom: true

@@ -34,7 +34,7 @@ Singleton {
         "Utilities: Screenshot >> clipboard": "Screenshot to clipboard",
         "Utilities: Screenshot >> clipboard & file": "Screenshot to clipboard and file",
         "Utilities: Translate screen content": "Translate the screen",
-        "Window: Forcefully zap a window": "Force-close a window",
+        "Window: Force-close a window": "Force-close a window",
         "Window: Fullscreen spoof": "Tell the app it is fullscreen",
         "Window: Send to scratchpad": "Send window to scratchpad",
         "Workspace: Toggle scratchpad": "Show scratchpad",

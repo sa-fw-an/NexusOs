@@ -1,7 +1,6 @@
 #!/bin/bash
 # nexus-pkg: the one place NexusOS talks to the package manager.
 # The backend comes from os-release: arch (pacman/yay/checkupdates) or ubuntu (apt/dpkg).
-# The Arch branch runs exactly the commands the shell ran before this helper existed.
 #
 #   search [WORD]     names of packages that can be installed
 #   info NAME         details of an available package

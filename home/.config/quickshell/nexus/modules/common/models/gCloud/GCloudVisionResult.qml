@@ -5,7 +5,7 @@ import ".."
 NestableObject {
     id: root
 
-    property real confidenceThreshold: 0.5 // TODO tune this
+    property real confidenceThreshold: 0.5
 
     property var rawData
     property var rawBlocks

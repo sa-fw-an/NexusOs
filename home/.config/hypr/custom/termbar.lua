@@ -93,7 +93,7 @@ hl.window_rule({ name = "nexus-nobar-fullscreen", match = { fullscreen_state_int
 -- 4. NexusOS Settings draws the reference header itself (icon + title, maximize, close)
 hl.window_rule({ name = "nexus-nobar-settings", match = { class = "^(org.quickshell)$", title = "^(Settings)$" }, ["hyprbars:no_bar"] = true, tag = "+nx-nobar" })
 -- 5. Any other libadwaita / libhandy app: those toolkits always draw their own header, so no hand-kept list is needed.
---    (Plain GTK is not enough: a GTK window without a header bar asks for ours. The compiled change that covers those too waits in ~/src/nexus-hyprplugins/hyprbars-csd.)
+--    (Plain GTK is not enough: a GTK window without a header bar asks for the compositor's.)
 --    The library names are read once per app from /proc/<pid>/maps when its first window opens; browsers and Electron
 --    never load them.
 hl.window_rule({ name = "nexus-nobar-adw", match = { tag = "nx-csd" }, ["hyprbars:no_bar"] = true })

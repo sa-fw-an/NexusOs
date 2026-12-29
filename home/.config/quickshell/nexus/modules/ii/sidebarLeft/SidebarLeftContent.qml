@@ -111,7 +111,7 @@ Item {
             Item {
                 StyledText {
                     anchors.centerIn: parent
-                    text: Translation.tr("Enjoy your empty sidebar...")
+                    text: Translation.tr("This sidebar is empty.")
                     color: Appearance.colors.colSubtext
                 }
             }

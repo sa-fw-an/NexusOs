@@ -276,7 +276,7 @@ SP<Aquamarine::IBuffer> CDynamicCursors::renderHardware(Pointer::CPointerManager
         options.cursor   = true;
         options.multigpu = state->monitor->m_output->getBackend()->preferredAllocator()->drmFD() != g_pCompositor->m_drm.fd;
         // We do not set the format. If it's unset (DRM_FORMAT_INVALID) then the swapchain will pick for us,
-        // but if it's set, we don't wanna change it.
+        // a format that is set must not be changed.
 
         if (!state->monitor->m_cursorSwapchain->reconfigure(options)) {
             LOG(Log::TRACE, "Failed to reconfigure cursor swapchain");

@@ -221,7 +221,6 @@ SettingsPage {
         }
     }
 
-    // removed the dead "Media sharing: not available" row (no DLNA server ships with NexusOS)
 
     SettingsDialog {
         id: confirmRdpOff
@@ -244,7 +243,7 @@ SettingsPage {
     SettingsDialog {
         id: confirmOff
         title: Translation.tr("Turn off remote login?")
-        description: Translation.tr("Anyone connected over SSH, including remote helpers, will be disconnected and can't log in again until you turn it back on here.")
+        description: Translation.tr("Anyone connected over SSH will be disconnected and can't log in again until you turn it back on here.")
         buttons: [
             Item { Layout.fillWidth: true },
             SettingsButton { label: Translation.tr("Cancel"); onClicked: confirmOff.close() },

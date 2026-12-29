@@ -36,7 +36,7 @@ Singleton {
     readonly property real attackMs: 40
     readonly property real releaseMs: 300
     property double lastAt: 0
-    property real debugLow: 0 // last raw low-band value (QA: nightServer state)
+    property real debugLow: 0 // last raw low-band value (nightServer state)
 
     onActiveChanged: if (!active) { root.bass = 0; root.lastAt = 0; }
 

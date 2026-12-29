@@ -1304,7 +1304,7 @@ Scope {
                 // an unpinned app that quits leaves with an exit (scale to 0 + fade)
                 // where it stood, while its slot closes and the neighbours glide in, on their curve and in their time: it is
                 // always as wide as the gap that is left, so no icon lies over another;
-                // the in-tree "poof" pattern + caelestia notifications delayRemove (keep, animate, then drop)
+                // an icon that goes is kept, animated out and then dropped (caelestia notifications delayRemove)
                 property var lastCenters: ({})
                 property var leavingIcons: []
                 Connections {

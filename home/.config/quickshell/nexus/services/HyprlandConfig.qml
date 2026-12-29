@@ -9,7 +9,7 @@ import qs.modules.common
 import qs.modules.common.functions
 
 /**
- * Configs Hyprland
+ * Writes Hyprland options
  */
 Singleton {
     id: root

@@ -49,7 +49,7 @@ Singleton {
     function refreshPomodoro() {
         // The clock was set back: start this lap again instead of counting down from an hour more
         if (Persistent.states.timer.pomodoro.start > getCurrentTimeInSeconds()) Persistent.states.timer.pomodoro.start = getCurrentTimeInSeconds();
-        // Work <-> break ?
+        // Switch between work and break
         if (getCurrentTimeInSeconds() >= Persistent.states.timer.pomodoro.start + pomodoroLapDuration) {
             // Reset counts
             Persistent.states.timer.pomodoro.isBreak = !Persistent.states.timer.pomodoro.isBreak;

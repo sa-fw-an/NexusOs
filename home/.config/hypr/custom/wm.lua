@@ -10,7 +10,7 @@ hl.window_rule({ name = "nexus-tag-modal", match = { modal = true }, tag = "+nx-
 -- Picture-in-picture never takes the keyboard (macOS): you keep typing in the browser that opened it.
 hl.window_rule({ name = "nexus-pip-nofocus", match = { title = "^([Pp]icture[-\\s]?[Ii]n[-\\s]?[Pp]icture)(.*)$" }, no_initial_focus = true })
 
--- Hyprland's own popups: the yearly donation nag and the "Hyprland was updated" news window are not part of NexusOS.
+-- Hyprland's own popups: the yearly donation reminder and the "Hyprland was updated" news window are not part of NexusOS.
 hl.config({ ecosystem = { no_update_news = true, no_donation_nag = true } })
 
 -- The pointer hides while you type and comes back when the mouse moves (macOS).
@@ -277,7 +277,7 @@ end
 
 -- handlers call through NXWM so a live `hyprctl eval dofile(...)` updates them without registering any twice
 NXWM.hooks = NXWM.hooks or {}
-if NXWM.hooked then -- the first live version registered these five under one flag
+if NXWM.hooked then -- an earlier version registered these five under one flag
     for _, ev in ipairs({ "open", "close", "urgent", "active", "bell" }) do NXWM.hooks[ev] = true end
     NXWM.hooked = nil
 end

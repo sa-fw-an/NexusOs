@@ -28,7 +28,7 @@ Singleton {
     readonly property string memoryText: root.percentText(root.memoryUsedPercentage, root.ready)
     readonly property string cpuText: root.percentText(root.cpuUsage, root.cpuReady)
     function percentText(value: real, known: bool): string { return known ? `${Math.round(value * 100)}%` : "--"; }
-    // the files read (the test in ~/.local/share/nexus-tests/resources points these at its own)
+    // the files read; a test can point these at its own
     property string memoryPath: "/proc/meminfo"
     property string cpuPath: "/proc/stat"
 

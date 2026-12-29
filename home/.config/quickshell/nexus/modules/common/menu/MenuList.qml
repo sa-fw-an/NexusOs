@@ -2,7 +2,7 @@ import QtQuick
 
 // A shell menu from a plain list. Entry kinds:
 //   { text, icon?, image?, checked?, enabled? , ... }  |  { separator: true }  |  { header: "Text", small? }
-// The owner runs the entry in onTriggered(index).
+// The parent runs the entry in onTriggered(index).
 MenuColumn {
     id: root
     property var entries: []

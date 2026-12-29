@@ -57,7 +57,7 @@ MouseArea {
             value: percentage
             text: `${Math.round(percentage * 100)}%`
             valueBarWidth: Math.max(34, pctMetrics.advanceWidth + 12)
-            radius: Appearance.style.radius(5) // a flat battery, not a pill (user style)
+            radius: Appearance.style.radius(5) // a flat battery, not a pill
             highlightColor: (isLow && !isCharging) ? Appearance.m3colors.m3error
                 // in the Ink style onSecondaryContainer is the paper colour, i.e. the bar itself
                 : Appearance.style.ink ? Appearance.colors.colOnLayer1 : Appearance.colors.colOnSecondaryContainer

@@ -114,10 +114,10 @@ ApiStrategy {
                 return { finished: true };
             }
 
-            // No candidates?
+            // Nothing to read in this part
             if (!dataJson.candidates) return {};
             
-            // Finished?
+            // The answer is complete
             if (dataJson.candidates[0]?.finishReason) {
                 finished = true;
             }
@@ -203,7 +203,7 @@ ApiStrategy {
         content += `tmp_file_info_file="${Directories.temp}/ai/file-info.json.tmp"\n`;
 
         // Initial resumable request defining metadata.
-        // The upload url is in the response headers dump them to a file.
+        // The upload url is in the response headers: dump them to a file.
         content += 'curl "https://generativelanguage.googleapis.com/upload/v1beta/files"'
             + ` -H @<(printf 'x-goog-api-key: %s\\n' "\$${apiKeyEnvVarName}")`
             + ' -D $tmp_header_file'

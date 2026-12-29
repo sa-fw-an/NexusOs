@@ -188,7 +188,7 @@ Item { // Bar content region
         onScrollDown: Brightness.decreaseBrightness(root.brightnessMonitor) // this bar's screen
         onScrollUp: Brightness.increaseBrightness(root.brightnessMonitor)
         onMovedAway: GlobalStates.osdBrightnessOpen = false
-        // clicking the top-left title does nothing (no AI/anime sidebar)
+        // clicking the top-left title does nothing
 
         // Visual content
         ScrollHint {
@@ -512,7 +512,7 @@ Item { // Bar content region
                             id: notificationUnreadCount
                         }
                     }
-                    Item { // NexusOS server heartbeat (#2): one cookie = sshd + tunnel + Remote Desktop
+                    Item { // NexusOS server heartbeat: one cookie = sshd + tunnel + Remote Desktop
                         id: heartbeat
                         Layout.alignment: Qt.AlignVCenter
                         implicitHeight: 16

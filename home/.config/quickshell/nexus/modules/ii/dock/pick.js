@@ -1,5 +1,5 @@
 .pragma library
-// Which window a click on an app's icon brings to the front: tests/windows.test.mjs.
+// Which window a click on an app's icon brings to the front: tests/window-dock.test.mjs.
 //   app not in front: its window used last on the screen, else the one minimized last (macOS, KDE, Dash to Dock)
 //   app in front: round its windows on the screen; with nothing else there, the one minimized last. It never does nothing
 //   while another window of the app is waiting.

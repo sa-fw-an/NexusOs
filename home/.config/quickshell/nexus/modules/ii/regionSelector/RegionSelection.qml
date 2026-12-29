@@ -31,7 +31,6 @@ PanelWindow {
     }
 
     // Modes
-    // TODO: Ask: sidebar AI
     enum SnipAction { Copy, Edit, Search, CharRecognition, Record, RecordWithSound } 
     enum SelectionMode { RectCorners, Circle }
     enum Phase { Select, Post, Review }
@@ -149,7 +148,7 @@ PanelWindow {
         return (root.targetedRegionX >= 0 && root.targetedRegionY >= 0)
     }
     function setRegionToTargeted() {
-        const padding = Config.options.regionSelector.targetRegions.selectionPadding; // Make borders not cut off n stuff
+        const padding = Config.options.regionSelector.targetRegions.selectionPadding; // room for the border, which is cut off otherwise
         root.regionX = root.targetedRegionX - padding;
         root.regionY = root.targetedRegionY - padding;
         root.regionWidth = root.targetedRegionWidth + padding * 2;
@@ -207,7 +206,7 @@ PanelWindow {
     property real regionY: 0
     function setRegion(x, y, w, h) { root.regionX = x; root.regionY = y; root.regionWidth = w; root.regionHeight = h; }
 
-    // Screenshot stuff
+    // Screenshot
     TempScreenshotProcess {
         id: screenshotProc
         running: true
@@ -475,7 +474,7 @@ PanelWindow {
                 if (root.targetedRegionValid()) root.setRegionToTargeted();
                 else if (root.isShot) root.selectScreen(); // a click on empty space: the whole screen
             }
-            // Circle dragging?
+            // Circle selection
             else if (root.selectionMode === RegionSelection.SelectionMode.Circle) {
                 const padding = Config.options.regionSelector.circle.padding + Config.options.regionSelector.circle.strokeWidth / 2;
                 const dragPoints = (root.points.length > 0) ? root.points : [{ x: mouseArea.mouseX, y: mouseArea.mouseY }];
@@ -542,7 +541,7 @@ PanelWindow {
             }
         }
 
-        // The thing to the bottom-right with an icon
+        // Label with an icon at the bottom right
         CursorGuide {
             z: 9999
             visible: root.phase === RegionSelection.Phase.Select && !(root.isShot && root.dragging)

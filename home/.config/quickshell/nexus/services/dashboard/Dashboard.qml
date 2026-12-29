@@ -290,7 +290,7 @@ Singleton {
         onLoadFailed: error => { if (error === FileViewError.FileNotFound) root.takeOldTodos(); }
         onSaved: if (root.takingTodos && kanbanFile.onDisk === JSON.stringify(root.kanban, null, 1)) { root.takingTodos = false; oldTodos.retire(); }
     }
-    // the to-do list of the right sidebar and the Calendar widget was a file of its own until 2026-12 (services/Todo.qml
+    // the to-do list of the right sidebar and the Calendar widget was a file of its own in older versions (services/Todo.qml
     // is a view of the Board now): its tasks join the Board
     property bool takingTodos: false
     property bool lookedForTodos: false

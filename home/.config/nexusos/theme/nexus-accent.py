@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """NexusOS: set GNOME's accent colour (org.gnome.desktop.interface accent-color) to the GNOME accent nearest the
 palette's primary. Reads ~/.local/state/quickshell/user/generated/colors.json (written by switchwall for every
-palette: auto / preset / custom accent). Grey palettes (Ink, Nord-ish greys) map to "slate".
+palette: auto / preset / custom accent). Grey palettes (Ink, Nord-like greys) map to "slate".
 Usage: nexus-accent.py [--dry-run]   Writes only when the value changes."""
 import colorsys, json, os, subprocess, sys
 GNOME_HEX = {"blue": "#3584e4", "teal": "#2190a4", "green": "#3a944a", "yellow": "#c88800", "orange": "#ed5b00",

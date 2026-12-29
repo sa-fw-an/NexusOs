@@ -27,7 +27,7 @@ for _, b in ipairs({ { "SUPER + mouse_down", 1 }, { "SUPER + mouse_up", -1 },
     hl.bind(b[1], function() NXG.step(b[2]) end)  -- custom/gestures.lua
 end
 
--- SUPER+L locks; so does SUPER+SHIFT+L (server mode: suspend is masked, so "Sleep" silently did nothing).
+-- SUPER+L locks; so does SUPER+SHIFT+L.
 if not pcall(require, "custom.lock") then
     pcall(hl.unbind, "SUPER + SHIFT + L")
     hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd("loginctl lock-session"), { description = "Session: Lock" })
@@ -56,7 +56,7 @@ if is_file_exists(HOME .. "/.config/hypr/custom/desktops.lua") then
 end
 if is_file_exists(HOME .. "/.config/hypr/custom/showdesktop.lua") then
     require("custom.showdesktop")
-    pcall(hl.unbind, "SUPER + D")     -- was: maximize
+    pcall(hl.unbind, "SUPER + D")
     hl.bind("SUPER + D", function() NXDESK.toggle() end, { description = "Show desktop" })
 end
 
@@ -139,7 +139,7 @@ end
 -- SUPER+. opens Spotlight's emoji & symbols
 pcall(hl.unbind, "SUPER + Period")
 hl.bind("SUPER + Period", hl.dsp.global("spotlight:emoji"), { description = "Utilities: Emoji >> clipboard" })
--- ALT+F4 closes the window (Windows / GNOME habit); it only sent a "Wrong close keybind" notification
+-- ALT+F4 closes the window (Windows / GNOME habit); the default only shows a notification
 -- (the VM submap still passes it through to a guest)
 pcall(hl.unbind, "ALT + F4")
 hl.bind("ALT + F4", hl.dsp.window.close())

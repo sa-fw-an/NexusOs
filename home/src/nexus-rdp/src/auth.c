@@ -77,8 +77,8 @@ bool nx_auth_allowed(const char *ip)
 {
 	uint64_t now = nx_now_us();
 	struct auth_slot *s = slot_for(ip ? ip : "?", false);
-	/* The lock for everybody is against guessing from many addresses. It must not lock the owner out, or anyone on the
-	 * network could do that at will: an address the owner has signed in from keeps only its own limit, and an address
+	/* The lock for everybody is against guessing from many addresses. It must not lock the user out, or anyone on the
+	 * network could do that at will: an address the user has signed in from keeps only its own limit, and an address
 	 * without a failure may try, one of them every 10 s. That keeps guessing as slow as a complete lock would. */
 	static uint64_t fresh_t;
 	if (g_locked_until > now && !(s && s->known)) {
@@ -121,7 +121,7 @@ void nx_auth_result(const char *ip, bool ok)
 	s->fails++;
 	/* Loopback = everyone arriving through the Cloudflare tunnel (cloudflared connects from
 	 * 127.0.0.1), so one bucket is shared by all remote users. Stricter (3 failures) but much
-	 * shorter (30 s doubling to 5 min) so a stranger can't lock the owner out for an hour;
+	 * shorter (30 s doubling to 5 min) so a stranger can't lock the user out for an hour;
 	 * Cloudflare Access already authenticates people before they reach this port. */
 	bool tunnel = !strncmp(s->ip, "127.", 4) || !strcmp(s->ip, "::1") || !strcmp(s->ip, "::ffff:127.0.0.1");
 	unsigned limit = tunnel ? 3 : NX_AUTH_PER_IP;

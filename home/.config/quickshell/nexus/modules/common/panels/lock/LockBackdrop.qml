@@ -77,7 +77,7 @@ Item {
         opacity: root.dim
     }
 
-    // a whisper of static grain breaks up 8-bit banding in the smooth gradients (one tiled
+    // faint static grain breaks up 8-bit banding in the smooth gradients (one tiled
     // 128 px texture, drawn once; invisible at normal viewing distance)
     Image {
         anchors.fill: parent

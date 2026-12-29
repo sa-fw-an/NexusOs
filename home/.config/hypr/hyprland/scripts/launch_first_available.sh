@@ -5,7 +5,7 @@ for cmd in "$@"; do
     eval "$cmd" &
     exit
 done
-# a shortcut whose app isn't installed said nothing at all; tell the user what it looked for
+# none of the apps is installed: name them, so the shortcut does not fail silently
 names=$(for c in "$@"; do c=${c#command -v }; c=${c%% *}; printf '%s, ' "$c"; done)
 notify-send -a System -i dialog-information -t 4000 -h int:transient:1 "Nothing to open" "None of these apps is installed: ${names%, }"
 exit 1

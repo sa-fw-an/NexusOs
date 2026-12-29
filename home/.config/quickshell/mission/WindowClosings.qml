@@ -9,8 +9,7 @@ import Quickshell.Wayland
 Singleton {
     id: root
     readonly property bool recent: quiet.running
-    // Moving pictures (WindowShot.follow) ask all the time, so a closing window meets a question sooner or later: 10 a second
-    // still ended Mission Control in 4 of 27 rounds. true again with a Hyprland newer than 0.57.2 (it needs f60ccba).
+    // Moving pictures (WindowShot.follow) ask all the time, and even 10 requests a second can meet a closing window and end the shell. Can be true again with a Hyprland newer than 0.57.2 (it needs f60ccba).
     readonly property bool mayFollow: false
     // the shell itself is about to close a window: it may take a while (it may also ask to save first)
     function expect(): void {

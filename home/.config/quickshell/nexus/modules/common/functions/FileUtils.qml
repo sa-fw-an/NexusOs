@@ -21,7 +21,7 @@ Singleton {
 
     function trimFileProtocol(str) {
         let s = str;
-        if (typeof s !== "string") s = str.toString(); // Convert to string if it's an url or whatever
+        if (typeof s !== "string") s = str.toString(); // Convert to string if it is a url
         return s.startsWith("file://") ? s.slice(7) : s;
     }
 

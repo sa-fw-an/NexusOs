@@ -1,8 +1,8 @@
 #!/bin/bash
 # nexus-qs-watchdog: restarts the NexusOS shell (qs -c nexus) when its IPC is dead.
 # Guards against Quickshell's zero-output / post-resume wedge (quickshell#919, #107): qs pegs a core,
-# IPC stops answering, and nothing inside qs can recover. Pattern from the NexusOS ecosystem research
-# (T17), see ~/.config/nexusos/CREDITS.md.
+# IPC stops answering, and nothing inside qs can recover. Where the pattern
+# comes from: ~/.config/nexusos/CREDITS.md.
 #   every 15 s (cheap liveness, builtins only, no forks): is the shell process alive, is it stopped (state T), how much
 #     CPU did it use, and did its main thread run at all? The question (`qs ipc --pid PID call lock isLocked`, a whole qs
 #     client, ~52 ms CPU) is only asked when the shell looks wrong (pegged > 50 % of a core = the #919 wedge, stopped, or
@@ -142,7 +142,7 @@ restart_qs() {
     fi
     [ -n "$dir" ] && [ -d "$dir" ] && systemd-run --user --quiet --collect --no-block -p RuntimeMaxSec=60 -p Nice=19 \
         "$CAPTURE" stack "$pid" "$dir" >/dev/null 2>&1
-    # one plain word to the owner, once the new shell can show it (the island keeps what comes in its first seconds)
+    # tell the user, once the new shell can show it (the island keeps what comes in its first seconds)
     ( for _ in $(seq 1 30); do sleep 1; ping_qs >/dev/null && { echo back >&7; sleep 1; notify-send -a NexusOS -i view-refresh "The desktop has restarted" "Your windows and apps are still open."; break; }; done ) >/dev/null 2>&1 &
     if [ "$was_locked" = true ]; then
         # the session was locked: put the lock back (Hyprland keeps the session locked meanwhile,

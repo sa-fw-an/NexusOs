@@ -5,7 +5,7 @@
 -- Design after hypr-session-restore by VX1D (event-driven save after a quiet moment, saving paused while
 -- restoring, crash-loop guard) and by UpayanChatterjee (silent placement, late windows matched by class), both MIT.
 local DIR = os.getenv("HOME") .. "/.local/state/nexus/session"
-local QUIET, AFTER_CLOSE = 3, 20 -- seconds. Shutting down closes every window: by the time 20 s are over, we are gone too.
+local QUIET, AFTER_CLOSE = 3, 20 -- seconds. Shutting down closes every window: the session ends before 20 s are over.
 
 if NXSESSION and NXSESSION.subs then for _, s in ipairs(NXSESSION.subs) do pcall(function() s:remove() end) end end
 NXSESSION = { subs = {}, last = nil, hold = 0, timer = nil, paused = false }
@@ -23,7 +23,7 @@ function S.save()
     for _, w in ipairs(hl.get_windows() or {}) do
         local ws, m = w.workspace, w.monitor
         local class = (w.class or ""):gsub("%c", "")
-        -- desktops 11-19 are for test windows; special ones hold minimized windows and the scratchpad
+        -- only desktops 1-10 are restored; special ones hold minimized windows and the scratchpad
         if w.mapped and class ~= "" and ws and m and not ws.special and ws.id >= 1 and ws.id <= 10 then
             out[#out + 1] = table.concat({ class, ws.id, math.floor(w.at.x - m.x), math.floor(w.at.y - m.y),
                 math.floor(w.size.x), math.floor(w.size.y), w.floating and 1 or 0, w.fullscreen == 1 and 1 or 0 }, "\t")

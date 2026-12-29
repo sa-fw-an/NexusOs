@@ -241,7 +241,7 @@ Singleton {
         temp.sunset = data?.astronomy?.sunset || "0.0";
         temp.windDir = data?.current?.winddir16Point || "N";
         temp.wCode = data?.current?.weatherCode || "113";
-        // by city: show the city as named (wttr.in's nearest area can be a neighbourhood, e.g. "Bara Bazar")
+        // by city: show the city as named (wttr.in's nearest area can be a neighbourhood)
         const byCity = root.city && root.sentQuery === root.formatCityName(root.city);
         const area = data?.location;
         temp.city = byCity ? root.city : (area?.areaName?.[0]?.value || root.city || "City");
@@ -367,7 +367,7 @@ Singleton {
         // format as json
         command += "?format=j1'); ";
         command += "case $reply in *'location not found'*|*nknown' location'*) echo '{}'; exit;; esac; printf %s \"$reply\" | ";
-        // only take the current weather, location, asytronmy data
+        // only take the current weather, location, astronomy data
         // plus the 3-hourly slots of today + tomorrow and the 3-day outlook (same j1 reply, no extra fetch)
         command += "jq '{current: .current_condition[0], location: .nearest_area[0], astronomy: .weather[0].astronomy[0], "
             + "hours: [.weather[0:2][] | .date as $d | .hourly[] | {d: $d, t: .time, c: .tempC, f: .tempF, code: .weatherCode, r: .chanceofrain}], "

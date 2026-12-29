@@ -85,7 +85,7 @@ Rectangle {
                         return "description";
                     return "file_present";
                 }
-                iconSize: Appearance.font.pixelSize.hugeass
+                iconSize: Appearance.font.pixelSize.gigantic
             }
 
             StyledText {

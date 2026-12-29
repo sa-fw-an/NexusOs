@@ -1,6 +1,6 @@
 /* nexus-rdp: capture via ext-image-copy-capture-v1 (damage-driven, shm path).
  * The compositor only completes a frame when the output has new damage, so an
- * idle desktop costs nothing. TODO: dmabuf buffers imported straight into VAAPI. */
+ * idle desktop costs nothing. */
 #define _GNU_SOURCE
 #include <stdlib.h>
 #include <string.h>

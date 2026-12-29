@@ -456,7 +456,7 @@ Singleton {
     // unit changes arrive as journal events above (cloudflared lines restart tunnelCheck); this poll is only
     // a safety net, so every 10 min instead of every 2 min (5 forks per run: systemctl x4 + bash)
     Timer { interval: 600000; running: true; repeat: true; triggeredOnStart: true; onTriggered: tunnelCheck.restart() }
-    // ---- server heartbeat (#2): sshd / cloudflared / Remote Desktop health for the bar cookie ----
+    // ---- server heartbeat: sshd / cloudflared / Remote Desktop health for the bar cookie ----
     property var health: ({ ssh: "", tunnel: "", rdp: "" })
     readonly property var healthWords: [root.health.ssh, root.health.tunnel, root.health.rdp]
     readonly property bool serves: root.healthWords.some(w => w !== "" && w !== "off") // this computer offers remote access at all

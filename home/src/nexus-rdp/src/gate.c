@@ -5,7 +5,7 @@
  *  - while the computer is busy. The load average alone says little (1.5 is nothing for 8 threads), so what counts is
  *    whether work is stuck: load above the number of cores, memory or disk pressure (/proc/pressure), and how long the
  *    compositor needs to answer. "Busy" ends the waiting after busy_max_sec as long as the compositor still answers:
- *    the owner's own long build must not lock the owner out.
+ *    a long build must not lock the user out.
  * The client has signed in already and sees a message instead of a closed connection. */
 #include <poll.h>
 #include <stdio.h>
