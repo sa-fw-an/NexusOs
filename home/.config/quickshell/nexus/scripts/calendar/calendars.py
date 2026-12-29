@@ -160,6 +160,8 @@ def work(cal, fetch, day, zone):
     if changed or old.get("version") != VERSION or old.get("day") != day or old.get("zone") != zone:
         today = dt.date.fromisoformat(day)
         try:
+            if not re.search(rb"END:VCALENDAR", raw.replace(b"\0", b"")[-4096:], re.I):  # half a file: a copy still being written, or a broken transfer
+                raise ical.NotCalendar
             got = ical.expand(ical.decode(raw), today - dt.timedelta(days=BACK), today + dt.timedelta(days=AHEAD))
         except ical.NotCalendar:
             if old.get("version") == VERSION:  # a sign-in page instead of the calendar: what was there stays
