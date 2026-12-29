@@ -1625,8 +1625,7 @@ ShellRoot {
         if (calcValue !== "" && raw.startsWith(calcFor) && (forced || Calc.looksQalc(raw))) return { value: calcValue, expr: calcFor } // keep while qalc catches up
         return null
     }
-    // "6.213711922 mi" -> "6.2137 mi" (macOS / Raycast show a short answer); trailing zeros go
-    function shortNum(v) { return (v ?? "").replace(/\d+\.\d{5,}/g, m => Number(m).toFixed(4).replace(/\.?0+$/, "")) }
+    function shortNum(v) { return Calc.short(v) }
     function calcItems(raw) {
         const out = []
         const calc = raw ? calcResult(raw, true) : null

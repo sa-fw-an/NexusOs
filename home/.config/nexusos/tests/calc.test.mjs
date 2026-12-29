@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 const file = process.argv[2] ?? path.join(import.meta.dirname, "../../quickshell/spotlight/Calc.js")
-const C = new Function(fs.readFileSync(file, "utf8").replace(/^\.pragma.*$/m, "") + "\nreturn { looksQalc, qalcExpr }")()
+const C = new Function(fs.readFileSync(file, "utf8").replace(/^\.pragma.*$/m, "") + "\nreturn { looksQalc, qalcExpr, looksArithmetic, evaluate, short }")()
 
 // [typed, given to qalc, its answer (left out: changes from day to day)]
 const CASES = [
@@ -12,7 +12,8 @@ const CASES = [
     ["log10(100)", "log10(100)", "2"], ["log2(8)", "log2(8)", "3"], ["log(8, 2)", "log(8, 2)", "3"], ["ln(1)", "ln(1)", "0"], ["log(log(10^10))", "log10(log10(10^10))", "1"],
     ["100 km/h to mph", "100 km/h to mph", "62.13711922 mph"], ["100km/h to m/s", "100km/h to m/s", "27.77777778 m/s"], ["60 mph to km/h", "60 mph to km/h", "96.56064 km/h"], ["100 kmh to mph", "100 km/h to mph", "62.13711922 mph"], ["9.8 m/s2 to ft/s2", "9.8 m/s2 to ft/s2", "32.15223097 ft/s²"],
     ["-5 c to f", "-5 °C to °F", "23 °F"], ["−5 c to f", "-5 °C to °F", "23 °F"], ["-40f in c", "-40 °F to °C", "−40 °C"], ["100 f to c", "100 °F to °C", "37.77777778 °C"],
-    ["5 km to m", "5 km to m", "5000 m"], ["1,500 g to kg", "1500 g to kg", "1.5 kg"], ["500 kb to mb", "500 kB to MB", "0.5 MB"], ["15% of 1,200", "15% * 1200", "180"], ["$20 to eur", "$20 to eur"],
+    ["5 km to m", "5 km to m", "5000 m"], ["1,500 g to kg", "1500 g to kg", "1.5 kg"], ["500 kb to mb", "500 kB to MB", "0.5 MB"], ["15% of 1,200", "15% * 1200", "180"],
+    ["10 KM to miles", "10 km to miles", "6 mi + 376 yd + 4.787401575 in"], ["5 KG to LB", "5 kg to lb"], ["100 CM to M", "100 cm to m", "1 m"], ["5 KM/H to M/S", "5 km/h to m/s"], ["5 MW to kW", "5 MW to kW", "5000 kW"], ["20 °c to f", "20 °C to °F", "68 °F"], ["-10 °c in °f", "-10 °C to °F", "14 °F"], ["20°C to F", "20°C to °F", "68 °F"], ["$20 to eur", "$20 to eur"],
 ]
 const NOT = ["log", "km/h", "24/7 to go", "how to", "-5", "and/or to x", "kitty"]
 let bad = 0, n = 0
@@ -26,6 +27,10 @@ for (const [q, ex, v] of CASES) {
     if (have && v) check(`qalc "${ex}"`, spawnSync("qalc", ["-t", "-s", "angle 2", " " + ex], { env, encoding: "utf8", timeout: 10000 }).stdout.trim().split("\n").pop().trim(), v)
 }
 for (const q of NOT) check(`"${q}" is not for qalc`, C.looksQalc(q), false)
+// worked out without qalc
+for (const [q, want] of [["100+10%", "110"], ["200 - 15%", "170"], ["100-10%-10%", "81"], ["100+10%+5", "115"], ["100+10%*2", "100.2"], ["10%+5%", "0.15"], ["50*10%", "5"], ["100*(1+10%)", "110"], ["(100+10%)*2", "220"], ["1,000-7,5%", "925"],
+    ["−5+3", "-2"], ["10−4", "6"], ["7-2", "5"], ["100+(10)%", "100.1"], ["5+", null], ["2026-12-29", "not a sum"], ["29/12/2026", "not a sum"], ["2026/1/5", "not a sum"], ["2026-13-29", "1984"], ["2026 - 12 - 29", "1985"], ["12/5", "2.4"], ["2026-12", "2014"], ["10-5-2", "3"]]) check(`"${q}"`, C.looksArithmetic(q) ? C.evaluate(q, false) : "not a sum", want)
+for (const [v, want] of [["0.0000333333333333", "0.00003333"], ["0.000003106855961 mi", "0.000003107 mi"], ["6.213711922 mi", "6.2137 mi"], ["10.0000001", "10"], ["0.333333333333", "0.3333"], ["0.0012345678", "0.0012"], ["0.00000", "0"], ["3.33333333e-7", "3.3333e-7"]]) check(`short "${v}"`, C.short(v), want)
 check("decimal comma", C.qalcExpr("7,5 km to m", true), "7.5 km to m")
 fs.rmSync(tmp, { recursive: true })
 console.log(`${n - bad} of ${n} right${have ? "" : " (qalc is not installed: its answers are left out)"}`)

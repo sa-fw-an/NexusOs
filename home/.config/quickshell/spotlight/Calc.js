@@ -2,8 +2,8 @@
 // Strict arithmetic evaluator (recursive descent). No eval/Function: only numbers,
 // + - * / ^ %, parentheses and unary signs. Returns null when the input isn't pure arithmetic.
 
-// typed the programmer way: 2**3 -> 2^3
-function norm(s) { return s.replace(/\*\*/g, "^") }
+// typed the programmer way: 2**3 -> 2^3; the minus sign of web pages and of our own results counts as "-"
+function norm(s) { return s.replace(/\*\*/g, "^").replace(/−/g, "-") }
 
 // One number as people write it, with the comma as thousands or decimal sign: 1,234 and 1,234.5 are English
 // thousands, 7,5 and 1.234,56 are decimals. null = neither reading fits ("1,2,3"), so no answer instead of a wrong one.
@@ -21,6 +21,7 @@ function plainNumber(t, decimalComma) {
 
 function looksArithmetic(s) {
     s = norm(s)
+    if (/^(?:\d{4}([-/])(?:0?[1-9]|1[0-2])\1(?:0?[1-9]|[12]\d|3[01])|(?:0?[1-9]|[12]\d|3[01])([-/])(?:0?[1-9]|[12]\d|3[01])\2\d{4})$/.test(s.trim())) return false // a date
     return /\d/.test(s) && /^[\d\s.,+\-*/^%()×÷]+$/.test(s) && /[+\-*/^%×÷]/.test(s.replace(/^\s*-/, ""))
 }
 
@@ -75,13 +76,17 @@ function evaluate(src, decimalComma) {
         }
     }
     function expr() {
-        let v = term()
+        const from = i
+        let v = term(), share = percent(from)
         for (;;) {
-            if (eat("+")) v += term()
-            else if (eat("-")) v -= term()
-            else return v
+            const c = peek()
+            if (c !== "+" && c !== "-") return v
+            const at = ++i, t = term(), by = !share && percent(at) ? v * t : t // 200 - 15% takes 15% of the 200, as on a calculator
+            share = share && percent(at)
+            v += c === "+" ? by : -by
         }
     }
+    function percent(from) { return /^[\d.]+%$/.test(s.slice(from, i)) }
     try {
         const v = expr()
         if (i !== s.length || !isFinite(v)) return null
@@ -178,6 +183,14 @@ function format(v) {
     return r
 }
 
+// "6.213711922 mi" -> "6.2137 mi" (macOS / Raycast show a short answer); trailing zeros go. Very small numbers keep four digits.
+function short(v) {
+    return (v ?? "").replace(/\d+\.\d{5,}/g, m => {
+        const n = Number(m)
+        return n > 0 && n < 0.001 ? String(Number(n.toPrecision(4))) : n.toFixed(4).replace(/\.?0+$/, "")
+    })
+}
+
 // Things qalc is good at: functions, constants, unit/base conversions.
 function looksQalc(s) {
     if (/^\s*now\s+(to|in)\s+\S/i.test(s)) return true                                          // now to UTC+9
@@ -218,7 +231,11 @@ function qalcExpr(q, decimalComma) {
     if (!m) return q
     // data sizes: qalc reads lower-case "kb" / "mb" as kilobarn / millibarn ("500 kb to mb" -> "500000000 mb")
     const T = { f: "°F", c: "°C", k: "K", fahrenheit: "°F", celsius: "°C", kelvin: "K", kmh: "km/h",
-                kb: "kB", mb: "MB", gb: "GB", tb: "TB", pb: "PB", kib: "KiB", mib: "MiB", gib: "GiB", tib: "TiB", byte: "B", bytes: "B" }
-    const lhs = m[1].replace(/^(\s*(?:-\s*)?[\d.,]+)\s*([a-zA-Z]+)$/, (a, n, u) => n + " " + (T[u.toLowerCase()] ?? u))
-    return lhs + " to " + (T[m[3].toLowerCase()] ?? m[3])
+                kb: "kB", mb: "MB", gb: "GB", tb: "TB", pb: "PB", kib: "KiB", mib: "MiB", gib: "GiB", tib: "TiB", byte: "B", bytes: "B", "°f": "°F", "°c": "°C" }
+    // in capitals: qalc reads KM as kelvin and KG as gauss
+    const CAPS = { M: "m", KM: "km", CM: "cm", MM: "mm", MI: "mi", FT: "ft", IN: "in", YD: "yd", G: "g", KG: "kg", MG: "mg", LB: "lb", LBS: "lb", OZ: "oz", ML: "ml", CL: "cl", GAL: "gal",
+                   TSP: "tsp", TBSP: "tbsp", KW: "kW", KWH: "kWh", HP: "hp", MPH: "mph", KMH: "km/h", "KM/H": "km/h", "M/S": "m/s" }
+    const unit = u => CAPS[u] ?? T[u.toLowerCase()] ?? u
+    const lhs = m[1].replace(/^(\s*(?:-\s*)?[\d.,]+)\s*([a-zA-Z°]+(?:\/[a-zA-Z]+)?)$/, (a, n, u) => unit(u) === u ? a : n + " " + unit(u))
+    return lhs + " to " + unit(m[3])
 }
