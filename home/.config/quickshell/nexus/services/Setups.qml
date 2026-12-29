@@ -49,7 +49,7 @@ Singleton {
     function keepBar(): void { if (Config.ready && !root.barPlaces.includes(root.barPlace)) root.setBarPlace(root.barPlaces[0]); }
     onBarPlacesChanged: Qt.callLater(root.keepBar)
     onBarPlaceChanged: Qt.callLater(root.keepBar)
-    Connections { target: Config; function onReadyChanged() { Qt.callLater(root.keepBar); } }
+    Connections { target: Config; function onReadyChanged() { Qt.callLater(root.keepBar); root.resumeWall(); } }
 
     // ---- switching
     readonly property var configKeys: ["bar.vertical", "bar.bottom", "bar.cornerStyle", "bar.floatStyleShadow", "bar.borderless", "bar.showBackground", "bar.autoHide.enable",
@@ -67,16 +67,69 @@ Singleton {
             style: { id: Appearance.style.styleId, overrides: Appearance.style.overrides } };
     }
     signal switched()
+    // The wallpaper stays with the setup it was chosen in, also when that setup is left before it was there.
     property string wallComing: "" // chosen, but not the wallpaper yet: made or downloaded first
-    Connections { target: Config.options.background; function onWallpaperPathChanged() { root.wallComing = ""; } }
+    property var wallLate: []      // replaced by a newer choice while they were coming: they may still arrive for a moment
+    function sameWall(a: string, b: string): bool { // a picture may have a -dark and a -light version (switchwall.sh)
+        const plain = p => p.replace(/-(dark|light)(\.[^.\/]*)$/, "$2");
+        return plain(a) === plain(b);
+    }
+    function wallHere(): void { // nothing is coming any more
+        root.stopWall();
+        root.wallComing = "";
+        root.wallLate = [];
+        root.save();
+    }
+    function stopWall(): void {
+        wallLater.stop();
+        wallTime.stop();
+        setWall.running = false; // a download for a setup that was left, or for a picture that is not wanted any more
+        if (root.wallComing !== "") root.wallLate = root.wallLate.concat(root.wallComing);
+    }
+    Connections {
+        target: Config.options.background
+        function onWallpaperPathChanged() {
+            const now = Config.options.background.wallpaperPath;
+            if (!Config.ready || root.wallComing === "") return;
+            if (root.sameWall(now, root.wallComing) || !root.wallLate.some(p => root.sameWall(p, now))) root.wallHere();
+        }
+    }
+    Connections {
+        target: Wallpapers
+        function onPicked(path: string) {
+            if (path === Config.options.background.wallpaperPath) return; // the same again, for other colours
+            const waiting = root.wallComing !== "";
+            root.stopWall();
+            root.wallComing = path;
+            wallTime.begin(true);
+            if (waiting) root.save();
+        }
+    }
+    Timer { // long enough for any picture to arrive
+        id: wallTime
+        property bool picked: false
+        function begin(pick: bool): void { picked = pick; restart(); }
+        interval: 20000
+        onTriggered: { // it was the wallpaper already, or the chosen file can't be used; a setup's own one is tried again the next time
+            if (picked || root.sameWall(root.wallComing, Config.options.background.wallpaperPath)) root.wallHere();
+            else root.wallLate = [];
+        }
+    }
+    function resumeWall(): void { // the shell was started again while a wallpaper was coming
+        if (!Config.ready || root.wallComing === "") return;
+        if (root.sameWall(root.wallComing, Config.options.background.wallpaperPath)) root.wallHere();
+        else wallLater.start(root.wallComing, root.active ? root.data : null);
+    }
     // the old panels go before the new ones come: an IPC target or a shortcut belongs to whoever has it first
     property bool switching: false
     property var leaving: [] // parts of the setup that is going
     Timer { id: settled; interval: 80; onTriggered: { root.switching = false; root.leaving = []; } }
+    property string asked: "" // the last click counts: the first of two may get its turn after the second (MaterialThemeLoader.wipeRun)
     function apply(id: string): string {
         if (id !== root.base && !root.list.some(s => s.id === id)) return `unknown setup: ${id}`;
+        root.asked = id;
         if (id === root.current) return "ok";
-        const go = () => root.change(id);
+        const go = () => { if (root.asked === id && root.current !== id) root.change(id); };
         if (typeof Appearance.style.wipeHook === "function") Appearance.style.wipeHook(go); else go();
         return "ok";
     }
@@ -88,7 +141,6 @@ Singleton {
         root.switching = true;
         settled.restart();
         root.current = id;
-        root.save();
         root.put(id);
     }
     function put(id: string): void {
@@ -100,12 +152,12 @@ Singleton {
         const st = was?.style ?? { id: s?.style ?? root.base, overrides: s?.styleOverrides ?? {} };
         Appearance.style.setStyle(st.id);
         for (const k in st.overrides ?? {}) Appearance.style.setOverride(k, st.overrides[k]);
-        const wall = was?.wallpaper ?? root.wallpaperOf(s);
-        wallLater.stop();
-        setWall.running = false; // a download for the setup that was just left
+        const wall = was?.wallpaper || root.wallpaperOf(s);
         const wanted = wall !== "" && (wall !== Config.options.background.wallpaperPath || root.wallComing !== "");
+        root.stopWall();
         root.wallComing = wanted ? wall : "";
-        if (wanted) wallLater.start(wall, s?.wallpaper);
+        if (wanted) wallLater.start(wall, s);
+        root.save();
         root.switched();
     }
     function wallpaperOf(s: var): string {
@@ -113,24 +165,38 @@ Singleton {
         if (w?.path) return w.path.startsWith("/") ? w.path : `${root.ownDir}/${s.id}/${w.path}`;
         return w?.file ? `${root.wallpapers}/${w.file.split("/").pop()}` : "";
     }
-    // after the style, so that the colours are made once; the setup's own picture is downloaded when it is not there
+    // after the style, so that the colours are made once. A picture that is gone is replaced by the setup's own one, which is
+    // downloaded when it is not there; the standard desktop has the picture that NexusOS comes with.
     readonly property string wallpapers: `${Quickshell.env("HOME")}/Pictures/Wallpapers/nexusos`
     Timer {
         id: wallLater
         property string path: ""
-        property var own: null
-        function start(p: string, w: var): void { path = p; own = w?.sha256 && p.endsWith("/" + w.file.split("/").pop()) ? w : null; restart(); }
+        property string own: ""
+        property var online: null
+        function start(p: string, s: var): void {
+            path = p;
+            own = root.wallpaperOf(s) || Quickshell.shellPath("assets/images/default_wallpaper.png");
+            online = s?.wallpaper?.sha256 ? s.wallpaper : null;
+            restart();
+        }
         interval: 900
         onTriggered: setWall.exec(["bash", "-c", `
-            if [ ! -f "$1" ] && [ -n "$3" ]; then
-                part="$1.part"; trap 'rm -f "$part"' EXIT; mkdir -p "\${1%/*}"
-                curl -fsSL --connect-timeout 8 --max-time 120 -o "$part" "$2" && echo "$3  $part" | sha256sum -c --status && mv -n "$part" "$1"
+            [ ! -f "$1" ] || exit 0
+            if [ ! -f "$2" ] && [ -n "$4" ]; then
+                part="$2.part"; trap 'rm -f "$part"' EXIT; mkdir -p "\${2%/*}"
+                curl -fsSL --connect-timeout 8 --max-time 120 -o "$part" "$3" && echo "$4  $part" | sha256sum -c --status && mv -n "$part" "$2"
             fi
-            [ -f "$1" ]`, "nexus", path, own ? WallpaperCollection.link(own.file) : "", own?.sha256 ?? ""])
+            [ -f "$2" ] && exit 3 || exit 4`, "nexus", path, own, online ? WallpaperCollection.link(online.file) : "", online?.sha256 ?? ""])
     }
     Process {
         id: setWall
-        onExited: code => { if (code === 0) Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", Appearance.m3colors.darkmode ? "dark" : "light", "--image", wallLater.path]); }
+        onExited: code => { // 0: the picture is there, 3: the setup's own one instead, 4: neither, it is tried again the next time
+            if (![0, 3, 4].includes(code) || root.wallComing === "") return;
+            if (code !== 0) root.wallComing = wallLater.own;
+            if (code === 4) return;
+            wallTime.begin(false);
+            Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", Appearance.m3colors.darkmode ? "dark" : "light", "--image", root.wallComing]);
+        }
     }
     function reset(): string { // the current setup as it came
         if (!root.active) return "nothing to reset";
@@ -285,7 +351,7 @@ Singleton {
     function readNow(path: string): string { probe.path = path; probe.reload(); return String(probe.text() ?? ""); }
     readonly property string statePath: `${Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state"}/nexusos/setups.json`
     FileView { id: stateFile; path: root.statePath; preload: false; printErrors: false; atomicWrites: true }
-    function save(): void { stateFile.setText(JSON.stringify({ current: root.current, saved: root.saved }) + "\n"); }
+    function save(): void { stateFile.setText(JSON.stringify({ current: root.current, coming: root.wallComing || undefined, saved: root.saved }) + "\n"); }
     Component.onCompleted: {
         const dir = Quickshell.shellPath("setups"), found = [];
         let ids = [];
@@ -305,8 +371,10 @@ Singleton {
             }
             if (root.list.some(q => q.id === s.current)) root.current = s.current;
             else if (s.current && s.current !== root.base) root.lost = true;
+            if (!root.lost && typeof s.coming === "string") root.wallComing = s.coming;
         } catch (e) { console.warn("[Setups] setups.json:", e); }
         probe.path = "";
+        root.resumeWall();
         root.refresh();
     }
 

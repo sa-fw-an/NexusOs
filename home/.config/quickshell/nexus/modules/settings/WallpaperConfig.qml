@@ -148,7 +148,7 @@ SettingsPage {
             belowContent: WallpaperGrid {
                 id: wallGrid
                 Layout.fillWidth: true
-                onChosen: path => { Wallpapers.expect(path); Quickshell.execDetached([page.switchwall, "--image", path]); }
+                onChosen: path => { Wallpapers.expect(path); Wallpapers.picked(path); Quickshell.execDetached([page.switchwall, "--image", path]); }
             }
         }
         SettingsSwitchRow {
@@ -182,7 +182,7 @@ SettingsPage {
         title: Translation.tr("Choose a wallpaper")
         images: true
         folder: `${Directories.pictures}/Wallpapers`.replace(/^file:\/\//, "")
-        onAccepted: path => { Wallpapers.expect(path); Quickshell.execDetached([page.switchwall, "--image", path]); }
+        onAccepted: path => { Wallpapers.expect(path); Wallpapers.picked(path); Quickshell.execDetached([page.switchwall, "--image", path]); }
     }
 
 }
