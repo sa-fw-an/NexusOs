@@ -1260,5 +1260,11 @@
   "to choose": "to choose",
   "%1, set in Top bar": "%1, set in Top bar",
   "Add up to %1 fingers you might use to unlock.": "Add up to %1 fingers you might use to unlock.",
-  "No app installed for %1": "No app installed for %1"
+  "No app installed for %1": "No app installed for %1",
+  "Stop recording": "Зупинити запис",
+  "Record the screen": "Записати екран",
+  "1 update available": "Доступне 1 оновлення",
+  "%1 updates available": "Доступно оновлень: %1",
+  "%1 more": "Ще %1",
+  "The bar of this setup doesn't use this.": "Панель цього оформлення це не використовує."
 }

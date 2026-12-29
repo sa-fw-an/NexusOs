@@ -1270,5 +1270,11 @@
   "to choose": "to choose",
   "%1, set in Top bar": "%1, set in Top bar",
   "Add up to %1 fingers you might use to unlock.": "Add up to %1 fingers you might use to unlock.",
-  "No app installed for %1": "No app installed for %1"
+  "No app installed for %1": "No app installed for %1",
+  "Stop recording": "録画を停止",
+  "Record the screen": "画面を録画",
+  "1 update available": "1 件のアップデートがあります",
+  "%1 updates available": "%1 件のアップデートがあります",
+  "%1 more": "他 %1 件",
+  "The bar of this setup doesn't use this.": "このスタイルのバーでは使われません。"
 }

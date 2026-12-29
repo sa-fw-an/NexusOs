@@ -1270,5 +1270,11 @@
   "to choose": "to choose",
   "%1, set in Top bar": "%1, set in Top bar",
   "Add up to %1 fingers you might use to unlock.": "Add up to %1 fingers you might use to unlock.",
-  "No app installed for %1": "No app installed for %1"
+  "No app installed for %1": "No app installed for %1",
+  "Stop recording": "עצירת ההקלטה",
+  "Record the screen": "הקלטת המסך",
+  "1 update available": "עדכון אחד זמין",
+  "%1 updates available": "%1 עדכונים זמינים",
+  "%1 more": "עוד %1",
+  "The bar of this setup doesn't use this.": "הסרגל של הסגנון הזה לא משתמש בזה."
 }

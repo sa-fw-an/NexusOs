@@ -1284,5 +1284,11 @@
   "to choose": "to choose",
   "%1, set in Top bar": "%1, set in Top bar",
   "Add up to %1 fingers you might use to unlock.": "Add up to %1 fingers you might use to unlock.",
-  "No app installed for %1": "No app installed for %1"
+  "No app installed for %1": "No app installed for %1",
+  "Stop recording": "停止录制",
+  "Record the screen": "录制屏幕",
+  "1 update available": "有 1 个可用更新",
+  "%1 updates available": "有 %1 个可用更新",
+  "%1 more": "还有 %1 个",
+  "The bar of this setup doesn't use this.": "此样式的栏不使用此设置。"
 }

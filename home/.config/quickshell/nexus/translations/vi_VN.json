@@ -1273,5 +1273,11 @@
   "to choose": "to choose",
   "%1, set in Top bar": "%1, set in Top bar",
   "Add up to %1 fingers you might use to unlock.": "Add up to %1 fingers you might use to unlock.",
-  "No app installed for %1": "No app installed for %1"
+  "No app installed for %1": "No app installed for %1",
+  "Stop recording": "Dừng ghi màn hình",
+  "Record the screen": "Ghi màn hình",
+  "1 update available": "Có 1 bản cập nhật",
+  "%1 updates available": "Có %1 bản cập nhật",
+  "%1 more": "%1 mục khác",
+  "The bar of this setup doesn't use this.": "Thanh của giao diện này không dùng tùy chọn này."
 }

@@ -1266,5 +1266,11 @@
   "to choose": "to choose",
   "%1, set in Top bar": "%1, set in Top bar",
   "Add up to %1 fingers you might use to unlock.": "Add up to %1 fingers you might use to unlock.",
-  "No app installed for %1": "No app installed for %1"
+  "No app installed for %1": "No app installed for %1",
+  "Stop recording": "Hentikan rekaman",
+  "Record the screen": "Rekam layar",
+  "1 update available": "1 pembaruan tersedia",
+  "%1 updates available": "%1 pembaruan tersedia",
+  "%1 more": "%1 lagi",
+  "The bar of this setup doesn't use this.": "Bilah pada tampilan ini tidak memakai pengaturan ini."
 }

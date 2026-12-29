@@ -1274,5 +1274,11 @@
   "to choose": "to choose",
   "%1, set in Top bar": "%1, set in Top bar",
   "Add up to %1 fingers you might use to unlock.": "Add up to %1 fingers you might use to unlock.",
-  "No app installed for %1": "No app installed for %1"
+  "No app installed for %1": "No app installed for %1",
+  "Stop recording": "Stop recording",
+  "Record the screen": "Record the screen",
+  "1 update available": "1 update available",
+  "%1 updates available": "%1 updates available",
+  "%1 more": "%1 more",
+  "The bar of this setup doesn't use this.": "The bar of this setup doesn't use this."
 }
