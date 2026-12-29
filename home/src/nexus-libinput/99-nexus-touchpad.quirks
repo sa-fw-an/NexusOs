@@ -1,0 +1,6 @@
+# After one small left-right wobble libinput adds a dead zone of a quarter of a millimetre to
+# every direction change and keeps it until logout. Off: small movements arrive as they are.
+[NexusOS built-in touchpad]
+MatchUdevType=touchpad
+MatchBus=i2c
+AttrTouchpadHysteresis=0

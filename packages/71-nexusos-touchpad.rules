@@ -1,0 +1,3 @@
+# Written by the NexusOS installer: how fine the touchpad measures, for the pointer speed in Settings > Mouse & touchpad.
+# Only that number is given out; the touchpad itself stays closed to programs. After 60-evdev.rules, which corrects wrong ones.
+ACTION!="remove", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHPAD}=="1", IMPORT{program}="/usr/local/lib/nexusos/touchpad-res $devnode"

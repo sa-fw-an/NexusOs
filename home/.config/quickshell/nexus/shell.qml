@@ -17,13 +17,14 @@ import qs.services.bluetooth
 import QtQuick
 import QtQuick.Window
 import Quickshell
+import Quickshell.Io
 import qs.modules.common.store
 
 ShellRoot {
     id: root
 
     StoreFlush { early: [".local/share/nexus/notes.md", ".local/share/nexus/kanban.json", ".local/share/nexus/pins.json"] }
-    // Stuff for every panel family
+    // Needed by every panel family
     ReloadPopup {}
     // frame counter (IPC perfProbe, off until started) + memory log/notice
     PerfProbe { shellRoot: root }
@@ -47,6 +48,12 @@ ShellRoot {
         CalendarEvents.load()
     }
 
+
+    Process { // the pointer curve of the touchpad, once: HyprSettings writes it when it loads
+        running: Config.ready
+        command: ["sh", "-c", `! grep -qsx -- '-- @touchpad-curve 1' "$HOME/.config/hypr/custom/settings-ui.lua" && grep -qs '^E:NEXUS_TOUCHPAD_RES=' /run/udev/data/c13:*`]
+        onExited: code => { if (code === 0) HyprSettings.load(); }
+    }
 
     // Settings app window (opened via `qs -c nexus ipc call settings open <page>`, scripts/settings/open.sh)
     SettingsModule.SettingsWindow {}

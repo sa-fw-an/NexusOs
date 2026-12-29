@@ -284,9 +284,9 @@ SettingsPage {
         SettingsSliderRow {
             title: Translation.tr("Swipe distance")
             subtitle: Translation.tr("How far the fingers go for a whole desktop. Shorter is more sensitive, for every gesture.")
-            from: 300; to: 1200; stepSize: 50; defaultValue: 750
+            from: 200; to: 900; stepSize: 50; defaultValue: 450
             fromLabel: Translation.tr("Short"); toLabel: Translation.tr("Long")
-            formatValue: v => `${Math.round(v)}`
+            formatValue: v => `${Math.round(v / 10)} mm`
             value: page.g.distance
             onMoved: v => page.hs.setGestures({ distance: Math.round(v) })
         }

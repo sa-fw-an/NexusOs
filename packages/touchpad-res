@@ -1,0 +1,24 @@
+#!/usr/bin/python3 -I
+# touchpad-res /dev/input/eventN   prints NEXUS_TOUCHPAD_RES=<units per mm>, for 71-nexusos-touchpad.rules.
+# Nothing when the touchpad does not say it, or when across and down differ by more than a tenth.
+import fcntl
+import os
+import struct
+import sys
+
+
+def resolution(dev, axis):
+    # a correction from the hardware database (min:max:res:fuzz:flat) that is not in the device yet
+    fixed = (os.environ.get("EVDEV_ABS_%02X" % axis, "").split(":") + [""] * 3)[2]
+    if fixed.isdigit():
+        return int(fixed)
+    return struct.unpack("6i", fcntl.ioctl(dev, 0x80184540 + axis, bytes(24)))[5]  # EVIOCGABS
+
+
+try:
+    with open(sys.argv[1], "rb") as dev:
+        x, y = resolution(dev, 0), resolution(dev, 1)
+except (IndexError, OSError):
+    sys.exit(0)
+if x > 0 and abs(x - y) <= x / 10:
+    print("NEXUS_TOUCHPAD_RES=%d" % x)

@@ -6,6 +6,7 @@
 //          or hyprctl dispatch 'hl.dsp.event("mc:toggle")'   (instant, what the binds use)
 // Gesture: Hyprland Lua gesture callbacks emit custom events on socket2:
 //          mc:begin, mc:update:<accumulated dy>, mc:end:<cancelled>
+//          mc:down, mc:desktop   (a swipe down began / went far enough to show the desktop)
 pragma ComponentBehavior: Bound
 
 import QtQuick
@@ -26,7 +27,7 @@ ShellRoot {
     SnapOverlay {}
 
     // ---------------- tunables ----------------
-    readonly property real gestureDistance: 300   // touchpad delta units for a full open/close
+    readonly property real gestureDistance: 240   // way of the fingers for a full open/close, in tenths of a millimetre
     property int  barH: 0          // hyprbars bar_height (0 when the plugin isn't loaded)
     property real winRadius: 10    // decoration.rounding
     readonly property real maxScale: 0.82         // windows never grow, and shrink a bit like macOS
@@ -46,9 +47,14 @@ ShellRoot {
         property int n: 0
         running: root.ready && !root.warmed
         onRunningChanged: n = 0
-        onTriggered: if (++n >= 3) root.warmed = true
+        onTriggered: if (++n >= (root.tracking ? 2 : 3)) root.warmed = true   // fingers are already moving: one frame less
     }
     Timer { interval: 150; running: root.ready && !root.warmed; onTriggered: root.warmed = true }   // no frame ticks: panel off
+    // The first opening of a session compiled the shaders and loaded the pictures, a quarter of a second. They are drawn
+    // once after the start instead: on the background layer, under the wallpaper, where nothing of it can be seen.
+    property bool rehearsal: false
+    Timer { interval: 1500; running: true; onTriggered: { root.rehearsal = !root.shown; rehearsed.start(); } }
+    Timer { id: rehearsed; interval: 700; onTriggered: root.rehearsal = false }
     property real p: 0                // 0 = windows at real place, 1 = spread
     property real vel: 0
     property real target: 0
@@ -361,6 +367,7 @@ ShellRoot {
             root.origAddr = f ? f.address : "";
             if (root.mode === "switch") switchHold.restart();
         }
+        if (!root.haveData) root.openTimes = { data: Date.now() - root.t0 };
         root.haveData = true;
         if (root.pendingSwitch) { const ps = root.pendingSwitch; root.pendingSwitch = ""; Qt.callLater(ps === "commit" ? root.switchCommit : root.switchCancel); }
         if (root.debug) console.log("mission: ingest at", Date.now() - root.t0, "ms");
@@ -1152,7 +1159,9 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             if (root.tracking) {
                 // a finger gesture is direct manipulation: it moves even under Reduce motion, fully visible
                 if (root.fadeOpacity < 1 && !root.fading) root.fadeOpacity = 1;
-                const a = 1 - Math.exp(-dt / 0.028);
+                // the fingers are ahead when the first frame is drawn: catch up softly, then follow closely
+                const lag = 0.028 + (root.trackMode === "open" ? 0.045 * Math.exp(-root.frames / 8) : 0);
+                const a = 1 - Math.exp(-dt / lag);
                 const np = root.p + (root.trackTarget - root.p) * a;
                 root.vel = (np - root.p) / Math.max(dt, 0.001);
                 root.p = Math.max(0, np);
@@ -1291,7 +1300,9 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
     }
     property real tBegin: 0
     property bool swapped: false
+    property var openTimes: ({})     // last opening: ms until the data and the first visible frame, how far the fingers were
     property bool firstMoveLogged: true
+    property bool downClosed: false   // the swipe down that is under way found Mission Control open and closes it
     function gestureBegin() {
         if (fading || mode === "switch") return;
         tBegin = Date.now(); firstMoveLogged = false;
@@ -1322,9 +1333,8 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         const now = Date.now();
         trackSamples = trackSamples.concat([{ t: now, p: np }]).filter(s => now - s.t < 100);
         trackTarget = Math.max(0, np);
-        // until the overlay renders its first frame there are no frame ticks: jump p straight to the
-        // finger so the very first visible frame is already in the right place
-        if (!swapped) p = trackTarget;
+        // before the first visible frame p stays at 0: the windows leave from their real places and catch up with
+        // the fingers (FrameAnimation above), instead of appearing half way
     }
     property real lastDy: 0
     property int updates: 0
@@ -1375,6 +1385,8 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                 else if (d === "mc:switch:commit") root.switchCommit();
                 else if (d === "mc:switch:cancel") root.switchCancel();
                 else if (d === "mc:begin") root.gestureBegin();
+                else if (d === "mc:down") { root.downClosed = root.shown; if (root.shown) root.gestureBegin(); }
+                else if (d === "mc:desktop") { if (!root.downClosed) root.hyprLua("if NXG and NXG.show_desktop then NXG.show_desktop() end"); }
                 else if (d.startsWith("mc:update:")) root.gestureUpdate(parseFloat(d.slice(10)));
                 else if (d.startsWith("mc:end")) root.gestureEnd(d.endsWith("true"));
                 return;
@@ -1397,7 +1409,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             else root.gestureEnd(value === "true");
         }
         function state(): string {
-            return JSON.stringify({ shown: root.shown, ready: root.ready, p: root.p, target: root.target, mode: root.mode,
+            return JSON.stringify({ openTimes: root.openTimes, shown: root.shown, ready: root.ready, p: root.p, target: root.target, mode: root.mode,
                                     sel: root.selAddr, lastSearch: root.lastSearch, mru: root.mru, minimized: root.minimized.map(c => c.address), minGrid: root.minGrid,
                                     tracking: root.tracking, windows: root.clients.map(c => c.address),
                                     grid: root.grid, desktops: root.workspaces, active: root.activeWs, kbdSel: root.kbdSel,
@@ -1526,6 +1538,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                 function onFrameSwapped() {
                     if (win.primary && root.shown && !root.swapped && root.warmed) {
                         root.swapped = true;
+                        root.openTimes = { data: root.openTimes.data, visible: Date.now() - root.t0, finger: root.trackTarget };
                         if (root.debug) console.log("mission: first visible frame", Date.now() - root.t0, "ms after open, p", root.p.toFixed(3));
                     }
                 }
@@ -1533,8 +1546,8 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             Item {
                 id: content
                 anchors.fill: parent
-                opacity: !root.ready ? 0 : root.warmed ? root.fadeOpacity : 0.004
-                visible: root.shown && win.primary && root.mode === "mc"
+                opacity: !root.ready ? (root.rehearsal ? 0.004 : 0) : root.warmed ? root.fadeOpacity : 0.004
+                visible: (root.shown || root.rehearsal) && win.primary && root.mode === "mc"
                 focus: win.primary && root.mode === "mc"
                 // a11y (as the bar, dock and Spotlight): cards, desktops and buttons have names, and the window the
                 // keyboard is on is announced, since keyboard focus itself stays on this item

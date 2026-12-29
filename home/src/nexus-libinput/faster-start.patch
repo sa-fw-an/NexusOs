@@ -1,0 +1,92 @@
+--- a/src/evdev-mt-touchpad.h	2026-12-17 05:46:33.000000000 +0530
++++ b/src/evdev-mt-touchpad.h	2026-12-29 23:34:23.216480992 +0530
+@@ -269,6 +269,7 @@
+ 	struct {
+ 		enum tp_tap_touch_state state;
+ 		struct device_coords initial;
++		bool has_moved; /* past the hold threshold, once */
+ 		bool is_thumb;
+ 		bool is_palm;
+ 	} tap;
+--- a/src/evdev-mt-touchpad-tap.c	2026-12-17 05:46:33.000000000 +0530
++++ b/src/evdev-mt-touchpad-tap.c	2026-12-29 23:34:23.218481014 +0530
+@@ -34,6 +34,7 @@
+ #define DEFAULT_DRAG_TIMEOUT_PERIOD_PERFINGER usec_from_millis(20)
+ #define DEFAULT_DRAGLOCK_TIMEOUT_PERIOD usec_from_millis(300)
+ #define DEFAULT_TAP_MOVE_THRESHOLD 1.3 /* mm */
++#define TAP_HOLD_MOTION_THRESHOLD 0.25 /* mm */
+ 
+ enum tap_event {
+ 	TAP_EVENT_TOUCH = 12,
+@@ -1232,11 +1233,36 @@
+ {
+ 	t->tap.state = TAP_TOUCH_STATE_TOUCH;
+ 	t->tap.initial = t->point;
++	t->tap.has_moved = false;
+ 	t->tap.is_palm = false;
+ 	tp->tap.nfingers_down++;
+ 	tp_tap_handle_event(tp, t, TAP_EVENT_TOUCH, time);
+ }
+ 
++/* A single finger that may still become a tap: keep the pointer still for
++ * the wobble of a tap only. Once it moved it is not held again, also when
++ * it comes back. The tap itself keeps its own threshold.
++ */
++static bool
++tp_tap_finger_is_still(struct tp_dispatch *tp)
++{
++	struct tp_touch *t;
++
++	tp_for_each_touch(tp, t) {
++		if (t->state == TOUCH_NONE || t->tap.state != TAP_TOUCH_STATE_TOUCH)
++			continue;
++
++		struct phys_coords mm =
++			tp_phys_delta(tp, device_delta(t->point, t->tap.initial));
++		if (length_in_mm(mm) > TAP_HOLD_MOTION_THRESHOLD)
++			t->tap.has_moved = true;
++		if (t->tap.has_moved)
++			return false;
++	}
++
++	return true;
++}
++
+ int
+ tp_tap_handle_state(struct tp_dispatch *tp, usec_t time)
+ {
+@@ -1352,6 +1378,8 @@
+ 	 */
+ 	switch (tp->tap.state) {
+ 	case TAP_STATE_TOUCH:
++		filter_motion = tp_tap_finger_is_still(tp);
++		break;
+ 	case TAP_STATE_1FGTAP_TAPPED:
+ 	case TAP_STATE_2FGTAP_TAPPED:
+ 	case TAP_STATE_3FGTAP_TAPPED:
+--- a/src/evdev-mt-touchpad-gestures.c
++++ b/src/evdev-mt-touchpad-gestures.c
+@@ -1759,6 +1759,12 @@
+ 	}
+ }
+ 
++/* Swipes drive animations that follow the fingers: the same way of the hand
++ * gives the same delta at every pointer speed, 10 units per mm as with the
++ * default speed.
++ */
++#define SWIPE_UNITS_PER_MM 10.0
++
+ static void
+ tp_gesture_handle_state_swipe(struct tp_dispatch *tp, usec_t time)
+ {
+@@ -1766,7 +1772,9 @@
+ 	struct normalized_coords delta, unaccel;
+ 
+ 	raw = tp_get_average_touches_delta(tp);
+-	delta = tp_filter_motion(tp, &raw, time);
++	const struct phys_coords mm = tp_phys_delta(tp, raw);
++	delta.x = mm.x * SWIPE_UNITS_PER_MM;
++	delta.y = mm.y * SWIPE_UNITS_PER_MM;
+ 
+ 	if (!normalized_is_zero(delta) || !device_float_is_zero(raw)) {
+ 		unaccel = tp_filter_motion_unaccelerated(tp, &raw, time);

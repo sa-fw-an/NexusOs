@@ -15,14 +15,14 @@ M.toggle = mc("toggle")
 function M.tracking()
     local dy = 0
     return {
-        start = function(e)
+        start = function(e, event)     -- event: "down" when only an open Mission Control follows the fingers
             dy = 0
-            hl.dispatch(mc("begin"))
+            hl.dispatch(mc(event == "down" and "down" or "begin"))
         end,
         update = function(e)
             if e.delta then
                 -- finger up = negative; natural scrolling turns only scrolling round, never gestures
-                dy = dy + e.delta.y
+                dy = dy + e.delta.y / (NXG and NXG.gain or 1)   -- tenths of a millimetre (custom/gestures.lua)
                 hl.dispatch(mc(string.format("update:%.2f", dy)))
             end
         end,

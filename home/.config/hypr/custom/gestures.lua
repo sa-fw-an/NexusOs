@@ -2,7 +2,7 @@
 -- running session does not have it yet. All of it runs inside Hyprland's own gestures: no process, nothing at rest.
 --
 --   NXG.apply({ slots = { ["3:left"] = "desktop", ["super+4:up"] = "volume", ... }, cmds = { ["3:in"] = "kitty" },
---               ends = "new" | "stop", distance = 750, flick = 0.5, invert = true, follow = true })
+--               ends = "new" | "stop", distance = 450, flick = 0.5, invert = true, follow = true })
 -- A slot is [super+]<fingers>:<left|right|up|down|in|out|any>. in = the fingers close, out = they open,
 -- any = every direction (move, resize). NXG.DEFAULTS is what a new user has.
 NXG = NXG or {}
@@ -15,10 +15,10 @@ NXG.DEFAULTS = {
         ["3:left"] = "desktop", ["3:right"] = "desktop",
         ["4:left"] = "desktop", ["4:right"] = "desktop",
         ["3:up"] = "mission", ["3:down"] = "appwindows",
-        ["4:up"] = "mission", ["4:down"] = "mission",
+        ["4:up"] = "mission", ["4:down"] = "showdesktop",
         ["4:in"] = "apps", ["4:out"] = "showdesktop",
     },
-    ends = "new", distance = 750, flick = 0.5, invert = true, follow = true,
+    ends = "new", distance = 450, flick = 0.5, invert = true, follow = true,
 }
 
 -- ---------------------------------------------------------------- actions
@@ -84,6 +84,8 @@ NXG.ACTIONS = {
     mission = function() d(hl.dsp.event("mc:toggle")) end,
     appwindows = function() d(hl.dsp.event("mc:app")) end,
     showdesktop = function() if NXDESK then NXDESK.toggle() end end,
+    desktop_show = function() if NXDESK then NXDESK.show() end end,
+    desktop_leave = function() if NXDESK then NXDESK.leave() end end,
     apps = global("spotlight:apps"), search = global("spotlight:toggle"),
     dashboard = global("quickshell:sidebarLeftToggle"), notifications = global("quickshell:sidebarRightToggle"),
     window_next = function() NXG.window(1) end, window_prev = function() NXG.window(-1) end,
@@ -148,12 +150,34 @@ function NXG.try(on)
 end
 local function say(slot, ok) d(hl.dsp.event("nxg:" .. slot .. "|" .. (ok and "1" or "0"))) end
 
--- how far the fingers have to go for an action (touchpad units, 7 to 10 per mm at the speed of a hand)
-local function need(id) return (NXG.now.distance or 750) * (id == "close" and 0.36 or 0.132) end
+-- Distances are in tenths of a millimetre of the fingers' way. The libinput of NexusOS (src/nexus-libinput) reports
+-- swipes like that; any other multiplies them by the pointer speed as well (its touchpad profile), which is undone here.
+local function pointer_gain()
+    local f = io.open("/usr/share/libinput/99-nexus-touchpad.quirks")
+    if f then f:close() return 1 end
+    f = io.open(HOMEDIR .. "/.config/hypr/custom/settings-ui.lua")
+    local saved = f and f:read("a") or ""
+    if f then f:close() end
+    local speed = tonumber(saved:match('"touchpad":{[^}]*"sensitivity":(-?[%d.]+)')) or 0
+    return 0.95 * (math.max(-1, math.min(1, speed)) + 1) ^ 2.38 + 0.05
+end
+NXG.gain = NXG.gain or 1
+
+-- how far the fingers have to go for an action
+local function distance() return (NXG.now.distance or 450) * NXG.gain end
+local function need(id) return distance() * (id == "close" and 0.36 or 0.16) end
 
 local function one_shot(slot, dir, id)
     local x, y, scale, back
+    local function far()
+        if dir == "in" then return scale < 0.8 end
+        if dir == "out" then return scale > 1.25 end
+        local v = AXIS[dir] == "horizontal" and x or y
+        if dir == "left" or dir == "up" then v = -v end
+        return v >= need(id) and back < need(id) * 0.3
+    end
     return {
+        far = far,
         start = function() x, y, scale, back = 0, 0, 1, 0 end,
         update = function(e)
             if e.scale then scale = e.scale return end
@@ -164,15 +188,7 @@ local function one_shot(slot, dir, id)
             back = way < 0 and back - way or 0          -- how far it has come back again
         end,
         finish = function(e)
-            local far
-            if dir == "in" then far = scale < 0.8
-            elseif dir == "out" then far = scale > 1.25
-            else
-                local v = AXIS[dir] == "horizontal" and x or y
-                if dir == "left" or dir == "up" then v = -v end
-                far = v >= need(id) and back < need(id) * 0.3
-            end
-            local ok = far and not e.cancelled
+            local ok = far() and not e.cancelled
             if NXG.trying then return say(slot, ok) end
             if ok then guarded(id, slot) end
         end,
@@ -186,7 +202,7 @@ local function stepper(dir, id)
         update = function(e)
             if not e.delta then return end
             at = at + (AXIS[dir] == "horizontal" and e.delta.x or -e.delta.y)
-            local unit = (NXG.now.distance or 750) / 23.3
+            local unit = distance() / 23.3
             while math.abs(at) >= unit do
                 local up = at > 0
                 at = at - (up and unit or -unit)
@@ -200,6 +216,48 @@ local function mission_tracking()
     local ok, m = pcall(dofile, HOMEDIR .. "/.config/quickshell/mission/hypr.lua")
     return ok and m and m.tracking and m.tracking() or nil
 end
+
+-- Up = Mission Control and down = the desktop on the same fingers, one step at a time as in Windows:
+-- desktop <- windows -> Mission Control. Which way it goes is known with the first movement. Mission knows
+-- whether it is open: then down closes it and the desktop stays for the next swipe (mc:down, mc:desktop).
+local function mission_and_desktop(slot)
+    local track = mission_tracking()
+    if not track then return nil end
+    local way, back, y
+    return {
+        start = function() way, y = nil, 0 end,
+        update = function(e)
+            if not e.delta then return end
+            if not way then
+                y = y + e.delta.y
+                if math.abs(y) < 6 * NXG.gain then return end      -- less than a millimetre: not a direction yet
+                if y > 0 then
+                    way, back = "down", one_shot(slot("down"), "down", "desktop_show")
+                    track.start(e, "down")
+                elseif NXDESK and NXDESK.shown() then
+                    way, back = "leave", one_shot(slot("up"), "up", "desktop_leave")
+                else
+                    way, back = "up", nil
+                    track.start(e)
+                end
+                if back then back.start(e) end
+                e = { delta = { x = e.delta.x, y = y } }
+            end
+            if way ~= "leave" then track.update(e) end
+            if back then back.update(e) end
+        end,
+        finish = function(e)
+            if way == "up" then track.finish(e)
+            elseif way == "leave" then back.finish(e)
+            elseif way == "down" then
+                track.finish(e)
+                if back.far() and not e.cancelled then d(hl.dsp.event("mc:desktop")) end
+            end
+            way = nil
+        end,
+    }
+end
+function NXG.show_desktop() guarded("desktop_show", "down") end     -- Mission's answer to mc:desktop
 
 local function add(fingers, direction, mods, action)
     local spec = { fingers = fingers, direction = direction, action = action }
@@ -226,8 +284,9 @@ function NXG.apply(g)
     local slots = g.slots or {}
     clear()
     NXG.now = g
+    NXG.gain = pointer_gain()
     hl.config({ gestures = {
-        workspace_swipe_distance = math.floor(g.distance or 750), workspace_swipe_invert = g.invert ~= false,
+        workspace_swipe_distance = math.floor(distance()), workspace_swipe_invert = g.invert ~= false,
         -- the built-in swipe takes the speed of the whole way, also of the way back: only the place counts there
         workspace_swipe_cancel_ratio = 0.198 - 0.15 * (g.flick or 0.5), workspace_swipe_min_speed_to_force = 0,
         workspace_swipe_create_new = g.ends ~= "stop", workspace_swipe_direction_lock = false,
@@ -260,6 +319,9 @@ function NXG.apply(g)
                         add(f, axis, mods, "workspace")
                     elseif a and a == b and a == "mission" and axis == "vertical" then
                         local t = mission_tracking()
+                        if t then add(f, axis, mods, t) end
+                    elseif a == "mission" and b == "showdesktop" and axis == "vertical" then
+                        local t = mission_and_desktop(slot)
                         if t then add(f, axis, mods, t) end
                     elseif a and a == b and STEPS[a] then
                         add(f, axis, mods, stepper(pair[1], a))
