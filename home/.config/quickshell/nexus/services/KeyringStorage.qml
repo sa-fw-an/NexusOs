@@ -29,58 +29,77 @@ Singleton {
     )
     property string keyringLabel: Translation.tr("%1 Safe Storage").arg("NexusOS")
 
-    property var queued: [] // set before the keyring was read: what it holds must not be replaced
+    // Changes that are not in the keyring yet: [path, value]. Each one goes into what the keyring holds at that moment,
+    // never into an older copy, and without a good read nothing is written at all.
+    property var queued: []
+    property bool again: false       // asked for while a read or a write was under way
+
     function setNestedField(path, value) {
-        if (!root.loaded) {
-            root.queued = root.queued.concat([[path, value]]);
-            if (getData.running) getData.again = true; else root.fetchKeyringData();
-            return;
+        root.queued = root.queued.concat([[path, value]]);
+        if (root.loaded) root.keyringData = root.withField(root.keyringData, path, value);
+        root.fetchKeyringData();
+    }
+
+    // A copy of `data` with the value at `path`; undefined takes the field away
+    function withField(data, path, value) {
+        const all = JSON.parse(JSON.stringify(data ?? {}));
+        let obj = all;
+        for (const key of path.slice(0, -1)) {
+            if (!obj[key] || typeof obj[key] !== "object") obj[key] = {};
+            obj = obj[key];
         }
-        if (!root.keyringData) root.keyringData = {};
-        let keys = path;
-        let obj = root.keyringData;
-        let parents = [obj];
-
-        // Traverse and collect parent objects
-        for (let i = 0; i < keys.length - 1; ++i) {
-            if (!obj[keys[i]] || typeof obj[keys[i]] !== "object") {
-                obj[keys[i]] = {};
-            }
-            obj = obj[keys[i]];
-            parents.push(obj);
-        }
-
-        // Set the value at the innermost key
-        obj[keys[keys.length - 1]] = value;
-
-        // Reassign each parent object from the bottom up to trigger change notifications
-        for (let i = keys.length - 2; i >= 0; --i) {
-            let parent = parents[i];
-            let key = keys[i];
-            // Shallow clone to change object identity (spread replaced with Object.assign)
-            parent[key] = Object.assign({}, parent[key]);
-        }
-
-        // Finally, reassign root.keyringData to trigger top-level change
-        root.keyringData = Object.assign({}, root.keyringData);
-
-        saveKeyringData();
+        obj[path[path.length - 1]] = value;
+        return all;
     }
 
     function fetchKeyringData() {
+        if (getData.running || saveData.running) { root.again = true; return; }
+        root.again = false;
+        getData.closed = getData.ended = false;
         getData.running = true;
     }
 
-    function saveKeyringData() {
-        if (saveData.running) { saveData.again = true; return; }
+    function next() {
+        if (root.again || root.queued.length > 0) Qt.callLater(root.fetchKeyringData);
+    }
+
+    // The entry as an object, {} when there is certainly none, null when it could not be read
+    function understood(code, text) {
+        if (code === 1) return {};
+        if (code !== 0) return null;
+        try {
+            const data = JSON.parse(text);
+            return data && typeof data === "object" && !Array.isArray(data) ? data : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function answered(code, text) {
+        const changes = root.queued;
+        let data = root.understood(code, text);
+        root.queued = [];
+        if (!data) {
+            console.error("[KeyringStorage] The entry could not be read, code " + code + ". Nothing is written.");
+            if (changes.length > 0) root.refused(code === 2 ? Translation.tr("The keyring is locked. Unlock it, then enter the key again.")
+                                                            : Translation.tr("The keyring could not be read. The keys in it were not changed."));
+            root.next();
+            return;
+        }
+        for (const change of changes) data = root.withField(data, change[0], change[1]);
+        root.keyringData = data;
+        root.loaded = true;
+        if (changes.length === 0) { root.next(); return; }
         saveData.stdinEnabled = true;
         saveData.running = true;
     }
 
+    function refused(why) {
+        Quickshell.execDetached(["notify-send", "-a", "Shell", Translation.tr("The key was not saved"), why]);
+    }
+
     Process {
         id: saveData
-        property bool again: false
-        onExited: if (again) { again = false; Qt.callLater(root.saveKeyringData); }
         command: [
             "secret-tool", "store", "--label=" + keyringLabel,
             ...propertiesAsArgs,
@@ -92,48 +111,27 @@ Singleton {
                 stdinEnabled = false // End input stream
             }
         }
+        onExited: exitCode => {
+            if (exitCode !== 0) root.refused(Translation.tr("The keyring did not accept it. Enter the key again."));
+            root.next();
+        }
     }
 
     Process {
         id: getData
-        property bool again: false
+        property bool closed: false  // the output is complete
+        property bool ended: false   // the exit code is known; the two come in any order
+        property int code: 3
+        function settle() { if (closed && ended) root.answered(code, keyringDataOutputCollector.text); }
         command: ["bash", "-c", `${Directories.scriptPath}/keyring/try_lookup.sh 2> /dev/null`]
         stdout: StdioCollector {
             id: keyringDataOutputCollector
-            onStreamFinished: {
-                const data = keyringDataOutputCollector.text;
-                if (data.length === 0 || !data.startsWith("{")) return;
-                try {
-                    root.keyringData = JSON.parse(data);
-                } catch (e) {
-                    console.error("[KeyringStorage] Failed to get keyring data, reinitializing.");
-                    root.keyringData = {};
-                    saveKeyringData()
-                }
-            }
+            onStreamFinished: { getData.closed = true; getData.settle(); }
         }
         onExited: (exitCode, exitStatus) => {
-            if (exitCode === 1) {
-                console.error("[KeyringStorage] Entry not found, initializing.");
-                root.keyringData = {};
-                saveKeyringData()
-            }
-            if (exitCode !== 2) {
-                root.loaded = true;
-            }
-            const again = getData.again;
-            getData.again = false;
-            if (root.queued.length === 0) return;
-            if (!root.loaded) {
-                if (again) { Qt.callLater(root.fetchKeyringData); return; }
-                root.queued = [];
-                Quickshell.execDetached(["notify-send", "-a", "Shell", Translation.tr("The key was not saved"), Translation.tr("The keyring is locked. Unlock it, then enter the key again.")]);
-                return;
-            }
-            const waiting = root.queued;
-            root.queued = [];
-            waiting.forEach(x => root.setNestedField(x[0], x[1]));
+            getData.code = exitStatus === 0 ? exitCode : 3;
+            getData.ended = true;
+            getData.settle();
         }
     }
-    
 }
