@@ -48,14 +48,16 @@ function place(q) {
     for (const z in ZONES) if (ZONES[z].includes(t)) return z
     return t
 }
+// countries whose first zone in zone.tab is a remote one: "time in au", or "austral" half typed
+const MAIN = "AU=Australia/Sydney BR=America/Sao_Paulo CA=America/Toronto RU=Europe/Moscow"
 // sh: $1 = place, $2 = time format -> "12:30  ·  Monday 1 June|Europe/Paris  ·  CEST (UTC+02:00)", nothing if unknown
 const FIND = `cd /usr/share/zoneinfo || exit 0
 q=$(printf %s "$1" | tr ' ' _)
 all() { find . \\( -path ./posix -o -path ./right -o -path ./Etc \\) -prune -o \\( -type f -o -type l \\) -path './[A-Z]*' -print | cut -c3- | LC_ALL=C sort; }
 z=$(all | awk -v q="$q" 'BEGIN { q = tolower(q) } { n = tolower($0); b = n; sub(/.*\\//, "", b); if (n == q || (b == q && f == "")) { f = $0; if (n == q) exit } } END { print f }')
-[ -n "$z" ] || z=$(awk -F '\\t' -v q="$1" 'BEGIN { q = tolower(q) }
+[ -n "$z" ] || z=$(awk -F '\\t' -v q="$1" -v main="${MAIN}" 'BEGIN { q = tolower(q); n = split(main, a, "[ =]"); for (k = 1; k < n; k += 2) first[a[k]] = a[k + 1] }
     /^#/ { next }
     FNR == NR { n = tolower($2); if (n == q || (length(q) == 2 && tolower($1) == q)) c = $1; else if (length(q) > 3 && index(n, q) == 1 && p == "") p = $1; next }
-    c == "" { c = p } c != "" && $1 == c { print $3; exit }' iso3166.tab zone.tab)
+    c == "" { c = p } c in first { print first[c]; exit } c != "" && $1 == c { print $3; exit }' iso3166.tab zone.tab)
 [ -n "$z" ] || [ \${#q} -lt 3 ] || z=$(all | awk -v q="$q" 'BEGIN { q = tolower(q) } { n = "/" tolower($0); if (index(n, "/" q) || index(n, "_" q)) { print; exit } }')
 [ -n "$z" ] && TZ="$z" date "+$2  ·  %A %-d %B|$z  ·  %Z (UTC%:z)"`

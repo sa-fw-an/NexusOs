@@ -584,7 +584,8 @@ var algorithmSpaces = (preparedSearch, target, allowPartialMatch) => {
 }
 
 // we use this instead of just .normalize('NFD').replace(/[\u0300-\u036f]/g, '') because that screws with japanese characters
-var remove_accents = (str) => str.replace(/\p{Script=Latin}+/gu, match => match.normalize('NFD')).replace(/[\u0300-\u036f]/g, '')
+// the Latin letters are listed: QML's engine does not support \p{...} (no error, no match)
+var remove_accents = (str) => str.replace(/[A-Za-z\u00aa-\u024f\u1e00-\u1eff]+/g, match => match.normalize('NFD')).replace(/[\u0300-\u036f]/g, '')
 
 var prepareLowerInfo = (str) => {
     str = remove_accents(str)

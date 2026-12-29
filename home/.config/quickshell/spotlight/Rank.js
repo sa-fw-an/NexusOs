@@ -4,15 +4,20 @@
 // words, then descriptions. Letters in the middle of another word ("date" in "Updates") count only when nothing else fits.
 
 // lower case, no accents, "Wi-Fi" = "wifi", everything that is not a letter or number is a space
-let _memo = {};
-function forget() { _memo = {}; } // when the search closes: nothing is kept
+let _memo = new Map(); // not an object: "constructor" is a word like any other
+function forget() { _memo = new Map(); } // when the search closes: nothing is kept
 function plain(s) {
     const t = (s ?? "").toString();
-    return _memo[t] ?? (_memo[t] = _plain(t));
+    let p = _memo.get(t);
+    if (p === undefined) _memo.set(t, p = _plain(t));
+    return p;
 }
+// Everything between the letters and numbers of any script, by its place in Unicode: QML's engine does not support \p{L}
+// (no error, no match), so the ranges are listed. Emoji are the pairs at the end.
+const GAPS = /(?:[\u0000-*,-\/:-`{-\u00a9\u00ab-\u00b1\u00b4\u00b6-\u00b8\u00bb\u00bf\u00d7\u00f7\u055a-\u055f\u0589\u060c\u061b\u061f\u066a-\u066d\u06d4\u0964\u0965\u1680\u2000-\u206f\u20a0-\u20cf\u2190-\u245f\u2500-\u2bff\u3000-\u3004\u3008-\u3020\u3030\u303d\u30fb\ufe00-\ufe6f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65]|[\ud83c-\ud83e][\udc00-\udfff])+/g;
 function _plain(s) {
     return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-        .replace(/\bwi[- ]f(?=i?\b)/g, "wif").replace(/\be-mail/g, "email").replace(/['’]/g, "").replace(/[^\p{L}\p{N}+]+/gu, " ").trim();
+        .replace(/\bwi[- ]f(?=i?\b)/g, "wif").replace(/\be-mail/g, "email").replace(/['’]/g, "").replace(GAPS, " ").trim();
 }
 
 // words that only ask ("how do I change my password" = "password")
