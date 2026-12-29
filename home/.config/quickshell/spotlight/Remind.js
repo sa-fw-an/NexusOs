@@ -37,9 +37,23 @@ function big(w) { // "fifteen", "forty-five"
     const p = w.toLowerCase().split(/[\s-]/)
     return TEENS.includes(p[0]) ? 13 + TEENS.indexOf(p[0]) : 20 + 10 * TENS.indexOf(p[0]) + (p[1] ? WORDS.indexOf(p[1]) : 0)
 }
+const count = w => /^an?$/.test(w) ? 1 : WORDS.includes(w) ? WORDS.indexOf(w) : Number(w)
+const amount = w => re("^" + BIG + "$").test(w) ? big(w) : count(w.toLowerCase())
+// "10 to 5", "quarter past 5", "half past 5pm" -> "4:50", "5:15", "17:30"
+function spoken(said, way, hour, ap) {
+    const min = /^q/i.test(said) ? 15 : /^h/i.test(said) ? 30 : +said, before = /^to$/i.test(way), pm = ap && /^p/i.test(ap)
+    const h = (ap ? +hour % 12 + (pm ? 12 : 0) : +hour) - (before ? 1 : 0)
+    return (ap ? (h + 24) % 24 : h || 12) + ":" + String(before ? 60 - min : min).padStart(2, "0")
+}
 // other ways to write a time -> the ways the patterns above know; the words of the reminder itself stay as they are
 function usual(t) {
-    return t.replace(/(\d\s*)([ap])\.\s?m\b\.?/gi, "$1$2m").replace(/(\d\s*[ap]m|\d[:.]\d\d)\.$/i, "$1")
+    return t.replace(re("(^|\\bin\\s+)(\\d+),(\\d{1,2})(?=\\s*" + U + "\\b)", "gi"), "$1$2.$3") // 1,5 h
+        .replace(re("(^|\\bin\\s+)(" + NUM + "\\s*" + U + ")[.:;](?=\\s|$)", "gi"), "$1$2") // 2 hrs.
+        .replace(re("(^|\\bin\\s+)(" + NUM + "|" + WORD + ")\\s+(" + LONG + ")(?:\\s*,\\s*|\\s+)(?:and\\s+)?(" + BIG + "|\\d+|" + WORD + ")\\s+(" + LONG + ")\\b", "gi"),
+            (m, a, n, u, n2, u2) => a + amount(n) + " " + u + " " + amount(n2) + " " + u2) // an hour and twenty minutes
+        .replace(/\bat\s+(?:a\s+)?(quarter|half(?=\s+past)|5|10|20|25)\s+(?:minutes\s+)?(to|past)\s+(1[0-2]|[1-9])(?:\s*([ap])\.?m\b\.?)?(?![\w:.]|-\d)/gi, (m, said, way, h, ap) => "at " + spoken(said, way, h, ap))
+        .replace(/(^|\s)(0?[1-9]|[12]\d|3[01])\.(0?[1-9]|1[0-2])\.(\d{4})(?![\d.])/g, (m, a, d, mo, y) => a + y + "-" + mo.padStart(2, "0") + "-" + d.padStart(2, "0")) // 31.12.2026
+        .replace(/(\d\s*)([ap])\.\s?m\b\.?/gi, "$1$2m").replace(/(\d\s*[ap]m|\d[:.]\d\d)\.$/i, "$1")
         .replace(/\bat\s+(\d{1,2})\s*o['\u2019]?\s?clock\b/gi, "at $1")
         .replace(re("\\bin\\s+(" + BIG + ")(?=\\s+" + LONG + "\\b)", "gi"), (m, w) => "in " + big(w))
         .replace(re("(^|\\bin\\s+)(\\d+|" + WORD + ")\\s+and\\s+a\\s+half\\s+(?=" + LONG + "\\b)", "gi"), (m, a, n) => a + count(n.toLowerCase()) + ".5 ")
@@ -57,7 +71,6 @@ function later(from, n, unit) { // calendar units keep the time of day; 31 Janua
     if (!whole) return from + n * days * UNIT.d
     d.setDate(d.getDate() + n * days); return d.getTime()
 }
-const count = w => /^an?$/.test(w) ? 1 : WORDS.includes(w) ? WORDS.indexOf(w) : Number(w)
 function span(t, now) {
     if (/half an hour/.test(t)) return now + 30 * UNIT.m
     let at = now, m
@@ -66,13 +79,13 @@ function span(t, now) {
     while ((m = each.exec(t)) !== null) at = later(at, count(m[1]) + (half ? 0.5 : 0), m[2] || "m")
     return at
 }
-// the day in the words of t: { day: midnight, kind } ; null = none ; 0 = one that does not exist, or two different ones
+// the day in the words of t: { day: midnight, week, month } (it comes again next week, next month) ; null = none ; 0 = one that does not exist, or two different ones
 function dayOf(t, now) {
     const mid = new Date(now); mid.setHours(0, 0, 0, 0)
     const plus = n => { const d = new Date(mid); d.setDate(d.getDate() + n); return d.getTime() }
     const real = (y, mo, d) => { const x = new Date(y, mo, d); return x.getMonth() === ((mo % 12) + 12) % 12 && x.getDate() === d ? x.getTime() : NaN }
     const found = []
-    let m, date = false
+    let m, date = false, month = false
     const take = r => { m = re(r).exec(t); if (m) t = t.replace(m[0], " "); return m }
     if (take("\\bday after tomorrow")) found.push(plus(2))
     if (take("\\b" + FAR)) { const f = re("(\\d+|" + WORD + ")\\s*(" + LONG + ")").exec(m[0]); found.push(new Date(later(mid.getTime(), count(f[1]), f[2])).getTime()) }
@@ -88,8 +101,8 @@ function dayOf(t, now) {
         date = true; found.push(at)
     } else if (take("\\bthe\\s+(\\d{1,2})(?:st|nd|rd|th)")) {
         let at = NaN
-        for (let k = 0; k < 3 && !(at > now); k++) at = real(mid.getFullYear(), mid.getMonth() + k, +m[1])
-        date = true; found.push(at)
+        for (let k = 0; k < 3 && !(at >= mid.getTime()); k++) at = real(mid.getFullYear(), mid.getMonth() + k, +m[1])
+        date = month = true; found.push(at)
     }
     let week = false
     if (take("\\b(next\\s+)?(" + FULL + "|" + SHORT + ")\\b") && !date) { // the date counts in "friday 8 january"
@@ -97,7 +110,7 @@ function dayOf(t, now) {
         found.push(plus(m[1] ? 7 - (today + 6) % 7 + (to + 6) % 7 : (to - today + 7) % 7))
     }
     if (!found.length) return null
-    return found.some(d => isNaN(d) || d !== found[0]) ? 0 : { day: found[0], week }
+    return found.some(d => isNaN(d) || d !== found[0]) ? 0 : { day: found[0], week, month }
 }
 function when(t, now, h12) {
     t = t.toLowerCase().trim()
@@ -106,7 +119,8 @@ function when(t, now, h12) {
     if (re("^(?:" + DUR + "|" + SPAN + "|" + SAID + ")$").test(t)) return span(t, now)
     m = re("\\b(?:at\\s+)?(" + CLK + ")").exec(t) ?? re("\\bat\\s+(" + HOUR + ")").exec(t)
     if (!m) return 0
-    const rest = t.replace(m[0], " "), on = dayOf(rest, now), word = /noon|midnight/.test(m[1])
+    const rest = t.replace(m[0], " "), word = /noon|midnight/.test(m[1])
+    let on = dayOf(rest, now)
     if (on === 0) return 0
     const c = /(\d{1,2})(?:[:.](\d{2}))?\s*([ap]m)?/.exec(m[1]), min = c && c[2] ? Number(c[2]) : 0, ap = c ? c[3] : ""
     let h = m[1] === "noon" ? 12 : m[1] === "midnight" ? 0 : Number(c[1]), next = 0
@@ -122,6 +136,7 @@ function when(t, now, h12) {
     if (at(next, h) > now) return at(next, h)
     // "at 3:30" after half past three in the morning: this afternoon, on a 12-hour clock
     if (h12 && !ap && !word && !part && h > 0 && h < 12 && at(0, h + 12) > now) return at(0, h + 12)
+    if (on && on.month) { on = dayOf(rest, on.day + 36 * UNIT.h); return on ? at(next, h) : 0 } // "the 5th at 9" on the 5th at noon
     return !on ? at(1, h) : on.week ? at(7 + next, h) : 0
 }
 const lead = /^\s*remind(?:ers?)?(?:\s+me)?(?=\s|$)/i
@@ -139,6 +154,7 @@ function parse(raw, now, h12) {
     let at = t ? when(t, now, h12) : 0
     // what a one-time reminder cannot say, or a time that is only half understood: ask, never guess
     if (re("^(?:every|each)\\s|\\b(?:every|each)(?:\\s+(?:\\w+\\s+)?(?:" + LONG + "|" + PART + "|weekday|" + FULL + "|" + SHORT + "))?$|\\b" + MON + "$").test(text)
+        || /^(?:on\s+)?\d{1,2}([\/.-])\d{1,2}\1(?:\d{4}|\d{2})(?=\s|$)/i.test(text) // 3/4/2027: which is the month?
         || /(?:^|\s)(?:\d{1,2}[\/.]\d{1,2}(?:[\/.](?:\d{2,4})?)?|on\s+\d{1,2}-\d{1,2}(?:-\d{2,4})?)$/i.test(text)
         || (/^(?:in\s+)?\d+$/i.test(t) && re("^(?:(?:\\w+\\s+)?" + LONG + "|mon|yr|y)\\b").test(text))) at = 0
     return { at: at > now && at < now + 36525 * UNIT.d ? at : 0, text: text.trim().replace(/^(?:to|that|about)\s+/i, "").replace(/^[:,-]\s*/, "") }
