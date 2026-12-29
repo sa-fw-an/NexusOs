@@ -255,7 +255,7 @@ Scope {
         cx = +a[2]; cy = +a[3];
         if (snapped[addr]) {
             // dragged out of a snap: back to the size it had before, under the cursor
-            const s = saved[addr];
+            const m = monAt(cx, cy), s = saved[addr] ?? (m ? usualBox(m) : null);
             if (s) Hyprland.dispatch(`function() hl.plugin.snapdrag.regrab(${s.w}, ${s.h}) end`);
             const sn = snapped; delete sn[addr]; snapped = sn; tellSnapped();
         } else {
@@ -342,7 +342,9 @@ Scope {
             return; // Hyprland itself keeps the size from before
         } else {
             const r = fracRect(m, frac);
-            Hyprland.dispatch(`function() ${fs ? unmax : ""}hl.plugin.snapdrag.place("${addr}", ${r.x}, ${r.y}, ${r.w}, ${r.h}) end`);
+            // a maximized window has its size from before again now: that is the one to go back to (snap:was)
+            const was = fs && !snapped[addr] ? `local w = hl.get_window("address:${addr}"); if w then hl.dispatch(hl.dsp.event(string.format("snap:was,${addr},%d,%d,%d,%d", math.floor(w.at.x), math.floor(w.at.y), math.floor(w.size.x), math.floor(w.size.y)))) end; ` : "";
+            Hyprland.dispatch(`function() ${fs ? unmax + was : ""}hl.plugin.snapdrag.place("${addr}", ${r.x}, ${r.y}, ${r.w}, ${r.h}) end`);
         }
         // a layout zone that is a half or a quarter behaves like one for SUPER+arrows
         if (frac) for (const k in edgeFrac) if (edgeFrac[k].every((v, i) => Math.abs(v - frac[i]) < .001)) key = k;
@@ -354,6 +356,19 @@ Scope {
         const over = r ? `c and c.x >= ${r.x} and c.x < ${r.x + r.w} and c.y >= ${r.y} and c.y < ${r.y + r.h}` : "true";
         Hyprland.dispatch(`function() local c, nw = hl.get_cursor_pos(), hl.get_config("cursor.no_warps"); if ${over} then hl.config({ cursor = { no_warps = true } }) end; pcall(function() ${r ? extra : ""}hl.dispatch(hl.dsp.focus({ window = "address:${addr}" })); ${r ? "" : extra}end); hl.config({ cursor = { no_warps = nw == true or nw == 1 } }) end`);
     }
+    // never seen unsnapped: the default floating size, centred (custom/rules.lua)
+    function usualBox(m) {
+        const A = maxArea(m), w = Math.round(mW(m) * .62), h = Math.round(mH(m) * .68);
+        return { x: Math.round(A.x + (A.w - w) / 2), y: Math.round(A.y + (A.h - h) / 2), w: w, h: h };
+    }
+    // the size a window had before it was maximized, when that was not a size at all (it opened maximized): the usual one
+    function keepOld(addr, box) {
+        const m = monAt(box.x + box.w / 2, box.y + box.h / 2), A = m ? maxArea(m) : null;
+        const sv = saved;
+        if (A && box.w >= A.w - 8 && box.h >= A.h - titleBar - 8) delete sv[addr];
+        else sv[addr] = box;
+        saved = sv;
+    }
     function restore(addr, fs, box, m) {
         const sn = snapped; delete sn[addr]; snapped = sn; tellSnapped();
         if (fs) {
@@ -361,13 +376,7 @@ Scope {
             Hyprland.dispatch(`hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", window = "address:${addr}" })`);
             return;
         }
-        let s = saved[addr];
-        if (!s) {
-            // never seen unsnapped: the default floating size, centred (custom/rules.lua)
-            const A = maxArea(m);
-            const w = Math.round(mW(m) * .62), h = Math.round(mH(m) * .68);
-            s = { x: Math.round(A.x + (A.w - w) / 2), y: Math.round(A.y + (A.h - h) / 2), w: w, h: h };
-        }
+        const s = saved[addr] ?? usualBox(m);
         Hyprland.dispatch(`function() hl.plugin.snapdrag.place("${addr}", ${s.x}, ${s.y}, ${s.w}, ${s.h}, true) end`);
     }
 
@@ -648,6 +657,7 @@ Scope {
                 if (!d.startsWith("snap:")) return;
                 const a = d.slice(5).split(",");
                 if (a[0].startsWith("key:")) root.onKey(a[0].slice(4), a);
+                else if (a[0] === "was") root.keepOld(a[1], { x: +a[2], y: +a[3], w: +a[4], h: +a[5] });
                 else if (a[0] === "reach") root.inReach(a[1], null);
                 else if (a[0] === "menu") root.openMenu(a[1]);
                 else if (a[0] === "menuat") root.openMenu(a[1], +a[2], +a[3]);
@@ -865,7 +875,7 @@ Scope {
                     border.width: 1
                     border.color: root.cLine
                     Behavior on opacity { Anim { type: Anim.DefaultEffects } }
-                    MouseArea { anchors.fill: parent; enabled: assist.shown; onClicked: root.endAssist(true) }   // beside the pictures: no, thanks
+                    MouseArea { anchors.fill: parent; enabled: assist.shown; onClicked: root.endAssist(true) }   // a click beside the pictures closes it
                     onOpacityChanged: if (opacity <= 0.001 && !shown && root.mode !== "assist") root.assistWins = []
 
                     readonly property int n: root.assistWins.length

@@ -1,5 +1,5 @@
 .pragma library
-// Which zones are still free after a window was snapped (Snap Assist), pure geometry: tests/snap.test.mjs.
+// Which zones are still free after a window was snapped (Snap Assist), pure geometry: tests/window-snap.test.mjs.
 // Rule of Windows 11 and KWin: a zone that another snapped window already fills is not offered again, and a window
 // that stands in its zone is not on offer. "Snapped" is read off the screen, not remembered: the shell may have been
 // restarted, or the window moved by hand since. Boxes are { x, y, w, h }.

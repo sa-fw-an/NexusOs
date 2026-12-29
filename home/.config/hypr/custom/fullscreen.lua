@@ -22,6 +22,7 @@ hl.config({ render = { expand_undersized_textures = false } })
 
 local spaces = {}   -- address -> { origin = ws id, space = ws id, inplace = bool }
 local timers = {}   -- address -> pending oneshot timer (kept referenced)
+local leaving = {}  -- the same for a minimised window's space: a fullscreen event must not cancel it
 
 local function is_fs(w) return w and ((w.fullscreen or 0) & 2) ~= 0 end
 
@@ -233,13 +234,18 @@ end)
 hl.on("window.move_to_workspace", function(w)
     local s = w and spaces[w.address]
     if not s or not w.workspace or w.workspace.name ~= "special:minimized" then return end
-    spaces[w.address] = nil
+    local addr = w.address
+    spaces[addr] = nil
     save()
     if s.inplace then return end
-    local here = hl.get_active_workspace()
-    if here and here.id == s.space and not others_on(s.space, w.address) then
-        hl.dispatch(hl.dsp.focus({ workspace = s.origin, on_current_monitor = true }))
-    end
+    -- a moment later: Hyprland is still in the middle of moving the window
+    leaving[addr] = hl.timer(function()
+        leaving[addr] = nil
+        local here = hl.get_active_workspace()
+        if here and here.id == s.space and not others_on(s.space, addr) then
+            hl.dispatch(hl.dsp.focus({ workspace = s.origin, on_current_monitor = true }))
+        end
+    end, { timeout = 1, type = "oneshot" })
 end)
 
 -- Mission Control gave desktops other numbers (map: old -> new)
