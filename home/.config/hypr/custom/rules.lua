@@ -2,7 +2,8 @@
 
 -- Mac/Windows-style free windows. Every app opens floating, centered, a comfortable size;
 -- drag it anywhere by its title bar (or SUPER + drag anywhere on it). SUPER+ALT+Space tiles one again.
-hl.window_rule({ name = "nexus-float-all", match = { class = ".*" }, float = true })
+NXTILE = NXTILE or { waiting = {} }
+NXTILE.float_rule = hl.window_rule({ name = "nexus-float-all", match = { class = ".*" }, float = true })   -- off while windows tile (custom/tiling.lua)
 -- The default size is only for normal app windows: apps with their own size in hyprland/rules.lua (pavucontrol,
 -- nm-connection-editor, KDE portal, Zotero), auth prompts / pickers, modal dialogs (keep the size they ask for),
 -- picture-in-picture (25 %, bottom-right) and the browser's "… is sharing your screen" bar are excluded.
@@ -51,6 +52,8 @@ for _, ns in ipairs({
     "nexus:display-identify",      -- own badge fade
     "nexus-living",                -- living desktop (bottom layer): own fades
     "quickshell:screenCorners",    -- two flat strips: zoomed in they were a black bar across the screen's edge
+    "quickshell:setupSwitcher",    -- own scrim fade + shift
+    "nexus-setup-sheet",           -- the card turns in at its own place
 }) do
     hl.layer_rule({ name = "nexus-noanim-" .. ns:gsub("[^%w]", "-"), match = { namespace = "^" .. ns .. "$" }, no_anim = true })
 end
@@ -58,6 +61,9 @@ end
 -- window manners (dialogs follow / stay above their parent, attention, bell, minimized restore)
 if is_file_exists(HOME .. "/.config/hypr/custom/wm.lua") then
     require("custom.wm")
+end
+if is_file_exists(HOME .. "/.config/hypr/custom/tiling.lua") then
+    require("custom.tiling")     -- floating or tiling windows (SUPER+Y)
 end
 
 -- NexusOS styles: the active style's look (rounding, borders, gaps, blur, shadow, title bar, layer blur).

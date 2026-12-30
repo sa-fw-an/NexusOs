@@ -53,6 +53,7 @@ local function regular_ws(w)
 end
 
 local floated = {}  -- address -> place and size before it was tiled (see 7)
+local before = {}   -- the same, kept after it floats again
 local opened = {}   -- address -> time of the map (s), to ignore the activation every app makes at startup
 
 -- 1. A modal dialog of an app whose windows are all on ONE other desktop opens there, with its parent, and
@@ -140,7 +141,7 @@ end
 function NXWM.on_close(w)
     if not w then return end
     opened[w.address], last[w.address], pending[w.address] = nil, nil, nil
-    floated[w.address] = nil
+    floated[w.address], before[w.address] = nil, nil
 end
 
 function NXWM.on_urgent(w)
@@ -205,7 +206,11 @@ function NXWM.float_tile(w)
     if not w or not w.mapped or (w.fullscreen or 0) ~= 0 then return hl.dispatch(hl.dsp.window.float({ action = "toggle" })) end
     local a, target = w.address, "address:" .. w.address
     if w.floating then
-        floated[a] = { x = w.at.x, y = w.at.y, w = w.size.x, h = w.size.y, m = w.monitor and w.monitor.name }
+        local g = { x = w.at.x, y = w.at.y, w = w.size.x, h = w.size.y, m = w.monitor and w.monitor.name }
+        -- a pixel more or less is the app rounding to its own steps, not the user: without this it grows at every round
+        local b = before[a]
+        if b and b.m == g.m and math.abs(b.x - g.x) + math.abs(b.y - g.y) < 3 and math.abs(b.w - g.w) < 3 and math.abs(b.h - g.h) < 3 then g = b end
+        floated[a], before[a] = g, g
         hl.dispatch(hl.dsp.window.float({ action = "disable", window = target }))
         return
     end

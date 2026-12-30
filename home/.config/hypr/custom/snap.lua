@@ -7,6 +7,7 @@
 -- * SUPER+Left/Right/Up/Down snap like Windows (halves, quarters, maximize, restore/minimize).
 --   Focus in a direction moved from SUPER+arrows to SUPER+ALT+arrows.
 -- * SUPER+Z opens the Snap layouts picker for the active window.
+--   While windows tile, the arrows move the focus and SUPER+Z turns the split.
 -- * ALT+Space or a right-click on the title bar opens the window menu.
 -- * The edge between snapped windows moves both sides when one of them is resized (the plugin does it).
 --
@@ -23,10 +24,11 @@ hl.layer_rule({ match = { namespace = "^snap$" }, no_anim = true })
 -- active window -> overlay:  snap:<kind>,<addr>,<x>,<y>,<w>,<h>,<fullscreen>
 local function send(kind)
     return function()
+        if NXTILE and NXTILE.key and NXTILE.key((kind:gsub("^key:", ""))) then return end  -- a tile (custom/tiling.lua)
         local w = hl.get_active_window()
         if not w then return end
         hl.dispatch(hl.dsp.event(string.format("snap:%s,%s,%d,%d,%d,%d,%d", kind, w.address,
-            w.at.x, w.at.y, w.size.x, w.size.y, w.fullscreen or 0)))
+            math.floor(w.at.x), math.floor(w.at.y), math.floor(w.size.x), math.floor(w.size.y), w.fullscreen or 0)))
     end
 end
 

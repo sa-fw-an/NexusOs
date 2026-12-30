@@ -1,5 +1,7 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -22,6 +24,45 @@ SettingsPage {
     function reopenState() { return page.reopen; } // for tests over IPC (settings pageCall)
     Runner { id: runner }
     Component.onCompleted: page.readReopen()
+
+    // floating or tiling windows: hypr/custom/tiling.lua does it and writes the choice down ("tiling scroll")
+    readonly property string layoutNow: {
+        const m = /^tiling ?([a-z]*)/.exec(layoutFile.text());
+        return m ? m[1] || "auto" : "float";
+    }
+    readonly property var layoutText: ({
+        float: Translation.tr("Windows lie where you put them, each with minimise, maximise and close."),
+        auto: Translation.tr("Windows share the screen. Each new one splits the space of the window you are in."),
+        main: Translation.tr("One large window, the others beside it."),
+        scroll: Translation.tr("Windows stand side by side on a long strip that slides along. None gets squeezed."),
+        one: Translation.tr("Every window fills the screen. Step through them with Super and the arrow keys.")
+    })
+    function setLayout(id) {
+        const code = id === "float" ? "NXTILE.set(false)" : `NXTILE.pick("${id}")`;
+        Quickshell.execDetached(["hyprctl", "eval", `if NXTILE then ${code} end`]);
+    }
+    FileView {
+        id: layoutFile
+        path: `${Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state"}/nexus/window-layout`
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+    }
+
+    SettingsGroup {
+        title: Translation.tr("Window layout")
+        SettingsRow {
+            title: Translation.tr("How windows are arranged")
+            subtitle: page.layoutText[page.layoutNow] ?? ""
+            dimmed: false
+            Keycaps { keys: ["Super", "Y"] }
+            belowContent: WindowLayoutTiles {
+                Layout.fillWidth: true
+                current: page.layoutNow
+                onPicked: id => page.setLayout(id)
+            }
+        }
+    }
 
     SettingsGroup {
         title: Translation.tr("General")
