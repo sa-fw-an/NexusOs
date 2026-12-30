@@ -34,7 +34,7 @@ Then commit on a branch and open a pull request that says what you changed.
 
 ## Check a change
 
-    home/.config/nexusos/tests/run.sh home/.config/quickshell    # the logic, lock screen and widgets; about a minute
+    tests/checks.sh                                      # syntax, no keys or personal paths, and all quick tests; GitHub runs this too
     ubuntu/make-tree.sh "$PWD/home" /tmp/nexusos-tree    # do the changes for Ubuntu still fit?
     tests/arch-container.sh                              # the Arch installer, from clone to uninstall
     ubuntu/tests/run-containers.sh 27.04                 # the same for Ubuntu

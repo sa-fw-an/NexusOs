@@ -78,6 +78,7 @@ The full guide is [GUIDE.md](home/.config/nexusos/GUIDE.md). Your own additions 
 ```
 nexus-update              # system packages, and the Hyprland plugins when Hyprland changed
 ./install.sh update       # a new version of NexusOS, in the folder you cloned
+./install.sh back         # the version before that update, without a download
 ```
 
 An update keeps every file you changed and puts the new version next to it in `~/.local/state/nexusos-installer/new/`.
@@ -92,11 +93,17 @@ An update keeps every file you changed and puts the new version next to it in `~
 This puts your old files back. What you made meanwhile (changed files, notes, to-do list) moves to `~/nexusos-removed-DATE`. Packages stay; it prints
 the command to remove the ones it added.
 
+## Help
+
+`./install.sh doctor` lists what is missing. `./install.sh report` writes a file for a [bug report](https://github.com/sa-fw-an/NexusOs/issues/new/choose),
+without personal data. Security problems: [a private report](.github/SECURITY.md).
+
 ## Guides
 
 - [Installing](docs/INSTALL.md), and [on Ubuntu](ubuntu/README.md)
 - [Using it](home/.config/nexusos/GUIDE.md)
 - [How it works](docs/ARCHITECTURE.md) and [changing it](docs/DEVELOPMENT.md)
+- [Changes](CHANGELOG.md)
 
 ## Credits
 
