@@ -206,11 +206,14 @@ Scope {
                 const s = scrimWindow.modelData;
                 return cx >= s.x && cx < s.x + s.width && cy >= s.y && cy < s.y + s.height;
             }
-            readonly property real tx: here ? root.win.x - modelData.x : width / 2
+            // with the window's line, which the compositor draws around it
+            readonly property int line: Number(Appearance.style.get("hypr.border_size")) || 0
+            readonly property real tx: here ? root.win.x - modelData.x - line : width / 2
             readonly property real bar: here && root.win.bar ? Math.max(0, Math.min(root.barHeight, root.win.y - modelData.y)) : 0
-            readonly property real ty: here ? root.win.y - modelData.y - bar : height / 2
-            readonly property real tw: here ? root.win.w : 0
-            readonly property real th: here ? root.win.h + bar : 0
+            readonly property real ty: here ? root.win.y - modelData.y - bar - line : height / 2
+            readonly property real tw: here ? root.win.w + 2 * line : 0
+            readonly property real th: here ? root.win.h + bar + 2 * line : 0
+            readonly property real round: Appearance.rounding.windowRounding > 0 ? Appearance.rounding.windowRounding + line : 0
             property real hx: tx
             property real hy: ty
             property real hw: tw
@@ -246,7 +249,7 @@ Scope {
                         PathRectangle {
                             x: scrimWindow.hx; y: scrimWindow.hy
                             width: scrimWindow.hw; height: scrimWindow.hh
-                            radius: Math.min(18, scrimWindow.hw / 2, scrimWindow.hh / 2) // Hyprland window rounding
+                            radius: Math.min(scrimWindow.round, scrimWindow.hw / 2, scrimWindow.hh / 2)
                         }
                     }
                 }

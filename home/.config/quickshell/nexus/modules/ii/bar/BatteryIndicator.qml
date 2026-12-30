@@ -13,7 +13,7 @@ MouseArea {
     readonly property bool isCharging: Battery.isCharging
     readonly property bool isPluggedIn: Battery.isPluggedIn
     readonly property real percentage: Battery.percentage
-    readonly property bool isLow: percentage <= Config.options.battery.low / 100
+    readonly property bool isLow: Battery.isLowAndNotCharging // plugged in and held is no warning, as on the lock screen
 
     implicitHeight: Appearance.sizes.barHeight
     // named for AT-SPI / Orca (the bar exposed only unnamed frames; GNOME Shell panel buttons name themselves)

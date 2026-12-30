@@ -59,6 +59,14 @@ Singleton {
             return (v === undefined || v === null || isNaN(Number(v))) ? -1 : Math.max(0, Math.min(100, Math.round(Number(v))));
         }
         property Timer timer
+        property string told: "" // what it said when it was shown last, see changed()
+        readonly property Connections sender: Connections {
+            target: wrapper.notification ?? null
+            function onSummaryChanged() { Qt.callLater(root.changed, wrapper); }
+            function onBodyChanged() { Qt.callLater(root.changed, wrapper); }
+            function onUrgencyChanged() { Qt.callLater(root.changed, wrapper); }
+            function onHintsChanged() { Qt.callLater(root.changed, wrapper); }
+        }
 
         onNotificationChanged: {
             if (notification === null) {
@@ -138,7 +146,8 @@ Singleton {
         const now = root.quietNow();
         if (now === root.quietInWindow) return;
         root.quietInWindow = now;
-        root.silent = now || root.focusHold || root.dndUntil > Date.now(); // the schedule's end doesn't cut a longer timed one short
+        // the schedule's end doesn't cut a longer timed one short, nor the one that was asked for until it is turned off
+        root.silent = now || root.focusHold || root.dndUntil > Date.now() || (Persistent.ready && Persistent.states.notifications.silent);
     }
     onQuietClockChanged: { root.quietEvaluate(); root.expireTimers(); }
     onQuietKeyChanged: root.quietEvaluate()
@@ -192,10 +201,11 @@ Singleton {
         id: expiryTimer
         onTriggered: root.expireTimers()
     }
-    function setDnd(on, minutes) { // minutes 0 = until turned off
+    function setDnd(on, minutes) { // minutes 0 = until turned off, -1 = that too, and the end of the scheduled hours does not count
         Config.options.notifications.dndUntil = on && minutes > 0 ? Date.now() + minutes * 60000 : 0;
         root.silent = on;
         root.keepSilent();
+        if (on && minutes < 0 && Persistent.ready) Persistent.states.notifications.silent = true;
     }
     function mutedUntil(appName) { // 0 = no timed mute
         const m = (Config.options?.notifications?.mutedUntil ?? []).find(x => x?.app === appName);
@@ -239,7 +249,7 @@ Singleton {
             E("timer", Translation.tr("For 1 hour"), () => root.setDnd(true, 60)),
             E("timer", Translation.tr("For 4 hours"), () => root.setDnd(true, 240)),
             E("wb_sunny", Translation.tr("Until %1").arg(DateTime.untilText(morning.getTime())), () => root.setDnd(true, (morning.getTime() - Date.now()) / 60000)),
-            E("notifications_off", Translation.tr("Until I turn it off"), () => root.setDnd(true, 0))]);
+            E("notifications_off", Translation.tr("Until I turn it off"), () => root.setDnd(true, -1))]);
     }
 
     // ---- popup or island capsule (pick one) ---------------------------------------------
@@ -250,7 +260,14 @@ Singleton {
     // the capsule has one line for the title and one for the text (328 px); a notice that needs more gets the full card
     TextMetrics { id: titleWidth; font.family: Appearance.font.family.main; font.pixelSize: Appearance.font.pixelSize.smallie }
     TextMetrics { id: bodyWidth; font.family: Appearance.font.family.main; font.pixelSize: Appearance.font.pixelSize.smaller }
-    function plainBody(n) { return (n?.body ?? "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim(); }
+    // the text without its markup: only tags of the markup go ("a < b and c > d" stays), entities become their characters
+    function bodyLines(n) {
+        return (n?.body ?? "").replace(/<br\s*\/?>|<\/(p|div|li|tr|h[1-6])>/gi, "\n")
+            .replace(/<\/?(a|b|i|u|s|p|em|strong|small|big|sub|sup|span|font|div|img|center|code|tt|pre|blockquote|ul|ol|li|table|tr|td|th|h[1-6]|hr|html|body)(\s[^<>]*)?\/?>/gi, "")
+            .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;|&apos;/g, "'")
+            .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").trim();
+    }
+    function plainBody(n) { return root.bodyLines(n).replace(/\s+/g, " "); }
     function fitsCapsule(n) {
         titleWidth.text = [n?.summary ?? "", n?.appName ?? ""].filter(x => x !== "").join(" · ");
         bodyWidth.text = root.plainBody(n);
@@ -404,6 +421,33 @@ Singleton {
             root.lastCardAt = Date.now();
             root.popUp(n);
         }
+    }
+    // The sender changed a notification it had sent (same id). A new title, a new text or a new urgency is news: a card
+    // that has gone comes back. The steps of a download are not, they only keep the card up that is still there.
+    function tellOf(n) { return JSON.stringify([n.summary, n.progress < 0 ? n.body : "", parseInt(n.urgency ?? "1") >= 2]); }
+    function changed(n) {
+        if (!n?.notification || !root.list.includes(n)) return;
+        const now = root.tellOf(n), news = now !== n.told;
+        n.told = now;
+        if (n.popup) {
+            if (n.exiting) n.exiting = false; // it was just leaving
+            if (!root.dark && root.replyingId !== n.notificationId) {
+                n.timer?.destroy();
+                n.timer = null;
+                root.popUp(n); // its time starts anew, or it stays now
+            }
+        } else if (news && !root.waitingCards.includes(n.notificationId)) {
+            if (root.dark || root.holds(n)) root.keep(n);
+            else if (!root.inhibitedFor(n) && !root.isMuted(n.appName) && root.wantsPopup(n)) {
+                n.timer?.destroy(); // a passing one that had the capsule only
+                n.timer = null;
+                n.held = false;
+                root.popUp(n);
+            }
+            root.notify(n);
+        }
+        root.triggerListChange();
+        root.save();
     }
     function popUp(n) { // the card, and its time unless it stays (urgent, or the sender said so)
         const t = n.notification?.expireTimeout ?? -1;
@@ -598,20 +642,12 @@ Singleton {
 
         onNotification: (notification) => {
             notification.tracked = true
-            // a replacement (same id, e.g. download progress) updates the existing entry
+            // a replacement (same id, e.g. download progress) updates the existing entry; Quickshell mostly changes the
+            // Notification itself and does not come here for it (Notif.told, changed())
             const existing = root.list.find((notif) => notif?.notificationId === notification.id + root.idOffset);
             if (existing) {
                 existing.notification = notification;   // keeps its time and place (no jumping while a download ticks)
-                if (!existing.popup && !root.waitingCards.includes(existing.notificationId) && (root.dark || root.holds(existing))) root.keep(existing);
-                else if (!existing.popup && !root.inhibitedFor(existing) && !root.isMuted(notification.appName) && root.wantsPopup(existing)) { existing.held = false; existing.popup = true; }
-                // a critical replacement stays up like a new critical one
-                if (existing.popup && !root.dark && root.replyingId !== existing.notificationId && notification.expireTimeout != 0 && notification.urgency !== NotificationUrgency.Critical) {
-                    if (existing.timer) existing.timer.restart();
-                    else existing.timer = notifTimerComponent.createObject(root, { "notificationId": existing.notificationId,
-                        "interval": notification.expireTimeout < 0 ? (Config?.options.notifications.timeout ?? 7000) : notification.expireTimeout });
-                }
-                root.triggerListChange();
-                root.save();
+                root.changed(existing);
                 return;
             }
             const newNotifObject = notifComponent.createObject(root, {
@@ -619,6 +655,7 @@ Singleton {
                 "notification": notification,
                 "time": Date.now(),
             });
+            newNotifObject.told = root.tellOf(newNotifObject);
 			root.list = [...root.list, newNotifObject];
             root.prune();
 
@@ -712,6 +749,7 @@ Singleton {
             running: true
             onTriggered: {
                 const n = root.list.find(x => x?.notificationId === notificationId);
+                if (n && !n.exiting) { destroy(); return; } // it got something new to say meanwhile
                 if (n) { n.popup = false; n.exiting = false; }
                 root.timeout(notificationId);
                 destroy();
@@ -823,9 +861,7 @@ esac`, "nexus-notif", verb, n.nexusFile, Act.tool]);
     // the text of a notification as shown, for "Copy text"
     function plainText(n) {
         // markup bodies carry entities and <br>: copy what the card shows ("&amp;" -> "&")
-        const b = (n?.body ?? "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "")
-            .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;|&apos;/g, "'")
-            .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").trim();
+        const b = root.bodyLines(n);
         const t = n?.summary ?? "";
         return b ? (t ? `${t}\n${b}` : b) : t;
     }

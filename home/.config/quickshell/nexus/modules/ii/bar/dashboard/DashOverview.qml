@@ -979,7 +979,7 @@ Item {
                         readonly property var n: notifCard.notifById(parseInt(parts[0]))
                         readonly property int stack: parseInt(parts[1])
                         readonly property bool urgent: parseInt(nrow.n?.urgency ?? "1") >= 2
-                        readonly property string body: (nrow.n?.body ?? "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim()
+                        readonly property string body: Notifications.plainBody(nrow.n)
                         readonly property string icon: {
                             const n = nrow.n, a = n?.appIcon ?? "";
                             if (a.startsWith("/") || a.startsWith("file:")) return a.startsWith("/") ? FileUtils.fileUrl(a) : a;

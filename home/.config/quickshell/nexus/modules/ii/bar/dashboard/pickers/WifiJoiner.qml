@@ -7,7 +7,7 @@ import qs.services
 Item {
     id: root
     visible: false
-    property var saved: []         // names of the saved Wi-Fi profiles
+    property var saved: []         // the networks that have a saved profile, by their own name: a profile can be called anything
     property string busySsid: ""
     property string failedSsid: "" // the last network that could not be joined, and why
     property string reason: ""     // password | gone | other
@@ -67,10 +67,11 @@ Item {
     }
     Process {
         id: savedProc
-        command: ["nmcli", "-t", "-e", "no", "-f", "TYPE,NAME", "connection", "show"]
+        command: ["bash", "-c", `mapfile -t ids < <(nmcli -t -f UUID,TYPE connection show | sed -n 's/:802-11-wireless$//p')
+[ \${#ids[@]} -eq 0 ] || nmcli -e no -g 802-11-wireless.ssid connection show "\${ids[@]}"`]
         environment: ({ LC_ALL: "C.UTF-8" })
         stdout: StdioCollector {
-            onStreamFinished: root.saved = text.split("\n").filter(l => l.startsWith("802-11-wireless:")).map(l => l.slice(16))
+            onStreamFinished: root.saved = text.split("\n").filter(l => l !== "")
         }
     }
 }

@@ -490,11 +490,22 @@ Scope {
 
     function launch(appKey, appId) {
         const entry = DesktopEntries.heuristicLookup(appId);
-        if (!entry)
+        if (!entry) { // pinned, and removed since: a click must not look like nothing
+            if (DesktopEntries.applications.values.length > 0) // the list itself is read
+                Act.say(Translation.tr("Couldn't open %1").arg(appId), Translation.tr("The app isn't installed any more. Right-click its icon to unpin it."));
             return;
+        }
         root.startedAt[appKey] = Date.now();
         root.markLaunch(appKey);
-        entry.execute();
+        root.start(entry, entry);
+    }
+
+    // execute() leaves out "Terminal=true": an app for the terminal (btop, micro) ended at once, unseen
+    function start(entry, action) {
+        if (entry.runInTerminal)
+            Act.launch(["xdg-terminal-exec"].concat(action.command), Translation.tr("Couldn't open %1").arg(entry.name));
+        else
+            action.execute();
     }
 
     function newWindowAction(appId) {
@@ -505,7 +516,8 @@ Scope {
     }
 
     function newWindow(appId) {
-        root.newWindowAction(appId)?.execute();
+        const action = root.newWindowAction(appId);
+        if (action) root.start(DesktopEntries.heuristicLookup(appId), action);
     }
 
     function isPinned(appKey) {
@@ -560,10 +572,12 @@ Scope {
         if (!it || urls.length === 0) return "";
         if (it.kind === "trash") return urls.every(u => `${u}`.startsWith("file://")) ? "trash" : "";
         if (it.kind !== "app") return "";
-        if (urls.every(u => `${u}`.startsWith("file://") && `${u}`.endsWith(".desktop"))) return "pin";
+        // only apps of the app list: another .desktop file would become an icon that opens nothing
+        if (urls.every(u => `${u}`.startsWith("file://") && `${u}`.endsWith(".desktop"))) return urls.every(u => DesktopEntries.byId(root.idOf(u))) ? "pin" : "";
         const e = DesktopEntries.heuristicLookup(it.appId);
         return e && /%[fFuU]/.test(e.execString) ? "open" : "";
     }
+    function idOf(url) { return decodeURIComponent(`${url}`).split("/").pop().replace(/\.desktop$/, ""); }
     function dropOn(it, urls, target) {
         const list = urls.map(u => `${u}`), act = root.dropAction(it, list);
         if (act === "trash") // by address, so that names with spaces or a leading dash are safe
@@ -573,7 +587,7 @@ Scope {
             root.markLaunch(it.appKey);
             Act.launch(["gtk-launch", e.id].concat(list), Translation.tr("Couldn't open it with %1").arg(root.labelFor(it)));
         } else if (act === "pin")
-            list.forEach((u, i) => root.pinAt(decodeURIComponent(u).split("/").pop().replace(/\.desktop$/, ""), target + i));
+            list.forEach((u, i) => root.pinAt(root.idOf(u), target + i));
         return act;
     }
 
@@ -1175,7 +1189,7 @@ Scope {
                             if (!a?.name || a.name.toLowerCase() === Translation.tr("New window").toLowerCase()) continue; // shown above
                             entries.push({
                                 text: a.name,
-                                action: () => a.execute()
+                                action: () => root.start(entry, a)
                             });
                         }
                     }

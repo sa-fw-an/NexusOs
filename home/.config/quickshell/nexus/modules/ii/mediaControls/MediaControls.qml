@@ -51,7 +51,11 @@ Scope {
             // Find duplicates by trackTitle prefix
             for (let j = i + 1; j < players.length; ++j) {
                 let p2 = players[j];
-                if (p1.trackTitle && p2.trackTitle && (p1.trackTitle.includes(p2.trackTitle) || p2.trackTitle.includes(p1.trackTitle)) || (Math.abs(p1.position - p2.position) <= 2 && Math.abs(p1.length - p2.length) <= 2)) {
+                // two known lengths that differ are two songs ("One" and "One More Time"), and 0 is no length: two players
+                // at rest are not the same one
+                const known = p1.length > 0 && p2.length > 0;
+                if (known && Math.abs(p1.length - p2.length) > 2) continue;
+                if (p1.trackTitle && p2.trackTitle && (p1.trackTitle.includes(p2.trackTitle) || p2.trackTitle.includes(p1.trackTitle)) || (known && Math.abs(p1.position - p2.position) <= 2)) {
                     group.push(j);
                 }
             }

@@ -18,7 +18,8 @@ Singleton {
 	id: root;
 	property list<MprisPlayer> players: Mpris.players.values.filter(player => isRealPlayer(player));
 	property MprisPlayer trackedPlayer: null;
-	property MprisPlayer activePlayer: trackedPlayer ?? Mpris.players.values[0] ?? null;
+	// a copy of another player (playerctld, a browser beside its Plasma integration) is never the one that is shown
+	property MprisPlayer activePlayer: (trackedPlayer && root.isRealPlayer(trackedPlayer) ? trackedPlayer : null) ?? root.players.find(p => p.isPlaying) ?? root.players[0] ?? null;
 	signal trackChanged(reverse: bool);
 
 	property bool __reverse: false;
@@ -50,28 +51,28 @@ Singleton {
 			target: modelData;
 
 			Component.onCompleted: {
-				if (root.trackedPlayer == null || modelData.isPlaying) {
+				if (root.isRealPlayer(modelData) && (root.trackedPlayer == null || modelData.isPlaying)) {
 					root.trackedPlayer = modelData;
 				}
 			}
 
 			Component.onDestruction: {
 				if (root.trackedPlayer == null || !root.trackedPlayer.isPlaying) {
-					for (const player of Mpris.players.values) {
+					for (const player of root.players) {
 						if (player.isPlaying) {
 							root.trackedPlayer = player;
 							break;
 						}
 					}
 
-					if (trackedPlayer == null && Mpris.players.values.length != 0) {
-						trackedPlayer = Mpris.players.values[0];
+					if (trackedPlayer == null && root.players.length != 0) {
+						trackedPlayer = root.players[0];
 					}
 				}
 			}
 
 			function onPlaybackStateChanged() {
-				if (root.trackedPlayer !== modelData && (modelData.isPlaying || !root.trackedPlayer?.isPlaying)) root.trackedPlayer = modelData;
+				if (root.trackedPlayer !== modelData && root.isRealPlayer(modelData) && (modelData.isPlaying || !root.trackedPlayer?.isPlaying)) root.trackedPlayer = modelData;
 			}
 		}
 	}
@@ -138,7 +139,7 @@ Singleton {
 	property bool shuffleSupported: this.activePlayer && this.activePlayer.shuffleSupported && this.activePlayer.canControl;
 
 	function setActivePlayer(player: MprisPlayer) {
-		const targetPlayer = player ?? Mpris.players.values[0] ?? null;
+		const targetPlayer = player ?? root.players[0] ?? null;
 
 		if (targetPlayer && this.activePlayer) {
 			this.__reverse = Mpris.players.indexOf(targetPlayer) < Mpris.players.indexOf(this.activePlayer);

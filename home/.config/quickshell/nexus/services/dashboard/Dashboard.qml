@@ -269,7 +269,9 @@ Singleton {
     }
     function removePin(path) { root.loadData(); root.pins = root.pins.filter(x => x.path !== path); root.savePins(); }
     function openPin(pin) {
-        if (pin.kind === "app") Act.launch(["gtk-launch", pin.path.split("/").pop()], Translation.tr("Couldn't open %1").arg(pin.name));
+        // gtk-launch only knows the app folders; an entry kept elsewhere (the desktop, a folder of its own) opens by its path
+        const id = pin.path.split("/").pop();
+        if (pin.kind === "app") Act.launch(DesktopEntries.byId(id.replace(/\.desktop$/, "")) ? ["gtk-launch", id] : ["gio", "launch", pin.path], Translation.tr("Couldn't open %1").arg(pin.name));
         else Act.launch(["xdg-open", pin.path], Translation.tr("Couldn't open %1").arg(pin.name));
         root.hide();
     }

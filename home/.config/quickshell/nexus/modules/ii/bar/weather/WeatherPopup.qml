@@ -11,6 +11,14 @@ import qs.modules.ii.bar
 // With no reading it says why (offline, no city) like the Dashboard weather tile (Weather.stateText).
 StyledPopup {
     id: root
+    // "06:05 AM" from the weather page, in the clock format of the user (as DashWeather.qml)
+    function clockText(s) {
+        const m = Weather.minutesOf(s, -1);
+        if (m < 0) return s ?? "–";
+        const d = new Date();
+        d.setHours(Math.floor(m / 60), m % 60, 0, 0);
+        return Qt.locale().toString(d, Config.options?.time.format ?? "hh:mm");
+    }
 
     ColumnLayout {
         id: columnLayout
@@ -45,8 +53,8 @@ StyledPopup {
                 { icon: "wb_sunny", label: Translation.tr("UV index"), value: String(Weather.data.uv) },
                 { icon: "visibility", label: Translation.tr("Visibility"), value: String(Weather.data.visib) },
                 { icon: "readiness_score", label: Translation.tr("Pressure"), value: String(Weather.data.press) },
-                { icon: "wb_twilight", label: Translation.tr("Sunrise"), value: String(Weather.data.sunrise) },
-                { icon: "bedtime", label: Translation.tr("Sunset"), value: String(Weather.data.sunset) },
+                { icon: "wb_twilight", label: Translation.tr("Sunrise"), value: root.clockText(Weather.data.sunrise) },
+                { icon: "bedtime", label: Translation.tr("Sunset"), value: root.clockText(Weather.data.sunset) },
             ] : []
             delegate: StyledPopupValueRow {
                 required property var modelData

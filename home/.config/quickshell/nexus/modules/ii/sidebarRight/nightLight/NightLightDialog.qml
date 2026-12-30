@@ -40,9 +40,14 @@ WindowDialog {
             iconSize: Appearance.font.pixelSize.larger
             buttonIcon: "check"
             text: Translation.tr("Enable now")
+            id: nowSwitch
             checked: Hyprsunset.temperatureActive
-            onCheckedChanged: {
-                Hyprsunset.toggleTemperature(checked)
+            onCheckedChanged: { // only a click is a choice by hand, not what the schedule did or what is on already
+                if (checked !== Hyprsunset.temperatureActive) Hyprsunset.toggleTemperature(checked)
+            }
+            Connections { // a click ends the binding above
+                target: Hyprsunset
+                function onTemperatureActiveChanged() { nowSwitch.checked = Hyprsunset.temperatureActive; }
             }
         }
 
@@ -100,8 +105,14 @@ WindowDialog {
             iconSize: Appearance.font.pixelSize.larger
             buttonIcon: "filter"
             text: Translation.tr("Content adjustment")
+            id: shaderSwitch
             checked: HyprlandAntiFlashbangShader.enabled
+            Connections {
+                target: HyprlandAntiFlashbangShader
+                function onEnabledChanged() { shaderSwitch.checked = HyprlandAntiFlashbangShader.enabled; }
+            }
             onCheckedChanged: {
+                if (checked === HyprlandAntiFlashbangShader.enabled) return; // the weak one is on: opening this made it the strong one
                 if (checked) HyprlandAntiFlashbangShader.enable()
                 else HyprlandAntiFlashbangShader.disable()
             }

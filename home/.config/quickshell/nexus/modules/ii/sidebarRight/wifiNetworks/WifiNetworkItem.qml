@@ -13,7 +13,7 @@ DialogListItem {
 
     active: (wifiNetwork?.askingPassword || wifiNetwork?.active) ?? false
     onClicked: {
-        Network.connectToWifiNetwork(wifiNetwork);
+        if (!wifiNetwork?.active) Network.connectToWifiNetwork(wifiNetwork); // joining it again cuts the connection for some seconds, and SSH with it
     }
 
     contentItem: ColumnLayout {
@@ -31,8 +31,7 @@ DialogListItem {
             spacing: Appearance.spacing.s
             MaterialSymbol {
                 iconSize: Appearance.font.pixelSize.larger
-                property int strength: root.wifiNetwork?.strength ?? 0
-                text: strength > 80 ? "signal_wifi_4_bar" : strength > 60 ? "network_wifi_3_bar" : strength > 40 ? "network_wifi_2_bar" : strength > 20 ? "network_wifi_1_bar" : "signal_wifi_0_bar"
+                text: root.wifiNetwork?.icon ?? "signal_wifi_0_bar"
                 color: Appearance.colors.colOnSurfaceVariant
             }
             StyledText {
@@ -95,7 +94,7 @@ DialogListItem {
         ColumnLayout { // Public wifi login page
             id: publicWifiPortal
             Layout.topMargin: Appearance.spacing.s
-            visible: (root.wifiNetwork?.active && (root.wifiNetwork?.security ?? "").trim().length === 0) ?? false
+            visible: (root.wifiNetwork?.active && !root.wifiNetwork?.isSecure) ?? false
 
             RowLayout {
                 DialogButton {

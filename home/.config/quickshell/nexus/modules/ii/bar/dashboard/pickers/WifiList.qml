@@ -63,13 +63,12 @@ Card {
                 readonly property bool busy: joiner.busySsid === row.modelData
                 readonly property bool failed: !row.current && joiner.failedSsid === row.modelData
                 readonly property bool armedHere: root.armed === row.modelData
-                readonly property int s: row.net?.strength ?? 0
                 readonly property int minPassword: (row.net?.security ?? "").includes("WEP") ? 5 : 8
                 minHeight: 52
                 wrapTitle: true
                 clickable: true
                 showBelow: row.open
-                icon: s > 80 ? "signal_wifi_4_bar" : s > 60 ? "network_wifi_3_bar" : s > 40 ? "network_wifi_2_bar" : s > 20 ? "network_wifi_1_bar" : "signal_wifi_0_bar"
+                icon: row.net?.icon ?? "signal_wifi_0_bar"
                 iconColor: row.current ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
                 subtitleColor: row.armedHere || (row.failed && !row.busy) ? Appearance.colors.colError : row.current ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
                 title: row.modelData
@@ -78,7 +77,7 @@ Card {
                                                    : Translation.tr("Press again to switch. SSH and Remote Desktop will drop."))
                     : row.failed ? (joiner.reason === "password" ? Translation.tr("Wrong password. Try again.")
                                   : joiner.reason === "gone" ? Translation.tr("Out of range now.") : Translation.tr("Couldn't connect. Try again."))
-                    : row.current ? (Network.wifiStatus === "portal" ? Translation.tr("Sign in") : Translation.tr("Connected"))
+                    : row.current ? (Network.wifiStatus === "portal" ? Translation.tr("Sign in") : Network.wifiStatus === "limited" ? Translation.tr("Connected, no internet") : Translation.tr("Connected"))
                     : row.enterprise && !joiner.isSaved(row.modelData) ? Translation.tr("Needs a user name (not supported)")
                     : joiner.isSaved(row.modelData) ? Translation.tr("Saved") : ""
                 onClicked: {

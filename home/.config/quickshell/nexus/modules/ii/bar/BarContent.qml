@@ -780,7 +780,7 @@ Item { // Bar content region
         enabled: root.a11yHere
         function onNotify(n) {
             if (!n?.popup) return; // glances are spoken by the island above; silenced ones stay quiet
-            root.Accessible.announce([n.appName, n.summary, (n.body ?? "").replace(/<[^>]*>/g, "")].filter(s => !!s).join(". "),
+            root.Accessible.announce([n.appName, n.summary, Notifications.plainBody(n)].filter(s => !!s).join(". "),
                 (n.urgency ?? 1) >= 2 ? Accessible.Assertive : Accessible.Polite);
         }
     }
