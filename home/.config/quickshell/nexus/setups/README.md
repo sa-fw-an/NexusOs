@@ -33,7 +33,8 @@ and saving belong to `DeskWidget`; a face takes only the clicks of its own butto
 ## Parts
 
 A part's root is a `Scope`, a `PanelWindow` or `Variants`. A replacement answers the same IPC calls and `GlobalStates` flags as the panel it
-replaces, so shortcuts keep working. Layer namespaces start with `nexus-setup`; add `blur` to the name for a blurred background.
+replaces, so shortcuts keep working. Layer namespaces start with `nexus-setup`. The compositor does not blur what is
+behind them: a card that needs a soft background draws the blurred wallpaper itself.
 Colours, radii, fonts and durations come from `Appearance`. Files in a setup refer to each other by relative path.
 
 ## The user's own setups
