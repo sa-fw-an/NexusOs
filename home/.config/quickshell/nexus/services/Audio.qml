@@ -20,7 +20,7 @@ Singleton {
     property real value: sink?.audio?.volume ?? 0
     
     function friendlyDeviceName(node) {
-        return (node.nickname || node.description || Translation.tr("Unknown"));
+        return (node.description || node.nickname || Translation.tr("Unknown"));
     }
     function appNodeDisplayName(node) {
         return (node.properties["application.name"] || node.description || node.name)
@@ -51,6 +51,12 @@ Singleton {
     // Controls
     // no output/input device (none plugged, PipeWire restarting) threw TypeErrors on every scroll/click;
     // scrolling up at 120 % with over-amplification on dropped to 100 %; scrolling down could go below 0
+    // A volume set by hand is meant to be heard: it ends the mute, as the volume keys do. Not for microphones.
+    function setLevel(audio, value) {
+        if (!audio) return;
+        if (value > 0 && audio.muted) audio.muted = false;
+        audio.volume = value;
+    }
     function toggleMute() {
         const a = root.sink?.audio;
         if (a) a.muted = !a.muted;

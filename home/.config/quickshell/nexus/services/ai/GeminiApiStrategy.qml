@@ -1,4 +1,5 @@
 import QtQuick
+import qs.services
 import qs.modules.common
 import qs.modules.common.functions as CF
 
@@ -114,6 +115,14 @@ ApiStrategy {
                 return { finished: true };
             }
 
+            // The question itself was refused
+            if (dataJson.promptFeedback?.blockReason && !dataJson.candidates) {
+                const blocked = Translation.tr("Gemini did not answer this question (%1).").arg(dataJson.promptFeedback.blockReason);
+                message.rawContent += blocked;
+                message.content += blocked;
+                return { finished: true };
+            }
+
             // Nothing to read in this part
             if (!dataJson.candidates) return {};
             
@@ -123,8 +132,8 @@ ApiStrategy {
             }
             
             // Function call handling
-            if (dataJson.candidates[0]?.content?.parts[0]?.functionCall) {
-                const functionCall = dataJson.candidates[0]?.content?.parts[0]?.functionCall;
+            if (dataJson.candidates[0]?.content?.parts?.[0]?.functionCall) {
+                const functionCall = dataJson.candidates[0]?.content?.parts?.[0]?.functionCall;
                 message.functionName = functionCall.name;
                 message.functionCall = functionCall.name;
                 const newContent = `\n\n[[ Function: ${functionCall.name}(${JSON.stringify(functionCall.args, null, 2)}) ]]\n`
@@ -134,9 +143,11 @@ ApiStrategy {
             }
 
             // Normal text response
-            const responseContent = dataJson.candidates[0]?.content?.parts[0]?.text
+            const responseContent = dataJson.candidates[0]?.content?.parts?.[0]?.text ?? ""; // the last part may hold no text, only why the answer ended
             message.rawContent += responseContent;
             message.content += responseContent;
+            const reason = dataJson.candidates[0]?.finishReason;
+            if (message.content === "" && reason && reason !== "STOP") message.content = message.rawContent = Translation.tr("Gemini stopped without an answer (%1).").arg(reason);
             
             // Handle annotations and metadata
             const annotationSources = dataJson.candidates[0]?.groundingMetadata?.groundingChunks?.map(chunk => {

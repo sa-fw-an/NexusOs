@@ -32,9 +32,23 @@ Singleton {
     property var stopwatchLaps: Persistent.states.timer.stopwatch.laps
 
     // General
-    Component.onCompleted: {
-        if (!stopwatchRunning)
-            stopwatchReset();
+    // what was paused is still there after the shell was started again
+    Component.onCompleted: root.restore()
+    Connections {
+        target: Persistent
+        function onReadyChanged() { root.restore(); }
+    }
+    function restore() {
+        if (!Persistent.ready) return;
+        root.showPomodoroLeft();
+        if (!root.stopwatchRunning) root.stopwatchTime = Persistent.states.timer.stopwatch.time;
+    }
+    // a lap that has not begun follows its length in the settings
+    onPomodoroLapDurationChanged: root.showPomodoroLeft()
+    function showPomodoroLeft() {
+        if (!Persistent.ready || root.pomodoroRunning) return;
+        const left = Persistent.states.timer.pomodoro.left;
+        root.pomodoroSecondsLeft = left > 0 ? Math.min(left, root.pomodoroLapDuration) : root.pomodoroLapDuration;
     }
 
     function getCurrentTimeInSeconds() {  // Pomodoro uses Seconds
@@ -92,10 +106,12 @@ Singleton {
     function togglePomodoro() {
         // the start time first: `running` refreshes at once, and an old start would end the lap
         if (!pomodoroRunning) Persistent.states.timer.pomodoro.start = getCurrentTimeInSeconds() + pomodoroSecondsLeft - pomodoroLapDuration;
+        Persistent.states.timer.pomodoro.left = pomodoroRunning ? pomodoroSecondsLeft : 0;
         Persistent.states.timer.pomodoro.running = !pomodoroRunning;
     }
 
     function resetPomodoro() {
+        Persistent.states.timer.pomodoro.left = 0;
         Persistent.states.timer.pomodoro.running = false;
         Persistent.states.timer.pomodoro.isBreak = false;
         Persistent.states.timer.pomodoro.start = getCurrentTimeInSeconds();
@@ -126,6 +142,7 @@ Singleton {
 
     function stopwatchPause() {
         if (root.stopwatchRunning) refreshStopwatch();
+        Persistent.states.timer.stopwatch.time = root.stopwatchTime;
         Persistent.states.timer.stopwatch.running = false;
     }
 
@@ -137,11 +154,13 @@ Singleton {
 
     function stopwatchReset() {
         stopwatchTime = 0;
+        Persistent.states.timer.stopwatch.time = 0;
         Persistent.states.timer.stopwatch.laps = [];
         Persistent.states.timer.stopwatch.running = false;
     }
 
     function stopwatchRecordLap() {
+        if (!root.stopwatchRunning) return; // the L key asks at any time
         Persistent.states.timer.stopwatch.laps.push(stopwatchTime);
     }
 }

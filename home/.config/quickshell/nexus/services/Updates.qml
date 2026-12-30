@@ -22,7 +22,8 @@ Singleton {
     // and not with `notify-send -r`: entries read back from disk have no server id left to replace.
     property bool counted: false // a real count has come in since the start
     function withdrawNotices(keepId) {
-        Notifications.list.filter(n => n?.appName === "Updates" && n.notificationId !== keepId).map(n => n.notificationId)
+        // "up to date" stays when nothing is left: it says whether to restart
+        Notifications.list.filter(n => n?.appName === "Updates" && n.notificationId !== keepId && !(keepId === -1 && n.summary === "Your system is up to date")).map(n => n.notificationId)
             .forEach(id => Notifications.discardNotification(id));
     }
     Connections {

@@ -352,6 +352,7 @@ Singleton {
         root.models = Object.assign({}, root.models, {
             [modelName]: aiModelComponent.createObject(this, data)
         });
+        root.modelList = Object.keys(root.models); // the list of Ollama models replaced its binding
     }
 
     Process {
@@ -484,9 +485,9 @@ Singleton {
     }
 
     function setModel(modelId, feedback = true, setPersistentState = true) {
-        if (!modelId) modelId = ""
-        modelId = modelId.toLowerCase()
-        if (modelList.indexOf(modelId) !== -1) {
+        const wanted = (modelId || "").toLowerCase();
+        modelId = modelList.find(m => m.toLowerCase() === wanted) ?? ""; // names keep their capitals (Qwen/Qwen3-32B)
+        if (modelId !== "") {
             const model = models[modelId]
             // See if policy prevents online models
             if (Config.options.policies.ai === 2 && !model.endpoint.includes("localhost")) {
@@ -505,7 +506,7 @@ Singleton {
                 }
             }
         } else {
-            if (feedback) root.addMessage(Translation.tr("Invalid model. Supported: \n```\n") + modelList.join("\n```\n```\n"), Ai.interfaceRole) + "\n```"
+            if (feedback) root.addMessage(Translation.tr("Invalid model. Supported: \n```\n") + modelList.join("\n```\n```\n") + "\n```", Ai.interfaceRole)
         }
     }
 
@@ -519,7 +520,7 @@ Singleton {
     }
     
     function setTemperature(value) {
-        if (value == NaN || value < 0 || value > 2) {
+        if (isNaN(value) || value < 0 || value > 2) {
             root.addMessage(Translation.tr("Temperature must be between 0 and 2"), Ai.interfaceRole);
             return;
         }
@@ -528,8 +529,15 @@ Singleton {
         root.addMessage(Translation.tr("Temperature set to %1").arg(value), Ai.interfaceRole);
     }
 
+    // The chosen model can go away: removed from Ollama or from the config, or online models were switched off
+    function sayModelMissing() {
+        root.addMessage(root.modelList.length === 0 ? Translation.tr("There is no model to ask. Add one in Ollama, or allow online models in Settings.")
+            : Translation.tr("The model %1 is not available any more. Choose another one with the %2 command.").arg(`\`${root.currentModelId}\``).arg("/model"), Ai.interfaceRole);
+    }
+
     function setApiKey(key) {
         const model = models[currentModelId];
+        if (!model) { root.sayModelMissing(); return; }
         if (!model.requires_key) {
             root.addMessage(Translation.tr("%1 does not require an API key").arg(model.name), Ai.interfaceRole);
             return;
@@ -545,6 +553,7 @@ Singleton {
 
     function printApiKey() {
         const model = models[currentModelId];
+        if (!model) { root.sayModelMissing(); return; }
         if (model.requires_key) {
             const key = root.apiKeys[model.key_id];
             if (key) {
@@ -583,6 +592,7 @@ Singleton {
 
         function markDone() {
             requester.message.done = true;
+            requester.message.thinking = false; // also when nothing came
             if (root.postResponseHook && !requester.again) { // it belongs to the request that waits
                 root.postResponseHook();
                 root.postResponseHook = null; // Reset hook after use
@@ -596,6 +606,7 @@ Singleton {
             if (requester.running) { requester.again = true; return; }
             requester.again = false;
             const model = models[currentModelId];
+            if (!model) { root.sayModelMissing(); return; }
 
             // Fetch API keys if needed
             if (model?.requires_key && !KeyringStorage.loaded) KeyringStorage.fetchKeyringData();
@@ -699,7 +710,10 @@ Singleton {
 
         onExited: (exitCode, exitStatus) => {
             const result = requester.currentStrategy.onRequestFinished(requester.message);
-            
+            if (exitCode !== 0 && requester.message.content === "") {
+                requester.message.content = requester.message.rawContent = Translation.tr("%1 could not be reached. Check the connection and try again.")
+                    .arg(root.models[requester.message.model]?.name ?? requester.message.model);
+            }
             if (result.finished) {
                 requester.markDone();
             } else if (!requester.message.done) {
@@ -782,7 +796,7 @@ Singleton {
         property string shellCommand: ""
         property AiMessageData message
         property string baseMessageContent: ""
-        command: ["bash", "-c", shellCommand]
+        command: ["bash", "-c", `exec 2>&1\n${shellCommand}`] // what went wrong is said on stderr
         stdout: SplitParser {
             onRead: (output) => {
                 commandExecutionProc.message.functionResponse += output + "\n\n";
@@ -793,6 +807,11 @@ Singleton {
         }
         onExited: (exitCode, exitStatus) => {
             commandExecutionProc.message.functionResponse += `[[ Command exited with code ${exitCode} (${exitStatus}) ]]\n`;
+            if (exitCode !== 0) {
+                const failed = Translation.tr("The command failed (exit code %1).").arg(exitCode);
+                commandExecutionProc.message.content += `\n\n${failed}`;
+                commandExecutionProc.message.rawContent += `\n\n${failed}`;
+            }
             requester.makeRequest(); // Continue
         }
     }
@@ -816,6 +835,8 @@ Singleton {
             const key = args.key;
             const value = args.value;
             Config.setNestedValue(key, value);
+            addFunctionOutputMessage(name, Translation.tr("%1 is set to %2").arg(key).arg(value));
+            requester.makeRequest();
         } else if (name === "run_shell_command") {
             if (!args.command || args.command.length === 0) {
                 addFunctionOutputMessage(name, Translation.tr("Invalid arguments. Must provide `command`."));
@@ -908,6 +929,7 @@ Singleton {
             for (let i = 0; i < saveData.length; i++) root.messageByID[i] = root.messageFromJson(saveData[i]);
         } catch (e) {
             console.log("[AI] Could not load chat: ", e);
+            root.addMessage(Translation.tr("There is no saved chat with the name %1, or it cannot be read.").arg(`\`${chatName.trim()}\``), root.interfaceRole);
         } finally {
             getSavedChats.running = true;
         }

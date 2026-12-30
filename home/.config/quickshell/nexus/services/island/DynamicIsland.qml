@@ -12,6 +12,7 @@ import qs.modules.common.functions
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.UPower
 import qs.modules.common.act
 
 /**
@@ -211,7 +212,10 @@ Singleton {
             const pct = Battery.percentage;
             root.post(Battery.onAc
                 ? { kind: "power", priority: 70, duration: 3500, accent: "primary", icon: "bolt", shape: 1,
-                    title: Translation.tr("Charging"), subtitle: `${Math.round(pct * 100)}%`, value: pct, fill: true }
+                    // the battery may still say "discharging" at this moment: only what is sure is named
+                    title: Battery.chargeState === UPowerDeviceState.FullyCharged ? Translation.tr("Fully charged")
+                        : Battery.chargeState === UPowerDeviceState.PendingCharge ? Translation.tr("Plugged in, not charging") : Translation.tr("Charging"),
+                    subtitle: `${Math.round(pct * 100)}%`, value: pct, fill: true }
                 : { kind: "power", priority: 70, duration: 3000, accent: "secondary", icon: "battery_android_full", shape: 1,
                     title: Translation.tr("On battery"), subtitle: `${Math.round(pct * 100)}%`, value: pct, fill: true });
         }
@@ -222,10 +226,10 @@ Singleton {
     }
 
     // ---- pomodoro ----------------------------------------------------------------------------
-    function pomodoroEvent(started) {
+    function pomodoroEvent(started, turned) {
         if (!root.armed) return;
-        // the pill already shows the live countdown ("Focus · 24:50"): a capsule would only repeat it
-        if (started !== false && MediaIsland.timerPill) return;
+        // the pill already shows the live countdown ("Focus · 24:50"): a capsule would only repeat it, except at a turn
+        if (started !== false && !turned && MediaIsland.timerPill) return;
         if (started === false && (GlobalStates.focusMode ?? false)) return;
         const mins = Math.round(TimerService.pomodoroLapDuration / 60);
         const brk = TimerService.pomodoroBreak;
@@ -239,7 +243,7 @@ Singleton {
         target: TimerService
         // deferred a tick, so Focus mode's own state change (it starts / stops the pomodoro) has landed
         function onPomodoroRunningChanged() { Qt.callLater(() => root.pomodoroEvent(TimerService.pomodoroRunning)); }
-        function onPomodoroBreakChanged() { if (TimerService.pomodoroRunning) Qt.callLater(() => root.pomodoroEvent(true)); }
+        function onPomodoroBreakChanged() { if (TimerService.pomodoroRunning) Qt.callLater(() => root.pomodoroEvent(true, true)); }
     }
 
     // ---- fingerprint unlock (LockContext stamps GlobalStates.lastFingerprintUnlock) ------------

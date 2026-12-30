@@ -5,6 +5,17 @@ ZONES = json.load(open(os.path.join(os.path.dirname(os.path.realpath(__file__)),
 UTC, DAY = dt.timezone.utc, dt.timedelta(days=1)
 
 
+def local(t):
+    """The time on the clock here. With the zone itself, not with its offset of that day: a weekly event keeps its hour when the clocks change."""
+    try:
+        if name := os.environ.get("TZ", "").lstrip(":"):
+            return t.replace(tzinfo=zoneinfo.ZoneInfo(name))
+        with open("/etc/localtime", "rb") as f:
+            return t.replace(tzinfo=zoneinfo.ZoneInfo.from_file(f))
+    except (zoneinfo.ZoneInfoNotFoundError, ValueError, OSError):
+        return t.astimezone()
+
+
 def decode(raw):
     if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
         return raw.decode("utf-16", "replace")
@@ -64,14 +75,14 @@ def when(value, params):
         return t.replace(tzinfo=UTC), ""
     name = params.get("TZID", "")
     if not name:
-        return t.astimezone(), ""  # "floating": the time on the clock wherever you are
+        return local(t), ""  # "floating": the time on the clock wherever you are
     for n in (name, ZONES.get(name, ""), "/".join(name.split("/")[-2:]), ZONES.get(re.sub(r"^\(.*?\)\s*", "", name), "")):
         try:
             if n:
                 return t.replace(tzinfo=zoneinfo.ZoneInfo(n)), ""
         except (zoneinfo.ZoneInfoNotFoundError, ValueError, OSError):
             pass
-    return t.astimezone(), name
+    return local(t), name
 
 
 def duration(v):
@@ -89,7 +100,7 @@ def events(text):
         if n == "BEGIN":
             stack.append(v.strip().upper())
             if stack[-1] == "VEVENT":
-                e = {"title": "", "place": "", "who": "", "text": "", "url": "", "start": None, "end": None, "rule": "", "zone": "", "cancelled": False, "except": set()}
+                e = {"title": "", "place": "", "who": "", "text": "", "url": "", "start": None, "end": None, "rule": "", "zone": "", "cancelled": False, "except": set(), "uid": "", "instead": None}
         elif n == "END":
             if v.strip().upper() == "VEVENT" and e:
                 if e["start"]:
@@ -110,11 +121,17 @@ def events(text):
                 elif n == "DTSTART": e["start"], e["zone"] = when(v, p)
                 elif n == "DTEND": e["end"], _ = when(v, p)
                 elif n == "DURATION": e["length"] = duration(v)
+                elif n == "UID": e["uid"] = v.strip()
+                elif n == "RECURRENCE-ID": e["instead"], _ = when(v, p)
                 elif n == "RRULE": e["rule"] = v.strip().upper()
                 elif n == "EXDATE": e["except"] |= {when(x, p)[0] for x in v.split(",")}
             except (ValueError, OverflowError):
                 pass
-    for x in out:
+    for x in out:  # one date of a series that was moved or cancelled: the series does not have it any more
+        if x["instead"]:
+            for s in out:
+                if s["uid"] == x["uid"] and s["rule"]:
+                    s["except"].add(x["instead"])
         x["cancelled"] = x["cancelled"] or method == "CANCEL"
     return out
 

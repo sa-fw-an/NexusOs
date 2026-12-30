@@ -74,6 +74,13 @@ Singleton {
         }
         onExited: (exitCode, exitStatus) => {
             if (exitCode === 0 && recognized.text.trim() === "" && !root.manuallyStopped) root.handleRecognition("");
+            if (exitCode === 2) {
+                Quickshell.execDetached(["notify-send", Translation.tr("Couldn't recognise music"), root.monitorSource === SongRec.MonitorSource.Monitor
+                    ? Translation.tr("There is no sound output to listen to") : Translation.tr("There is no microphone to listen to"), "-a", "Shell"])
+            }
+            if (exitCode === 3) {
+                Quickshell.execDetached(["notify-send", Translation.tr("Couldn't recognise music"), Translation.tr("songrec stopped with an error"), "-a", "Shell"])
+            }
             if (exitCode === 1) {
                 Quickshell.execDetached(["notify-send", Translation.tr("Couldn't recognise music"), Translation.tr("Make sure you have songrec installed"), "-a", "Shell"])
             }

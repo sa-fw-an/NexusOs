@@ -78,6 +78,24 @@ Singleton {
             function onBatteryAvailableChanged() { syncLater.restart(); }
         }
     }
+    // Pairing alone does not always connect. Kept here: the row in a list goes away when its device is paired.
+    property var pairTarget: null
+    function pair(d) {
+        root.pairTarget = d;
+        d.trusted = true;
+        d.pair();
+    }
+    Connections {
+        target: root.pairTarget
+        function onPairingChanged() { root.pairEnd(); }
+        function onPairedChanged() { root.pairEnd(); }
+    }
+    function pairEnd() {
+        const d = root.pairTarget;
+        if (d.pairing) return;
+        root.pairTarget = null;
+        if (d.paired && !d.connected) d.connect();
+    }
     property list<var> friendlyDeviceList: [
         ...connectedDevices,
         ...pairedButNotConnectedDevices,

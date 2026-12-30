@@ -31,10 +31,12 @@ class Budget:
 def decode(raw):
     if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
         return raw.decode("utf-16", "replace")
-    try:
-        return raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        return raw.decode("cp1252", "replace")
+    for whole in (raw, re.sub(rb"\r?\n[ \t]", b"", raw)):  # a line may be folded in the middle of a letter
+        try:
+            return whole.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            pass
+    return raw.decode("cp1252", "replace")
 
 
 def unfold(text):
@@ -178,6 +180,13 @@ def aware(wall, zone):
     if zone is None:
         return wall.astimezone()
     return zone.aware(wall) if isinstance(zone, Rules) else wall.replace(tzinfo=zone)
+
+
+def between(start, zone, end, end_zone):
+    """-> (time on the wall clock, the rest). In one zone an event ends at the time that was written, also when the clocks change in between."""
+    if zone is end_zone:
+        return end - start, dt.timedelta(0)
+    return dt.timedelta(0), aware(end, end_zone).astimezone(UTC) - aware(start, zone).astimezone(UTC)
 
 
 def offset(v):
@@ -433,7 +442,7 @@ def build(e, zones):
         if allday:
             whole = (end.date() if isinstance(end, dt.datetime) else end) - start
         elif isinstance(end, dt.datetime):
-            rest = aware(end, end_zone) - aware(start, zone)
+            whole, rest = between(start, zone, end, end_zone)
     elif "DURATION" in e:
         whole, rest = duration(e["DURATION"][0])
     if not allday and e.get("X-MICROSOFT-CDO-ALLDAYEVENT", "").strip().upper() == "TRUE":
@@ -499,7 +508,7 @@ def occurrences(e, x, zones, low, high, budget):
                 d, z = at(d), zone
             whole, rest = x["whole"], x["rest"]
             if tail and not allday:
-                whole, rest = duration(tail) if tail.strip().upper().startswith("P") else (dt.timedelta(0), aware(*moment(tail, p, zones)) - aware(d, z))
+                whole, rest = duration(tail) if tail.strip().upper().startswith("P") else between(d, z, *moment(tail, p, zones))
             if reach <= (d if allday else d.date()) <= high + DAY * 2:
                 found.setdefault(key(d, z, allday), (d, z, whole, max(rest, dt.timedelta(0))))
         except (ValueError, OverflowError):

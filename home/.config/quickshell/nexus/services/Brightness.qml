@@ -123,7 +123,10 @@ Singleton {
         // brightnessctl drives the laptop backlight, so only the built-in panel may use it;
         // Remote Desktop outputs and external displays without DDC have no brightness control
         readonly property bool internal: ActiveScreen.isInternal(monitor.screen?.name)
-        readonly property bool available: monitor.isDdc || monitor.internal
+        readonly property bool available: (monitor.isDdc || monitor.internal) && !monitor.silent
+        property bool silent: false // it was asked and gave no brightness: a panel without a backlight, a display that refuses
+        property int tries: 0
+        readonly property Timer againTimer: Timer { interval: 2000; onTriggered: monitor.initProc.running = true } // a display that wakes up answers late
         property string busNum
         property int rawMaxBrightness: 100
         property real brightness
@@ -186,6 +189,8 @@ Singleton {
 
         function initialize() {
             monitor.ready = false;
+            monitor.silent = false;
+            monitor.tries = 0;
             const match = root.ddcMonitors.find(m => m.name === screen.name && !root.monitors.slice(0, root.monitors.indexOf(this)).some(mon => mon.busNum === m.busNum));
             isDdc = !!match;
             busNum = match?.busNum ?? "";
@@ -201,6 +206,7 @@ Singleton {
             stdout: SplitParser {
                 onRead: data => {
                     const [, , , current, max, device] = data.split(" ");
+                    if (!(parseInt(current) >= 0 && parseInt(max) > 0)) return; // "VCP 10 ERR", no backlight
                     monitor.rawMaxBrightness = parseInt(max);
                     monitor.brightness = parseInt(current) / monitor.rawMaxBrightness;
                     monitor.lastWritten = monitor.isDdc ? parseInt(current) : Math.floor(monitor.brightness * 100);
@@ -209,7 +215,10 @@ Singleton {
                 }
             }
             onExited: (exitCode, exitStatus) => {
-                initializeMonitor(root.monitors.indexOf(monitor) + 1);
+                const first = monitor.tries === 0;
+                monitor.silent = !monitor.ready;
+                if (monitor.silent && monitor.isDdc && monitor.tries++ < 3) monitor.againTimer.restart();
+                if (first) initializeMonitor(root.monitors.indexOf(monitor) + 1);
             }
         }
 

@@ -27,8 +27,8 @@ else
     exit 1
 fi
 
-if [ -z "$AUDIO_DEVICE" ] || ! pactl list short sources | grep -q "$AUDIO_DEVICE"; then
-    exit 1
+if [ -z "$AUDIO_DEVICE" ] || ! pactl list short sources | grep -qF -- "$AUDIO_DEVICE"; then
+    exit 2 # nothing to listen to
 fi
 
 mkfifo "$FIFO"
@@ -51,4 +51,8 @@ while IFS= read -r line; do
     fi
 done < "$FIFO"
 
-exit 0
+wait "$SONGREC_PID"
+case $? in
+    0|124) exit 0 ;; # listened to the end and found nothing
+    *) exit 3 ;;
+esac

@@ -14,10 +14,16 @@ Singleton {
     property bool unknown: false    // nobody can say which programs are open
     readonly property bool waiting: root.action !== "" && (root.blockers.length > 0 || root.installing || root.unknown)
     property var pending: []
+    property string instead: ""     // another way to leave was chosen meanwhile
     property string next: ""        // "without saving" was pressed: what to do once the waiting script is gone
 
     function start(id: string): void {
-        if (proc.running) return;
+        if (proc.running) {
+            if (id === root.action || root.next !== "") return;
+            root.instead = id;
+            proc.running = false;
+            return;
+        }
         root.action = id;
         proc.exec([Quickshell.shellPath("scripts/session/leave.sh"), id]);
     }
@@ -27,6 +33,7 @@ Singleton {
         proc.running = false;
     }
     function cancel(): void {
+        root.instead = "";
         proc.running = false;
         root.reset();
     }
@@ -59,9 +66,10 @@ Singleton {
             }
         }
         onExited: {
-            const id = root.next;
-            root.next = "";
+            const id = root.next, instead = root.instead;
+            root.next = root.instead = "";
             root.reset();
+            if (id === "" && instead !== "") Qt.callLater(root.start, instead);
             if (id !== "") Quickshell.execDetached([Quickshell.shellPath("scripts/session/leave.sh"), id, "now"]);
         }
     }

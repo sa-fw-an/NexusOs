@@ -10,7 +10,7 @@
   nexus-open defaults            the list of default apps made from table.py
 
 The window is one JSON file in $XDG_RUNTIME_DIR/nexus-open; the shell draws it and nothing stays running."""
-import datetime as dt, email, email.policy, fcntl, hashlib, html, json, mailbox, mmap, os, re, shutil, subprocess, sys, time, urllib.parse as up
+import datetime as dt, email, email.policy, fcntl, hashlib, html, json, locale, mailbox, mmap, os, re, shutil, subprocess, sys, time, urllib.parse as up
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
@@ -94,16 +94,17 @@ def launch(a, uris):
         return False
 
 
-def browse(url):
-    """Opens a web page. Only the browser itself, never this program again."""
+def browse(url, *more):
+    """Opens a web page, or files in the browser. Only the browser itself, never this program again."""
     for t in ("x-scheme-handler/https", "x-scheme-handler/http", "text/html"):
         a = handler(t)
         if a:
-            return launch(a, [url])
+            return launch(a, [url, *more])
     if url.startswith("http"):  # the link opens by itself when the browser is there
         offer("firefox", T("There is no web browser yet"), T("%1 opens web pages. It is free.", OFFERS["firefox"]["name"]), [url], "page", [button("copy", "Copy the link")])
     else:
-        offer("firefox", T("There is no web browser yet"), T("%1 opens “%2”. It is free.", OFFERS["firefox"]["name"], short(os.path.basename(up.unquote(up.urlsplit(url).path)))), [url], "page")
+        o, name = OFFERS["firefox"]["name"], short(os.path.basename(up.unquote(up.urlsplit(url).path)))
+        offer("firefox", T("There is no web browser yet"), T("%1 opens “%2” and %3 more. It is free.", o, name, len(more)) if more else T("%1 opens “%2”. It is free.", o, name), [url, *more], "page")
     return True
 
 
@@ -159,7 +160,7 @@ def show(r):
     r.setdefault("id", hashlib.sha1(json.dumps([r["kind"], r["title"], r["uris"]]).encode()).hexdigest()[:12])
     old = load(r["id"])
     if old and old.get("busy"):  # the same question while its program is being installed: just bring the window back
-        r = old
+        r = {**old, "closed": False}
     r["buttons"] = r["buttons"] or [button("close", "Close", main=True)]
     save(r)
     try:
@@ -248,8 +249,8 @@ def offer(key, title, text, uris, kind, extra=()):
 def mime_of(path):
     i = gio().File.new_for_path(path).query_info("standard::content-type,standard::size", 0, None)
     m = i.get_content_type() or "application/octet-stream"
-    ext = os.path.basename(path).lower().rpartition(".")[2]
-    if ext in table.BY_NAME and (table.kind_of(m) in ("unknown", "machine") or m in ("application/x-coff", "text/x-vhdl", "text/plain", "application/x-tgif", "application/zip", "application/vnd.ms-office", "model/x.stl-ascii")):
+    stem, _, ext = os.path.basename(path).lower().rpartition(".")
+    if stem and ext in table.BY_NAME and (table.kind_of(m) in ("unknown", "machine") or m in ("application/x-coff", "text/x-vhdl", "text/plain", "application/x-tgif", "application/zip", "application/vnd.ms-office", "model/x.stl-ascii")):
         m = table.BY_NAME[ext]
     if m == "application/octet-stream" and i.get_size() == 0:
         m = "application/x-zerosize"
@@ -312,7 +313,7 @@ def open_files(kind, mime, paths):
     if do == "text":
         return edit(uris) or show(new(kind, "edit_off", T("There is no text editor"), T("Choose one in Settings, Apps."), uris=uris))
     if do == "browser":
-        return browse(uris[0])
+        return browse(*uris)
     if do == "unknown":
         if a := handler(mime):
             return launch(a, uris)
@@ -343,7 +344,7 @@ def preview(path):
                 at = m.find(b"\xff\xd8\xff", at + 3)
             if not best:
                 return None
-            d = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "nexus-open", "preview")  # in memory, gone at sign-out
+            d = os.path.join(RUN, "preview", hashlib.sha1(os.path.abspath(path).encode("utf-8", "surrogateescape")).hexdigest()[:8])  # in memory, gone at sign-out
             os.makedirs(d, mode=0o700, exist_ok=True)
             out = os.path.join(d, os.path.splitext(os.path.basename(path))[0][:120] + ".jpg")
             with open(out, "wb") as w:
@@ -425,21 +426,28 @@ def read(path):
 
 # ------------------------------------------------------------------ calendar, contacts, mail files
 def clock():
+    """How to write the time of a datetime. AM and PM are written here: many languages have no words for them."""
     try:
         with open(HOME + "/.config/nexusos/config.json", encoding="utf-8") as f:
-            return "%-I:%M %p" if "ap" in json.load(f)["time"]["format"].lower() else "%H:%M"
+            if "ap" in json.load(f)["time"]["format"].lower():
+                return lambda t: f"{t.hour % 12 or 12}:{t.minute:02d} {'AM' if t.hour < 12 else 'PM'}"
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return "%H:%M"
+        pass
+    return lambda t: f"{t.hour:02d}:{t.minute:02d}"
 
 
 def say_when(e, start=None):
+    try:
+        locale.setlocale(locale.LC_TIME, "")  # the names of days and months
+    except locale.Error:
+        pass
     s = start or e["start"]
     t = s + (e["end"] - e["start"])
     if e["allday"]:
         t -= dt.timedelta(days=1)
         return s.strftime("%A, %-d %B %Y") + (t.strftime(" – %A, %-d %B %Y") if t > s else "")
     s, t, c = s.astimezone(), t.astimezone(), clock()
-    return s.strftime(f"%A, %-d %B %Y, {c}") + (t.strftime(f" – {c}") if t.date() == s.date() and t > s else t.strftime(f" – %A, %-d %B %Y, {c}") if t > s else "")
+    return s.strftime("%A, %-d %B %Y, ") + c(s) + (" – " + c(t) if t.date() == s.date() and t > s else t.strftime(" – %A, %-d %B %Y, ") + c(t) if t > s else "")
 
 
 def rule_words(rule):
@@ -486,7 +494,7 @@ def see_events(kind, path, uri):
                 buttons.append(button("remind", "Remind me", main=True))
         r = new(kind, "event_busy" if e["cancelled"] else "event", title, text, rows=rows, body=body, uris=[uri])
     else:
-        coming = sorted(((e, n) for e, n in nxt if isinstance(n, dt.date) and not e["cancelled"]), key=lambda x: x[1].strftime("%Y%m%d") + (x[1].astimezone(dt.timezone.utc).strftime("%H%M") if isinstance(x[1], dt.datetime) else ""))
+        coming = sorted(((e, n) for e, n in nxt if isinstance(n, dt.date) and not e["cancelled"]), key=lambda x: x[1].astimezone().strftime("%Y%m%d%H%M") if isinstance(x[1], dt.datetime) else x[1].strftime("%Y%m%d"))
         for e, n in coming[:30]:
             rows.append([T("%1", short(e["title"], 80) or "–"), T("%1", say_when(e, n))])
         text = T("%1 events, %2 still to come. NexusOS has no calendar that keeps them. Thunderbird or your calendar on the web can import the file.", len(ev), len(coming))
@@ -540,8 +548,32 @@ def letter(path):
         return email.message_from_binary_file(f, policy=email.policy.default), 1
 
 
-def parts(m):
-    return [p for p in m.walk() if not p.is_multipart() and (p.get_filename() or p.get_content_disposition() == "attachment")]
+def parts(m, top=True):
+    """The attachments. A mail in the mail is one of them, as a whole."""
+    if not top and m.get_content_type() == "message/rfc822":
+        return [m]
+    if m.is_multipart():
+        return [x for p in m.get_payload() for x in parts(p, False)]
+    return [m] if m.get_filename() or m.get_content_disposition() == "attachment" else []
+
+
+def part_name(p):
+    if p.get_content_type() == "message/rfc822" and not p.get_filename():
+        return (re.sub(r"[/\\]", "-", str(p.get_payload(0).get("Subject") or "")) or "mail") + ".eml"
+    return p.get_filename() or "attachment"
+
+
+def words_of(p):
+    try:
+        return p.get_content()
+    except LookupError:  # a character set nobody knows
+        raw = p.get_payload(decode=True)
+        for c in ("utf-8", str(p.get_content_charset()).removeprefix("x-")):
+            try:
+                return raw.decode(c)
+            except (UnicodeDecodeError, LookupError):
+                pass
+        return raw.decode("cp1252", "replace")
 
 
 def see_letter(kind, path, uri):
@@ -549,11 +581,11 @@ def see_letter(kind, path, uri):
         m, count = letter(path)
         head = {k: str(m.get(k) or "") for k in ("Subject", "From", "To", "Date")}
         b = m.get_body(("plain", "html"))
-        body = b.get_content() if b is not None else ""
+        body = words_of(b) if b is not None else ""
         if b is not None and b.get_content_type() == "text/html":
             body = html.unescape(re.sub(r"(?s)<[^>]*>", "", re.sub(r"(?i)<(br|/p|/div|/tr|/h\d)[^>]*>", "\n", re.sub(r"(?is)<(style|script|head).*?</\1>", "", body))))
         att = parts(m)
-        names = [short(p.get_filename() or "attachment", 50) for p in att]
+        names = [short(part_name(p), 50) for p in att]
     except Exception:  # damaged mails raise all kinds of errors in the standard library
         m, count, head, body, names = None, 0, {}, "", []
     if not any(head.values()):
@@ -569,7 +601,7 @@ def save_attachments(r):
     path = up.unquote(up.urlsplit(r["uris"][0]).path)
     m, _ = letter(path)
     d = subprocess.run(["xdg-user-dir", "DOWNLOAD"], capture_output=True, text=True).stdout.strip() or HOME + "/Downloads"
-    base = out = os.path.join(d, safe(str(m.get("Subject") or "") or os.path.basename(path)))
+    base = out = os.path.join(d, safe(re.sub(r"[/\\]", "-", str(m.get("Subject") or "")) or os.path.basename(path)))
     n = 1
     while os.path.exists(out):
         n += 1
@@ -577,14 +609,18 @@ def save_attachments(r):
     os.makedirs(out)
     used = set()
     for p in parts(m):
-        f = safe(p.get_filename() or "attachment")
+        f = safe(part_name(p))
         stem, ext = os.path.splitext(f)
         i = 1
         while f.lower() in used:
             i += 1
             f = f"{stem} ({i}){ext}"
         used.add(f.lower())
-        c = p.get_payload(decode=True)
+        if p.get_content_type() == "message/rfc822":
+            p = p.get_payload(0)
+            c = p.as_bytes(policy=p.policy.clone(refold_source="none"))
+        else:
+            c = p.get_payload(decode=True)
         with open(os.path.join(out, f), "xb") as h:
             h.write(c if c is not None else p.as_bytes())
     return out
@@ -594,7 +630,7 @@ def safe(name):
     name = "".join(c for c in name.replace("\\", "/").split("/")[-1] if c.isprintable()).strip(". ")
     while len(name.encode()) > 150:
         stem, ext = os.path.splitext(name)
-        name = (stem[:-1] + ext) if len(stem) > 1 else name[:40]
+        name = (stem[:-1] + ext) if len(stem) > 1 else name[:-1]
     return name or "file"
 
 
@@ -643,6 +679,8 @@ def web_version(scheme, url, rest):
     """Links of chat and music programs that are not installed: the same thing in the browser."""
     p = up.urlsplit(url)
     q = {k.lower(): v[0] for k, v in up.parse_qs(p.query).items()}
+    if "phone" in q:
+        q["phone"] = re.sub(r"[^0-9]", "", q["phone"])  # both services want the digits alone; a "+" arrives here as a space
     e = lambda s: up.quote(s, safe="")
     if scheme in ("zoommtg", "zoomus") and re.fullmatch(r"\d{6,14}", q.get("confno", "")):
         host = p.hostname if p.hostname and re.fullmatch(r"([a-z0-9-]+\.)*zoom\.(us|com)", p.hostname) else "zoom.us"
@@ -734,9 +772,10 @@ def act(i, b):
         done()
         subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.FileManager1", "--object-path", "/org/freedesktop/FileManager1", "--method", "org.freedesktop.FileManager1.ShowItems", json.dumps(uris), ""], capture_output=True, timeout=10)
     elif b == "search":
-        n = os.path.splitext(os.path.basename(up.unquote(up.urlsplit(uris[0]).path)))[0]
-        n = re.sub(r"(?i)[-_. ]?(setup|install(er)?|x64|x86(_64)?|win(32|64|dows)?|amd64|arm64|universal|macos|darwin)|[-_ ]v?\d+(\.\d+)+.*", " ", n)
-        done(); browse("https://duckduckgo.com/?q=" + up.quote((re.sub(r"[-_\s]+", " ", n).strip() + " for Linux").strip()))
+        name = os.path.splitext(os.path.basename(up.unquote(up.urlsplit(uris[0]).path)))[0]
+        # "win" and the like only as a word of their own: WinSCP and winrar keep their names
+        n = re.sub(r"(?i)[-_. ]?((setup|install(er)?)(?![a-z])|x64|x86(_64)?|win(32|64)|amd64|arm64|(?<![a-z])(win(dows)?|universal|macos|darwin)(?![a-z]))|[-_ ]v?\d+(\.\d+)+.*", " ", name)
+        done(); browse("https://duckduckgo.com/?q=" + up.quote((re.sub(r"[-_\s]+", " ", n).strip() or name) + " for Linux"))
     elif b in ("network", "updates"):
         done(); subprocess.Popen(["qs", "-c", "nexus", "ipc", "call", "settings", "open", "network" if b == "network" else "updates"], stdout=subprocess.DEVNULL, start_new_session=True)
     elif b == "copy":

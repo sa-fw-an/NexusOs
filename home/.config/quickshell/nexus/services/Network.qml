@@ -7,6 +7,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Networking
 import QtQuick
+import qs.modules.common.act
 import qs.services.network
 import "network/NetworkState.js" as State
 
@@ -78,7 +79,7 @@ Singleton {
         }
         root.offAsked = false;
         const cmd = enabled ? "on" : "off";
-        enableWifiProc.exec(["nmcli", "radio", "wifi", cmd]);
+        Act.run(["nmcli", "radio", "wifi", cmd], enabled ? Translation.tr("Couldn't turn Wi-Fi on") : Translation.tr("Couldn't turn Wi-Fi off"));
         return true;
     }
 
@@ -117,10 +118,6 @@ Singleton {
     function changePassword(network: WifiAccessPoint, password: string, username = ""): void {
         // Enterprise Wi-Fi with a user name is not supported here
         root.joinWifi(network, password);
-    }
-
-    Process {
-        id: enableWifiProc
     }
 
     Process { // the password goes to nmcli's own prompt over stdin, never on a command line
@@ -164,6 +161,8 @@ Singleton {
         stdout: SplitParser {
             onRead: getNetworks.running = true
         }
+        stderr: StdioCollector { id: disconnectError }
+        onExited: code => { if (code !== 0) Act.say(Translation.tr("Couldn't disconnect from Wi-Fi"), disconnectError.text.trim().split("\n").pop()); }
     }
 
     Process {

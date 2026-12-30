@@ -12,6 +12,7 @@ set -u
 what=${1:-} now=${2:-}
 case $what in logout) can=;; restart|firmware) can=CanReboot;; shutdown) can=CanPowerOff;; *) echo "leave.sh: logout, restart, shutdown or firmware" >&2; exit 64;; esac
 lua() { timeout 2 hyprctl eval "$1" >/dev/null 2>&1; }
+updating() { local s p; read -r s p _ 2>/dev/null < "$HOME/.cache/nexus/update.state" && [ "$s" = running ] && [ "$(cat "/proc/$p/comm" 2>/dev/null)" = nexus-update ]; } # it also builds, after the packages
 set -o pipefail
 # without the question of leave-key.sh; fails when there is no answer, an empty or a broken one: that is not the same as "no windows"
 windows() { timeout 2 hyprctl clients -j 2>/dev/null | jq -e 'arrays' 2>/dev/null | jq -r '.[] | select(.mapped != false and .class != "hyprland-dialog") | [.address, (if (.class // "") == "" then .initialClass else .class end), ((.title // "") | gsub("[\\t\\n]"; " ")), .pid] | @tsv'; }
@@ -53,7 +54,7 @@ if [ "$now" != now ]; then
             deaf=$((deaf + 1))
             if [ $deaf -ge 8 ]; then shown=$'unknown\n'; else sleep 0.25; continue; fi
         fi
-        "$HOME/.local/bin/nexus-pkg" is-busy >/dev/null 2>&1 && shown+=$'busy\n'
+        { "$HOME/.local/bin/nexus-pkg" is-busy >/dev/null 2>&1 || updating; } && shown+=$'busy\n'
         if [ -z "$left$shown" ]; then
             [ -n "$told" ] || break
             while read -r address pid; do [ -n "$pid" ] && [ "$pid" -gt 1 ] && kill -TERM "$pid" 2>/dev/null; done < <(sort -u -k2 <<<"$told")

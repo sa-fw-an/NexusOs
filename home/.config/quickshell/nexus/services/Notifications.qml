@@ -146,7 +146,7 @@ Singleton {
         if (root.silentSince <= 0) return;
         const since = root.silentSince;
         root.silentSince = 0;
-        const missed = root.list.filter(n => n && (n.time ?? 0) >= since).length;
+        const missed = root.list.filter(n => n && (n.time ?? 0) >= since && n.time > root.lastReadAt && !root.isMuted(n.appName)).length; // as the bar counts
         if (missed > 0) root.quietSummary(missed);
     }
 
@@ -377,6 +377,10 @@ Singleton {
         root.waitingCards = cards.map(n => n.notificationId);
         if (!root.silent && rest.length > 0) root.awaySummary(rest, reason); // Do Not Disturb counts its own at its end
     }
+    Connections { // plugged in: "plug in now" goes away
+        target: Battery
+        function onIsCriticalAndNotChargingChanged() { if (!Battery.isCriticalAndNotCharging) root.popupList.filter(n => n.appName === "Shell" && root.isOver(n)).forEach(n => root.dropOver(n)); }
+    }
     function dropOver(n) {
         if (n.isTransient) root.discardNotification(n.notificationId);
         else root.timeoutNotification(n.notificationId);
@@ -559,7 +563,7 @@ Singleton {
             }
             groups[notif.appName].notifications.push(notif);
             // Always set to the latest time in the group
-            groups[notif.appName].time = latestTimeForApp[notif.appName] || notif.time;
+            groups[notif.appName].time = Math.max(groups[notif.appName].time, notif.time);
         });
         return groups;
     }

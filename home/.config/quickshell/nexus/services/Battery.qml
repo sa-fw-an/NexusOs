@@ -152,7 +152,7 @@ Singleton {
         Quickshell.execDetached([
             "notify-send", 
             Translation.tr("Battery low"),
-            root.autoPowerSaver
+            root.autoPowerSaver && root.profilesKnown
                 ? Translation.tr("%1% left. Power saver is on until you plug in.").arg(Math.round(root.percentage * 100))
                 : Translation.tr("%1% left. Plug in soon.").arg(Math.round(root.percentage * 100)),
             "-u", "normal", // GNOME: low = normal, only critical stays on screen

@@ -120,7 +120,8 @@ Singleton {
 
     function seekTo(seconds) {
         if (!root.player?.canSeek) return;
-        root.player.position = Math.max(0, Math.min(root.player.length || 0, seconds));
+        const length = root.player.length; // 0 or less when the player does not say it (a stream)
+        root.player.position = Math.max(0, length > 0 ? Math.min(length, seconds) : seconds);
     }
     function seekBy(delta) {
         if (!root.player?.canSeek) return;
@@ -152,7 +153,7 @@ Singleton {
             artB64.setText(url.slice(comma + 1)); // -> onSaved: decode
             return;
         }
-        if (url.startsWith("file://") || url.startsWith("/")) { root.artSource = url.startsWith("/") ? `file://${url}` : url; return; }
+        if (url.startsWith("file://") || url.startsWith("/")) { root.artSource = url.startsWith("/") ? FileUtils.fileUrl(url) : url; return; }
         if (!/^https?:\/\//.test(url)) { root.artSource = ""; return; }
         if (!root.mapped && root.viewers <= 0) return; // only fetch while the card is (about to be) shown
         artProc.url = url;
