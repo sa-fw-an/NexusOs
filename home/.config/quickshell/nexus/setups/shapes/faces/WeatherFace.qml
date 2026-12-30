@@ -72,7 +72,7 @@ Card {
                 Layout.fillWidth: true
                 spacing: 0
                 Word { Layout.fillWidth: true; text: Weather.conditionText; font.pixelSize: Appearance.cardPx(18); font.weight: Font.DemiBold }
-                Word { Layout.fillWidth: true; text: Weather.placeName; font.pixelSize: Appearance.cardPx(15); opacity: 0.75 }
+                Word { Layout.fillWidth: true; text: Weather.placeName; font.pixelSize: Appearance.cardPx(15); opacity: 0.9 }
             }
             Sign { iconSize: 30; padding: 13 }
         }
@@ -109,7 +109,7 @@ Card {
                         required property var modelData
                         width: parent.width / Math.max(1, root.hours.length)
                         spacing: 3
-                        Word { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.locale().toString(new Date(parent.modelData.ts), (Config.options.time.format ?? "").toUpperCase().includes("AP") ? "h AP" : "hh:mm"); font.pixelSize: Appearance.cardPx(12); opacity: 0.75 }
+                        Word { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.locale().toString(new Date(parent.modelData.ts), (Config.options.time.format ?? "").toUpperCase().includes("AP") ? "h AP" : "hh:mm"); font.pixelSize: Appearance.cardPx(12); opacity: 0.9 }
                         MaterialSymbol { anchors.horizontalCenter: parent.horizontalCenter; text: Weather.conditionFor(Weather.kindOf(parent.modelData.code), false).icon; iconSize: 24; fill: 1; color: Appearance.colors.colPrimary }
                         Word { anchors.horizontalCenter: parent.horizontalCenter; text: parent.modelData.temp; font.pixelSize: Appearance.cardPx(14); font.weight: Font.DemiBold }
                     }

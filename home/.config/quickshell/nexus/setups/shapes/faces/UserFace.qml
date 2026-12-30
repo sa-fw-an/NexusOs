@@ -48,8 +48,8 @@ Item {
                     Layout.fillWidth: true
                     spacing: 4
                     Word { Layout.fillWidth: true; text: Translation.tr("Hi, %1!").arg(Account.firstName); font.pixelSize: Appearance.cardPx(20); font.weight: Font.Bold }
-                    Word { Layout.fillWidth: true; text: root.greeting; font.pixelSize: Appearance.cardPx(16); opacity: 0.85 }
-                    Word { Layout.fillWidth: true; text: DateTime.calendarLocale.toString(DateTime.now, "dddd d MMM"); fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: Appearance.cardPx(14); opacity: 0.75 }
+                    Word { Layout.fillWidth: true; text: root.greeting; font.pixelSize: Appearance.cardPx(16); opacity: 0.9 }
+                    Word { Layout.fillWidth: true; text: DateTime.calendarLocale.toString(DateTime.now, "dddd d MMM"); fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: Appearance.cardPx(14); opacity: 0.9 }
                 }
             }
         }
@@ -87,7 +87,7 @@ Item {
                 Column {
                     anchors { left: portraitHere.right; right: parent.right; leftMargin: 14; rightMargin: 14; top: parent.top; topMargin: 8 }
                     Word { width: parent.width; text: Account.host ? `${Account.user}@${Account.host}` : Account.user; font.pixelSize: Appearance.cardPx(16); font.weight: Font.DemiBold }
-                    Word { width: parent.width; text: Translation.tr("Up • %1").arg(DateTime.uptime); font.pixelSize: Appearance.cardPx(13); opacity: 0.75 }
+                    Word { width: parent.width; text: Translation.tr("Up • %1").arg(DateTime.uptime); font.pixelSize: Appearance.cardPx(13); opacity: 0.9 }
                 }
                 Avatar { id: portraitHere; x: 14; y: -36; width: 78; height: 78; border: 4; borderColor: Appearance.colors.colPrimaryContainer }
                 Row {

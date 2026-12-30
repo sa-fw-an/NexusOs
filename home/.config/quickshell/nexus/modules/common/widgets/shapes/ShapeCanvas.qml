@@ -44,6 +44,15 @@ Canvas {
         animation: root.animation
     }
 
+    // The outline at rest. A window that opens paints every shape in it again, and working the outline out is most of that.
+    property var restCubics: null
+    onMorphChanged: restCubics = null
+    function cubicsNow() {
+        if (root.progress !== 1) return root.morph.asCubics(root.progress);
+        if (!root.restCubics) root.restCubics = root.morph.asCubics(1);
+        return root.restCubics;
+    }
+
     onProgressChanged: requestPaint()
     onColorChanged: requestPaint()
     onBorderWidthChanged: requestPaint()
@@ -58,7 +67,7 @@ Canvas {
         ctx.clearRect(0, 0, width, height);
         if (!root.morph)
             return;
-        const cubics = root.morph.asCubics(root.progress);
+        const cubics = root.cubicsNow();
         if (cubics.length === 0)
             return;
         const size = Math.min(root.width, root.height);

@@ -378,13 +378,14 @@ Item {
                                     border.color: Appearance.colors.colPrimary
                                 }
                                 // always six weeks, the neighbouring months' days dimmed (GNOME Shell js/ui/calendar.js)
-                                MaterialShape {
-                                    visible: dayCell.isToday
+                                Loader { // one shape, not 42: each is painted again whenever the panel opens
+                                    active: dayCell.isToday
                                     anchors.centerIn: parent
-                                    implicitSize: Appearance.room(30)
-                                    width: Appearance.room(30); height: Appearance.room(30)
-                                    shape: MaterialShape.Shape.Cookie9Sided
-                                    color: Appearance.colors.colPrimary
+                                    sourceComponent: MaterialShape {
+                                        implicitSize: Appearance.room(30)
+                                        shape: MaterialShape.Shape.Cookie9Sided
+                                        color: Appearance.colors.colPrimary
+                                    }
                                 }
                                 StyledText {
                                     anchors.centerIn: parent

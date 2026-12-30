@@ -18,11 +18,13 @@ DashCard {
     pad: 12
     titleX: 16
     Component.onCompleted: Notes.refresh()
-    onVisibleChanged: if (visible) Notes.refresh()
+    onVisibleChanged: if (visible) look.restart()
     Connections { // one set in Spotlight meanwhile
         target: Dashboard
-        function onOpenChanged() { if (Dashboard.open) Notes.refresh(); }
+        function onOpenChanged() { if (Dashboard.open) look.restart(); }
     }
+    // not in the panel's first frames: this starts Python, which took the processor from them
+    Timer { id: look; interval: 400; onTriggered: if (Dashboard.open) Notes.refresh() }
     readonly property var times: {
         field.text; Dashboard.open; // worked out again when it is about to be used
         const now = new Date(), eve = new Date(now), morn = new Date(now);

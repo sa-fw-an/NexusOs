@@ -77,7 +77,7 @@ Item {
             horizontalAlignment: root.align === Text.AlignLeft ? Text.AlignHCenter : root.align
             elide: Text.ElideRight
             color: root.textColor
-            opacity: 0.75
+            opacity: 0.9
             text: Lyrics.status === "loading" ? Translation.tr("Looking for the lyrics") : Lyrics.status === "missing" ? Translation.tr("No lyrics for this song") : Translation.tr("Nothing is playing")
         }
     }

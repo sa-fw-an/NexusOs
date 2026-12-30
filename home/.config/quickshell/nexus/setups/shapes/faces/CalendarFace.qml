@@ -57,7 +57,7 @@ Card {
         id: names
         Repeater {
             model: root.names
-            Word { required property string modelData; width: names.width / 7; horizontalAlignment: Text.AlignHCenter; text: modelData; font.pixelSize: Appearance.cardPx(13); font.weight: Font.Bold; opacity: 0.7 }
+            Word { required property string modelData; width: names.width / 7; horizontalAlignment: Text.AlignHCenter; text: modelData; font.pixelSize: Appearance.cardPx(13); font.weight: Font.Bold; opacity: 0.9 }
         }
     }
 

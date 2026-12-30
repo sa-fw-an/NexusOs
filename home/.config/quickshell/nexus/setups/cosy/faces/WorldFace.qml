@@ -45,7 +45,7 @@ Item {
                 Layout.rightMargin: 4
                 spacing: -2
                 StyledText { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; text: DateTime.time; font.pixelSize: 38; font.weight: Font.Bold; font.features: ({ "tnum": 1 }); color: Appearance.colors.colPrimary }
-                Word { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; text: DateTime.calendarLocale.toString(DateTime.now, "dddd, d MMMM yyyy"); fontSizeMode: Text.HorizontalFit; minimumPixelSize: 13; font.pixelSize: Appearance.cardPx(13); opacity: 0.75 }
+                Word { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; text: DateTime.calendarLocale.toString(DateTime.now, "dddd, d MMMM yyyy"); fontSizeMode: Text.HorizontalFit; minimumPixelSize: 13; font.pixelSize: Appearance.cardPx(13); opacity: 0.9 }
             }
             Item { Layout.fillHeight: true }
             Grid {
@@ -66,7 +66,7 @@ Item {
                         RowLayout {
                             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8; topMargin: 6 }
                             Word { Layout.fillWidth: true; text: city.modelData.name; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 12; font.pixelSize: Appearance.cardPx(12); font.weight: Font.Medium; color: city.ink }
-                            Word { text: city.modelData.offset; font.pixelSize: 10; color: city.ink; opacity: 0.7 }
+                            Word { text: city.modelData.offset; font.pixelSize: 10; color: city.ink; opacity: 0.9 }
                         }
                         RowLayout {
                             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8; bottomMargin: 5 }
@@ -133,10 +133,10 @@ Item {
                         Component.onCompleted: forceActiveFocus()
                         onAccepted: if (page.found.length > 0) page.pick(page.found[0])
                     }
-                    Word { anchors.fill: field; verticalAlignment: Text.AlignVCenter; visible: field.text === ""; text: Translation.tr("Search a city"); color: Appearance.colors.colOnLayer1; opacity: 0.6; font.pixelSize: Appearance.cardPx(14) }
+                    Word { anchors.fill: field; verticalAlignment: Text.AlignVCenter; visible: field.text === ""; text: Translation.tr("Search a city"); color: Appearance.colors.colOnLayer1; opacity: 0.9; font.pixelSize: Appearance.cardPx(14) }
                 }
                 function pick(zone: string): void { Zones.put(page.slot, zone); field.text = ""; page.slot = (page.slot + 1) % 4; }
-                Word { visible: page.found.length === 0 && field.text.trim() !== ""; anchors { top: search.bottom; topMargin: 18; horizontalCenter: parent.horizontalCenter } text: Translation.tr("Nothing found"); font.pixelSize: Appearance.cardPx(14); opacity: 0.7 }
+                Word { visible: page.found.length === 0 && field.text.trim() !== ""; anchors { top: search.bottom; topMargin: 18; horizontalCenter: parent.horizontalCenter } text: Translation.tr("Nothing found"); font.pixelSize: Appearance.cardPx(14); opacity: 0.9 }
                 StyledListView {
                     anchors { left: parent.left; right: parent.right; top: search.bottom; bottom: parent.bottom; topMargin: 6 }
                     clip: true
@@ -150,7 +150,7 @@ Item {
                         onClicked: page.pick(modelData)
                         contentItem: RowLayout {
                             Word { Layout.fillWidth: true; Layout.leftMargin: 6; text: Zones.city(parent.parent.modelData); font.pixelSize: Appearance.cardPx(14) }
-                            Word { Layout.rightMargin: 6; text: parent.parent.modelData.split("/")[0]; font.pixelSize: Appearance.cardPx(11); opacity: 0.6 }
+                            Word { Layout.rightMargin: 6; text: parent.parent.modelData.split("/")[0]; font.pixelSize: Appearance.cardPx(11); opacity: 0.9 }
                         }
                     }
                 }

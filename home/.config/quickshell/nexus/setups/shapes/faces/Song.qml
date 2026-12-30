@@ -50,7 +50,7 @@ Item {
             font.pixelSize: Appearance.cardPx(root.compact ? 13 : 15)
             shouldUseNumberFont: false
             color: Appearance.colors.colOnPrimaryContainer
-            opacity: 0.75
+            opacity: 0.9
             elide: Text.ElideRight
         }
     }

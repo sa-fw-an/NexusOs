@@ -58,7 +58,7 @@ Item {
             width: parent.width - 32
             spacing: 8
             MaterialShapeWrappedMaterialSymbol { anchors.horizontalCenter: parent.horizontalCenter; shape: MaterialShape.Shape.Cookie9Sided; color: Qt.alpha(root.ink, 0.12); colSymbol: root.ink; text: root.emptyIcon; iconSize: 26; padding: 14 }
-            StyledText { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; text: root.emptyText; color: root.ink; opacity: 0.75 }
+            StyledText { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; text: root.emptyText; color: root.ink; opacity: 0.9 }
         }
 
         ListView {

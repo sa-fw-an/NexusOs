@@ -80,7 +80,7 @@ Item {
             anchors { left: parent.left; right: parent.right; margins: 16; bottom: parent.bottom; bottomMargin: 14 }
             // with buttons below there is no room to grow
             StyledText { width: parent.width; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 15; text: tile.value; font.pixelSize: extra.height > 0 ? 26 : Appearance.cardPx(26); font.weight: Font.Bold; font.features: ({ "tnum": 1 }); color: tile.ink }
-            StyledText { width: parent.width; elide: Text.ElideRight; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 13; text: tile.label; font.pixelSize: Appearance.cardPx(15); color: tile.ink; opacity: 0.75 }
+            StyledText { width: parent.width; elide: Text.ElideRight; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 13; text: tile.label; font.pixelSize: Appearance.cardPx(15); color: tile.ink; opacity: 0.9 }
             Item { id: extra; width: parent.width; height: childrenRect.height }
         }
     }

@@ -167,7 +167,7 @@ Item {
                         font.pixelSize: Appearance.cardPx(15)
                         font.weight: desk.active ? Font.Bold : Font.Normal
                         color: desk.active ? Appearance.colors.colOnPrimary : desk.used ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer1
-                        opacity: desk.active || desk.used ? 1 : 0.7
+                        opacity: desk.active || desk.used ? 1 : 0.9
                     }
                     MouseArea {
                         id: deskArea
