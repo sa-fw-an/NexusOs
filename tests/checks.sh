@@ -1,0 +1,26 @@
+#!/bin/bash
+# tests/checks.sh: the quick checks: syntax of every script, no secrets or personal paths, and the test suites. Changes nothing.
+# Needs bash, python3, node, lua (luac), git and qt6-declarative. About a minute.
+set -u
+cd "$(dirname "$0")/.." || exit 1
+bad=0; fail() { echo "FAIL  $1"; [ -z "${2:-}" ] || printf '%s\n' "$2" | head -20 | sed 's/^/        /'; bad=1; }
+check() { local n=$1 out; shift; out=$("$@" 2>&1) && echo "ok    $n" || fail "$n" "$out"; }
+list() { git ls-files -z -- . ':!home/.local/share/icons'; }
+of_kind() { # PATTERN: files whose first line matches it
+    list | while IFS= read -r -d '' f; do [ -f "$f" ] && [ ! -L "$f" ] && head -c 200 "$f" 2>/dev/null | tr -d '\0' | head -1 | grep -qE "$1" && printf '%s\0' "$f"; done; }
+
+bash_syntax() { local rc=0 f; while IFS= read -r -d '' f; do sed '/^### DATA ###$/,$d' "$f" | bash -n || { echo "$f"; rc=1; }; done < <(of_kind '^#!.*\b(ba)?sh\b *$|^#!.*/(env )?bash\b'); return $rc; }
+python_syntax() { local rc=0 f; while IFS= read -r -d '' f; do python3 -c 'import ast,sys; ast.parse(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1])' "$f" || rc=1; done < <(git ls-files -z -- '*.py'; of_kind '^#!.*python'); return $rc; }
+lua_syntax() { local c; c=$(command -v luac || command -v luac5.4) || { echo "luac is missing"; return 1; }; git ls-files -z -- '*.lua' | xargs -0 -r -n1 "$c" -p; }
+json_syntax() { local rc=0 f; while IFS= read -r -d '' f; do python3 -c 'import json,sys; json.load(open(sys.argv[1], encoding="utf-8"))' "$f" || { echo "$f"; rc=1; }; done < <(git ls-files -z -- '*.json'); return $rc; }
+no_secrets() { ! git grep -nIE -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' -e '\b(gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,}|sk-[A-Za-z0-9_-]{32,}|gsk_[A-Za-z0-9]{40,}|AIza[A-Za-z0-9_-]{35}|AKIA[A-Z0-9]{16}|xox[bpars]-[A-Za-z0-9-]{20,})\b'; }
+no_home() { ! git grep -nIE '/(home|Users)/[a-z][a-z0-9_-]+/' -- . ':!home/.local/share/icons' ':!tests' ':!ubuntu/tests' | grep -vE '/(home|Users)/(user|ada|you|name|someone)/'; }
+
+check "shell syntax" bash_syntax
+check "python syntax" python_syntax
+check "lua syntax" lua_syntax
+check "json syntax" json_syntax
+check "no keys" no_secrets
+check "no personal paths" no_home
+bash home/.config/nexusos/tests/run.sh home/.config/quickshell || bad=1
+[ $bad = 0 ] && echo "checks passed" || { echo "checks failed"; exit 1; }

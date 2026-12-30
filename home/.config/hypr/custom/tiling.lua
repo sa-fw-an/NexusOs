@@ -190,7 +190,9 @@ NXTILE.rule()
 
 if not NXTILE.loaded then
     NXTILE.loaded = true
-    hl.window_rule({ name = "nexus-nobar-tile", match = { tag = "nx-tile" }, ["hyprbars:no_bar"] = true })
+    if hl.plugin and hl.plugin.hyprbars then
+        hl.window_rule({ name = "nexus-nobar-tile", match = { tag = "nx-tile" }, ["hyprbars:no_bar"] = true })
+    end
     -- from their first frame; the rule for all windows is off while windows tile
     hl.window_rule({ name = "nexus-float-always", match = { class = "^(" .. table.concat(names, "|") .. "|xdg-desktop-portal.*|polkit.*|pinentry.*)$" }, float = true })
     hl.on("window.open", function(w)

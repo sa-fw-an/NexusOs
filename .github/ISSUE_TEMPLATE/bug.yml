@@ -1,0 +1,32 @@
+name: Something does not work
+description: A fault in the desktop, an app or the installer
+body:
+  - type: markdown
+    attributes:
+      value: "For a security problem, use [a private report](https://github.com/sa-fw-an/NexusOs/security/advisories/new) instead."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated?
+      placeholder: "1. Open …\n2. Press …"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [Arch Linux, Ubuntu, Another one]
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: What does `./install.sh doctor` say?
+      description: Look through it first and remove what you do not want to show.
+      render: text

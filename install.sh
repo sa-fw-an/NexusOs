@@ -215,7 +215,7 @@ fi
 say "Downloading what the repositories do not have"
 if [ $dry = 1 ]; then echo "  would fetch ${FONT_FILES[*]} Bibata-Modern-Classic materialyoucolor"
 else
-    mkdir -p "$DL"; newdir "$FONTS"; own "$FONTS"
+    mkdir -p "$DL"; newdir "$FONTS"; newdir "$HOME/.local/share/themes"; own "$FONTS"
     for n in "${FONT_FILES[@]}"; do f=$(fetch "$n") || die "$n could not be downloaded; run the installer again."; install -m644 "$f" "$FONTS/$n"; done
     fc-cache -f "$HOME/.local/share/fonts"
     cur="$HOME/.local/share/icons/Bibata-Modern-Classic"

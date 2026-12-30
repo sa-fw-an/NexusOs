@@ -3,6 +3,7 @@ local file = arg[1] or (os.getenv("HOME") .. "/.config/hypr/custom/tiling.lua")
 local dir = os.tmpname(); os.remove(dir); os.execute("mkdir -p " .. dir)
 local getenv = os.getenv
 os.getenv = function(k) if k == "XDG_STATE_HOME" then return dir end return getenv(k) end
+local bars = {} -- the title bar plugin; nil: not loaded
 local wins, handlers, timers, sent, active, failed, n
 local function win(t)
     t.mapped, t.fullscreen, t.tags = true, t.fullscreen or 0, t.tags or {}
@@ -21,7 +22,7 @@ local function start(saved)
     local rule = { on = true, set_enabled = function(self, v) self.on = v end }
     NXTILE = { waiting = {}, float_rule = rule }
     hl = { get_window = find, get_windows = function() return wins end, get_active_window = function() return active end,
-        window_rule = function() return { set_enabled = function() end } end, config = function(c) if c.general then layout = c.general.layout end end, on = function(e, f) handlers[e] = f end, timer = function(f) timers[#timers + 1] = f end,
+        plugin = { hyprbars = bars }, window_rule = function(r) assert(bars or not r["hyprbars:no_bar"], "unknown field"); return { set_enabled = function() end } end, config = function(c) if c.general then layout = c.general.layout end end, on = function(e, f) handlers[e] = f end, timer = function(f) timers[#timers + 1] = f end,
         dsp = { layout = d("layout"), focus = d("focus"), exec_cmd = d("exec"), window = { float = d("float"), center = d("center"), alter_zorder = d("z"), tag = d("tag"), resize = d("resize"), move = d("move"), fullscreen = d("fs") } },
         dispatch = function(x)
             sent[#sent + 1] = x
@@ -41,6 +42,7 @@ end
 failed, n = 0, 0
 local function ok(what, v) n = n + 1; if not v then failed = failed + 1; print("FAIL " .. what) end end
 
+bars = nil; ok("loads without the title bar plugin", pcall(start) and handlers["window.open"] ~= nil); bars = {}
 local rule = start()
 ok("floats at first", NXTILE.on == false and rule.on)
 local a, b = win({ address = "1", class = "kitty" }), win({ address = "2", class = "org.gnome.Nautilus", tags = { "nx-nobar" } })
