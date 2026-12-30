@@ -163,7 +163,7 @@ nexus-lint --update-baseline    # accept the present counts after a cleanup
 2. Write files atomically (temporary file, then `mv`). Saving a QML file makes Quickshell reload that config by itself, so save
    related files together. While the screen is locked the shell does not watch its files (a reload would
    take the lock screen away): what is saved then runs after the next save or restart.
-3. Check: `qs -c <cfg> log -t 120` (no new WARN or ERROR), `nexus-smoke` (no new FAIL), a look at each touched surface.
+3. Check: `qs -c <cfg> log -t 120` (no new WARN or ERROR), `nexus-smoke` (no new FAIL), `~/.config/nexusos/tests/run.sh` (about a minute), a look at each touched surface.
 
 ## 8. Before you call it finished
 
@@ -187,3 +187,12 @@ nexus-lint --update-baseline    # accept the present counts after a cleanup
 - Shell: [Google Shell Style Guide](https://google.github.io/styleguide/shellguide.html) ·
   [ShellCheck](https://www.shellcheck.net/wiki/). Lua: [luacheck](https://luacheck.readthedocs.io/) ·
   [StyLua](https://github.com/JohnnyMorganz/StyLua).
+
+## Tests
+
+- A test has to fail when the code it guards is broken. Break one line on purpose and look; a test that stays green guards nothing.
+- One rule is tested in one place, and counted once, however many inputs a loop goes through.
+- What could not be checked is said (`SKIP`, "left out"). It never counts as passed.
+- A program without a verdict is a tool: it belongs in `tools/`, not in `tests/`.
+- A test makes its own files and ends only its own processes.
+- `const f = list[i]; f?.()` instead of `list[i]?.()`: the second one crashes the QML compiler of Qt 6.12.

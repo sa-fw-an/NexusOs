@@ -1,8 +1,6 @@
-// node remind.test.mjs [Remind.js]   what Spotlight makes of "remind ..." (home/.config/quickshell/spotlight/Remind.js)
-import fs from "node:fs"
-import path from "node:path"
-const file = process.argv[2] ?? path.join(import.meta.dirname, "../../quickshell/spotlight/Remind.js")
-const R = new Function(fs.readFileSync(file, "utf8").replace(/^\.pragma.*$/m, "") + "\nreturn { parse, left }")()
+// node remind.test.mjs [quickshell folder] : what Spotlight makes of "remind ..." (spotlight/Remind.js)
+import { load, eq, end } from "./lib.mjs"
+const R = load("spotlight/Remind.js", "parse, left")
 
 const NOW = new Date(2026, 11, 30, 14, 0, 0).getTime() // Wednesday 30 December 2026, 14:00
 const show = ms => { const d = new Date(ms), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}` }
@@ -52,13 +50,12 @@ const CASES = [
     // stays text
     ["buy 20 eggs", "", "buy 20 eggs"], ["at 5pm prepare for tomorrow", "2026-12-30 17:00", "prepare for tomorrow"], ["at 5pm sun cream", "2026-12-30 17:00", "sun cream"], ["sun cream at 5pm", "2026-12-30 17:00", "sun cream"], ["20 watch the weeks report", "2026-12-30 14:20", "watch the weeks report"], ["buy 2 and a half hours of tape at 5pm", "2026-12-30 17:00", "buy 2 and a half hours of tape"], ["talk about twenty minutes of yoga at 5pm", "2026-12-30 17:00", "talk about twenty minutes of yoga"], ["watch dune 2 at 9pm", "2026-12-30 21:00", "watch dune 2"], ["buy 2 weeks of food at 5pm", "2026-12-30 17:00", "buy 2 weeks of food"], ["at 9pm daily backup", "2026-12-30 21:00", "daily backup"], ["at 5pm buy sunday roast", "2026-12-30 17:00", "buy sunday roast"],
 ]
-let bad = 0
 for (const [q, at, text] of CASES) {
-    const r = R.parse("remind " + q, NOW, false), got = r?.at ? show(r.at) : ""
-    if (got !== at || (text !== null && r?.text !== text)) { bad++; console.log(`FAIL  remind ${q}\n      wanted ${at || "ask"} | ${text}\n      got    ${got || "ask"} | ${r?.text}`) }
+    const r = R.parse("remind " + q, NOW, false);
+    eq(`remind ${q}`, [r?.at ? show(r.at) : "", text === null ? null : r?.text], [at, text]);
 }
 // a 12-hour clock: the next half past three
-for (const [q, at] of [["at 3:30 call", "2026-12-30 15:30"], ["at 1 call", "2026-12-31 01:00"]]) { const r = R.parse("remind " + q, NOW, true); if (show(r.at) !== at) { bad++; console.log("FAIL  12-hour: " + q, show(r.at)) } }
-for (const q of ["reminder list of things", "remainder", "calendar"]) if ((R.parse(q, NOW, false) !== null) !== /^reminder/.test(q)) { bad++; console.log("FAIL  not a reminder: " + q) }
-console.log(bad ? `${bad} FAILED of ${CASES.length + 5}` : `all ${CASES.length + 5} passed`)
-process.exit(bad ? 1 : 0)
+for (const [q, at] of [["at 3:30 call", "2026-12-30 15:30"], ["at 1 call", "2026-12-31 01:00"]]) eq(`12-hour clock: ${q}`, show(R.parse("remind " + q, NOW, true).at), at);
+eq("what is a reminder at all", ["reminder list of things", "remainder", "calendar"].map(q => R.parse(q, NOW, false) !== null), [true, false, false]);
+eq("time left", [500, 59000, 6e4, 90 * 6e4, 120 * 6e4, 47 * 36e5, 72 * 36e5].map(R.left), ["in 1 s", "in 59 s", "in 1 min", "in 1 h 30 min", "in 2 h", "in 47 h", "in 3 days"]);
+end();

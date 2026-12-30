@@ -1,4 +1,4 @@
-// Cases for place.js. run(P) returns { passed, failed: [text] }. Used by place.test.mjs (node) and tst_place.qml (Qt).
+// Cases for place.js. run(P) returns { passed, failed: [text] }. Run by tst_place.qml, in the engine that runs place.js.
 function run(P) {
     const out = { passed: 0, failed: [] };
     const ok = (name, v) => { if (v) out.passed++; else out.failed.push(name); };
@@ -36,9 +36,10 @@ function run(P) {
     d = P.drop({ x: 90, y: 90, w: 160, h: 160 }, [], [clock], full, true, a0);
     ok("clock is not covered", !P.hits(d.to, clock) && inside(d.to, full));
 
-    // push chains: 20 random layouts stay clean; the answer depends only on the start
+    // push chains: 200 random layouts stay clean; the answer depends only on the start
     let seed = 7;
     const rnd = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 2147483648 * n); };
+    const dirty = [], moody = [];
     for (let t = 0; t < 200; t++) {
         const f = [full, small, tiny][t % 3], l = [];
         for (let i = 0; i < 9; i++) {
@@ -47,10 +48,11 @@ function run(P) {
         }
         const me = l[0], rest = l.slice(1), want = { x: rnd(f.W), y: rnd(f.H), w: me.w, h: me.h };
         const r1 = P.drop(want, rest, [], f, true, me), before = JSON.stringify(rest);
-        ok(`random ${t} clean`, r1 && clean(apply(rest, r1.moved).concat([r1.to]), f));
+        if (!r1 || !clean(apply(rest, r1.moved).concat([r1.to]), f)) dirty.push(t);
         P.drop({ x: rnd(f.W), y: rnd(f.H), w: me.w, h: me.h }, rest, [], f, true, me);
-        ok(`random ${t} repeatable`, JSON.stringify(P.drop(want, rest, [], f, true, me)) === JSON.stringify(r1) && JSON.stringify(rest) === before);
+        if (!(JSON.stringify(P.drop(want, rest, [], f, true, me)) === JSON.stringify(r1) && JSON.stringify(rest) === before)) moody.push(t);
     }
+    ok("random layouts stay clean, not: " + dirty, dirty.length === 0); ok("random layouts are repeatable, not: " + moody, moody.length === 0);
 
     // chain that does not fit: a screen full of small cards, a large one has no place
     const packed = [];

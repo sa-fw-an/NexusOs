@@ -1,5 +1,5 @@
 /* inject RDP wheel events exactly as the server does, on output argv[1]:
- * test-wheel OUTPUT up|down|left|right [n] */
+ * send-wheel OUTPUT up|down|left|right [n] */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

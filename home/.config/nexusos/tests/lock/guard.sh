@@ -2,6 +2,12 @@
 # guard.sh [NEXUS-LOCK]: the guard (nexus-lock) against a pretend Hyprland and a pretend shell. Touches no session.
 # qs is a copy of bash: `qs -c nexus ...` runs the function `nexus` below, and /proc shows it as the real one.
 set -u
+# The guard looks through /proc for the shell and ends it when it hangs: with its own processes only, it can never reach the real one
+if [ "${1:-}" != --inside ]; then
+    unshare --user --map-current-user --pid --fork --kill-child --mount-proc true 2>/dev/null || { echo "guard: left out, this system has no process namespaces for users"; exit 2; }
+    exec unshare --user --map-current-user --pid --fork --kill-child --mount-proc bash "$(realpath "$0")" --inside "$@"
+fi
+shift; ! pidof -q Hyprland || { echo "guard: a real Hyprland can be seen from here, stopped"; exit 2; }
 G=$(realpath "${1:-$HOME/.local/bin/nexus-lock}"); T=$(mktemp -d); good=0; all=0
 trap 'kill $(cat "$T"/pids 2>/dev/null) 2>/dev/null; rm -rf "$T"' EXIT
 export HOME=$T XDG_RUNTIME_DIR=$T/run PATH=$T/bin:$PATH BASH_ENV=$T/env T

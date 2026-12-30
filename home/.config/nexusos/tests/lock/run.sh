@@ -62,7 +62,7 @@ cp "$here/keys.cases.qml" "$t/tst_keys.qml"; }
 # the stand-in lock screen, whole; only its "end this program" is taken out
 standin="$src/../../../../../lock-standin/shell.qml"
 [ -e "$standin" ] && { sed 's/Qt\.quit()/void 0/g' "$standin" > "$t/Standin.qml"; cp "$here/standin.cases.qml" "$t/tst_standin.qml"; }
-r=0; [ -d "$src/logic" ] && { node "$here/lock.test.mjs" "$src/logic/lockLogic.js" || r=1; }
+r=0; [ -d "$src/logic" ] && { node "$here/lock.test.mjs" "$src/../../../../.." || r=1; }
 env -u WAYLAND_DISPLAY -u DISPLAY LC_ALL=C.UTF-8 HOME="$t" XDG_RUNTIME_DIR="$t" XDG_CACHE_HOME="$t" DBUS_SESSION_BUS_ADDRESS=/dev/null QT_QPA_PLATFORM=offscreen \
     timeout 120 nice -n 10 /usr/lib/qt6/bin/qmltestrunner -input "$t" -import "$here/stubs" 2>&1 | grep -vE '^(PASS|Config|Info|\*|QINFO|QDEBUG)' || true
 exit "$((r | PIPESTATUS[0]))"

@@ -44,20 +44,22 @@ executable('nexus-rdpd',
 executable('nexus-rdp-passwd', 'tools/nexus-rdp-passwd.c',
   dependencies: [dependency('winpr3')], install: true)
 
-test_clip = executable('test-clip-conv', 'tests/test_clip_conv.c', 'src/clipboard_wl.c', 'src/session.c',
+# meson test: need no desktop
+test('clipboard', executable('test-clip-conv', 'tests/test_clip_conv.c', 'src/clipboard_wl.c', 'src/session.c',
   'src/gfx.c', 'src/disp.c', 'src/pointer.c', 'src/peer.c', 'src/channels.c', 'src/wl.c',
   'src/capture_ext.c', 'src/input_wl.c', 'src/encoder.c', 'src/outputs_hypr.c', 'src/auth.c',
   'src/audio.c', 'src/touch.c', 'src/mt_uinput.c', 'src/gate.c', 'src/link.c', 'src/cursor_theme.c', proto_src,
-  dependencies: deps, include_directories: include_directories('src'), build_by_default: false)
-executable('bench-refine', 'tests/bench_refine.c', dependencies: deps, build_by_default: false)
-executable('test-color', 'tests/test_color.c', 'src/encoder.c', dependencies: deps,
+  dependencies: deps, include_directories: include_directories('src'), build_by_default: false))
+test('cursor shapes', executable('test-cursor-theme', 'tests/test_cursor_theme.c', 'src/cursor_theme.c', dependencies: deps,
+  include_directories: include_directories('src'), build_by_default: false))
+# tools for measuring and trying out, built by name (ninja -C build send-wheel)
+executable('bench-refine', 'tools/bench_refine.c', dependencies: deps, build_by_default: false)
+executable('compare-color', 'tools/compare_color.c', 'src/encoder.c', dependencies: deps,
   include_directories: include_directories('src'), build_by_default: false)
-executable('bench-enc', 'tests/bench_enc.c', 'src/encoder.c', dependencies: deps,
+executable('bench-enc', 'tools/bench_enc.c', 'src/encoder.c', dependencies: deps,
   include_directories: include_directories('src'), build_by_default: false)
-executable('test-codecs', 'tests/test_codecs.c', dependencies: deps, build_by_default: false)
-executable('test-wheel', 'tests/test_wheel.c', 'src/input_wl.c', 'src/wl.c', proto_src, dependencies: deps,
+executable('compare-codecs', 'tools/compare_codecs.c', dependencies: deps, build_by_default: false)
+executable('send-wheel', 'tools/send_wheel.c', 'src/input_wl.c', 'src/wl.c', proto_src, dependencies: deps,
   include_directories: include_directories('src'), build_by_default: false)
-executable('test-keys', 'tests/test_keys.c', 'src/input_wl.c', 'src/wl.c', proto_src, dependencies: deps,
-  include_directories: include_directories('src'), build_by_default: false)
-executable('test-cursor-theme', 'tests/test_cursor_theme.c', 'src/cursor_theme.c', dependencies: deps,
+executable('send-keys', 'tools/send_keys.c', 'src/input_wl.c', 'src/wl.c', proto_src, dependencies: deps,
   include_directories: include_directories('src'), build_by_default: false)

@@ -1,5 +1,5 @@
 /* fidelity of the progressive (moving) and planar (still) paths vs the captured pixels,
- * decoded with FreeRDP's own decoders. Usage: test-codecs image.png */
+ * decoded with FreeRDP's own decoders. Usage: compare-codecs image.png */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

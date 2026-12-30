@@ -17,7 +17,7 @@ int main(int argc, char **argv)
 	int sz = argc > 1 ? atoi(argv[1]) : 24;
 	struct nx_ctheme *t = nx_ctheme_load();
 	if (!t)
-		return 2;
+		return 77; /* no cursor theme here: skipped */
 	const int fw = 320, fh = 200, stride = fw * 4;
 	uint8_t *frame = malloc((size_t)stride * fh);
 	int ok = 0, total = 0, ambiguous = 0;

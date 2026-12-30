@@ -1,7 +1,7 @@
 #!/bin/bash
 # Emulate a Cloudflare-tunnel-like path for the TEST port only (3390 on loopback):
-#   tests/netem.sh on [one-way-delay-ms] [rate-mbit]   (default 20 ms each way = 40 ms RTT, 20 Mbit)
-#   tests/netem.sh off
+#   tools/netem.sh on [one-way-delay-ms] [rate-mbit]   (default 20 ms each way = 40 ms RTT, 20 Mbit)
+#   tools/netem.sh off
 # Other loopback traffic (the live service on 3389, cloudflared) is untouched. Needs root.
 set -e
 case "${1:-}" in

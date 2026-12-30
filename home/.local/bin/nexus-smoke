@@ -22,10 +22,11 @@ tree() { (cd "$HOME/.config/quickshell/$1" 2>/dev/null && find . -type f \( -nam
 started() { local e; e=$(ps -o etimes= -p "$1") && echo $(($(date +%s) - e)); }      # the date of /proc/PID is when somebody first looked, not the start
 T() { timeout "${2:-4}" bash -c "$1" 2>/dev/null; }
 
-ROWS=(); NFAIL=0; FAILS=()
-row() { # status name detail
+ROWS=(); NFAIL=0; NSKIP=0; FAILS=()
+row() { # status name detail; SKIP = could not be checked here, which is no PASS
     ROWS+=("$(printf '%-4s  %-22s %s' "$1" "$2" "$3")")
     if [ "$1" = FAIL ]; then NFAIL=$((NFAIL+1)); FAILS+=("$2"); fi
+    [ "$1" != SKIP ] || NSKIP=$((NSKIP+1))
 }
 
 # 1. quickshell configs running + new log ERRORs since the previous run
@@ -195,7 +196,7 @@ if ! jq -e 'length > 0' <<<"$lay" >/dev/null 2>&1 || [ -z "$mon" ]; then row FAI
     only=$(opt '.bar.screenList[]?')
     bs=$(T "qs -c nexus ipc call bar state"); bopen=$(jq -r '.open | values' <<<"$bs" 2>/dev/null)      # not `// empty`: that drops false
     bby=$(jq -r '.hiddenBy // empty' <<<"$bs" 2>/dev/null); bfor=$(jq -r '.hiddenForS // 0' <<<"$bs" 2>/dev/null)
-    if [ "$l" = true ]; then row PASS "layers:bar+dock" "not checked: the screen is locked"; else
+    if [ "$l" = true ]; then row SKIP "layers:bar+dock" "not checked: the screen is locked"; else
         find_missing; [ -z "$dmiss" ] && { [ "$bopen" = false ] || [ -z "$bmiss" ]; } || { sleep 2; lay=$(T "hyprctl layers -j"); find_missing; }      # once more: a reload or a change of setup takes them away for a moment
         said="$look, on $(echo $outs)"; heal=""
         if [ "$bopen" = false ]; then
@@ -209,7 +210,7 @@ if ! jq -e 'length > 0' <<<"$lay" >/dev/null 2>&1 || [ -z "$mon" ]; then row FAI
     # overlay level is "3"
     ovl=$(jq -r 'to_entries[] | .key as $m | .value.levels["3"][]? | select(.w >= 800 and .h >= 500) | "\($m)|\(.namespace)"' <<<"$lay")
     if [ "$l" = false ] && grep -q '|nexus-lock-curtain$' <<<"$ovl"; then row FAIL "layers:curtain" "lock curtain on the overlay layer while unlocked"
-    elif [ "$l" = true ]; then row PASS "layers:curtain" "not checked: the screen is locked"
+    elif [ "$l" = true ]; then row SKIP "layers:curtain" "not checked: the screen is locked"
     elif [ "$l" != false ]; then row FAIL "layers:curtain" "cannot tell: the lock gives no answer"
     else row PASS "layers:curtain" "no curtain over the unlocked desktop"; fi
     OVS="$STATE_DIR/smoke.overlays"; touch "$OVS"; now=$(date +%s); newovs=""; stray=""
@@ -233,11 +234,11 @@ for s in $svcs; do
     [ "$st" = active ] && row PASS "svc:$s" "active" || row FAIL "svc:$s" "$st"
 done
 st=$(systemctl --user is-active nexus-rdp 2>/dev/null)
-if [ "$(systemctl --user show nexus-rdp -p LoadState --value 2>/dev/null)" = not-found ]; then row PASS "svc:nexus-rdp(user)" "not installed"
+if [ "$(systemctl --user show nexus-rdp -p LoadState --value 2>/dev/null)" = not-found ]; then row SKIP "svc:nexus-rdp(user)" "not installed"
 else [ "$st" = active ] && row PASS "svc:nexus-rdp(user)" "active" || row FAIL "svc:nexus-rdp(user)" "$st"; fi
 # fprintd is D-Bus activated (static): healthy = loaded and not failed
 read -r fl fa < <(systemctl show fprintd -p LoadState -p ActiveState --value | tr '\n' ' ')
-if [ "$fl" = not-found ]; then row PASS "svc:fprintd" "not installed"
+if [ "$fl" = not-found ]; then row SKIP "svc:fprintd" "not installed"
 else [ "$fl" = loaded ] && [ "$fa" != failed ] && row PASS "svc:fprintd" "$fa (dbus-activated)" || row FAIL "svc:fprintd" "$fl/$fa"; fi
 if [ "$server" = 1 ]; then
 nm=""; for t in sleep suspend hibernate hybrid-sleep suspend-then-hibernate; do
@@ -291,7 +292,7 @@ if [ ! -f "$SYNC" ]; then row FAIL "shared-copies" "$SYNC is missing"
 elif sd=$(timeout 10 bash "$SYNC" --check 2>&1); then row PASS "shared-copies" "every copy equals its source"
 else row FAIL "shared-copies" "$(tr '\n' ' ' <<<"${sd:-sync.sh --check failed without a word}" | cut -c1-160)"; fi
 
-# 10. client-side minimize plugin (custom/minimize.lua): loaded, hooked into new windows
+# 11. client-side minimize plugin (custom/minimize.lua): loaded, hooked into new windows
 xm=$(T "hyprctl plugin list" 4 | grep -c "Plugin xdgminimize")
 if [ "$xm" = 1 ]; then
     rm -f "$XDG_RUNTIME_DIR/nexus-xdgmin.status"      # not the answer of last time
@@ -304,7 +305,7 @@ ts=$(date '+%F %T')
 newf=""; [ -f "$LASTF" ] && for f in "${FAILS[@]}"; do grep -qx "$f" "$LASTF" || newf+=" $f"; done
 [ -f "$LASTF" ] || for f in "${FAILS[@]}"; do newf+=" $f"; done
 printf '%s\n' "${FAILS[@]}" | grep . > "$LASTF"
-summary="nexus-smoke $ts: $((${#ROWS[@]}-NFAIL)) PASS, $NFAIL FAIL${newf:+ | NEW FAIL:$newf}"
+summary="nexus-smoke $ts: $((${#ROWS[@]}-NFAIL-NSKIP)) PASS, $NFAIL FAIL$([ $NSKIP = 0 ] || echo ", $NSKIP not checked")${newf:+ | NEW FAIL:$newf}"
 echo "$summary"
 for r in "${ROWS[@]}"; do
     [ $QUIET = 1 ] && [[ "$r" != FAIL* ]] && continue

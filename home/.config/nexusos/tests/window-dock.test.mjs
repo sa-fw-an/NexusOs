@@ -1,9 +1,5 @@
 // node window-dock.test.mjs [quickshell folder] : what a click on a Dock icon does, and when the Dock makes room
-import { readFileSync } from "node:fs";
-const Q = process.argv[2] ?? process.env.HOME + "/.config/quickshell";
-const load = (f, names) => new Function(readFileSync(`${Q}/${f}`, "utf8").replace(/^\.pragma.*$/m, "") + `;return {${names}}`)();
-let bad = 0, n = 0;
-const eq = (what, got, want) => { n++; const g = JSON.stringify(got), w = JSON.stringify(want); if (g !== w) { bad++; console.log("FAIL", what, "\n  got ", g, "\n  want", w); } };
+import { load, eq, end } from "./lib.mjs";
 
 // ---- a click on a Dock icon (nexus/modules/ii/dock/pick.js)
 const { pick } = load("nexus/modules/ii/dock/pick.js", "pick");
@@ -61,4 +57,4 @@ eq("dock room: a carried window counts where the hand has it", room.seen({ ...pl
 const box = { l: 400, r: 900, t: 690, b: 768 };
 eq("dock room: over the Dock, beside it, above it, full screen", [rw("", 0, 1, [500, 600], [100, 100]), rw("", 0, 1, [0, 600], [400, 168]), rw("", 0, 1, [500, 100], [100, 590]), rw("", 0, 1, [0, 0], [1, 1], { fullscreen: 2 })].map(w => room.covered([w], box)), [true, false, false, true]);
 
-console.log(bad ? `${bad} of ${n} failed` : `all ${n} passed`); process.exit(bad ? 1 : 0);
+end();

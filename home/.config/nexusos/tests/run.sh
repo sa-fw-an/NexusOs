@@ -1,0 +1,17 @@
+#!/bin/bash
+# run.sh [quickshell folder] : every test here at once, one line each. ALL=1 adds the guard of the lock screen (nexus-lock), which takes minutes: it waits as long as the real one.
+# Needs node, python3, lua and Qt's qmltestrunner. Touches no screen, no lock and no setting.
+here=$(cd "$(dirname "$0")" && pwd); Q=$(realpath "${1:-$here/../../quickshell}"); L=$(mktemp -d); trap 'rm -rf "$L"' EXIT
+runner=/usr/lib/qt6/bin/qmltestrunner; lock=$Q/nexus/modules/common/panels/lock
+one() { # name command...
+    local n=$1 s=$SECONDS rc; shift; nice -n 10 "$@" > "$L/$n.out" 2>&1; rc=$?
+    { [ $rc = 0 ] && echo "ok    $n ($((SECONDS - s)) s)$(grep -o ' ([^()]*left out)' "$L/$n.out" | tail -1)"; } || { echo "FAIL  $n"; tail -n 15 "$L/$n.out" | sed 's/^/        /'; echo "$n" >> "$L/bad"; }
+}
+cd "$here" || exit 1
+for f in *.test.mjs; do one "${f%.test.mjs}" node "$f" "$Q" & done; wait
+one calendar python3 calendar.test.py "$Q" &
+one lock bash lock/run.sh "$lock" &
+for f in *.test.lua; do one "${f%.test.lua}" lua "$f" & done
+for f in tst_*.qml; do one "${f%.qml}" env -u WAYLAND_DISPLAY -u DISPLAY QT_QPA_PLATFORM=offscreen "$runner" -input "$f" & done; wait
+[ -z "${ALL:-}" ] || one guard bash lock/guard.sh
+[ ! -s "$L/bad" ] && echo "all fine" || { echo "failed: $(tr '\n' ' ' < "$L/bad")"; exit 1; }

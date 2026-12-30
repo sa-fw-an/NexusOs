@@ -1,10 +1,6 @@
 // node window-snap.test.mjs [quickshell folder] : which zones Snap Assist still offers
-import { readFileSync } from "node:fs";
+import { read, load, eq, end } from "./lib.mjs";
 import { spawnSync } from "node:child_process";
-const Q = process.argv[2] ?? process.env.HOME + "/.config/quickshell";
-const load = (f, names) => new Function(readFileSync(`${Q}/${f}`, "utf8").replace(/^\.pragma.*$/m, "") + `;return {${names}}`)();
-let bad = 0, n = 0;
-const eq = (what, got, want) => { n++; const g = JSON.stringify(got), w = JSON.stringify(want); if (g !== w) { bad++; console.log("FAIL", what, "\n  got ", g, "\n  want", w); } };
 
 // ---- Snap Assist (mission/snap/free.js)
 const { free } = load("mission/snap/free.js", "free");
@@ -58,10 +54,10 @@ eq("two screens, behind both bars: on the one of the drop", reach({ x: 1900, y: 
 eq("no screen known", reach({ x: 0, y: 0, w: 9, h: 9 }, 48, []), null);
 
 // ---- functions of a QML file, run on their own
-const qml = (f, names) => { const t = readFileSync(`${Q}/${f}`, "utf8"); return names.map(n => { const at = t.indexOf(`function ${n}(`); let i = t.indexOf("{", at), d = 0; if (at < 0) return ""; do { d += t[i] === "{" ? 1 : t[i] === "}" ? -1 : 0; i++; } while (d); return t.slice(at, i); }).join("\n"); };
+const qml = (f, names) => { const t = read(f); return names.map(n => { const at = t.indexOf(`function ${n}(`); let i = t.indexOf("{", at), d = 0; if (at < 0) return ""; do { d += t[i] === "{" ? 1 : t[i] === "}" ? -1 : 0; i++; } while (d); return t.slice(at, i); }).join("\n"); };
 // ---- SUPER+arrows (mission/snap/SnapOverlay.qml)
 function overlay() {
-    const t = readFileSync(`${Q}/mission/snap/SnapOverlay.qml`, "utf8"), prop = n => t.match(new RegExp(`readonly property var ${n}: \\((\\{[\\s\\S]*?\\})\\)`))[1];
+    const t = read("mission/snap/SnapOverlay.qml"), prop = n => t.match(new RegExp(`readonly property var ${n}: \\((\\{[\\s\\S]*?\\})\\)`))[1];
     const S = { snapped: {}, saved: {}, mode: "", assistWins: [], assistZones: [], assistSel: 0, gapsIn: 4, out: [], edgeFrac: null, keyMap: null, Hyprland: { dispatch: l => S.out.push(l) },
         workArea: () => ({ x: 5, y: 45, w: 1910, h: 1030 }), monAt: () => ({}), tellSnapped() {}, endAssist() {}, closePick() {}, focusStill() {}, usualBox: () => ({}), fetchThen: f => f() };
     S.edgeFrac = new Function("return " + prop("edgeFrac"))(); S.keyMap = new Function("return " + prop("keyMap"))();
@@ -98,4 +94,4 @@ local out = {}; for i = 1, 3 do if there[i] then out[#out + 1] = i end end; prin
     eq("windows on both", swap([], [["a", 1], ["b", 2], ["c", 3]]), "1,2,3");
 }
 
-console.log(bad ? `${bad} of ${n} failed` : `all ${n} passed`); process.exit(bad ? 1 : 0);
+end(lua ? "" : " (lua is not installed: the desktop swap is left out)");

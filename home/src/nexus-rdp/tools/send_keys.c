@@ -1,4 +1,4 @@
-/* inject RDP scancodes like the server does: test-keys "e5b+ 58+ 58- e5b-" (e = extended, +down -up) */
+/* inject RDP scancodes like the server does: send-keys "e5b+ 58+ 58- e5b-" (e = extended, +down -up) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

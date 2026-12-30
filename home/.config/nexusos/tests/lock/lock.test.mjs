@@ -1,15 +1,11 @@
-// node lock.test.mjs [path to lockLogic.js]: who may unlock, as a table.
-import { readFileSync } from "node:fs";
-import vm from "node:vm";
-import { homedir } from "node:os";
-const file = process.argv[2] ?? `${homedir()}/.config/quickshell/nexus/modules/common/panels/lock/logic/lockLogic.js`;
-const L = vm.createContext({ Math, Number });
-vm.runInContext(readFileSync(file, "utf8").replace(/^\.pragma library.*$/m, ""), L);
-let bad = 0, n = 0;
-const is = (name, got, want) => { n++; if (JSON.stringify(got) !== JSON.stringify(want)) { bad++; console.log("FAIL", name, got, want); } };
+// node lock.test.mjs [quickshell folder] : who may unlock, as a table (common/panels/lock/logic/lockLogic.js)
+import { load, eq as is, end } from "../lib.mjs";
+const L = load("nexus/modules/common/panels/lock/logic/lockLogic.js", "mayGrant, mayListen, classify, enrolled, onLockRequest, restoredFailures, sessionState, atStart");
+const wrong = [];
 // ticket, epoch, locked, unlocking: every combination; exactly one kind may open
 for (const t of [undefined, null, NaN, "2", 0, 1, 2, 3]) for (const e of [0, 1, 2, 3]) for (const l of [true, false, undefined, 1]) for (const u of [true, false, undefined])
-    is(`grant ${t} ${e} ${l} ${u}`, L.mayGrant(t, e, l, u), typeof t === "number" && t > 0 && t === e && l === true && u !== true);
+    if (L.mayGrant(t, e, l, u) !== (typeof t === "number" && t > 0 && t === e && l === true && u !== true)) wrong.push([t, e, l, u]);
+is("grant: all 384 combinations", wrong, []);
 const on = { locked: true, enabled: true, awake: true, unlocking: false, active: false, succeeded: false, failures: 0, max: 5 };
 is("listen", L.mayListen(on), true);
 for (const k of [{ locked: false }, { enabled: false }, { awake: false }, { unlocking: true }, { active: true }, { succeeded: true }, { failures: 5 }, { failures: 6 }, { failures: NaN }])
@@ -30,4 +26,4 @@ for (const [t, w] of [["open", "open"], ["open\n", "open"], ["standin", "standin
     is(`state ${t}`, L.sessionState(t), w);
 for (const s of ["open", "locked", "standin", "standin-unsure", "", undefined]) for (const f of [true, false]) for (const o of [true, false, undefined]) for (const w of [true, false])
     is(`start ${s} ${f} ${o} ${w}`, L.atStart(s, f, o, w), String(s).startsWith("standin") ? "wait" : s !== "open" ? "relock" : f && (o === true || w) ? "lock" : "open");
-console.log(`${n - bad} passed, ${bad} failed`); process.exit(bad ? 1 : 0);
+end();
