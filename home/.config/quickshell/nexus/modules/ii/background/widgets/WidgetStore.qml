@@ -10,6 +10,7 @@ import qs.modules.common.motion
 import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.common.widgets.surface
+import qs.modules.common.widgets.states
 import qs.modules.ii.background.widgets.kit
 import qs.modules.ii.background.widgets.place
 
@@ -460,8 +461,11 @@ Scope {
                             role: "secondary"
                             padding: 4
                             iconSize: 20
+                            HoverLayer { radius: width / 2; hovered: chevMouse.containsMouse; pressed: chevMouse.pressed }
                             MouseArea {
+                                id: chevMouse
                                 anchors.fill: parent
+                                hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: chev.g.page(chev.modelData)
                             }

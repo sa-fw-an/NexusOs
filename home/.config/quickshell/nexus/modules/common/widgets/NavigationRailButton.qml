@@ -1,6 +1,7 @@
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.modules.common.widgets.states
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -48,6 +49,7 @@ TabButton {
             anchors.bottom: itemIconBackground.bottom
             implicitWidth: root.visualWidth
             radius: Appearance.rounding.verysmall
+            FocusRing { show: root.visualFocus }
             color: toggled ? 
                 root.showToggledHighlight ?
                     (root.down || root.hovered ? Appearance.colors.colCurrentHover : Appearance.colors.colCurrent)

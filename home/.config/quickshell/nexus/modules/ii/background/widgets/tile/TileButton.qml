@@ -12,7 +12,10 @@ Rectangle {
     signal activated()
     width: size; height: size
     radius: look.ink ? 0 : size / 2
-    color: primary ? look.accent : mouse.containsMouse ? (inverted ? Qt.alpha(Kit.paper, 0.2) : look.hover) : "transparent"
+    readonly property color ink: primary ? look.accentText : inverted ? Kit.paper : look.fg
+    readonly property bool held: mouse.pressed && mouse.containsMouse
+    color: primary ? Qt.tint(look.accent, Qt.alpha(ink, held ? 0.2 : mouse.containsMouse ? 0.1 : 0))
+        : mouse.containsMouse ? Qt.alpha(ink, (inverted ? 0.2 : 0.1) + (held ? 0.1 : 0)) : "transparent"
     border.width: look.ink && !primary && !inverted ? 1 : 0
     border.color: look.line
     opacity: enabled ? 1 : 0.4
@@ -21,7 +24,7 @@ Rectangle {
         anchors.centerIn: parent
         text: b.glyph
         iconSize: Math.round(b.size * 0.6)
-        color: b.primary ? b.look.accentText : b.inverted ? Kit.paper : b.look.fg
+        color: b.ink
     }
     MouseArea {
         id: mouse

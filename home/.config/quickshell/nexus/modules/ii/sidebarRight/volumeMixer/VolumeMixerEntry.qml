@@ -1,5 +1,6 @@
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.widgets.states
 import qs.services
 import qs.modules.common.motion
 import QtQuick
@@ -34,6 +35,7 @@ Item {
 
             hoverEnabled: true
             property bool hovered: containsMouse
+            HoverLayer { anchors.margins: -2; radius: Appearance.rounding.verysmall; hovered: parent.containsMouse; pressed: parent.pressed }
             StyledToolTip {
                 text: root.node?.audio.muted ? Translation.tr("Click to unmute") : Translation.tr("Click to mute")
             }
@@ -96,7 +98,7 @@ Item {
             StyledSlider {
                 id: slider
                 value: root.node?.audio.volume ?? 0
-                onMoved: root.node.audio.volume = value
+                onMoved: if (root.node.isSink) Audio.setLevel(root.node.audio, value); else root.node.audio.volume = value
                 configuration: StyledSlider.Configuration.S
             }
         }

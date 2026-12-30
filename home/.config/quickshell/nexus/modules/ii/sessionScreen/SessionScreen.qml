@@ -5,6 +5,8 @@ import qs.modules.common.widgets.surface
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.modules.common.motion
+import qs.modules.common.widgets.states
 import qs.modules.common.panelmotion
 import qs.modules.common.shortcuts
 import QtQuick
@@ -237,6 +239,7 @@ Scope {
 
                 RowLayout {
                     id: buttonRow
+                    Layout.bottomMargin: moreCard.visible ? -content.spacing * (1 - moreCard.shown) : 0 // the gap to the card grows with it
                     Layout.alignment: Qt.AlignHCenter
                     spacing: Appearance.spacing.xl
                     Repeater {
@@ -257,10 +260,15 @@ Scope {
 
                 // ⋯ overflow card
                 Rectangle {
+                    id: moreCard
+                    property real shown: sessionRoot.moreOpen ? 1 : 0 // makes its room bit by bit: the buttons above glide, not jump
+                    Behavior on shown { Anim { type: Anim.Standard } }
                     Layout.alignment: Qt.AlignRight
-                    visible: sessionRoot.moreOpen
+                    Layout.preferredHeight: Appearance.sizes.headerHeight * shown
+                    visible: shown > 0
+                    opacity: shown
+                    clip: shown < 1
                     implicitWidth: moreRow.implicitWidth + 32
-                    implicitHeight: Appearance.sizes.headerHeight
                     radius: Appearance.rounding.card
                     color: Appearance.colors.colCard
                     border.width: 1
@@ -282,8 +290,12 @@ Scope {
                             color: sessionRoot.armed === "firmware" ? Appearance.colors.colError : Appearance.colors.colOnSurface
                         }
                     }
+                    HoverLayer { hovered: moreMouse.containsMouse; pressed: moreMouse.pressed }
                     MouseArea {
+                        id: moreMouse
                         anchors.fill: parent
+                        enabled: sessionRoot.moreOpen
+                        hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: sessionRoot.press("firmware")
                     }

@@ -44,6 +44,7 @@ ColumnLayout {
             toggled: modelData.sessionId === Assistant.sessionId
             colBackgroundToggled: Appearance.colors.colCurrent
             colBackgroundToggledHover: Appearance.colors.colCurrentHover
+            colRippleToggled: Appearance.colors.colLayer1Active
             enabled: !Assistant.turn
             Accessible.name: modelData.title ?? ""
             onClicked: { if (!chat.toggled) Assistant.openChat(modelData); root.picked(); }

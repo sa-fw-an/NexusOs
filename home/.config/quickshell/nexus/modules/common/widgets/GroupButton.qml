@@ -19,6 +19,16 @@ Button {
     property var releaseAction // When the left press ends, wherever and however. What a click does belongs in onClicked
     property var altAction // When right clicking
     property var middleClickAction // When middle clicking
+    property bool ownKeys: false // answers Enter and Space by itself
+    Keys.onPressed: (event) => { // Enter as well as Space; what acts on the press has no click for the keys to give
+        if (root.ownKeys || root.releaseAction || !root.visualFocus) return;
+        const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
+        if (!enter && !(event.key === Qt.Key_Space && root.downAction)) return;
+        event.accepted = true;
+        if (event.isAutoRepeat) return;
+        if (root.downAction) root.downAction();
+        root.click();
+    }
     property bool bounce: true
     property real baseWidth: contentItem.implicitWidth + horizontalPadding * 2
     property real baseHeight: contentItem.implicitHeight + verticalPadding * 2

@@ -17,7 +17,7 @@ Item {
     property bool fill: false
     property int fillOverflow: 2
     property bool enableAnimation: true
-    property int animationDuration: 800
+    property int animationDuration: Appearance.animation.motion.scaled(800)
     property var easingType: Easing.OutCubic  // motion-lint: ignore (progress value easing; duration comes from the caller)
 
     implicitWidth: implicitSize

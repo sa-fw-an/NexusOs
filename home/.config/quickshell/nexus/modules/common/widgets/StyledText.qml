@@ -8,6 +8,8 @@ Text {
     property real animationDistanceY: 6
 
     renderType: Text.NativeRendering
+    // titles of windows, songs and messages come from outside: drawn as they are, never as HTML that could load a picture
+    textFormat: Text.PlainText
     verticalAlignment: Text.AlignVCenter
     property bool shouldUseNumberFont: /^\d+$/.test(root.text)
     property var defaultFont: shouldUseNumberFont ? Appearance.font.family.numbers : Appearance.font.family.main

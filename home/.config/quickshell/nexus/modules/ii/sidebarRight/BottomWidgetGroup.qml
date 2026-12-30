@@ -197,16 +197,15 @@ Rectangle {
                 anchors.bottomMargin: -anchors.topMargin
 
                 Component.onCompleted: {
+                    root.previousIndex = root.selectedTab;
                     tabStack.source = root.tabs[root.selectedTab].widget;
                 }
 
                 Connections {
                     target: root
                     function onSelectedTabChanged() {
-                        if (root.currentTab > root.previousIndex)
-                            tabSwitchBehavior.animation.down = true;
-                        else if (root.currentTab < root.previousIndex)
-                            tabSwitchBehavior.animation.down = false;
+                        tabSwitchBehavior.animation.down = root.selectedTab > root.previousIndex;
+                        root.previousIndex = root.selectedTab;
                         tabStack.source = root.tabs[root.selectedTab].widget;
                     }
                 }
@@ -265,11 +264,6 @@ Rectangle {
                 duration: Appearance.animation.elementMoveFast.duration
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Appearance.animation.elementMoveEnter.bezierCurve
-            }
-        }
-        ScriptAction {
-            script: {
-                root.previousIndex = root.selectedTab;
             }
         }
     }

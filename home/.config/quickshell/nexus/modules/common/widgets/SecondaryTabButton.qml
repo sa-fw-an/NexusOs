@@ -2,6 +2,7 @@ import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.common.effects
+import qs.modules.common.widgets.states
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -17,6 +18,11 @@ TabButton {
     property color colRipple: ColorUtils.transparentize(Appearance.colors.colOnSurface, 0.95)
 
     PointingHandInteraction {}
+    FocusRing { // beside the background: its mask would cut the ring off
+        show: root.visualFocus
+        offset: -Appearance.spacing.xxs
+        baseRadius: Appearance.rounding.normal + Appearance.spacing.xxs
+    }
 
     component RippleAnim: NumberAnimation {
         duration: rippleDuration

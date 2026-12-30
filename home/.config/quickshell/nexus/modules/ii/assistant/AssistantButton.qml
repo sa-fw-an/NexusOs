@@ -16,6 +16,7 @@ RippleButton {
     colBackgroundHover: Appearance.colors.colLayer0Hover
     colBackgroundToggled: Appearance.colors.colSecondaryContainer
     colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
+    colRippleToggled: Appearance.colors.colSecondaryContainerActive
     Accessible.name: Assistant.name
     onClicked: GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen
     contentItem: Item {

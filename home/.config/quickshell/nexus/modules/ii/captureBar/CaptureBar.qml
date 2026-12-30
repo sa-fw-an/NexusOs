@@ -122,7 +122,7 @@ Scope {
     CaptureCountdown {}
     function stopRecording() {
         root.hide();
-        Quickshell.execDetached(["bash", Directories.recordScriptPath]); // record.sh stops a running wf-recorder
+        Quickshell.execDetached(["bash", Directories.recordScriptPath, "--stop"]);
         root.recording = false;
         root.followRecording();
     }
@@ -414,8 +414,10 @@ Scope {
                                 implicitWidth: Math.max(112, goText.implicitWidth + 32)
                                 implicitHeight: 44
                                 radius: Appearance.rounding.verysmall
-                                color: root.recording ? Appearance.m3colors.m3error
-                                    : goMouse.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary
+                                readonly property bool held: goMouse.pressed && goMouse.containsMouse
+                                color: root.recording ? (goBtn.held ? Appearance.colors.colErrorActive : goMouse.containsMouse ? Appearance.colors.colErrorHover : Appearance.colors.colError)
+                                    : goBtn.held ? Appearance.colors.colPrimaryActive : goMouse.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary
+                                Behavior on color { CAnim { baseDuration: Appearance.animation.motion.fastEffects } }
                                 Accessible.role: Accessible.Button
                                 Accessible.name: goText.text
                                 Accessible.onPressAction: root.go()

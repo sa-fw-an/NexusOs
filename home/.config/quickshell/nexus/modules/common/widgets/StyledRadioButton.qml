@@ -1,5 +1,6 @@
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.widgets.states
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -30,6 +31,8 @@ RadioButton {
             border.color: checked ? root.activeColor : root.inactiveColor
             border.width: 2
             color: "transparent"
+
+            FocusRing { show: root.visualFocus }
 
             // Checked indicator
             Rectangle {

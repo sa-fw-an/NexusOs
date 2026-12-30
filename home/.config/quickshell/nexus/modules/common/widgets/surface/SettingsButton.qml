@@ -1,6 +1,7 @@
 import QtQuick
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.functions
 
 // Flat text button. `suggested` = filled accent (primary action), `destructive` = error colour text.
 RippleButton {
@@ -39,10 +40,12 @@ RippleButton {
     activeFocusOnTab: true
     // RippleButton fades its fill to transparent when disabled, so a disabled button (polkit "Authenticate") would be
     // only faint text. Keep the flat box and dim the whole button instead (libadwaita: disabled = 50% opacity).
-    buttonColor: root.toggled ? (root.hovered && root.enabled ? root.colBackgroundToggledHover : root.colBackgroundToggled)
+    buttonColor: root.down ? (root.toggled ? ColorUtils.over(root.colBackgroundToggled, root.colRippleToggled) : ColorUtils.over(root.colBackground, root.colRipple))
+        : root.toggled ? (root.hovered && root.enabled ? root.colBackgroundToggledHover : root.colBackgroundToggled)
         : (root.hovered && root.enabled ? root.colBackgroundHover : root.colBackground)
     opacity: root.enabled ? 1 : 0.5
     rippleEnabled: false
+    ownKeys: true
 
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {

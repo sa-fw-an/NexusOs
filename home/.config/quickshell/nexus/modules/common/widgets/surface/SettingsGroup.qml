@@ -66,8 +66,11 @@ ColumnLayout {
     // caelestia NetworkDetailPage: Behavior on implicitHeight: when a conditional row appears or
     // goes (an error, a device list, a "searching" row) the card grows / shrinks instead of jumping, and the
     // groups below glide. Off while the page loads (the page has its own entrance) and under Reduce motion.
+    // A page that waits for its first list sets `loading`: that list appears whole, at whatever time it comes.
+    property bool loading: false
     property bool _settled: false
-    Timer { interval: 600; running: true; onTriggered: root._settled = true }
+    onLoadingChanged: root._settled = false
+    Timer { interval: 600; running: !root.loading && !root._settled; onTriggered: root._settled = true }
 
     Card {
         Layout.fillWidth: true

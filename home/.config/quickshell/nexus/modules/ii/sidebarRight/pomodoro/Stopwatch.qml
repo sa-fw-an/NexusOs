@@ -62,6 +62,7 @@ Item {
             StyledText {
                 Layout.fillWidth: true
                 font.pixelSize: 40
+                textFormat: Text.RichText
                 color: Appearance.colors.colSubtext
                 text: {
                     return `:<sub>${(Math.floor(TimerService.stopwatchTime) % 100).toString().padStart(2, '0')}</sub>`

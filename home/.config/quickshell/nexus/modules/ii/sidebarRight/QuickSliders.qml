@@ -71,7 +71,7 @@ Rectangle {
                 materialSymbol: "volume_up"
                 value: Audio.sink.audio.volume
                 onMoved: {
-                    Audio.sink.audio.volume = value
+                    Audio.setLevel(Audio.sink.audio, value)
                 }
             }
         }

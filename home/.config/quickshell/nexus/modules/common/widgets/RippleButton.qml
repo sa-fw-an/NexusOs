@@ -25,6 +25,16 @@ Button {
     property var releaseAction // When the left press ends, wherever and however: to let a key go. What a click does belongs in onClicked
     property var altAction // When right clicking
     property var middleClickAction // When middle clicking
+    property bool ownKeys: false // answers Enter and Space by itself
+    Keys.onPressed: (event) => { // Enter as well as Space; what acts on the press has no click for the keys to give
+        if (root.ownKeys || root.releaseAction || !root.visualFocus) return;
+        const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
+        if (!enter && !(event.key === Qt.Key_Space && root.downAction)) return;
+        event.accepted = true;
+        if (event.isAutoRepeat) return;
+        if (root.downAction) root.downAction();
+        root.click();
+    }
 
     property color colBackground: ColorUtils.transparentize(Appearance?.colors.colLayer1Hover, 1) || "transparent"
     property color colBackgroundHover: Appearance?.colors.colLayer1Hover ?? "#E5DFED"
@@ -34,10 +44,13 @@ Button {
     property color colRippleToggled: Appearance?.colors.colPrimaryActive ?? "#D6CEE2"
 
     opacity: root.enabled ? 1 : 0.4
+    readonly property bool flatPressed: root.down && !root.rippleEnabled // no ripple: the fill answers the press
     property color buttonColor: ColorUtils.transparentize(root.toggled ? 
-        (root.hovered ? colBackgroundToggledHover : 
+        (root.flatPressed ? ColorUtils.over(colBackgroundToggled, colRippleToggled) :
+            root.hovered ? colBackgroundToggledHover : 
             colBackgroundToggled) :
-        (root.hovered ? ColorUtils.over(colBackground, colBackgroundHover) : 
+        (root.flatPressed ? ColorUtils.over(colBackground, colRipple) :
+            root.hovered ? ColorUtils.over(colBackground, colBackgroundHover) : 
             colBackground), root.enabled ? 0 : 1)
     property color rippleColor: root.toggled ? colRippleToggled : colRipple
 

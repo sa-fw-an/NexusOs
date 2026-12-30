@@ -25,6 +25,7 @@ Rectangle {
     Accessible.role: Accessible.Button
     Accessible.name: root.label
     Keys.onReturnPressed: root.toggle()
+    Keys.onEnterPressed: root.toggle()
     Keys.onSpacePressed: root.toggle()
     Behavior on color { CAnim { baseDuration: Appearance.animation.motion.fastEffects } }
 
