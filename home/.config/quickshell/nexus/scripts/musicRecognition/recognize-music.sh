@@ -21,7 +21,7 @@ fi
 if [ "$SOURCE_TYPE" = "monitor" ]; then
     AUDIO_DEVICE=$(pactl get-default-sink).monitor
 elif [ "$SOURCE_TYPE" = "input" ]; then
-    AUDIO_DEVICE=$(pactl info | grep "Default Source:" | awk '{print $3}' || true)
+    AUDIO_DEVICE=$(pactl get-default-source) # "pactl info" says it in the language of the system
 else
     echo "Invalid source type"
     exit 1

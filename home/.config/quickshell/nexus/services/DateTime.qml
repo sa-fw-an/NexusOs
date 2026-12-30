@@ -55,13 +55,17 @@ Singleton {
     property real uptimeSeconds: 0
     // one duration format for every surface (macOS / Win11 use one formatter): long "5 h 38 min",
     // short "5h 38m"; with days "2 d 5 h" / "2d 5h"
-    // a moment ahead, in the OS time format: "14:30", "tomorrow, 08:00", "Friday, 08:00"
+    // a moment ahead, in the OS time format: "14:30", "tomorrow, 08:00", "Friday, 08:00"; from a week on "Fri 22 Jan, 08:00"
     function untilText(ms) {
         const d = new Date(ms), day = new Date(); // local calendar days
         const time = Qt.locale().toString(d, Config.options?.time.format ?? "hh:mm");
         if (d.toDateString() === day.toDateString()) return time;
+        const year = day.getFullYear();
         day.setDate(day.getDate() + 1);
-        return `${d.toDateString() === day.toDateString() ? Translation.tr("tomorrow") : Qt.locale().dayName(d.getDay(), Locale.LongFormat)}, ${time}`;
+        if (d.toDateString() === day.toDateString()) return `${Translation.tr("tomorrow")}, ${time}`;
+        day.setDate(day.getDate() + 6);
+        day.setHours(0, 0, 0, 0);
+        return `${d < day ? Qt.locale().dayName(d.getDay(), Locale.LongFormat) : Qt.locale().toString(d, d.getFullYear() === year ? "ddd d MMM" : "ddd d MMM yyyy")}, ${time}`;
     }
     function lengthText(seconds) { // "2 h 5 min", to the nearest minute; nothing for 0 or unknown
         if (!seconds || seconds <= 0) return "";

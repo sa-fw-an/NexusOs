@@ -32,6 +32,7 @@ Singleton {
     // Changes that are not in the keyring yet: [path, value]. Each one goes into what the keyring holds at that moment,
     // never into an older copy, and without a good read nothing is written at all.
     property var queued: []
+    property var stored: ({})        // what the keyring certainly holds: a change it refuses must not look saved
     property bool again: false       // asked for while a read or a write was under way
 
     function setNestedField(path, value) {
@@ -81,11 +82,13 @@ Singleton {
         root.queued = [];
         if (!data) {
             console.error("[KeyringStorage] The entry could not be read, code " + code + ". Nothing is written.");
+            if (changes.length > 0 && root.loaded) root.keyringData = root.queued.reduce((d, c) => root.withField(d, c[0], c[1]), root.stored);
             if (changes.length > 0) root.refused(code === 2 ? Translation.tr("The keyring is locked. Unlock it, then enter the key again.")
                                                             : Translation.tr("The keyring could not be read. The keys in it were not changed."));
             root.next();
             return;
         }
+        root.stored = data;
         for (const change of changes) data = root.withField(data, change[0], change[1]);
         root.keyringData = data;
         root.loaded = true;
@@ -100,18 +103,22 @@ Singleton {
 
     Process {
         id: saveData
+        property var sent: ({})
         command: [
             "secret-tool", "store", "--label=" + keyringLabel,
             ...propertiesAsArgs,
         ]
         onRunningChanged: {
             if (saveData.running) {
-                saveData.write(JSON.stringify(root.keyringData));
+                saveData.sent = root.keyringData;
+                saveData.write(JSON.stringify(saveData.sent));
                 root.dataChanged()
                 stdinEnabled = false // End input stream
             }
         }
         onExited: exitCode => {
+            if (exitCode === 0) root.stored = saveData.sent;
+            else root.keyringData = root.queued.reduce((d, c) => root.withField(d, c[0], c[1]), root.stored);
             if (exitCode !== 0) root.refused(Translation.tr("The keyring did not accept it. Enter the key again."));
             root.next();
         }

@@ -40,6 +40,7 @@ Item {
     property int entries: -1          // folder: number of items
     property string thumb: ""
     property bool thumbFailed: false
+    property bool dead: false         // a link whose target is gone
     property bool gone: false         // moved or deleted since the list of files was made
 
     function uri(p) { return "file://" + p.split("/").map(encodeURIComponent).join("/") }   // # ? % in a name
@@ -52,7 +53,7 @@ Item {
     function load() {
         root.shownPath = root.path
         root.mime = ""; root.size = -1; root.mtime = 0; root.body = ""; root.entries = -1
-        root.thumbFailed = false; root.gone = false
+        root.thumbFailed = false; root.gone = false; root.dead = false
         root.thumb = ""        // set once the reader knows whether the cached thumbnail exists (no "Cannot open" per row)
         if (!root.path) return
         if (reader.running) reader.dropped = true // it still delivers what it had read, after the new target is set
@@ -60,12 +61,13 @@ Item {
         reader.target = root.path
         reader.command = ["bash", "-c", `p="$1"
 [ -f "$2" ] && ! [ "$p" -nt "$2" ] && echo 1 || echo 0
-[ -e "$p" ] || [ -L "$p" ] || { echo gone; exit 0; }
+[ -e "$p" ] || { [ -L "$p" ] && echo dead || echo gone; exit 0; }
 stat -Lc '%s %Y' -- "$p" 2>/dev/null || echo "-1 0"
 if [ -d "$p" ]; then echo "inode/directory"; ls -A -- "$p" 2>/dev/null | wc -l; echo; ls -Ap --group-directories-first -- "$p" 2>/dev/null | head -n 40; exit 0; fi
-m=$(file -Lb --mime-type -- "$p" 2>/dev/null); echo "$m"; echo; echo
-case "$m" in text/*|application/json|application/xml|application/javascript|application/x-shellscript|application/toml|application/x-yaml|inode/x-empty)
-  head -c 16384 -- "$p" 2>/dev/null | head -n 60 ;;
+m=$(file -Lb --mime -- "$p" 2>/dev/null); c=\${m##*charset=}; m=\${m%%;*}; echo "$m"; echo; echo
+case "$m:$c" in application/postscript:*|image/*|*:binary|*:) ;; *)
+  case "$c" in us-ascii|utf-8|unknown-8bit) c=UTF-8 ;; esac
+  head -c 16384 -- "$p" 2>/dev/null | iconv -c -f "$c" -t UTF-8 2>/dev/null | sed '1s/^\\xef\\xbb\\xbf//' | head -n 60 ;;
 esac`, "sh", root.path, root.isDir ? "" : root.thumbFor(root.path)]
         reader.running = true
     }
@@ -81,6 +83,7 @@ esac`, "sh", root.path, root.isDir ? "" : root.thumbFor(root.path)]
                 const cached = all[0] === "1"
                 const lines = all.slice(1)
                 if (lines[0] === "gone") { root.gone = true; return }
+                if (lines[0] === "dead") { root.dead = true; return }
                 // cached freedesktop thumbnail first, the image itself as the fallback (DMS order)
                 root.thumb = root.isDir ? "" : cached ? root.uri(root.thumbFor(root.shownPath)) : root.isImage ? root.uri(root.shownPath) : ""
                 const sm = (lines[0] ?? "").split(" ")
@@ -93,6 +96,10 @@ esac`, "sh", root.path, root.isDir ? "" : root.thumbFor(root.path)]
         }
     }
 
+    function place(p) { // the folder it is in; "~" only for the home folder itself, not for one on another disk
+        const home = Quickshell.env("HOME"), folder = p.replace(/\/[^/]*$/, "")
+        return folder === home || folder.startsWith(home + "/") ? "~" + folder.slice(home.length) : folder || "/"
+    }
     function human(b) {
         if (b < 0) return ""
         const u = ["bytes", "KB", "MB", "GB", "TB"]
@@ -100,7 +107,7 @@ esac`, "sh", root.path, root.isDir ? "" : root.thumbFor(root.path)]
         while (b >= 1000 && i < u.length - 1) { b /= 1000; i++ }
         return i === 0 ? `${b} bytes` : `${b.toFixed(b < 10 ? 1 : 0)} ${u[i]}`
     }
-    readonly property string kindText: root.gone ? "It is not there any more" : root.isDir || root.mime === "inode/directory" ? "Folder"
+    readonly property string kindText: root.gone ? "It is not there any more" : root.dead ? "It points to something that is gone" : root.isDir || root.mime === "inode/directory" ? "Folder"
         : root.ext ? `${root.ext.toUpperCase()} file${root.mime ? " · " + root.mime : ""}` : (root.mime || "File")
     readonly property bool hasText: !root.isImage && root.body.length > 0
     readonly property bool showThumb: !root.hasText && !root.thumbFailed && root.thumb !== ""
@@ -173,7 +180,7 @@ esac`, "sh", root.path, root.isDir ? "" : root.thumbFor(root.path)]
                 root.kindText,
                 root.entries >= 0 ? `${root.entries} item${root.entries === 1 ? "" : "s"}` : root.human(root.size),
                 root.mtime > 0 ? "Modified " + Qt.formatDateTime(new Date(root.mtime * 1000), root.dateTimeFormat || Qt.locale().dateTimeFormat(Locale.ShortFormat)) : "",
-                root.shownPath.replace(/\/[^/]*$/, "").replace(Quickshell.env("HOME"), "~") || "/"
+                root.place(root.shownPath)
             ].filter(s => s)
             delegate: Text {
                 required property string modelData

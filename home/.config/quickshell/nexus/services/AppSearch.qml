@@ -112,7 +112,7 @@ Singleton {
                 substitution.regex,
                 substitution.replace,
             );
-            if (replacedName != str) return replacedName;
+            if (replacedName != str && iconExists(replacedName)) return replacedName; // a game has an icon of its own only when Steam made a shortcut for it
         }
 
         // Icon exists -> return as is

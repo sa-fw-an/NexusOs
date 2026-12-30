@@ -46,6 +46,22 @@ class Text(unittest.TestCase):
         q = cal("UID:a\nDTSTART:20260105T080000Z\nSUMMARY;ENCODING=QUOTED-PRINTABLE;CHARSET=UTF-8:Caf=C3=A9 =\nround the corner")
         self.assertEqual(run(q)[0]["title"], "Café round the corner")
 
+    def test_one_broken_letter(self):
+        raw = cal("UID:a\nDTSTART:20260105T080000Z\nSUMMARY:Müller", "UID:b\nDTSTART:20260106T080000Z\nSUMMARY:X~").encode().replace(b"~", b"\xc3")
+        self.assertEqual(run(ical.decode(raw))[0]["title"], "Müller")
+
+    def test_place_that_is_a_link(self):
+        e = [run(cal(f"UID:a\nDTSTART:20260105T080000Z\nLOCATION:{x}"))[0] for x in ("https://acme.webex.com/meet/x", "https://meet.jit.si/Room")]
+        self.assertEqual([(x["place"], x["link"]) for x in e], [("https://acme.webex.com/meet/x", ""), ("", "https://meet.jit.si/Room")])
+
+    def test_ends(self):  # 24:00 is midnight; an end that makes no sense does not cost the event
+        e = run(cal("UID:a\nDTSTART:20260105T220000\nDTEND:20260105T240000", "UID:b\nDTSTART:20260106T220000\nDURATION:-PT1H"))
+        self.assertEqual([(local(x), local(x, "end")) for x in e], [("2026-01-05 22:00", "2026-01-06 00:00"), ("2026-01-06 22:00", "2026-01-06 22:00")])
+
+    def test_whole_day_in_utc(self):  # midnight in Berlin
+        e = run(cal("UID:a\nDTSTART:20260104T230000Z\nDTEND:20260105T230000Z\nX-MICROSOFT-CDO-ALLDAYEVENT:TRUE"))[0]
+        self.assertEqual((e["allday"], e["start"], e["end"]), (True, "2026-01-05", "2026-01-06"))
+
     def test_control_characters_go(self):
         self.assertEqual(run(cal("UID:a\nDTSTART:20260105T080000Z\nSUMMARY:a\x07b\u202ec"))[0]["title"], "a bc")
         self.assertEqual(len(run(cal("UID:a\nDTSTART:20260105T080000Z\nSUMMARY:" + "x" * 5000))[0]["title"]), 300)

@@ -29,6 +29,11 @@ def T(text, *args):
     return [text, *map(str, args)]
 
 
+def local_path(uri):
+    """The path of a file address. A name can hold bytes that are no UTF-8 (M%FCller.txt), so nothing is replaced."""
+    return os.fsdecode(up.unquote_to_bytes(up.urlsplit(uri).path))
+
+
 def short(name, n=60):
     name = "".join(c if c.isprintable() else " " for c in name)  # line breaks and direction marks in file names
     return name if len(name) <= n else name[: n - 16] + "…" + name[-15:]
@@ -103,7 +108,7 @@ def browse(url, *more):
     if url.startswith("http"):  # the link opens by itself when the browser is there
         offer("firefox", T("There is no web browser yet"), T("%1 opens web pages. It is free.", OFFERS["firefox"]["name"]), [url], "page", [button("copy", "Copy the link")])
     else:
-        o, name = OFFERS["firefox"]["name"], short(os.path.basename(up.unquote(up.urlsplit(url).path)))
+        o, name = OFFERS["firefox"]["name"], short(os.path.basename(local_path(url)))
         offer("firefox", T("There is no web browser yet"), T("%1 opens “%2” and %3 more. It is free.", o, name, len(more)) if more else T("%1 opens “%2”. It is free.", o, name), [url, *more], "page")
     return True
 
@@ -113,7 +118,7 @@ def edit(uris):
     if a:
         return launch(a, uris)
     if shutil.which("kitty") and shutil.which("micro"):
-        subprocess.Popen(["kitty", "-e", "micro", *[up.unquote(up.urlsplit(u).path) for u in uris]], start_new_session=True)
+        subprocess.Popen(["kitty", "-e", "micro", *map(local_path, uris)], start_new_session=True)
         return True
     return False
 
@@ -158,10 +163,24 @@ def fill(t):
     return re.sub(r"%([1-9])", lambda m: t[int(m[1])] if int(m[1]) < len(t) else m[0], t[0])  # in one go: a file may be called "%2"
 
 
+def working(r):
+    """Is somebody still at it? A program that was killed leaves its window at "Installing…"."""
+    try:
+        with open(f"/proc/{int(r['pid'])}/cmdline", "rb") as f:
+            if os.path.basename(__file__).encode() in f.read():
+                return True
+    except (KeyError, ValueError, OSError):
+        pass
+    try:
+        return subprocess.run(["systemctl", "--user", "is-active", "--quiet", UNIT], timeout=5).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def show(r):
     r.setdefault("id", hashlib.sha1(json.dumps([r["kind"], r["title"], r["uris"]]).encode()).hexdigest()[:12])
     old = load(r["id"])
-    if old and old.get("busy"):  # the same question while its program is being installed: just bring the window back
+    if old and old.get("busy") and working(old):  # the same question while its program is being installed: just bring the window back
         r = {**old, "closed": False}
     r["buttons"] = r["buttons"] or [button("close", "Close", main=True)]
     save(r)
@@ -278,7 +297,7 @@ def open_all(args):
         if re.match(r"(?i)[a-z][a-z0-9+.\-]*:", a) and not a.lower().startswith("file:") and not os.path.exists(a):
             open_link(a)
             continue
-        path = up.unquote(up.urlsplit(a).path) if a.lower().startswith("file:") else os.path.abspath(a)
+        path = local_path(a) if a.lower().startswith("file:") else os.path.abspath(a)
         name = short(os.path.basename(path) or path)
         if not os.path.lexists(path):
             show(new("error", "help", T("“%1” is not there any more", name), T("It was moved, renamed or deleted.")))
@@ -470,7 +489,11 @@ def see_events(kind, path, uri):
     if not ev:
         return show(new(kind, "event_busy", T("There is no event in “%1”", name), T("The file is damaged or empty."), uris=[uri], buttons=[button("text", "Open as text"), button("close", "Close", main=True)]))
     now = dt.datetime.now(dt.timezone.utc)
-    nxt = [(e, ics.upcoming(e, now) or ics.upcoming(e, now, running=True)) for e in ev[:2000]]
+    nxt, rules = [], 0
+    for e in ev:  # repeating events take time to work out, so not more than 2000 of them
+        rules += bool(e["rule"])
+        if not e["rule"] or rules <= 2000:
+            nxt.append((e, ics.upcoming(e, now) or ics.upcoming(e, now, running=True)))
     rows, buttons = [], [button("close", "Close")]
     web = {"gmail": "google", "outlook": "outlook", "office365": "office365"}.get(conf().get("mail", ""), "google")
     if len(ev) == 1:
@@ -500,7 +523,7 @@ def see_events(kind, path, uri):
         coming = sorted(((e, n) for e, n in nxt if isinstance(n, dt.date) and not e["cancelled"]), key=lambda x: x[1].astimezone().strftime("%Y%m%d%H%M") if isinstance(x[1], dt.datetime) else x[1].strftime("%Y%m%d"))
         for e, n in coming[:30]:
             rows.append([T("%1", short(e["title"], 80) or "–"), T("%1", say_when(e, n))])
-        text = T("%1 events, %2 still to come. NexusOS has no calendar that keeps them. Thunderbird or your calendar on the web can import the file.", len(ev), len(coming))
+        text = T("%1 events, %2 still to come. NexusOS can show them: add the file in Settings, Calendars. Thunderbird or your calendar on the web can import it.", len(ev), len(coming))
         r = new(kind, "event", T("Calendar “%1”", name), text, rows=rows, uris=[uri])
         if not installed(OFFERS["mail"]):
             buttons.append(button("offer:mail", "Get Thunderbird"))
@@ -585,6 +608,8 @@ def see_letter(kind, path, uri):
         head = {k: str(m.get(k) or "") for k in ("Subject", "From", "To", "Date")}
         b = m.get_body(("plain", "html"))
         body = words_of(b) if b is not None else ""
+        if not body.strip() and (other := m.get_body(("html",))) is not None:  # the plain text is there but empty
+            b, body = other, words_of(other)
         if b is not None and b.get_content_type() == "text/html":
             body = html.unescape(re.sub(r"(?s)<[^>]*>", "", re.sub(r"(?i)<(br|/p|/div|/tr|/h\d)[^>]*>", "\n", re.sub(r"(?is)<(style|script|head).*?</\1>", "", body))))
         att = parts(m)
@@ -601,7 +626,7 @@ def see_letter(kind, path, uri):
 
 
 def save_attachments(r):
-    path = up.unquote(up.urlsplit(r["uris"][0]).path)
+    path = local_path(r["uris"][0])
     m, _ = letter(path)
     d = subprocess.run(["xdg-user-dir", "DOWNLOAD"], capture_output=True, text=True).stdout.strip() or HOME + "/Downloads"
     base = out = os.path.join(d, safe(re.sub(r"[/\\]", "-", str(m.get("Subject") or "")) or os.path.basename(path)))
@@ -676,9 +701,9 @@ def open_link(url):
         if number and localsend():
             r["buttons"] = [button("close", "Close"), button("copy", "Copy"), button("phone", "Send to your phone", main=True)]
     elif scheme in ("webcal", "webcals"):
-        r = new(kind, "event", T("This is a calendar you can follow"), T("NexusOS has no calendar that keeps events. Add the address to your calendar on the web."), copy=url,
+        r = new(kind, "event", T("This is a calendar you can follow"), T("NexusOS can show its events: copy the address and paste it in Settings, Calendars. Or add it to your calendar on the web."), copy=url,
                 rows=[[T("Address"), T("%1", short(url, 200))]])
-        r["buttons"] = [button("close", "Close"), button("copy", "Copy the address"), button("follow", "Add to Google Calendar", main=True)]
+        r["buttons"] = [button("close", "Close"), button("follow", "Add to Google Calendar"), button("calendars", "Copy and open Calendars", main=True)]
     else:
         r = new(kind, "link_off", T("No program for “%1” links", short(scheme, 20)), T("Install the program this link belongs to, or open its page in the browser."), copy=url, rows=[[T("Address"), T("%1", short(url, 200))]])
     r["uris"] = [url]
@@ -698,20 +723,22 @@ def web_version(scheme, url, rest):
         q["phone"] = re.sub(r"[^0-9]", "", q["phone"])  # both services want the digits alone; a "+" arrives here as a space
     e = lambda s: up.quote(s, safe="")
     if scheme in ("zoommtg", "zoomus") and re.fullmatch(r"\d{6,14}", q.get("confno", "")):
-        host = p.hostname if p.hostname and re.fullmatch(r"([a-z0-9-]+\.)*zoom\.(us|com)", p.hostname) else "zoom.us"
+        host = p.hostname if p.hostname and re.fullmatch(r"([a-z0-9-]+\.)*(zoom\.(us|com)|zoomgov\.com)", p.hostname) else "zoom.us"
         return f"https://{host}/wc/join/{q['confno']}" + (f"?pwd={e(q['pwd'])}" if q.get("pwd") else "")
-    if scheme == "msteams" and rest.startswith("/l/"):
+    if scheme == "msteams" and re.match(r"/(l|meet)/", rest):
         return "https://teams.microsoft.com" + rest
-    if scheme == "msteams" and p.hostname == "teams.microsoft.com":
+    if scheme == "msteams" and p.hostname in ("teams.microsoft.com", "teams.live.com", "teams.cloud.microsoft"):
         return "https:" + rest
     if scheme == "tg":
-        if q.get("domain"): return f"https://t.me/{e(q['domain'])}"
+        if q.get("domain"): return f"https://t.me/{e(q['domain'])}" + (f"/{q['post']}" if q.get("post", "").isdecimal() else f"?start={e(q['start'])}" if q.get("start") else "")
         if q.get("phone"): return f"https://t.me/+{e(q['phone'])}"
         if q.get("invite"): return f"https://t.me/+{e(q['invite'])}"
     if scheme == "whatsapp" and q.get("phone"):
         return f"https://web.whatsapp.com/send?phone={e(q['phone'])}&text={e(q.get('text', ''))}"
     if scheme == "whatsapp" and q.get("text"):
         return f"https://web.whatsapp.com/send?text={e(q['text'])}"
+    if scheme == "whatsapp" and p.hostname == "chat" and q.get("code"):  # the invitation to a group
+        return "https://chat.whatsapp.com/" + e(q["code"])
     if scheme == "spotify" and re.fullmatch(r"(track|album|artist|playlist|episode|show|user):[A-Za-z0-9]+", rest):
         return "https://open.spotify.com/" + rest.replace(":", "/")
     if scheme == "geo" and (m := re.match(r"(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)", rest)):
@@ -737,7 +764,7 @@ def mail_target():
 
 
 def mail_url(url, service):
-    p = up.urlsplit(url)
+    p = up.urlsplit(url.replace("#", "%23"))  # "Order #12" typed as it is: a mail link has no "#" part
     f = {"to": up.unquote(p.path), "cc": "", "bcc": "", "subject": "", "body": ""}
     for x in p.query.replace("&amp;", "&").split("&"):  # RFC 6068: "+" is a plus, not a space
         k, _, v = x.partition("=")
@@ -787,14 +814,16 @@ def act(i, b):
         done()
         subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.FileManager1", "--object-path", "/org/freedesktop/FileManager1", "--method", "org.freedesktop.FileManager1.ShowItems", json.dumps(uris), ""], capture_output=True, timeout=10)
     elif b == "search":
-        name = os.path.splitext(os.path.basename(up.unquote(up.urlsplit(uris[0]).path)))[0]
+        name = os.path.splitext(os.path.basename(local_path(uris[0])))[0]
         # "win" and the like only as a word of their own: WinSCP and winrar keep their names
         n = re.sub(r"(?i)[-_. ]?((setup|install(er)?)(?![a-z])|x64|x86(_64)?|win(32|64)|amd64|arm64|(?<![a-z])(win(dows)?|universal|macos|darwin)(?![a-z]))|[-_ ]v?\d+(\.\d+)+.*", " ", name)
         done(); browse("https://duckduckgo.com/?q=" + up.quote((re.sub(r"[-_\s]+", " ", n).strip() or name) + " for Linux"))
-    elif b in ("network", "updates"):
-        done(); subprocess.Popen(["qs", "-c", "nexus", "ipc", "call", "settings", "open", "network" if b == "network" else "updates"], stdout=subprocess.DEVNULL, start_new_session=True)
+    elif b in ("network", "updates", "calendars"):
+        if b == "calendars":
+            copy(r["copy"])
+        done(); subprocess.Popen(["qs", "-c", "nexus", "ipc", "call", "settings", "open", b], stdout=subprocess.DEVNULL, start_new_session=True)
     elif b == "copy":
-        subprocess.run(["wl-copy", "--", r.get("copy") or uris[0]], timeout=5, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        copy(r.get("copy") or uris[0])
         done()
     elif b == "phone":
         done()
@@ -819,11 +848,12 @@ def act(i, b):
         done(); launch(app(table.FILES) or handler("inode/directory"), [gio().File.new_for_path(d).get_uri()])
     elif b.startswith("web:") or b == "remind":
         import ics
-        e = ics.events(ics.decode(read(up.unquote(up.urlsplit(uris[0]).path))))[0]
+        e = ics.events(ics.decode(read(local_path(uris[0]))))[0]
         n = ics.upcoming(e, dt.datetime.now(dt.timezone.utc))
         start = n if isinstance(n, dt.date) else e["start"]
         if b != "remind":
-            done(); browse(event_url(e, start if e["rule"] == "" else e["start"], b[4:])); return
+            # only Google takes the rule along; the others get one date, and that is the next one
+            done(); browse(event_url(e, e["start"] if e["rule"] and b == "web:google" else start, b[4:])); return
         remind(r, e, start)
     elif b == "import:google":
         done(); browse("https://calendar.google.com/calendar/r/settings/export")
@@ -835,6 +865,11 @@ def act(i, b):
         run_program(r)
     elif b in ("install", "installfile"):
         start_install(r, b)
+
+
+def copy(text):
+    """By its input: a list of 2000 contacts is too long for an argument."""
+    subprocess.run(["wl-copy", "--type", "text/plain"], input=text.encode("utf-8", "replace"), timeout=5, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def remind(r, e, start):
@@ -854,7 +889,7 @@ def remind(r, e, start):
 
 
 def run_program(r):
-    path = up.unquote(up.urlsplit(r["uris"][0]).path)
+    path = local_path(r["uris"][0])
     try:
         os.chmod(path, os.stat(path).st_mode | 0o100)
         env = {**os.environ}
@@ -862,7 +897,7 @@ def run_program(r):
             env["APPIMAGE_EXTRACT_AND_RUN"] = "1"  # older ones need FUSE 2, which is not installed
         with open(os.path.join(RUN, r["id"] + ".log"), "wb") as log:
             p = subprocess.Popen([path], env=env, cwd=HOME, start_new_session=True, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
-        r.update(busy=True, note=T("Starting…")); save(r)
+        r.update(busy=True, pid=os.getpid(), note=T("Starting…")); save(r)
         try:
             code = p.wait(4)
         except subprocess.TimeoutExpired:
@@ -903,7 +938,7 @@ UNIT = "nexus-open-install"
 
 def start_install(r, b):
     r["resume"] = r["buttons"]
-    r.update(busy=True, detail="", note=T("Waiting for your password…"))
+    r.update(busy=True, pid=os.getpid(), detail="", note=T("Waiting for your password…"))
     save(r)
     cmd = [sys.executable, "-I", os.path.realpath(__file__), "install" if b == "install" else "installfile", r["id"]]
     p = subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "--unit=" + UNIT, *cmd], capture_output=True, text=True)
@@ -918,6 +953,8 @@ def install(i, file=False):
     r = load(i)
     if r is None:
         return
+    r["pid"] = os.getpid()
+    save(r)
     o = OFFERS.get(r.get("offer", ""))
     be = backend()
     s = None if file else size(o)
@@ -927,7 +964,7 @@ def install(i, file=False):
     if subprocess.run([PKG, "is-busy"], capture_output=True).returncode == 0:
         return fail(r, T("The computer is installing something else. Try again when it is finished."))
     log = []
-    cmd = [PKG, "gui-install-file", up.unquote(up.urlsplit(r["uris"][0]).path)] if file else [PKG, "gui-install", *o[be]]
+    cmd = [PKG, "gui-install-file", local_path(r["uris"][0])] if file else [PKG, "gui-install", *o[be]]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors="replace", env={**os.environ, "LC_ALL": "C.UTF-8"})
     stage = ""
     for l in p.stdout:

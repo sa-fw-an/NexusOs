@@ -40,12 +40,35 @@ def own_folders(home):
 
 
 def skipped(name):
-    return name[:1] == b"." or name in SKIP or name.startswith(b"build-") or name.endswith((b".o", b".so")) or b"\n" in name or b"\t" in name
+    return name[:1] == b"." or b"\n" in name or b"\t" in name
+
+
+def is_folder(e):
+    """A link that points to itself or into a closed folder is only a name; it must not end the reading of its folder."""
+    try:
+        return e.is_dir()
+    except OSError:
+        return False
+
+
+def generated(name, folder):
+    """What compilers and package managers make. A document may be called "build-plan.pdf" or "target"."""
+    return name in SKIP or name.startswith(b"build-") if folder else name.endswith((b".o", b".so"))
 
 
 def read(roots, home, limit, end):
     """Reads the folders; returns the roots, every folder in reading order, the number of entries and whether time ran out."""
     own, once, order, total, ref = own_folders(home), set(roots), [], 0, os.path.join(home, b"src/ref")
+    real = [os.path.join(os.path.realpath(r), b"") for r in roots]
+
+    def elsewhere(path):
+        """A link to a folder that no list has yet, as Music on another disk. A link back into a listed folder is only named: it would go round in circles."""
+        to = os.path.join(os.path.realpath(path), b"")
+        if any(to.startswith(r) or r.startswith(to) for r in real):
+            return False
+        real.append(to)
+        return True
+
     tops = [Folder(r, 0) for r in roots]
     turns = deque(deque([t]) for t in tops)
     while turns:
@@ -63,10 +86,15 @@ def read(roots, home, limit, end):
             try:
                 for n, e in enumerate(folder.entries, 1):
                     path = os.path.join(folder.path, e.name)
-                    if not skipped(e.name) and path != ref:
+                    if skipped(e.name) or path == ref:
+                        pass
+                    elif not generated(e.name, inside := is_folder(e)):
                         total += 1
-                        if e.is_dir(follow_symlinks=False):
-                            folder.dirs.append(Folder(path, folder.depth + 1, 4 if path in own else 1))
+                        if inside:
+                            sub = Folder(path, folder.depth + 1, 4 if path in own else 1)
+                            if e.is_symlink() and not elsewhere(path):
+                                sub.entries = False
+                            folder.dirs.append(sub)
                         elif len(folder.files) < limit:
                             folder.files.append(e.name)
                     if n == PORTION:  # a very big folder goes on in its next turn

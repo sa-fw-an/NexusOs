@@ -15,7 +15,7 @@ MOST = 20 * 1024 * 1024     # bytes of one calendar
 WAIT = 15                   # seconds without an answer
 TOTAL = 60                  # seconds for one calendar, all in all
 BACK, AHEAD = 60, 400       # days
-VERSION = 1
+VERSION = 2
 
 
 class Failed(Exception):

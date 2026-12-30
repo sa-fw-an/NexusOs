@@ -36,7 +36,9 @@ def decode(raw):
             return whole.decode("utf-8-sig")
         except UnicodeDecodeError:
             pass
-    return raw.decode("cp1252", "replace")
+    text = whole.decode("utf-8-sig", "replace")  # one broken letter must not cost all others
+    bad = text.count("\ufffd")
+    return text if sum(c > "\x7f" for c in text) - bad >= bad else raw.decode("cp1252", "replace")
 
 
 def unfold(text):
@@ -207,7 +209,9 @@ def moment(value, params, zones):
     if not m:
         raise ValueError(value)
     y, mo, d, h, mi, s = (int(x or 0) for x in m.groups()[:6])
-    t = dt.datetime(y, mo, d, h, mi, min(s, 59))
+    if whole := h == 24 and mi == s == 0:  # 24:00 is the midnight that ends the day
+        h = 0
+    t = dt.datetime(y, mo, d, h, mi, min(s, 59)) + DAY * whole
     if params.get("VALUE", "").upper() == "DATE":
         return t.date(), None
     return t, UTC if m[7] else zones.get(params["TZID"]) if params.get("TZID") else None
@@ -432,21 +436,29 @@ def read(text):
     return name, zones, raw
 
 
+def whole_day(start, zone):
+    """The day of an event that is marked as a whole day but has a time. In UTC its midnight can be on the evening before."""
+    return (start + DAY / 2).date() if zone is UTC else start.date()
+
+
 def build(e, zones):
     """The raw event with its times worked out; raises ValueError when they make no sense."""
     start, zone = moment(*e["DTSTART"], zones)
     allday = not isinstance(start, dt.datetime)
     whole, rest = dt.timedelta(0), dt.timedelta(0)
-    if "DTEND" in e:
-        end, end_zone = moment(*e["DTEND"], zones)
+    try:
+        end, end_zone = moment(*e["DTEND"], zones) if "DTEND" in e else (None, None)
+        if "DURATION" in e and end is None:
+            whole, rest = duration(e["DURATION"][0])
+    except (ValueError, OverflowError):  # an end that makes no sense: the event still begins
+        end = None
+    if end is not None:
         if allday:
             whole = (end.date() if isinstance(end, dt.datetime) else end) - start
         elif isinstance(end, dt.datetime):
             whole, rest = between(start, zone, end, end_zone)
-    elif "DURATION" in e:
-        whole, rest = duration(e["DURATION"][0])
     if not allday and e.get("X-MICROSOFT-CDO-ALLDAYEVENT", "").strip().upper() == "TRUE":
-        allday, whole, rest, start = True, dt.timedelta(days=round((whole + rest) / DAY)), dt.timedelta(0), start.date()
+        allday, whole, rest, start = True, dt.timedelta(days=round((whole + rest) / DAY)), dt.timedelta(0), whole_day(start, zone)
     if allday:
         whole, rest = max(DAY, whole + DAY * rest.days), dt.timedelta(0)
     link = ""
@@ -454,7 +466,7 @@ def build(e, zones):
         link = link or (meeting(e["links"][k]) if k in e["links"] else "")
     place = plain(e.get("LOCATION", ""))
     return {"uid": plain(e.get("UID", ""), 500), "start": start, "zone": zone, "allday": allday, "whole": max(whole, dt.timedelta(0)), "rest": max(rest, dt.timedelta(0)),
-            "title": plain(e.get("SUMMARY", "")), "place": "" if re.match(r"https?://\S+$", place) else place, "link": link,
+            "title": plain(e.get("SUMMARY", "")), "place": "" if re.match(r"https?://\S+$", place) and meeting(e["LOCATION"]) else place, "link": link,
             "cancelled": e.get("STATUS", "").strip().upper() == "CANCELLED",
             "sequence": int(e["SEQUENCE"]) if re.fullmatch(r"\s*\d{1,9}\s*", e.get("SEQUENCE", "")) else 0}
 

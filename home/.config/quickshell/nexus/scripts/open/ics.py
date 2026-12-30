@@ -67,7 +67,9 @@ def when(value, params):
     m = re.fullmatch(r"(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)?(Z?)", value)
     if not m:
         raise ValueError(value)
-    t = dt.datetime(*(int(x or 0) for x in m.groups()[:6]))
+    y, mo, d, h, mi, s = (int(x or 0) for x in m.groups()[:6])
+    late = h == 24 and mi == s == 0  # 24:00 is the midnight that ends the day
+    t = dt.datetime(y, mo, d, 0 if late else h, mi, s) + DAY * late
     if m[7]:
         return t.replace(tzinfo=UTC), ""
     name = params.get("TZID", "")
@@ -137,8 +139,10 @@ def events(text):
 
 def finish(e):
     s = e["start"]
-    if e["whole"] and isinstance(s, dt.datetime) and isinstance(e["end"], dt.datetime) and s.time() == e["end"].time() == dt.time() and s.date() < e["end"].date():
-        e["start"], e["end"] = s, _ = s.date(), e["end"].date()  # Outlook writes a whole day from midnight to midnight
+    if e["whole"] and isinstance(s, dt.datetime) and isinstance(e["end"], dt.datetime) and s.time() == e["end"].time() and (s.time() == dt.time() or s.tzinfo is UTC) and s.date() < e["end"].date():
+        n = round((e["end"] - s) / DAY)  # Outlook writes a whole day from midnight to midnight, sometimes in UTC
+        e["start"] = s = ical.whole_day(s, s.tzinfo)
+        e["end"] = s + DAY * n
     e["allday"] = not isinstance(s, dt.datetime)
     if e["end"] is None or type(e["end"]) is not type(s):
         try:

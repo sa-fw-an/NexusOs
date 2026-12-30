@@ -36,7 +36,8 @@ function read(src, decimalComma) {
 function evaluate(src, decimalComma) {
     let s = read(src, decimalComma)
     if (s === null) return null
-    s = s.replace(/×/g, "*").replace(/÷/g, "/").replace(/\s+/g, "")
+    // "2(3+4)" and "(1+2)(3+4)" are products; ")30" is not one: "+49(0)30-123" is a phone number
+    s = s.replace(/×/g, "*").replace(/÷/g, "/").replace(/([\d)])\(/g, "$1*(").replace(/\s+/g, "")
     // "(2+3" -> 5: close what is still open (macOS Spotlight / Calculator do the same)
     const open = (s.match(/\(/g) ?? []).length - (s.match(/\)/g) ?? []).length
     if (open > 0) s += ")".repeat(open)
@@ -196,9 +197,9 @@ function short(v) {
 function local(v, decimalComma) { return decimalComma ? v.replace(/(\d)\.(?=\d)/g, "$1,") : v }
 
 const MONEY = "$£¥৳฿\\u20a0-\\u20cf" // the last ones: € ₹ ₩ ₽ ₺ ₪ ...
-const PURE = "[" + MONEY + "a-zA-Z°łč]+[23]?(?:/[a-zA-Z]+[23]?)?" // a unit or a currency, also zł and Kč
+const PURE = "[" + MONEY + "a-zA-Z°łčµμ]+[23²³]?(?:/[a-zA-Z]+[23²³]?)?" // a unit or a currency, also zł and Kč
 const SIGNED = new RegExp("^\\s*[" + MONEY + "]\\s*[\\d.,]+\\s+(to|in)\\s+[" + MONEY + "a-zA-Złč]+\\s*$")
-const PARTS = new RegExp("^(\\s*(?:-\\s*)?[" + MONEY + "]?\\s*[\\d.,]+\\s*[" + MONEY + "a-zA-Z°łč]*(?:[23]?/[a-zA-Z]+[23]?)?)\\s+(in|to)\\s+([" + MONEY + "a-zA-Z°łč][" + MONEY + "a-zA-Z°łč ]*?(?:[23]?/[a-zA-Z]+[23]?)?)\\s*$", "i")
+const PARTS = new RegExp("^(\\s*(?:-\\s*)?[" + MONEY + "]?\\s*[\\d.,]+\\s*[" + MONEY + "a-zA-Z°łčµμ]*(?:[23²³]?/[a-zA-Z]+[23²³]?)?)\\s+(in|to)\\s+([" + MONEY + "a-zA-Z°łčµμ][" + MONEY + "a-zA-Z°łčµμ ]*?(?:[23²³]?/[a-zA-Z]+[23²³]?)?)\\s*$", "i")
 const CONVERT = new RegExp("^\\s*[−-]?\\s*[\\d.,]+\\s*" + PURE + "\\s+(to|in)\\s+" + PURE + "\\s*$")
 
 // Things qalc is good at: functions, constants, unit/base conversions.
@@ -233,7 +234,9 @@ function commonLog(s) {
 // What was typed, in the way qalc reads it
 function qalcExpr(q, decimalComma) {
     // "1,000 usd": qalc reads a comma as the end of a list item; "1.500 g" is 1500 g where people write 7,5
-    q = q.replace(/[\d.,]*\d[.,]\d[\d.,]*/g, t => plainNumber(t, decimalComma) ?? t).replace(/−/g, "-")
+    // log(8,2) and round(2.345,2) have two numbers, not 8.2: only 1,000 is one there
+    const two = (t, at) => !decimalComma && t.includes(",") && !/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t) && /\b(?:log|round)\s*\([^(),]*$/i.test(q.slice(0, at))
+    q = q.replace(/[\d.,]*\d[.,]\d[\d.,]*/g, (t, at) => two(t, at) ? t : plainNumber(t, decimalComma) ?? t).replace(/−/g, "-")
     q = commonLog(q)
     // "15% of 200" -> 30 (qalc reads "of" as a unit: "rem(15, 1 B)")
     q = q.replace(/^(\s*[\d.,]+\s*)(?:%|per ?cent)\s+of\s+/i, "$1% * ")
@@ -241,14 +244,20 @@ function qalcExpr(q, decimalComma) {
     if (!m) return q
     // data sizes: qalc reads lower-case "kb" / "mb" as kilobarn / millibarn ("500 kb to mb" -> "500000000 mb")
     const T = { f: "°F", c: "°C", k: "K", fahrenheit: "°F", celsius: "°C", kelvin: "K", kmh: "km/h",
-                kb: "kB", mb: "MB", gb: "GB", tb: "TB", pb: "PB", kib: "KiB", mib: "MiB", gib: "GiB", tib: "TiB", byte: "B", bytes: "B", "°f": "°F", "°c": "°C" }
+                kb: "kB", mb: "MB", gb: "GB", tb: "TB", pb: "PB", kib: "KiB", mib: "MiB", gib: "GiB", tib: "TiB", byte: "B", bytes: "B", "°f": "°F", "°c": "°C",
+                // qalc knows these only in one way of writing and takes the others apart: "lbs" as pounds times seconds, "kw" as a thousand wavelengths, "pint" as pi times nt
+                kg: "kg", kilo: "kg", kilos: "kg", km: "km", cm: "cm", "km/h": "km/h", lb: "lb", lbs: "lb", st: "stone", kw: "kW", kwh: "kWh", w: "W", v: "V", hz: "Hz", khz: "kHz", mhz: "MHz", ghz: "GHz",
+                kj: "kJ", kcal: "kcal", btu: "Btu", ev: "eV", pa: "Pa", hpa: "hPa", kpa: "kPa", sec: "s", secs: "s", min: "min", mins: "min", hr: "h", hrs: "h",
+                pint: "liquid_pint", pints: "liquid_pint", qt: "liquid_quart", quart: "liquid_quart", quarts: "liquid_quart" }
+    // only when typed exactly like this: "mW", "MW", "mPa" and "MPa" are all units
+    const SMALL = { mw: "mW", mv: "mV", mpa: "MPa", mj: "MJ", kn: "knot" }
     // in capitals: qalc reads KM as kelvin and KG as gauss
     const CAPS = { M: "m", KM: "km", CM: "cm", MM: "mm", MI: "mi", FT: "ft", IN: "in", YD: "yd", G: "g", KG: "kg", MG: "mg", LB: "lb", LBS: "lb", OZ: "oz", ML: "ml", CL: "cl", GAL: "gal",
-                   TSP: "tsp", TBSP: "tbsp", KW: "kW", KWH: "kWh", HP: "hp", MPH: "mph", KMH: "km/h", "KM/H": "km/h", "M/S": "m/s" }
+                   TSP: "tsp", TBSP: "tbsp", KW: "kW", KWH: "kWh", HP: "hp", MPH: "mph", KMH: "km/h", "KM/H": "km/h", "M/S": "m/s", KN: "kN" }
     // a small b after a capital is a bit, as in Mb and Gb; mbps is megabits, too, but plain "mb" is meant as megabytes
     const data = u => /^[KMGT]b$/.test(u) ? u[0].replace("K", "k") + "bit" : T[u.toLowerCase()]
     const speed = u => { const m = /^([kmgt]b)(ps|\/s)$/i.exec(u); return !m ? undefined : (m[2] === "ps" && /b$/.test(m[1]) ? data(m[1][0].toUpperCase() + "b") : data(m[1])) + "/s" }
-    const unit = u => CAPS[u] ?? speed(u) ?? data(u) ?? u
+    const unit = u => CAPS[u] ?? SMALL[u] ?? speed(u) ?? data(u) ?? u
     const lhs = m[1].replace(/^(\s*(?:-\s*)?[\d.,]+)\s*([a-zA-Z°]+(?:\/[a-zA-Z]+)?)$/, (a, n, u) => unit(u) === u ? a : n + " " + unit(u))
     return lhs + " to " + unit(m[3])
 }

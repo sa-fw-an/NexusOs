@@ -97,7 +97,8 @@ Singleton {
             "-A", "YouTube",
             "-a", "Shell", "--",
             Translation.tr("Music Recognised"),
-            root.recognizedTrack.title + " - " + root.recognizedTrack.subtitle
+            // markup is allowed in this line: "I <3 You" must not lose its end
+            (root.recognizedTrack.title + " - " + root.recognizedTrack.subtitle).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
         ]
         stdout: StdioCollector {
             onStreamFinished: {

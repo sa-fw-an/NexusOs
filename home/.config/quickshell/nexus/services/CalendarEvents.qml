@@ -253,7 +253,10 @@ Singleton {
         try { answer = JSON.parse(text).calendars ?? {}; } catch (e) {}
         if (job.fetch) {
             const t = Object.assign({}, root.tried);
-            for (const c of job.calendars) t[c.id] = { at: Date.now(), error: answer[c.id] ? answer[c.id].error : "unknown" };
+            for (const c of job.calendars) {
+                const error = answer[c.id] ? answer[c.id].error : "unknown";
+                if (!c.fresh || !error) t[c.id] = { at: Date.now(), error: error }; // a new link that does not work is not taken: the calendar keeps its old one
+            }
             root.tried = t;
         }
         root.job = null;
@@ -315,10 +318,15 @@ Singleton {
         root.askKeyring(true);
     }
     function freeTint(): string { return root.tints.find(t => !root.sources.some(s => s.color === t.id))?.id ?? "accent"; }
+    // the same address can be written as https://, webcal:// and webcals://
+    function hasLink(link: string, except: string): bool {
+        const plain = l => l.trim().replace(/^(webcals?|https):\/\//i, "https://");
+        return root.sources.some(s => s.id !== except && !s.file && root.links[s.id] && plain(root.links[s.id]) === plain(link));
+    }
     // `where`: { link } or { file }; done(error code, "" = added)
     function add(name: string, where: var, color: string, done: var): void {
         const link = (where.link ?? "").trim();
-        if (where.file ? root.sources.some(s => s.file === where.file) : Object.keys(root.links).some(i => root.links[i] === link && root.sources.some(s => s.id === i))) { done("twice"); return; }
+        if (where.file && root.sources.some(s => s.file === where.file)) { done("twice"); return; }
         const id = "c" + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
         const go = () => root.start({ fetch: true, calendars: [where.file ? { id: id, path: where.file, fresh: true } : { id: id, url: link, fresh: true }], done: answer => {
             const a = answer[id] ?? { error: "unknown" };
@@ -329,10 +337,10 @@ Singleton {
             Config.options.calendar.sources = root.sources.concat([entry]);
             done("");
         } });
-        if (where.file) go(); else root.withKeyring(go, () => done("locked"));
+        if (where.file) go(); else root.withKeyring(() => { if (root.hasLink(link, "")) done("twice"); else go(); }, () => done("locked")); // the links are known once the keyring is open
     }
     function relink(id: string, link: string, done: var): void {
-        root.withKeyring(() => root.start({ fetch: true, calendars: [{ id: id, url: link.trim(), fresh: true }], done: answer => {
+        root.withKeyring(() => root.hasLink(link, id) ? done("twice") : root.start({ fetch: true, calendars: [{ id: id, url: link.trim(), fresh: true }], done: answer => {
             const error = answer[id] ? answer[id].error : "unknown";
             if (!error) KeyringStorage.setNestedField(["calendars", id], link.trim());
             done(error);

@@ -40,10 +40,14 @@ const ZONES = {
     "Australia/Sydney": ["australia", "canberra"],
     "Pacific/Auckland": ["new zealand", "nz", "wellington"],
     "Africa/Johannesburg": ["south africa", "cape town"],
-    "Africa/Kinshasa": ["congo"]
+    "Africa/Kinshasa": ["congo"],
+    "Africa/Abidjan": ["ivory coast"],
+    "Europe/Istanbul": ["turkiye"],
+    "Pacific/Apia": ["samoa", "western samoa"], // the zone called Pacific/Samoa is American Samoa, a day behind
+    "Pacific/Pago_Pago": ["american samoa"]
 }
 function place(q) {
-    const t = q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") // "são paulo": the zone files have no accents
+    const t = q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\u2019/g, "'") // "são paulo": the names of the zones have no accents; those of the countries lose theirs in FIND
         .replace(/^the\s+/, "").replace(/[?!\s]+$/, "").replace(/\s+/g, " ").trim()
     for (const z in ZONES) if (ZONES[z].includes(t)) return z
     return t
@@ -56,8 +60,10 @@ q=$(printf %s "$1" | tr ' ' _)
 all() { find . \\( -path ./posix -o -path ./right -o -path ./Etc \\) -prune -o \\( -type f -o -type l \\) -path './[A-Z]*' -print | cut -c3- | LC_ALL=C sort; }
 z=$(all | awk -v q="$q" 'BEGIN { q = tolower(q) } { n = tolower($0); b = n; sub(/.*\\//, "", b); if (n == q || (b == q && f == "")) { f = $0; if (n == q) exit } } END { print f }')
 [ -n "$z" ] || z=$(awk -F '\\t' -v q="$1" -v main="${MAIN}" 'BEGIN { q = tolower(q); n = split(main, a, "[ =]"); for (k = 1; k < n; k += 2) first[a[k]] = a[k + 1] }
+    function plain(s) { gsub(/ & /, " and ", s); gsub(/\u2019/, "\\047", s); gsub(/\u00c5|\u00e5/, "a", s); gsub(/\u00f4/, "o", s); gsub(/\u00e9/, "e", s); gsub(/\u00e7/, "c", s); return tolower(s) }
+    NR == 1 { q = plain(q) }
     /^#/ { next }
-    FNR == NR { n = tolower($2); if (n == q || (length(q) == 2 && tolower($1) == q)) c = $1; else if (length(q) > 3 && index(n, q) == 1 && p == "") p = $1; next }
+    FNR == NR { n = plain($2); if (n == q || index(n, "(" q ")") || (length(q) == 2 && tolower($1) == q)) c = $1; else if (length(q) > 3 && index(n, q) == 1 && p == "") p = $1; next }
     c == "" { c = p } c in first { print first[c]; exit } c != "" && $1 == c { print $3; exit }' iso3166.tab zone.tab)
 [ -n "$z" ] || [ \${#q} -lt 3 ] || z=$(all | awk -v q="$q" 'BEGIN { q = tolower(q) } { n = "/" tolower($0); if (index(n, "/" q) || index(n, "_" q)) { print; exit } }')
 [ -n "$z" ] && TZ="$z" date "+$2  ·  %A %-d %B|$z  ·  %Z (UTC%:z)"`
