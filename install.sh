@@ -60,18 +60,20 @@ if [ "$action" = uninstall ]; then
         run sudo rm -f /etc/udev/rules.d/71-nexusos-touchpad.rules /usr/local/lib/nexusos/touchpad-res || true
         if [ -d /usr/local/lib/nexusos ]; then run sudo rmdir --ignore-fail-on-non-empty /usr/local/lib/nexusos || true; fi
     fi
+    left=()
     if [ -e "$STATE/greetd-enabled" ]; then
         echo "  The login screen greetd was set up by this installer."
         run sudo systemctl disable greetd || true
-        if [ -e /etc/systemd/system.conf.d/nexusos-quiet.conf ]; then run sudo rm /etc/systemd/system.conf.d/nexusos-quiet.conf; fi
-        if [ -e /usr/local/bin/nexus-start-desktop ]; then run sudo rm /usr/local/bin/nexus-start-desktop; fi
-        if [ -e /etc/greetd/config.toml.before-nexusos ]; then run sudo mv /etc/greetd/config.toml.before-nexusos /etc/greetd/config.toml; fi
-        if [ -e /etc/pam.d/greetd.before-nexusos ]; then run sudo mv /etc/pam.d/greetd.before-nexusos /etc/pam.d/greetd; fi
+        if [ -e /etc/systemd/system.conf.d/nexusos-quiet.conf ]; then run sudo rm /etc/systemd/system.conf.d/nexusos-quiet.conf || left+=("sudo rm /etc/systemd/system.conf.d/nexusos-quiet.conf"); fi
+        if [ -e /usr/local/bin/nexus-start-desktop ]; then run sudo rm /usr/local/bin/nexus-start-desktop || left+=("sudo rm /usr/local/bin/nexus-start-desktop"); fi
+        if [ -e /etc/greetd/config.toml.before-nexusos ]; then run sudo mv /etc/greetd/config.toml.before-nexusos /etc/greetd/config.toml || left+=("sudo mv /etc/greetd/config.toml.before-nexusos /etc/greetd/config.toml"); fi
+        if [ -e /etc/pam.d/greetd.before-nexusos ]; then run sudo mv /etc/pam.d/greetd.before-nexusos /etc/pam.d/greetd || left+=("sudo mv /etc/pam.d/greetd.before-nexusos /etc/pam.d/greetd"); fi
         if [ -s "$STATE/default-target" ]; then run sudo systemctl set-default "$(cat "$STATE/default-target")" || true; fi
     fi
     pk=""; [ ! -s "$STATE/packages-added" ] || pk=$(pacman -Qq $(cat "$STATE/packages-added") 2>/dev/null | tr '\n' ' ') || true
     remove_files
     [ -z "$pk" ] || printf '\nThe packages stay. To remove the ones this installer added:\n  sudo pacman -Rns %s\n' "$pk"
+    [ ${#left[@]} = 0 ] || { printf '\nThe settings of the login screen could not be put back. An administrator can do it with:\n'; printf '  %s\n' "${left[@]}"; }
     exit 0
 fi
 
@@ -164,10 +166,11 @@ if systemctl -q is-enabled display-manager 2>/dev/null; then have_login=1
 elif [ "${C[login_manager]}" = yes ]; then greetd=1
 elif [ $dry = 0 ] && [ $yes = 0 ]; then say "This computer has no login screen"; ! ask "  Install greetd, a small text login screen, and enable it?" || greetd=1; fi
 if [ $greetd = 1 ]; then for p in greetd greetd-tuigreet; do [ -z "$(pacman -T "$p" || true)" ] || missing+=("$p"); done; fi
+FONT_FILES=(MaterialSymbolsRounded.ttf ReadexPro.ttf Rubik.ttf SpaceGrotesk.ttf)
 say "Plan"
 if [ ${#missing[@]} = 0 ]; then echo "  packages: nothing to add"
 else echo "  packages: a system update (pacman -Syu) with ${#missing[@]} to add: ${missing[*]}" | fold -s -w 110; fi
-echo "  downloads: 3 fonts and the cursor theme from GitHub (sha256 checked), 1 Python package from PyPI"
+echo "  downloads: ${#FONT_FILES[@]} fonts and the cursor theme from GitHub (sha256 checked), 1 Python package from PyPI"
 echo "  files: into $HOME (yours are backed up in $STATE)"
 printf '%s\n' "$filesplan" | sed 's/^/  /'
 if [ $dry = 0 ] && [ $yes = 0 ]; then ask "Go on?" || die "nothing was changed."; fi
@@ -210,7 +213,6 @@ else
 fi
 
 say "Downloading what the repositories do not have"
-FONT_FILES=(MaterialSymbolsRounded.ttf ReadexPro.ttf Rubik.ttf SpaceGrotesk.ttf)
 if [ $dry = 1 ]; then echo "  would fetch ${FONT_FILES[*]} Bibata-Modern-Classic materialyoucolor"
 else
     mkdir -p "$DL"; newdir "$FONTS"; own "$FONTS"

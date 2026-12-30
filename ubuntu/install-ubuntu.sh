@@ -152,12 +152,13 @@ if [ "$action" = uninstall ]; then
         run sudo rm -f /etc/udev/rules.d/71-nexusos-touchpad.rules /usr/local/lib/nexusos/touchpad-res || true
         if [ -d /usr/local/lib/nexusos ]; then run sudo rmdir --ignore-fail-on-non-empty /usr/local/lib/nexusos || true; fi
     fi
+    left=()
     if [ -e "$STATE/greetd-enabled" ]; then
         echo "The login manager greetd was set up by this installer."
         run sudo systemctl disable greetd || true
-        if [ -e /etc/systemd/system.conf.d/nexusos-quiet.conf ]; then run sudo rm /etc/systemd/system.conf.d/nexusos-quiet.conf; fi
-        if [ -e /usr/local/bin/nexus-start-desktop ]; then run sudo rm /usr/local/bin/nexus-start-desktop; fi
-        if [ -e /etc/greetd/config.toml.before-nexusos ]; then run sudo mv /etc/greetd/config.toml.before-nexusos /etc/greetd/config.toml; fi
+        if [ -e /etc/systemd/system.conf.d/nexusos-quiet.conf ]; then run sudo rm /etc/systemd/system.conf.d/nexusos-quiet.conf || left+=("sudo rm /etc/systemd/system.conf.d/nexusos-quiet.conf"); fi
+        if [ -e /usr/local/bin/nexus-start-desktop ]; then run sudo rm /usr/local/bin/nexus-start-desktop || left+=("sudo rm /usr/local/bin/nexus-start-desktop"); fi
+        if [ -e /etc/greetd/config.toml.before-nexusos ]; then run sudo mv /etc/greetd/config.toml.before-nexusos /etc/greetd/config.toml || left+=("sudo mv /etc/greetd/config.toml.before-nexusos /etc/greetd/config.toml"); fi
         if [ -s "$STATE/default-target" ]; then run sudo systemctl set-default "$(cat "$STATE/default-target")" || true; fi
     fi
     ppa_new_pk=() ppa_old_pk=() series=$(os VERSION_CODENAME)
@@ -184,6 +185,7 @@ if [ "$action" = uninstall ]; then
         printf '\nYou had these before in the Ubuntu version. To go back to it:\n  sudo apt-get install --allow-downgrades %s\n' "${ppa_old_pk[*]}"
     fi
     [ -z "$pk" ] || printf '\nThe apt packages stay. To remove the ones this installer added:\n  sudo apt-get remove %s\n' "$pk"
+    [ ${#left[@]} = 0 ] || { printf '\nThe settings of the login screen could not be put back. An administrator can do it with:\n'; printf '  %s\n' "${left[@]}"; }
     exit 0
 fi
 
@@ -263,14 +265,15 @@ if [ $ppa = 0 ]; then
 fi
 
 # ------------------------------------------------------------------ choices
+offer=("${CHOICES[@]}"); [ "$release" != 26.10 ] || offer=("${CHOICES[@]:1}")     # plugins, the first one, are not possible there
 if [ $dry = 0 ] && [ $yes = 0 ] && [ -z "$preset" ] && [ -t 0 ]; then
     while :; do
         say "What do you want? Type a number to switch it, Enter to go on"
-        i=0; for k in "${CHOICES[@]}"; do i=$((i + 1)); printf '  %s  [%s] %s\n' $i "$([ "${C[$k]}" = yes ] && echo x || echo ' ')" "${TXT[$k]}"; done
+        i=0; for k in "${offer[@]}"; do i=$((i + 1)); printf '  %s  [%s] %s\n' $i "$([ "${C[$k]}" = yes ] && echo x || echo ' ')" "${TXT[$k]}"; done
         read -rp "> " r || die "nothing was changed."
         [ -n "$r" ] || break
-        for n in $r; do [[ $n =~ ^[1-9]$ ]] && [ "$n" -le ${#CHOICES[@]} ] || continue
-            k=${CHOICES[n - 1]}; if [ "${C[$k]}" = yes ]; then C[$k]=no; else C[$k]=yes; fi; done
+        for n in $r; do [[ $n =~ ^[1-9]$ ]] && [ "$n" -le ${#offer[@]} ] || continue
+            k=${offer[n - 1]}; if [ "${C[$k]}" = yes ]; then C[$k]=no; else C[$k]=yes; fi; done
     done
 fi
 if [ $ppa = 1 ]; then
