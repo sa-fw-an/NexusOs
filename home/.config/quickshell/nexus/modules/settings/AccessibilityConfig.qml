@@ -98,7 +98,8 @@ SettingsPage {
             checked: page.textScale > 1.01 || (Config.options.appearance.fontScale ?? 1) > 1.01
             onToggled: v => {
                 page.textScale = v ? 1.25 : 1;
-                page.gset("org.gnome.desktop.interface", "text-scaling-factor", page.textScale);
+                // Qt apps get their font from a file, which nexus-qt.py writes from the same key
+                runner.run(["bash", "-c", `gsettings set org.gnome.desktop.interface text-scaling-factor ${page.textScale}; python3 ~/.config/nexusos/theme/nexus-qt.py`]);
                 Config.options.appearance.fontScale = v ? 1.25 : 1; // the shell (Appearance.fontScale, tokens.json)
             }
         }

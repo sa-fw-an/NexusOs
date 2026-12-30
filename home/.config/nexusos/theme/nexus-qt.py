@@ -77,10 +77,16 @@ def qt6ct():
             f = dict(f, main=sf)
     except Exception:
         pass
+    # Settings > Accessibility > Large text: GTK apps follow this key by themselves, Qt apps get a larger font
+    try:
+        size = "%g" % (11 * float(subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", "text-scaling-factor"],
+                                                 capture_output=True, text=True).stdout))
+    except (OSError, ValueError):
+        size = "11"
     if not cp.has_section("Fonts"):
         cp.add_section("Fonts")
-    cp.set("Fonts", "general", '"%s,11,-1,5,500,0,0,0,0,0,0,0,0,0,0,1,Medium"' % (f.get("main") or "Google Sans Flex"))
-    cp.set("Fonts", "fixed", '"%s,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"' % (f.get("monospace") or "JetBrainsMono Nerd Font"))
+    cp.set("Fonts", "general", '"%s,%s,-1,5,500,0,0,0,0,0,0,0,0,0,0,1,Medium"' % (f.get("main") or "Google Sans Flex", size))
+    cp.set("Fonts", "fixed", '"%s,%s,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"' % (f.get("monospace") or "JetBrainsMono Nerd Font", size))
     buf = io.StringIO()
     cp.write(buf, space_around_delimiters=False)
     return write_if_changed(conf, buf.getvalue()) or ch
