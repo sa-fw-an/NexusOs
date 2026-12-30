@@ -1,8 +1,8 @@
 import QtQuick
 
 ApiStrategy {
-    property bool isReasoning: false
-    
+    property var call: null // what the model asks for: its arguments arrive in pieces
+
     function buildEndpoint(model: AiModel): string {
         return model.endpoint;
     }
@@ -20,9 +20,9 @@ ApiStrategy {
                 }),
             ],
             "stream": true,
-            "tools": tools,
             "temperature": temperature,
         };
+        if (tools?.length > 0) baseData.tools = tools; // an empty list is an error for OpenAI
         return model.extraParams ? Object.assign({}, baseData, model.extraParams) : baseData;
     }
 
@@ -30,89 +30,55 @@ ApiStrategy {
         return `-H @<(printf 'Authorization: Bearer %s\\n' "\$${apiKeyEnvVarName}")`;
     }
 
-    function parseResponseLine(line, message) {
-        // Remove 'data: ' prefix if present and trim whitespace
-        let cleanData = line.trim();
-        if (cleanData.startsWith("data:")) {
-            cleanData = cleanData.slice(5).trim();
-        }
+    function takeCall(message): var {
+        const name = call.name;
+        let args = {};
+        try { args = JSON.parse(call.args) ?? {}; } catch (e) {}
+        call = null;
+        message.functionName = name;
+        message.functionCall = { name: name, args: args };
+        say(message, `\n\n[[ Function: ${name}(${JSON.stringify(args, null, 2)}) ]]\n`);
+        return { name: name, args: args };
+    }
 
-        
-        // Handle special cases
-        if (!cleanData || cleanData.startsWith(":")) return {};
-        if (cleanData === "[DONE]") {
+    function parseResponseLine(line, message) {
+        const data = readLine(line);
+        if (!data) return {};
+        if (data === "[DONE]") {
+            endThinking(message);
+            return call ? { functionCall: takeCall(message), finished: true } : { finished: true };
+        }
+        const error = errorIn(data);
+        if (error) {
+            endThinking(message);
+            say(message, error);
             return { finished: true };
         }
-        
-        // The data itself
-        try {
-            const dataJson = JSON.parse(cleanData);
 
-            // Error response handling
-            if (dataJson.error) {
-                const errorMsg = `**Error**: ${dataJson.error.message || JSON.stringify(dataJson.error)}`;
-                message.rawContent += errorMsg;
-                message.content += errorMsg;
-                return { finished: true };
-            }
-
-            let newContent = "";
-
-            const responseContent = dataJson.choices[0]?.delta?.content || dataJson.message?.content;
-            const responseReasoning = dataJson.choices[0]?.delta?.reasoning || dataJson.choices[0]?.delta?.reasoning_content;
-
-            if (responseContent && responseContent.length > 0) {
-                if (isReasoning) {
-                    isReasoning = false;
-                    const endBlock = "\n\n</think>\n\n";
-                    message.content += endBlock;
-                    message.rawContent += endBlock;
-                }
-                newContent = responseContent;
-            } else if (responseReasoning && responseReasoning.length > 0) {
-                if (!isReasoning) {
-                    isReasoning = true;
-                    const startBlock = "\n\n<think>\n\n";
-                    message.rawContent += startBlock;
-                    message.content += startBlock;
-                }
-                newContent = responseReasoning;
-            }
-
-            message.content += newContent;
-            message.rawContent += newContent;
-
-            // Usage metadata
-            if (dataJson.usage) {
-                return {
-                    tokenUsage: {
-                        input: dataJson.usage.prompt_tokens ?? -1,
-                        output: dataJson.usage.completion_tokens ?? -1,
-                        total: dataJson.usage.total_tokens ?? -1
-                    }
-                };
-            }
-
-            if (dataJson.done) {
-                return { finished: true };
-            }
-            
-        } catch (e) {
-            console.log("[AI] OpenAI: Could not parse line: ", e);
-            message.rawContent += line;
-            message.content += line;
+        const choice = data.choices?.[0];
+        sayDelta(message, choice?.delta?.content || data.message?.content || "", choice?.delta?.reasoning || choice?.delta?.reasoning_content || "");
+        for (const part of choice?.delta?.tool_calls ?? []) {
+            if ((part.index ?? 0) !== (call?.index ?? part.index ?? 0)) continue; // one request at a time
+            if (!call) call = { index: part.index ?? 0, name: "", args: "" };
+            call.name += part.function?.name ?? "";
+            const args = part.function?.arguments ?? "";
+            call.args += typeof args === "string" ? args : JSON.stringify(args);
         }
-        
-        return {};
-    }
-    
-    function onRequestFinished(message) {
-        // OpenAI format doesn't need special finish handling
-        return {};
-    }
-    
-    function reset() {
-        isReasoning = false;
+        const result = { tokenUsage: tokensIn(data), finished: !!data.done };
+        if (choice?.finish_reason && call) {
+            endThinking(message);
+            result.functionCall = takeCall(message);
+        }
+        return result;
     }
 
+    function onRequestFinished(message) {
+        endLines(message);
+        return {};
+    }
+
+    function reset() {
+        resetLines();
+        call = null;
+    }
 }

@@ -107,7 +107,7 @@ Singleton {
         if (!cpuLine) return;
         const stats = cpuLine.slice(1).map(Number)
         const total = stats.reduce((a, b) => a + b, 0)
-        const idle = stats[3]
+        const idle = stats[3] + stats[4] // waiting for the disk is not work
         const now = Date.now();
 
         // a CPU delta across a pause would average the whole pause: re-prime after one

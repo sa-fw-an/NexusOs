@@ -68,7 +68,10 @@ Singleton {
      * @returns {Array<{type: "text" | "think" | "code", content: string, lang?: string, completed?: boolean}>}
      */
     function splitMarkdownBlocks(markdown) {
-        const regex = /```(?:(\w[^\s`]*)[^\n`]*)?\n([\s\S]*?)```|<think>([\s\S]*?)<\/think>/g;
+        // a fence has its own line, and only one of the same length ends it: code may hold ``` itself
+        const regex = /^([ \t]*)(`{3,})(?:(\w[^\s`]*)[^\n`]*)?\n([\s\S]*?)^[ \t]*\2`*[ \t]*$|<think>([\s\S]*?)<\/think>/gm;
+        const atLeft = (code, indent) => indent ? code.replace(new RegExp(`^[ \\t]{1,${indent.length}}`, "gm"), "") : code; // code in a list
+        markdown = markdown ?? "";
         /**
          * @type {{type: "text" | "think" | "code"; content: string; lang: string | undefined; completed: boolean | undefined}[]}
          */
@@ -85,20 +88,20 @@ Singleton {
                     });
                 }
             }
-            if (match[0].startsWith('```')) {
-                if (match[2] && match[2].trim()) {
+            if (match[2]) {
+                if (match[4] && match[4].trim()) {
                     result.push({
                         type: "code",
-                        lang: match[1] || "",
-                        content: match[2],
+                        lang: match[3] || "",
+                        content: atLeft(match[4], match[1]),
                         completed: true
                     });
                 }
             } else if (match[0].startsWith('<think>')) {
-                if (match[3] && match[3].trim()) {
+                if (match[5] && match[5].trim()) {
                     result.push({
                         type: "think",
-                        content: match[3],
+                        content: match[5],
                         completed: true
                     });
                 }
@@ -110,7 +113,8 @@ Singleton {
             const text = markdown.slice(lastIndex);
             // Check for unfinished <think> block
             const thinkStart = text.indexOf('<think>');
-            const codeStart = text.indexOf('```');
+            const fence = text.match(/^([ \t]*)`{3,}(?:(\w[^\s`]*)[^\n`]*)?(?:\n|$)/m);
+            const codeStart = fence ? fence.index : -1;
             if (thinkStart !== -1 && (codeStart === -1 || thinkStart < codeStart)) {
                 const beforeThink = text.slice(0, thinkStart);
                 if (beforeThink.trim()) {
@@ -135,17 +139,8 @@ Singleton {
                         content: beforeCode
                     });
                 }
-                // Try to detect language after ```
-                const codeLangMatch = text.slice(codeStart + 3).match(/^(?:(\w[^\s`]*)[^\n`]*)?\n/);
-                let lang = "";
-                let codeContentStart = codeStart + 3;
-                if (codeLangMatch) {
-                    lang = codeLangMatch[1] || "";
-                    codeContentStart += codeLangMatch[0].length;
-                } else if (text[codeStart + 3] === '\n') {
-                    codeContentStart += 1;
-                }
-                const codeContent = text.slice(codeContentStart);
+                const lang = fence[2] || "";
+                const codeContent = atLeft(text.slice(codeStart + fence[0].length), fence[1]);
                 if (codeContent.trim()) {
                     result.push({
                         type: "code",
@@ -186,6 +181,7 @@ Singleton {
      * @returns { string }
      */
     function cleanMusicTitle(title) {
+        const whole = title;
         if (!title)
             return "";
         // Brackets
@@ -198,7 +194,7 @@ Singleton {
         title = title.replace(/^ *「[^」]*」/, ""); // Opening and ending songs
         title = title.replace(/^ *『[^』]*』/, ""); // Opening and ending songs
 
-        return title.trim();
+        return title.trim() || whole.trim(); // "(Interlude)" is a title
     }
 
     /**

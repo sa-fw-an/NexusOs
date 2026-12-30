@@ -108,7 +108,7 @@ Singleton {
             id: languagesCollector
             onStreamFinished: {
                 const output = languagesCollector.text;
-                const files = output.trim().split('\n').map(f => f.trim());
+                const files = output.split('\n').map(f => f.trim()).filter(f => f); // the folder may be empty
                 translationScanner.languagesScanned(files);
             }
         }

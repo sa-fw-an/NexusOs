@@ -12,6 +12,8 @@ import Quickshell
 
 ColumnLayout {
     id: root
+    readonly property string blockType: "text"
+    function source(): string { return root.editing ? textLinesRepeater.itemAt(0)?.text ?? root.segmentContent : root.segmentContent; }
     // These are needed on the parent loader
     property bool editing: false
     property bool renderMarkdown: true
@@ -73,6 +75,7 @@ ColumnLayout {
     }
     onEditingChanged: {
         if (!editing) {
+            root.shownText = renderedSegmentContent
             renderLatex()
         } else {
             root.shownText = segmentContent
@@ -155,14 +158,9 @@ ColumnLayout {
             selectionColor: Appearance.colors.colSelected
             wrapMode: TextEdit.Wrap
             color: root.messageData?.thinking ? Appearance.colors.colSubtext : Appearance.colors.colOnLayer1
-            textFormat: renderMarkdown ? TextEdit.MarkdownText : TextEdit.PlainText
-            text: !renderMarkdown ? modelData : root.messageData?.role === Ai.interfaceRole ? modelData // our own words
+            textFormat: renderMarkdown && !root.editing ? TextEdit.MarkdownText : TextEdit.PlainText
+            text: !renderMarkdown || root.editing ? modelData : root.messageData?.role === Ai.interfaceRole ? modelData // our own words
                 : StringUtils.safeMarkdown(modelData, LatexRenderer.latexOutputPath)
-
-            onTextChanged: {
-                if (!root.editing) return
-                segmentContent = text
-            }
 
             onLinkActivated: (link) => {
                 Act.web(link)

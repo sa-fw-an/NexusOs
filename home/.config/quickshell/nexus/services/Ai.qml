@@ -79,7 +79,8 @@ Singleton {
 
     // Gemini: https://ai.google.dev/gemini-api/docs/function-calling
     // OpenAI: https://platform.openai.com/docs/guides/function-calling
-    property string currentTool: Config?.options.ai.tool ?? "search"
+    property string toolForNow: "" // for one answer, before the chosen one
+    property string currentTool: root.toolForNow || (Config?.options.ai.tool ?? "search")
     property var tools: {
         "gemini": {
             "functions": [{"functionDeclarations": [
@@ -234,7 +235,7 @@ Singleton {
             "none": [],
         }
     }
-    property list<var> availableTools: Object.keys(root.tools[models[currentModelId]?.api_format])
+    property list<var> availableTools: Object.keys(root.tools[models[currentModelId]?.api_format] ?? {})
     property var toolDescriptions: {
         "functions": Translation.tr("Commands, edit configs, search.\nTakes an extra turn to switch to search mode if that's needed"),
         "search": Translation.tr("Gives the model search capabilities (immediately)"),
@@ -253,7 +254,7 @@ Singleton {
     // - key_get_description: Description of pricing and how to get an API key
     // - api_format: The API format of the model. Can be "openai" or "gemini". Default is "openai".
     // - extraParams: Extra parameters to be passed to the model. This is a JSON object.
-    property var models: Config.options.policies.ai === 2 ? {} : {
+    readonly property var onlineModels: Config.options.policies.ai === 2 ? {} : {
         "gemini-2.5-flash": aiModelComponent.createObject(this, {
             "name": "Gemini 2.5 Flash",
             "icon": "google-gemini-symbolic",
@@ -294,6 +295,8 @@ Singleton {
             "api_format": "mistral",
         }),
     }
+    property var addedModels: ({}) // from Ollama and from the config
+    property var models: Object.assign({}, root.onlineModels, root.addedModels)
     property var modelList: Object.keys(root.models)
     property var currentModelId: Persistent.states?.ai?.model || modelList[0]
 
@@ -349,10 +352,9 @@ Singleton {
     }
 
     function addModel(modelName, data) {
-        root.models = Object.assign({}, root.models, {
+        root.addedModels = Object.assign({}, root.addedModels, {
             [modelName]: aiModelComponent.createObject(this, data)
         });
-        root.modelList = Object.keys(root.models); // the list of Ollama models replaced its binding
     }
 
     Process {
@@ -364,7 +366,6 @@ Singleton {
                 try {
                     if (data.length === 0) return;
                     const dataJson = JSON.parse(data);
-                    root.modelList = [...root.modelList, ...dataJson];
                     dataJson.forEach(model => {
                         const safeModelName = root.safeModelName(model);
                         root.addModel(safeModelName, {
@@ -377,9 +378,6 @@ Singleton {
                             "requires_key": false,
                         })
                     });
-
-                    root.modelList = Object.keys(root.models);
-
                 } catch (e) {
                     console.log("Could not fetch Ollama models:", e);
                 }
@@ -746,7 +744,8 @@ Singleton {
     }
 
     function attachFile(filePath: string) {
-        root.pendingFilePath = CF.FileUtils.trimFileProtocol(filePath);
+        const path = CF.FileUtils.trimFileProtocol(filePath);
+        root.pendingFilePath = path.startsWith("~") ? CF.FileUtils.expandHome(path) : path;
     }
 
     function regenerate(messageIndex) {
@@ -808,7 +807,7 @@ Singleton {
             return;
         }
         if (request.name === "set_shell_config") {
-            let answer = Translation.tr("%1 is set to %2").arg(request.key).arg(request.value);
+            let answer = Translation.tr("%1 is set to %2").arg(request.key).arg(typeof request.value === "object" ? JSON.stringify(request.value) : request.value);
             try { Config.setNestedValue(request.key, request.value); } catch (e) { answer = `${e}`; }
             addFunctionOutputMessage(request.name, answer);
             requester.makeRequest();
@@ -847,15 +846,16 @@ Singleton {
                 commandExecutionProc.message.content += `\n\n${failed}`;
                 commandExecutionProc.message.rawContent += `\n\n${failed}`;
             }
-            requester.makeRequest(); // Continue
+            // the chat may have been cleared meanwhile: then nobody waits for an answer
+            if (root.messageIDs.some(id => root.messageByID[id] === commandExecutionProc.message)) requester.makeRequest();
         }
     }
 
     function handleFunctionCall(name, args: var, message: AiMessageData) {
         if (name === "switch_to_search_mode") {
             const modelId = root.currentModelId;
-            root.currentTool = "search"
-            root.postResponseHook = () => { root.currentTool = "functions" }
+            root.toolForNow = "search"
+            root.postResponseHook = () => { root.toolForNow = "" }
             addFunctionOutputMessage(name, Translation.tr("Switched to search mode. Continue with the user's request."))
             requester.makeRequest();
         } else if (name === "get_shell_config") {
@@ -870,20 +870,30 @@ Singleton {
         } else if (name === "set_shell_config") {
             if (typeof args?.key !== "string" || args.key === "" || args.value === undefined || args.value === null) {
                 addFunctionOutputMessage(name, Translation.tr("Invalid arguments. Must provide `key` and `value`."));
+                requester.makeRequest();
                 return;
             }
-            const value = typeof args.value === "object" ? JSON.stringify(args.value) : args.value;
+            let value = args.value;
             const now = args.key.split(".").reduce((o, k) => o?.[k], Config.options);
             if (now === undefined) {
                 addFunctionOutputMessage(name, Translation.tr("There is no setting with the name %1.").arg(args.key));
                 requester.makeRequest();
                 return;
             }
+            if (now !== null && typeof now === "object") { // a list comes as text, too; a whole section is not one setting
+                if (typeof value === "string") try { value = JSON.parse(value); } catch (e) {}
+                if (typeof now.length !== "number" || !Array.isArray(value)) {
+                    addFunctionOutputMessage(name, typeof now.length === "number" ? Translation.tr("%1 is a list: give the whole list as JSON.").arg(args.key) : Translation.tr("There is no setting with the name %1.").arg(args.key));
+                    requester.makeRequest();
+                    return;
+                }
+            } else if (typeof value === "object") value = JSON.stringify(value);
             askUser(message, { name: name, title: Translation.tr("Change this setting?"), key: args.key, value: value, note: "",
                 text: `${args.key}\n${Translation.tr("Now: %1").arg(JSON.stringify(now))}\n${Translation.tr("New: %1").arg(typeof value === "string" ? value : JSON.stringify(value))}` });
         } else if (name === "run_shell_command") {
             if (typeof args?.command !== "string" || args.command.trim().length === 0) {
                 addFunctionOutputMessage(name, Translation.tr("Invalid arguments. Must provide `command`."));
+                requester.makeRequest();
                 return;
             }
             const model = root.models[message.model];

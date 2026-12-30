@@ -1,8 +1,6 @@
 import QtQuick
 
 ApiStrategy {
-    property bool isReasoning: false
-    
     function buildEndpoint(model: AiModel): string {
         return model.endpoint;
     }
@@ -31,8 +29,8 @@ ApiStrategy {
             ],
             "stream": true,
             "temperature": temperature,
-            "tools": tools,
         };
+        if (tools?.length > 0) baseData.tools = tools;
         return model.extraParams ? Object.assign({}, baseData, model.extraParams) : baseData;
     }
 
@@ -41,102 +39,40 @@ ApiStrategy {
     }
 
     function parseResponseLine(line, message) {
-        // Remove 'data: ' prefix if present and trim whitespace
-        let cleanData = line.trim();
-        if (cleanData.startsWith("data:")) {
-            cleanData = cleanData.slice(5).trim();
-        }
-        
-        // Handle special cases
-        if (!cleanData || cleanData.startsWith(":")) return {};
-        if (cleanData === "[DONE]") {
+        const data = readLine(line);
+        if (!data) return {};
+        if (data === "[DONE]") {
+            endThinking(message);
             return { finished: true };
         }
-        
-        // The data itself
-        try {
-            const dataJson = JSON.parse(cleanData);
-
-            // Error response handling
-            if (dataJson.error) {
-                const errorMsg = `**Error**: ${dataJson.error.message || JSON.stringify(dataJson.error)}`;
-                message.rawContent += errorMsg;
-                message.content += errorMsg;
-                return { finished: true };
-            }
-
-            let newContent = "";
-
-            const responseContent = dataJson.choices[0]?.delta?.content || dataJson.message?.content;
-            const responseReasoning = dataJson.choices[0]?.delta?.reasoning || dataJson.choices[0]?.delta?.reasoning_content;
-
-            // Function call
-            if (dataJson.choices[0]?.delta?.tool_calls) {
-                const functionCall = dataJson.choices[0].delta.tool_calls[0];
-                const functionName = functionCall.function.name;
-                const functionArgs = JSON.parse(functionCall.function.arguments) || {}; // The arguments arrive as a JSON string
-                const functionId = functionCall.id;
-                const newContent = `\n\n[[ Function: ${functionName}(${JSON.stringify(functionArgs, null, 2)}) ]]\n`;
-                message.rawContent += newContent;
-                message.content += newContent;
-                message.functionName = functionName;
-                message.functionCall = functionName; 
-                return { functionCall: { name: functionName, args: functionArgs, id: functionId } };
-            }
-
-            // Reasoning text
-            if (responseContent && responseContent.length > 0) {
-                if (isReasoning) {
-                    isReasoning = false;
-                    const endBlock = "\n\n</think>\n\n";
-                    message.content += endBlock;
-                    message.rawContent += endBlock;
-                }
-                newContent = responseContent;
-            } else if (responseReasoning && responseReasoning.length > 0) {
-                if (!isReasoning) {
-                    isReasoning = true;
-                    const startBlock = "\n\n<think>\n\n";
-                    message.rawContent += startBlock;
-                    message.content += startBlock;
-                }
-                newContent = responseReasoning;
-            }
-
-            // Text
-            message.content += newContent;
-            message.rawContent += newContent;
-
-            // Usage metadata
-            if (dataJson.usage) {
-                return {
-                    tokenUsage: {
-                        input: dataJson.usage.prompt_tokens ?? -1,
-                        output: dataJson.usage.completion_tokens ?? -1,
-                        total: dataJson.usage.total_tokens ?? -1
-                    }
-                };
-            }
-
-            if (`dataJson`.done) {
-                return { finished: true };
-            }
-            
-        } catch (e) {
-            console.log("[AI] Mistral: Could not parse line: ", e);
-            message.rawContent += line;
-            message.content += line;
+        const error = errorIn(data);
+        if (error) {
+            endThinking(message);
+            say(message, error);
+            return { finished: true };
         }
-        
-        return {};
-    }
-    
-    function onRequestFinished(message) {
-        return {};
-    }
-    
-    function reset() {
-        isReasoning = false;
+
+        const delta = data.choices?.[0]?.delta;
+        if (delta?.tool_calls?.length > 0) {
+            const wanted = delta.tool_calls[0].function;
+            let args = {};
+            try { args = JSON.parse(wanted.arguments) ?? {}; } catch (e) {} // The arguments arrive as a JSON string
+            endThinking(message);
+            say(message, `\n\n[[ Function: ${wanted.name}(${JSON.stringify(args, null, 2)}) ]]\n`);
+            message.functionName = wanted.name;
+            message.functionCall = wanted.name;
+            return { functionCall: { name: wanted.name, args: args, id: delta.tool_calls[0].id }, tokenUsage: tokensIn(data) };
+        }
+        sayDelta(message, delta?.content || data.message?.content || "", delta?.reasoning || delta?.reasoning_content || "");
+        return { tokenUsage: tokensIn(data) };
     }
 
+    function onRequestFinished(message) {
+        endLines(message);
+        return {};
+    }
+
+    function reset() {
+        resetLines();
+    }
 }

@@ -14,8 +14,7 @@ Singleton {
 
         // Handle array-like Qt objects (e.g., have length and numeric keys)
         if (
-            typeof qtObj.length === "number" &&
-            qtObj.length > 0 &&
+            typeof qtObj.length === "number" && // an empty list, too
             Object.keys(qtObj).every(
                 key => !isNaN(key) || key === "length"
             )

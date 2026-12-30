@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import qs.modules.common.effects
 import Quickshell.Io
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 
 Rectangle {
@@ -33,9 +34,9 @@ Rectangle {
         command: ["file", "-b", "--mime-type", filePath]
         stdout: StdioCollector {
             onStreamFinished: {
-                root.mimeType = this.text;
+                root.mimeType = this.text.trim();
                 if (root.mimeType.startsWith("image/"))
-                    imageSizeProc.exec(["identify", "-format", "%wx%h", filePath]);
+                    imageSizeProc.exec(["identify", "-format", "%wx%h", `${filePath}[0]`]); // the first picture of an animation
             }
         }
     }
@@ -126,7 +127,7 @@ Rectangle {
                 StyledImage {
                     id: imagePreview
                     anchors.fill: parent
-                    source: Qt.resolvedUrl(root.filePath)
+                    source: FileUtils.fileUrl(root.filePath)
                     fillMode: Image.PreserveAspectFit
                     antialiasing: true
                     width: root.imageWidth * root.scale

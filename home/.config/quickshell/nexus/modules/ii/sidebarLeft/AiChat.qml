@@ -29,10 +29,10 @@ Item {
         messageInputField.forceActiveFocus();
         if (event.modifiers === Qt.NoModifier) {
             if (event.key === Qt.Key_PageUp) {
-                messageListView.contentY = Math.max(0, messageListView.contentY - messageListView.height / 2);
+                messageListView.contentY = Math.max(messageListView.originY - messageListView.topMargin, messageListView.contentY - messageListView.height / 2);
                 event.accepted = true;
             } else if (event.key === Qt.Key_PageDown) {
-                messageListView.contentY = Math.min(messageListView.contentHeight - messageListView.height / 2, messageListView.contentY + messageListView.height / 2);
+                messageListView.contentY = Math.max(messageListView.originY - messageListView.topMargin, Math.min(messageListView.originY + messageListView.contentHeight + messageListView.bottomMargin - messageListView.height, messageListView.contentY + messageListView.height / 2));
                 event.accepted = true;
             }
         }
@@ -613,6 +613,9 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                         description: `${cmd.description}`
                                     };
                                 });
+                            } else { // a message, no command
+                                root.suggestionQuery = "";
+                                root.suggestionList = [];
                             }
                         }
 
@@ -647,7 +650,8 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 // Intercept Ctrl+V to handle image/file pasting
                                 if (event.modifiers & Qt.ShiftModifier) {
                                     // Let Shift+Ctrl+V = plain paste
-                                    messageInputField.text += Quickshell.clipboardText;
+                                    messageInputField.remove(messageInputField.selectionStart, messageInputField.selectionEnd);
+                                    messageInputField.insert(messageInputField.cursorPosition, Quickshell.clipboardText);
                                     event.accepted = true;
                                     return;
                                 }

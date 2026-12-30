@@ -10,6 +10,8 @@ import qs.modules.common.effects
 
 Item {
     id: root
+    readonly property string blockType: "think"
+    function source(): string { return root.segmentContent; }
     // These are needed on the parent loader
     property bool editing: false
     property bool renderMarkdown: true

@@ -16,20 +16,24 @@ ApiStrategy {
     }
 
     function buildRequestData(model: AiModel, messages, systemPrompt: string, temperature: real, tools: list<var>, filePath: string) {
-        let contents = messages.map(message => {
+        // Gemini takes a call only with its answer right behind it, and Gemini 3 only with the signature it came with
+        const isCall = i => typeof messages[i]?.functionCall === "object" && messages[i].functionCall !== null
+            && (messages[i].functionCall.signature || !/gemini-([3-9]|\d\d)/.test(model.model))
+            && messages[i + 1]?.functionName === messages[i].functionName && messages[i + 1].functionResponse.length > 0;
+        let contents = messages.map((message, i) => {
             const geminiApiRoleName = (message.role === "assistant") ? "model" : message.role;
             const usingSearch = tools[0]?.google_search !== undefined
-            if (!usingSearch && message.functionCall != undefined && message.functionName.length > 0) {
+            if (!usingSearch && isCall(i)) {
+                const asked = message.functionCall, said = message.rawContent.split("\n\n[[ Function: ")[0];
                 return {
                     "role": geminiApiRoleName,
-                    "parts": [{
-                        functionCall: {
-                            "name": message.functionName,
-                        }
-                    }]
+                    "parts": [
+                        ...(said.trim() ? [{ text: said }] : []),
+                        Object.assign({ functionCall: { "name": asked.name, "args": asked.args ?? {} } }, asked.signature ? { thoughtSignature: asked.signature } : {})
+                    ]
                 }
             }
-            if (!usingSearch && message.functionResponse != undefined && message.functionName.length > 0) {
+            if (!usingSearch && isCall(i - 1)) {
                 return {
                     "role": geminiApiRoleName,
                     "parts": [{ 
@@ -131,21 +135,26 @@ ApiStrategy {
                 finished = true;
             }
             
-            // Function call handling
-            if (dataJson.candidates[0]?.content?.parts?.[0]?.functionCall) {
-                const functionCall = dataJson.candidates[0]?.content?.parts?.[0]?.functionCall;
+            // One piece of the answer may hold several parts: text, and what the model asks for
+            const parts = (dataJson.candidates[0]?.content?.parts ?? []).filter(part => !part.thought);
+            const responseContent = parts.map(part => part.text ?? "").join(""); // the last piece may hold no text, only why the answer ended
+            message.rawContent += responseContent;
+            message.content += responseContent;
+            const usage = dataJson.usageMetadata ? {
+                input: dataJson.usageMetadata.promptTokenCount ?? -1,
+                output: dataJson.usageMetadata.candidatesTokenCount ?? -1,
+                total: dataJson.usageMetadata.totalTokenCount ?? -1
+            } : undefined;
+            const asking = parts.find(part => part.functionCall);
+            if (asking) {
+                const functionCall = asking.functionCall;
                 message.functionName = functionCall.name;
-                message.functionCall = functionCall.name;
+                message.functionCall = { name: functionCall.name, args: functionCall.args ?? {}, signature: asking.thoughtSignature ?? "" };
                 const newContent = `\n\n[[ Function: ${functionCall.name}(${JSON.stringify(functionCall.args, null, 2)}) ]]\n`
                 message.rawContent += newContent;
                 message.content += newContent;
-                return { functionCall: { name: functionCall.name, args: functionCall.args }, finished: finished };
+                return { functionCall: message.functionCall, tokenUsage: usage, finished: finished };
             }
-
-            // Normal text response
-            const responseContent = dataJson.candidates[0]?.content?.parts?.[0]?.text ?? ""; // the last part may hold no text, only why the answer ended
-            message.rawContent += responseContent;
-            message.content += responseContent;
             const reason = dataJson.candidates[0]?.finishReason;
             if (message.content === "" && reason && reason !== "STOP") message.content = message.rawContent = Translation.tr("Gemini stopped without an answer (%1).").arg(reason);
             
@@ -172,18 +181,8 @@ ApiStrategy {
             message.annotations = annotations;
             message.searchQueries = dataJson.candidates[0]?.groundingMetadata?.webSearchQueries ?? [];
 
-            // Usage metadata
-            if (dataJson.usageMetadata) {
-                return {
-                    tokenUsage: {
-                        input: dataJson.usageMetadata.promptTokenCount ?? -1,
-                        output: dataJson.usageMetadata.candidatesTokenCount ?? -1,
-                        total: dataJson.usageMetadata.totalTokenCount ?? -1
-                    },
-                    finished: finished
-                };
-            }
-            
+            if (usage) return { tokenUsage: usage, finished: finished };
+
         } catch (e) {
             console.log("[AI] Gemini: Could not parse buffer: ", e);
             message.rawContent += buffer;

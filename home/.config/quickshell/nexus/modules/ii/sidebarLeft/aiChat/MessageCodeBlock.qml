@@ -12,6 +12,14 @@ import org.kde.syntaxhighlighting
 
 ColumnLayout {
     id: root
+    readonly property string blockType: "code"
+    function source(): string { return root.segmentContent; }
+    // "sh", "ini" and "md" are endings of files, not names of languages
+    readonly property var definition: {
+        const lang = ({ shell: "bash", console: "bash", shellscript: "bash", text: "", txt: "", plaintext: "" })[`${root.displayLang}`.toLowerCase()] ?? root.displayLang;
+        const named = Repository.definitionForName(lang || "None");
+        return named.name !== "None" || !lang ? named : Repository.definitionForFileName("x." + lang);
+    }
     // These are needed on the parent loader
     property bool editing: false
     property bool renderMarkdown: true
@@ -56,7 +64,7 @@ ColumnLayout {
                 font.pixelSize: Appearance.font.pixelSize.small
                 font.weight: Font.DemiBold
                 color: Appearance.colors.colOnLayer2
-                text: root.displayLang ? Repository.definitionForName(root.displayLang).name : "plain"
+                text: root.definition.name !== "None" ? root.definition.name : root.displayLang || "plain"
             }
 
             Item { Layout.fillWidth: true }
@@ -230,7 +238,7 @@ if printf '%s\\n' "$3" >| "$f"; then notify-send -a Files -h "string:x-nexus-fil
                             id: highlighter
                             textEdit: codeTextArea
                             repository: Repository
-                            definition: Repository.definitionForName(root.displayLang || "plaintext")
+                            definition: root.definition
                             theme: Appearance.syntaxHighlightingTheme
                         }
                     }

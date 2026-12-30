@@ -31,25 +31,20 @@ Rectangle {
 
     function saveMessage() {
         if (!root.editing) return;
-        // Get all Loader children (each represents a segment)
-        const segments = messageContentColumnLayout.children
-            .map(child => child.segment)
-            .filter(segment => (segment));
-
-        // Reconstruct markdown
-        const newContent = segments.map(segment => {
-            if (segment.type === "code") {
-                const lang = segment.lang ? segment.lang : "";
-                // Remove trailing newlines
-                const code = segment.content.replace(/\n+$/, "");
-                return "```" + lang + "\n" + code + "\n```";
-            } else {
-                return segment.content;
-            }
-        }).join("");
+        // The blocks on screen in their order, put together as Markdown again
+        const newContent = Array.from(messageContentColumnLayout.children)
+            .filter(child => child.blockType !== undefined)
+            .map(block => {
+                const text = block.source();
+                if (block.blockType === "think") return "<think>" + text + "</think>";
+                if (block.blockType !== "code") return text;
+                const fence = "`".repeat(Math.max(3, ...(text.match(/`{3,}/g) ?? []).map(f => f.length + 1)));
+                return fence + (block.segmentLang || "") + "\n" + text.replace(/\n+$/, "") + "\n" + fence;
+            }).reduce((all, part) => all + (all === "" || all.endsWith("\n") || part.startsWith("\n") ? "" : "\n\n") + part, ""); // a block begins on its own line
 
         root.editing = false
         root.messageData.content = newContent;
+        root.messageData.rawContent = newContent; // this one is sent to the model and kept in the file
     }
 
     Keys.onPressed: (event) => {
@@ -223,10 +218,8 @@ Rectangle {
                         enabled: root.messageData?.done ?? false
                         buttonIcon: "edit"
                         onClicked: {
-                            root.editing = !root.editing
-                            if (!root.editing) { // Save changes
-                                root.saveMessage()
-                            }
+                            if (root.editing) root.saveMessage()
+                            else root.editing = true
                         }
                         StyledToolTip {
                             text: root.editing ? Translation.tr("Save") : Translation.tr("Edit")

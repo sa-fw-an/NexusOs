@@ -13,6 +13,7 @@ Scope {
     readonly property bool running: proc.running
     property bool ready: false // it has answered "initialize"
     property bool closing: false
+    property bool refused: false // it answered "initialize" with an error: starting it again gives the same
     property string errorTail: ""
     property int nextId: 1
     property var waiting: ({}) // request id -> callback(error, result)
@@ -24,7 +25,7 @@ Scope {
 
     function start() {
         if (proc.running) return;
-        root.closing = false;
+        root.closing = root.refused = false;
         root.errorTail = "";
         proc.stdinEnabled = true;
         proc.running = true;
@@ -82,7 +83,7 @@ Scope {
             clientInfo: { name: "nexusos", title: "NexusOS", version: "1" },
             clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }
         }, (error, result) => {
-            if (error) { root.errorTail = error.message ?? ""; root.stop(); return; }
+            if (error) { root.errorTail = error.message ?? ""; root.refused = true; root.stop(); return; }
             root.ready = true;
             root.connected();
         })
@@ -91,7 +92,7 @@ Scope {
             killTimer.stop();
             root.ready = false;
             root.waiting = ({});
-            root.closed(root.closing, root.errorTail.trim());
+            root.closed(root.closing && !root.refused, root.errorTail.trim());
             root.closing = false;
         }
     }

@@ -24,8 +24,8 @@ Singleton {
     function load() {
         // Init load will be handled by Component.onCompleted
         if (!tokenReady) return;
-        // We just reload if key expired
-        if (new Date() >= root.tokenExpiry) {
+        // Again when it expired, or when it did not come (no connection at that time)
+        if (root.tokenError || new Date() >= root.tokenExpiry) {
             root.tokenReady = false;
             root.keyReady = false;
             loadKeyIfPossible();
