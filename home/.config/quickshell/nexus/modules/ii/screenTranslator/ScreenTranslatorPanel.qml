@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Wayland
 
 import qs.modules.common
+import qs.modules.common.act
 import qs.modules.common.functions
 import qs.modules.common.utils
 import qs.modules.common.widgets
@@ -48,7 +49,12 @@ PanelWindow {
         screen: root.screen
         screenshotDir: root.screenshotDir
         screenshotPath: root.screenshotPath
-        onExited: (_, __) => {
+        onExited: code => {
+            if (code !== 0) { // the file still has the picture from last time
+                Act.say(Translation.tr("Screenshot failed"), Translation.tr("The picture could not be written."));
+                root.dismiss();
+                return;
+            }
             root.visible = true;
             root.performTranslation();
         }

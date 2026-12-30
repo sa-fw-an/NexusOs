@@ -587,7 +587,8 @@ def main():
     p = sub.add_parser("delete"); p.add_argument("id"); p.add_argument("--after", type=float, default=0)
     p = sub.add_parser("export"); p.add_argument("id"); p.add_argument("folder"); p.add_argument("--plain", default=""); p.add_argument("--wallpaper", action="store_true")
     p = sub.add_parser("import"); p.add_argument("file"); p.add_argument("--types", required=True)
-    a = ap.parse_args()
+    argv = sys.argv[1:]
+    a = ap.parse_args(argv[:1] + ["--"] + argv[1:] if argv[:1] == ["rename"] else argv)  # a name may begin with "-"
     try:
         if a.do == "list":
             print(json.dumps(everything()))

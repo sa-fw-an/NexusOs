@@ -29,7 +29,7 @@ Item {
         case Qt.Key_Up: case Qt.Key_Backtab: root.step(-1); break;
         case Qt.Key_Home: root.current = null; root.step(1); break;
         case Qt.Key_End: root.current = null; root.step(-1); break;
-        case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space: root.activateCurrent(); break;
+        case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space: if (!event.isAutoRepeat) root.activateCurrent(); break;
         default: return;
         }
         event.accepted = true;

@@ -46,7 +46,7 @@ Item {
             model: ScriptModel {
                 values: Persistent.states.overlay.open.map(identifier => {
                     return OverlayContext.availableWidgets.find(w => w.identifier === identifier);
-                })
+                }).filter(w => w) // one saved by another version may be gone
                 objectProp: "identifier"
             }
             delegate: OverlayWidgetDelegateChooser {}

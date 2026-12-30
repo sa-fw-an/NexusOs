@@ -4,6 +4,7 @@ import qs
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.modules.common.act
 
 /**
  * Keys pressed for the on-screen keyboard. ydotoold goes on holding a key after the shell has gone, and the window system
@@ -27,6 +28,7 @@ Singleton {
 
     function next() {
         if (sender.running || root.waiting.length === 0) return;
+        sender.code = -1;
         sender.command = ["ydotool", "key", "--key-delay", "0", ...root.waiting];
         root.waiting = [];
         sender.running = true;
@@ -34,8 +36,20 @@ Singleton {
 
     Process {
         id: sender
-        onRunningChanged: if (!running) root.next()
+        property int code: -1 // stays when ydotool could not be started
+        onExited: exitCode => sender.code = exitCode
+        onRunningChanged: {
+            if (running) return;
+            if (sender.code === 0) root.told = false;
+            else if (root.pressed && !root.told) {
+                root.told = true;
+                Act.say(Translation.tr("The on-screen keyboard can't type"), Translation.tr("ydotool did not take the key. Is its service (ydotoold) running?"));
+            }
+            root.next();
+        }
     }
+    property bool pressed: false // somebody types; what is let go at the start of the shell is no reason for a message
+    property bool told: false
 
     function load() {} // wakes the service at the start of the shell
 
@@ -71,6 +85,7 @@ Singleton {
 
     function press(keycode, capital = false) {
         if (GlobalStates.screenLocked) return; // nothing could let it go again
+        root.pressed = true;
         const down = capital ? [root.shiftKeys[0], keycode] : [keycode];
         if (capital) root.raised = [...root.raised.filter(k => k !== keycode), keycode];
         root.held = [...root.held.filter(k => !down.includes(k)), ...down];

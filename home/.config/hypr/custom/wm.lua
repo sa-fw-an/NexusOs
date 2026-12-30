@@ -59,6 +59,7 @@ end
 
 local floated = {}  -- address -> place and size before it was tiled (see 7)
 local before = {}   -- the same, kept after it floats again
+local docked = {}   -- address -> true: in the Dock (see 6)
 local opened = {}   -- address -> time of the map (s), to ignore the activation every app makes at startup
 
 -- 1. A modal dialog of an app whose windows are all on ONE other desktop opens there, with its parent, and
@@ -111,8 +112,8 @@ function NXWM.attention(addr, force)
     local a = hl.get_active_window()
     if a and a.address == w.address then return end
     local t = os.time()
-    if not force and opened[addr] and t - opened[addr] < 2 then return end
-    if last[addr] and t - last[addr] < 15 then return end
+    if not force and opened[addr] and math.abs(t - opened[addr]) < 2 then return end
+    if last[addr] and math.abs(t - last[addr]) < 15 then return end     -- abs: the clock may be set back by hours after the start
     last[addr] = t
     hl.dispatch(hl.dsp.exec_cmd(URGENT .. " " .. addr .. " " .. shq(w.class ~= "" and w.class or (w.initial_class or ""))))
 end
@@ -139,6 +140,7 @@ end
 --     instead (focus stealing prevention of KWin and mutter, which compare the time of the last key, too). Enter, Tab, Esc
 --     and shortcuts end the typing, and so does the pointer: what comes to the front then was called.
 local typing, keys, seen, hand = false, 0, 0, nil
+if NXWM.typing_timer then NXWM.typing_timer:set_enabled(false); NXWM.typing_timer = nil end     -- it knows the variables of the last load
 local QUIET = 600      -- ms without a key after which nobody is typing any more; checked in steps of this, so up to twice
 local typed = {}       -- by the place of the key (evdev + 8): digits, letters and signs, Space, Backspace, the number block
 for _, r in ipairs({ { 10, 22 }, { 24, 35 }, { 38, 49 }, { 51, 61 }, { 65, 65 }, { 79, 91 }, { 94, 94 } }) do
@@ -178,7 +180,7 @@ end
 function NXWM.on_close(w)
     if not w then return end
     opened[w.address], last[w.address], pending[w.address] = nil, nil, nil
-    floated[w.address], before[w.address] = nil, nil
+    floated[w.address], before[w.address], docked[w.address] = nil, nil, nil
 end
 
 function NXWM.on_urgent(w)
@@ -213,12 +215,16 @@ end
 
 -- 6. Minimizing a window takes its open dialog with it, and restoring brings it back (macOS sheets). Before, a
 --    "Save changes?" dialog stayed behind on the desktop, floating over nothing.
+for _, w in ipairs(hl.get_windows() or {}) do if w.workspace and w.workspace.name == "special:minimized" then docked[w.address] = true end end
 function NXWM.on_move(w)
     if not w or not w.pid or w.pid <= 0 or has_tag(w, "nx-modal") then return end
     local ws = w.workspace
     if not ws or not ws.name then return end
     local minimizing = ws.name == "special:minimized"
     if not minimizing and (ws.special or not ws.id or ws.id < 1) then return end
+    -- another window of the app only went to another desktop: the dialog stays in the Dock with its own
+    if not minimizing and not docked[w.address] then return end
+    docked[w.address] = minimizing or nil
     local mine, home = {}, {}
     for _, o in ipairs(hl.get_windows() or {}) do
         if o.pid == w.pid and o.mapped and o.workspace then
@@ -272,7 +278,8 @@ end
 --    Only panels that could take the keyboard count: a message, the volume or a label comes and goes without a trace.
 local behind   -- address of the window opened last while a panel had the keyboard
 local took = {}     -- address -> true: open panels that could take the keyboard (many let go of it before they close)
-local round, press = 0, {}
+local round, press = 0, NXWM.press or {}
+NXWM.press = press
 local function panel()     -- a panel, menu or list that takes keys is open
     local any = false
     for _, l in ipairs(hl.get_layers()) do

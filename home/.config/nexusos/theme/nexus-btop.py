@@ -16,6 +16,7 @@ CONF = os.path.join(HOME, ".config/btop/btop.conf")
 
 
 def write_if_changed(path, text):
+    path = os.path.realpath(path)       # a link (dotfiles folder) stays a link
     try:
         if open(path, encoding="utf-8").read() == text:
             return False
@@ -23,10 +24,14 @@ def write_if_changed(path, text):
         pass
     d = os.path.dirname(path); os.makedirs(d, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix="." + os.path.basename(path) + ".", dir=d)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(text); f.flush(); os.fsync(f.fileno())
-    os.chmod(tmp, 0o644)
-    os.replace(tmp, path)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text); f.flush(); os.fsync(f.fileno())
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, path)
+    except BaseException:       # a full disk
+        os.unlink(tmp)
+        raise
     return True
 
 

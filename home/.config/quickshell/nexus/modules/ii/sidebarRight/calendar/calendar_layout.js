@@ -1,4 +1,4 @@
-const weekDays = [ // The week starts on Monday
+const weekDays = [
     { day: 'Mo', today: 0 },
     { day: 'Tu', today: 0 },
     { day: 'We', today: 0 },
@@ -59,9 +59,9 @@ function getDateInXMonthsTime(x) {
     return targetDate;
 }
 
-function getCalendarLayout(dateObject, highlight) {
+function getCalendarLayout(dateObject, highlight, weekStart) { // weekStart: 0 = Sunday
     if (!dateObject) dateObject = new Date();
-    const weekday = (dateObject.getDay() + 6) % 7; // The week starts on Monday
+    const weekday = (dateObject.getDay() - weekStart + 7) % 7;
     const day = dateObject.getDate();
     const month = dateObject.getMonth() + 1;
     const year = dateObject.getFullYear();

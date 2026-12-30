@@ -10,7 +10,7 @@ If you do not know the answer, simply say 'No info available'. \
 Only respond for the appropriate case and use as little text as possible.\
 The content:"
 
-first_loaded_model=$("$(dirname "$0")/show-loaded-ollama-models.sh" -j | jq -r '.[0].model' 2>/dev/null) || first_loaded_model=""
+first_loaded_model=$("$(dirname "$0")/show-loaded-ollama-models.sh" -j | jq -r '.[0].model // empty' 2>/dev/null) || first_loaded_model=""
 model=${first_loaded_model:-"llama3.2"}
 
 # Parse command-line arguments
@@ -34,7 +34,7 @@ prompt_json=$(jq -n --arg system_prompt "$SYSTEM_PROMPT" --arg content "$content
 # Make the API call with the specified or default model
 api_payload=$(jq -n --arg model "$model" --argjson prompt "$prompt_json" --argjson stream false \
     '{model: $model, prompt: $prompt, stream: $stream}')
-response=$(curl -s http://localhost:11434/api/generate --data-binary @- <<< "$api_payload" | jq -r '.response // empty' 2>/dev/null)
+response=$(curl -s --max-time 120 http://localhost:11434/api/generate --data-binary @- <<< "$api_payload" | jq -r '.response // empty' 2>/dev/null)
 [ -n "$response" ] || { say "No answer" "Ollama does not run, or the model $model is not installed."; exit 1; }
 
 # Check if content is a single line and no longer than 30 characters

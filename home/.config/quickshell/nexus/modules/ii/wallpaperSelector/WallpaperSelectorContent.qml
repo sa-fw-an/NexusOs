@@ -14,13 +14,18 @@ MouseArea {
     property int columns: 4
     property real previewCellAspectRatio: 4 / 3
     property bool useDarkMode: Appearance.m3colors.darkmode
-    property bool online: GlobalStates.wallpaperSelectorOnline // the online collection instead of a folder
+    readonly property bool online: GlobalStates.wallpaperSelectorOnline // the online collection instead of a folder
     readonly property var view: online ? collection.item : grid
 
+    // the size ThumbnailImage asks for: in the screen's own pixels, and known only once the grid has its width
+    readonly property string thumbnailSize: {
+        const margin = (Appearance.sizes.wallpaperSelectorItemMargins + Appearance.sizes.wallpaperSelectorItemPadding) * 2;
+        const dpr = (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1;
+        return grid.cellWidth <= margin ? "" : Images.thumbnailSizeNameForDimensions((grid.cellWidth - margin) * dpr, (grid.cellHeight - margin) * dpr);
+    }
+    onThumbnailSizeChanged: root.updateThumbnails()
     function updateThumbnails() {
-        const totalImageMargin = (Appearance.sizes.wallpaperSelectorItemMargins + Appearance.sizes.wallpaperSelectorItemPadding) * 2;
-        const thumbnailSizeName = Images.thumbnailSizeNameForDimensions(grid.cellWidth - totalImageMargin, grid.cellHeight - totalImageMargin);
-        Wallpapers.generateThumbnail(thumbnailSizeName);
+        if (root.thumbnailSize !== "") Wallpapers.generateThumbnail(root.thumbnailSize);
     }
 
     Connections {
@@ -42,10 +47,13 @@ MouseArea {
     Component.onDestruction: Wallpapers.searchQuery = ""
 
     function handleFilePasting(event) {
-        const currentClipboardEntry = Cliphist.entries[0];
-        if (/^\d+\tfile:\/\/\S+/.test(currentClipboardEntry)) {
-            const url = StringUtils.cleanCliphistEntry(currentClipboardEntry);
-            Wallpapers.setDirectory(FileUtils.trimFileProtocol(decodeURIComponent(url)));
+        // the clipboard itself: the history cuts a long path, and puts several files on one line
+        const first = Quickshell.clipboardText.split(/\r?\n/)[0].trim();
+        if (/^(file:\/\/)?\//.test(first)) {
+            let path = FileUtils.trimFileProtocol(first);
+            if (first !== path) try { path = decodeURIComponent(path); } catch (e) {} // a "%" that is part of the name
+            GlobalStates.wallpaperSelectorOnline = false;
+            Wallpapers.setDirectory(path, true);
             event.accepted = true;
         } else {
             event.accepted = false; // No image, let text pasting proceed
@@ -62,10 +70,14 @@ MouseArea {
     acceptedButtons: Qt.BackButton | Qt.ForwardButton
     onPressed: event => {
         if (event.button === Qt.BackButton) {
-            Wallpapers.navigateBack();
-        } else if (event.button === Qt.ForwardButton) {
+            root.goBack();
+        } else if (event.button === Qt.ForwardButton && !root.online) {
             Wallpapers.navigateForward();
         }
+    }
+    function goBack() { // from the collection to the folder that was open, not one further in a folder nobody sees
+        if (root.online) GlobalStates.wallpaperSelectorOnline = false;
+        else Wallpapers.navigateBack();
     }
 
     Keys.onPressed: event => {
@@ -75,13 +87,13 @@ MouseArea {
         } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) { // Intercept Ctrl+V to handle "paste to go to" in pickers
             root.handleFilePasting(event);
         } else if (event.modifiers & Qt.AltModifier && event.key === Qt.Key_Up) {
-            Wallpapers.navigateUp();
+            if (!root.online) Wallpapers.navigateUp();
             event.accepted = true;
         } else if (event.modifiers & Qt.AltModifier && event.key === Qt.Key_Left) {
-            Wallpapers.navigateBack();
+            root.goBack();
             event.accepted = true;
         } else if (event.modifiers & Qt.AltModifier && event.key === Qt.Key_Right) {
-            Wallpapers.navigateForward();
+            if (!root.online) Wallpapers.navigateForward();
             event.accepted = true;
         } else if (event.key === Qt.Key_Left) {
             root.view?.moveSelection(-1);
@@ -105,7 +117,7 @@ MouseArea {
             filterField.forceActiveFocus();
             event.accepted = true;
         } else if (event.modifiers & Qt.ControlModifier && event.key === Qt.Key_L) {
-            addressBar.focusBreadcrumb();
+            if (!root.online) addressBar.focusBreadcrumb();
             event.accepted = true;
         } else if (event.key === Qt.Key_Slash) {
             filterField.forceActiveFocus();
@@ -223,7 +235,7 @@ MouseArea {
                                 right: parent.right
                             }
                             onClicked: {
-                                root.online = quickDirButton.modelData.online ?? false;
+                                GlobalStates.wallpaperSelectorOnline = quickDirButton.modelData.online ?? false;
                                 if (!root.online) Wallpapers.setDirectory(quickDirButton.modelData.path, true);
                             }
                             enabled: modelData.icon.length > 0
@@ -364,10 +376,6 @@ MouseArea {
                         boundsBehavior: Flickable.StopAtBounds
                         bottomMargin: extraOptions.implicitHeight
                         ScrollBar.vertical: StyledScrollBar {}
-
-                        Component.onCompleted: {
-                            root.updateThumbnails();
-                        }
 
                         function moveSelection(delta) {
                             currentIndex = Math.max(0, Math.min(grid.model.count - 1, currentIndex + delta));

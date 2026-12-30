@@ -172,8 +172,8 @@ ApiStrategy {
                     "type": "url_citation",
                     "start_index": citation.segment?.startIndex,
                     "end_index": citation.segment?.endIndex,
-                    "text": citation?.segment.text,
-                    "url": annotationSources[citation.groundingChunkIndices[0]]?.url,
+                    "text": citation.segment?.text,
+                    "url": annotationSources[citation.groundingChunkIndices?.[0]]?.url, // left out when no source fits
                     "sources": citation.groundingChunkIndices
                 }
             });

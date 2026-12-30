@@ -65,7 +65,7 @@ Item {
         else if (event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown) {
             const step = list.height * 0.8 * (event.key === Qt.Key_PageUp ? -1 : 1);
             list.follow = false;
-            list.contentY = Math.max(list.originY, Math.min(list.contentY + step, Math.max(list.originY, list.originY + list.contentHeight - list.height)));
+            list.contentY = Math.max(list.originY, Math.min(list.contentY + step, Math.max(list.originY, list.originY + list.contentHeight + list.bottomMargin - list.height)));
             event.accepted = true;
         }
     }

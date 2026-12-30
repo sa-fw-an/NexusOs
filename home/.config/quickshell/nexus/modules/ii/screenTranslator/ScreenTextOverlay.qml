@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 
 import qs
 import qs.modules.common
@@ -39,7 +40,7 @@ Item {
 
     Component.onCompleted: {
         if (GoogleCloud.tokenReady && GoogleCloud.tokenError) {
-            root.showError();
+            root.handleError("");
         }
         cloudVision.annotateImage(screenshotPath);
     }
@@ -154,6 +155,10 @@ Item {
             gcr.initializeWithData(outputData);
             root.visionParagraphs = gcr.coherentParagraphs;
             root.translationKeys = gcr.coherentParagraphs.map(p => p.text);
+            if (root.translationKeys.length === 0) {
+                root.handleError(Translation.tr("No text found on the screen"));
+                return;
+            }
             cloudTrans.translateStrings(root.translationKeys);
         }
     }
@@ -164,7 +169,11 @@ Item {
             root.handleError(msg);
         }
         onFinished: {
-            var values = outputData.translations.map(translation => translation.translatedText);
+            const values = (outputData?.translations ?? []).map(translation => translation.translatedText);
+            if (values.length === 0) {
+                root.handleError(Translation.tr("The translation did not arrive"));
+                return;
+            }
             const keys = root.translationKeys;
             root.translation = ({});
             for (var i = 0; i < keys.length; i++) {
@@ -178,6 +187,8 @@ Item {
 
     property real windowWidth: QsWindow.window.screen.width
     property real windowHeight: QsWindow.window.screen.height
+    // the boxes are in pixels of the picture, the window in logical ones
+    readonly property real pixelScale: Hyprland.monitorFor(QsWindow.window.screen)?.scale || 1
 
     StyledImage {
         id: screenshotImage
@@ -240,11 +251,13 @@ Item {
     component VisionBoundingBoxRect: Rectangle {
         required property var modelData
         property real scaleFactor: root.scaleFactor
-        property list<var> boundingVertices: modelData.boundingBox.vertices
+        property list<var> boundingVertices: modelData.boundingBox.vertices.map(v => ({ x: v.x ?? 0, y: v.y ?? 0 })) // a 0 is left out
         property real unscaledX: boundingVertices[0].x
         property real unscaledY: boundingVertices[0].y
-        property real unscaledWidth: boundingVertices[1].x - boundingVertices[0].x
-        property real unscaledHeight: boundingVertices[3].y - boundingVertices[0].y
+        // along the text: it may be turned
+        property real unscaledWidth: Math.hypot(dx, dy)
+        property real unscaledHeight: Math.hypot(boundingVertices[3].x - boundingVertices[0].x, boundingVertices[3].y - boundingVertices[0].y)
+        readonly property real placeScale: scaleFactor / root.pixelScale
         
         // Calculate rotation based on first two vertices (top-left to top-right)
         property real dx: boundingVertices[1].x - boundingVertices[0].x
@@ -256,15 +269,16 @@ Item {
             return angle;
         }
         
-        x: unscaledX * scaleFactor
-        y: unscaledY * scaleFactor
-        width: unscaledWidth * scaleFactor
-        height: unscaledHeight * scaleFactor
+        x: unscaledX * placeScale
+        y: unscaledY * placeScale
+        width: unscaledWidth * placeScale
+        height: unscaledHeight * placeScale
         radius: 4
     }
 
     component TextItem: VisionBoundingBoxRect {
         id: ti
+        required property int index
         // {"boundingPoly": {"vertices": [{"x": 536,"y": 236},{"x": 583,"y": 236},{"x": 583,"y": 262},{"x": 536,"y": 262}]},"description": "宮坂"}
         readonly property string text: modelData.text
         readonly property string translatedText: root.translate(text)
@@ -279,10 +293,14 @@ Item {
             active: ti.visible
             sourceComponent: MultiTurnProcess {
                 Component.onCompleted: {
+                    const xs = ti.boundingVertices.map(v => v.x), ys = ti.boundingVertices.map(v => v.y);
+                    const left = Math.max(0, Math.min(...xs)), top = Math.max(0, Math.min(...ys));
+                    // three at a time: a page of text has a hundred paragraphs, and each one starts Python
+                    const lock = `${Directories.screenshotTemp}/text-color-${ti.index % 3}.lock`;
                     runSequence([ //
                         [ //
                             "bash", "-c", //
-                            `magick ${StringUtils.shellSingleQuoteEscape(root.screenshotPath)} +repage -crop ${StringUtils.shellSingleQuoteEscape(ti.unscaledWidth)}x${StringUtils.shellSingleQuoteEscape(ti.unscaledHeight)}+${StringUtils.shellSingleQuoteEscape(ti.unscaledX)}+${StringUtils.shellSingleQuoteEscape(ti.unscaledY)} png:- | ${root.textColorDetectionScriptPath}`
+                            `exec 9>'${StringUtils.shellSingleQuoteEscape(lock)}'; flock 9; magick '${StringUtils.shellSingleQuoteEscape(root.screenshotPath)}' +repage -crop ${Math.max(...xs) - left}x${Math.max(...ys) - top}+${left}+${top} png:- | '${StringUtils.shellSingleQuoteEscape(root.textColorDetectionScriptPath)}'`
                         ],
                         (out => {
                             // keep the default colours when the detector fails (no JSON on stdout)

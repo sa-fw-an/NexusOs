@@ -45,7 +45,7 @@ Page {
 
         CardHeading { text: Tr.t("Output") }
         Repeater {
-            model: AudioService.outputs.length > 1 ? AudioService.outputs.slice(0, 6) : []
+            model: AudioService.outputs.length > 1 ? AudioService.outputs : []
             CardChoice {
                 required property var modelData
                 text: AudioService.nameOf(modelData)

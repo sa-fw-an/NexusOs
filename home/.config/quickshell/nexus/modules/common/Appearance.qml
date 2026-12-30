@@ -52,7 +52,10 @@ Singleton {
         depth: 0 // 2^0 = 1 color
         rescaleSize: 10
     }
-    property real wallpaperVibrancy: (wallColorQuant.colors[0]?.hslSaturation + wallColorQuant.colors[0]?.hslLightness) / 2
+    property real wallpaperVibrancy: { // no colour while the picture loads or when it is gone: not NaN, every layer is drawn with it
+        const c = wallColorQuant.colors[0];
+        return c ? (c.hslSaturation + c.hslLightness) / 2 : 0.5;
+    }
     property real autoBackgroundTransparency: { // y = 0.5768x^2 - 0.759x + 0.2896
         let x = wallpaperVibrancy
         let y = 0.5768 * (x * x) - 0.759 * (x) + 0.2896

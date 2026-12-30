@@ -17,7 +17,11 @@ MouseArea {
     implicitHeight: batteryProgress.implicitHeight
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
     cursorShape: Qt.PointingHandCursor
-    onClicked: if (!Config.options.bar.tooltips.clickToShow) Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "settings", "open", "Power"]) // there a click shows the details
+    function openPage() { Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "settings", "open", "Power"]); }
+    Accessible.role: Accessible.Button
+    Accessible.name: Translation.tr("Battery %1%").arg(Math.round(root.percentage * 100))
+    Accessible.onPressAction: root.openPage()
+    onClicked: if (!Config.options.bar.tooltips.clickToShow) root.openPage() // there a click shows the details
 
     ClippedProgressBar {
         id: batteryProgress

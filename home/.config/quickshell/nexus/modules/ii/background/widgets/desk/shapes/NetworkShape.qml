@@ -14,9 +14,10 @@ Item {
     property string tunnelHost: ""
     readonly property var d: HomeServerData
     readonly property bool online: !(d.netReady && d.httpCode >= 0) || d.online
-    readonly property real total: d.rxRate + d.txRate
+    readonly property real total: d.rateReady ? d.rxRate + d.txRate : 0
     readonly property real activity: Math.min(1, Math.log(1 + total / 1024) / Math.log(1 + 4096)) // 0 .. ~4 MB/s
     function split(bps) {
+        if (!d.rateReady) return { v: "--", u: "" }; // offline, or not measured yet
         const u = ["B/s", "KB/s", "MB/s", "GB/s"]; let i = 0;
         while (bps >= 1000 && i < u.length - 1) { bps /= 1000; i++; }
         return { v: i === 0 || bps >= 100 ? bps.toFixed(0) : bps.toFixed(1), u: u[i] };
@@ -59,7 +60,7 @@ Item {
             label: n.split(n.d.txRate).v
             caption: `↑ ${n.split(n.d.txRate).u}`
             fill: Kit.c.colSecondaryContainer; inkColor: Kit.c.colOnSecondaryContainer
-            tip: `upload ${n.d.formatRate(n.d.txRate)}` } }
+            tip: n.d.rateReady ? `upload ${n.d.formatRate(n.d.txRate)}` : "" } }
 
     // address: a rim bubble (hover for IP and hostname)
     OrbitPlace { cx: core.x + 100; cy: core.y + 100; radius: 108; angle: 140

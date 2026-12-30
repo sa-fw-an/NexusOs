@@ -56,8 +56,9 @@ Variants {
         property string wallpaperPath: wallpaperIsVideo ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath
         property bool wallpaperSafetyTriggered: {
             const enabled = Config.options.workSafety.enable.wallpaper;
-            const sensitiveWallpaper = (CF.StringUtils.stringListContainsSubstring(wallpaperPath.toLowerCase(), Config.options.workSafety.triggerCondition.fileKeywords));
-            const sensitiveNetwork = (CF.StringUtils.stringListContainsSubstring(Network.networkName.toLowerCase(), Config.options.workSafety.triggerCondition.networkNameKeywords));
+            const words = list => list.map(w => w.trim().toLowerCase()).filter(w => w !== "");
+            const sensitiveWallpaper = (CF.StringUtils.stringListContainsSubstring(wallpaperPath.toLowerCase(), words(Config.options.workSafety.triggerCondition.fileKeywords)));
+            const sensitiveNetwork = (CF.StringUtils.stringListContainsSubstring((Network.networkName ?? "").toLowerCase(), words(Config.options.workSafety.triggerCondition.networkNameKeywords)));
             return enabled && sensitiveWallpaper && sensitiveNetwork;
         }
         readonly property real parallaxRatio: bgRoot.remoteLite ? 1 : Config.options.background.parallax.workspaceZoom
@@ -127,6 +128,12 @@ Variants {
             // Clock position gets updated after zoom scale is updated
         }
 
+        // in the screen's own pixels; a texture wider than 8192 does not fit every graphics card (a panorama)
+        function decodeSize(w: real, h: real): size {
+            const k = Math.min(bgRoot.devicePixelRatio, 8192 / Math.max(1, w, h));
+            return Qt.size(Math.ceil(w * k), Math.ceil(h * k));
+        }
+
         // Wallpaper zoom scale
         function updateZoomScale() {
             // not without a name (magick then waits for a picture on its input, for ever); one at a time, the last one counts
@@ -138,12 +145,14 @@ Variants {
             id: getWallpaperSizeProc
             property string path: bgRoot.wallpaperPath
             onRunningChanged: if (!running && path !== bgRoot.wallpaperPath) Qt.callLater(bgRoot.updateZoomScale)
-            command: ["magick", "identify", "-ping", "-format", "%w %h", path] // -ping reads the header only (12 ms instead of 170 ms CPU for a 12 MB PNG, per screen and start)
+            command: ["magick", "identify", "-ping", "-format", "%w %h %[orientation]\\n", path] // -ping reads the header only (12 ms instead of 170 ms CPU for a 12 MB PNG, per screen and start)
             stdout: StdioCollector {
                 id: wallpaperSizeOutputCollector
                 onStreamFinished: {
                     const output = wallpaperSizeOutputCollector.text;
-                    const [width, height] = output.split(" ").map(Number);
+                    // a line per frame of an animated picture; a photo held upright says how it is turned
+                    const [w, h, turned] = output.split("\n")[0].trim().split(" ");
+                    const [width, height] = (/^(Left|Right)(Top|Bottom)$/.test(turned) ? [h, w] : [w, h]).map(Number);
                     const [screenWidth, screenHeight] = [bgRoot.screen.width, bgRoot.screen.height];
                     // a missing or unreadable file gives no size: 0/NaN here gave an Infinity scale and a NaN-sized
                     // wallpaper item (and NaN parallax). Use the screen size until a readable wallpaper is set.
@@ -226,8 +235,8 @@ Variants {
                 height: bgRoot.shownSize.width > 0 ? bgRoot.shownSize.height : bgRoot.scaledWallpaperHeight
                 // Decode at the displayed size, not the file size (a 2912x1632 PNG is ~19 MB decoded)
                 // and not in the next picture's shape while that one comes: the old file would be read again for nothing
-                pixels: bgRoot.changing && bgRoot.shownSize.width > 0 ? Qt.size(Math.ceil(bgRoot.shownSize.width), Math.ceil(bgRoot.shownSize.height))
-                    : Qt.size(Math.ceil(bgRoot.scaledWallpaperWidth), Math.ceil(bgRoot.scaledWallpaperHeight))
+                pixels: bgRoot.changing && bgRoot.shownSize.width > 0 ? bgRoot.decodeSize(bgRoot.shownSize.width, bgRoot.shownSize.height)
+                    : bgRoot.decodeSize(bgRoot.scaledWallpaperWidth, bgRoot.scaledWallpaperHeight)
             }
 
             // the next picture fades in over the one on screen; then `wallpaper` takes it over and this one is dropped
@@ -238,6 +247,7 @@ Variants {
                 asynchronous: true
                 cache: false
                 smooth: false
+                autoTransform: true
                 fillMode: Image.PreserveAspectCrop
                 // Its shape comes from the picture itself and it is asked for by the size it has to cover: with the size from
                 // getWallpaperSizeProc, which comes later, it was read a second time from the start
@@ -247,7 +257,7 @@ Variants {
                 height: fit > 0 ? implicitHeight * fit : cover.height
                 x: bgRoot.screen.width > width ? (bgRoot.screen.width - width) / 2 : -(width - bgRoot.screen.width) * wallpaper.usedFractionX
                 y: bgRoot.screen.height > height ? (bgRoot.screen.height - height) / 2 : -(height - bgRoot.screen.height) * wallpaper.usedFractionY
-                sourceSize: Qt.size(Math.ceil(cover.width), Math.ceil(cover.height))
+                sourceSize: bgRoot.decodeSize(cover.width, cover.height)
                 Binding on source { when: bgRoot.changing || bgRoot.early !== ""; value: CF.FileUtils.fileUrl(bgRoot.changing ? bgRoot.wallpaperPath : bgRoot.early); restoreMode: Binding.RestoreNone }
                 opacity: 0
                 retainWhileLoading: true

@@ -18,7 +18,6 @@ StyledText {
         enabled: t.morph && !t.cooling
         SequentialAnimation {
             alwaysRunToEnd: true
-            ScriptAction { script: { t.cooling = true; morphCooldown.restart(); } }
             ParallelAnimation {
                 NumberAnimation { target: t; property: "opacity"; to: 0; duration: Appearance.animation.motion.effect(90); easing.type: Easing.InCubic }
                 NumberAnimation { target: shift; property: "y"; to: -3; duration: Appearance.animation.motion.scaled(90); easing.type: Easing.InCubic }
@@ -29,6 +28,8 @@ StyledText {
                 NumberAnimation { target: t; property: "opacity"; to: 1; duration: Kit.med; easing.type: Easing.OutCubic }
                 NumberAnimation { target: shift; property: "y"; to: 0; duration: Kit.slow; easing.type: Easing.OutCubic }
             }
+            // last: a change while this runs would find the Behavior off, which stops it half faded
+            ScriptAction { script: { t.cooling = true; morphCooldown.restart(); } }
         }
     }
 }

@@ -72,14 +72,20 @@ Item {
                 title: (col.colData?.items.length ?? 0) > 0 ? `${col.colData?.title ?? ""}  ·  ${col.colData.items.length}` : (col.colData?.title ?? "")
                 color: root.overCol === col.index ? ColorUtils.mix(Appearance.colors.colCard, Appearance.colors.colPrimary, 0.9) : Appearance.colors.colCard
                 pad: 12
+                function takeKeys(id) { // for a card that the keys moved here
+                    const i = (col.colData?.items ?? []).findIndex(x => x.id === id);
+                    if (i < 0) return;
+                    cardList.positionViewAtIndex(i, ListView.Contain);
+                    cardList.itemAtIndex(i)?.takeKeys();
+                }
                 // the place for the card at y (in root's coordinates): before the first card whose middle is below it
                 function placeAt(id, y) {
                     const p = cardList.contentItem.mapFromItem(root, 0, y), items = (col.colData?.items ?? []).filter(x => x.id !== id);
-                    let n = 0;
-                    for (const it of items) {
-                        const i = col.colData.items.findIndex(x => x.id === it.id), d = cardList.itemAtIndex(i);
-                        if (d && p.y > d.y + d.height / 2) n++;
-                    }
+                    let n = 0; // the last card above it counts: a card scrolled far out of view has no item
+                    items.forEach((it, k) => {
+                        const d = cardList.itemAtIndex(col.colData.items.findIndex(x => x.id === it.id));
+                        if (d && p.y > d.y + d.height / 2) n = k + 1;
+                    });
                     return n;
                 }
                 function lineY() { // where the line for that place goes, in the list's coordinates
@@ -141,6 +147,19 @@ Item {
                         delegate: Item {
                             id: cardItem
                             required property string modelData
+                            required property int index
+                            function takeKeys() { cardRect.forceActiveFocus(Qt.TabFocusReason); }
+                            function moveBy(step) {
+                                if (col.index + step < 0 || col.index + step >= columns.count) return;
+                                const id = cardItem.card.id, to = columns.itemAt(col.index + step);
+                                Dashboard.moveCardBy(id, step);
+                                Qt.callLater(to.takeKeys, id);
+                            }
+                            function removeByKey() { // the keys go to the card that takes its place
+                                const next = cardList.itemAtIndex(cardItem.index + 1) ?? cardList.itemAtIndex(cardItem.index - 1);
+                                Dashboard.removeCard(cardItem.card.id);
+                                next?.takeKeys();
+                            }
                             readonly property var found: (col.colData?.items ?? []).find(x => x.id === cardItem.modelData) ?? null
                             property var card: cardItem.found ?? ({ id: cardItem.modelData, text: "" })
                             onFoundChanged: if (cardItem.found) cardItem.card = cardItem.found // a card on its way out keeps its words
@@ -165,7 +184,7 @@ Item {
                                 const titles = Dashboard.kanban.map(c => c.title);
                                 const moves = [];
                                 for (let c = 0; c < titles.length; c++)
-                                    if (c !== col.index) moves.push({ icon: c < col.index ? "arrow_back" : "arrow_forward", label: Translation.tr("Move to %1").arg(titles[c]), act: () => Dashboard.moveCard(id, c) });
+                                    if (c !== col.index) moves.push({ icon: (c < col.index) !== Translation.rightToLeft ? "arrow_back" : "arrow_forward", label: Translation.tr("Move to %1").arg(titles[c]), act: () => Dashboard.moveCard(id, c) });
                                 ctxMenu.open([{ icon: "edit", label: Translation.tr("Edit"), act: () => cardItem.startEdit() }].concat(moves)
                                     .concat([{ icon: "delete", label: Translation.tr("Delete"), danger: true, act: () => Dashboard.removeCard(id) }]), p.x, p.y);
                             }
@@ -175,7 +194,7 @@ Item {
                                 id: cardRect
                                 property string cardId: cardItem.card.id
                                 width: cardItem.width
-                                height: Math.max(44, cardText.implicitHeight + 24)
+                                height: Math.max(44, (cardItem.editing ? editor.contentHeight : cardText.implicitHeight) + 24)
                                 radius: Appearance.rounding.verysmall
                                 color: hand.active ? Appearance.m3colors.m3surfaceContainerHighest : Appearance.m3colors.m3surfaceContainerHigh
                                 HoverLayer { hovered: (dragArea.containsMouse || delMouse.containsMouse) && !hand.active && !cardItem.editing; pressed: dragArea.pressed && !hand.active }
@@ -260,13 +279,18 @@ Item {
                                 // keyboard: Tab reaches a card; Ctrl+←/→ moves it, Enter / F2 edits, Delete removes,
                                 // the menu key opens the menu
                                 activeFocusOnTab: true
+                                Accessible.role: Accessible.ListItem
+                                Accessible.name: cardItem.card.text
+                                Accessible.focusable: true
+                                Accessible.onPressAction: cardItem.startEdit()
+                                onActiveFocusChanged: if (activeFocus && !hand.active && !cardRect.homing) cardList.positionViewAtIndex(cardItem.index, ListView.Contain)
                                 Keys.onPressed: event => {
                                     if (cardItem.editing) return;
                                     const ctrl = event.modifiers & Qt.ControlModifier;
-                                    if (ctrl && event.key === Qt.Key_Left) Dashboard.moveCardBy(cardItem.card.id, -1);
-                                    else if (ctrl && event.key === Qt.Key_Right) Dashboard.moveCardBy(cardItem.card.id, 1);
+                                    if (ctrl && event.key === Qt.Key_Left) cardItem.moveBy(Translation.rightToLeft ? 1 : -1);
+                                    else if (ctrl && event.key === Qt.Key_Right) cardItem.moveBy(Translation.rightToLeft ? -1 : 1);
                                     else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_F2) cardItem.startEdit();
-                                    else if (event.key === Qt.Key_Delete) Dashboard.removeCard(cardItem.card.id);
+                                    else if (event.key === Qt.Key_Delete) cardItem.removeByKey();
                                     else if (event.key === Qt.Key_Menu) cardItem.openMenu(cardRect.width / 2, cardRect.height / 2);
                                     else return;
                                     event.accepted = true;
@@ -291,8 +315,11 @@ Item {
                                         selectedTextColor: Appearance.colors.colOnSelected
                                         font.family: Appearance.font.family.main
                                         font.pixelSize: Appearance.font.pixelSize.smallie
-                                        onAccepted: cardItem.keep()
-                                        Keys.onEscapePressed: event => { cardItem.editing = false; event.accepted = true; }
+                                        // handled here, so Enter does not also open the card again
+                                        function finish() { cardItem.keep(); cardItem.takeKeys(); }
+                                        Keys.onReturnPressed: editor.finish()
+                                        Keys.onEnterPressed: editor.finish()
+                                        Keys.onEscapePressed: event => { cardItem.editing = false; cardItem.takeKeys(); event.accepted = true; }
                                         onActiveFocusChanged: if (!activeFocus) cardItem.keep()
                                     }
                                 }
@@ -352,13 +379,23 @@ Item {
                 font.pixelSize: Appearance.font.pixelSize.smallie
             }
             Rectangle {
+                id: undoButton
+                function press() { undoBar.shown = false; Dashboard.undoRemove(); }
+                activeFocusOnTab: undoBar.shown
+                Accessible.role: Accessible.Button
+                Accessible.name: undoText.text
+                Accessible.onPressAction: undoButton.press()
+                Keys.onReturnPressed: undoButton.press()
+                Keys.onEnterPressed: undoButton.press()
+                Keys.onSpacePressed: undoButton.press()
+                FocusRing { show: undoButton.activeFocus }
                 implicitWidth: undoText.implicitWidth + 16
                 implicitHeight: Appearance.room(28)
                 radius: Appearance.rounding.verysmall
                 color: "transparent"
                 HoverLayer { hovered: undoMouse.containsMouse; pressed: undoMouse.pressed; tint: Appearance.m3colors.m3inverseOnSurface }
                 StyledText { id: undoText; anchors.centerIn: parent; text: Translation.tr("Undo"); color: Appearance.m3colors.m3inversePrimary; font.pixelSize: Appearance.font.pixelSize.smallie; font.weight: Font.Medium }
-                MouseArea { id: undoMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { undoBar.shown = false; Dashboard.undoRemove(); } }
+                MouseArea { id: undoMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: undoButton.press() }
             }
         }
     }

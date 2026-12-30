@@ -41,6 +41,7 @@ Singleton {
         property bool canReply: notification?.hasInlineReply ?? false
         property string replyPlaceholder: `${notification?.hints?.["x-kde-reply-placeholder-text"] ?? ""}` || Translation.tr("Reply")
         property bool popup: false
+        property bool counted: false // it is one of `unread`
         property bool held: false // came while nobody could see it (see `away`)
         property bool passing: false // held, and meant for a moment only (a new song): stays in the list, is not counted
         property string kind: `${notification?.hints?.category ?? ""}`
@@ -158,7 +159,7 @@ Singleton {
         if (root.silentSince <= 0) return;
         const since = root.silentSince;
         root.silentSince = 0;
-        const missed = root.list.filter(n => n && (n.time ?? 0) >= since && n.time > root.lastReadAt && !root.isMuted(n.appName)).length; // as the bar counts
+        const missed = root.list.filter(n => n && n.counted && n.time >= since).length; // as the bar counts
         if (missed > 0) root.quietSummary(missed);
     }
 
@@ -598,8 +599,9 @@ Singleton {
     }
 
     function groupsForList(list) {
-        const groups = {};
+        const groups = Object.create(null); // a program may be called "constructor"
         list.forEach((notif) => {
+            if (!notif) return; // as in onListChanged
             if (!groups[notif.appName]) {
                 groups[notif.appName] = {
                     appName: notif.appName,
@@ -662,7 +664,10 @@ Singleton {
             // Popup (apps muted in Settings > Notifications only go to the list)
             // Do Not Disturb still counts it as waiting (the bar badge, the lock screen count): only an
             // open list reads it at once (macOS / GNOME keep missed banners badged while DND is on)
-            if (!root.listInhibited && !root.isMuted(notification.appName)) root.unread++;
+            if (!root.listInhibited && !root.isMuted(notification.appName)) {
+                newNotifObject.counted = true;
+                root.unread++;
+            }
             if (root.dark || root.holds(newNotifObject)) root.keep(newNotifObject);
             else if (!root.inhibitedFor(newNotifObject) && !root.isMuted(notification.appName) && root.wantsPopup(newNotifObject)) root.popUp(newNotifObject);
             // a transient notification (hint "transient": volume / media / "copied" toasts) that only got the island
@@ -674,18 +679,18 @@ Singleton {
         }
     }
 
-    // `unread` feeds the bar badge and the lock screen: each entry newer than the last read-all that leaves the list
-    // takes its count with it.
+    // `unread` feeds the bar badge and the lock screen: each entry that was counted takes its count with it when it leaves
+    // the list. One that came while the list was open or its app was muted was never counted.
     property double lastReadAt: 0
     function markAllRead() {
         root.unread = 0;
         root.waitingCards = [];
         if (root.list.some(n => n?.held)) root.save();
-        root.list.forEach(n => { if (n) n.held = false; });
+        root.list.forEach(n => { if (n) n.held = n.counted = false; });
         root.lastReadAt = Date.now();
     }
     function forgetUnread(objs) {
-        const n = objs.filter(x => x && (x.time ?? 0) > root.lastReadAt && !root.isMuted(x.appName)).length;
+        const n = objs.filter(x => x?.counted).length;
         if (n > 0) root.unread = Math.max(0, root.unread - n);
     }
 
@@ -873,8 +878,13 @@ esac`, "nexus-notif", verb, n.nexusFile, Act.tool]);
         if (notifServerIndex !== -1) {
             const notifServerNotif = notifServer.trackedNotifications.values[notifServerIndex];
             const action = notifServerNotif.actions.find((action) => action.identifier === notifIdentifier);
+            const stays = action && notifServerNotif.resident; // "Next" of a music player: the message goes on after it
             action?.invoke()
             if (action && notifIdentifier === "default") root.opening();
+            if (stays) {
+                if (notifIdentifier === "default") root.timeoutNotification(id); // the card goes, the entry stays in the list
+                return;
+            }
         } 
         else {
             console.log("Notification not found in server: " + id)
@@ -925,7 +935,8 @@ esac`, "nexus-notif", verb, n.nexusFile, Act.tool]);
                     "appIcon": notif.appIcon,
                     "appName": notif.appName,
                     "body": notif.body,
-                    "image": notif.image,
+                    // a picture that was sent along lived in the shell before; its number now belongs to another message's picture
+                    "image": /^image:\/\/(qsimage|qspixmap)\//.test(notif.image ?? "") ? "" : notif.image,
                     "summary": notif.summary,
                     "time": notif.time,
                     "urgency": notif.urgency,

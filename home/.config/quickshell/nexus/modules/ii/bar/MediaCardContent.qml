@@ -172,6 +172,13 @@ Item {
                         delegate: Rectangle {
                             id: startApp
                             required property var modelData
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: Translation.tr("Open %1").arg(startApp.modelData.name)
+                            Accessible.onPressAction: startApp.act()
+                            Keys.onPressed: event => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key)) { startApp.act(); event.accepted = true; } }
+                            FocusRing { show: startApp.activeFocus }
+                            function act() { MediaIsland.launch(startApp.modelData); }
                             implicitHeight: Appearance.sizes.controlHeight
                             implicitWidth: startRow.named ? startIcon.width + startName.implicitWidth + 22 : Appearance.sizes.controlHeight
                             radius: Appearance.rounding.verysmall
@@ -201,7 +208,7 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: MediaIsland.launch(startApp.modelData)
+                                onClicked: startApp.act()
                             }
                             PopupToolTip { extraVisibleCondition: startMouse.containsMouse && !startRow.named; text: Translation.tr("Open %1").arg(startApp.modelData.name) }
                         }
@@ -293,7 +300,7 @@ Item {
                 onCommit: v => MediaIsland.setVolume(v >= 1 ? Math.max(1, MediaIsland.volume) : v) // the end of the slider does not turn a louder one down
             }
             StyledText {
-                Layout.preferredWidth: 38
+                Layout.preferredWidth: Appearance.room(38)
                 horizontalAlignment: Text.AlignRight
                 text: `${Math.round(MediaIsland.volume * 100)}%`
                 color: win.colSub
@@ -325,7 +332,7 @@ Item {
     Rectangle { // music apps overflow menu (a plain object: hot reload cannot add new inline types)
         id: appsMenu
         property bool shown: false
-        readonly property point anchorPos: moreButton.mapToItem(win, 0, 0)
+        readonly property point anchorPos: { void [appsMenu.shown, column.height]; return moreButton.mapToItem(win, 0, 0); } // where the button is now: a second player moves everything down
         width: 200
         height: appsMenuCol.implicitHeight + 12
         x: Math.min(win.width - width - 12, anchorPos.x + moreButton.width - width)
@@ -356,6 +363,13 @@ Item {
                 delegate: Rectangle {
                     id: appRow
                     required property var modelData
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: appRow.modelData.name
+                    Accessible.onPressAction: appRow.act()
+                    Keys.onPressed: event => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key)) { appRow.act(); event.accepted = true; } }
+                    FocusRing { show: appRow.activeFocus }
+                    function act() { appsMenu.shown = false; MediaIsland.launch(appRow.modelData); }
                     Layout.fillWidth: true
                     implicitHeight: 34
                     radius: Appearance.rounding.verysmall // a menu row, not a pill
@@ -384,7 +398,7 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: { appsMenu.shown = false; MediaIsland.launch(appRow.modelData); }
+                        onClicked: appRow.act()
                     }
                 }
             }
@@ -552,6 +566,14 @@ Item {
         id: bubble
         required property var modelData
         readonly property bool current: bubble.modelData ? bubble.modelData === win.player : true
+        activeFocusOnTab: !!bubble.modelData
+        Accessible.role: Accessible.RadioButton
+        Accessible.name: bubbleName.text
+        Accessible.checked: bubble.current
+        Accessible.onPressAction: bubble.act()
+        Keys.onPressed: event => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key)) { bubble.act(); event.accepted = true; } }
+        FocusRing { show: bubble.activeFocus }
+        function act() { if (bubble.modelData) MprisController.setActivePlayer(bubble.modelData); }
         readonly property bool playing: bubble.modelData ? bubble.modelData.isPlaying : AudioLevels.flowing
         implicitHeight: 26
         implicitWidth: bubbleRow.implicitWidth + 22
@@ -573,6 +595,7 @@ Item {
                 color: bubble.playing ? win.colAccent : Appearance.colors.colOutline
             }
             StyledText {
+                id: bubbleName
                 text: bubble.modelData ? MediaIsland.playerName(bubble.modelData) : (AudioLevels.streamApp || Translation.tr("No player"))
                 Layout.maximumWidth: 160 // a long player name elides instead of widening the bubble
                 elide: Text.ElideRight
@@ -585,7 +608,7 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: bubble.modelData ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onClicked: if (bubble.modelData) MprisController.setActivePlayer(bubble.modelData)
+            onClicked: bubble.act()
         }
         PopupToolTip { // which track each tab is (two "Brave" tabs looked the same)
             extraVisibleCondition: bubbleMouse.containsMouse && !!bubble.modelData && (bubble.modelData?.trackTitle ?? "") !== ""
@@ -709,6 +732,13 @@ Item {
 
     component OutputButton: Rectangle {
         id: out
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: `${Translation.tr("Output")}, ${outName.text}`
+        Accessible.onPressAction: out.act()
+        Keys.onPressed: event => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key)) { out.act(); event.accepted = true; } }
+        FocusRing { show: out.activeFocus }
+        function act() { appsMenu.shown = false; outputMenu.shown = !outputMenu.shown; }
         implicitHeight: Appearance.sizes.controlHeight - 2
         implicitWidth: Math.min(170, outRow.implicitWidth + 24)
         radius: Appearance.rounding.verysmall // a Settings combo box, not a pill
@@ -732,6 +762,7 @@ Item {
             }
             StyledText {
                 Layout.fillWidth: true
+                id: outName
                 Layout.maximumWidth: 120
                 elide: Text.ElideRight
                 text: Audio.sink ? win.deviceName(Audio.sink) : Translation.tr("Output")
@@ -753,14 +784,14 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: { appsMenu.shown = false; outputMenu.shown = !outputMenu.shown; }
+            onClicked: out.act()
         }
     }
 
     component OutputMenu: Rectangle {
         id: menu
         property bool shown: false
-        readonly property point anchorPos: outputButton.mapToItem(win, 0, 0)
+        readonly property point anchorPos: { void [menu.shown, column.height]; return outputButton.mapToItem(win, 0, 0); }
         width: 240
         height: menuCol.implicitHeight + 12
         x: Math.min(win.width - width - 12, anchorPos.x + outputButton.width - width)
@@ -789,6 +820,13 @@ Item {
                     id: dev
                     required property var modelData
                     readonly property bool current: Audio.sink === dev.modelData
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: win.deviceName(dev.modelData)
+                    Accessible.onPressAction: dev.act()
+                    Keys.onPressed: event => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key)) { dev.act(); event.accepted = true; } }
+                    FocusRing { show: dev.activeFocus }
+                    function act() { Audio.setDefaultSink(dev.modelData); menu.shown = false; }
                     Layout.fillWidth: true
                     implicitHeight: 34
                     radius: Appearance.rounding.verysmall // a menu row, not a pill
@@ -817,10 +855,7 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            Audio.setDefaultSink(dev.modelData);
-                            menu.shown = false;
-                        }
+                        onClicked: dev.act()
                     }
                 }
             }

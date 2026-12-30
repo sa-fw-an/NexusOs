@@ -20,7 +20,7 @@ Page {
         symbol: controls.volumeIcon
         value: controls.muted ? 0 : controls.volume
         name: Translation.tr("Volume")
-        onMoved: v => { if (controls.sound) { controls.sound.muted = false; controls.sound.volume = v; } }
+        onMoved: v => { Audio.setLevel(controls.sound, v); }
         onPressedIcon: Audio.toggleMute()
     }
     Slider {

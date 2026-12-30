@@ -1,5 +1,6 @@
 import qs.services
 import qs.modules.common
+import qs.modules.common.act
 import qs.modules.common.widgets
 import qs
 import QtQuick
@@ -10,7 +11,7 @@ QuickToggleButton {
     buttonIcon: Network.offAsked ? "warning" : Network.materialSymbol
     onClicked: Network.toggleWifi()
     altAction: () => {
-        Quickshell.execDetached(["bash", "-c", `${Network.ethernet ? Config.options.apps.networkEthernet : Config.options.apps.network}`])
+        Act.shell(Network.ethernet ? Config.options.apps.networkEthernet : Config.options.apps.network, Translation.tr("Couldn't open the network settings"))
         GlobalStates.sidebarRightOpen = false
     }
     StyledToolTip {

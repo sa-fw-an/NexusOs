@@ -59,6 +59,10 @@ Scope {
         function onScreenLockedChanged() { if (GlobalStates.screenLocked) { root.chosen = ""; root.close(); } }
         function onSessionOpenChanged() { if (GlobalStates.sessionOpen) root.close(); }
         function onCheatsheetOpenChanged() { if (GlobalStates.cheatsheetOpen) root.close(); }
+        function onOverlayOpenChanged() { if (GlobalStates.overlayOpen) root.close(); }
+        function onSidebarLeftOpenChanged() { if (GlobalStates.sidebarLeftOpen) root.close(); }
+        function onSidebarRightOpenChanged() { if (GlobalStates.sidebarRightOpen) root.close(); }
+        function onMediaControlsOpenChanged() { if (GlobalStates.mediaControlsOpen) root.close(); }
         function onSetupSwitcherOpenChanged() { if (GlobalStates.setupSwitcherOpen) root.close(); }
         function onWallpaperSelectorOpenChanged() { if (GlobalStates.wallpaperSelectorOpen) root.close(); }
     }
@@ -175,7 +179,7 @@ Scope {
         function toggle(): void { root.toggle(); }
         function open(): void { root.open(); }
         function close(): void { root.close(); }
-        function page(name: string): void { root.pageName = name; root.open(); }
+        function page(name: string): void { if (GlobalStates.screenLocked) return; root.pageName = name; root.open(); }
     }
     GlobalShortcut {
         name: "guideToggle"

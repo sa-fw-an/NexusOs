@@ -142,7 +142,7 @@ Scope {
                     else if (k === Qt.Key_Right || k === Qt.Key_Down || k === Qt.Key_Tab) root.step(1);
                     else if (k === Qt.Key_Left || k === Qt.Key_Up || k === Qt.Key_Backtab) root.step(-1);
                     else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) root.apply();
-                    else if (k >= Qt.Key_1 && k <= Qt.Key_4) { root.sel = k - Qt.Key_1; root.apply(); }
+                    else if (k >= Qt.Key_1 && k <= Qt.Key_4) { if (root.usable(k - Qt.Key_1)) { root.sel = k - Qt.Key_1; root.apply(); } }
                     else return;
                     event.accepted = true;
                 }
@@ -211,6 +211,9 @@ Scope {
                                 implicitWidth: linkRow.implicitWidth + 16
                                 implicitHeight: 28
                                 radius: Appearance.rounding.verysmall
+                                Accessible.role: Accessible.Button
+                                Accessible.name: Translation.tr("Display settings…")
+                                Accessible.onPressAction: DisplayMode.openSettings()
                                 color: linkMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
                                 RowLayout {
                                     id: linkRow

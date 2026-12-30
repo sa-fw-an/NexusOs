@@ -5,6 +5,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.services
 import qs.modules.common
+import qs.modules.common.widgets.states
 
 /**
  * The four display modes (Laptop screen only / Duplicate / Extend / Second screen only) as tiles
@@ -45,6 +46,21 @@ Item {
                 readonly property bool isPending: DisplayMode.pendingMode === modelData.id
                 readonly property bool selected: root.selectedIndex === index
                 readonly property bool marked: isPending || (isCurrent && !DisplayMode.confirming)
+
+                // Super+P moves its own selection with the arrows; on a page each tile is a Tab stop
+                activeFocusOnTab: root.selectedIndex < 0 && !tile.disabled
+                Keys.onPressed: event => {
+                    if (![Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key) || !tile.activeFocus) return;
+                    if (!event.isAutoRepeat && !tile.disabled) root.activated(tile.modelData.id);
+                    event.accepted = true;
+                }
+                Accessible.role: Accessible.RadioButton
+                Accessible.name: Translation.tr(tile.modelData.label)
+                Accessible.description: tile.reason
+                Accessible.checkable: true
+                Accessible.checked: tile.isCurrent
+                Accessible.onPressAction: if (!tile.disabled) root.activated(tile.modelData.id)
+                FocusRing { show: tile.activeFocus }
 
                 Layout.fillWidth: true
                 Layout.preferredWidth: root.tileWidth

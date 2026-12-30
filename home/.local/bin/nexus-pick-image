@@ -61,5 +61,7 @@ while True:
     name = chooser.get_filename() if chooser else None
     if r != Gtk.ResponseType.ACCEPT or (name and not os.path.isdir(name)): break
     if name: chooser.set_current_folder(name) # a folder: go into it; nothing chosen yet: stay open
-if r == Gtk.ResponseType.ACCEPT: print(name)
+if r == Gtk.ResponseType.ACCEPT:
+    sys.stdout.reconfigure(errors="surrogateescape") # a name from an old archive is not UTF-8
+    print(name)
 d.destroy()

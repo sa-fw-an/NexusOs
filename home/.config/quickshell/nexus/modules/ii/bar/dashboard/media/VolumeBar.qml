@@ -1,5 +1,6 @@
 import QtQuick
 import qs.modules.common
+import qs.modules.common.widgets.states
 import qs.services
 import qs.modules.common.functions
 import qs.modules.ii.background.widgets.place
@@ -8,6 +9,20 @@ import qs.modules.ii.background.widgets.place
 Rectangle {
     id: bar
     property var audio: null
+    property string label: ""
+    activeFocusOnTab: true // the arrows step 5 %, Page Up / Down 10 %, Home / End (as DashVSlider)
+    Accessible.role: Accessible.Slider
+    Accessible.name: `${bar.label} ${Math.round((bar.audio?.volume ?? 0) * 100)}%`
+    Accessible.onIncreaseAction: bar.step(0.05)
+    Accessible.onDecreaseAction: bar.step(-0.05)
+    FocusRing { show: bar.activeFocus }
+    function step(by) { if (bar.audio) Audio.slide(bar.audio, Math.max(0, Math.min(1, bar.audio.volume + by))); }
+    Keys.onPressed: event => {
+        const by = { [Qt.Key_Up]: 0.05, [Qt.Key_Right]: 0.05, [Qt.Key_Down]: -0.05, [Qt.Key_Left]: -0.05, [Qt.Key_PageUp]: 0.1, [Qt.Key_PageDown]: -0.1, [Qt.Key_Home]: -2, [Qt.Key_End]: 2 }[event.key];
+        if (!by || (event.modifiers & Qt.ControlModifier)) return; // Ctrl+Page Up / Down turn the pages of the Dashboard
+        bar.step(by);
+        event.accepted = true;
+    }
     implicitHeight: 8
     radius: 4
     color: Appearance.colors.colTrack

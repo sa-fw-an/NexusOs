@@ -3,6 +3,7 @@ import argparse
 import fcntl
 import re
 import os
+import sys
 import tempfile
 
 def format_value(value):
@@ -13,7 +14,7 @@ def format_value(value):
         float(value)
         return value
     except ValueError:
-        return f'"{value}"'
+        return '"' + value.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n') + '"'
 
 def build_nested_structure(key_parts, value):
     """Recursively build nested structure from key parts"""
@@ -117,8 +118,7 @@ def edit_locked(file_path, set_args, reset_args):
     except Exception as e:
         if temp_path and os.path.exists(temp_path):
             os.remove(temp_path)
-        print(f"Error saving file: {e}")
-        return
+        sys.exit(f"Error saving file: {e}")
         
     for key in reset_set:
         print(f"Removed '{key}' from '{file_path}'")

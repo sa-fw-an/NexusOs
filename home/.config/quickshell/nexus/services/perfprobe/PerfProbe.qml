@@ -55,7 +55,8 @@ Scope {
         // prints "pss rss threads private"; appends a log line when a label is given
         command: ["sh", "-c", 'p=$PPID; pss=$(awk \'/^Pss:/{print $2}\' /proc/$p/smaps_rollup); rss=$(awk \'/^VmRSS:/{print $2}\' /proc/$p/status); '
             + 'th=$(awk \'/^Threads:/{print $2}\' /proc/$p/status); own=$(awk \'/^(RssAnon|VmSwap):/{s += $2} END{print s}\' /proc/$p/status); echo "$pss $rss $th $own"; '
-            + '[ -n "$2" ] && mkdir -p "$1" && printf "%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n" "$(date "+%F %T")" "$2" "$pss" "$rss" "$th" "$own" >> "$1/shell-mem.tsv"',
+            + '[ -n "$2" ] && mkdir -p "$1" && printf "%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n" "$(date "+%F %T")" "$2" "$pss" "$rss" "$th" "$own" >> "$1/shell-mem.tsv" '
+            + '&& [ "$(wc -l < "$1/shell-mem.tsv")" -gt 4000 ] && tail -n 2000 "$1/shell-mem.tsv" > "$1/shell-mem.tmp" && mv -f "$1/shell-mem.tmp" "$1/shell-mem.tsv"',
             "sh", probe.memDir, probe.pendingLabel]
         property bool regular: false // one of the regular looks, not a line for the log or an ipc call
         stdout: StdioCollector {

@@ -2,9 +2,13 @@ import QtQuick
 import Quickshell.Io
 
 // Runs commands asynchronously: runner.run(["cmd", "arg"], (exitCode, stdout, stderr) => {})
+// act() is for what changes something: it goes on when the page is left, and a failure is told then
 Item {
     id: root
     visible: false
+    readonly property var life: ({ on: true })
+    Component.onDestruction: root.life.on = false
+    function act(cmd, cb, env) { Jobs.run(cmd, cb, env, root.life); }
     function run(cmd, cb, env) {
         const p = procComp.createObject(root, { command: cmd, environment: env ?? {} });
         p.cb = cb ?? null;

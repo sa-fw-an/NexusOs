@@ -68,7 +68,7 @@ Singleton {
                 case "linuxmint":
                 case "ubuntu":
                 case "zorin":
-                case "popos": distroIcon = "ubuntu-symbolic"; break;
+                case "pop": distroIcon = "ubuntu-symbolic"; break;
                 case "debian":
                 case "raspbian":
                 case "kali": distroIcon = "debian-symbolic"; break;

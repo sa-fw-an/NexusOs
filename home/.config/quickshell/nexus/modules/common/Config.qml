@@ -282,11 +282,11 @@ Singleton {
                 }
                 property list<string> screenList: [] // List of names, like "eDP-1", find out with 'hyprctl monitors' command
                 property JsonObject utilButtons: JsonObject {
-                    property bool showScreenSnip: true
+                    property bool showScreenSnip: false
                     property bool showColorPicker: false
                     property bool showMicToggle: false
                     property bool showKeyboardToggle: true
-                    property bool showDarkModeToggle: true
+                    property bool showDarkModeToggle: false
                     property bool showPerformanceProfileToggle: false
                     property bool showScreenRecord: false
                 }
@@ -459,7 +459,9 @@ Singleton {
             }
 
             property JsonObject dashboard: JsonObject {
-                property list<string> tiles: ["wifi", "bluetooth", "night", "awake"] // quick toggles shown, in order (names: TileCatalog.qml)
+                property list<string> tiles: ["wifi", "bluetooth", "night", "awake", "dark", "snip"] // quick toggles shown, in order (names: TileCatalog.qml)
+                property list<string> pages: ["overview", "media", "clipboard", "system", "wallpapers"] // in the list at the left; the Overview is always there
+                property list<string> services: [] // your own services on the System page, e.g. "syncthing.service" (systemctl --user)
             }
 
             property JsonObject notifications: JsonObject {

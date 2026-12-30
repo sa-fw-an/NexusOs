@@ -3,6 +3,13 @@
 The newest changes first, then a quick tour of the main features. Open this any time from Spotlight: type **what's new**.
 Settings live in **Settings** (Spotlight: type the page name) or, where noted, in `~/.config/nexusos/config.json`.
 
+## New since 1.0.2
+
+- **Top bar**: only the desktops in the middle. Network, Bluetooth, battery, date and time are at the right, and everything else shows only when it matters.
+- **Dashboard**: opens in the corner under the clock, always at the same place. Dark mode, screenshot and waiting updates are in it now, not in the bar. **Settings › Top bar › Buttons** brings the buttons back.
+- **New Dashboard pages**: *Clipboard*, with everything you copied, and *System*, with load, heat, remote access, services and the programs that use the most. **Dashboard pages** in **Settings › Top bar** chooses which pages are in the list; Pins, Board and Weather are off at first.
+- **Reopen windows after a restart** also brings back full screen, minimised windows and the normal size of maximised ones. A terminal that opens by itself goes back to its place. The switch is in **Settings › Multitasking**.
+
 ## New in 1.0.2 (30 December 2026)
 
 - **Title bars**: one per window, the same everywhere an app allows it, also in apps you install later. Rest the pointer on a button to see what it does and its shortcut. While a window is maximised, the button shows that it restores.

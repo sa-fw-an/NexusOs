@@ -41,6 +41,7 @@ Singleton {
                         removed.add(j);
                     } else {
                         removed.add(i);
+                        break; // it is gone, so it hides no others
                     }
                 }
             }

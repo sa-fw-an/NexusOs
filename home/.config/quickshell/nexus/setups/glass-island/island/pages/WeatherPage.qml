@@ -7,7 +7,7 @@ import "../.."
 Page {
     id: root
     implicitHeight: sky.ready ? 232 : 90
-    Sky { id: sky }
+    Sky { id: sky; live: root.live }
     readonly property var hours: sky.hours.slice(0, Math.min(8, Math.floor(width / look.px(39)))) // fewer when "12 PM" gets wider with the text size
     Label { visible: !sky.ready; look: root.look; anchors.centerIn: parent; text: Translation.tr("No weather yet"); color: root.look.second }
     Item {

@@ -32,7 +32,8 @@ import Quickshell.Hyprland
  */
 Scope {
     id: root
-    property var focusedScreen: ActiveScreen.screen // the screen the user is on (incl. Remote Desktop), null-safe
+    property string screenName: "" // where it was opened: it does not follow the pointer to another screen
+    readonly property var focusedScreen: Quickshell.screens.find(s => s.name === root.screenName) ?? ActiveScreen.screen
     property bool preview: false        // dry run: never acts
     property string lastPreviewAction: ""
 
@@ -67,6 +68,7 @@ Scope {
         target: GlobalStates
         function onSessionOpenChanged() {
             if (!GlobalStates.sessionOpen) return;
+            root.screenName = ActiveScreen.name;
             root.loaded = true;
             SessionWarnings.refresh();
         }
@@ -269,6 +271,9 @@ Scope {
                     opacity: shown
                     clip: shown < 1
                     implicitWidth: moreRow.implicitWidth + 32
+                    Accessible.role: Accessible.Button
+                    Accessible.name: Translation.tr("Restart to firmware")
+                    Accessible.onPressAction: sessionRoot.press("firmware")
                     radius: Appearance.rounding.card
                     color: Appearance.colors.colCard
                     border.width: 1
@@ -304,12 +309,12 @@ Scope {
                 // status line: what is about to happen, or who would be cut off
                 StyledText {
                     Layout.alignment: Qt.AlignHCenter
-                    readonly property var armedItem: root.items.find(x => x.id === sessionRoot.armed)
+                    readonly property var armedItem: root.items.find(x => x.id === sessionRoot.armed) ?? (sessionRoot.armed === "firmware" ? { label: Translation.tr("Restart to firmware") } : undefined)
                     readonly property string remote: {
                         const parts = [];
                         if (cutsAll && RemoteSessions.ssh > 0) parts.push(RemoteSessions.ssh === 1 ? Translation.tr("1 SSH session") : Translation.tr("%1 SSH sessions").arg(RemoteSessions.ssh));
                         if ((cutsAll || at === "logout") && RemoteSessions.rdp > 0) parts.push(Translation.tr("Remote desktop"));
-                        return parts.length ? Translation.tr("%1 will be disconnected").arg(parts.join(" and ")) : "";
+                        return parts.length ? Translation.tr("%1 will be disconnected").arg(parts.join(` ${Translation.tr("and")} `)) : "";
                     }
                     // only for the buttons that cut a session: restart, shut down, firmware and sleep cut all of them, logging
                     // out ends Remote Desktop but not SSH, locking ends nothing. The line keeps its height, so the

@@ -85,7 +85,7 @@ Singleton {
             return Translation.tr("Yesterday");
 
         // Older dates
-        return Qt.locale().toString(messageTime, "d MMMM");
+        return Qt.locale().toString(messageTime, messageTime.getFullYear() === now.getFullYear() ? "d MMMM" : "d MMM yyyy");
     }
 
     function processNotificationBody(body, appName) {

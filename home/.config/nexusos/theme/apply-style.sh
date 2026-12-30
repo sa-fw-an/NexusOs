@@ -39,10 +39,12 @@ sync
 [[ -n "$QUIET" ]] || { [[ -n "$CHANGED" ]] && echo "$CHANGED"; }
 
 FAILED=""
+# the last call could not tell Hyprland (or never ran): the files are right already, so "changed" says nothing
+RETRY=""; [[ -f "$STATE/style.stamp" ]] || RETRY=1
 has() { grep -qx "changed $1" <<<"$CHANGED"; }
 
 # Hyprland: live, never a reload. The persisted file is required by custom/rules.lua for the next login.
-if has hypr || [[ -n "$FORCE" ]]; then
+if has hypr || [[ -n "$FORCE$RETRY" ]]; then
     if [[ -d "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hypr" ]] && command -v hyprctl >/dev/null; then
         export HYPRLAND_INSTANCE_SIGNATURE=${HYPRLAND_INSTANCE_SIGNATURE:-$(ls -t "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hypr" | head -1)}
         # (a customised NexusOS style has a generated file like any other style)

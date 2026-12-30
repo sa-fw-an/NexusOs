@@ -62,7 +62,7 @@ ShellRoot {
             appsForced = m === "apps"
             gridSel = -1
             if (mode) leaveMode()
-            else { input.text = ""; onQueryEdited("") }
+            else { input.text = ""; onQueryEdited(""); if (homeMode) loadClipHead() }
             return
         }
         // what is typed goes along: the same words in another list
@@ -164,9 +164,14 @@ ShellRoot {
     readonly property bool catching: root.osk !== null || root.oskButtons.length > 0
     function askOskButtons() {
         if (!oskInBar) { oskButtons = []; return }
-        run(["qs", "-c", "nexus", "ipc", "call", "osk", "buttons"], out => { let l = []; try { l = JSON.parse(out) } catch (e) {} root.oskButtons = Array.isArray(l) ? l : [] })
+        run(["timeout", "3", "qs", "-c", "nexus", "ipc", "call", "osk", "buttons"], out => { let l = []; try { l = JSON.parse(out) } catch (e) {} root.oskButtons = Array.isArray(l) ? l : [] })
     }
     function clickedOutside() { lastGrabClear = Date.now(); hide() }
+    // the screen it is open on is unplugged: nobody sees it, and the next Super+Space would only close it
+    Connections {
+        target: Quickshell
+        function onScreensChanged() { if (root.open && !Quickshell.screens.some(s => s.name === root.targetScreen?.name)) root.hide() }
+    }
     Timer { id: lidLook; interval: 700; onTriggered: { Hyprland.refreshMonitors(); premapCheck.restart() } }
     Timer { id: lidLookLate; interval: 2500; onTriggered: { Hyprland.refreshMonitors(); premapCheck.restart() } }
     property string query: ""
@@ -196,6 +201,7 @@ ShellRoot {
     property bool selAnim: false        // highlight glides only on user moves, not on result rebuilds
     property bool actionsOpen: false
     property var actionList: []
+    property var actionItem: null       // the row actionList belongs to; late results can move the selection below the open panel
     property int actionSel: 0
     // the user moved the selection (keys / pointer) since the last edit: late results (settings pages, files) keep it;
     // otherwise the selection follows the new best row instead of staying on whatever was first (e.g. the web row)
@@ -208,9 +214,9 @@ ShellRoot {
     property string prevAddr: ""
     // paste / type into the previous window once Spotlight is really gone (noctalia LauncherCore: close first,
     // then paste). Runs when Hyprland reports our layer closed (closelayer>>spotlight), 400 ms fallback.
-    property var afterClose: null      // { cmd, addr }
-    function runAfterClose(cmd) {
-        afterClose = { cmd: cmd, addr: prevAddr }
+    property var afterClose: null      // { cmd, addr, text }
+    function runAfterClose(cmd, text) {
+        afterClose = { cmd: cmd, addr: prevAddr, text: text ?? "" }
         afterCloseTimer.restart()
     }
     function flushAfterClose() {
@@ -222,7 +228,8 @@ ShellRoot {
         // focus AND raise it (focus alone leaves it behind the others), as focusWindow() does
         // (the pointer stays where it is, hypr/custom/still.lua)
         if (a.addr) Hyprland.dispatch('function() local nw = hl.get_config("cursor.no_warps"); hl.config({ cursor = { no_warps = true } }); pcall(function() hl.dispatch(hl.dsp.focus({ window = "address:' + a.addr + '" })); hl.dispatch(hl.dsp.window.bring_to_top()) end); hl.config({ cursor = { no_warps = nw == true or nw == 1 } }) end')
-        Quickshell.execDetached(a.cmd)
+        if (a.text) sendText(a.text, a.cmd)
+        else Quickshell.execDetached(a.cmd)
     }
     Timer { id: afterCloseTimer; interval: 400; onTriggered: root.flushAfterClose() }
     Connections {
@@ -243,6 +250,7 @@ ShellRoot {
     property var clipPins: []           // { text } | { image: path }
     property string clipDetailId: ""
     property string clipDetail: ""
+    property bool clipDetailCut: false  // clipDetail is only the beginning
     property var windows: []
     property bool windowsLoaded: false
     property var services: []
@@ -313,6 +321,7 @@ ShellRoot {
     function openMenuForSel() {
         if (gridSel < 0) return
         const e = entryAt(gridSel)
+        if (!e) return
         const it = gridSel >= freqCount ? grid.itemAtIndex(gridSel - freqCount) : null
         if (it) { openMenu(e, it, it.width / 2, it.height / 2); return }
         // a "Frequently used" tile lives in the grid header: open under its cell
@@ -427,7 +436,7 @@ ShellRoot {
     property bool clock12: false        // Settings › Date & time: AM / PM or 24-hour (time.format)
     function isPinned(id) { const k = lower(id); return pinnedIds.some(p => lower(p) === k) }
     function setPinned(id, pin) {
-        Quickshell.execDetached(["python3", "-c",
+        act(["python3", "-c",
             "import json,sys\n" +
             "p,i,pin=sys.argv[1],sys.argv[2],sys.argv[3]=='1'\n" +
             "d=json.load(open(p))\n" +
@@ -435,14 +444,22 @@ ShellRoot {
             "dock['pinnedApps']=l+[i] if pin else l\n" +
             "s=json.dumps(d,indent=4,ensure_ascii=False)+'\\n'\n" +
             "import subprocess; subprocess.run([sys.argv[4],p],input=s.encode(),check=True)\n",   // temp file + rename: never half a file
-            root.nexusConfig, id, pin ? "1" : "0", root.home + "/.local/bin/nexus-atomic-write"])
+            root.nexusConfig, id, pin ? "1" : "0", root.home + "/.local/bin/nexus-atomic-write"], "Couldn't change the Dock", () => { if (open) flash(pin ? "Kept in Dock" : "Removed from Dock") })
     }
 
     Connections {
         target: DesktopEntries.applications
         function onValuesChanged() {
             root.appsDirty = true
-            if (root.open) root.buildApps()
+            if (!root.open) return
+            // the chosen app stays chosen when others come or go
+            const f = root.gridSel < root.freqCount, id = root.gridSel >= 0 ? root.entryAt(root.gridSel)?.id : undefined
+            root.buildApps()
+            if (root.gridSel >= 0) {
+                const i = (f ? root.freqApps : root.allApps).findIndex(e => e.id === id)
+                root.gridSel = i < 0 ? -1 : f ? i : i + root.freqCount
+            }
+            root.rebuild()
         }
     }
 
@@ -549,7 +566,11 @@ ShellRoot {
         a.last = Date.now()
         u.apps[id] = a
         const q = root.query.toLowerCase()
-        if (q.length > 0 && q.length <= 24) u.queries[q] = id
+        if (q.length > 0 && q.length <= 24) {
+            delete u.queries[q]; u.queries[q] = id       // the newest last; 2000 are kept
+            const all = Object.keys(u.queries)
+            for (const k of all.slice(0, Math.max(0, all.length - 2000))) delete u.queries[k]
+        }
         root.usage = u
         usageFile.setText(JSON.stringify(u))
     }
@@ -589,6 +610,7 @@ ShellRoot {
         actionsOpen = false; confirmKey = ""; toast = ""
         mode = m ?? ""
         userPicked = false
+        snipDraft = null
         modeDirect = !!m
         if (mode) modeEntered()
         if (appsDirty) buildApps()
@@ -618,6 +640,7 @@ ShellRoot {
         if (fileProc) { fileProc.running = false; fileProc = null }
         for (const k of Object.keys(procs)) killP(k)
         svcTimer.stop()
+        for (const t of [closedTimer, calcTimer, trTimer, tzTimer, clipDetailTimer]) t.stop()   // else they fill the lists again behind the closed panel
         rebuildDebounce.stop(); rebuildPending = false
         animateHeight = false
         closing = true
@@ -642,7 +665,7 @@ ShellRoot {
         emojis = []; emojiPath = ""; emojiShown = []; emojiModel.clear()
         settingsPagesPath = ""; settingsPages = []
         settingRowsPath = ""; settingRows = []; Rank.forget()
-        items = []; resultModel.clear(); actionList = []
+        items = []; resultModel.clear(); actionList = []; actionItem = null; confirmAct = null
         mode = ""
         query = ""
     }
@@ -857,7 +880,7 @@ ShellRoot {
                            words: kw ? kw[1].split(" ").filter(w => w.length > 3) : [], hidden: /hidden:\s*true/.test(m[3]) })
             }
             root.settingsPages = out
-            if (root.open && root.query.length) root.rebuild()
+            root.commandsRead()
         }
     }
     // every row of the Settings app (its own index, { page, group, label, description, keywords }), read on the first
@@ -872,7 +895,7 @@ ShellRoot {
             try {
                 root.settingRows = JSON.parse(text()).map(e => ({ page: e.page, group: e.group ?? "", label: e.label, about: e.description ?? "", words: e.keywords ?? [] }))
             } catch (e) { root.settingRows = [] }
-            if (root.open && root.query.length) root.rebuild()
+            root.commandsRead()
         }
     }
     function settingItems(q, max) {
@@ -920,9 +943,9 @@ ShellRoot {
               sh: 'wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle || exit 1; wpctl get-volume @DEFAULT_AUDIO_SOURCE@ | grep -q MUTED && echo "Microphone muted" || echo "Microphone on"' },
             { id: "volup", name: "Volume up", keys: ["volume up", "louder"], glyph: "volume_up", sub: "+5 %  ·  stays open",
               // as the volume keys: sound comes back on, and the limit is the one of Settings > Sound > Over-amplification
-              sh: 'l=1; [ "$(jq -r .audio.overAmplify ~/.config/nexusos/config.json 2>/dev/null)" = true ] && l=1.5; wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l $l @DEFAULT_AUDIO_SINK@ 5%+ || exit 1; qs -c nexus ipc call osdVolume trigger >/dev/null 2>&1; wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk \'{printf "Volume %d %%", $2*100}\'' },
+              sh: 'l=1; [ "$(jq -r .audio.overAmplify ~/.config/nexusos/config.json 2>/dev/null)" = true ] && l=1.5; wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l $l @DEFAULT_AUDIO_SINK@ 5%+ || exit 1; qs -c nexus ipc call osdVolume trigger >/dev/null 2>&1; wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk \'{printf "Volume %.0f %%", $2*100}\'' },
             { id: "voldown", name: "Volume down", keys: ["volume down", "quieter", "softer"], glyph: "volume_down", sub: "−5 %  ·  stays open",
-              sh: 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- || exit 1; qs -c nexus ipc call osdVolume trigger >/dev/null 2>&1; wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk \'{printf "Volume %d %%", $2*100}\'' },
+              sh: 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- || exit 1; qs -c nexus ipc call osdVolume trigger >/dev/null 2>&1; wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk \'{printf "Volume %.0f %%", $2*100}\'' },
             { id: "brightup", name: "Brightness up", keys: ["brightness up", "brighter", "brightness"], glyph: "brightness_high", sub: "Screen  ·  stays open",
               sh: 'qs -c nexus ipc call brightness increment >/dev/null && echo "Brightness up"' },
             { id: "brightdown", name: "Brightness down", keys: ["brightness down", "dimmer", "darker screen"], glyph: "brightness_low", sub: "Screen  ·  stays open",
@@ -983,7 +1006,7 @@ ShellRoot {
             launch(["sh", "-c", 'r=$(qs -c nexus ipc call settings page Theme 2>/dev/null); [ "$r" = ok ] || qs -c nexus ipc call settings page Appearance'], "Couldn't open Settings")
             break
         case "settings": launch(ipc.concat(["settings", "open", ""]), "Couldn't open Settings"); break
-        case "wifi": Quickshell.execDetached(["sh", "-c", "nmcli radio wifi off; sleep 3; nmcli radio wifi on"]); break
+        case "wifi": Quickshell.execDetached([nxdo, "--wait", "Couldn't restart Wi-Fi", "--", "sh", "-c", "nmcli radio wifi off; sleep 3; nmcli radio wifi on"]); break
         case "rdp":
             Quickshell.execDetached([nxdo, "--wait", "Couldn't switch the remote desktop", "--", "sh", "-c", "if systemctl --user -q is-active nexus-rdp; then systemctl --user stop nexus-rdp; else systemctl --user start nexus-rdp; fi"])
             break
@@ -995,6 +1018,7 @@ ShellRoot {
     }
 
     // ---------- script commands (~/.config/nexusos/commands) ----------
+    function commandsRead() { if (query.length || mode === "cmds" || homeMode) rebuild() }
     function loadScripts() {
         if (scriptsLoaded) return
         scriptsLoaded = true
@@ -1017,11 +1041,11 @@ ShellRoot {
                             sub: "Script  ·  " + m, script: p[0], smode: m })
             }
             scripts = list
-            if (query.length) rebuild()
+            commandsRead()
         })
     }
-    // run SECONDS BYTES SCRIPT: its output, and a last line when it failed or was stopped (141: only cut short)
-    readonly property string scriptRunner: 'run() { exec 4>&1; c=$( { { timeout "$1" "$3" 2>&1; echo $? >&3; } | head -c "$2" >&4; } 3>&1 );'
+    // run SECONDS BYTES SCRIPT: its output, and a last line when it failed, was stopped or wrote more than that (141: only cut short)
+    readonly property string scriptRunner: 'run() { exec 4>&1; c=$( { { timeout "$1" "$3" 2>&1; echo $? >&3; } | { head -c "$2"; [ "$(head -c 1 | wc -c)" -eq 0 ] || printf "\\n… There is more: only the beginning is here.\\n"; } >&4; } 3>&1 );'
         + ' case $c in 0|141) ;; 124) printf "\\nStopped: it took longer than %s seconds.\\n" "$1" ;; *) printf "\\nIt failed (code %s).\\n" "$c" ;; esac; }; '
     function runScript(c) {
         if (c.smode === "terminal") {
@@ -1035,7 +1059,7 @@ ShellRoot {
             outText = ""
             outMarkdown = c.smode === "markdown"
             enterMode("out", false)
-            runP("out", ["sh", "-c", scriptRunner + 'run 20 20000 "$1"', "sh", c.script], out => {
+            runP("out", ["sh", "-c", scriptRunner + 'run 20 "$2" "$1"', "sh", c.script, outMarkdown ? "20000" : "200000"], out => {
                 outText = out.replace(/\s+$/, "") || "(no output)"
                 rebuild()
             })
@@ -1093,7 +1117,7 @@ ShellRoot {
         }
     }
     function fileDirs() {
-        const dirs = (prefs.folders ?? ["~"]).map(f => f.replace(/^~/, root.home))
+        const dirs = [].concat(prefs.folders ?? ["~"]).filter(f => typeof f === "string" && f).map(f => f.replace(/^~/, root.home))
         return dirs.concat(dirs.includes(root.home) ? [root.home + "/.config/nexusos"] : [])
     }
     function refreshFileIndex(force) {
@@ -1101,14 +1125,14 @@ ShellRoot {
         if (!fileIndexSrc) fileIndexSrc = fileIndexPath
         const dirs = fileDirs()
         const key = dirs.join("|")
-        if (fileIndexProc || (Date.now() - fileIndexAt < fileIndexEvery && key === fileIndexKey)) return
+        if (fileIndexProc || (Math.abs(Date.now() - fileIndexAt) < fileIndexEvery && key === fileIndexKey)) return
         fileIndexAt = Date.now(); fileIndexKey = key
         // not runP: closing Spotlight must not kill the build
         fileIndexProc = run(["nice", "-n", "19", "ionice", "-c3", "timeout", "90", "python3", "-I", Quickshell.shellPath("files/filelist.py"), fileIndexPath,
             String(fileIndexMax), "60"].concat(dirs), (out, code) => {
             root.fileIndexProc = null
             // at most 1 % of the time, also for a very big home folder or a slow disk
-            root.fileIndexEvery = Math.max(600000, 100 * (Date.now() - root.fileIndexAt))
+            root.fileIndexEvery = Math.max(600000, 100 * Math.min(90000, Date.now() - root.fileIndexAt))    // it is stopped after 90 s; a longer time was sleep
             root.fileIndexFailed = code !== 0      // the list from before stays
             if (code !== 0) console.warn("spotlight: the list of files was not renewed, files/filelist.py ended with code " + code)
         })
@@ -1165,6 +1189,7 @@ ShellRoot {
         input.forceActiveFocus()
     }
     function modeEntered() {
+        emojiFor = null
         if (mode === "clip") loadClips()      // refresh on every entry; the kept list shows meanwhile
         else if (mode === "win") loadWindows()
         else if (mode === "emoji") loadEmoji()
@@ -1180,6 +1205,7 @@ ShellRoot {
         svcTimer.stop()
         input.text = ""
         onQueryEdited("")
+        if (homeMode) loadClipHead()
     }
 
     // ---------- clipboard (cliphist) ----------
@@ -1226,6 +1252,7 @@ ShellRoot {
     function snipFromClip(it) {
         if (it.pin !== undefined) { snipAsk(it.text, ""); return }
         act(["cliphist", "decode", it.id], "That entry is no longer in the history", out => {
+            if (!open) return
             if (out.length > maxKeep) failed("Too long for a snippet (more than 1 MB)"); else snipAsk(out, "")
         })
     }
@@ -1252,7 +1279,7 @@ ShellRoot {
             if (m) {
                 const p = m[1].split(" ")         // 16 KiB png 310x110
                 arr.push({ id: id, image: true, text: "Image  ·  " + (p[2] ?? "").toUpperCase() + " " + (p[3] ?? "").replace("x", "×") + "  ·  " + p[0] + " " + p[1],
-                           thumb: images++ < maxThumbs ? root.thumbDir + "/" + id + ".png" : "" })
+                           thumb: images++ < maxThumbs && clipThumbs[id] ? root.thumbDir + "/" + id + ".png" : "" })
             } else arr.push({ id: id, image: false, text: txt })
         }
         return arr
@@ -1264,19 +1291,35 @@ ShellRoot {
             if (homeMode) rebuild()
         })
     }
-    // Clipboard mode: the history (newest 500) plus thumbnails for the first 40 images, written once each
-    // as a small PNG (magick -thumbnail), at idle priority. Old thumbnails are pruned once a day.
+    // Clipboard mode: the history (newest 500) at once, with the thumbnails that are there (a line without a tab names one). Those
+    // still missing of the first 40 images come after it, each written once as a small PNG at idle priority; old ones go once a day.
+    property var clipThumbs: ({})       // ids with a thumbnail; a picture that can't be read has none and keeps its symbol
     function loadClips() {
         const clean = Date.now() - lastThumbClean > 86400000
         if (clean) lastThumbClean = Date.now()
+        killP("clipthumb")
         runP("clip", ["sh", "-c",
-            'd="$1"; mkdir -p "$d"; l=$(cliphist -preview-width 2000 list 2>/dev/null | head -n 500) || exit 0; printf "%s\\n" "$l";' +
-            ' printf "%s\\n" "$l" | grep "^[0-9]*\t\\[\\[ binary data" | head -n 40 | cut -f1 | while read -r i; do' +
-            ' [ -s "$d/$i.png" ] || { cliphist decode "$i" 2>/dev/null | nice -n 19 magick - -thumbnail "288x288>" "png:$d/$i.tmp" 2>/dev/null && mv -f "$d/$i.tmp" "$d/$i.png"; rm -f "$d/$i.tmp"; }; done;' +
-            ' [ "$3" = 1 ] && { find "$d" -type f -mtime +7 -delete; rm -rf -- "$2"; } 2>/dev/null', "sh", thumbDir, oldThumbDir, clean ? "1" : "0"], out => {
+            'd="$1"; mkdir -p "$d"; [ "$3" = 1 ] && { find "$d" -type f -mtime +7 -delete; rm -rf -- "$2"; } 2>/dev/null;' +
+            ' for f in "$d"/*.png; do [ -s "$f" ] && { f=${f##*/}; printf "%s\\n" "${f%.png}"; }; done;' +
+            ' cliphist -preview-width 2000 list 2>/dev/null | head -n 500', "sh", thumbDir, oldThumbDir, clean ? "1" : "0"], out => {
+            const have = {}
+            for (const line of out.split("\n")) if (/^\d+$/.test(line)) have[line] = true
+            clipThumbs = have
             clips = parseClips(out, 40)
             clipsLoaded = true
             rebuild()
+            makeThumbs(clips.filter(c => c.image).slice(0, 40).map(c => c.id).filter(id => !have[id]))
+        })
+    }
+    function makeThumbs(ids) {
+        if (!ids.length) return
+        runP("clipthumb", ["sh", "-c", 'd="$1"; shift; t="$d/$$.tmp"; trap \'rm -f "$t"\' EXIT; trap exit TERM; for i in "$@"; do' +
+            ' cliphist decode "$i" 2>/dev/null | nice -n 19 magick - -thumbnail "288x288>" "png:$t" 2>/dev/null && mv -f "$t" "$d/$i.png" && printf "%s\\n" "$i"; done', "sh", thumbDir].concat(ids), out => {
+            const have = Object.assign({}, clipThumbs)
+            for (const id of out.split("\n")) if (id) have[id] = true
+            clipThumbs = have
+            clips = clips.map(c => c.image && have[c.id] ? Object.assign({}, c, { thumb: root.thumbDir + "/" + c.id + ".png" }) : c)
+            if (mode === "clip") rebuild()
         })
     }
     function oneLine(s) { return (s ?? "").replace(/\s+/g, " ").trim() }
@@ -1323,6 +1366,7 @@ ShellRoot {
     // copy (and paste into the window that had focus before Spotlight: Ctrl+V, or Ctrl+Shift+V in terminals).
     // nexus-paste-plain --key presses it through Hyprland, so it is V on every keyboard layout.
     function clipCopy(it, paste) {
+        if (it.pin !== undefined && !it.image && tooLong(it.text)) { hide(); copyLong(it.text, paste); return }
         let src
         // read first, copy then: an entry that is gone from the history must not empty the clipboard
         const bad = ' || { "$3" --say "Couldn\'t copy it" "The clipboard is unchanged."; exit 1; }'
@@ -1338,6 +1382,7 @@ ShellRoot {
     }
     function pastePlain(it) {
         hide()
+        if (it.pin !== undefined && tooLong(it.text)) { copyLong(it.text, true); return }
         const bin = root.home + "/.local/bin/nexus-paste-plain"
         runAfterClose(["env", "NEXUS_PASTE_TO=" + prevAddr, bin].concat(it.pin !== undefined ? ["--text", it.text] : ["--id", it.id]))
     }
@@ -1368,6 +1413,7 @@ ShellRoot {
     // wipe cliphist, the live clipboard and cached thumbnails; pinned entries stay
     function clipClearAll() {
         act(["sh", "-c", 'cliphist wipe && wl-copy --clear && rm -rf -- "$1" "$2"', "sh", root.thumbDir, root.oldThumbDir], "The clipboard history was NOT cleared", () => {
+            for (const k of ["clip", "clipthumb", "cliphead", "clipd"]) killP(k)     // read before the wipe: must not come back
             homeClips = []
             clips = []; clipsLoaded = true; clipDetail = ""; clipDetailId = ""
             if (root.open) rebuild()
@@ -1377,7 +1423,7 @@ ShellRoot {
     }
     function clipDelete(it) {
         if (it.pin !== undefined) { clipTogglePin(it); return }
-        act(["sh", "-c", 'printf "%s\\t\\n" "$1" | cliphist delete', "sh", it.id], "Couldn't delete it", () => {
+        act(["sh", "-c", 'printf "%s\\t\\n" "$1" | cliphist delete && rm -f -- "$2/$1.png"', "sh", it.id, root.thumbDir], "Couldn't delete it", () => {
             clips = clips.filter(c => c.id !== it.id)
             homeClips = homeClips.filter(c => c.id !== it.id)
             rebuild(); flash("Deleted")
@@ -1391,8 +1437,10 @@ ShellRoot {
             const it = root.cur
             if (root.mode !== "clip" || !it || it.kind !== "clip" || it.pin !== undefined || it.isImage || root.clipDetailId === it.id) return
             const id = it.id
-            root.runP("clipd", ["sh", "-c", 'cliphist decode "$1" | head -c 6000', "sh", id], out => {
-                root.clipDetailId = id; root.clipDetail = out
+            // 4 bytes a letter at most, and one letter more than is shown
+            root.runP("clipd", ["sh", "-c", 'cliphist decode "$1" | head -c 24004', "sh", id], out => {
+                root.clipDetailCut = out.length > 6000
+                root.clipDetailId = id; root.clipDetail = root.clipDetailCut ? out.slice(0, 6000).replace(/[\ud800-\udbff]$/, "") : out
             })
         }
     }
@@ -1401,7 +1449,9 @@ ShellRoot {
     FileView {
         path: root.emojiPath
         printErrors: false
+        onLoadFailed: if (root.emojiPath) root.emojiFailed = true
         onLoaded: {
+            root.emojiFailed = false
             const t = text()
             const i = t.lastIndexOf("\n### DATA ###")
             const arr = []
@@ -1414,7 +1464,7 @@ ShellRoot {
         }
     }
     function loadEmoji() {
-        if (!emojiPath) emojiPath = root.home + "/.config/hypr/hyprland/scripts/fuzzel-emoji.sh"
+        if (!emojiPath) { emojiFailed = false; emojiPath = root.home + "/.config/hypr/hyprland/scripts/fuzzel-emoji.sh" }
         if (!emojiNamesLoaded) {
             emojiNamesLoaded = true
             // Unicode names (GNOME Characters / macOS Character Viewer show only the name), once per session.
@@ -1432,11 +1482,12 @@ ShellRoot {
                 "  for k,w in enumerate(reversed(W)):\n" +
                 "   if w in L and (k==0 or old): n=' '.join(L[:L.index(w)+1]); break\n" +
                 "  o[e]=n\n" +
-                "print(json.dumps(o))", emojiPath], out => { try { root.emojiNames = JSON.parse(out) } catch (e) {} })
+                "print(json.dumps(o))", emojiPath], out => { try { root.emojiNames = JSON.parse(out) } catch (e) { root.emojiNamesLoaded = false } })
         }
     }
     property var emojiNames: ({})
     property bool emojiNamesLoaded: false
+    property bool emojiFailed: false
     // the emoji's name: its Unicode name, else the first words of the list entry before its keywords repeat
     function emojiName(it) {
         let n = emojiNames[it.value]
@@ -1448,6 +1499,7 @@ ShellRoot {
         return n ? n.charAt(0).toUpperCase() + n.slice(1) : "Emoji"
     }
     property var emojiShown: []
+    property var emojiFor: null         // the search emojiShown answers; null: the page has just been opened
     property int emojiSel: 0
     readonly property int emojiCols: 10
     // the everyday answer for a generic word comes first (Unicode names alone rank ♥ "heart suit" over ❤️)
@@ -1502,7 +1554,7 @@ ShellRoot {
 
     // ---------- windows (all screens) ----------
     function loadWindows() {
-        if (windowsLoaded) return
+        if (windowsLoaded || procs.win) return     // asked already: the next letter must not start it again
         runP("win", ["hyprctl", "clients", "-j"], out => {
             let arr = []
             try { arr = JSON.parse(out) } catch (e) {}
@@ -1524,7 +1576,7 @@ ShellRoot {
         })
     }
     // an app may ask to save first, or refuse: the list shows what is really there
-    Timer { id: closedTimer; interval: 500; onTriggered: { root.windowsLoaded = false; root.loadWindows() } }
+    Timer { id: closedTimer; interval: 500; onTriggered: { root.windowsLoaded = false; root.killP("win"); root.loadWindows() } }
     function windowItems(q, max, sec, minScore) {
         const hits = []
         for (const w of windows) {
@@ -1566,7 +1618,7 @@ ShellRoot {
         { u: "bluetooth", name: "Bluetooth", glyph: "bluetooth" },
         { u: "fprintd", name: "Fingerprint", glyph: "fingerprint" }
     ]
-    Timer { id: svcTimer; interval: 2000; repeat: true; onTriggered: if (root.open && root.mode === "svc") root.loadServices(); else stop() }
+    Timer { id: svcTimer; interval: 2000; repeat: true; onTriggered: if (root.open && root.mode === "svc") { if (!root.procs.svc) root.loadServices() } else stop() }
     function loadServices() {
         const sys = serviceDefs.filter(d => !d.user).map(d => d.u)
         const usr = serviceDefs.filter(d => d.user).map(d => d.u)
@@ -1624,6 +1676,7 @@ ShellRoot {
         return [info("Translating…")]
     }
     property var trCodes: []            // trans -list-codes (offline), read once
+    property bool trCodesAsked: false
     Timer {
         id: trTimer
         interval: 250        // network round trip per call: a slightly longer debounce than local providers
@@ -1631,7 +1684,10 @@ ShellRoot {
             const raw = root.query
             const p = root.trParse(raw)
             if (!p.text) return
-            if (!root.trCodes.length) root.run(["trans", "-list-codes"], out => { root.trCodes = out.split("\n").map(x => x.trim()).filter(x => x); if (root.mode === "tr") root.rebuild() })
+            if (!root.trCodesAsked) {
+                root.trCodesAsked = true
+                root.run(["trans", "-list-codes"], out => { root.trCodes = out.split("\n").map(x => x.trim()).filter(x => x); if (root.mode === "tr") root.rebuild() })
+            }
             // the space: trans reads the file of a text that starts with file:// and opens the page of one with https://
             root.runP("tr", ["timeout", "8", "trans", "-b", "-no-ansi", ":" + p.lang, "--", " " + p.text], out => {
                 root.trFor = raw
@@ -1707,6 +1763,7 @@ ShellRoot {
     }
 
     function rebuild() {
+        if (!open) return       // a late answer: the panel fades out as it is, and holds no rows while closed
         const raw = root.query
         const q = raw.toLowerCase()
         const prevKey = cur?.key ?? ""
@@ -1736,16 +1793,23 @@ ShellRoot {
                 : outItems(q)
             break
         case "emoji": {
-            emojiShown = emojiItems(q)
-            if (!emojiShown.length && !q && view !== "emoji") return     // still being read: the page before stays as it is
-            emojiModel.clear()
-            for (const it of emojiShown) emojiModel.append({ e: it.emoji })
-            selAnim = false
-            emojiSel = 0
-            egrid.positionViewAtBeginning()
-            Qt.callLater(() => root.selAnim = true)
+            const next = emojiItems(q), was = emojiShown[emojiSel]?.value
+            // a late answer for the same search: the chosen one stays chosen
+            const keep = emojiFor === q && emojiSel > 0 ? next.findIndex(x => x.value === was) : 0
+            const same = emojiFor === q && next.length === emojiModel.count && next.every((x, i) => x.value === emojiShown[i].value)
+            emojiShown = next
+            if (!next.length && !q && view !== "emoji") return     // still being read: the page before stays as it is
+            emojiFor = q
             items = []
             resultModel.clear()
+            if (same) return
+            emojiModel.clear()
+            for (const it of next) emojiModel.append({ e: it.emoji })
+            selAnim = false
+            emojiSel = Math.max(0, keep)
+            if (emojiSel) egrid.positionViewAtIndex(emojiSel, GridView.Contain)
+            else egrid.positionViewAtBeginning()
+            Qt.callLater(() => root.selAnim = true)
             return
         }
         default:
@@ -1780,6 +1844,7 @@ ShellRoot {
         const out = []
         for (const e of freqApps.slice(0, 3))
             out.push(mk({ key: "app:" + e.id, section: "Frequently used", title: e.name, icon: iconUrl(e.icon, "application-x-executable"), kind: "app", entry: e }))
+        if (homePins().some(id => /^(script|page):/.test(id))) loadScripts()    // these are not known until they are read
         const all = allCommands()
         for (const id of homePins()) {
             const c = all.find(x => x.id === id)
@@ -2061,9 +2126,10 @@ ShellRoot {
             property bool fin: false
             property int code: -1      // the exit code arrives apart from the output: done(text, code) waits for both
             property bool ended: false
+            property string send: ""   // for its standard input
             function finish(c) { if (proc.fin) return; proc.fin = true; proc.done(col.text, c); proc.destroy() }
             running: true
-            onStarted: proc.started = true
+            onStarted: { proc.started = true; if (proc.send) { proc.write(proc.send); proc.send = ""; proc.stdinEnabled = false } }
             onRunningChanged: if (!running && !proc.started) proc.finish(127)
             onExited: c => { proc.code = c; if (proc.ended) proc.finish(c) }
             stdout: StdioCollector {
@@ -2073,13 +2139,23 @@ ShellRoot {
         }
     }
     // qalc reads and writes numbers the way Calc.js does, whatever the language: see Calc.local
-    function run(cmd, cb) { return runner.createObject(root, { command: cmd, done: cb, environment: cmd[0] === "qalc" ? { LC_ALL: "C.UTF-8" } : {} }) }
+    // (a sum it can't finish must not keep a processor busy for ever)
+    function run(cmd, cb) { return runner.createObject(root, { command: cmd[0] === "qalc" ? ["timeout", "10"].concat(cmd) : cmd, done: cb, environment: cmd[0] === "qalc" ? { LC_ALL: "C.UTF-8" } : {} }) }
 
     // ---------- actions (Enter, Ctrl+Enter, shortcuts, Ctrl+K panel) ----------
     readonly property var cur: mode === "emoji" ? (emojiShown[emojiSel] ?? null) : (items[list.currentIndex] ?? null)
     onCurChanged: { if (mode === "clip") clipDetailTimer.restart() }
 
-    function copyClose(text) { hide(); Quickshell.execDetached([nxdo, "--wait", "Couldn't copy it", "--", "wl-copy", "--", text]) }
+    // Linux starts no program with an argument of 128 KiB or more: a text that may reach that goes in through standard input
+    function tooLong(text) { return (text ?? "").length > 40000 }
+    function sendText(text, cmd) { runner.createObject(root, { command: cmd, send: text, stdinEnabled: true, done: () => {} }) }
+    function copyLong(text, paste) {
+        const cmd = ["sh", "-c", 'wl-copy --type "text/plain;charset=utf-8" >/dev/null 2>&1 || { "$1" --say "Couldn\'t copy it" "The clipboard is unchanged."; exit 1; }; [ -z "$3" ] || NEXUS_PASTE_TO="$2" "$3" --key',
+                     "sh", nxdo, prevAddr, paste ? root.home + "/.local/bin/nexus-paste-plain" : ""]
+        if (paste) runAfterClose(cmd, text)
+        else sendText(text, cmd)
+    }
+    function copyClose(text) { hide(); if (tooLong(text)) copyLong(text, false); else Quickshell.execDetached([nxdo, "--wait", "Couldn't copy it", "--", "wl-copy", "--", text]) }
     function typeText(text) { hide(); runAfterClose(["sh", "-c", '"$2" --window "$3" && wtype -- "$1" || wl-copy -- "$1" || "$2" --say "Couldn\'t type or copy it"', "sh", text, nxdo, prevAddr]) }
     function cleanNum(v) { return (v ?? "").replace(/−/g, "-") }
     function flash(t, bad) { toast = t; toastBad = !!bad; toastTimer.interval = bad ? 4000 : 1400; toastTimer.restart() }
@@ -2118,7 +2194,7 @@ ShellRoot {
         case "app": {
             const pinned = isPinned(it.entry.id)
             return [A("Open", ["enter"], "open_in_new", () => launchEntry(it.entry)),
-                    A(pinned ? "Remove from Dock" : "Keep in Dock", ["ctrl+d"], "keep", () => { setPinned(it.entry.id, !pinned); flash(pinned ? "Removed from Dock" : "Kept in Dock") }),
+                    A(pinned ? "Remove from Dock" : "Keep in Dock", ["ctrl+d"], "keep", () => setPinned(it.entry.id, !pinned)),
                     A("Copy name", ["ctrl+c"], "content_copy", () => copyClose(it.title))]
         }
         case "calc":
@@ -2158,7 +2234,7 @@ ShellRoot {
                     A("Copy", ["ctrl+enter", "ctrl+c"], "content_copy", () => copyClose(it.text)),
                     A("Rename", ["ctrl+r"], "edit", () => snipAsk(it.text, it.title)),
                     A("Edit snippets file", ["ctrl+e"], "edit_note", () => { hide(); launch(["kitty", "micro", snippetsPath], "Couldn't open the editor") }),
-                    A("Delete", ["del"], "delete", () => { saveSnippets(Snippets.remove(snippets, it.title)); rebuild(); flash("Deleted") }, { confirm: true })]
+                    A("Delete", ["del"], "delete", () => { saveSnippets(Snippets.remove(snippets, it.title, it.text)); rebuild(); flash("Deleted") }, { confirm: true })]
         case "snipsave":
             return [A("Save", ["enter"], "save", () => snipSave())]
         case "emoji":
@@ -2206,6 +2282,8 @@ ShellRoot {
         if (!it || !a) return
         actionsOpen = false
         if (a.confirm && !(confirmKey === it.key && confirmAct?.label === a.label)) {
+            const at = items.findIndex(x => x.key === it.key)
+            if (at >= 0 && at !== list.currentIndex) { userPicked = true; list.currentIndex = at }   // the answer is asked for on its own row
             confirmKey = it.key
             confirmAct = a
             confirmAt = Date.now()
@@ -2228,6 +2306,7 @@ ShellRoot {
         const acts = actionsFor(cur)
         if (!acts.length) return
         actionList = acts
+        actionItem = cur
         actionSel = 0
         actionsOpen = true
     }
@@ -2249,7 +2328,7 @@ ShellRoot {
         if (k === Qt.Key_Escape && dragArea.dragging) { event.accepted = true; dragArea.giveUp(); return }
         // Ctrl+1..8 = rail entries in order (DMS LauncherKeybinds: the digit row by physical key,
         // so it also works where the row types &é"… ; xkb keycodes 10..17 are the keys 1..8)
-        if (ctrl && !menuEntry) {
+        if (ctrl && !menuEntry && !fieldMenu) {
             const sc = event.nativeScanCode ?? 0
             const dg = sc >= 10 && sc <= 17 ? sc - 9 : (k >= Qt.Key_1 && k <= Qt.Key_8 ? k - Qt.Key_0 : 0)
             if (dg > 0 && dg <= railItems.length) { event.accepted = true; actionsOpen = false; railSelect(railItems[dg - 1].m); return }
@@ -2270,11 +2349,11 @@ ShellRoot {
             if (k === Qt.Key_Escape || (ctrl && k === Qt.Key_K)) actionsOpen = false
             else if (k === Qt.Key_Down || k === Qt.Key_Tab || (ctrl && k === Qt.Key_N)) actionSel = Math.min(actionList.length - 1, actionSel + 1)
             else if (k === Qt.Key_Up || k === Qt.Key_Backtab || (ctrl && k === Qt.Key_P)) actionSel = Math.max(0, actionSel - 1)
-            else if (k === Qt.Key_Return || k === Qt.Key_Enter) runAction(cur, actionList[actionSel])
+            else if (k === Qt.Key_Return || k === Qt.Key_Enter) runAction(actionItem, actionList[actionSel])
             else {
                 const id = keyId(k, ctrl, shift)
                 const a = id ? actionList.find(x => x.keys.includes(id)) : null
-                if (a) runAction(cur, a)
+                if (a) runAction(actionItem, a)
                 else event.accepted = false
             }
             return
@@ -3248,7 +3327,7 @@ ShellRoot {
                             text: root.mode === "out" && root.outMarkdown ? "PgUp / PgDn: page  ·  Enter: copy all"
                                 : root.mode === "out" ? root.outText.split("\n").length + " lines"
                                 : detail.img ? (detail.it?.pin !== undefined ? "Pinned image" : (detail.it?.title ?? ""))
-                            : detail.txt ? detail.txt.length + (detail.txt.length >= 6000 ? "+" : "") + " characters" + (detail.it?.pin !== undefined ? "  ·  pinned" : "") : ""
+                            : detail.txt ? detail.txt.length + (detail.it?.kind === "clip" && detail.it.pin === undefined && root.clipDetailId === detail.it.id && root.clipDetailCut ? "+" : "") + " characters" + (detail.it?.pin !== undefined ? "  ·  pinned" : "") : ""
                             elide: Text.ElideRight
                             font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie
                             color: Tokens.colSubtext
@@ -3325,7 +3404,7 @@ ShellRoot {
                         Text {
                             width: parent.width
                             horizontalAlignment: Text.AlignHCenter
-                            text: root.emojis.length ? "No matching emoji" : "Loading emoji…"
+                            text: root.emojis.length ? "No matching emoji" : root.emojiFailed ? "The list of emoji can't be read" : "Loading emoji…"
                             font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.small; font.weight: Font.Medium
                             color: Tokens.colOnLayer1
                         }
@@ -3440,7 +3519,7 @@ ShellRoot {
                         Text {
                             width: parent.width
                             leftPadding: 8; topPadding: 4; bottomPadding: 6
-                            text: root.cur?.title ?? ""
+                            text: root.actionItem?.title ?? ""
                             textFormat: Text.PlainText
                             elide: Text.ElideRight
                             font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie; font.weight: Font.DemiBold
@@ -3456,7 +3535,7 @@ ShellRoot {
                                 Accessible.role: Accessible.MenuItem
                                 Accessible.name: modelData.label
                                 Accessible.description: root.keyLabel(modelData.keys[0])
-                                Accessible.onPressAction: root.runAction(root.cur, modelData)
+                                Accessible.onPressAction: root.runAction(root.actionItem, modelData)
                                 width: actCol.width
                                 height: Tokens.size.control
                                 radius: Tokens.radius.verysmall
@@ -3494,7 +3573,7 @@ ShellRoot {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     onPositionChanged: root.actionSel = act.index
-                                    onClicked: root.runAction(root.cur, act.modelData)
+                                    onClicked: root.runAction(root.actionItem, act.modelData)
                                 }
                             }
                         }

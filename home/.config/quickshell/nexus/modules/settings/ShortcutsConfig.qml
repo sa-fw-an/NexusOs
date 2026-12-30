@@ -406,6 +406,9 @@ SettingsPage {
     }
 
     // ---------------------------------------------------------------- capture dialog
+    // the window can go while the dialog waits for keys: every shortcut would stay off
+    onOnScreenChanged: if (!page.onScreen && captureDialog.visible) { page.hs.setCapture(false); captureDialog.close(); }
+    Component.onDestruction: if (captureDialog.visible) page.hs.setCapture(false)
     SettingsDialog {
         id: captureDialog
         property string actionName: ""
@@ -422,7 +425,7 @@ SettingsPage {
         readonly property bool invalid: captured.length > 0 && KeyUtil.needsModifier(captured)
         title: Translation.tr("Set shortcut")
         description: Translation.tr("Press the new keys for “%1”.").arg(actionName)
-        closePolicy: Popup.NoAutoClose
+        closePolicy: catcher.activeFocus ? Popup.NoAutoClose : Popup.CloseOnEscape
 
         function start(name, norm, cb) {
             captureDialog.actionName = name;

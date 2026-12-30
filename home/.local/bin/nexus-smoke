@@ -30,7 +30,7 @@ row() { # status name detail; SKIP = could not be checked here, which is no PASS
 }
 
 # 1. quickshell configs running + new log ERRORs since the previous run
-touch "$OFFS"; NEWOFFS=$(mktemp)
+touch "$OFFS"; NEWOFFS=$(mktemp); trap 'rm -f "$NEWOFFS"' EXIT
 QSLIST=$(T "qs list --all" 6)
 for c in nexus spotlight mission; do   # snap runs inside mission (checked below via its IPC)
     # pid via `qs list` (after a crash-restart quickshell's argv is just /usr/bin/qs, so pgrep -a can't tell configs apart)

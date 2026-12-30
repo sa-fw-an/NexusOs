@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Quickshell.Io
 import qs.services
 import qs.modules.common.widgets
+import qs.modules.common.request
 import qs.modules.settings.components
 
 SettingsPage {
@@ -26,19 +27,15 @@ SettingsPage {
         command: ["nmcli", "monitor"]
         stdout: SplitParser { onRead: changed.restart() }
     }
-    Timer { id: changed; interval: 150; onTriggered: if (devProc.running) restart(); else devProc.running = true }
+    Timer { id: changed; interval: 150; onTriggered: if (devProc.busy) restart(); else devProc.ask() }
 
     function refresh() {
-        devProc.running = false;
-        devProc.running = true;
-        proxyProc.running = false;
-        proxyProc.running = true;
+        devProc.ask();
+        proxyProc.ask();
     }
 
     function run(cmd, onDone) {
-        const p = runner.createObject(page, { command: cmd, environment: { LC_ALL: "C.UTF-8" } }); // untranslated nmcli output
-        p.done = onDone ?? null;
-        p.running = true;
+        runner.act(cmd, (code, out, err) => { if (onDone) onDone(code, err); }, { LC_ALL: "C.UTF-8" }); // untranslated nmcli output
     }
 
     function wiredDone(code, on, dev) {
@@ -46,52 +43,45 @@ SettingsPage {
         page.refresh();
     }
 
-    Component {
-        id: runner
-        Process {
-            property var done: null
-            property bool started: false // see components/Runner.qml (no exited() when it can't start)
-            stderr: StdioCollector { id: err }
-            onStarted: started = true
-            onRunningChanged: if (!running && !started) { if (done) done(127, `${command?.[0] ?? ""}: command not found`); destroy(); }
-            onExited: code => {
-                if (done) done(code, err.text);
-                destroy();
-            }
-        }
-    }
+    Runner { id: runner }
 
     function split(line) {
         return line.replace(/\\\\/g, "\u0002").replace(/\\:/g, "\u0001").split(":").map(x => x.replace(/\u0001/g, ":").replace(/\u0002/g, "\\"));
     }
 
-    Process {
+    Request {
         id: devProc
         command: ["bash", "-c", "nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device; echo ---; nmcli -t -f NAME,UUID,TYPE,ACTIVE connection show"]
         environment: ({ LC_ALL: "C.UTF-8" }) // ACTIVE "yes" and the states are compared as English text
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const [devs, cons] = text.split("---\n");
-                page.wired = devs.trim().split("\n").map(page.split).filter(p => p[1] === "ethernet")
-                    .map(p => ({ device: p[0], state: p[2], connection: p[3] }));
-                page.vpns = (cons ?? "").trim().split("\n").map(page.split).filter(p => p[2] === "vpn" || p[2] === "wireguard")
-                    .map(p => ({ name: p[0], uuid: p[1], type: p[2], active: p[3] === "yes" }));
-            }
+        onAnswered: text => {
+            const [devs, cons] = text.split("---\n");
+            const wired = devs.trim().split("\n").map(page.split).filter(p => p[1] === "ethernet")
+                .map(p => ({ device: p[0], state: p[2], connection: p[3] }));
+            const vpns = (cons ?? "").trim().split("\n").map(page.split).filter(p => p[2] === "vpn" || p[2] === "wireguard")
+                .map(p => ({ name: p[0], uuid: p[1], type: p[2], active: p[3] === "yes" }));
+            // the rows keep the keyboard focus when nothing changed
+            if (JSON.stringify(wired) !== JSON.stringify(page.wired)) page.wired = wired;
+            if (JSON.stringify(vpns) !== JSON.stringify(page.vpns)) page.vpns = vpns;
         }
     }
 
-    Process {
+    Request {
         id: proxyProc
         command: ["bash", "-c", "gsettings get org.gnome.system.proxy mode; gsettings get org.gnome.system.proxy.http host; gsettings get org.gnome.system.proxy.http port; gsettings get org.gnome.system.proxy autoconfig-url"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const l = text.trim().split("\n").map(s => s.replace(/^'|'$/g, ""));
-                page.proxyMode = l[0] || "none";
-                page.proxyHost = l[1] ?? "";
-                page.proxyPort = Number(l[2] ?? 0);
-                page.proxyUrl = l[3] ?? "";
-            }
+        onAnswered: text => {
+            const l = text.trim().split("\n").map(s => s.replace(/^'(.*)'$|^"(.*)"$/, (m, a, b) => a ?? b)); // "…" when the text holds a '
+            page.proxyMode = l[0] || "none";
+            page.proxyHost = l[1] ?? "";
+            page.proxyPort = Number(l[2] ?? 0);
+            page.proxyUrl = l[3] ?? "";
         }
+    }
+    function setProxy(key, value) {
+        page.run(["gsettings", "set", "org.gnome.system.proxy" + key[0], key[1], value], code => {
+            if (code === 0) return;
+            page.message = Translation.tr("The proxy settings couldn't be saved.");
+            proxyProc.ask();
+        });
     }
 
     SettingsGroup {
@@ -185,7 +175,7 @@ SettingsPage {
                 currentValue: page.proxyMode
                 onSelected: v => {
                     page.proxyMode = v;
-                    page.run(["gsettings", "set", "org.gnome.system.proxy", "mode", v]);
+                    page.setProxy(["", "mode"], v);
                 }
             }
         }
@@ -217,13 +207,17 @@ SettingsPage {
                     id: applyProxy
                     label: Translation.tr("Apply")
                     onClicked: {
-                        const port = Number(portField.text) || 0;
+                        // often pasted as an address: the setting takes the host alone
+                        const [, host, typed] = /^(?:\w+:\/\/)?(\[[^\]]*\]|[^\/:]*(?:(?::[^\/:]*){2,})?)(?::(\d+))?\/*$/.exec(hostField.text.trim()) ?? ["", hostField.text.trim()];
+                        const port = Number(typed ?? portField.text) || 0;
                         for (const scheme of ["http", "https"]) {
-                            page.run(["gsettings", "set", `org.gnome.system.proxy.${scheme}`, "host", hostField.text.trim()]);
-                            page.run(["gsettings", "set", `org.gnome.system.proxy.${scheme}`, "port", `${port}`]);
+                            page.setProxy([`.${scheme}`, "host"], host);
+                            page.setProxy([`.${scheme}`, "port"], `${port}`);
                         }
-                        page.proxyHost = hostField.text.trim();
+                        page.proxyHost = host;
                         page.proxyPort = port;
+                        hostField.text = host;
+                        if (typed) portField.text = typed;
                     }
                 }
             }
@@ -238,7 +232,7 @@ SettingsPage {
                 wrapMode: TextEdit.NoWrap
                 onEditingFinished: {
                     page.proxyUrl = text.trim();
-                    page.run(["gsettings", "set", "org.gnome.system.proxy", "autoconfig-url", text.trim()]);
+                    page.setProxy(["", "autoconfig-url"], text.trim());
                 }
             }
         }
@@ -293,10 +287,11 @@ SettingsPage {
         title: Translation.tr("Import VPN configuration")
         filters: ["VPN files:*.ovpn;*.conf", "All files:*"]
         // many providers name their OpenVPN files .conf too, so the file itself says what it is
-        onAccepted: path => page.run(["grep", "-qi", "^[[:space:]]*\\[Interface\\]", "--", path], found => {
+        onAccepted: path => runner.run(["grep", "-qi", "^[[:space:]]*\\[Interface\\]", "--", path], found => {
             const type = found === 0 ? "wireguard" : "openvpn";
             page.run(["nmcli", "connection", "import", "type", type, "file", path], (code, err) => {
-                page.message = code === 0 ? Translation.tr("VPN imported.") : (type === "openvpn" ? Translation.tr("Couldn't import the file. The OpenVPN plugin may be missing.") : Translation.tr("Couldn't import the file."));
+                page.message = code === 0 ? Translation.tr("VPN imported.") : (type === "openvpn" ? Translation.tr("Couldn't import the file. The OpenVPN plugin may be missing.") : /^[a-zA-Z0-9_=+.-]{1,15}\.conf$/.test(path.split("/").pop()) ? Translation.tr("Couldn't import the file.")
+                    : Translation.tr("Couldn't import the file. Its name becomes the name of the connection: at most 15 letters or digits, then .conf."));
                 page.refresh();
             });
         })

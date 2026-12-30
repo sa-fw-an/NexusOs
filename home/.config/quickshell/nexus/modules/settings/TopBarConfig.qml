@@ -104,6 +104,18 @@ SettingsPage {
     }
 
     SettingsGroup {
+        title: Translation.tr("Dashboard pages")
+        description: Translation.tr("The list at the left of the Dashboard. The Overview is always there.")
+        PageSwitch { title: Translation.tr("Media"); page: "media" }
+        PageSwitch { title: Translation.tr("Clipboard"); page: "clipboard" }
+        PageSwitch { title: Translation.tr("System"); page: "system" }
+        PageSwitch { title: Translation.tr("Wallpapers"); page: "wallpapers" }
+        PageSwitch { title: Translation.tr("Pins"); page: "pins" }
+        PageSwitch { title: Translation.tr("Board"); page: "kanban" }
+        PageSwitch { title: Translation.tr("Weather"); page: "weather" }
+    }
+
+    SettingsGroup {
         title: Translation.tr("Status")
         CfgSwitch {
             title: Translation.tr("Unread notification count")

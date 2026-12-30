@@ -90,7 +90,10 @@ FocusScope {
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) { root.move(1); event.accepted = true; }
         else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) { root.move(-1); event.accepted = true; }
-        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) { root.trigger(root.currentIndex); event.accepted = true; }
+        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
+            if (!event.isAutoRepeat) root.trigger(root.currentIndex); // held down is no second press: that would skip the countdown
+            event.accepted = true;
+        }
         else if (event.key === Qt.Key_Escape) {
             if (root.pendingId) root.cancel(); else root.closeRequested();
             event.accepted = true;
@@ -146,6 +149,10 @@ FocusScope {
                         implicitHeight: 42
                         radius: Appearance.rounding.verysmall
                         clip: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: rowLabel.text
+                        Accessible.focused: entry.marked && root.activeFocus
+                        Accessible.onPressAction: root.trigger(entry.index)
                         color: entry.marked ? (rowMouse.pressed ? Appearance.colors.colSelectedHover : Appearance.colors.colSelected) : "transparent"
                         Behavior on color { CAnim { baseDuration: Appearance.animation.motion.defaultEffects } }
 
@@ -161,6 +168,7 @@ FocusScope {
                                 color: entry.marked ? Appearance.colors.colOnSelected : Appearance.colors.colOnLayer1
                             }
                             StyledText {
+                                id: rowLabel
                                 Layout.fillWidth: true
                                 text: entry.pending ? `${entry.modelData.doing} in ${root.remaining} s` : entry.modelData.label
                                 elide: Text.ElideRight

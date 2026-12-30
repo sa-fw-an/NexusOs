@@ -128,13 +128,18 @@ Singleton {
         root.submit(text);
         return true;
     }
-    function dropOffers() { root.entries = root.entries.filter(e => !(e.kind === "offer" && e.status === "waiting")); }
+    function drop(gone) {
+        if (gone.length === 0) return;
+        root.entries = root.entries.filter(e => !gone.includes(e));
+        gone.forEach(e => e.destroy(1000)); // delegates let go first
+    }
+    function dropOffers() { root.drop(root.entries.filter(e => e.kind === "offer" && e.status === "waiting")); }
     function answerOffer(entry, turnOn) {
         if (entry.status !== "waiting" || root.turn || root.serviceBusy) return;
         const text = entry.text, id = entry.detail;
         entry.status = "done";
         root.dropOffers();
-        root.entries = root.entries.filter(e => e !== entry);
+        root.drop([entry]);
         if (turnOn) root.askWith(id, text);
         else root.submit(text);
     }
@@ -241,8 +246,7 @@ Singleton {
     function takeInterrupted() {
         const last = root.entries[root.entries.length - 1];
         if (last?.kind !== "answer" || last.text.length > 400 || !/^\W*operation interrupted/i.test(last.text)) return "";
-        root.entries = root.entries.filter(e => e !== last);
-        last.destroy(1000);
+        root.drop([last]);
         return root.plain(last.text).trim();
     }
     // One notice for a failed answer: what is true, what helps, "Try again"; what the agent really said is under "Details".
@@ -252,8 +256,7 @@ Singleton {
         const sent = root.errorSentAsAnswer();
         if (sent) {
             raw = raw && raw !== sent.text ? `${sent.text}\n${raw}` : sent.text;
-            root.entries = root.entries.filter(e => e !== sent);
-            sent.destroy(1000);
+            root.drop([sent]);
         }
         const detail = root.plain(raw).trim(), retry = { label: Translation.tr("Try again"), retry: true };
         const own = (root.agent?.messages ?? []).map(m => ({ m: m, hit: root.matches(m.match, raw) })).filter(o => o.hit);
@@ -263,7 +266,7 @@ Singleton {
             const m = (special ?? own[0]).m, hit = (special ?? own[0]).hit;
             // some agents also send the error as an answer: the notice replaces it
             const last = root.entries[root.entries.length - 1];
-            if (last?.kind === "answer" && root.matches(m.match, last.text)) root.entries = root.entries.slice(0, -1);
+            if (last?.kind === "answer" && root.matches(m.match, last.text)) root.drop([last]);
             const question = root.entries.filter(e => e.kind === "user").pop();
             const action = m.button === "" ? null : m.send ? { again: m.again ? question?.detail || question?.text || "" : "", label: m.button ?? Translation.tr("Fix"), send: m.send.replace(/\$(\d)/g, (_, n) => hit[Number(n)] ?? "") } : retry;
             root.add("notice", { text: m.text, action: action, detail: detail });
@@ -394,7 +397,7 @@ Singleton {
             listTimer.stop();
             if (!error) root.chats = result.sessions ?? [];
         }));
-        idleTimer.restart();
+        if (root.idle) idleTimer.restart(); // never during an answer: it would end the agent in the middle of a long one
     }
     Timer { id: listTimer; interval: 30000; onTriggered: root.chatsLoading = false }
     function selectAgent(id) {
@@ -530,7 +533,8 @@ Singleton {
     }
 
     // ---- services the agent needs
-    function service(id) { return (root.agent?.services ?? []).find(s => s.id === id); }
+    // of this agent first; one that was switched on for another agent has to go off as well
+    function service(id) { return [root.agent, ...root.agents].reduce((found, a) => found ?? (a?.services ?? []).find(s => s.id === id), undefined); }
     function setOurs(id, ours) { root.serviceOurs = Object.assign({}, root.serviceOurs, { [id]: ours }); root.save(); }
     function setService(id, on, callback) {
         const s = root.service(id);
@@ -569,6 +573,11 @@ Singleton {
             serviceProc.callback = null;
             if (callback) callback(ok);
         }
+    }
+    Timer { // a command that never ends would keep every question back
+        running: serviceProc.running
+        interval: 300000
+        onTriggered: serviceProc.running = false
     }
     Instantiator { // is it on already?
         id: statusProcs

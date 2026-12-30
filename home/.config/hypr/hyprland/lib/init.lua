@@ -23,6 +23,7 @@ function system_keyboard()
          end
          f:close()
       end
+      if found.XKBLAYOUT then break end -- the variant of the other file belongs to another layout
    end
    if found.XKBLAYOUT then return found.XKBLAYOUT, found.XKBVARIANT or "" end
    -- only a console keymap ("de-latin1", "uk"): systemd has a list of what each one is on a desktop

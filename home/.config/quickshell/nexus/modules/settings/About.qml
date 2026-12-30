@@ -187,6 +187,7 @@ SettingsPage {
         id: noticeDialog
         title: Translation.tr("Legal notices")
         width: 560
+        onOpened: noticeFlick.forceActiveFocus()
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 300
@@ -198,6 +199,15 @@ SettingsPage {
                 anchors.fill: parent
                 anchors.margins: Appearance.spacing.m
                 contentHeight: noticeText.implicitHeight
+                activeFocusOnTab: true
+                Accessible.role: Accessible.StaticText
+                Accessible.name: noticeText.text
+                Keys.onPressed: event => {
+                    const by = { [Qt.Key_Down]: 40, [Qt.Key_Up]: -40, [Qt.Key_PageDown]: height - 40, [Qt.Key_PageUp]: 40 - height, [Qt.Key_Home]: -contentHeight, [Qt.Key_End]: contentHeight }[event.key];
+                    if (by === undefined) return;
+                    contentY = Math.max(0, Math.min(contentHeight - height, contentY + by));
+                    event.accepted = true;
+                }
                 boundsBehavior: Flickable.StopAtBounds
                 StyledText {
                     id: noticeText

@@ -18,18 +18,19 @@ settings_paths=(
 )
 
 new_color=$(cat "$COLOR_FILE_PATH")
+[[ -n "$new_color" ]] || exit 0
 
 # Loop through each settings file path
 for CODE_SETTINGS_PATH in "${settings_paths[@]}"; do
     if [[ -f "$CODE_SETTINGS_PATH" ]]; then
         # Try to update the key if it exists
         if grep -q '"material-code.primaryColor"' "$CODE_SETTINGS_PATH"; then
-            sed -i -E \
+            sed -i --follow-symlinks -E \
                 "s/(\"material-code.primaryColor\"\s*:\s*\")[^\"]*(\")/\1${new_color}\2/" \
                 "$CODE_SETTINGS_PATH"
         else # If the key is not already there, add it
-            sed -i '$ s/}/,\n  "material-code.primaryColor": "'${new_color}'"\n}/' "$CODE_SETTINGS_PATH"
-            sed -i '$ s/,\n,/,/' "$CODE_SETTINGS_PATH"
+            # at the start: the end can be "{}", have a comma already or a comment after it
+            sed -i --follow-symlinks -z -E 's/^(\s*\{)\s*\}/\1\n  "material-code.primaryColor": "'"$new_color"'"\n}/; t; s/^(([ \t]*\/\/[^\n]*\n|\s)*\{)/\1\n  "material-code.primaryColor": "'"$new_color"'",/' "$CODE_SETTINGS_PATH"
         fi
     fi
 done

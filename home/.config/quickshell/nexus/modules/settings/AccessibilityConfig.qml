@@ -1,6 +1,7 @@
 import QtQuick
 import qs.services
 import qs.modules.common
+import qs.modules.common.act
 import qs.modules.settings.components
 
 SettingsPage {
@@ -41,15 +42,15 @@ SettingsPage {
 
     Runner { id: runner }
     Component.onCompleted: runner.run(["bash", "-c", [
-        "gsettings get org.gnome.desktop.interface text-scaling-factor",
-        "gsettings get org.gnome.desktop.interface cursor-size",
-        "gsettings get org.gnome.desktop.interface cursor-theme",
-        "gsettings get org.gnome.desktop.a11y.interface high-contrast",
-        "gsettings get org.gnome.desktop.interface cursor-blink",
+        "echo \"$(gsettings get org.gnome.desktop.interface text-scaling-factor)\"",
+        "echo \"$(gsettings get org.gnome.desktop.interface cursor-size)\"",
+        "echo \"$(gsettings get org.gnome.desktop.interface cursor-theme)\"",
+        "echo \"$(gsettings get org.gnome.desktop.a11y.interface high-contrast)\"",
+        "echo \"$(gsettings get org.gnome.desktop.interface cursor-blink)\"",
         "test -e ~/.config/nexusos/a11y-off && echo off || echo on",
         "pgrep -x orca >/dev/null && echo orca || echo none",
-        "gsettings get org.gnome.desktop.a11y.interface show-status-shapes"].join("; ")], (c, out) => {
-        const l = out.trim().split("\n");
+        "echo \"$(gsettings get org.gnome.desktop.a11y.interface show-status-shapes)\""].join("; ")], (c, out) => {
+        const l = out.split("\n"); // a value this computer does not know is an empty line
         page.textScale = Number(l[0]) || 1;
         page.cursorSize = Number(l[1]) || 24;
         page.cursorTheme = (l[2] ?? "").replace(/'/g, "") || page.cursorTheme;
@@ -59,8 +60,15 @@ SettingsPage {
         page.orca = l[6] === "orca";
         page.statusShapes = l[7] === "true";
     })
+    function change(cmd, failed) {
+        runner.act(cmd, (code, out, err) => {
+            if (code === 0) return;
+            failed?.();
+            Act.say(Translation.tr("This setting couldn't be changed."), err.trim().split("\n").pop());
+        });
+    }
     function gset(schema, key, value) {
-        runner.run(["gsettings", "set", schema, key, `${value}`]);
+        page.change(["gsettings", "set", schema, key, `${value}`]);
     }
 
     SettingsGroup {
@@ -76,9 +84,9 @@ SettingsPage {
             onToggled: v => {
                 page.orca = v;
                 page.orcaToggledAt = Date.now();
-                runner.run(["bash", "-c", v
-                    ? "gsettings set org.gnome.desktop.a11y.applications screen-reader-enabled true; pgrep -x orca >/dev/null || setsid -f orca --replace >/dev/null 2>&1"
-                    : "gsettings set org.gnome.desktop.a11y.applications screen-reader-enabled false; sleep 1; pkill -x orca; true"]);
+                page.change(["bash", "-c", v
+                    ? "command -v orca >/dev/null || { echo \"Orca isn't installed.\" >&2; exit 127; }; gsettings set org.gnome.desktop.a11y.applications screen-reader-enabled true; pgrep -x orca >/dev/null || setsid -f orca --replace >/dev/null 2>&1"
+                    : "gsettings set org.gnome.desktop.a11y.applications screen-reader-enabled false; sleep 1; pkill -x orca; true"], () => page.orca = false);
             }
         }
         SettingsSwitchRow {

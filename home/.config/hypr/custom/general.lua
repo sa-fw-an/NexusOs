@@ -15,6 +15,7 @@ end
 hl.config({ general = { resize_on_border = true, extend_border_grab_area = 8, hover_icon_on_border = true } })
 require("custom.termbar")
 require("custom.animations")
+require("custom.darkclose")   -- no closing animation while every screen is off
 -- calmer touchpad scrolling
 hl.config({ input = { touchpad = { scroll_factor = 0.5 } } })
 require("custom.fullscreen")  -- macOS-style fullscreen spaces (several apps fullscreen at once)

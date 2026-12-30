@@ -30,7 +30,7 @@ Singleton {
         { id: "music", icon: "music_note", name: Translation.tr("Identify music") },
         { id: "keyboard", icon: "keyboard", name: Translation.tr("On-screen keyboard") }
     ]
-    readonly property var defaults: ["wifi", "bluetooth", "night", "awake"]
+    readonly property var defaults: ["wifi", "bluetooth", "night", "awake", "dark", "snip"]
     // unknown or repeated names in a hand-edited config are skipped, not shown as empty tiles
     readonly property var ids: [...new Set(Config.options.dashboard.tiles)].filter(id => root.all.some(t => t.id === id))
     readonly property var hiddenIds: root.all.map(t => t.id).filter(id => !root.ids.includes(id))

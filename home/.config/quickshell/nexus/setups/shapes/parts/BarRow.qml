@@ -312,7 +312,7 @@ Item {
         }
 
         Pill { // tools
-            visible: root.roomy
+            visible: root.roomy || Recording.active // a recording always shows, and can be stopped
             anchors.verticalCenter: parent.verticalCenter
             width: tools.implicitWidth + 8
             Row {
@@ -356,8 +356,9 @@ Item {
                     onClicked: if (ring.page) Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "settings", "open", ring.page])
                 }
                 PopupToolTip { extraVisibleCondition: ringArea.containsMouse; anchorEdges: root.tipSide; text: ring.tip }
-                Accessible.role: Accessible.StaticText
+                Accessible.role: ring.page ? Accessible.Button : Accessible.StaticText
                 Accessible.name: ring.tip
+                Accessible.onPressAction: ringArea.clicked(null)
             }
             Row {
                 id: rings
@@ -410,6 +411,7 @@ Item {
             }
             Accessible.role: Accessible.Button
             Accessible.name: Translation.tr("Quick settings")
+            Accessible.onPressAction: dashPress.click()
         }
         Divider { anchors.verticalCenter: parent.verticalCenter }
 
@@ -436,6 +438,9 @@ Item {
             }
             MouseArea { id: weatherArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Dashboard.show(root.screenName, "weather") }
             PopupToolTip { extraVisibleCondition: weatherArea.containsMouse && !root.dashHere; anchorEdges: root.tipSide; text: `${Weather.conditionText} · ${Weather.placeName}` }
+            Accessible.role: Accessible.Button
+            Accessible.name: `${Translation.tr("Weather")}: ${Weather.hasData ? Weather.data.temp : ""}, ${Weather.conditionText}`
+            Accessible.onPressAction: Dashboard.show(root.screenName, "weather")
         }
         Pill {
             id: clockPill
@@ -468,6 +473,7 @@ Item {
             }
             Accessible.role: Accessible.Button
             Accessible.name: DateTime.time + ", " + DateTime.longDate
+            Accessible.onPressAction: dashPress.click()
         }
     }
 }

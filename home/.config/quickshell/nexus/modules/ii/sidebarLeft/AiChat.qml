@@ -2,6 +2,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.modules.common.act
 import qs.modules.ii.sidebarLeft.aiChat
 import QtQuick
 import QtQuick.Controls
@@ -26,7 +27,12 @@ Item {
     }
 
     Keys.onPressed: event => {
-        messageInputField.forceActiveFocus();
+        // typing goes to the field from anywhere, its first letter too; Tab, Enter and the like stay with the buttons
+        if (/^[^\x00-\x20\x7f]/.test(event.text) && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && !messageInputField.activeFocus) {
+            messageInputField.forceActiveFocus();
+            messageInputField.insert(messageInputField.cursorPosition, event.text);
+            event.accepted = true;
+        }
         if (event.modifiers === Qt.NoModifier) {
             if (event.key === Qt.Key_PageUp) {
                 messageListView.contentY = Math.max(messageListView.originY - messageListView.topMargin, messageListView.contentY - messageListView.height / 2);
@@ -131,7 +137,7 @@ Item {
                 if (args.length == 0 || args[0] == "get") {
                     Ai.printTemperature();
                 } else {
-                    const temp = parseFloat(args[0]);
+                    const temp = parseFloat(args[0].replace(",", ".")); // "0,5" was read as 0
                     Ai.setTemperature(temp);
                 }
             }
@@ -198,6 +204,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
             // Handle special commands
             const command = inputText.split(" ")[0].substring(1);
             const args = inputText.split(" ").slice(1);
+            while (args.length > 0 && args[0].trim() === "") args.shift(); // "/key  abc" would set an empty key
             const commandObj = root.allCommands.find(cmd => cmd.name === `${command}`);
             if (commandObj) {
                 commandObj.execute(args);
@@ -219,13 +226,15 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         property string imageDecodeFilePath: `${imageDecodePath}/${imageDecodeFileName}`
         function handleEntry(entry: string) {
             imageDecodeFileName = parseInt(entry.match(/^(\d+)\t/)[1]);
-            decodeImageAndAttachProc.exec(["bash", "-c", `[ -f ${imageDecodeFilePath} ] || echo '${StringUtils.shellSingleQuoteEscape(entry)}' | ${Cliphist.cliphistBinary} decode > '${imageDecodeFilePath}'`]);
+            // always read again: after the history was cleared its numbers start from 1, and the file of that name is an older picture
+            decodeImageAndAttachProc.exec(["bash", "-c", 'mkdir -p "${3%/*}" && printf "%s" "$2" | "$1" decode > "$3.part" && [ -s "$3.part" ] && mv -f "$3.part" "$3" || { rm -f "$3.part"; exit 1; }',
+                "nexus", Cliphist.cliphistBinary, entry, imageDecodeFilePath]);
         }
         onExited: (exitCode, exitStatus) => {
             if (exitCode === 0) {
                 Ai.attachFile(imageDecodeFilePath);
             } else {
-                console.error("[AiChat] Failed to decode image in clipboard content");
+                Act.say(Translation.tr("Couldn't paste the picture"), "");
             }
         }
     }
@@ -370,7 +379,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 delegate: AiMessage {
                     required property var modelData
                     required property int index
-                    messageIndex: index
+                    messageIndex: Ai.messageIDs.indexOf(modelData) // the list leaves out hidden messages, the service counts them
                     messageData: {
                         Ai.messageByID[modelData];
                     }
@@ -435,13 +444,8 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
 
             function acceptSuggestion(word) {
                 const words = messageInputField.text.trim().split(/\s+/);
-                if (words.length > 0) {
-                    words[words.length - 1] = word;
-                } else {
-                    words.push(word);
-                }
-                const updatedText = words.join(" ") + " ";
-                messageInputField.text = updatedText;
+                // the whole name after the command: "/load my ch" became "/load my my chat"
+                messageInputField.text = (words.length > 1 ? `${words[0]} ${word}` : word) + " ";
                 messageInputField.cursorPosition = messageInputField.text.length;
                 messageInputField.forceActiveFocus();
             }
@@ -513,7 +517,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 root.suggestionList = [];
                                 return;
                             } else if (messageInputField.text.startsWith(`${root.commandPrefix}model`)) {
-                                root.suggestionQuery = messageInputField.text.split(" ")[1] ?? "";
+                                root.suggestionQuery = messageInputField.text.split(" ").slice(1).join(" ").trim();
                                 const modelResults = Fuzzy.go(root.suggestionQuery, Ai.modelList.map(model => {
                                     return {
                                         name: Fuzzy.prepare(model),
@@ -531,7 +535,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                     };
                                 });
                             } else if (messageInputField.text.startsWith(`${root.commandPrefix}prompt`)) {
-                                root.suggestionQuery = messageInputField.text.split(" ")[1] ?? "";
+                                root.suggestionQuery = messageInputField.text.split(" ").slice(1).join(" ").trim();
                                 const promptFileResults = Fuzzy.go(root.suggestionQuery, Ai.promptFiles.map(file => {
                                     return {
                                         name: Fuzzy.prepare(file),
@@ -549,7 +553,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                     };
                                 });
                             } else if (messageInputField.text.startsWith(`${root.commandPrefix}save`)) {
-                                root.suggestionQuery = messageInputField.text.split(" ")[1] ?? "";
+                                root.suggestionQuery = messageInputField.text.split(" ").slice(1).join(" ").trim();
                                 const promptFileResults = Fuzzy.go(root.suggestionQuery, Ai.savedChats.map(file => {
                                     return {
                                         name: Fuzzy.prepare(file),
@@ -568,7 +572,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                     };
                                 });
                             } else if (messageInputField.text.startsWith(`${root.commandPrefix}load`)) {
-                                root.suggestionQuery = messageInputField.text.split(" ")[1] ?? "";
+                                root.suggestionQuery = messageInputField.text.split(" ").slice(1).join(" ").trim();
                                 const promptFileResults = Fuzzy.go(root.suggestionQuery, Ai.savedChats.map(file => {
                                     return {
                                         name: Fuzzy.prepare(file),
@@ -587,7 +591,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                     };
                                 });
                             } else if (messageInputField.text.startsWith(`${root.commandPrefix}tool`)) {
-                                root.suggestionQuery = messageInputField.text.split(" ")[1] ?? "";
+                                root.suggestionQuery = messageInputField.text.split(" ").slice(1).join(" ").trim();
                                 const toolResults = Fuzzy.go(root.suggestionQuery, Ai.availableTools.map(tool => {
                                     return {
                                         name: Fuzzy.prepare(tool),
@@ -626,7 +630,8 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
 
                         Keys.onPressed: event => {
                             if (event.key === Qt.Key_Tab) {
-                                suggestions.acceptSelectedWord();
+                                if (suggestions.visible) suggestions.acceptSelectedWord();
+                                else messageInputField.nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason);
                                 event.accepted = true;
                             } else if (event.key === Qt.Key_Up && suggestions.visible) {
                                 suggestions.selectedIndex = Math.max(0, suggestions.selectedIndex - 1);
@@ -657,16 +662,17 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 }
                                 // Try image paste first
                                 const currentClipboardEntry = Cliphist.entries[0];
-                                const cleanCliphistEntry = StringUtils.cleanCliphistEntry(currentClipboardEntry);
+                                // the clipboard itself: the history cuts a long path
+                                const copied = Quickshell.clipboardText.split(/\r?\n/)[0].trim();
                                 if (/^\d+\t\[\[.*binary data.*\d+x\d+.*\]\]$/.test(currentClipboardEntry)) {
                                     // First entry = currently copied entry = image?
                                     decodeImageAndAttachProc.handleEntry(currentClipboardEntry);
                                     event.accepted = true;
                                     return;
-                                } else if (cleanCliphistEntry.startsWith("file://")) {
-                                    // First entry = currently copied entry = image?
-                                    const fileName = decodeURIComponent(cleanCliphistEntry);
-                                    Ai.attachFile(fileName);
+                                } else if (copied.startsWith("file://")) {
+                                    let path = FileUtils.trimFileProtocol(copied);
+                                    try { path = decodeURIComponent(path); } catch (e) {} // a "%" that is part of the name
+                                    Ai.attachFile(path);
                                     event.accepted = true;
                                     return;
                                 }

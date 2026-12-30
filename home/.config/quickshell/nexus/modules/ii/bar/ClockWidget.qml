@@ -8,6 +8,8 @@ Item {
     id: root
     property bool borderless: Config.options.bar.borderless
     property bool showDate: Config.options.bar.verbose
+    property bool dateFirst: false // at the edge of the bar the time comes last, and stays where it is without the date
+    property color ink: Appearance.colors.colOnLayer1
     readonly property real timeWidth: timeText.implicitWidth // what each half needs, shown or not (BarContent)
     readonly property real dateWidth: dotText.implicitWidth + dateText.implicitWidth + 2 * rowLayout.spacing
     implicitWidth: rowLayout.implicitWidth
@@ -20,11 +22,12 @@ Item {
         id: rowLayout
         anchors.centerIn: parent
         spacing: Appearance.spacing.xs
+        layoutDirection: root.dateFirst ? Qt.RightToLeft : Qt.LeftToRight
 
         StyledText {
             id: timeText
             font.pixelSize: Appearance.font.pixelSize.large
-            color: Appearance.colors.colOnLayer1
+            color: root.ink
             text: DateTime.time
         }
 
@@ -32,7 +35,7 @@ Item {
             id: dotText
             visible: root.showDate
             font.pixelSize: Appearance.font.pixelSize.small
-            color: Appearance.colors.colOnLayer1
+            color: root.ink
             text: "•"
         }
 
@@ -40,7 +43,7 @@ Item {
             id: dateText
             visible: root.showDate
             font.pixelSize: Appearance.font.pixelSize.small
-            color: Appearance.colors.colOnLayer1
+            color: root.ink
             text: DateTime.longDate
         }
     }

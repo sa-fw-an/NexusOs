@@ -22,6 +22,7 @@ SettingsPage {
     property bool loaded: false
     property bool hasDevice: true
     property bool installed: true // fprintd
+    property bool refused: false  // the list may not be read
     property int stages: 15
     property var fingers: []          // fprintd finger ids, e.g. "right-index-finger"
     property string message: ""
@@ -43,6 +44,7 @@ SettingsPage {
             const lines = out.split("\n");
             page.hasDevice = lines.includes("device: yes");
             page.installed = !lines.includes("device: missing");
+            page.refused = lines.includes("error: permission");
             const st = lines.find(l => l.startsWith("stages: "));
             if (st) page.stages = Number(st.slice(8)) || 15;
             page.fingers = lines.filter(l => l.startsWith("finger: ")).map(l => l.slice(8));
@@ -79,8 +81,8 @@ SettingsPage {
         }
         SettingsRow {
             visible: page.loaded && page.hasDevice && page.fingers.length === 0
-            title: Translation.tr("No fingerprints yet")
-            subtitle: Translation.tr("Add one to unlock the screen with a touch.")
+            title: page.refused ? Translation.tr("The saved fingerprints could not be read") : Translation.tr("No fingerprints yet")
+            subtitle: page.refused ? Translation.tr("The system refused it.") : Translation.tr("Add one to unlock the screen with a touch.")
         }
 
         Repeater {
@@ -192,7 +194,7 @@ SettingsPage {
                     const f = confirmRemove.finger;
                     confirmRemove.close();
                     page.message = "";
-                    runner.run(["bash", page.helper, "delete", f], (code, out) => {
+                    runner.act(["bash", page.helper, "delete", f], (code, out) => {
                         if (code !== 0)
                             page.message = /PermissionDenied|Not Authorized/.test(out)
                                 ? Translation.tr("Not removed: permission was not given.") : Translation.tr("The fingerprint couldn't be removed.");

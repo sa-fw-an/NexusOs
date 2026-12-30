@@ -7,7 +7,8 @@ art="${NEXUS_BRAND_ART:-$HOME/.local/share/nexus-brand/nexusos.txt}"
 [ -r "$art" ] || exit 0
 cols=$(tput cols 2>/dev/null || echo 80)
 width=$(awk '{ if (length($0) > m) m = length($0) } END { print m }' "$art")
-[ "$cols" -ge $((width + 4)) ] || art="${art%nexusos.txt}nexus.txt"
+small="${art%/*}/nexus.txt"
+[ "$cols" -ge $((width + 4)) ] || [ ! -r "$small" ] || art=$small
 up=$(awk '{ s = int($1); d = int(s / 86400); h = int(s % 86400 / 3600); m = int(s % 3600 / 60);
             if (d) printf "%d d %d h", d, h; else if (h) printf "%d h %d min", h, m; else printf "%d min", m }' /proc/uptime)
 host=$(cat /etc/hostname 2>/dev/null || uname -n)

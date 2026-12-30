@@ -222,6 +222,7 @@ GroupButton {
             if (event.button === Qt.RightButton) toggleSize();
         }
         onPressAndHold: (event) => { // Also toggle size
+            if (event.button === Qt.RightButton) return; // its press did it already
             toggleSize();
         }
         onWheel: (event) => {

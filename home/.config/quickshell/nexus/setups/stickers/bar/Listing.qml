@@ -51,6 +51,7 @@ Page {
         }
         ToggleSwitch {
             checked: root.on
+            name: root.title
             onToggled: checked => root.toggled(checked)
         }
     }

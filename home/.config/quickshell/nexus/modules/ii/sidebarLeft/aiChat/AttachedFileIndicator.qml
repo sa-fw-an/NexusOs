@@ -26,6 +26,8 @@ Rectangle {
         root.mimeType = "";
         root.imageWidth = -1;
         root.imageHeight = -1;
+        imageSizeProc.running = false;
+        if (root.filePath === "") return;
         fileTypeProc.exec(["file", "-b", "--mime-type", filePath]);
     }
 
@@ -36,19 +38,19 @@ Rectangle {
             onStreamFinished: {
                 root.mimeType = this.text.trim();
                 if (root.mimeType.startsWith("image/"))
-                    imageSizeProc.exec(["identify", "-format", "%wx%h", `${filePath}[0]`]); // the first picture of an animation
+                    imageSizeProc.exec(["magick", "identify", "-ping", "-format", "%wx%hx%[orientation]", `${filePath}[0]`]); // the first picture of an animation
             }
         }
     }
 
     Process {
         id: imageSizeProc
-        command: ["identify", "-format", "%wx%h", filePath]
         stdout: StdioCollector {
             onStreamFinished: {
-                const dimensions = this.text.split("x");
-                root.imageWidth = parseInt(dimensions[0]);
-                root.imageHeight = parseInt(dimensions[1]);
+                const [w, h, turned] = this.text.split("x");
+                const upright = !/^(Left|Right)(Top|Bottom)$/.test(turned ?? ""); // a photo held upright is kept lying down
+                root.imageWidth = parseInt(upright ? w : h) || -1; // no size: no preview
+                root.imageHeight = parseInt(upright ? h : w) || -1;
             }
         }
     }
@@ -119,21 +121,21 @@ Rectangle {
 
         Loader {
             id: imagePreviewLoader
-            visible: (root.imageWidth != -1) && (root.imageHeight != -1)
+            active: root.imageWidth > 0 && root.imageHeight > 0 // before that the whole picture was decoded once at full size, and other files too
+            visible: active
             Layout.alignment: Qt.AlignHCenter
             sourceComponent: Item {
                 implicitHeight: root.imageHeight * root.scale
-                implicitWidth: imagePreview.implicitWidth
+                implicitWidth: root.imageWidth * root.scale
                 StyledImage {
                     id: imagePreview
                     anchors.fill: parent
                     source: FileUtils.fileUrl(root.filePath)
                     fillMode: Image.PreserveAspectFit
+                    autoTransform: true
                     antialiasing: true
                     width: root.imageWidth * root.scale
                     height: root.imageHeight * root.scale
-                    sourceSize.width: root.imageWidth * root.scale
-                    sourceSize.height: root.imageHeight * root.scale
 
                     layer.enabled: true
                     layer.effect: OpacityMask {

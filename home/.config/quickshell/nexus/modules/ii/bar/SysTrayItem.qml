@@ -29,7 +29,7 @@ MouseArea {
     containmentMask: Item { x: -4; y: -4; width: root.width + 8; height: root.height + 8 }
     Accessible.role: Accessible.Button
     Accessible.name: root.item?.tooltipTitle || root.item?.title || root.item?.id || ""
-    Accessible.onPressAction: root.item?.activate()
+    Accessible.onPressAction: { if (root.item?.onlyMenu && root.item.hasMenu) menu.open(); else root.item?.activate(); }
     property real wheelAcc: 0
     onWheel: (wheel) => {
         const horiz = Math.abs(wheel.angleDelta.x) > Math.abs(wheel.angleDelta.y);
@@ -125,7 +125,7 @@ MouseArea {
         id: tooltip
         extraVisibleCondition: root.containsMouse
         alternativeVisibleCondition: extraVisibleCondition
-        anchorEdges: (!Config.options.bar.bottom && !Config.options.bar.vertical) ? Edges.Bottom : Edges.Top
+        anchorEdges: Config.options.bar.vertical ? (Config.options.bar.bottom ? Edges.Left : Edges.Right) : Config.options.bar.bottom ? Edges.Top : Edges.Bottom
     }
 
 }

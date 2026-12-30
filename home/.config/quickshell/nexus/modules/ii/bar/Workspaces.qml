@@ -22,6 +22,10 @@ ButtonMouseArea {
     }
 
     property bool vertical: Config.options.bar.vertical
+    // everything here is placed by number from the left; turned round, only the dots would be, away from the mark and the clicks
+    LayoutMirroring.enabled: false
+    LayoutMirroring.childrenInherit: true
+    readonly property int tipEdge: root.vertical ? (Config.options.bar.bottom ? Edges.Left : Edges.Right) : Config.options.bar.bottom ? Edges.Top : Edges.Bottom
     property bool superPressAndHeld: false // Relevant modifications at bottom of file
 
     property real workspaceButtonWidth: 26
@@ -71,7 +75,7 @@ ButtonMouseArea {
             id: hoverTip
             extraVisibleCondition: root.containsMouse && root.hoverIndex >= 0 && root.hoverIndex < wsModel.shownCount
             text: root.cellText(hoverCell.wsId, hoverCell.appName)
-            anchorEdges: Config.options.bar.bottom ? Edges.Top : Edges.Bottom
+            anchorEdges: root.tipEdge
         }
     }
 
@@ -109,7 +113,7 @@ ButtonMouseArea {
             id: sentTip
             extraVisibleCondition: sentCell.cell >= 0 && !hoverTip.extraVisibleCondition
             text: root.cellText(sentCell.wsId, sentCell.app)
-            anchorEdges: Config.options.bar.bottom ? Edges.Top : Edges.Bottom
+            anchorEdges: root.tipEdge
         }
     }
 

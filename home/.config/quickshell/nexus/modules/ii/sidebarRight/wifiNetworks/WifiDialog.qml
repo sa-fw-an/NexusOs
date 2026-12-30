@@ -2,6 +2,7 @@ import qs
 import qs.services
 import qs.services.network
 import qs.modules.common
+import qs.modules.common.act
 import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Layouts
@@ -60,7 +61,7 @@ WindowDialog {
         DialogButton {
             buttonText: Translation.tr("Details")
             onClicked: {
-                Quickshell.execDetached(["bash", "-c", `${Network.ethernet ? Config.options.apps.networkEthernet : Config.options.apps.network}`]);
+                Act.shell(Network.ethernet ? Config.options.apps.networkEthernet : Config.options.apps.network, Translation.tr("Couldn't open the network settings"));
                 GlobalStates.sidebarRightOpen = false;
             }
         }

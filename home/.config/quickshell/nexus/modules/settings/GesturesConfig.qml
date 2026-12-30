@@ -145,10 +145,10 @@ SettingsPage {
     Timer { // Hyprland ends it by itself after 20 s, so that a closed window never leaves the gestures off
         interval: 10000
         repeat: true
-        running: page.trying && page.visible
+        running: page.trying && page.onScreen
         onTriggered: page.hs.tryGestures(true)
     }
-    onVisibleChanged: if (!page.visible && page.trying) page.startTrying(false)
+    onOnScreenChanged: if (!page.onScreen && page.trying) page.startTrying(false)
     Connections {
         target: Hyprland
         enabled: page.trying

@@ -104,7 +104,8 @@ SettingsPage {
             fontSearch.forceActiveFocus();
         }
         function apply(name) {
-            const n = (name ?? "").trim();
+            const typed = (name ?? "").trim();
+            const n = fontDialog.families.find(f => f.toLowerCase() === typed.toLowerCase()) ?? typed; // "inter" is Inter
             if (n.length > 0 && n !== Config.options.appearance.fonts[fontDialog.key]) {
                 Config.options.appearance.fonts[fontDialog.key] = n;
                 // one font change reaches every app (GTK, Qt, hyprbars, kitty); after config.json is written
@@ -136,9 +137,17 @@ SettingsPage {
                 anchors.fill: parent
                 anchors.margins: Appearance.spacing.xs
                 boundsBehavior: Flickable.StopAtBounds
+                activeFocusOnTab: true
+                keyNavigationEnabled: true
+                Keys.onPressed: event => {
+                    if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
+                    currentItem?.press();
+                    event.accepted = true;
+                }
                 model: fontDialog.shown
                 delegate: Rectangle {
                     id: famItem
+                    function press() { famMouse.press(); }
                     required property string modelData
                     readonly property bool current: modelData === Config.options.appearance.fonts[fontDialog.key]
                     width: ListView.view.width
@@ -172,8 +181,11 @@ SettingsPage {
                         font.pixelSize: Appearance.font.pixelSize.normal
                         color: famItem.current ? Appearance.colors.colOnCurrent : Appearance.colors.colSubtext
                     }
-                    MouseArea {
+                    KeyMouseArea {
                         id: famMouse
+                        stop: false
+                        label: famItem.modelData
+                        ring: fontList.activeFocus && famItem.ListView.isCurrentItem
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor

@@ -92,7 +92,7 @@ SettingsPage {
                 id: fRow
                 required property string modelData
                 required property int index
-                title: modelData === "~" ? Translation.tr("Home") : modelData.split("/").pop()
+                title: modelData === "~" ? Translation.tr("Home") : modelData.split("/").pop() || modelData
                 subtitle: modelData === "~" ? "" : Cfg.tilde(modelData, page.home)
                 SettingsButton {
                     label: Translation.tr("Remove")

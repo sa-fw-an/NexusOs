@@ -41,6 +41,7 @@ Instrument {
                 anchors.verticalCenter: parent.verticalCenter
                 iconColor: face.ink.text
                 icon: "󰅖"
+                name: Tr.t("Cancel")
                 iconSize: 13
                 enabled: TimerService.running
                 opacity: TimerService.running ? 1 : 0.35

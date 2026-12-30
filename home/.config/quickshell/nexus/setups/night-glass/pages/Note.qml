@@ -4,6 +4,7 @@ import QtQuick
 import qs.services
 import qs.modules.common
 import qs.modules.common.themeicons
+import qs.modules.common.widgets.states
 import ".."
 
 Rectangle {
@@ -44,6 +45,14 @@ Rectangle {
         Words { visible: text !== ""; width: parent.width - 20; text: root.body; size: 12.5; color: Look.second; wrapMode: Text.Wrap; maximumLineCount: 2 }
     }
     Key { visible: area.hovered; anchors { right: parent.right; rightMargin: 6; top: parent.top; topMargin: 6 } width: 26; height: 26; bare: true; icon: "close"; iconSize: 14; name: Translation.tr("Dismiss"); onPressed: Notifications.discardNotification(root.entry.notificationId) }
+    activeFocusOnTab: true
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_Delete) Notifications.discardNotification(root.entry.notificationId);
+        else if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key) && root.actions[0]) Notifications.attemptInvokeAction(root.entry.notificationId, root.actions[0].identifier);
+        else return;
+        event.accepted = true;
+    }
+    FocusRing { show: root.activeFocus }
     Accessible.role: Accessible.Button
     Accessible.name: entry?.summary ?? ""
     Accessible.description: body

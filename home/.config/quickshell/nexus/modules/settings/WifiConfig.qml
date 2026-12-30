@@ -45,7 +45,7 @@ SettingsPage {
     property var hotspot: null        // { name, uuid }
     Request {
         id: hotspotProc
-        command: ["bash", "-c", 'nmcli -t -f UUID,TYPE connection show --active | grep ":802-11-wireless$" | cut -d: -f1 | while read -r u; do [ "$(nmcli -g 802-11-wireless.mode connection show "$u")" = ap ] && { echo "$u"; nmcli -g connection.id connection show "$u"; break; }; done; true']
+        command: ["bash", "-c", 'nmcli -t -f UUID,TYPE connection show --active | grep ":802-11-wireless$" | cut -d: -f1 | while read -r u; do [ "$(nmcli -g 802-11-wireless.mode connection show "$u")" = ap ] && { echo "$u"; nmcli -e no -g connection.id connection show "$u"; break; }; done; true']
         environment: ({ LC_ALL: "C.UTF-8" })
         onAnswered: text => {
             const l = text.trim().split("\n");
@@ -61,9 +61,7 @@ SettingsPage {
 
     function run(cmd, env, onDone) {
         // nmcli errors are matched as English text ("Secrets were required"): force untranslated output
-        const p = runner.createObject(page, { command: cmd, environment: Object.assign({ LC_ALL: "C.UTF-8" }, env ?? {}) });
-        p.done = onDone ?? null;
-        p.running = true;
+        runner.act(cmd, (code, out, err) => { if (onDone) onDone(code, out + err); }, Object.assign({ LC_ALL: "C.UTF-8" }, env ?? {}));
     }
 
     property bool hiddenTry: false // the network of the last try does not show its name
@@ -100,21 +98,7 @@ SettingsPage {
         page.connect(ssid, "", false); // asks for the password when the saved one no longer works
     }
 
-    Component {
-        id: runner
-        Process {
-            property var done: null
-            property bool started: false // see components/Runner.qml (no exited() when it can't start)
-            stdout: StdioCollector { id: outCol }
-            stderr: StdioCollector { id: errCol }
-            onStarted: started = true
-            onRunningChanged: if (!running && !started) { if (done) done(127, `${command?.[0] ?? ""}: command not found`); destroy(); }
-            onExited: (code) => {
-                if (done) done(code, outCol.text + errCol.text);
-                destroy();
-            }
-        }
-    }
+    Runner { id: runner }
 
     Request {
         id: savedProc
@@ -125,10 +109,11 @@ mapfile -t ids < <(nmcli -t -f UUID,TYPE connection show | sed -n 's/:802-11-wir
         onAnswered: text => {
             const at = text.indexOf("---\n");
             page.savedSsids = at < 0 ? [] : text.slice(at + 4).split("\n").filter(l => l !== "");
-            page.saved = text.slice(0, at < 0 ? undefined : at).trim().split("\n").filter(l => l.includes(":802-11-wireless:")).map(l => {
-                const p = l.replace(/\\:/g, "\u0001").split(":").map(x => x.replace(/\u0001/g, ":"));
+            const saved = text.slice(0, at < 0 ? undefined : at).trim().split("\n").filter(l => l.includes(":802-11-wireless:")).map(l => {
+                const p = l.replace(/\\([:\\])/g, (m, c) => c === ":" ? "\u0001" : "\u0002").split(":").map(x => x.replace(/\u0001/g, ":").replace(/\u0002/g, "\\"));
                 return { name: p[0], uuid: p[1], active: p[3] === "yes" };
             });
+            if (JSON.stringify(saved) !== JSON.stringify(page.saved)) page.saved = saved; // the rows keep the keyboard focus
         }
     }
 
@@ -171,7 +156,8 @@ mapfile -t ids < <(nmcli -t -f UUID,TYPE connection show | sed -n 's/:802-11-wir
             title: Translation.tr("Airplane mode")
             subtitle: Translation.tr("Turns off Wi-Fi and Bluetooth.")
             checked: page.airplane
-            onToggled: v => page.guarded(v, Translation.tr("Turn airplane mode on?"), Translation.tr("Turn on"), () => page.run(["rfkill", v ? "block" : "unblock", "all"], {}, () => {
+            onToggled: v => page.guarded(v, Translation.tr("Turn airplane mode on?"), Translation.tr("Turn on"), () => page.run(["rfkill", v ? "block" : "unblock", "all"], {}, code => {
+                if (code !== 0) page.errorText = v ? Translation.tr("Couldn't turn on airplane mode.") : Translation.tr("Couldn't turn off airplane mode.");
                 rfkillProc.running = true;
                 Network.update();
             }))
@@ -575,7 +561,9 @@ mapfile -t ids < <(nmcli -t -f UUID,TYPE connection show | sed -n 's/:802-11-wir
                 for (const line of text.trim().split("\n")) {
                     const i = line.indexOf(":");
                     const k = line.slice(0, i).replace(/\[\d+\]/, "");
-                    if (d[k] === undefined) d[k] = line.slice(i + 1).replace(/\\:/g, ":");
+                    const v = line.slice(i + 1).replace(/\\:/g, ":");
+                    if (d[k] === undefined) d[k] = v;
+                    else if (k === "IP4.DNS") d[k] += ", " + v;
                 }
                 detailsDialog.details = d;
             }

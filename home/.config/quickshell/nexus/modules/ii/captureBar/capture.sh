@@ -42,7 +42,10 @@ free() {
     printf %s "$f"
 }
 windows() { winjq '.[] | "\(box($m) | geo) \(.address)"'; }
-pick() { windows | slurp -r -f '%l'; }
+pick() {
+    command -v slurp >/dev/null || { notify-send -u critical -a Screenshot "Screenshot failed" "slurp isn't installed."; return 1; }
+    windows | slurp -r -f '%l'
+}
 
 grab_window() { # address file: the window with its title bar; when another window lies over it, the window alone
     local id geo covered
@@ -65,7 +68,7 @@ shot|dry)
     [[ $scr =~ ^[0-9]+$ ]] && scr="" # the Print keys still pass "0", once the delay
     [ -n "$scr" ] || scr=$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .name')
     # Settings > Desktop > "Save screenshots to", the folder the area selector uses too; empty = Pictures/Screenshots
-    read -r dir < <(jq -r '.screenSnip.savePath // empty' "$HOME/.config/nexusos/config.json" 2>/dev/null) || dir=""
+    IFS= read -r dir < <(jq -r '.screenSnip.savePath // empty' "$HOME/.config/nexusos/config.json" 2>/dev/null) || dir=""
     case "$dir" in '~'|'~/'*) dir=$HOME${dir#\~} ;; esac
     [ -n "$dir" ] || dir="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/Screenshots"
     if [ "$op" = dry ]; then echo "kind=$kind dest=$dest output=$scr dir=$dir windows=$(windows | wc -l)"; exit 0; fi
@@ -80,7 +83,7 @@ shot|dry)
     else
         # one file per shot, so an older notification never opens a newer picture; the last 5 stay
         f=$(free "${XDG_RUNTIME_DIR:-/tmp}/nexus-capture-$(date +%Y%m%d-%H%M%S)") || { notify-send -u critical -a Screenshot "Screenshot failed"; exit 1; }
-        ls -1t "${f%/*}"/nexus-capture*.png 2>/dev/null | tail -n +5 | xargs -r -d '\n' rm -f
+        ls -1t "${f%/*}"/nexus-capture*.png 2>/dev/null | tail -n +6 | xargs -r -d '\n' rm -f
     fi
     if [ -n "$addr" ]; then grab_window "$addr" "$f"; else grim -o "$scr" "$f"; fi || { rm -f "$f"; notify-send -u critical -a Screenshot "Screenshot failed"; exit 1; }
     copied=1; wl-copy --type image/png < "$f" || copied=0

@@ -131,10 +131,14 @@ def write(path, text, in_place=False):
             f.write(text); f.truncate(); f.flush(); os.fsync(f.fileno())
         return True
     fd, tmp = tempfile.mkstemp(prefix="." + os.path.basename(path) + ".", dir=os.path.dirname(path))
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(text); f.flush(); os.fsync(f.fileno())
-    os.chmod(tmp, 0o644)
-    os.replace(tmp, path)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text); f.flush(); os.fsync(f.fileno())
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, path)
+    except BaseException:       # a full disk
+        os.unlink(tmp)
+        raise
     return True
 
 
@@ -175,10 +179,17 @@ def main():
         base = os.path.join(HOME, e, "extensions")
         if not os.path.isdir(base):
             continue
-        ch = [write(os.path.join(base, NAME, "themes/nexusos-%s.json" % m), t, in_place=True) for m, t in themes.items()]
-        if any(ch) | write(os.path.join(base, NAME, "package.json"), package) | (not registered(base)):
-            register(base, version)
-            print("NexusOS VS Code themes:", os.path.join(base, NAME))
+        try:
+            update(base, themes, package, version)
+        except (OSError, ValueError, AttributeError) as e:     # one damaged extensions.json: the other editors still follow
+            print("nexus-vscode: %s: %s" % (base, e), file=sys.stderr)
+
+
+def update(base, themes, package, version):
+    ch = [write(os.path.join(base, NAME, "themes/nexusos-%s.json" % m), t, in_place=True) for m, t in themes.items()]
+    if any(ch) | write(os.path.join(base, NAME, "package.json"), package) | (not registered(base)):
+        register(base, version)
+        print("NexusOS VS Code themes:", os.path.join(base, NAME))
 
 
 if __name__ == "__main__":

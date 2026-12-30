@@ -35,8 +35,9 @@ Scope {
     GlobalShortcut { name: "barOpen"; description: "Opens bar on press"; onPressed: GlobalStates.setBar(true, "user") }
     GlobalShortcut { name: "barClose"; description: "Closes bar on press"; onPressed: GlobalStates.setBar(false, "user") }
     LazyLoader {
-        activeAsync: Dashboard.built && GlobalStates.barOpen
-        readonly property bool now: Dashboard.mapped
+        readonly property bool here: GlobalStates.barOpen && (root.wanted.length === 0 || root.wanted.includes(Dashboard.screenName)) // elsewhere it has a place of its own
+        readonly property bool now: here && Dashboard.mapped
+        activeAsync: here && Dashboard.built
         onNowChanged: if (now) active = true
         component: DashboardPanel {
             screen: Screens.screens.find(s => s.name === Dashboard.screenName) ?? ActiveScreen.screen

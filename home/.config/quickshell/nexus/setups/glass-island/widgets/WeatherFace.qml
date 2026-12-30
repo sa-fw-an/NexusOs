@@ -6,7 +6,7 @@ import ".."
 
 Face {
     id: root
-    Sky { id: sky }
+    Sky { id: sky; live: root.live && !root.preview }
     readonly property var hours: sky.hours.slice(0, 6)
     Column {
         visible: !sky.ready

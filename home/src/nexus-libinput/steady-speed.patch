@@ -1,0 +1,69 @@
+--- a/src/filter-custom.c	2026-12-30 22:02:05.847742167 +0530
++++ b/src/filter-custom.c	2026-12-30 22:04:13.971901087 +0530
+@@ -29,10 +29,20 @@
+ #include "filter-private.h"
+ #include "filter.h"
+ 
+-#define MOTION_TIMEOUT usec_from_millis(1000)
+ #define FIRST_MOTION_TIME_INTERVAL usec_from_millis(7) /* random but good enough interval for very first event */
+ 
++/* The speed is taken over this many reports. From one report to the next it
++ * jumps by whole units, and every jump would change the acceleration factor.
++ */
++#define SPEED_REPORTS 5
++#define SPEED_PAUSE usec_from_millis(40) /* longer is a rest, and what follows a new motion */
++
+ struct custom_accel_function {
++	struct {
++		double distance;
++		double ms;
++	} history[SPEED_REPORTS];
++	size_t nhistory; /* reports of this motion so far */
+ 	usec_t last_time;
+ 	usec_t last_delta_time;
+ 	double step;
+@@ -126,11 +136,22 @@
+ 				    ? usec_delta(time, cf->last_time)
+ 				    : cf->last_delta_time;
+ 	/* handle first event in a motion */
+-	if (usec_cmp(delta_time, MOTION_TIMEOUT) > 0)
++	if (usec_cmp(delta_time, SPEED_PAUSE) > 0) {
+ 		delta_time = FIRST_MOTION_TIME_INTERVAL;
++		cf->nhistory = 0;
++	}
+ 
+ 	/* speed is in device-units per ms */
+-	double speed = distance / us2ms_f(delta_time);
++	size_t slot = cf->nhistory++ % SPEED_REPORTS;
++	cf->history[slot].distance = distance;
++	cf->history[slot].ms = us2ms_f(delta_time);
++
++	double total = 0.0, ms = 0.0;
++	for (size_t i = 0; i < min(cf->nhistory, (size_t)SPEED_REPORTS); i++) {
++		total += cf->history[i].distance;
++		ms += cf->history[i].ms;
++	}
++	double speed = total / ms;
+ 	cf->last_time = time;
+ 	cf->last_delta_time = delta_time;
+ 
+@@ -272,7 +293,18 @@
+ static void
+ custom_accelerator_restart(struct motion_filter *filter, void *data, usec_t time)
+ {
+-	/* noop, this function has no effect in the custom interface */
++	/* A finger came down: the time since the last one is no slow motion */
++	struct custom_accelerator *f = (struct custom_accelerator *)filter;
++	struct custom_accel_function *cfs[] = { f->funcs.fallback,
++						f->funcs.motion,
++						f->funcs.scroll };
++
++	for (size_t i = 0; i < ARRAY_LENGTH(cfs); i++) {
++		if (!cfs[i])
++			continue;
++		cfs[i]->nhistory = 0;
++		cfs[i]->last_time = usec_from_uint64_t(0);
++	}
+ }
+ 
+ static void

@@ -29,6 +29,8 @@ RippleButton {
     SidebarPress { id: panelPress; left: true; screenName: root.QsWindow.window?.screen?.name ?? "" }
     downAction: () => panelPress.press()
     onClicked: panelPress.click()
+    Accessible.name: panelPress.own ? Translation.tr("Left sidebar") : Translation.tr("Dashboard")
+    Accessible.onPressAction: panelPress.click()
 
     Connections {
         target: Ai

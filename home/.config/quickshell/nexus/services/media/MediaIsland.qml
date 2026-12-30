@@ -148,6 +148,8 @@ Singleton {
             artDataProc.cancel();
             artDataProc.target = target;
             artDataProc.url = url;
+            if (artB64.sent === url) { artDataProc.ask(); return; } // written before: the file view stays silent for the same text again
+            artB64.sent = url;
             artB64.pending = true;
             artB64.path = `${target}.b64`;
             artB64.setText(url.slice(comma + 1)); // -> onSaved: decode
@@ -178,11 +180,12 @@ Singleton {
     FileView {
         id: artB64
         property bool pending: false
+        property string sent: "" // what was written last
         blockWrites: false
         atomicWrites: false
         printErrors: false
         onSaved: { artB64.pending = false; artDataProc.ask(); }
-        onSaveFailed: artB64.pending = false
+        onSaveFailed: { artB64.pending = false; artB64.sent = ""; }
     }
     Request {
         id: artDataProc

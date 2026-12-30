@@ -1,8 +1,8 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import Quickshell.Io
+import qs.modules.common.request
 
-Process {
+Request {
     id: proc
 
     signal finished(string output)
@@ -14,8 +14,8 @@ Process {
     function runSequence(seq) {
         if (seq.length == 0)
             return;
+        cancel(); // what the stopped run still says is not for the new sequence
         sequence = seq;
-        running = false;
         index = -1;
         step();
     }
@@ -32,15 +32,9 @@ Process {
             step(nextOutput);
         } else {
             // If empty command then not set; this allows setting it with previous function
-            if (nextItem.length > 0)
-                command = nextItem;
-            running = true;
+            ask(nextItem.length > 0 ? nextItem : undefined);
         }
     }
 
-    stdout: StdioCollector {
-        onStreamFinished: {
-            proc.step(text);
-        }
-    }
+    onAnswered: text => proc.step(text)
 }

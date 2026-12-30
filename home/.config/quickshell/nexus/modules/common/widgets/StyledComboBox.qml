@@ -101,13 +101,16 @@ ComboBox {
 
         required property var model
         required property int index
+        readonly property string label: `${model[root.textRole] ?? ""}`
+        highlighted: root.highlightedIndex === index // where the arrow keys are
+        Accessible.name: itemDelegate.label
         property color color: {
             if (root.currentIndex === itemDelegate.index) {
-                if (itemDelegate.down || itemDelegate.hovered) return Appearance.colors.colCurrentHover;
+                if (itemDelegate.down || itemDelegate.hovered || itemDelegate.highlighted) return Appearance.colors.colCurrentHover;
                 return Appearance.colors.colCurrent;
             } else {
                 if (itemDelegate.down) return Appearance.colors.colLayer3Active;
-                if (itemDelegate.hovered) return Appearance.colors.colLayer3Hover;
+                if (itemDelegate.hovered || itemDelegate.highlighted) return Appearance.colors.colLayer3Hover;
                 return ColorUtils.transparentize(Appearance.colors.colLayer3);
             }
         }
@@ -158,7 +161,7 @@ ComboBox {
                 Layout.fillWidth: true
                 Layout.preferredHeight: Appearance.font.pixelSize.larger
                 color: itemDelegate.colText
-                text: itemDelegate.model[root.textRole]
+                text: itemDelegate.label
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
             }

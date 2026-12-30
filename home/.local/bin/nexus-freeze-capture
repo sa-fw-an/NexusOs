@@ -28,12 +28,13 @@ take)
     { timeout 1 hyprctl monitors; timeout 1 hyprctl layers; timeout 1 hyprctl clients; } > "$dir/screen.txt" 2>&1
     ;;
 stack)
+    # first: the wait below can end with the time limit
+    old=("${dir%/*}"/20[0-9][0-9]*/); for ((i = 0; i < ${#old[@]} - 5; i++)); do [ -d "${old[i]}" ] && rm -rf -- "${old[i]}"; done
     for _ in 1 2 3 4 5 6 7 8 9 10; do
         coredumpctl info --no-pager "$pid" > "$dir/stack.txt" 2>/dev/null && [ -s "$dir/stack.txt" ] && break
         sleep 2
     done
     # `cat` a decoded log with: qs log -r '*=true' --log-times <dir>/log.qslog
-    n=0; for d in $(ls -1dr "${dir%/*}"/20[0-9][0-9]*/ 2>/dev/null); do n=$((n + 1)); [ "$n" -gt 5 ] && rm -rf -- "$d"; done
     ;;
 esac
 exit 0

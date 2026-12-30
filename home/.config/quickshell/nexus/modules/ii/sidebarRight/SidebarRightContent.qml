@@ -38,6 +38,7 @@ Item {
                 root.showAudioOutputDialog = false;
                 root.showAudioInputDialog = false;
                 root.showNightLightDialog = false;
+                root.editMode = false;
             }
         }
     }
@@ -154,7 +155,12 @@ Item {
         readonly property bool shown: root[shownPropertyString]
         anchors.fill: parent
 
-        onShownChanged: if (shown) toggleDialogLoader.active = true;
+        onShownChanged: {
+            if (shown) {
+                toggleDialogLoader.active = true;
+                item.show = true; // asked for again while it still closes
+            } else if (item) item.show = false; // closing the sidebar left it open for the next time
+        }
         active: shown
         onActiveChanged: {
             if (active) {

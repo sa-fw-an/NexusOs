@@ -68,8 +68,14 @@ Scope {
 
     Timer {
         id: killTimer
-        interval: 10000
-        onTriggered: proc.running = false
+        property bool asked: false // it was told to end and did not
+        interval: asked ? 3000 : 10000
+        onTriggered: {
+            if (asked) { proc.signal(9); return; }
+            asked = true;
+            proc.running = false;
+            if (proc.running) restart();
+        }
     }
 
     Process {
@@ -90,6 +96,7 @@ Scope {
         onRunningChanged: { // also covers a program that could not be started at all
             if (proc.running) return;
             killTimer.stop();
+            killTimer.asked = false;
             root.ready = false;
             root.waiting = ({});
             root.closed(root.closing && !root.refused, root.errorTail.trim());

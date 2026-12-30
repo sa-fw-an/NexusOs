@@ -26,6 +26,11 @@ Scope {
     readonly property bool shown: !root.autoHide || barHover.hovered || island.busy || tray.busy || root.superShow
     property bool superShow: false
 
+    Component.onDestruction: { // the timers that would say it go with this bar
+        if (MediaIsland.screenName === root.name) { MediaIsland.hide(); MediaIsland.closed() }
+        if (root.here) DynamicIsland.closed()
+    }
+
     // the page the island is opened to, "" when it is closed
     property string page: ""
 

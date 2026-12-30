@@ -47,14 +47,17 @@ ShellRoot {
     // the first frames of an opening build the cards and the blurred backdrop, which costs 40-80 ms. They are drawn
     // almost transparent, over the untouched desktop, and the motion starts when they are done
     // (GNOME overview prepares, then animates). So the clock and the dock never vanish before anything moves.
+    // The windows of this desktop have their live picture by then, too: the one kept from last time is small and old, and
+    // text in it would flicker.
     property bool warmed: false
+    property int awaited: 0           // windows of this desktop without a live picture yet
     FrameAnimation {
         property int n: 0
         running: root.ready && !root.warmed
         onRunningChanged: n = 0
-        onTriggered: if (++n >= (root.tracking ? 2 : 3)) root.warmed = true   // fingers are already moving: one frame less
+        onTriggered: if (++n >= (root.tracking ? 2 : 3) && root.awaited === 0) root.warmed = true   // fingers are already moving: one frame less
     }
-    Timer { interval: 150; running: root.ready && !root.warmed; onTriggered: root.warmed = true }   // no frame ticks: panel off
+    Timer { interval: 150; running: root.ready && !root.warmed; onTriggered: root.warmed = true }   // no frame ticks (panel off), or a picture that does not come
     // The first opening of a session compiled the shaders and loaded the pictures, a quarter of a second. They are drawn
     // once after the start instead: on the background layer, under the wallpaper, where nothing of it can be seen.
     property bool rehearsal: false
@@ -221,9 +224,9 @@ ShellRoot {
         try {
             const d = JSON.parse(txt);
             const w = d?.background?.wallpaperPath ?? "";
-            if (w && !/\.(mp4|webm|mkv|mov|gif)$/i.test(w)) return fileUrl(w);
+            if (w && !/\.(mp4|webm|mkv|avi|mov|gif)$/i.test(w)) return fileUrl(w);
             if (d?.background?.thumbnailPath) return fileUrl(d.background.thumbnailPath);
-        } catch (e) {}
+        } catch (e) { return nexusWall; }      // half written: the one from before
         return "";
     }
     property string nexusWall: ""
@@ -292,10 +295,11 @@ ShellRoot {
     }
     Timer { id: refetch; interval: 60; onTriggered: if (root.shown) fetch.running = true }
     // the list of windows did not come: without this the unseen layer would keep the keyboard and the pointer
-    Timer { interval: 1500; running: root.shown && !root.ready; onTriggered: { console.warn("mission: no answer from Hyprland"); root.finish(); } }
+    Timer { interval: 1500; running: root.shown && !root.ready; onTriggered: { console.warn("mission: no answer from Hyprland"); fetch.running = false; fetch.connected = false; root.finish(); } }
 
     function deskOf(ws) { const n = /^nx-desktop-(\d+)/.exec(ws?.name ?? ""); return n ? parseInt(n[1]) : (ws?.id ?? -1); }
     function ingest(txt) {
+        if (!shown) return;         // closed before the answer came: nothing is built or held for nobody
         let parts = txt.split("@@@");
         if (parts.length < 3) return;
         let cl, ws, mons;
@@ -309,6 +313,7 @@ ShellRoot {
             if (x.transform % 2) [x.width, x.height] = [x.height, x.width];     // hyprctl reports a rotated screen unrotated
         }
         const m = mons.find(x => x.name === root.primaryName) ?? mons.find(x => x.focused) ?? mons[0];
+        if (!m) return;             // the only screen is just being changed
         root.mon = m;
         root.activeWs = m.activeWorkspace.id;
         root.allClients = cl.filter(x => x.mapped && !x.hidden && x.workspace.id > 0);
@@ -321,6 +326,7 @@ ShellRoot {
         // cards still flying into a tile stay in the model (with their last data) until they land
         for (const a in root.flyHold) if (!ba[a]) ba[a] = root.flyHold[a];
         root.byAddr = ba;
+        if (root.kbdSel && !ba[root.kbdSel]) root.kbdSel = "";     // it closed: Enter must not go to nothing
         // thumbnails of closed windows go; finish() keeps at most 12
         root.dropThumbs(Object.keys(root.thumbs).filter(a => !ba[a]));
         root.allWsIds = ws.filter(x => x.id > 0).map(x => x.id);
@@ -478,6 +484,7 @@ ShellRoot {
 
     // ---------------- open / close ----------------
     function open() {
+        if (shown && mode === "switch") { switchShown = false; finish(); }     // the switcher is on its way out
         if (shown && target === 1 && !fading) return;
         if (!shown) prepare();
         else if (fading) {            // reopened while fading out: turn round from where it is
@@ -523,6 +530,9 @@ ShellRoot {
         if (mode === "switch" && !switchOwn) Hyprland.dispatch(`hl.dsp.submap("reset")`);
         const was = mode;
         mode = "mc"; selAddr = ""; mru = []; pendingSwitch = ""; restoreAddr = ""; switchShown = false; switchHold.stop(); switchNote.stop(); switchGone.stop();
+        // asked to close, but the card had not faded out yet: its window goes all the same
+        for (const a in closingSet) closeNow(a);
+        restoreFly.stop();
         // the layer had keyboard focus; when it unmaps Hyprland refocuses on its own (e.g. the
         // window under the cursor), so focus the chosen window again once we're gone
         // plain close: back to the window that was in front (the pointer may be over another one)
@@ -545,6 +555,7 @@ ShellRoot {
     function gotoWs(id) {
         hyprLua(`${dropHold}hl.dispatch(hl.dsp.focus({ workspace = ${id} }))`);
         gone = true; focusAfter = "";
+        restoreFly.stop(); restoreAddr = "";     // a minimized window chosen just before must not bring you back
         springing = false; tracking = false; target = 0;
         fading = true;
         fadeAnim.restart();
@@ -732,12 +743,20 @@ ShellRoot {
         const f = { dir: dir, addr: a, screen: v[2], x: +v[3], y: +v[4], w: +v[5], h: +v[6], barH: +v[7], radius: +v[8], full: +v[9],
                     tags: v[10].split(","), cls: v[11], title: v.slice(12).join("|"), turn: 0 };
         const old = flights.find(x => x.addr === a);
-        const ok = f.w > 0 && f.h > 0 && !Tokens.reduceMotion && !(shown && mode === "mc") && !offScreens.includes(f.screen) && !!toplevelFor(a);
+        const ok = f.w > 0 && f.h > 0 && !Tokens.reduceMotion && !(shown && mode === "mc") && !offScreens.includes(f.screen) && Quickshell.screens.some(s => s.name === f.screen) && !!toplevelFor(a);
         if (!ok) { if (old) flightDone(old); flightLua(dir === "min" ? "hide" : "reveal", a); return; }
         if (old) { flightTurn(a, dir); return; }     // changed your mind: it turns round where it is
         flights = flights.concat([f]);
     }
     signal flightTurn(string addr, string dir)
+    // the screen of a flight went away: nobody ends it, and the window would never fly again (custom/minimize.lua shows or hides it)
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            const l = root.flights.filter(f => Quickshell.screens.some(s => s.name === f.screen));
+            if (l.length !== root.flights.length) root.flights = l;
+        }
+    }
     Component {
     id: flightC
     Item {
@@ -942,6 +961,7 @@ ShellRoot {
         const m = Object.assign({}, closingSet); m[a] = true; closingSet = m;
     }
     function closeNow(a) {
+        if (closeUndo.addrs.includes(a)) return;      // asked just now: a second time could answer its "save first?"
         WindowClosings.expect();
         Hyprland.dispatch(`hl.dsp.window.close({ window = "address:${a}" })`);
         refetch.restart();
@@ -1397,10 +1417,16 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         readonly property string all: root.lastSearch + (root.searchEnter ? "\n" : "") + (root.searchOver ? "\t" : "")
         function send() {
             sent = all;
-            command = ["qs", "-c", "spotlight", "ipc", "call", "spotlight", "search", root.lastSearch, root.searchEnter, root.searchOver];
+            command = ["timeout", "3", "qs", "-c", "spotlight", "ipc", "call", "spotlight", "search", root.lastSearch, root.searchEnter, root.searchOver];
             running = true;
         }
-        onExited: if (sent !== all) send(); else root.searchDone()
+        onExited: code => {
+            if (code !== 0) {
+                Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/nexus-do", "--say", "Couldn't search the windows", "Spotlight didn't answer."]);
+                if (root.searching) root.finish();
+            } else if (sent !== all) send();
+            else root.searchDone();
+        }
     }
     function kbdStep(dir) {
         if (mode !== "mc") return;
@@ -2157,7 +2183,8 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                     }
                 }
                 Repeater {
-                    model: ScriptModel { values: root.mode === "mc" ? root.minimized.map(c => c.address) : [] }
+                    // also in the switcher, unseen: built again after it, they took a new picture of every window each time
+                    model: ScriptModel { values: root.minimized.map(c => c.address) }
                     delegate: MinCard {}
                 }
             }
@@ -2405,7 +2432,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                     WindowShot {
                         id: scShot
                         anchors.fill: parent
-                        window: root.shown ? root.toplevelFor(sc.modelData) : null
+                        window: root.shown && root.mode === "mc" ? root.toplevelFor(sc.modelData) : null
                     }
                 }
             }
@@ -2546,7 +2573,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                     id: miniShot
                     anchors.fill: parent
                     anchors.topMargin: mw.bar ? root.barH * md.s : 0
-                    window: root.shown && !miniThumb.res ? root.toplevelFor(mw.modelData) : null
+                    window: root.shown && root.mode === "mc" && !miniThumb.res ? root.toplevelFor(mw.modelData) : null
                 }
                 IconImage {
                     anchors.centerIn: parent
@@ -2826,7 +2853,13 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                     // (hover, keyboard / switcher selection, drag), not N full-size recordings at once
                     follow: card.hovered || card.selected || root.kbdSel === card.addr || card.dragging
                     opacity: hasContent ? 1 : 0
-                    Behavior on opacity { Anim { type: Anim.FastEffects } }
+                    Behavior on opacity { enabled: root.warmed; Anim { type: Anim.FastEffects } }
+                    readonly property bool awaited: !card.foreign && !!window && !hasContent
+                    property bool noted: false
+                    property bool gone: false       // nothing counts it again while it is taken apart
+                    function note(on) { if (!gone && noted !== on) { noted = on; root.awaited += on ? 1 : -1; } }
+                    onAwaitedChanged: note(awaited)
+                    Component.onDestruction: { note(false); gone = true; }
                     function grabThumb() {
                         if (!hasContent) return;
                         const a = card.addr;
@@ -2850,7 +2883,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                     }
                     property bool counted: false
                     onHasContentChanged: if (hasContent && !counted) { counted = true; root.capturedCount++; if (root.debug) console.log("mission: capture at", Date.now() - root.t0); }
-                    Component.onCompleted: if (!window) { counted = true; root.capturedCount++; }
+                    Component.onCompleted: { note(awaited); if (!window) { counted = true; root.capturedCount++; } }
                 }
             }
         }

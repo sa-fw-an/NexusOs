@@ -56,7 +56,8 @@ arch_size() {
 }
 arch_remove()         { sudo pacman -Rns "$@"; }
 arch_can_check()      { command -v checkupdates >/dev/null; }
-arch_updates()        { checkupdates; }
+# one at a time: a second checkupdates finds the lock on its copy of the lists and says "cannot fetch"
+arch_updates()        { local d="${XDG_CACHE_HOME:-$HOME/.cache}/nexus"; mkdir -p "$d" && exec 8>"$d/checkupdates.lock" && { flock -w 120 8 || return 1; }; checkupdates 8>&-; }
 arch_updates_aur()    { if command -v yay >/dev/null; then yay -Qua 2>/dev/null; fi; }
 arch_upgrade()        { if [ "${1:-}" = --gui ]; then pkexec pacman -Syu --noconfirm --noprogressbar; else sudo pacman -Syu; fi; }
 arch_upgrade_aur()    { yay -Sua; }

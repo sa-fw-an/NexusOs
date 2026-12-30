@@ -4,8 +4,8 @@
   nexus-session plan [--file F]      only prints what would be opened
   nexus-session on | off | status    the switch in Settings > Multitasking; off also deletes the saved list
 
-Apps are started from their menu entry, never from a remembered command line. Terminals, games, NexusOS' own
-windows and LocalSend (it would start receiving) stay closed. One start per app: several windows of the same app
+Apps are started from their menu entry, never from a remembered command line. Terminals and games are not started, but
+one that opens by itself gets its place back. NexusOS' own windows and LocalSend (it would start receiving) are left alone. One start per app: several windows of the same app
 come back only if the app itself reopens them. Ideas from hypr-session-restore by UpayanChatterjee and by VX1D (MIT).
 """
 import configparser, glob, json, os, re, select, shlex, socket, subprocess, sys, time
@@ -13,7 +13,16 @@ import configparser, glob, json, os, re, select, shlex, socket, subprocess, sys,
 STATE = os.path.expanduser("~/.local/state/nexus/session")
 ON, LIST, STAMP = (os.path.join(STATE, n) for n in ("on", "windows", "restored"))
 NEVER = re.compile(r"^(org\.nexus\..*|nexus-.*|org\.quickshell|localsend.*|org\.localsend.*|xdg-desktop-portal.*)$", re.I)
-GAP, WAIT = 2.0, 45.0  # seconds between two starts; how long to wait for the last windows
+GAP, WAIT, SPLASH = 2.0, 45.0, 15.0  # seconds between two starts; how long to wait for the last windows; for the one behind a start-up picture
+
+
+def back():
+    """tells custom/session.lua that the list may be written again in this session"""
+    f = "nexus-session-back." + os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "0")
+    try:
+        open(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), f), "w").close()
+    except OSError:
+        pass
 
 
 def hypr(*a):
@@ -38,7 +47,7 @@ def clients():
 def read(path):
     out = []
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8", errors="replace") as f:
             for line in f:
                 p = line.rstrip("\n").split("\t")
                 if len(p) == 8:
@@ -46,7 +55,7 @@ def read(path):
                         ws, x, y, w, h, fl, mx = map(int, p[1:])
                     except ValueError:
                         continue
-                    out.append(dict(cls=p[0], ws=ws, x=x, y=y, w=w, h=h, floating=fl == 1, maximized=mx == 1))
+                    out.append(dict(cls=p[0], ws=ws, x=x, y=y, w=w, h=h, floating=fl == 1, mode=mx))  # mode: see session.lua
     except OSError:
         pass
     return out
@@ -65,9 +74,10 @@ def entries():
             c = configparser.RawConfigParser(strict=False, interpolation=None)
             c.optionxform = str
             try:
-                c.read(p, encoding="utf-8")
+                with open(p, encoding="utf-8", errors="replace") as f:  # a name in an old encoding does not hide the app
+                    c.read_file(f)
                 e = dict(c["Desktop Entry"])
-            except (configparser.Error, KeyError, UnicodeDecodeError, OSError):
+            except (configparser.Error, KeyError, OSError):
                 continue
             e["id"] = did
             byid[did.lower()] = e
@@ -91,8 +101,8 @@ def plan(path):
     for w in read(path):
         c = w["cls"].lower()
         e = None if NEVER.match(w["cls"]) else byid.get(c) or byclass.get(c)
-        if e and usable(e):
-            out.append({**w, "app": e["id"]})
+        if not NEVER.match(w["cls"]):
+            out.append({**w, "app": e["id"] if e and usable(e) else None})  # None: only placed, when it opens by itself
     return out
 
 
@@ -128,8 +138,49 @@ def place(addr, w):
         x, y = max(left, min(w["x"], mw - right - ww)), max(top, min(w["y"], mh - bottom - hh))
         hypr("dispatch", f"hl.dsp.window.resize({{ x = {ww}, y = {hh}, {sel} }})")
         hypr("dispatch", f'hl.dsp.window.move({{ x = {mon["x"] + x}, y = {mon["y"] + y}, {sel} }})')
-    if w["maximized"] and not me["fullscreen"]:
+    if w["mode"] == 1 and not me["fullscreen"]:
         hypr("dispatch", f'hl.dsp.window.fullscreen({{ mode = "maximized", action = "set", {sel} }})')
+
+
+def desk():
+    try:
+        return json.loads(hypr("activeworkspace", "-j"))["id"]
+    except (ValueError, KeyError):
+        return None
+
+
+def remember(addr, w):
+    """the box it has outside maximised, full screen and minimised, for the next list: session.lua saw it only as it opened"""
+    box = ", ".join(str(int(w[k])) for k in ("ws", "x", "y", "w", "h"))
+    hypr("eval", f'if NXSESSION and NXSESSION.before then NXSESSION.before["{addr}"] = {{ {box} }} end')
+
+
+def fill(full, maxed, start):
+    """full screen comes last: each of these windows gets a desktop of its own, which moves the ones after it.
+    The view goes along only for the one that was in front, and only if nobody has changed the desktop since `start`"""
+    front = None
+    for addr, w in full:
+        sel = f'window = "address:{addr}"'
+        remember(addr, w)
+        hypr("eval", f'if NXSESSION and NXSESSION.quiet then NXSESSION.quiet["{addr}"] = true end '
+                     f'hl.dispatch(hl.dsp.window.fullscreen({{ mode = "fullscreen", action = "set", {sel} }}))')
+        for n in range(16):  # until custom/fullscreen.lua has moved it: that waits for the growing, longer with slow animations
+            time.sleep(0.8 if n == 0 else 0.2)
+            now = clients()
+            here = next((c["workspace"]["id"] for c in now if c["address"] == addr), None)
+            if not any(c["address"] != addr and c["workspace"]["id"] == here for c in now):
+                break
+        front = sel if w["mode"] == 3 else front
+    if full:  # going to full screen made the maximised window of that desktop small
+        now = clients()
+        taken = {c["workspace"]["id"] for c in now if c["fullscreen"]}
+        for c in now:
+            addr = c["address"]
+            if addr in maxed and not c["fullscreen"] and c["workspace"]["id"] not in taken:
+                taken.add(c["workspace"]["id"])
+                hypr("dispatch", f'hl.dsp.window.fullscreen({{ mode = "maximized", action = "set", window = "address:{addr}" }})')
+    if front and desk() == start:
+        hypr("dispatch", 'hl.dsp.focus({ ' + front + ' })')
 
 
 def restore(path):
@@ -138,24 +189,49 @@ def restore(path):
         return
     s = socket.socket(socket.AF_UNIX)
     s.connect(f"{os.environ['XDG_RUNTIME_DIR']}/hypr/{os.environ['HYPRLAND_INSTANCE_SIGNATURE']}/.socket2.sock")
-    there = [c["class"].lower() for c in clients()]
+    now = clients()
+    there = [c["class"].lower() for c in now]
     starts = []
     for w in todo:
-        if w["cls"].lower() not in there and w["app"] not in [a for a, _ in starts]:
-            starts.append((w["app"], w["ws"]))
-    wait_for = [w for w in todo if w["cls"].lower() not in there]
-    buf, due, next_start = b"", [], time.monotonic()
+        if w["app"] and w["cls"].lower() not in there and w["app"] not in [s[0] for s in starts]:
+            starts.append((w["app"], w["ws"], w["cls"].lower()))
+    buf, due, full, maxed, start, next_start = b"", [], [], [], desk(), time.monotonic()
+    wait_for = list(todo)
+    given = {}  # address -> its line of the list, and when it opened
+    for c in now:  # open already
+        w = next((w for w in wait_for if w["cls"].lower() == c["class"].lower()), None)
+        if w and c["workspace"]["id"] > 0:
+            wait_for.remove(w)
+            given[c["address"]] = w, next_start
+            due.append((next_start, c["address"], w))
+    wait_for = [w for w in wait_for if not w["app"] or w["cls"].lower() not in there]
     end = next_start + WAIT + GAP * len(starts)
-    while time.monotonic() < end and (wait_for or due):
+    calm = 0  # a start-up picture has the class of its app: until then the real window may still come
+    while due or time.monotonic() < end and (wait_for or time.monotonic() < calm):
         now = time.monotonic()
+        wait_for = [w for w in wait_for if w.get("until", end) > now]
         if starts and now >= next_start:
-            app, ws = starts.pop(0)
+            if path == LIST and not os.path.exists(ON):  # switched off meanwhile
+                return
+            app, ws, _ = starts.pop(0)
             cmd = "gtk-launch -- " + shlex.quote(app)
             hypr("dispatch", f'hl.dsp.exec_cmd({lua_str(cmd)}, {{ workspace = "{ws} silent" }})')
             next_start = now + GAP
         for d in [d for d in due if d[0] <= now]:
             due.remove(d)
-            place(d[1], d[2])
+            addr = d[1]
+            place(addr, d[2])
+            if d[2]["mode"] in (1, 4):
+                remember(addr, d[2])
+            if d[2]["mode"] == 4:
+                hypr("eval", f'if NXMIN then NXMIN.hide("{addr}", false) end')
+            elif d[2]["mode"] >= 2:
+                full.append(d[1:])
+            elif d[2]["mode"] == 1:
+                maxed.append(d[1])
+        if full and not due and not any(w["app"] for w in wait_for):
+            fill(full, maxed, start)
+            full = []
         if not select.select([s], [], [], 0.1)[0]:
             continue
         data = s.recv(65536)
@@ -163,27 +239,49 @@ def restore(path):
             break
         *lines, buf = (buf + data).split(b"\n")
         for ln in lines:
-            if not ln.startswith(b"openwindow>>"):
+            what, _, rest = ln.decode("utf-8", "replace").partition(">>")
+            addr = "0x" + rest.split(",", 1)[0]
+            if what == "closewindow" and addr in given:
+                w, opened = given.pop(addr)
+                due, full = ([d for d in l if d[-2] != addr] for l in (due, full))
+                if time.monotonic() - opened > SPLASH:  # a real window that somebody closed
+                    continue
+                new = next((c["address"] for c in clients() if c["class"].lower() == w["cls"].lower()
+                            and c["address"] not in (addr, *given) and c["workspace"]["id"] > 0), None)
+                if new:  # it opened before its picture went
+                    given[new] = w, time.monotonic()
+                    due.append((time.monotonic(), new, w))
+                else:
+                    wait_for.append({**w, "until": time.monotonic() + SPLASH})
+            if what != "openwindow" or addr in given:
                 continue
-            addr, _ws, cls, _title = (ln[12:].decode("utf-8", "replace").split(",", 3) + [""] * 4)[:4]
-            w = next((w for w in wait_for if w["cls"].lower() == cls.lower()), None)
+            # the name of the desktop stands before the class in the event, and may hold a comma: rather ask
+            cls = next((c["class"] for c in clients() if c["address"] == addr), (rest.split(",") + ["", ""])[2]).lower()
+            starts = [s for s in starts if s[2] != cls]  # somebody was faster
+            w = next((w for w in wait_for if w["cls"].lower() == cls), None)
             if w:
                 wait_for.remove(w)
-                due.append((time.monotonic() + 0.3, "0x" + addr, w))  # after the open rules and cascade.lua (60 ms)
+                given[addr] = w, time.monotonic()
+                calm = time.monotonic() + SPLASH
+                due.append((time.monotonic() + 0.3, addr, w))  # after the open rules and cascade.lua (60 ms)
+    fill(full, maxed, start)
 
 
 def main():
     a = sys.argv[1:]
     cmd = a[0] if a else "status"
+    if a[-1:] == ["--file"]:
+        sys.exit(__doc__)
     path = a[a.index("--file") + 1] if "--file" in a else LIST
     if cmd == "status":
         print("on" if os.path.exists(ON) else "off")
     elif cmd == "on":
         os.makedirs(STATE, mode=0o700, exist_ok=True)
         open(ON, "w").close()
+        back()
         hypr("eval", "if NXSESSION then NXSESSION.last = nil; NXSESSION.save() end")
     elif cmd == "off":
-        for p in (ON, LIST, STAMP):
+        for p in (ON, LIST, LIST + ".new", STAMP):
             if os.path.exists(p):
                 os.remove(p)
     elif cmd == "plan":
@@ -199,6 +297,7 @@ def main():
             restore(path)
         finally:
             if "--file" not in a:
+                back()
                 hypr("eval", "if NXSESSION then NXSESSION.resume() end")
     else:
         sys.exit(__doc__)

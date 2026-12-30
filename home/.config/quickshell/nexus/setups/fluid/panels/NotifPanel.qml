@@ -82,7 +82,10 @@ Item {
     Timer { interval: 120; running: root.replying; onTriggered: root.grabArmed = true }
     onReplyingChanged: if (!root.replying) root.grabArmed = false
     HyprlandFocusGrab {
-        windows: GlobalFocusGrab.keyboard ? [root.window, GlobalFocusGrab.keyboard] : [root.window]
+        id: grab
+        property bool begun: false // the on-screen keyboard joins later, as in GlobalFocusGrab
+        onActiveChanged: Qt.callLater(() => { grab.begun = grab.active; })
+        windows: grab.begun && GlobalFocusGrab.keyboard ? [root.window, GlobalFocusGrab.keyboard] : [root.window]
         active: root.replying && root.grabArmed
         onCleared: Notifications.replyFocus = false
     }

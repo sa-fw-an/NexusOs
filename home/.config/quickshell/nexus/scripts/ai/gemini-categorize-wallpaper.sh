@@ -40,7 +40,7 @@ payload='{
                 "data": "'"$B64DATA"'"
                 }
             },
-            {"text": "'"$PROMPT"'"}
+            {"text": '"$(jq -n --arg t "$PROMPT" '$t')"'}
         ]
     }],
     "generationConfig": {
@@ -61,4 +61,4 @@ response=$(curl --connect-timeout 10 --max-time 90 "https://generativelanguage.g
 --data-binary @- <<< "$payload" 2> /dev/null)
 
 # Write the result
-echo "$response" | jq -r '.candidates[0].content.parts[0].text'
+printf '%s\n' "$response" | jq -er '.candidates[0].content.parts[0].text // empty' # no answer: not the word "null"

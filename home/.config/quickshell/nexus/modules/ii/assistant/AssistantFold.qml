@@ -24,9 +24,10 @@ Rectangle {
     activeFocusOnTab: root.canOpen
     Accessible.role: Accessible.Button
     Accessible.name: root.label
-    Keys.onReturnPressed: root.toggle()
-    Keys.onEnterPressed: root.toggle()
-    Keys.onSpacePressed: root.toggle()
+    Accessible.onPressAction: root.toggle()
+    Keys.onReturnPressed: if (root.activeFocus) root.toggle()
+    Keys.onEnterPressed: if (root.activeFocus) root.toggle()
+    Keys.onSpacePressed: event => { event.accepted = root.activeFocus; if (root.activeFocus) root.toggle(); } // not from the opened text
     Behavior on color { CAnim { baseDuration: Appearance.animation.motion.fastEffects } }
 
     MouseArea {

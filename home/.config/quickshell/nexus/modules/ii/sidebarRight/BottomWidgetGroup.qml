@@ -75,6 +75,7 @@ Rectangle {
             } else if (event.key === Qt.Key_PageUp) {
                 root.selectedTab = Math.max(root.selectedTab - 1, 0);
             }
+            Persistent.states.sidebar.bottomGroup.tab = root.selectedTab;
             event.accepted = true;
         }
     }

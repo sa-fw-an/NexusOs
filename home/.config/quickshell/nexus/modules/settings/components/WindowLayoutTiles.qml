@@ -72,7 +72,7 @@ RowLayout {
                 interval: 750
                 repeat: true
                 triggeredOnStart: true
-                running: tile.lit && tile.visible && !Appearance.reduceMotion
+                running: tile.lit && tile.visible && (tile.Window.window?.visible ?? false) && !Appearance.reduceMotion
                 onTriggered: tile.early = !tile.early
             }
 

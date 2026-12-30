@@ -25,6 +25,15 @@ Item {
     onShownChanged: if (!root.shown) { root.name = ""; root.trayItem = null; }
 
     readonly property Item page: loader.item
+    // a password is being typed: it stays until that is done
+    readonly property Item keysAt: root.Window.activeFocusItem
+    readonly property bool typing: {
+        if (!root.open || root.keysAt?.cursorPosition === undefined || !root.keysAt.visible) return false;
+        for (let i = root.keysAt; i; i = i.parent) if (i === root) return true;
+        return false;
+    }
+    onTypingChanged: if (root.typing) closing.stop()
+    Keys.onEscapePressed: root.close()
     readonly property real pad: 20
     width: root.goalWidth
     height: root.goalHeight
@@ -42,6 +51,7 @@ Item {
     Behavior on y { enabled: root.travels; Anim { type: Anim.DefaultSpatial } }
 
     function show(name: string, centre: real, trayItem: SystemTrayItem): void {
+        if (root.typing) return;
         if (name === "") { root.leave(); return; }
         closing.stop();
         if (root.name !== name || root.trayItem !== trayItem) {
@@ -53,7 +63,7 @@ Item {
         root.open = true;
     }
     function stay(): void { closing.stop(); }
-    function leave(): void { if (root.open && !closing.running) closing.start(); }
+    function leave(): void { if (root.open && !root.typing && !closing.running) closing.start(); }
     function close(): void { closing.stop(); root.open = false; }
     Timer { id: closing; interval: 220; onTriggered: root.open = false }
 

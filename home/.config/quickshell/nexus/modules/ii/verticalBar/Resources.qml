@@ -10,6 +10,8 @@ MouseArea {
     property bool alwaysShowAllResources: false
     implicitHeight: columnLayout.implicitHeight
     implicitWidth: columnLayout.implicitWidth
+    Accessible.role: Accessible.StaticText
+    Accessible.name: [Translation.tr("Processor %1").arg(ResourceUsage.cpuText), Translation.tr("Memory %1").arg(ResourceUsage.memoryText)].join(", ")
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
     ServiceRef { service: ResourceUsage; active: root.visible } // poll only while shown
 

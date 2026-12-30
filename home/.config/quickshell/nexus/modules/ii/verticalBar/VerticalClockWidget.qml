@@ -10,6 +10,9 @@ Item {
     property bool showDate: true
     readonly property real timeHeight: timeColumn.implicitHeight // what each half needs, shown or not (VerticalBarContent)
     readonly property real dateHeight: dateText.implicitHeight + column.spacing
+    // the time is cut into parts here: read as one
+    Accessible.role: Accessible.StaticText
+    Accessible.name: `${DateTime.time}, ${DateTime.shortDate}`
     implicitHeight: column.implicitHeight
     implicitWidth: Appearance.sizes.verticalBarWidth
 

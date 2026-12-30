@@ -74,6 +74,7 @@ Singleton {
                 const left = cur.duration - (Date.now() - root.shownAt);
                 if (left > 1200) root.enqueue(Object.assign({}, cur, { duration: left }));
             }
+            if (ev.kind !== "notification") root.queue = root.queue.filter(q => q.kind !== ev.kind); // older news of the same thing ("Tunnel back up" after "Tunnel down")
             root.show(ev);
         } else {
             const same = root.queue.find(q => q.kind === ev.kind);
@@ -356,7 +357,7 @@ Singleton {
     property string lastTemp: ""
     property double lastTempGone: 0
     function isTemp(f) { return /\.(crdownload|part)$/.test(f) || /^\.com\.google\.Chrome\./.test(f); }
-    function prettyName(f) { return f.replace(/\.(crdownload|part)$/, "").replace(/^Unconfirmed \d+$/, Translation.tr("file")); }
+    function prettyName(f) { return f.replace(/\.(crdownload|part)$/, "").replace(/^(Unconfirmed \d+|\.com\.google\.Chrome\..*)$/, Translation.tr("file")); }
     Process {
         id: dlWatch
         running: true
@@ -372,7 +373,8 @@ Singleton {
                     if (ev.startsWith("CREATE") || ev.startsWith("MOVED_TO")) d[f] = true;
                     else { delete d[f]; root.lastTemp = f; root.lastTempGone = Date.now(); }
                     root.activeDownloads = d;
-                    if (root.downloadNames.length > 0) dlSize.restart();
+                    dlSize.grewAt = Date.now();
+                    if (dlSize.running) dlSize.restart();
                 } else if (ev.startsWith("MOVED_TO") && Date.now() - root.lastTempGone < 3000) {
                     const path = `${root.downloadsDir}/${f}`;
                     root.post({ kind: "download", priority: 60, duration: 6000, accent: "tertiary", shape: 5,
@@ -381,15 +383,18 @@ Singleton {
                 }
             }
         }
-        onExited: dlRestart.start()
+        onExited: code => { dlRestart.interval = code === 127 ? 600000 : 10000; dlRestart.start(); } // 127: inotify-tools is not installed
     }
     Timer { id: dlRestart; interval: 10000; onTriggered: dlWatch.running = true }
     readonly property var downloadNames: Object.keys(root.activeDownloads)
     Timer { // size ticker while something downloads
         id: dlSize
-        interval: 1000
+        property double bytes: 0
+        property double grewAt: 0
+        property bool stalled: false // paused, or left behind by a browser that crashed: only looked at now and then, and not shown
+        interval: stalled ? 30000 : 1000
         repeat: true
-        running: root.downloadNames.length > 0
+        running: root.downloadNames.length > 0 && HyprlandData.screensOn && !GlobalStates.screenLocked
         triggeredOnStart: true
         onTriggered: if (!dlStat.running) { dlStat.asked = root.downloadNames.slice(); dlStat.running = true; }
     }
@@ -411,6 +416,9 @@ Singleton {
                 }
                 if (root.downloadNames.length === 0 || !root.armed) return;
                 const bytes = lines.reduce((sum, l) => sum + (parseInt(l) || 0), 0);
+                if (bytes !== dlSize.bytes) { dlSize.bytes = bytes; dlSize.grewAt = Date.now(); }
+                dlSize.stalled = Date.now() - dlSize.grewAt > 60000;
+                if (dlSize.stalled) return;
                 const n = root.downloadNames.length;
                 root.post({ kind: "download", priority: 30, duration: 2500, accent: "tertiary", shape: 5,
                     icon: "downloading", value: -2,

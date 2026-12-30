@@ -21,7 +21,7 @@ Item {
         root.entries = entries;
         root.sel = -1;
         if (!root.shown) root.back = root.Window.activeFocusItem;
-        menu.x = Math.max(4, Math.min(root.width - menu.width - 4, x));
+        menu.askedX = x;
         menu.y = Math.max(4, Math.min(root.height - (entries.reduce((h, e) => h + root.rowHeight(e), 0) + 8) - 4, y)); // the new rows are not laid out yet: count them
         root.shown = true;
         menu.forceActiveFocus();
@@ -31,7 +31,7 @@ Item {
         if (menu.activeFocus) root.back?.forceActiveFocus();
         root.back = null;
     }
-    function rowHeight(e) { return e.header !== undefined ? 28 : 34; }
+    function rowHeight(e) { return Appearance.room(e.header !== undefined ? 28 : 34); }
     function step(d) { // the next entry that can be picked
         const n = root.entries.length;
         let i = root.sel < 0 && d < 0 ? 0 : root.sel;
@@ -50,7 +50,9 @@ Item {
     }
     Rectangle {
         id: menu
-        width: 200
+        property real askedX: 0
+        x: Math.max(4, Math.min(root.width - width - 4, askedX))
+        width: Math.min(root.width - 8, Math.max(200, col.implicitWidth + 8)) // a long word in another language fits too
         implicitHeight: col.implicitHeight + 8
         height: implicitHeight
         radius: Appearance.rounding.small
@@ -87,6 +89,8 @@ Item {
                     required property var modelData
                     required property int index
                     Layout.fillWidth: true
+                    implicitWidth: entryRow.implicitWidth + 20
+                    Accessible.onPressAction: if (!entry.isHeader) root.run(entry.modelData)
                     readonly property bool isHeader: entry.modelData.header !== undefined
                     Accessible.role: entry.isHeader ? Accessible.Heading : Accessible.MenuItem
                     Accessible.name: entry.modelData.header ?? entry.modelData.label
@@ -103,6 +107,7 @@ Item {
                     }
                     HoverLayer { visible: !entry.isHeader;  hovered: eMouse.containsMouse || root.sel === entry.index; pressed: eMouse.pressed; radius: Appearance.rounding.verysmall }
                     RowLayout {
+                        id: entryRow
                         visible: !entry.isHeader
                         anchors.fill: parent
                         anchors.leftMargin: 10

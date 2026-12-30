@@ -17,10 +17,26 @@ QuickToggleModel {
         if (!root.available) return;
         if (toggled) {
             root.toggled = false
-            Quickshell.execDetached(["warp-cli", "disconnect"])
+            disconnectProc.running = true
         } else {
             root.toggled = true
-            connectProc.running = true
+            if (root.unregistered) registrationProc.running = true;
+            else connectProc.running = true;
+        }
+    }
+    property bool unregistered: false // the first click registers, then connects
+
+    Process {
+        id: disconnectProc
+        command: ["warp-cli", "disconnect"]
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode === 0) return;
+            root.toggled = true
+            Quickshell.execDetached(["notify-send",
+                Translation.tr("Cloudflare WARP"),
+                Translation.tr("Still connected. Please inspect manually with the <tt>warp-cli</tt> command"),
+                "-a", "Shell"
+            ])
         }
     }
 
@@ -45,8 +61,10 @@ QuickToggleModel {
         onExited: (exitCode, exitStatus) => {
             console.log("Warp registration exited with code and status:", exitCode, exitStatus)
             if (exitCode === 0) {
+                root.unregistered = false
                 connectProc.running = true
             } else {
+                root.toggled = false
                 Quickshell.execDetached(["notify-send", 
                     Translation.tr("Cloudflare WARP"), 
                     Translation.tr("Registration failed. Please inspect manually with the <tt>warp-cli</tt> command"),
@@ -66,8 +84,8 @@ QuickToggleModel {
                 if (warpStatusCollector.text.length > 0) {
                     root.available = true
                 }
-                if (warpStatusCollector.text.includes("Unable")) {
-                    registrationProc.running = true
+                if (/registration missing|missing registration/i.test(warpStatusCollector.text)) {
+                    root.unregistered = true
                 } else if (warpStatusCollector.text.includes("Connected")) {
                     root.toggled = true
                 } else if (warpStatusCollector.text.includes("Disconnected")) {

@@ -18,21 +18,21 @@ Card {
 
         IconButton {
             iconColor: face.ink.text
-            icon: "󰒮"
+            icon: "󰒮"; name: Tr.t("Previous")
             iconSize: 16
             onClicked: MediaService.previous()
         }
 
         IconButton {
             iconColor: face.ink.text
-            icon: MediaService.playing ? "󰏤" : "󰐊"
+            icon: MediaService.playing ? "󰏤" : "󰐊"; name: MediaService.playing ? Tr.t("Pause") : Tr.t("Play")
             iconSize: 18
             onClicked: MediaService.toggle()
         }
 
         IconButton {
             iconColor: face.ink.text
-            icon: "󰒭"
+            icon: "󰒭"; name: Tr.t("Next")
             iconSize: 16
             onClicked: MediaService.next()
         }

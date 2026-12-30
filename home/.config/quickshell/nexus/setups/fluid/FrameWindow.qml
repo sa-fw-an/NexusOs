@@ -29,7 +29,8 @@ Scope {
 
     readonly property bool dashOpen: Dashboard.open && Dashboard.screenName === root.name
     readonly property bool sessionOpen: root.frame.sessionScreen === root.name
-    readonly property bool modal: root.dashOpen && !root.frame.dashByHover || root.sessionOpen
+    readonly property bool modal: root.dashOpen && !root.frame.dashByHover || root.sessionOpen || popout.typing
+    readonly property bool hasBar: GlobalStates.barOpen && (Config.options.bar.screenList.length === 0 || Config.options.bar.screenList.includes(root.name))
 
     Shared.BarHide { id: hide; busy: popout.shown || root.modal }
 
@@ -42,7 +43,7 @@ Scope {
         implicitWidth: 1
         implicitHeight: 1
     }
-    Edge { anchors.left: true; exclusiveZone: GlobalStates.barOpen && hide.takesRoom ? 60 : 10 }
+    Edge { anchors.left: true; exclusiveZone: root.hasBar && hide.takesRoom ? 60 : 10 }
     Edge { anchors.right: true; exclusiveZone: 10 }
     Edge { anchors.top: true; exclusiveZone: 10 }
     Edge { anchors.bottom: true; exclusiveZone: 10 }
@@ -64,7 +65,7 @@ Scope {
         Binding { target: win.contentItem; property: "LayoutMirroring.childrenInherit"; value: true }
 
         property real edge: root.fullscreen ? 0 : 10
-        property real side: root.fullscreen ? 0 : GlobalStates.barOpen && hide.out ? 60 : 10
+        property real side: root.fullscreen ? 0 : root.hasBar && hide.out ? 60 : 10
         Behavior on edge { Anim {} }
         Behavior on side { Anim {} }
 
@@ -94,6 +95,7 @@ Scope {
         function dismiss(): void {
             if (root.dashOpen) Dashboard.hide();
             if (root.sessionOpen) root.frame.sessionScreen = "";
+            if (popout.typing) popout.close();
         }
 
         Item { id: ground; anchors.fill: parent }

@@ -11,8 +11,9 @@ press() {
     # Spotlight names the window it was opened from: never paste into another one
     "$HOME/.local/bin/nexus-do" --window "${NEXUS_PASTE_TO:-}" || exit 0
     mods=CTRL
-    case "$(hyprctl activewindow -j | jq -r '.class // empty')" in
-    "") exit 0 ;;
+    class=$(hyprctl activewindow -j | jq -r 'select(.address) | "=" + (.class // "")')
+    [ -n "$class" ] || exit 0 # no window; one without a class (some games, old X11 programs) is one
+    case "${class#=}" in
     # terminals: Ctrl+V means something else there
     kitty|*[Tt]erm*|Alacritty|foot|footclient|com.mitchellh.ghostty|org.gnome.Ptyxis*|org.gnome.Console|org.kde.konsole|org.kde.yakuake|com.gexperts.Tilix|com.raggesilver.BlackBox) mods="CTRL SHIFT" ;;
     esac
@@ -21,12 +22,13 @@ press() {
 [ "${1:-}" != --key ] || { press; exit; }
 f=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/nexus-plain.XXXXXX") || exit 1
 trap 'rm -f "$f"' EXIT
+trap 'exit 1' HUP INT TERM
 case "${1:-}" in
 --id) cliphist decode "$2" > "$f" 2>/dev/null ;;
 --text) printf %s "$2" > "$f" ;;
 *)  types=$(wl-paste --list-types 2>/dev/null)
     for t in "$T" UTF8_STRING text/plain; do
-        printf '%s\n' "$types" | grep -qxF "$t" && { wl-paste --no-newline --type "$t" > "$f" 2>/dev/null; break; }
+        printf '%s\n' "$types" | grep -qxF "$t" && { timeout 5 wl-paste --no-newline --type "$t" > "$f" 2>/dev/null || : > "$f"; break; } # the app that holds it may hang
     done ;;
 esac
 if [ ! -s "$f" ]; then

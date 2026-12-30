@@ -36,7 +36,7 @@ SettingsPage {
         }
     }
     Timer {
-        running: !page.inShell && page.visible
+        running: !page.inShell && page.onScreen
         interval: 3000
         repeat: true
         onTriggered: dndGet.running = true
@@ -58,7 +58,13 @@ SettingsPage {
             } catch (e) {}
         }
     }
+    onLookedAgain: monitorsProc.running = true
+    Connections { // a display was plugged in or out
+        target: Quickshell
+        function onScreensChanged() { monitorsProc.running = true; }
+    }
     Process {
+        id: monitorsProc
         running: true
         command: ["hyprctl", "monitors", "-j"]
         stdout: StdioCollector {

@@ -8,7 +8,7 @@ import ".."
 Item {
     id: root
     property bool live: false
-    Sky { id: sky }
+    Sky { id: sky; live: root.live }
     Head { id: head; title: sky.ready ? sky.city : Translation.tr("Weather"); Key { bare: true; icon: "restart"; iconSize: 16; name: Translation.tr("Refresh"); onPressed: Services.Weather.retry() } }
     Empty { anchors.centerIn: parent; width: 300; visible: !sky.ready; icon: "cloud"; title: Translation.tr("No weather yet"); note: Translation.tr("It comes back with the network") }
     Column {

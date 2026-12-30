@@ -15,7 +15,7 @@ SettingsPage {
     readonly property bool profilesOk: Battery.profilesKnown
     Component.onCompleted: Battery.checkProfiles()
     onLookedAgain: Battery.checkProfiles()
-    Timer { running: page.visible && !Battery.profilesKnown; interval: 2000; repeat: true; onTriggered: Battery.checkProfiles() }
+    Timer { running: page.onScreen && !Battery.profilesKnown; interval: 2000; repeat: true; onTriggered: Battery.checkProfiles() }
     property int shutsDownAt: 0
     Process {
         running: true
@@ -202,7 +202,7 @@ SettingsPage {
         }
         SettingsSliderRow {
             title: Translation.tr("Critical battery warning")
-            from: 1; to: 25; stepSize: 1
+            from: 1; to: Math.max(2, Math.min(25, Config.options.battery.low - 1)); stepSize: 1
             formatValue: v => `${Math.round(v)}%`
             value: Config.options.battery.critical
             onMoved: v => Config.options.battery.critical = Math.min(Math.round(v), Config.options.battery.low - 1)

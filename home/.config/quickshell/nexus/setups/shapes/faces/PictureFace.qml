@@ -15,6 +15,7 @@ Item {
     property bool preview: false
     property var shape: root.size === "s" ? MaterialShape.Shape.Slanted : root.size === "m" ? MaterialShape.Shape.Square : MaterialShape.Shape.Cookie9Sided
     readonly property string own: kept.text().trim()
+    onOwnChanged: picture.failed = false // another card got a new picture
     readonly property string wallpaper: /\.(mp4|webm|mkv|avi|mov)$/i.test(Config.options.background.wallpaperPath) ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath
     readonly property real side: Math.min(width, height)
 

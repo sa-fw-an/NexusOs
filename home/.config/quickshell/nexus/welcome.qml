@@ -69,7 +69,10 @@ ApplicationWindow {
     height: 600
     color: Appearance.m3colors.m3surfaceContainerLow
 
+    // a city that was just typed is saved: a click on a button does not take the keys from the field
+    function leaveField() { if (root.activeFocusItem instanceof TextInput) bottomRow.forceActiveFocus(); }
     onClosing: {
+        root.leaveField();
         // The shell shows this app at login while the first-run file is missing
         if (root.showNextTime)
             Quickshell.execDetached(["rm", "-f", root.firstRunFilePath]);
@@ -81,6 +84,7 @@ ApplicationWindow {
     Component.onCompleted: {
         MaterialThemeLoader.reapplyTheme();
         Config.readWriteDelay = 0;
+        Config.blockWrites = true; // the last change is written before the window is gone
         const start = Number(Quickshell.env("NEXUS_WELCOME_STEP") ?? 0);
         if (start > 0 && start < root.stepCount) root.step = start;
     }
@@ -126,12 +130,12 @@ ApplicationWindow {
 
         // ---------------------------------------------------------------- footer
         Item {
-            id: footer
+            id: bottomRow
             Layout.fillWidth: true
             implicitHeight: buttons.implicitHeight
             Row { // in the middle of the window, whatever buttons stand beside it; long words push it aside
                 anchors.verticalCenter: parent.verticalCenter
-                x: Math.min((footer.width - width) / 2, (skip.visible ? skip.x : next.x) - width - Appearance.spacing.m)
+                x: Math.min((bottomRow.width - width) / 2, (skip.visible ? skip.x : next.x) - width - Appearance.spacing.m)
                 spacing: Appearance.spacing.s
                 Repeater {
                     model: root.stepCount
@@ -155,7 +159,7 @@ ApplicationWindow {
                     label: Translation.tr("Back")
                     opacity: root.step > 0 ? 1 : 0
                     enabled: root.step > 0
-                    onClicked: root.step--
+                    onClicked: { root.leaveField(); root.step--; }
                 }
                 Item { Layout.fillWidth: true }
                 SettingsButton {
@@ -169,6 +173,7 @@ ApplicationWindow {
                     label: root.step === root.stepCount - 1 ? Translation.tr("Get started") : Translation.tr("Continue")
                     suggested: true
                     onClicked: {
+                        root.leaveField();
                         if (root.step < root.stepCount - 1) root.step++;
                         else { root.finished = true; root.close(); }
                     }

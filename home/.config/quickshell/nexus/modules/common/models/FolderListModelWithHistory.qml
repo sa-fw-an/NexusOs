@@ -5,14 +5,9 @@ FolderListModel {
     id: root
     property list<url> folderHistory: []
     property int currentFolderHistoryIndex: -1
-    property bool historyNavigationLock: false
-
-    function lockNextNavigation() {
-        historyNavigationLock = true;
-    }
 
     function pushToHistory(path) {
-        if (folderHistory[currentFolderHistoryIndex] === path)
+        if (`${folderHistory[currentFolderHistoryIndex]}` === `${path}`) // back and forward come here too
             return;
         folderHistory = folderHistory.slice(0, currentFolderHistoryIndex + 1);
         folderHistory.push(path);
@@ -20,29 +15,23 @@ FolderListModel {
     }
 
     function navigateUp() {
-        root.folder = root.parentFolder;
+        if (`${root.parentFolder}` !== "") root.folder = root.parentFolder; // "/" has none
     }
 
     function navigateBack() {
         if (currentFolderHistoryIndex === 0)
             return;
         currentFolderHistoryIndex--;
-        lockNextNavigation();
         root.folder = folderHistory[currentFolderHistoryIndex];
     }
 
     function navigateForward() {
         if (currentFolderHistoryIndex >= folderHistory.length - 1) return;
         currentFolderHistoryIndex++;
-        lockNextNavigation();
         root.folder = folderHistory[currentFolderHistoryIndex];
     }
 
     onFolderChanged: {
-        if (historyNavigationLock) {
-            historyNavigationLock = false;
-            return;
-        }
         pushToHistory(folder);
     }
 

@@ -74,7 +74,7 @@ elif [ "$(cat "$STAMP" 2>/dev/null)" != "$hypr_after" ] || [ "${FORCE_PLUGINS:-0
         [ -d "$d" ] || { warn "$p: source missing in $d"; failed=1; continue; }
         # remove the old result first: make keeps a plugin built for the old Hyprland when its source did not change
         rm -f -- "$d"/*.so
-        if make -C "$d" -s >"$LOGS/update-$p.log" 2>&1; then
+        if make -C "$d" -s >"$LOGS/update-$p.log" 2>&1 9>&-; then # 9: a helper that stays (compiler cache, key agent) would hold the lock
             so=$(ls "$d"/*.so | head -1)
             if install -Dm755 "$so" "$LIB/lib$p.so"; then ok "$p rebuilt"; rebuilt=1; rm -f "$LIB/.$p-loading" # may be loaded again
             else warn "$p could not be installed in $LIB"; failed=1; fi
@@ -101,7 +101,7 @@ build_libinput() { # the installed version with our patch, as a package
 libinput_new=0 li_why="" li_v=""
 if [ "$libinput_ours" = 1 ] && [ ! -e "$QUIRKS" ] && [ -d "$HOME/src/nexus-libinput" ]; then
     say "Rebuilding the touchpad driver"
-    (build_libinput) >"$LOGS/update-libinput.log" 2>&1 </dev/null; rc=$?
+    (build_libinput) >"$LOGS/update-libinput.log" 2>&1 </dev/null 9>&-; rc=$?
     if [ $rc = 0 ] && [ -e "$QUIRKS" ]; then ok "The touchpad driver is rebuilt"; libinput_new=1; rm -rf "$LI_AGAIN" "$LOGS/libinput"
     elif [ $rc = 3 ]; then
         li_v=$(pacman -Q libinput | cut -d' ' -f2); [ "$(cat "$LI_AGAIN" 2>/dev/null)" = "$li_v" ] || li_why=unknown # in the window it is said once for each version
@@ -115,7 +115,7 @@ if [ "$libinput_ours" = 1 ] && [ ! -e "$QUIRKS" ] && [ -d "$HOME/src/nexus-libin
 fi
 
 qs_failed=0 qs_how="run nexus-build-quickshell in a terminal first"
-if [ -x "$HOME/.local/bin/nexus-build-quickshell" ] && ! "$HOME/.local/bin/nexus-build-quickshell" --if-needed; then
+if [ -x "$HOME/.local/bin/nexus-build-quickshell" ] && ! "$HOME/.local/bin/nexus-build-quickshell" --if-needed 9>&-; then
     warn "Quickshell could not be rebuilt: do not log out before 'nexus-build-quickshell' works"; qs_failed=1
 elif command -v qs >/dev/null && ! timeout 20 qs --version >"$LOGS/update-qs.log" 2>&1; then # it was built for the Qt from before the update
     qs_failed=1 qs_how="install the Quickshell that fits the new Qt first, or the one from before out of /var/cache/pacman/pkg"
@@ -151,4 +151,5 @@ if [ "$gui" = 1 ]; then
         note dialog-warning "The update is installed, but not everything was rebuilt" "Not rebuilt: $list.$later Details: ~/.cache/nexus/update.log${restart:+. $restart}"
     else state done; note system-software-update "Your system is up to date" "$restart"; fi
 fi
-exit $aur_failed
+case $li_why in failed|refused) failed=1 ;; esac
+exit $((aur_failed | failed | qs_failed))

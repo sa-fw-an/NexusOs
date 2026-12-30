@@ -167,6 +167,13 @@ if not NXMIN.rules then
     NXMIN.rules = true
     hl.window_rule({ name = "nexus-min-still", match = { tag = "nx-still" }, no_anim = true })
     hl.window_rule({ name = "nexus-min-hid", match = { tag = "nx-hid" }, opacity = "0 override 0 override 0 override" })
+    hl.on("window.close", function(w) if w then NXMIN.pins[w.address] = nil end end)
+    -- the config was read again while a window was on its way out of the Dock: nobody would show it any more
+    later(1, function()
+        for _, w in ipairs(hl.get_windows and hl.get_windows() or {}) do
+            if not NXMIN.wait[w.address] and tagged(w, "nx-hid") then tag(w.address, "-nx-hid"); tag(w.address, "-nx-still") end
+        end
+    end)
     -- through NXMIN, so running this file again updates the handler without adding a second one
     local maj, min = tostring(hl.version and hl.version() or ""):match("(%d+)%.(%d+)")
     if (tonumber(maj) or 0) > 0 or (tonumber(min) or 0) >= 57 then -- the event exists since Hyprland 0.57

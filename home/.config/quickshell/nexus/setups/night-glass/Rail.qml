@@ -1,6 +1,7 @@
 import QtQuick
 import qs.modules.common.functions
 import qs.modules.common.motion
+import qs.modules.common.widgets.states
 
 // A level on a thin line, set by a press, a drag or the wheel.
 Item {
@@ -27,6 +28,12 @@ Item {
         color: Look.ink
         Behavior on width { Anim { type: Anim.FastSpatial } }
     }
+    function full(v) { return v >= 1 ? Math.max(1, root.value) : v; } // its end does not turn a louder one (over 100 %) down
+    FocusRing { show: root.activeFocus }
+    activeFocusOnTab: root.enabled
+    function set(v) { root.moved(v); root.dropped(v); }
+    Keys.onLeftPressed: root.set(Math.max(0, root.value - 0.05))
+    Keys.onRightPressed: root.set(Math.max(root.value, Math.min(1, root.value + 0.05)))
     MouseArea {
         id: area
         property real pulled: 0
@@ -34,16 +41,15 @@ Item {
         hoverEnabled: true
         preventStealing: true
         cursorShape: Qt.PointingHandCursor
-        function read(x) { pulled = Math.max(0, Math.min(1, x / width)); root.moved(pulled); }
+        function read(x) { pulled = Math.max(0, Math.min(1, x / width)); root.moved(root.full(pulled)); }
         onPressed: mouse => read(mouse.x)
         onPositionChanged: mouse => { if (pressed) read(mouse.x); }
-        onReleased: root.dropped(pulled)
+        onReleased: root.dropped(root.full(pulled))
         onWheel: event => {
             const n = ScrollUtils.amounts(root, event);
             if (n === 0) return;
             const v = Math.max(0, Math.min(Math.max(1, root.value), root.value + 0.05 * n));
-            root.moved(v);
-            root.dropped(v);
+            root.set(v);
         }
     }
     Accessible.role: Accessible.Slider

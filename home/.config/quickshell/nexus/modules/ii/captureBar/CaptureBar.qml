@@ -70,7 +70,7 @@ Scope {
     }
     function hide() { root.open = false; root.optionsOpen = false; }
     function toggle() { CaptureFlow.counting ? CaptureFlow.cancel() : root.open ? root.hide() : root.show(); }
-    function choose(i) { root.sel = i; opts.mode = i; }
+    function choose(i) { if (root.recording) return; root.sel = i; opts.mode = i; }
 
     function go(timer = opts.timer, saveTo = opts.saveTo) {
         if (root.recording) { root.stopRecording(); return; }
@@ -126,17 +126,24 @@ Scope {
         root.recording = false;
         root.followRecording();
     }
+    function count() { root.recSecs = root.recStart > 0 ? Math.max(0, Math.floor((Date.now() - root.recStart) / 1000)) : 0; }
+    property var afterCheck: null // nobody looks at the recorder while the toolbar is closed
     function followRecording() { recPoll.ticks = 0; recPoll.start(); }
 
     // Caelestia Recorder.qml pattern: `pidof` decides; polled only while the toolbar shows or right after a start/stop
     Process {
         id: recCheck
         // record.sh leaves the start time (s) in its state file
-        command: ["bash", "-c", 'pidof wf-recorder >/dev/null || exit 0; s=$(cut -f1 "$XDG_RUNTIME_DIR/nexus-recording" 2>/dev/null); echo "${s:-$(date +%s)}"']
+        command: ["bash", "-c", 'pidof wf-recorder >/dev/null || exit 0; s=$(cut -f1 "$XDG_RUNTIME_DIR/nexus-recording" 2>/dev/null); echo "${s:-unknown}"']
         stdout: StdioCollector {
             onStreamFinished: {
-                root.recStart = (parseInt(text) || 0) * 1000;
+                // unknown: there is no state file, so count from when it was first seen
+                root.recStart = text.trim() === "unknown" ? (root.recording ? root.recStart : Date.now()) : (parseInt(text) || 0) * 1000;
                 root.recording = root.recStart > 0;
+                root.count();
+                const next = root.afterCheck;
+                root.afterCheck = null;
+                if (next) next();
             }
         }
     }
@@ -148,7 +155,7 @@ Scope {
         onRunningChanged: ticks = 0
         onTriggered: {
             recCheck.running = true;
-            root.recSecs = root.recStart > 0 ? Math.max(0, Math.floor((Date.now() - root.recStart) / 1000)) : 0;
+            root.count();
             ticks++;
             if (!root.open && ticks > 15) stop(); // after a start / stop: follow it for 15 s, then go quiet
         }
@@ -165,7 +172,8 @@ Scope {
             if (GlobalStates.screenLocked || !root.modes[mode]) return;
             root.openedOn = ActiveScreen.name;
             root.sel = mode;
-            root.go(timer, saveTo);
+            root.afterCheck = () => root.go(timer, saveTo);
+            recCheck.running = true;
         }
         // what a capture would do, without capturing (test hook): mode index 0-4
         function plan(mode: int): string {
@@ -184,7 +192,12 @@ Scope {
     }
     Connections {
         target: GlobalStates
-        function onScreenLockedChanged() { if (GlobalStates.screenLocked) { root.hide(); CaptureFlow.cancel(); } }
+        function onScreenLockedChanged() {
+            if (!GlobalStates.screenLocked) return;
+            root.hide();
+            CaptureFlow.cancel();
+            if (pick.running) Quickshell.execDetached(["pkill", "-x", "slurp"]); // it would wait for a click after the unlock
+        }
     }
     Timer { id: fadeOut; interval: Appearance.animation.motion.effect(110) + 30 }
     onOpenChanged: root.open ? recPoll.start() : fadeOut.restart()
@@ -272,6 +285,10 @@ Scope {
                 opacity: root.open ? 1 : 0
                 Behavior on opacity { id: fade; Anim { type: Anim.FastEffects; baseDuration: fade.targetValue > 0 ? 140 : 110 } }
 
+                Connections { // a hidden option kept the keys
+                    target: root
+                    function onOptionsOpenChanged() { if (!root.optionsOpen) content.forceActiveFocus(); }
+                }
                 Keys.onPressed: event => {
                     const k = event.key;
                     if (k === Qt.Key_Escape) { if (root.optionsOpen) root.optionsOpen = false; else root.hide(); }

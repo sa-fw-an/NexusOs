@@ -89,6 +89,7 @@ SettingsPage {
         if (page.checking) return;
         page.checking = true;
         page.checkError = "";
+        const withAur = page.aur;
         runner.run(["bash", "-c", 'P="$HOME/.local/bin/nexus-pkg"; "$P" updates; rc=$?; echo "@@rc=$rc"; if [ "$1" = 1 ]; then echo "@@aur"; "$P" updates-aur; fi; exit 0', "x", page.aur ? "1" : "0"],
             (code, out) => {
                 const lines = out.split("\n");
@@ -98,6 +99,7 @@ SettingsPage {
                 const repo = lines.slice(0, lines.indexOf(rcLine)).filter(l => l.trim().length > 0);
                 const aurList = aurAt >= 0 ? lines.slice(aurAt + 1).filter(l => l.trim().length > 0) : [];
                 page.checking = false;
+                if (page.aur && !withAur) { page.check(); return; } // switched on meanwhile
                 if (rc !== 0 && rc !== 2) { // nexus-pkg updates: 0 = updates, 2 = none, 1 = error (offline, db lock)
                     page.checkError = rc === 127 ? Translation.tr("The package pacman-contrib is needed to check for updates.")
                         : Translation.tr("Couldn't check for updates. Are you online?");
@@ -147,7 +149,9 @@ SettingsPage {
         if (!page.aur) {
             page.updateState = "running";
             page.updateText = Translation.tr("Asking for your password");
-            Quickshell.execDetached([`${FileUtils.trimFileProtocol(Directories.home)}/.local/bin/nexus-update`, "--gui"]);
+            // how the last one ended is still written there, and would be read as the end of this one
+            Quickshell.execDetached(["bash", "-c", `grep -qs "^running" "$1/update.state" || rm -f "$1/update.state"; [ -x "$2" ] && exec "$2" --gui; mkdir -p "$1"; echo "failed $3" > "$1/update.state"`,
+                "x", page.cacheDir, `${FileUtils.trimFileProtocol(Directories.home)}/.local/bin/nexus-update`, Translation.tr("The update program is missing.")]);
             return;
         }
         const cmd = `"$HOME/.local/bin/nexus-update" --aur; rc=$?; echo; [ $rc = 0 ] && m=Done. || m="The update did not finish: see above."; read -rp "$m Press Enter to close. "`;
@@ -226,7 +230,7 @@ SettingsPage {
             SettingsButton {
                 visible: page.updateState === "failed" || page.updateState === "partial"
                 label: Translation.tr("Show details")
-                onClicked: Quickshell.execDetached(["xdg-open", `${page.cacheDir}/update.log`])
+                onClicked: Act.launch(["xdg-open", `${page.cacheDir}/update.log`], Translation.tr("Couldn't open the details"))
             }
             SettingsButton {
                 label: page.updateState === "failed" ? Translation.tr("Try again") : Translation.tr("Update now")

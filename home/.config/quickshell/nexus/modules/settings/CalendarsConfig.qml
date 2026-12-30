@@ -246,7 +246,10 @@ SettingsPage {
                     Accessible.role: Accessible.RadioButton
                     Accessible.name: swatch.modelData.name
                     Accessible.checked: swatch.chosen
+                    Accessible.onPressAction: editor.color = swatch.modelData.id
                     Keys.onSpacePressed: editor.color = swatch.modelData.id
+                    Keys.onReturnPressed: editor.color = swatch.modelData.id
+                    Keys.onEnterPressed: editor.color = swatch.modelData.id
                     MaterialSymbol { anchors.centerIn: parent; visible: swatch.chosen; text: "check"; iconSize: 18; color: Appearance.m3colors.m3background }
                     FocusRing { show: swatch.activeFocus }
                     MouseArea { id: swatchMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: editor.color = swatch.modelData.id }

@@ -99,6 +99,7 @@ Item {
             }
             downAction: () => overflowPress.press()
             onClicked: overflowPress.click()
+            Accessible.name: Translation.tr("More tray icons")
 
             Layout.fillHeight: !root.vertical
             Layout.fillWidth: root.vertical

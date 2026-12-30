@@ -19,7 +19,7 @@ Item {
         y: month.height + 14
         width: root.half; height: 52; radius: Look.small
         color: Look.fill
-        Sky { id: sky }
+        Sky { id: sky; live: root.live }
         Rectangle { x: 13; anchors.verticalCenter: parent.verticalCenter; width: 3; height: 28; radius: 2; color: Look.ink }
         Column {
             x: 26

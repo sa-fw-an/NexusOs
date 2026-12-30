@@ -114,7 +114,7 @@ Rectangle {
             Keys.onPressed: event => {
                 if (event.key !== Qt.Key_Left && event.key !== Qt.Key_Right) return;
                 const n = root.modes.length;
-                const next = (Math.max(0, root.current) + (event.key === Qt.Key_Right ? 1 : n - 1)) % n;
+                const next = (Math.max(0, root.current) + ((event.key === Qt.Key_Right) !== Translation.rightToLeft ? 1 : n - 1)) % n;
                 root.choose(next);
                 rep.itemAt(next)?.forceActiveFocus(Qt.TabFocusReason);
                 event.accepted = true;
@@ -205,8 +205,18 @@ Rectangle {
         }
     }
     MouseArea { // the battery line opens Settings › Power (the segmented row keeps its own clicks)
+        id: battery
+        function openPage() { Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "settings", "open", "Power"]); }
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: root.batteryLine
+        Accessible.onPressAction: battery.openPage()
+        Keys.onReturnPressed: battery.openPage()
+        Keys.onEnterPressed: battery.openPage()
+        Keys.onSpacePressed: battery.openPage()
+        FocusRing { show: battery.activeFocus; offset: 0; baseRadius: root.radius }
         x: 0; y: 0; width: parent.width; height: col.y + line.parent.height + 4
         cursorShape: Qt.PointingHandCursor
-        onClicked: Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "settings", "open", "Power"])
+        onClicked: battery.openPage()
     }
 }

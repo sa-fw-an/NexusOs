@@ -1,7 +1,9 @@
 pragma ComponentBehavior: Bound
 import qs.modules.common.menu
 import qs.modules.common.motion
+import qs.modules.common.widgets
 import QtQuick
+import QtQuick.Controls
 
 /**
  * Dock context menu: the shared shell menu (modules/common/menu), drawn inside the dock surface.
@@ -20,6 +22,7 @@ Item {
         if (kept.length === 0) return;
         entries = kept;
         list.current = null;
+        flick.contentY = 0;
         anchorX = ax;
         bottomY = by;
         open = true;
@@ -50,19 +53,35 @@ Item {
     MenuSurface {
         id: surface
         width: list.width + padding * 2
-        height: list.implicitHeight + padding * 2
+        height: flick.height + padding * 2
 
-        MenuList {
-            id: list
+        Flickable { // a long list (many windows and desktops) scrolls: the dock's surface ends above it
+            id: flick
             x: surface.padding
             y: surface.padding
-            width: implicitWidth
-            height: implicitHeight
-            entries: menu.entries
-            onTriggered: index => {
-                const e = menu.entries[index];
-                menu.close();
-                e?.action?.();
+            width: list.width
+            height: Math.min(list.height, Math.max(100, menu.bottomY - 8 - surface.padding * 2))
+            contentHeight: list.height
+            interactive: contentHeight > height
+            clip: interactive
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: StyledScrollBar {}
+
+            MenuList {
+                id: list
+                width: implicitWidth
+                height: implicitHeight
+                entries: menu.entries
+                onCurrentChanged: {
+                    if (!current) return;
+                    const top = current.mapToItem(list, 0, 0).y;
+                    flick.contentY = Math.max(top + current.height - flick.height, Math.min(top, flick.contentY));
+                }
+                onTriggered: index => {
+                    const e = menu.entries[index];
+                    menu.close();
+                    e?.action?.();
+                }
             }
         }
     }

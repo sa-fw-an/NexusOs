@@ -82,22 +82,22 @@ SettingsPage {
                     text: Config.options.language.ui === "auto" ? Qt.locale().name : Config.options.language.ui
                 }
                 SettingsButton {
-                    label: translationProc.running ? Translation.tr("Generating…") : Translation.tr("Generate")
-                    enabled: !translationProc.running || translationProc.locale !== localeInput.text.trim()
+                    label: translating.locale ? Translation.tr("Generating…") : Translation.tr("Generate")
+                    enabled: localeInput.text.trim().length > 0 && translating.locale !== localeInput.text.trim()
                     onClicked: {
-                        translationProc.locale = localeInput.text.trim();
-                        translationProc.running = false;
-                        translationProc.running = true;
+                        const locale = localeInput.text.trim();
+                        translating.locale = locale;
+                        // it takes minutes and tells itself how it went, also when the page is left
+                        translating.act(["bash", "-c", '"$@"; true', "x", Directories.aiTranslationScriptPath, locale], () => { if (translating.locale === locale) translating.locale = ""; });
                     }
                 }
             }
         }
     }
 
-    Process {
-        id: translationProc
+    Runner {
+        id: translating
         property string locale: ""
-        command: [Directories.aiTranslationScriptPath, translationProc.locale]
     }
 
     SettingsGroup {

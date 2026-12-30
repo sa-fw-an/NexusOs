@@ -39,6 +39,7 @@ RippleButton {
     toggled: isCaps ? Ydotool.shiftMode === 2 : isShift ? Ydotool.shiftMode : isSticky && Ydotool.held.includes(keycode)
 
     enabled: shape != "empty"
+    Accessible.name: isBackspace || isEnter ? key : keyText.text // those two show a sign
     colBackground: shape == "empty" ? ColorUtils.transparentize(Appearance.colors.colLayer1) : Appearance.colors.colSurfaceContainerHighest
     buttonRadius: Appearance.rounding.small
     implicitWidth: baseWidth * widthMultiplier[shape] || baseWidth
@@ -63,7 +64,7 @@ RippleButton {
         function startWaiting() {
             hasStarted = true;
             canCaps = true;
-            start();
+            restart(); // it may still run from the tap before
         }
         onTriggered: {
             canCaps = false;

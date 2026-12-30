@@ -100,7 +100,7 @@ Item {
                     fillMode: Image.PreserveAspectCrop
                     sourceSize: Qt.size(300, 300)
                     asynchronous: true
-                    cache: true
+                    cache: false
                 }
             }
             // idle glyph drawn outside the masked layer (layers resample thin strokes away)
@@ -132,7 +132,7 @@ Item {
             }
             outline: 1
             Behavior on y { NumberAnimation { duration: Appearance.animation.motion.scaled(360); easing.type: Easing.OutCubic } }
-            tip: b.folded ? "Nothing playing" : ""
+            tip: b.folded ? Translation.tr("Nothing playing") : ""
             size: 64; shape: MaterialShape.Shape.Cookie9Sided; glyph: b.playing ? "pause" : "play_arrow"; fill: Kit.c.colPrimary; inkColor: Kit.c.colOnPrimary; onActivated: MprisController.togglePlaying() }
         RimBubble { id: nextB; opacity: b.folded ? 0 : 1; Behavior on opacity { NumberAnimation { duration: Appearance.animation.motion.effect(200) } } x: disc.width - 54; y: 168; shape: MaterialShape.Shape.Pentagon; glyph: "skip_next"; fill: Kit.c.colTertiaryContainer; inkColor: Kit.c.colOnTertiaryContainer; onActivated: MprisController.next() }
     }
@@ -159,7 +159,7 @@ Item {
                 id: titleText
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                text: b.player?.trackTitle || (AudioLevels.streamApp || "Nothing playing")
+                text: b.player?.trackTitle || (AudioLevels.streamApp || Translation.tr("Nothing playing"))
                 renderType: Text.NativeRendering
                 font.pixelSize: Appearance.font.pixelSize.small
                 font.weight: Font.DemiBold

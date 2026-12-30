@@ -13,16 +13,16 @@ fi
 addr=$1 class=$2
 [ -n "$addr" ] || exit 1
 # app name from its .desktop file (StartupWMClass or file name), else the class
-name=""
-for d in "$HOME/.local/share/applications" /usr/share/applications /var/lib/flatpak/exports/share/applications; do
-    [ -d "$d" ] || continue
+name="" icon=""
+for d in "$HOME/.local/share/applications" "$HOME/.local/share/flatpak/exports/share/applications" /usr/share/applications /var/lib/flatpak/exports/share/applications; do
+    [ -d "$d" ] && [ -n "$class" ] || continue
     f=$(grep -l -i -x -F "StartupWMClass=$class" "$d"/*.desktop 2>/dev/null | head -1) # -F: a class is not a regex
     [ -z "$f" ] && [ -f "$d/$class.desktop" ] && f="$d/$class.desktop"
     if [ -n "$f" ]; then name=$(grep -m1 '^Name=' "$f" | cut -d= -f2-); icon=$(grep -m1 '^Icon=' "$f" | cut -d= -f2-); break; fi
 done
 [ -n "$name" ] || { name=${class##*.}; name=${name^}; }
 [ -n "$name" ] || name="A window"
-act=$(notify-send -a "$name" -i "${icon:-dialog-information}" -t 8000 -h int:transient:1 \
+act=$(timeout 600 notify-send -a "$name" -i "${icon:-dialog-information}" -t 8000 -h int:transient:1 \
     -h "string:x-canonical-private-synchronous:nexus-attention-$addr" \
     -A "show=Show" "“$name” is ready" 2>/dev/null)
 [ "$act" = "show" ] || exit 0

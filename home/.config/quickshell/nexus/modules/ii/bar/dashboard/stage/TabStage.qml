@@ -23,6 +23,7 @@ Item {
     property string tab: ""
     property string homeTab: "overview"
     property var names: []
+    property var early: stage.names // those worth building before they are asked for
     property var pages: null
     property bool shown: false
     property bool animate: false
@@ -39,6 +40,8 @@ Item {
     property bool started: false
 
     function slotOf(name) { return slots.itemAt(stage.names.indexOf(name)); }
+    // as its button lies; one that is only in the list while it is open lies at the end
+    function placeOf(name) { const i = stage.early.indexOf(name); return i < 0 ? stage.early.length : i; }
     function expect(name) { stage.hinted = name; }
 
     Component.onCompleted: { // the first page is built with the panel
@@ -68,7 +71,7 @@ Item {
         stage.pending = "";
         const at = stage.order.indexOf(to.modelData);
         if (at < 0) {
-            to.fromBelow = to.index > stage.names.indexOf(stage.currentName);
+            to.fromBelow = stage.placeOf(to.modelData) > stage.placeOf(stage.currentName);
             stage.order = stage.order.concat([to.modelData]);
         } else for (const n of stage.order.slice(at + 1)) stage.slotOf(n).move(0); // still there underneath: take the others off
         stage.currentName = to.modelData;
@@ -95,10 +98,10 @@ Item {
     function next() {
         const missing = n => { const s = stage.slotOf(n); return s && !s.drawn; };
         if (stage.hinted !== "" && missing(stage.hinted)) return stage.hinted;
-        return stage.ahead ? stage.names.find(missing) ?? "" : "";
+        return stage.ahead ? stage.early.find(missing) ?? "" : "";
     }
     Timer {
-        running: stage.still && stage.loading === 0 && stage.ready < stage.names.length && (stage.ahead || stage.hinted !== "")
+        running: stage.still && stage.loading === 0 && (stage.hinted !== "" || stage.ahead && stage.ready >= 0 && stage.early.some(n => stage.slotOf(n)?.drawn === false))
         interval: stage.hinted !== "" ? 1 : 120
         onTriggered: { const n = stage.next(); stage.hinted = ""; if (n !== "") stage.slotOf(n).build(true); }
     }

@@ -18,6 +18,7 @@ Scope {
     signal asked(string screen, string page)
     signal flipped(string screen, string page) // the same again closes it
     readonly property var wanted: Config.options.bar.screenList ?? []
+    function onBar(name: string): bool { return GlobalStates.barOpen && !GlobalStates.screenLocked && (root.wanted.length === 0 || root.wanted.includes(name)); }
 
     Variants {
         model: root.wanted.length === 0 ? Screens.screens : Screens.screens.filter(s => root.wanted.includes(s.name))
@@ -29,8 +30,9 @@ Scope {
         }
     }
     LazyLoader {
-        activeAsync: Dashboard.built && GlobalStates.barOpen
-        readonly property bool now: Dashboard.mapped
+        readonly property bool here: root.onBar(Dashboard.screenName) // elsewhere it has a place of its own
+        readonly property bool now: here && Dashboard.mapped
+        activeAsync: here && Dashboard.built
         onNowChanged: if (now) active = true
         component: DashboardPanel {
             screen: Screens.screens.find(s => s.name === Dashboard.screenName) ?? ActiveScreen.screen
@@ -43,7 +45,7 @@ Scope {
         function onOpenChanged() {
             if (!MediaIsland.open) return;
             const name = MediaIsland.screenName || ActiveScreen.name;
-            Qt.callLater(() => { MediaIsland.hide(); MediaIsland.closed(); root.flipped(name, "media"); });
+            Qt.callLater(() => { MediaIsland.hide(); MediaIsland.closed(); if (root.onBar(name)) root.flipped(name, "media"); else Dashboard.show(name, "media"); });
         }
     }
 

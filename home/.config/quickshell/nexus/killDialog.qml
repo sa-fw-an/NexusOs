@@ -19,6 +19,8 @@ import qs.modules.common.widgets
 ApplicationWindow {
     id: root
     property int conflictCount: 0
+    property int checksLeft: 2 // one for each group below
+    onChecksLeftChanged: if (checksLeft === 0 && conflictCount === 0) root.close() // they have ended by themselves
     onConflictCountChanged: {
         if (conflictCount === 0) {
             root.close();
@@ -31,6 +33,7 @@ ApplicationWindow {
         Qt.quit()
     }
     title: Translation.tr("Shell conflicts")
+    Shortcut { sequences: [StandardKey.Cancel]; onActivated: root.close() }
 
     Component.onCompleted: {
         Config.readWriteDelay = 0;
@@ -64,6 +67,7 @@ ApplicationWindow {
                 if (exitCode === 0) {
                     conflictGroup.visible = true
                 }
+                root.checksLeft--;
             }
         }
 
@@ -148,6 +152,7 @@ ApplicationWindow {
                     buttonRadius: Appearance.rounding.full
                     implicitWidth: 35
                     implicitHeight: 35
+                    Accessible.name: Translation.tr("Close")
                     onClicked: root.close()
                     contentItem: MaterialSymbol {
                         anchors.centerIn: parent

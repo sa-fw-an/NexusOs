@@ -6,6 +6,7 @@ import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.request
 import qs.modules.settings.components
 import qs.modules.common.themeicons
 
@@ -18,17 +19,22 @@ SettingsPage {
     property var defaults: ({})
     property bool loaded: false
 
-    Process {
+    property bool failed: false
+    Component.onCompleted: listProc.ask()
+    // both lists start many programs: read again only while something that was asked for here is not there yet
+    property string wanted: ""
+    onLookedAgain: if (page.setting === 0 && page.offers[page.wanted]?.installed === false) listProc.ask()
+    property int setting: 0 // choices on their way: the list would still say what was before
+    Request {
         id: listProc
-        running: true
         command: [page.helper, "list"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    page.defaults = JSON.parse(text);
-                    page.loaded = true;
-                } catch (e) {}
-            }
+        onAnswered: text => {
+            try {
+                page.defaults = JSON.parse(text);
+                page.loaded = true;
+            } catch (e) {}
+            page.failed = !page.loaded;
+            offersProc.ask();
         }
     }
     function setDefault(cat, id) {
@@ -39,7 +45,11 @@ SettingsPage {
         };
         const was = page.defaults[cat]?.current ?? "";
         show(id);
-        runner.run([page.helper, "set", cat, id], code => {
+        listProc.cancel();
+        page.setting++;
+        runner.act([page.helper, "set", cat, id], code => {
+            page.setting--;
+            if (page.setting === 0 && page.offers[page.wanted]?.installed === false) listProc.ask(); // the choice stopped it
             page.message = code === 0 ? "" : Translation.tr("The default app couldn't be changed.");
             if (code !== 0 && page.defaults[cat]?.current === id) show(was); // the menu shows what is really set
         });
@@ -59,10 +69,10 @@ SettingsPage {
     // free programs for what is missing (nexus-open): one line each, one button; the button only opens the question
     property var offers: ({})
     readonly property string opener: Quickshell.env("HOME") + "/.local/bin/nexus-open"
-    Process {
-        running: page.loaded
+    Request {
+        id: offersProc
         command: [page.opener, "offers"]
-        stdout: StdioCollector { onStreamFinished: { try { page.offers = JSON.parse(text); } catch (e) {} } }
+        onAnswered: text => { try { page.offers = JSON.parse(text); } catch (e) {} }
     }
     readonly property var offerRows: [
         { id: "office", icon: "description", title: Translation.tr("Word, Excel and PowerPoint files") }, { id: "books", icon: "menu_book", title: Translation.tr("E-books") },
@@ -75,11 +85,11 @@ SettingsPage {
 
     SettingsGroup {
         title: Translation.tr("Default apps")
-        loading: !page.loaded
+        loading: !page.loaded && !page.failed
         description: Translation.tr("Apps used to open links and files.")
         SettingsRow {
             visible: !page.loaded
-            title: Translation.tr("Looking for apps…")
+            title: page.failed ? Translation.tr("The list of apps could not be read") : Translation.tr("Looking for apps…")
         }
         Repeater {
             model: page.loaded ? page.defaultCats : []
@@ -141,7 +151,10 @@ SettingsPage {
                 subtitle: offRow.info.disk ? Translation.tr("%1: downloads %2, takes %3 on the disk").arg(offRow.info.name).arg(offRow.info.download).arg(offRow.info.disk) : offRow.info.name ?? ""
                 SettingsButton {
                     label: Translation.tr("Install…")
-                    onClicked: Quickshell.execDetached([page.opener, "offer", offRow.modelData.id])
+                    onClicked: {
+                        page.wanted = offRow.modelData.id;
+                        Quickshell.execDetached([page.opener, "offer", page.wanted]);
+                    }
                 }
             }
         }

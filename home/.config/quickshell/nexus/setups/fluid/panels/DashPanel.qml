@@ -8,6 +8,7 @@ import qs.modules.common.widgets
 import qs.modules.common.widgets.states
 import qs.modules.ii.bar.dashboard
 import QtQuick
+import Quickshell
 import "../dash"
 import "."
 
@@ -23,6 +24,8 @@ Panel {
         home: { icon: "dashboard", name: Translation.tr("Dashboard"), page: homePage, height: Appearance.room(404) },
         overview: { icon: "tune", name: Translation.tr("Controls"), page: controlsPage },
         media: { icon: "queue_music", name: Translation.tr("Media"), page: mediaPage, height: Appearance.room(330) },
+        clipboard: { icon: "content_paste", name: Translation.tr("Clipboard"), page: clipboardPage },
+        system: { icon: "monitor_heart", name: Translation.tr("System"), page: systemPage },
         performance: { icon: "speed", name: Translation.tr("Performance"), page: performancePage, height: Appearance.room(278) },
         kanban: { icon: "view_kanban", name: Translation.tr("Board"), page: boardPage },
         pins: { icon: "keep", name: Translation.tr("Pins"), page: pinsPage },
@@ -31,7 +34,7 @@ Panel {
     })
     readonly property var order: root.frame.pages
     readonly property int current: Math.max(0, root.order.indexOf(Dashboard.tab))
-    readonly property Item page: pages.itemAt(root.current)?.item ?? null
+    readonly property Item page: { pages.count; return pages.itemAt(root.current)?.item ?? null; }
     readonly property real bodyY: 72 + Appearance.room(18)
     // the shared pages are larger than a small screen: the whole panel gets smaller then
     readonly property real fit: Math.min(1, root.maxWidth / Math.max(872, Appearance.room(842) + 30), root.maxHeight / (root.bodyY + Math.max(616, Appearance.room(404)) + 15))
@@ -50,6 +53,11 @@ Panel {
         target: Dashboard
         function onTabChanged() { if (root.open) keys.forceActiveFocus(); }
     }
+    // What had the keys can go away with them (a finished editor, a deleted card); then Esc would be dead
+    readonly property Item keysAt: root.Window.activeFocusItem
+    readonly property bool keysLost: !root.keysAt || !root.keysAt.visible || root.keysAt.parent === null
+    onKeysLostChanged: if (root.keysLost) Qt.callLater(root.holdKeys)
+    function holdKeys(): void { if (root.open && root.keysLost) keys.forceActiveFocus(); }
     function goBack(): void {
         if (typeof root.page?.picker === "string" && root.page.picker !== "") root.page.picker = "";
         else if (Dashboard.wallPreview !== "") Dashboard.wallPreview = "";
@@ -61,7 +69,7 @@ Panel {
         else if (ctrl && [Qt.Key_Tab, Qt.Key_PageDown, Qt.Key_Backtab, Qt.Key_PageUp].includes(event.key)) {
             const back = event.key === Qt.Key_Backtab || event.key === Qt.Key_PageUp || event.modifiers & Qt.ShiftModifier;
             Dashboard.tab = root.order[(root.current + (back ? n - 1 : 1)) % n];
-        } else if (!ctrl && event.key >= Qt.Key_1 && event.key < Qt.Key_1 + n) Dashboard.tab = root.order[event.key - Qt.Key_1];
+        } else if (!ctrl && event.key >= Qt.Key_1 && event.key < Qt.Key_1 + Math.min(9, n)) Dashboard.tab = root.order[event.key - Qt.Key_1];
         else return;
         event.accepted = true;
     }
@@ -82,7 +90,7 @@ Panel {
             height: 72
             Repeater {
                 id: tabItems
-                model: root.order
+                model: ScriptModel { values: root.order }
                 Item {
                     id: tab
                     required property string modelData
@@ -141,7 +149,7 @@ Panel {
             clip: true
             Repeater {
                 id: pages
-                model: root.order
+                model: ScriptModel { values: root.order }
                 Loader {
                     id: slot
                     required property string modelData
@@ -167,6 +175,8 @@ Panel {
     Component { id: mediaPage; MediaPage {} }
     Component { id: performancePage; Performance {} }
     Component { id: controlsPage; DashOverview { implicitWidth: 844; implicitHeight: 616; onOpenTab: name => Dashboard.tab = name } }
+    Component { id: clipboardPage; DashClipboard { implicitWidth: 844; implicitHeight: 616 } }
+    Component { id: systemPage; DashSystem { implicitWidth: 844; implicitHeight: 616 } }
     Component { id: boardPage; DashKanban { implicitWidth: 844; implicitHeight: 616 } }
     Component { id: pinsPage; DashPins { implicitWidth: 844; implicitHeight: 616 } }
     Component { id: wallpapersPage; DashWallpapers { implicitWidth: 844; implicitHeight: 616 } }

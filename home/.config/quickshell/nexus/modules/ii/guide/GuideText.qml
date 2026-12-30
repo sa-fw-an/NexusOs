@@ -18,7 +18,7 @@ Item {
     readonly property real lineHeight: root.tall ? Math.max(28, whole.font.pixelSize * 1.6) : whole.font.pixelSize * 1.45
     implicitHeight: root.mixed ? flow.implicitHeight : whole.implicitHeight
     Accessible.role: Accessible.StaticText
-    Accessible.name: Book.plain(root.segs)
+    Accessible.name: root.segs.map(s => s.t === "key" ? root.ring?.key(s.s)?.join("+") ?? s.s : s.s).join("") // the keys that are shown
 
     StyledText {
         id: whole

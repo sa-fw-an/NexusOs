@@ -194,8 +194,9 @@ FloatingWindow {
                 }
                 SettingsButton { // what the program said: for someone who helps, not for the window
                     visible: !(root.req?.busy ?? false) && (root.req?.detail ?? "").length > 0
-                    label: Translation.tr("Copy details")
-                    onClicked: { Quickshell.clipboardText = root.req.detail; label = Translation.tr("Copied"); }
+                    property string copied: "" // the window may bring other details later
+                    label: copied === root.req?.detail ? Translation.tr("Copied") : Translation.tr("Copy details")
+                    onClicked: { copied = root.req.detail; Quickshell.clipboardText = copied; }
                 }
                 SettingsButton { // the installation goes on without the window
                     visible: root.req?.busy ?? false

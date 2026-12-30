@@ -11,9 +11,10 @@ QtObject {
     readonly property string description: root.available ? Nexus.Weather.conditionText : ""
     readonly property int temperature: root.number(root.source.temp)
     readonly property int feelsLike: root.number(root.source.tempFeelsLike)
-    readonly property int high: root.number(root.source.days?.[0]?.max)
-    readonly property int low: root.number(root.source.days?.[0]?.min)
-    readonly property string range: root.source.days?.length > 0 ? `${root.high}° / ${root.low}°` : ""
+    readonly property var day: (root.source.days ?? []).find(d => d.ts >= new Date(Nexus.DateTime.now).setHours(0, 0, 0, 0)) // an old reading starts with a day that is over
+    readonly property int high: root.number(root.day?.max)
+    readonly property int low: root.number(root.day?.min)
+    readonly property string range: root.day ? `${root.high}° / ${root.low}°` : ""
     readonly property string glyph: root.available ? root.glyphOf(root.source.wCode, Nexus.Weather.isNight) : "󰅤"
     // sun | night | cloud: the shape a sticker takes
     readonly property string sky: ["󰖨", "󰖕"].includes(root.glyph) ? "sun" : ["󰖔", "󰼱"].includes(root.glyph) ? "night" : "cloud"

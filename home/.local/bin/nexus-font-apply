@@ -8,6 +8,10 @@
 set -u
 export PATH="$HOME/.local/bin:$PATH"
 CFG="$HOME/.config/nexusos/config.json"
+# one at a time, and the choice is read after the wait: the last change wins (9>&-: what is started here does not hold the lock)
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/nexus-font-apply.lock"; flock -w 60 9
+# damaged settings are no choice: they would set every app to the default fonts
+[[ ! -e "$CFG" ]] || jq -e 'type == "object"' "$CFG" >/dev/null 2>&1 || { echo "nexus-font-apply: $CFG cannot be read, nothing changed" >&2; exit 1; }
 get() { jq -r ".appearance.fonts.$1 // empty" "$CFG" 2>/dev/null | tr -d '[:cntrl:]'; }
 # a font may have any name: how it is written inside a sed replacement, XML and a Lua "string"
 in_sed() { sed 's/[\\&|]/\\&/g' <<<"$1"; }
@@ -30,7 +34,8 @@ set_if_changed org.gnome.desktop.interface monospace-font-name "$MONO $SIZE"
 set_if_changed org.gnome.desktop.wm.preferences titlebar-font "$TITLE Medium $SIZE"
 for v in 3 4; do
     f="$HOME/.config/gtk-$v.0/settings.ini"; [[ -f "$f" ]] || continue
-    sed "s|^gtk-font-name=.*|gtk-font-name=$(in_sed "$MAIN") Medium $SIZE|" "$f" | write_if_changed "$f"
+    line="gtk-font-name=$(in_sed "$MAIN") Medium $SIZE"
+    if grep -q '^gtk-font-name=' "$f"; then sed "s|^gtk-font-name=.*|$line|" "$f"; else sed "s|^\[Settings\][[:space:]]*\$|&\n$line|" "$f"; fi | write_if_changed "$f"
 done
 
 # fontconfig generics: Electron/Chromium UI (VS Code, Brave menus), web pages asking for `system-ui`,
@@ -50,7 +55,7 @@ cat <<FCX | write_if_changed "$FC"
 FCX
 
 # Qt (qt6ct [Fonts] from config.json, colours unchanged)
-python3 "$HOME/.config/nexusos/theme/nexus-qt.py" >/dev/null 2>&1
+python3 "$HOME/.config/nexusos/theme/nexus-qt.py" >/dev/null 2>&1 9>&-
 
 # Window title bars: persisted for the next login + applied live
 LT=$(in_lua "$TITLE") LM=$(in_lua "$MONO")
@@ -68,5 +73,5 @@ if [[ -f "$K" ]] && sed "s|^font_family .*|font_family          $(in_sed "$MONO"
 fi
 # the active style's app layer uses these fonts too (mono / title tokens): re-render it, no-op when unchanged
 S="$HOME/.local/state/nexusos/theme/style.current"
-[[ -f "$S" && -x "$HOME/.config/nexusos/theme/apply-style.sh" ]] && "$HOME/.config/nexusos/theme/apply-style.sh" "$(<"$S")" --quiet
+[[ -f "$S" && -x "$HOME/.config/nexusos/theme/apply-style.sh" ]] && "$HOME/.config/nexusos/theme/apply-style.sh" "$(<"$S")" --quiet 9>&-
 exit 0

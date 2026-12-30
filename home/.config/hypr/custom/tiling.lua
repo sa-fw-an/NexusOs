@@ -151,9 +151,9 @@ function NXTILE.set(on, quiet)
     NXTILE.save()
     local front = hl.get_active_window()
     for _, w in ipairs(hl.get_windows() or {}) do
-        if w.mapped and w.fullscreen == 1 and on and NXTILE.fits(w) then     -- a maximised window would hide the tiles
+        if w.mapped and on and NXTILE.fits(w) then     -- a maximised window would hide the tiles, also one that waits behind another
             if NXMAX and NXMAX.want then NXMAX.want[w.address] = nil end
-            hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", window = "address:" .. w.address }))
+            if w.fullscreen == 1 then hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", window = "address:" .. w.address })) end
         end
         NXTILE.apply(w.address)
     end

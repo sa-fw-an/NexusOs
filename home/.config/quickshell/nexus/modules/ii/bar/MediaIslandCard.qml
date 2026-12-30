@@ -35,7 +35,8 @@ PanelWindow {
     // Caelestia drawer pattern: a fixed full-screen surface, input-masked to the island. A surface that follows the
     // card is resized while it grows and shows a frame of a clipped card at the wrong place
     readonly property real winX: 0
-    readonly property real cardY: Appearance.sizes.barHeight + 6
+    property bool low: false // over a bar at the bottom, as the Dashboard
+    readonly property real cardY: low ? (win.screen?.height ?? 1080) - Appearance.sizes.barHeight - 6 - cardH : Appearance.sizes.barHeight + 6
 
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
@@ -92,7 +93,7 @@ PanelWindow {
         border.width: 1
         border.color: Qt.alpha(Appearance.colors.colOnSurface, 0.1)
         opacity: motion.fade
-        transform: Translate { y: -12 * motion.shift }
+        transform: Translate { y: (win.low ? 12 : -12) * motion.shift }
         clip: true
 
         HoverHandler {
@@ -110,31 +111,33 @@ PanelWindow {
             id: keyCatcher
             focus: true
             Component.onCompleted: forceActiveFocus()
-            Keys.onPressed: event => {
-                if (event.key === Qt.Key_Escape) {
-                    if (card.outputMenuShown || card.appsMenuShown) { card.outputMenuShown = false; card.appsMenuShown = false; }
-                    else MediaIsland.hide();
-                } else if (event.key === Qt.Key_Space) {
-                    win.player?.togglePlaying();
-                } else if (event.key === Qt.Key_Left) {
-                    MediaIsland.seekBy(-5);
-                } else if (event.key === Qt.Key_Right) {
-                    MediaIsland.seekBy(5);
-                } else if (event.key === Qt.Key_Up) {
-                    MediaIsland.setVolume(MediaIsland.volume + 0.05);
-                } else if (event.key === Qt.Key_Down) {
-                    MediaIsland.setVolume(MediaIsland.volume - 0.05);
-                } else {
-                    return;
-                }
-                event.accepted = true;
+        }
+        Keys.onPressed: event => { // here, not on keyCatcher: also when Tab has given a button of the card the focus
+            if (event.key === Qt.Key_Escape) {
+                if (card.outputMenuShown || card.appsMenuShown) { card.outputMenuShown = false; card.appsMenuShown = false; }
+                else MediaIsland.hide();
+            } else if (event.key === Qt.Key_Space) {
+                win.player?.togglePlaying();
+            } else if (event.key === Qt.Key_Left) {
+                MediaIsland.seekBy(-5);
+            } else if (event.key === Qt.Key_Right) {
+                MediaIsland.seekBy(5);
+            } else if (event.key === Qt.Key_Up) {
+                MediaIsland.setVolume(MediaIsland.volume + 0.05);
+            } else if (event.key === Qt.Key_Down) {
+                MediaIsland.setVolume(MediaIsland.volume - 0.05);
+            } else {
+                return;
             }
+            event.accepted = true;
         }
 
         MediaCardContent {
             id: card
             width: win.cardW
             live: MediaIsland.open
+            onOutputMenuShownChanged: if (!card.outputMenuShown) keyCatcher.forceActiveFocus() // the row that had the keys is gone
+            onAppsMenuShownChanged: if (!card.appsMenuShown) keyCatcher.forceActiveFocus()
         }
     }
 }

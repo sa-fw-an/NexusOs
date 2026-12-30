@@ -61,7 +61,7 @@ SettingsPage {
         });
     }
     function setRdp(on) {
-        runner.run(["systemctl", "--user", on ? "enable" : "disable", "--now", "nexus-rdp"], code => {
+        runner.act(["systemctl", "--user", on ? "enable" : "disable", "--now", "nexus-rdp"], code => {
             page.rdpMessage = code === 0 ? "" : (on ? Translation.tr("Remote desktop couldn't be turned on.") : Translation.tr("Remote desktop couldn't be turned off."));
             page.refreshRdp();
         });
@@ -74,7 +74,7 @@ SettingsPage {
         if (Array.from(pw).length < 8) { page.rdpMessage = Translation.tr("The new password needs at least 8 characters."); return; }
         if (encodeURIComponent(pw).replace(/%../g, "x").length > 254) { page.rdpMessage = Translation.tr("The new password is too long."); return; }
         page.rdpSaving = true;
-        runner.run([page.rdpBin + "nexus-rdp-passwd", "--env"], code => {
+        runner.act([page.rdpBin + "nexus-rdp-passwd", "--env"], code => {
             page.rdpSaving = false;
             page.rdpMessage = code === 0 ? Translation.tr("Remote desktop password saved.") : Translation.tr("The password couldn't be saved.");
             if (code === 0 && rdpPw.text === pw) rdpPw.text = "";
@@ -105,7 +105,7 @@ SettingsPage {
                     if (nameField.asked) return; // Enter and then leaving the field: one question for the password
                     if (text === page.hostname || text.length === 0) { nameField.text = Qt.binding(() => page.hostname); return; }
                     nameField.asked = text;
-                    runner.run(["hostnamectl", "set-hostname", text], code => {
+                    runner.act(["hostnamectl", "set-hostname", text], code => {
                         nameField.asked = "";
                         if (code !== 0) nameField.text = Qt.binding(() => page.hostname); // else it asks again when the field is left
                         page.nameMessage = code === 0 ? "" : Translation.tr("The device name couldn't be changed.");
@@ -130,7 +130,7 @@ SettingsPage {
             enabled: page.sshInstalled
             checked: page.sshActive
             onToggled: v => {
-                if (v) runner.run(["systemctl", "enable", "--now", page.sshUnit], code => {
+                if (v) runner.act(["systemctl", "enable", "--now", page.sshUnit], code => {
                     page.message = code === 0 ? "" : Translation.tr("Remote login couldn't be turned on.");
                     page.refresh();
                 });
@@ -144,7 +144,7 @@ SettingsPage {
                 : Translation.tr("If the connection drops, your next login continues where you left off. Commands and file copies over SSH are not affected.")
             enabled: page.keepAvailable
             checked: page.keepOn
-            onToggled: v => runner.run([page.rdpBin + "nexus-keep", v ? "--on" : "--off"], code => {
+            onToggled: v => runner.act([page.rdpBin + "nexus-keep", v ? "--on" : "--off"], code => {
                 page.message = code === 0 ? "" : Translation.tr("This setting couldn't be changed.");
                 page.refreshKeep();
             })
@@ -267,7 +267,7 @@ SettingsPage {
                 label: Translation.tr("Turn off")
                 destructive: true // nobody gets in any more, so red like GNOME's destructive actions
                 onClicked: {
-                    runner.run(["systemctl", "disable", "--now"].concat(page.sshSocket ? [`${page.sshUnit}.socket`] : [], [page.sshUnit]), code => {
+                    runner.act(["systemctl", "disable", "--now"].concat(page.sshSocket ? [`${page.sshUnit}.socket`] : [], [page.sshUnit]), code => {
                         page.message = code === 0 ? "" : Translation.tr("Remote login couldn't be turned off.");
                         page.refresh();
                     });

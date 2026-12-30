@@ -443,7 +443,7 @@ Scope {
         onPressed: {
             DateTime.refresh();
             lockContext.shouldReFocus();
-            lockContext.wokeUp(); // (hypridle calls this after a suspend)
+            lockContext.someoneIsHere(); // (hypridle calls this after a suspend)
         }
     }
 

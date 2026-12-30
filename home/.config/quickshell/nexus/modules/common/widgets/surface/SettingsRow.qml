@@ -67,7 +67,7 @@ FocusScope {
     Keys.onPressed: event => {
         root.pointerFocus = false;
         if (root.clickable && (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
-            root.clicked();
+            if (!event.isAutoRepeat) root.clicked();
             event.accepted = true;
         }
     }

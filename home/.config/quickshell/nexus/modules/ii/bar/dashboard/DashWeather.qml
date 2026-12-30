@@ -70,7 +70,7 @@ Item {
         spacing: Appearance.spacing.m
         DashCard {
             Layout.fillWidth: true
-            Layout.preferredHeight: root.ok ? 168 : -1
+            Layout.preferredHeight: root.ok ? Appearance.room(168) : -1
             Layout.fillHeight: !root.ok
             RowLayout {
                 anchors.fill: parent
@@ -100,10 +100,14 @@ Item {
                         color: Appearance.colors.colOnSurfaceVariant
                         font.pixelSize: Appearance.font.pixelSize.normal
                     }
-                    Row { // where the place comes from, and the way to change it
+                    RowLayout { // where the place comes from, and the way to change it
+                        Layout.fillWidth: true
                         visible: root.ok
                         spacing: Appearance.spacing.xs
                         StyledText {
+                            Layout.fillWidth: true
+                            Layout.maximumWidth: implicitWidth
+                            elide: Text.ElideRight
                             text: `${Weather.data.city} · ${Weather.placeText} ·`
                             color: Appearance.colors.colOnSurfaceVariant
                             font.pixelSize: Appearance.font.pixelSize.smaller
@@ -130,6 +134,7 @@ Item {
                                 onClicked: Weather.openPlaceSetting()
                             }
                         }
+                        Item { Layout.fillWidth: true }
                     }
                     StyledText {
                         visible: root.ok

@@ -21,9 +21,10 @@ def fetch(url):
 def parse_lrc(text):
     lines = []
     for raw in text.splitlines():
-        m = re.match(r"\s*\[(\d+):(\d+(?:\.\d+)?)\](.*)", raw)
-        if m:
-            lines.append([int(m[1]) * 60 + float(m[2]), m[3].strip()])
+        m = re.match(r"\s*((?:\[\d+:\d+(?:\.\d+)?\]\s*)+)(.*)", raw)
+        if m:  # a line sung more than once has a time for each
+            for at in re.findall(r"\[(\d+):([\d.]+)\]", m[1]):
+                lines.append([int(at[0]) * 60 + float(at[1]), m[2].strip()])
     return sorted(lines)
 
 

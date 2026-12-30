@@ -83,6 +83,8 @@ for _ in {1..100}; do pgrep -u "$UID" -f '^/usr/bin/python3 -I .*/nexus-passwd$'
 # Before "go": Cancel still counts here.
 for shell in nexus spotlight; do timeout -k 1 2 qs -c $shell ipc --any-display call store save </dev/null >/dev/null 2>&1 & done
 wait
+# "Reopen windows": the end of this session was wanted, so the next start need not suspect that reopening them broke it
+rm -f "$HOME/.local/state/nexus/session/restored"
 echo go
 done=1
 fail() { done=; say "$1 didn't go through" "The system refused it (another user, a program blocking it, or no permission)."; exit 1; }

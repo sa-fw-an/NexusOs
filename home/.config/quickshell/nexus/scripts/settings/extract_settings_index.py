@@ -8,7 +8,7 @@ import json, os, re, sys
 
 ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..', '..'))
 SET = os.path.join(ROOT, 'modules', 'settings')
-ROW_TYPES = {'SettingsRow', 'SettingsSwitchRow', 'SettingsSliderRow', 'CfgSwitch', 'CfgSlider', 'CfgCombo',
+ROW_TYPES = {'SettingsRow', 'SettingsSwitchRow', 'SettingsSliderRow', 'CfgSwitch', 'PageSwitch', 'CfgSlider', 'CfgCombo',
              'CfgSegmented', 'CfgText'}
 GROUP_TYPES = {'SettingsGroup'}
 

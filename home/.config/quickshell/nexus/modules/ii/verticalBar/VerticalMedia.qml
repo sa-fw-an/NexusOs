@@ -21,7 +21,7 @@ MouseArea {
     implicitWidth: Appearance.sizes.verticalBarWidth
 
     Timer {
-        running: activePlayer?.playbackState == MprisPlaybackState.Playing
+        running: activePlayer?.playbackState == MprisPlaybackState.Playing && HyprlandData.screensOn
         interval: Config.options.resources.updateInterval
         repeat: true
         onTriggered: activePlayer.positionChanged()
@@ -30,6 +30,10 @@ MouseArea {
     acceptedButtons: Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton | Qt.RightButton | Qt.LeftButton
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
     cursorShape: Qt.PointingHandCursor
+    Accessible.role: Accessible.Button
+    Accessible.name: activePlayer?.trackArtist ? `${root.cleanedTitle} – ${activePlayer.trackArtist}` : root.cleanedTitle
+    Accessible.description: Translation.tr("Media controls")
+    Accessible.onPressAction: panelPress.click()
     Bar.PanelPress {
         id: panelPress
         open: GlobalStates.mediaControlsOpen
@@ -55,7 +59,7 @@ MouseArea {
         implicitSize: 20
 
         lineWidth: Appearance.rounding.unsharpen
-        value: activePlayer?.position / activePlayer?.length
+        value: (activePlayer?.length ?? 0) > 0 ? activePlayer.position / activePlayer.length : 0
         colPrimary: Appearance.colors.colOnTrack
         enableAnimation: false
 

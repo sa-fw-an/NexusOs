@@ -13,6 +13,7 @@ Singleton {
     readonly property string folder: Setups.wallpapers
 
     property var all: [] // { file, width, height, bytes }
+    property double loadedAt: 0
     property string query: ""
     readonly property var found: {
         const words = root.query.toLowerCase().split(" ").filter(w => w !== "");
@@ -28,7 +29,7 @@ Singleton {
     function target(file: string): string { return `${root.folder}/${file.split("/").pop()}`; }
 
     function load(): void {
-        if (root.all.length > 0 || index.running) return;
+        if (index.running || root.all.length > 0 && Date.now() - root.loadedAt < 24 * 3600 * 1000) return; // the desktop runs for weeks: new pictures come in
         root.error = "";
         index.running = true;
     }
@@ -37,10 +38,14 @@ Singleton {
         command: ["curl", "-fsSL", "--proto", "=https", "--max-filesize", "5M", "--connect-timeout", "8", "--max-time", "30", root.link("index.json")]
         stdout: StdioCollector {
             onStreamFinished: {
-                try { if (text !== "") root.all = JSON.parse(text); } catch (e) { console.warn("[WallpaperCollection]", e); }
+                try {
+                    const list = text !== "" ? JSON.parse(text) : [];
+                    if (list.length > 0 && JSON.stringify(list) !== JSON.stringify(root.all)) root.all = list;
+                    if (list.length > 0) root.loadedAt = Date.now();
+                } catch (e) { console.warn("[WallpaperCollection]", e); }
             }
         }
-        onExited: code => { if (code !== 0) root.error = "offline"; }
+        onExited: code => { if (code !== 0 && root.all.length === 0) root.error = "offline"; }
     }
 
     // a new choice replaces the one that is still downloading

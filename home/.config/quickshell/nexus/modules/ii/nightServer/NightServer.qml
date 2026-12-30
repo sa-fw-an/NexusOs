@@ -54,7 +54,7 @@ Scope {
         id: idleShort
         timeout: 3
         respectInhibitors: false
-        enabled: true
+        enabled: root.forced // else it wakes the shell at every short pause, all day
     }
     // sunrise from the Weather service's shared parser (07:00 without data), kept within 04-09
     readonly property int sunriseHour: Math.max(4, Math.min(9, Math.floor(Weather.minutesOf(Weather.data?.sunrise, 420) / 60)))
@@ -114,7 +114,7 @@ Scope {
     // screens with the lid closed, every screen at night, the preview). Lid closed with no viewer = no
     // work at all. Facts and recent logins come from the shared ServerState (in-process /proc reads,
     // events from the island's journal followers) instead of a 15-fork poll.sh every 10 s.
-    readonly property bool shown: root.active && (root.forced || root.byNight || Screens.screens.some(sc => ActiveScreen.isRemote(sc?.name ?? "")))
+    readonly property bool shown: root.active && HyprlandData.screensOn && (root.forced || root.byNight || Screens.screens.some(sc => ActiveScreen.isRemote(sc?.name ?? "")))
     ServiceRef { service: ServerState; active: root.shown }
     readonly property var server: ({
         uptime: ServerState.uptime, temp: ServerState.cpuTemp * 1000, sshd: ServerState.sshd, cloudflared: ServerState.cloudflared,
@@ -129,7 +129,8 @@ Scope {
         return d > 0 ? Translation.tr("up %1 d %2 h").arg(d).arg(h) : h > 0 ? Translation.tr("up %1 h %2 min").arg(h).arg(m) : Translation.tr("up %1 min").arg(m);
     }
     function timeText(t) {
-        return Qt.formatTime(new Date(t * 1000), Config.options.time?.format ?? "hh:mm");
+        const d = new Date(t * 1000), time = Qt.formatTime(d, Config.options.time?.format ?? "hh:mm");
+        return d.toDateString() === DateTime.now.toDateString() ? time : `${Qt.locale().toString(d, "ddd d MMM")}  ${time}`; // last week is not today
     }
 
     // ---- the scene, per output -------------------------------------------------------------
@@ -156,10 +157,11 @@ Scope {
                 anchors.fill: parent
                 // a Cookie Pulse consumer while shown
                 property bool pulsing: false
-                onVisibleChanged: {
-                    if (visible === pulsing) return;
-                    pulsing = visible;
-                    if (visible) CookiePulse.acquire(); else CookiePulse.release();
+                readonly property bool seen: visible && HyprlandData.screensOn
+                onSeenChanged: {
+                    if (seen === pulsing) return;
+                    pulsing = seen;
+                    if (seen) CookiePulse.acquire(); else CookiePulse.release();
                 }
                 Component.onDestruction: if (pulsing) CookiePulse.release()
                 opacity: win.wanted ? 1 : 0
@@ -224,7 +226,7 @@ Scope {
                                         property int step: 0
                                         scale: 1 + 0.08 * (0.5 - 0.5 * Math.cos(step / 32 * 2 * Math.PI)) + 0.12 * CookiePulse.bass
                                         Timer {
-                                            running: scene.visible
+                                            running: scene.seen
                                             interval: 125
                                             repeat: true
                                             onTriggered: heart.step = (heart.step + 1) % 32

@@ -1,5 +1,6 @@
 // From impasto (github.com/andreumassanet/impasto), components/CardChoice.qml. GPL-3.0.
 import QtQuick
+import qs.modules.common.widgets.states
 import QtQuick.Layouts
 
 import "../theme"
@@ -51,6 +52,14 @@ Item {
         font.pixelSize: Theme.fontSizeRegular
         color: Theme.accent
     }
+
+    activeFocusOnTab: true
+    Keys.onPressed: event => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key) && !event.modifiers) { if (!root.chosen) root.picked(); event.accepted = true } }
+    FocusRing { show: root.activeFocus }
+    Accessible.role: Accessible.RadioButton
+    Accessible.name: root.text
+    Accessible.onPressAction: if (!root.chosen) root.picked()
+    Accessible.checked: root.chosen
 
     MouseArea {
         id: mouse

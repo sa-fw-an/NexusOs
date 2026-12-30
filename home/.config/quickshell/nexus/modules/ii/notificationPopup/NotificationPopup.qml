@@ -87,7 +87,7 @@ Scope {
         }
         // an expanded group shows its 5 newest cards; the rest count into "N more"
         readonly property int maxExpanded: 5
-        readonly property int hiddenCount: groupKeys.slice(shownKeys.length)
+        readonly property int hiddenCount: groupKeys.filter(k => !shownKeys.includes(k))
             .reduce((n, k) => n + (Notifications.popupGroupsByAppName[k]?.notifications.length ?? 0), 0)
             + shownKeys.reduce((n, k) => n + (expanded[k] ? Math.max(0, (Notifications.popupGroupsByAppName[k]?.notifications.length ?? 0) - maxExpanded) : 0), 0)
 
@@ -149,6 +149,9 @@ Scope {
                 color: moreMouse.containsPress ? Appearance.colors.colSecondaryContainerActive : moreMouse.containsMouse ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colSecondaryContainer
                 border.width: 1
                 border.color: Appearance.colors.colCardBorder
+                Accessible.role: Accessible.Button
+                Accessible.name: moreLabel.text
+                Accessible.onPressAction: Dashboard.showNotifications(root.screen?.name ?? "")
                 StyledText {
                     id: moreLabel
                     anchors.centerIn: parent

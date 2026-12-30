@@ -39,8 +39,6 @@ Rectangle {
             text: root.quote
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
-            maximumLineCount: 12
-            elide: Text.ElideRight
             color: Appearance.colors.colOnLayer2
         }
         Flow {

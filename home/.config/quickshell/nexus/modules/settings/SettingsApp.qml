@@ -21,6 +21,7 @@ import qs.modules.settings.components
 import qs.modules.settings.components.pages
 import "../common/search/Rank.js" as Rank
 import qs.modules.common.store
+import qs.modules.common.act
 
 
 Item {
@@ -419,11 +420,12 @@ Item {
                     function pick() {
                         if (pc.picking) return;
                         pc.picking = true;
-                        pcRunner.run(["bash", "-c", 'p=$("$HOME/.local/bin/nexus-pick-image" "Choose a profile picture" "$HOME/Pictures") || exit 1; [ -f "$p" ] || exit 1; '
+                        pcRunner.act(["bash", "-c", 'p=$("$HOME/.local/bin/nexus-pick-image" "Choose a profile picture" "$HOME/Pictures") || { [ $? = 127 ] && exit 127; exit 126; }; [ -f "$p" ] || exit 126; '
                             // as in UsersConfig.qml: AccountsService takes 1 MB at most
                             + 't=$(mktemp "$HOME/.face.XXXXXX") || exit 1; trap \'rm -f "$t"\' EXIT; magick "-[0]" -auto-orient -thumbnail "500x500^" -gravity center -extent 500x500 -depth 8 "png:$t" < "$p" || cp -f -- "$p" "$t" || exit 1; chmod 644 "$t"; '
-                            + 'busctl call org.freedesktop.Accounts "/org/freedesktop/Accounts/User$(id -u)" org.freedesktop.Accounts.User SetIconFile s "$t" >/dev/null 2>&1; mv -f "$t" "$HOME/.face"; exit 0'],
-                            () => {
+                            + 'busctl call org.freedesktop.Accounts "/org/freedesktop/Accounts/User$(id -u)" org.freedesktop.Accounts.User SetIconFile s "$t" >/dev/null 2>&1; mv -f "$t" "$HOME/.face"'],
+                            code => { // 126: nothing was chosen
+                                if (code !== 0 && code !== 126) Act.say(Translation.tr("The picture couldn't be changed."), "");
                                 pc.picking = false;
                                 pc.refresh();
                             });
@@ -743,6 +745,10 @@ Item {
                                     y: 1
                                     width: parent.width - x
                                     height: se.fullHeight - 2
+                                    Accessible.role: Accessible.ListItem
+                                    Accessible.name: se.isSection ? Translation.tr(se.entry.section.name ?? "") : se.isRow ? se.entry.row : Translation.tr(se.entry.page.name ?? "")
+                                    Accessible.selected: se.selected
+                                    Accessible.onPressAction: seMouse.clicked(null)
                                     radius: Appearance.rounding.verysmall
                                     color: se.target ? Appearance.colors.colSelected : se.selected ? Appearance.colors.colCurrent
                                         : seMouse.pressed ? Appearance.colors.colLayer1Active

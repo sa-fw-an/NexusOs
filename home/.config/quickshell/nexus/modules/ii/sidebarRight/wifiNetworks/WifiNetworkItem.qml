@@ -53,6 +53,7 @@ DialogListItem {
             id: passwordPrompt
             Layout.topMargin: Appearance.spacing.s
             visible: root.wifiNetwork?.askingPassword ?? false
+            onVisibleChanged: if (visible) passwordField.forceActiveFocus(); else passwordField.text = ""
 
             MaterialTextField {
                 id: passwordField

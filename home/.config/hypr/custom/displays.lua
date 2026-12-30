@@ -475,6 +475,8 @@ local function snapshot_soon()
     snap_pending = true
     hl.timer(function() snap_pending = false; pcall(NXD.snapshot_ws) end, { timeout = 500, type = "oneshot" })
 end
+-- a new desktop belongs where it was made, not where an earlier one with its number was
+hl.on("workspace.created", function(ws) if ws and ws.id then NXD.ws_home[ws.id] = nil end end)
 for _, ev in ipairs({ "workspace.created", "workspace.move_to_monitor", "monitor.layout_changed", "monitor.added" }) do
     hl.on(ev, snapshot_soon)
 end

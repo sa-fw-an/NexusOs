@@ -31,6 +31,7 @@ QtObject {
         request.onreadystatechange = () => {
             if (request.readyState !== XMLHttpRequest.DONE || asked !== root?.askedKey || root.status !== "loading") return;
             limit.stop();
+            if (request.status !== 200) { root.giveUp(); return; }
             let found = [];
             try {
                 const all = JSON.parse(request.responseText), length = root.player?.length ?? 0;
@@ -46,7 +47,8 @@ QtObject {
         request.send();
         limit.restart();
     }
-    readonly property Timer limit: Timer { interval: 20000; onTriggered: if (root.status === "loading") root.status = "none" } // an answer that never comes
+    readonly property Timer limit: Timer { interval: 20000; onTriggered: if (root.status === "loading") root.giveUp() } // an answer that never comes
+    function giveUp(): void { root.status = "none"; root.askedKey = ""; } // asked again the next time somebody looks
     function parse(text: string): var {
         const out = [];
         for (const row of text.split("\n")) {

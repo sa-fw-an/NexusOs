@@ -14,10 +14,6 @@ Scope {
     property bool leaving: false // closed, still fading out
     onLeavingChanged: if (!leaving) OverlayContext.gone()
 
-    property Component regionComponent: Component {
-        Region {}
-    }
-    
     Loader {
         id: overlayLoader
         active: GlobalStates.overlayOpen || OverlayContext.hasPinnedWidgets || root.leaving
@@ -33,9 +29,15 @@ Scope {
 
             mask: Region {
                 item: GlobalStates.overlayOpen ? overlayContent : null
-                regions: OverlayContext.clickableWidgets.map((widget) => regionComponent.createObject(this, {
-                    item: widget
-                }));
+                regions: clickable.instances
+            }
+            Variants {
+                id: clickable
+                model: OverlayContext.clickableWidgets
+                delegate: Region {
+                    required property var modelData
+                    item: modelData
+                }
             }
 
             anchors {

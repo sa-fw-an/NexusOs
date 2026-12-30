@@ -31,7 +31,7 @@ RippleButton {
     property Component tipComponent: PopupToolTip {
         text: button.tip
         extraVisibleCondition: button.hovered && button.tip.length > 0
-        anchorEdges: Edges.Bottom
+        anchorEdges: Config.options.bar.bottom ? Edges.Top : Edges.Bottom
     }
     Component.onCompleted: if (button.content) button.tipComponent.createObject(button.content)
 }

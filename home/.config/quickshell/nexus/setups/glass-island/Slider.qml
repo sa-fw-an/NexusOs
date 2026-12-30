@@ -14,6 +14,7 @@ Item {
     signal moved(real v)
     signal pressedIcon()
     implicitHeight: 32
+    function full(v: real): real { return v >= 1 ? Math.max(1, value) : v; } // its end does not turn a louder one (over 100 %) down
     readonly property real at: Math.max(0, Math.min(1, area.held ? area.pulled : value))
     Rectangle {
         anchors.fill: parent
@@ -51,10 +52,10 @@ Item {
             if (!held && Math.abs(mouse.x - from) < 3) return;
             held = true;
             pulled = read(mouse.x);
-            root.moved(pulled);
+            root.moved(root.full(pulled));
         }
         onReleased: mouse => {
-            if (!held) { if (mouse.x < height) root.pressedIcon(); else root.moved(read(mouse.x)); }
+            if (!held) { if (mouse.x < height) root.pressedIcon(); else root.moved(root.full(read(mouse.x))); }
             held = false;
         }
         onCanceled: held = false

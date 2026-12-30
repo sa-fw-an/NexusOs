@@ -155,6 +155,7 @@ SettingsPage {
         Timer { // Hyprland gives a new repeat delay to the keyboards only together with another keyboard value
             id: repeatNow
             interval: 400
+            Component.onDestruction: if (running) triggered() // the page is left
             onTriggered: Quickshell.execDetached(["hyprctl", "eval", `hl.config({ input = { repeat_delay = ${Math.round(page.hs.value("input.repeat_delay", 400))}, repeat_rate = ${Math.round(page.hs.value("input.repeat_rate", 35))} } })`])
         }
         SettingsSliderRow {

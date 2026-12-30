@@ -24,7 +24,13 @@ ShellRoot {
     // for the update runner: Quickshell follows its QML files, but a changed .js file goes unnoticed
     IpcHandler {
         target: "shell"
-        function reload(): void { Quickshell.reload(false); }
+        function reload(): void { root.reloadWanted = true; }
+    }
+    property bool reloadWanted: false
+    Timer { // not over the lock screen: it would go with the reload, and nobody could unlock any more
+        interval: 1000
+        running: root.reloadWanted && !GlobalStates.screenLocked
+        onTriggered: { root.reloadWanted = false; Quickshell.reload(false); }
     }
     id: root
 
@@ -56,7 +62,7 @@ ShellRoot {
 
     Process { // the pointer curve of the touchpad, once: HyprSettings writes it when it loads
         running: Config.ready
-        command: ["sh", "-c", `! grep -qsx -- '-- @touchpad-curve 1' "$HOME/.config/hypr/custom/settings-ui.lua" && grep -qs '^E:NEXUS_TOUCHPAD_RES=' /run/udev/data/c13:*`]
+        command: ["sh", "-c", `! grep -qsx -- '-- @touchpad-curve 2' "$HOME/.config/hypr/custom/settings-ui.lua" && grep -qs '^E:NEXUS_TOUCHPAD_RES=' /run/udev/data/c13:*`]
         onExited: code => { if (code === 0) HyprSettings.load(); }
     }
 

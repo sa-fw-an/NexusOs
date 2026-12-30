@@ -14,11 +14,13 @@ if [ "${1:-}" = --reset ] && [ $# = 1 ]; then
     old=$F; [ -s "$F" ] || old=$G
     [ -e "$old" ] || { echo "There are no saved settings: everything is at its default."; exit 0; }
     cp -- "$old" "$kept" && cmp -s -- "$old" "$kept" || { rm -f -- "$kept"; echo "nexus-config-set: no copy could be made (is the disk full?), nothing changed" >&2; exit 1; }
-    r=$(timeout 5 qs -c nexus ipc --any-display call store reset "$F" 2>&1)
+    r=$(timeout 5 qs -c nexus ipc --any-display call store reset "$F" 2>&1); rc=$?
     case $r in
         reset*) ;;
         *"No running instances"*) rm -f -- "$F" "$G" ;; # the desktop starts with its defaults
-        *) rm -f -- "$kept"; echo "nexus-config-set: the desktop does not answer, nothing changed. Log out, then run this from a text console (Ctrl+Alt+F3)." >&2; exit 1 ;;
+        # too late an answer is no "no": it may have reset them, or do so in a moment
+        *) [ $rc != 124 ] && cmp -s -- "$old" "$kept" || { echo "nexus-config-set: the desktop did not answer in time, so the settings may be reset or not. The ones you had are in ${kept/#"$HOME"/\~}" >&2; exit 1; }
+            rm -f -- "$kept"; echo "nexus-config-set: the desktop does not answer, nothing changed. Log out, then run this from a text console (Ctrl+Alt+F3)." >&2; exit 1 ;;
     esac
     echo "All settings are back to their defaults. Your old ones are in ${kept/#"$HOME"/\~}"
     echo "To get them back: log out and copy that file over ${F/#"$HOME"/\~}"
@@ -33,21 +35,22 @@ if [ "${1:-}" = --restore ] && [ $# = 2 ]; then
     exit 0
 fi
 [ $# -ge 2 ] && [ $(($# % 2)) = 0 ] || { sed -n '2,5s/^# //p' "$0" >&2; exit 2; }
-i=0; for a; do i=$((i + 1)); [ $((i % 2)) = 1 ] || jq -e . >/dev/null 2>&1 <<<"$a" || [[ $a = null || $a = false ]] || { echo "nexus-config-set: not JSON: $a" >&2; exit 2; }; done
+i=0; for a; do i=$((i + 1)); [ $((i % 2)) = 1 ] || jq -es 'length == 1' >/dev/null 2>&1 <<<"$a" || { echo "nexus-config-set: not JSON: $a" >&2; exit 2; }; done
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/nexus-config-set.lock"; busy
 rest=()
 while [ $# -ge 2 ]; do
     r=$(timeout 3 qs -c nexus ipc --any-display call settings setOption "$1" "$2" 2>/dev/null)
     [[ $r = ok* ]] || rest+=("$1" "$2")
     k=$1 v=$2; shift 2
-    # the scripts read the file next: wait until it is there (the shell saves after 50 ms)
-    [[ $r = ok* ]] && for _ in {1..40}; do jq -e --arg k "$k" --argjson v "$v" 'getpath($k / ".") == $v' "$F" >/dev/null 2>&1 && break; sleep 0.05; done
+    # the scripts read the file next: wait until it is there (the shell saves after 50 ms; Hyprland's settings go elsewhere)
+    [[ $r = ok* && $r != *hyprland* ]] && for _ in {1..40}; do jq -e --arg k "$k" --argjson v "$v" 'getpath($k / ".") == $v' "$F" >/dev/null 2>&1 && break; sleep 0.05; done
 done
 [ ${#rest[@]} = 0 ] && exit 0
 [ -e "$F" ] || { mkdir -p "${F%/*}" && echo '{}' > "$F"; } || exit 1
 new=$(cat "$F") || exit 1
+jq -e 'type == "object"' >/dev/null 2>&1 <<<"$new" || { echo "nexus-config-set: $F is damaged, nothing changed" >&2; exit 1; }
 for ((n = 0; n < ${#rest[@]}; n += 2)); do
-    new=$(jq --arg k "${rest[n]}" --argjson v "${rest[n + 1]}" 'if type == "object" then setpath($k / "."; $v) else error("not an object") end' <<<"$new") && [ -n "$new" ] ||
-        { echo "nexus-config-set: $F is damaged, nothing changed" >&2; exit 1; }
+    new=$(jq --arg k "${rest[n]}" --argjson v "${rest[n + 1]}" 'setpath($k / "."; $v)' <<<"$new" 2>/dev/null) && [ -n "$new" ] ||
+        { echo "nexus-config-set: there is no setting ${rest[n]}, nothing changed" >&2; exit 1; }
 done
 printf '%s\n' "$new" | "$HOME/.local/bin/nexus-atomic-write" "$F"

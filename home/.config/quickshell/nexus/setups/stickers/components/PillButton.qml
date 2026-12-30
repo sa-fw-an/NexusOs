@@ -1,5 +1,6 @@
 // From impasto (github.com/andreumassanet/impasto), components/PillButton.qml. GPL-3.0.
 import QtQuick
+import qs.modules.common.widgets.states
 import QtQuick.Layouts
 
 import "../theme"
@@ -10,6 +11,7 @@ Rectangle {
     property string text: ""
     property var ink: Theme.islandInk
     property string icon: ""
+    property string name: root.text
     property bool active: false
     property int horizontalPadding: 10
 
@@ -56,6 +58,13 @@ Rectangle {
             color: root.foreground
         }
     }
+
+    activeFocusOnTab: true
+    Keys.onPressed: event => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key) && !event.modifiers) { root.clicked(); event.accepted = true } }
+    FocusRing { show: root.activeFocus }
+    Accessible.role: Accessible.Button
+    Accessible.name: root.name
+    Accessible.onPressAction: root.clicked()
 
     MouseArea {
         id: mouse

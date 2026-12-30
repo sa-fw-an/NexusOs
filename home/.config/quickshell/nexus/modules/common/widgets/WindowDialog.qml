@@ -10,6 +10,7 @@ Rectangle {
     property bool show: false
     default property alias contentData: contentColumn.data
     property real backgroundHeight: dialogBackground.implicitHeight
+    readonly property real shownHeight: Math.min(root.backgroundHeight, root.height - Appearance.spacing.s * 2) // a low screen
     property real backgroundWidth: 350
     property real backgroundAnimationMovementDistance: Appearance.reduceMotion ? 0 : 60
     
@@ -46,8 +47,9 @@ Rectangle {
         if (root.show) root.before = root.focused;
         else if (root.focused && root.holds(root.focused, root)) root.before?.forceActiveFocus(Qt.PopupFocusReason);
         dialogBackgroundHeightAnimation.easing.bezierCurve = (show ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.emphasizedAccel)
-        dialogBackground.implicitHeight = show ? backgroundHeight : 0
+        dialogBackground.implicitHeight = show ? shownHeight : 0
     }
+    onShownHeightChanged: if (root.show && root.height > 0) dialogBackground.implicitHeight = root.shownHeight
 
     radius: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
 
@@ -64,7 +66,7 @@ Rectangle {
         radius: Appearance.rounding.large
         color: Appearance.m3colors.m3surfaceContainerHigh // Use opaque version of layer3
         
-        property real targetY: root.height / 2 - root.backgroundHeight / 2
+        property real targetY: root.height / 2 - root.shownHeight / 2
         y: root.show ? targetY : (targetY - root.backgroundAnimationMovementDistance)
         implicitWidth: root.backgroundWidth
         implicitHeight: contentColumn.implicitHeight + dialogBackground.radius * 2

@@ -7,6 +7,7 @@ import qs.modules.common.effects
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Quickshell
 
 // The online collection as small pictures; choosing one downloads it and sets it.
 Item {
@@ -77,6 +78,8 @@ Item {
                             anchors.fill: parent
                             source: WallpaperCollection.preview(tile.modelData.file)
                             asynchronous: true
+                            readonly property real dpr: (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1
+                            sourceSize: Qt.size(Math.ceil(grid.cellWidth * dpr), Math.ceil(grid.cellHeight * dpr))
                             fillMode: Image.PreserveAspectCrop
                             opacity: status === Image.Ready ? 1 : 0
                             Behavior on opacity { NumberAnimation { duration: 160 } }

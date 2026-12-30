@@ -33,7 +33,7 @@ Singleton {
         proc.running = false;
     }
     function cancel(): void {
-        root.instead = "";
+        root.instead = root.next = "";
         proc.running = false;
         root.reset();
     }

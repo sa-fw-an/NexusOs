@@ -1,8 +1,8 @@
 // From impasto (github.com/andreumassanet/impasto), desktop/faces/sticker/CalendarFace.qml. GPL-3.0.
 import QtQuick
-import Quickshell
 import qs.modules.common.widgets.events
 
+import qs.services as Nexus
 import "../theme"
 import "../services"
 
@@ -15,13 +15,8 @@ Item {
     property var ink: Theme.stickerInk
     readonly property string seed: "calendar"
 
-    readonly property date today: clock.date
+    readonly property date today: Nexus.DateTime.now
     readonly property real side: Math.min(root.width, root.height)
-
-    SystemClock {
-        id: clock
-        precision: SystemClock.Minutes
-    }
 
     Tone { id: tone; hue: root.ink.red }
 

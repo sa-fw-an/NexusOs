@@ -34,5 +34,5 @@ Pane {
             }
         }
     }
-    Do { anchors { bottom: parent.bottom; right: parent.right } boxed: false; say: Tui.say(Translation.tr("Clear all")); tone: Tui.dim; onPressed: Notifications.discardAllNotifications() }
+    Do { visible: root.list.length > 0; anchors { bottom: parent.bottom; right: parent.right } boxed: false; say: Tui.say(Translation.tr("Clear all")); tone: Tui.dim; onPressed: Notifications.discardAllNotifications() }
 }

@@ -11,8 +11,9 @@ Item {
     property int monthShift: 0
     // the sidebar stays loaded: a new day has to move the mark
     readonly property string today: Qt.formatDate(DateTime.now, "yyyy-MM-dd")
+    readonly property int weekStart: DateTime.calendarLocale.firstDayOfWeek % 7
     property var viewingDate: today ? CalendarLayout.getDateInXMonthsTime(monthShift) : new Date()
-    property var calendarLayout: CalendarLayout.getCalendarLayout(viewingDate, monthShift === 0)
+    property var calendarLayout: CalendarLayout.getCalendarLayout(viewingDate, monthShift === 0, weekStart)
     width: calendarColumn.width
     implicitHeight: calendarColumn.height + 10 * 2
 
@@ -88,7 +89,7 @@ Item {
             Layout.fillHeight: false
             spacing: Appearance.spacing.xs
             Repeater {
-                model: CalendarLayout.weekDays
+                model: Array.from({ length: 7 }, (_, i) => CalendarLayout.weekDays[(weekStart + i + 6) % 7])
                 delegate: CalendarDayButton {
                     day: Translation.tr(modelData.day)
                     isToday: modelData.today

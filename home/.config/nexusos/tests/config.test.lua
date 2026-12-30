@@ -97,10 +97,27 @@ end
 
 os.execute("mkdir -p '" .. dir .. "/.local/state/nexus/session'"); write("/.local/state/nexus/session/on", "")
 app.fullscreen, app.workspace = 0, { id = 3 }
-fresh({ windows = { app } }); dofile(from .. "/custom/session.lua"); NXSESSION.save()
+fresh({ windows = { app } }); dofile(from .. "/custom/session.lua")
+ok("nothing is written before the windows are back", NXSESSION.paused == true, NXSESSION.paused)
+dofile(from .. "/custom/session.lua"); NXSESSION.save()
+ok("nor when the config is read again meanwhile", not open(dir .. "/.local/state/nexus/session/windows"), "written")
+write("/nexus-session-back." .. (getenv("HYPRLAND_INSTANCE_SIGNATURE") or "0"), "")
+dofile(from .. "/custom/session.lua"); NXSESSION.save()
+local tick = timers[#timers].f
 app.fullscreen, app.workspace, app.at, app.size = 2, { id = 4 }, { x = 0, y = 0 }, { x = 1920, y = 1080 }; NXSESSION.save()
 local f = open(dir .. "/.local/state/nexus/session/windows"); local saved = f:read("a"); f:close()
-ok("a full-screen window is remembered with its own place", saved == "mpv\t3\t9\t9\t500\t300\t1\t0\n", saved)
+ok("a full-screen window is remembered with its own place", saved == "mpv\t3\t9\t9\t500\t300\t1\t2\n", saved)
+local function list() local g = open(dir .. "/.local/state/nexus/session/windows"); local t = g:read("a"); g:close(); return t end
+W.get_active_window = app; NXSESSION.save()
+ok("the one in front is marked", list() == "mpv\t3\t9\t9\t500\t300\t1\t3\n", list())
+app.fullscreen, app.workspace = 1, { id = 3 }; NXSESSION.save()
+ok("a maximised window keeps its normal size", list() == "mpv\t3\t9\t9\t500\t300\t1\t1\n", list())
+app.fullscreen, app.at, app.size = 0, { x = 40, y = 50 }, { x = 600, y = 400 }; tick()
+ok("a window that was only dragged is saved without any event", list() == "mpv\t3\t40\t50\t600\t400\t1\t0\n", list())
+app.workspace = { id = -98, name = "special:minimized", special = true }; NXSESSION.save()
+ok("a minimised window is kept with its desktop", list() == "mpv\t3\t40\t50\t600\t400\t1\t4\n", list())
+NXSESSION.hold = os.time() + 9; W.windows = {}; tick()
+ok("closing everything on the way out leaves the list alone", list() == "mpv\t3\t40\t50\t600\t400\t1\t4\n", list())
 
 local function screen(name, desc) return { name = name, description = desc, x = 0, y = 0, width = 1920, height = 1080, scale = 1, enabled = true, physical_width = 500 } end
 fresh({ get_monitors = { screen("DP-1", "Dell U27") }, get_workspaces = {}, get_monitor = screen("DP-1", "Dell U27") })

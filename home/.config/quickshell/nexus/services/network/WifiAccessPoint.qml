@@ -13,4 +13,5 @@ QtObject {
     readonly property string icon: State.signalIcon(strength) // the same bars as the sign in the bar
 
     property bool askingPassword: false
+    property double seenAt: Date.now() // the last scan that had it
 }

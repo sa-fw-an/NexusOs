@@ -1,4 +1,6 @@
+import qs
 import qs.modules.common
+import qs.modules.common.act
 import qs.modules.common.widgets
 import qs.services
 import QtQuick
@@ -9,7 +11,23 @@ QuickToggleButton {
     id: root
     toggled: false
     visible: false
-    
+    // registering makes an account and connects: only for a click, not for opening the sidebar
+    property bool unregistered: false
+
+    Connections { // it may have been changed elsewhere meanwhile
+        target: GlobalStates
+        function onSidebarRightOpenChanged() { if (GlobalStates.sidebarRightOpen && !connectProc.running) fetchActiveState.running = true; }
+    }
+
+    Process {
+        id: disconnectProc
+        command: ["warp-cli", "disconnect"]
+        onExited: exitCode => {
+            if (exitCode === 0) return;
+            Act.say(Translation.tr("Cloudflare WARP"), Translation.tr("Couldn't disconnect"));
+            fetchActiveState.running = true;
+        }
+    }
     contentItem: CustomIcon {
         id: distroIcon
         source: 'cloudflare-dns-symbolic'
@@ -28,7 +46,9 @@ QuickToggleButton {
     onClicked: {
         if (toggled) {
             root.toggled = false
-            Quickshell.execDetached(["warp-cli", "disconnect"])
+            disconnectProc.running = true
+        } else if (unregistered) {
+            registrationProc.running = true
         } else {
             root.toggled = true
             connectProc.running = true
@@ -56,6 +76,8 @@ QuickToggleButton {
         onExited: (exitCode, exitStatus) => {
             console.log("Warp registration exited with code and status:", exitCode, exitStatus)
             if (exitCode === 0) {
+                root.unregistered = false
+                root.toggled = true
                 connectProc.running = true
             } else {
                 Quickshell.execDetached(["notify-send", 
@@ -77,8 +99,9 @@ QuickToggleButton {
                 if (warpStatusCollector.text.length > 0) {
                     root.visible = true
                 }
-                if (warpStatusCollector.text.includes("Unable")) {
-                    registrationProc.running = true
+                root.unregistered = warpStatusCollector.text.includes("Unable")
+                if (root.unregistered) {
+                    root.toggled = false
                 } else if (warpStatusCollector.text.includes("Connected")) {
                     root.toggled = true
                 } else if (warpStatusCollector.text.includes("Disconnected")) {

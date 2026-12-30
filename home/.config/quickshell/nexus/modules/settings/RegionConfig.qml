@@ -47,7 +47,7 @@ SettingsPage {
                 onSelected: v => {
                     const was = page.systemLang;
                     page.systemLang = v;
-                    runner.run(["localectl", "set-locale", `LANG=${v}`], code => {
+                    runner.act(["localectl", "set-locale", `LANG=${v}`], code => {
                         page.message = code === 0 ? Translation.tr("Log out and back in to use the new language.") : Translation.tr("The language couldn't be changed.");
                         if (code !== 0 && page.systemLang === v) page.systemLang = was; // the menu shows what is really set
                     });

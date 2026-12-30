@@ -33,7 +33,7 @@ Singleton {
     function fileNameForPath(str) {
         if (typeof str !== "string") return "";
         const trimmed = trimFileProtocol(str);
-        return trimmed.split(/[\\/]/).pop();
+        return trimmed.split("/").pop(); // a "\\" is part of the name here
     }
 
     /**
@@ -65,9 +65,7 @@ Singleton {
     function parentDirectory(str) {
         if (typeof str !== "string") return "";
         const trimmed = trimFileProtocol(str);
-        const parts = trimmed.split(/[\\/]/);
-        if (parts.length <= 1) return "";
-        parts.pop();
-        return parts.join("/");
+        const at = trimmed.lastIndexOf("/");
+        return at < 0 ? "" : trimmed.slice(0, at) || "/";
     }
 }

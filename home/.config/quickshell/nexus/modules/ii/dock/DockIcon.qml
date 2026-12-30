@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs.modules.common
 import qs.modules.common.widgets
 
@@ -14,6 +15,9 @@ Item {
     property bool dark: true
     property string symbol: "apps"       // drawn when the icon theme has nothing at all for this item
     property bool symbolWanted: true     // false while the icon list is still being read
+
+    // on a scaled screen a bitmap needs more pixels; Qt does that by itself for an SVG
+    readonly property real sharp: /\.svgz?$/i.test(root.source) ? 1 : (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1
 
     readonly property bool atRest: Math.abs(width - restSize) < 0.5
 
@@ -37,11 +41,19 @@ Item {
         width: root.maxSize + 2 * edge
         height: width
         scale: root.width / root.maxSize
-        function load() { if (root.source !== "" && available) { if (isImageLoaded(root.source)) requestPaint(); else loadImage(root.source); } }
+        // The canvas keeps every picture it was given at its full size, so each one is let go as soon as it is drawn
+        property string asked: ""
+        function load() {
+            if (asked !== "" && asked !== root.source) unloadImage(asked);
+            asked = root.source;
+            if (root.source === "" || !available) return;
+            if (!isImageLoaded(root.source)) loadImage(root.source);
+            if (isImageLoaded(root.source)) requestPaint(); // there already: no onImageLoaded comes
+        }
         onAvailableChanged: load()
         onImageLoaded: requestPaint()
-        onDockChanged: requestPaint()
-        onInkChanged: requestPaint()
+        onDockChanged: load()
+        onInkChanged: load()
         Connections {
             target: root
             function onSourceChanged() { outline.requestPaint(); outline.load(); }
@@ -50,7 +62,8 @@ Item {
             const c = getContext("2d");
             c.reset();
             outline.faint = false;
-            if (root.source === "" || !isImageLoaded(root.source)) return;
+            if (root.source === "") return;
+            if (!isImageLoaded(root.source)) { Qt.callLater(outline.load); return; } // another size
             const n = 24;
             c.drawImage(root.source, 1, 1, n - 2, n - 2);
             const px = c.getImageData(0, 0, n, n).data;
@@ -64,12 +77,13 @@ Item {
             }
             c.reset();
             outline.faint = rim > 0 && lost / rim > 0.5;
-            if (!outline.faint) return;
+            if (!outline.faint) { unloadImage(root.source); return; }
             for (let a = 0; a < 16; a++)
                 c.drawImage(root.source, edge + edge * Math.cos(a * Math.PI / 8), edge + edge * Math.sin(a * Math.PI / 8), root.maxSize, root.maxSize);
             c.globalCompositeOperation = "source-in";
             c.fillStyle = outline.ink;
             c.fillRect(0, 0, width, height);
+            unloadImage(root.source);
         }
     }
 
@@ -80,7 +94,7 @@ Item {
             anchors.fill: parent
             visible: root.atRest
             source: root.source
-            sourceSize: Qt.size(Math.round(root.restSize), Math.round(root.restSize))
+            sourceSize: Qt.size(Math.round(root.restSize * root.sharp), Math.round(root.restSize * root.sharp))
             smooth: true
             asynchronous: false
         }
@@ -88,7 +102,7 @@ Item {
             anchors.fill: parent
             visible: !root.atRest
             source: root.source
-            sourceSize: Qt.size(Math.ceil(root.maxSize), Math.ceil(root.maxSize))
+            sourceSize: Qt.size(Math.ceil(root.maxSize * root.sharp), Math.ceil(root.maxSize * root.sharp))
             smooth: true
             mipmap: true
             asynchronous: false

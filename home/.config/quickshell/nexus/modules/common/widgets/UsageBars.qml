@@ -38,7 +38,9 @@ Item {
         const n = root.values.length, k = event.key;
         if (k === Qt.Key_Left) root.cursor = Math.max(0, root.cursor - 1);
         else if (k === Qt.Key_Right) root.cursor = Math.min(root.now >= 0 ? root.now : n - 1, root.cursor + 1);
-        else if ((k === Qt.Key_Space || k === Qt.Key_Return || k === Qt.Key_Enter) && root.cursor >= 0) root.picked(root.cursor);
+        else if ((k === Qt.Key_Space || k === Qt.Key_Return || k === Qt.Key_Enter) && root.cursor >= 0) {
+            if (!event.isAutoRepeat && root.cursor < n) root.picked(root.cursor);
+        }
         else return;
         event.accepted = true;
     }

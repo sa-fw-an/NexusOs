@@ -1,6 +1,7 @@
 import qs
 import qs.services
 import qs.modules.common
+import qs.modules.common.act
 import QtQuick
 import QtQuick.Controls
 import Quickshell
@@ -57,6 +58,15 @@ Scope {
                     fill: parent
                 }
             }
+        }
+    }
+
+    Connections { // the download goes on when the selector is closed, and the selector was the only one to say that it failed
+        target: WallpaperCollection
+        enabled: !GlobalStates.wallpaperSelectorOpen
+        function onErrorChanged() {
+            if (WallpaperCollection.error === "download") Act.say(Translation.tr("The download did not finish. Try again."), "");
+            else if (WallpaperCollection.error === "exists") Act.say(Translation.tr("Another picture with this name is already in the folder"), "");
         }
     }
 

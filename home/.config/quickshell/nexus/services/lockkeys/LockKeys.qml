@@ -37,6 +37,21 @@ Singleton {
         running: root.refCount > 0
         onTriggered: root.readAll()
     }
+    // Every keyboard has a light of its own, and one that was just plugged in may still be dark: on is what one of them shows.
+    function follow(led) {
+        const prop = led.kind === "capslock" ? "capsLock" : led.kind === "numlock" ? "numLock" : "";
+        if (!prop) return;
+        let on = led.lit;
+        for (let i = 0; i < leds.count; i++) {
+            const o = leds.objectAt(i);
+            if (o?.wanted && o.kind === led.kind && o.lit) on = true;
+        }
+        const told = led.initialDone;
+        led.initialDone = true;
+        if (root[prop] === on) return;
+        root[prop] = on;
+        if (told) root.lockKeyChanged(led.kind, on);
+    }
     function readAll() {
         for (let i = 0; i < leds.count; i++) {
             const o = leds.objectAt(i);
@@ -63,17 +78,14 @@ Singleton {
             path: led.wanted ? led.filePath + "/brightness" : ""
             printErrors: false
             property bool initialDone: false
+            property bool lit: false
             onLoaded: {
                 const t = led.text().trim();
                 if (!/^[0-9]+$/.test(t)) return;
-                const on = parseInt(t, 10) !== 0;
-                const prop = led.kind === "capslock" ? "capsLock" : led.kind === "numlock" ? "numLock" : "";
-                if (!prop) return;
-                if (root[prop] === on) { led.initialDone = true; return; }
-                root[prop] = on;
-                if (led.initialDone) root.lockKeyChanged(led.kind, on);
-                led.initialDone = true;
+                led.lit = parseInt(t, 10) !== 0;
+                root.follow(led);
             }
+            onLoadFailed: if (led.lit) { led.lit = false; root.follow(led); } // unplugged
         }
     }
 

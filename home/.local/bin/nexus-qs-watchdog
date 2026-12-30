@@ -27,6 +27,7 @@
 #   a shell that hangs: at most 3 restarts per hour; no shell at all: 3 in 5 minutes, then one a minute. A shell gets 90 s after its start before it is judged; every action is logged (journal + file)
 # Run as a systemd user service (nexus-qs-watchdog.service). `nexus-qs-watchdog --once` = one check.
 set -u
+case "${1:-}" in ""|--once) ;; *) echo "usage: nexus-qs-watchdog [--once]" >&2; exit 2 ;; esac
 INTERVAL=${NEXUS_WD_INTERVAL:-15}
 HANG=${NEXUS_WD_HANG:-30}                # seconds of free time without an answer = hung
 HANGMAX=${NEXUS_WD_HANGMAX:-90}         # the same on a busy computer: seconds in all
@@ -138,7 +139,9 @@ restart_qs() {
         log "ACTION relaunched via hyprctl dispatch exec_cmd"
     else
         log "ACTION hyprctl dispatch failed; launching directly"
-        setsid -f bash -c "exec $RUN" >/dev/null 2>&1 < /dev/null
+        # a unit of its own: started from here it would live under the limits of this service (64 MB, half a processor)
+        systemd-run --user --quiet --collect -E HYPRLAND_INSTANCE_SIGNATURE="$HYPRLAND_INSTANCE_SIGNATURE" -E WAYLAND_DISPLAY="$WAYLAND_DISPLAY" \
+            bash -c "exec $RUN" >/dev/null 2>&1 7>&- || setsid -f bash -c "exec $RUN" >/dev/null 2>&1 < /dev/null 7>&-
     fi
     [ -n "$dir" ] && [ -d "$dir" ] && systemd-run --user --quiet --collect --no-block -p RuntimeMaxSec=60 -p Nice=19 \
         "$CAPTURE" stack "$pid" "$dir" >/dev/null 2>&1
@@ -155,7 +158,9 @@ restart_qs() {
 
 # ---- cheap per-interval state (builtins only) ----
 HZ=$(getconf CLK_TCK)
-fifo=${NEXUS_WD_FIFO:-"$XDG_RUNTIME_DIR/nexus-qs-watchdog.fifo"}; rm -f "$fifo"; mkfifo -m 600 "$fifo"; exec 7<>"$fifo"   # nexus-qs-run reports here
+fifo=${NEXUS_WD_FIFO:-"$XDG_RUNTIME_DIR/nexus-qs-watchdog.fifo"}
+[ "${1:-}" != --once ] || { fifo+=".$$"; trap 'rm -f "$fifo"' EXIT; }      # the one of the service stays: it would hear nothing any more
+rm -f "$fifo"; mkfifo -m 600 "$fifo"; exec 7<>"$fifo"   # nexus-qs-run reports here
 nap() { REPLY=""; read -r -t "$1" -u 7 REPLY; [ "$REPLY" = back ] && { uncured=0; REPLY=""; }; return 0; }          # fork-free sleep; a late answer ends it early
 comm_is() { local a; [ -n "$1" ] && [ -r "/proc/$1/comm" ] && { read -r a < "/proc/$1/comm"; } 2>/dev/null && [ "$a" = "$2" ]; }
 proc_cpu() { local f; read -r -a f < "/proc/$1/stat" 2>/dev/null || return 1; read -r _ _ SLICES < "/proc/$1/task/$1/schedstat" 2>/dev/null; PSTATE=${f[2]}; CPU=$(( f[13] + f[14] )); BORN=${f[21]}; }
@@ -177,7 +182,9 @@ log "start (interval ${INTERVAL}s, safety ping every ${SAFETY}s, target: qs $QSA
 while :; do
     printf -v now '%(%s)T' -1
     if ! comm_is "$HP" Hyprland; then           # (re)discover Hyprland, refresh its env only when it changes
-        if env_refresh; then grace_until=$((now + 30)); else fails=0; QP=""; nap "$INTERVAL"; continue; fi
+        if env_refresh; then [ "${1:-}" = --once ] || grace_until=$((now + 30))
+        elif [ "${1:-}" = --once ]; then log "no Hyprland: nothing to check"; exit 0
+        else fails=0; QP=""; nap "$INTERVAL"; continue; fi
     fi
     need=0; why=""
     if [ "$now" -lt "$grace_until" ]; then

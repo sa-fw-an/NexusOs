@@ -8,28 +8,28 @@
 
 @media (prefers-color-scheme: light) {
     /* NexusOS tokens (Material You) */
-    @define-color nx_bg #fff7fd;
-    @define-color nx_on_bg #1e1a20;
-    @define-color nx_surface #faf1f9;
-    @define-color nx_container #f4ebf3;
-    @define-color nx_container_high #eee6ed;
-    @define-color nx_container_highest #e8e0e8;
-    @define-color nx_on_surface #1e1a20;
-    @define-color nx_on_surface_variant #4b454d;
-    @define-color nx_subtext mix(#7c757e, #4b454d, 0.4);
-    @define-color nx_outline_variant #cdc4ce;
-    @define-color nx_border rgba(205, 196, 206, 0.6);
-    @define-color nx_hover rgba(30, 26, 32, 0.07);
-    @define-color nx_active rgba(30, 26, 32, 0.12);
-    @define-color nx_primary #705289;
+    @define-color nx_bg #fef8f4;
+    @define-color nx_on_bg #1d1b19;
+    @define-color nx_surface #f8f3ee;
+    @define-color nx_container #f2ede8;
+    @define-color nx_container_high #ece7e3;
+    @define-color nx_container_highest #e6e2dd;
+    @define-color nx_on_surface #1d1b19;
+    @define-color nx_on_surface_variant #484643;
+    @define-color nx_subtext mix(#797773, #484643, 0.4);
+    @define-color nx_outline_variant #cac6c1;
+    @define-color nx_border rgba(202, 198, 193, 0.6);
+    @define-color nx_hover rgba(29, 27, 25, 0.07);
+    @define-color nx_active rgba(29, 27, 25, 0.12);
+    @define-color nx_primary #655e48;
     @define-color nx_on_primary #ffffff;
-    @define-color nx_primary_container #f1daff;
-    @define-color nx_on_primary_container #290c41;
-    @define-color nx_primary_soft rgba(112, 82, 137, 0.28);
-    @define-color nx_secondary_container #eeddf6;
-    @define-color nx_on_secondary_container #211829;
-    @define-color nx_inverse_surface #332f35;
-    @define-color nx_inverse_on_surface #f7eef6;
+    @define-color nx_primary_container #ece2c6;
+    @define-color nx_on_primary_container #201b0a;
+    @define-color nx_primary_soft rgba(101, 94, 72, 0.28);
+    @define-color nx_secondary_container #eae2cf;
+    @define-color nx_on_secondary_container #1e1b10;
+    @define-color nx_inverse_surface #32302d;
+    @define-color nx_inverse_on_surface #f5f0eb;
     @define-color nx_error #ba1a1a;
     @define-color nx_shade rgba(0, 0, 0, 0.08);
 
@@ -43,9 +43,9 @@
     @define-color error_bg_color #ffdad6;
     @define-color error_fg_color #410002;
     @define-color error_color #ba1a1a;
-    @define-color success_bg_color #ffdadc;
-    @define-color success_fg_color #321015;
-    @define-color success_color #805156;
+    @define-color success_bg_color #eee2bc;
+    @define-color success_fg_color #211b04;
+    @define-color success_color #665e40;
     @define-color window_bg_color @nx_bg;
     @define-color window_fg_color @nx_on_bg;
     @define-color view_bg_color @nx_surface;
@@ -87,28 +87,28 @@
 
 @media (prefers-color-scheme: dark) {
     /* NexusOS tokens (Material You) */
-    @define-color nx_bg #151217;
-    @define-color nx_on_bg #e8e0e8;
-    @define-color nx_surface #1e1a20;
-    @define-color nx_container #221e24;
-    @define-color nx_container_high #2c292e;
-    @define-color nx_container_highest #373339;
-    @define-color nx_on_surface #e8e0e8;
-    @define-color nx_on_surface_variant #cdc4ce;
-    @define-color nx_subtext mix(#968e98, #cdc4ce, 0.4);
-    @define-color nx_outline_variant #4b454d;
-    @define-color nx_border rgba(75, 69, 77, 0.6);
-    @define-color nx_hover rgba(232, 224, 232, 0.07);
-    @define-color nx_active rgba(232, 224, 232, 0.12);
-    @define-color nx_primary #ddb9f8;
-    @define-color nx_on_primary #3f2358;
-    @define-color nx_primary_container #573a70;
-    @define-color nx_on_primary_container #f1daff;
-    @define-color nx_primary_soft rgba(221, 185, 248, 0.28);
-    @define-color nx_secondary_container #4e4256;
-    @define-color nx_on_secondary_container #eeddf6;
-    @define-color nx_inverse_surface #e8e0e8;
-    @define-color nx_inverse_on_surface #332f35;
+    @define-color nx_bg #141311;
+    @define-color nx_on_bg #e6e2dd;
+    @define-color nx_surface #1d1b19;
+    @define-color nx_container #211f1d;
+    @define-color nx_container_high #2b2a27;
+    @define-color nx_container_highest #363432;
+    @define-color nx_on_surface #e6e2dd;
+    @define-color nx_on_surface_variant #cac6c1;
+    @define-color nx_subtext mix(#93908c, #cac6c1, 0.4);
+    @define-color nx_outline_variant #484643;
+    @define-color nx_border rgba(72, 70, 67, 0.6);
+    @define-color nx_hover rgba(230, 226, 221, 0.07);
+    @define-color nx_active rgba(230, 226, 221, 0.12);
+    @define-color nx_primary #cfc6ab;
+    @define-color nx_on_primary #35301d;
+    @define-color nx_primary_container #4c4732;
+    @define-color nx_on_primary_container #ece2c6;
+    @define-color nx_primary_soft rgba(207, 198, 171, 0.28);
+    @define-color nx_secondary_container #4b4739;
+    @define-color nx_on_secondary_container #eae2cf;
+    @define-color nx_inverse_surface #e6e2dd;
+    @define-color nx_inverse_on_surface #32302d;
     @define-color nx_error #ffb4ab;
     @define-color nx_shade rgba(0, 0, 0, 0.32);
 
@@ -122,9 +122,9 @@
     @define-color error_bg_color #93000a;
     @define-color error_fg_color #ffdad6;
     @define-color error_color #ffb4ab;
-    @define-color success_bg_color #663a3f;
-    @define-color success_fg_color #ffdadc;
-    @define-color success_color #f3b7bc;
+    @define-color success_bg_color #4e472a;
+    @define-color success_fg_color #eee2bc;
+    @define-color success_color #d1c6a1;
     @define-color window_bg_color @nx_bg;
     @define-color window_fg_color @nx_on_bg;
     @define-color view_bg_color @nx_surface;
@@ -166,20 +166,20 @@
 
 /* Accessibility > High contrast: the colours above would hide what libadwaita itself does for it */
 @media (prefers-color-scheme: light) and (prefers-contrast: more) {
-    @define-color nx_subtext #4b454d;
-    @define-color nx_outline_variant #7c757e;
-    @define-color nx_border #7c757e;
-    @define-color nx_hover rgba(30, 26, 32, 0.15);
-    @define-color nx_active rgba(30, 26, 32, 0.25);
+    @define-color nx_subtext #484643;
+    @define-color nx_outline_variant #797773;
+    @define-color nx_border #797773;
+    @define-color nx_hover rgba(29, 27, 25, 0.15);
+    @define-color nx_active rgba(29, 27, 25, 0.25);
     @define-color secondary_sidebar_border_color @nx_border;
 }
 
 /* Accessibility > High contrast: the colours above would hide what libadwaita itself does for it */
 @media (prefers-color-scheme: dark) and (prefers-contrast: more) {
-    @define-color nx_subtext #cdc4ce;
-    @define-color nx_outline_variant #968e98;
-    @define-color nx_border #968e98;
-    @define-color nx_hover rgba(232, 224, 232, 0.15);
-    @define-color nx_active rgba(232, 224, 232, 0.25);
+    @define-color nx_subtext #cac6c1;
+    @define-color nx_outline_variant #93908c;
+    @define-color nx_border #93908c;
+    @define-color nx_hover rgba(230, 226, 221, 0.15);
+    @define-color nx_active rgba(230, 226, 221, 0.25);
     @define-color secondary_sidebar_border_color @nx_border;
 }

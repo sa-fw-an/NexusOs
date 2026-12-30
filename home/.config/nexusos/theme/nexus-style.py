@@ -34,6 +34,7 @@ DEFAULT_HYPR = {"rounding": 18, "rounding_power": 2.5, "border_size": 2, "gaps_i
 
 
 def write_if_changed(path, text):
+    path = os.path.realpath(path)  # a link (dotfiles folder) stays a link
     try:
         with open(path, encoding="utf-8") as f:
             if f.read() == text:
@@ -227,23 +228,45 @@ def kitty(sid, st, fonts):
 BTOP_DEFAULTS = {"rounded_corners": True, "graph_symbol": "braille", "theme_background": True}
 
 
+def btop_styled():
+    """does the style that was applied last set btop's keys?"""
+    was = (read(os.path.join(STATE, "style.current")) or "").strip()
+    try:
+        return bool(json.loads(read(os.path.join(THEME, "styles", was, "style.json"), "{}")).get("btop"))
+    except ValueError:
+        return False
+
+
 def btop(sid, st):
     path = os.path.join(CFG, "btop/btop.conf")
+    kept = os.path.join(BASE, "btop.json")  # your own values, from before a style set them
     cur = read(path)
     b = st.get("btop", {})
-    if cur is None and (sid == "nexusos" or not b):
+    if cur is None and not b:
         return False  # today: no btop.conf, btop runs on its defaults
     cur = cur or ""
-    want = dict(BTOP_DEFAULTS); want.update(b)
+    show = lambda v: ("True" if v else "False") if isinstance(v, bool) else '"%s"' % v
+    want = {k: show(v) for k, v in BTOP_DEFAULTS.items()}
+    if b:
+        if not os.path.exists(kept) and not btop_styled():
+            own = {k: re.search(r"(?m)^%s[ \t]*=[ \t]*(.*)$" % k, cur) for k in want}
+            write_if_changed(kept, json.dumps({k: m[1] for k, m in own.items() if m}))
+        want.update((k, show(v)) for k, v in b.items())
+    elif os.path.exists(kept):
+        want.update(json.loads(read(kept)))
+    elif not btop_styled():
+        return False
     out = cur
-    for key, v in want.items():
-        val = ("True" if v else "False") if isinstance(v, bool) else '"%s"' % v
+    for key, val in want.items():
         line = "%s = %s" % (key, val)
-        if re.search(r"(?m)^%s\s*=" % key, out):
-            out = re.sub(r"(?m)^%s\s*=.*$" % key, line, out)
+        if re.search(r"(?m)^%s[ \t]*=" % key, out):
+            out = re.sub(r"(?m)^%s[ \t]*=.*$" % key, lambda m: line, out)
         else:
             out = out + ("" if out.endswith("\n") or not out else "\n") + line + "\n"
-    return write_if_changed(path, out)
+    changed = write_if_changed(path, out)
+    if not b and os.path.exists(kept):
+        os.unlink(kept)
+    return changed
 
 
 # ------------------------------------------------------------------ fastfetch
@@ -365,6 +388,8 @@ def apply_overrides(st, ov):
         changed = True
     elif ov.get("surface.kind") in ("tonal", "ink", "flat") or ov.get("surface.blur") is False:
         h.update({"blur_layers": False, "blur_windows": False})
+        h.setdefault("bar", {}).update({"alpha": None, "blur": False})  # Glass: see-through without blur is text over text
+        st.get("kitty", {}).pop("opacity", None)
         changed = True
     if isinstance(ov.get("radius.scale"), (int, float)):
         cap = ov.get("radius.max") if isinstance(ov.get("radius.max"), (int, float)) else 9999

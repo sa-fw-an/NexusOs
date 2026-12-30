@@ -114,6 +114,7 @@ local function room_after(from)
     end
     all[#all + 1] = free
     if NXNAMES and NXNAMES.move then NXNAMES.move(map, all) end
+    if NXSESSION and NXSESSION.renumber then NXSESSION.renumber(map) end
     for id, name in pairs(names) do          -- a full-screen app's own name goes along
         if hl.get_workspace(id) then hl.dispatch(hl.dsp.workspace.rename({ workspace = id, name = name })) end
     end
@@ -165,6 +166,8 @@ local function reconcile(addr)
         spaces[addr] = s
         local here = hl.get_active_workspace()
         local looking = here and here.id == ws.id     -- the user may have gone to another desktop meanwhile
+        local quiet = NXSESSION and NXSESSION.quiet
+        if quiet and quiet[addr] then quiet[addr] = nil; looking = false end   -- put back after a restart, nobody asked for it now
         if others_on(ws.id, addr) and on_user_monitor(ws.id) then
             s.inplace = false
             s.space = room_after(ws.id)
@@ -258,13 +261,24 @@ hl.on("window.move_to_workspace", function(w)
     end, { timeout = 1, type = "oneshot" })
 end)
 
+-- the desktop a full-screen window came from (session.lua)
+function NXSPACES_ORIGIN(addr) return spaces[addr] and spaces[addr].origin end
+
 -- Mission Control gave desktops other numbers (map: old -> new)
 function NXSPACES_MOVE(map)
-    for _, s in pairs(spaces) do
+    local apps = {}
+    for a, s in pairs(spaces) do
         s.origin = map[s.origin] or s.origin
         s.space = map[s.space] or s.space
+        if not s.inplace then apps[s.space] = hl.get_window("address:" .. a) end
     end
     save()
+    for _, id in pairs(map) do          -- the windows moved, the names of the desktops did not
+        local ws = hl.get_workspace(id)
+        local name = NXNAMES and NXNAMES.list[id] or apps[id] and app_name(apps[id]) or tostring(id)
+        if ws and ws.name ~= name then hl.dispatch(hl.dsp.workspace.rename({ workspace = id, name = name })) end
+    end
+    if NXSESSION and NXSESSION.renumber then NXSESSION.renumber(map) end
 end
 
 load()

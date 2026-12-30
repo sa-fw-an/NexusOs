@@ -182,16 +182,19 @@ Item {
             height: aspect >= 1 ? parent.width * 0.94 / aspect : parent.height * 0.94
             anchors.centerIn: parent
         }
-        DockIcon {
+        Loader {
+            active: item.kind === "min"
             visible: thumb.visible
             width: parent.width * 0.42
             height: width
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            restSize: dockRoot.iconSize * 0.42
-            maxSize: dockRoot.iconPixels * 0.42
-            dark: dockRoot.dark
-            source: dockRoot.iconFor(item.info?.appId ?? "")
+            sourceComponent: DockIcon {
+                restSize: item.dockRoot.iconSize * 0.42
+                maxSize: item.dockRoot.iconPixels * 0.42
+                dark: item.dockRoot.dark
+                source: item.dockRoot.iconFor(item.info?.appId ?? "")
+            }
         }
     }
 

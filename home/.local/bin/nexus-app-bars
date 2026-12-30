@@ -12,7 +12,7 @@ A file is only written while its app is closed, by a new file and a rename; ever
 A value that you change after it was set here is yours and stays. State and one copy of each original:
 ~/.local/state/nexusos/app-bars. Adding an app: one line in APPS, SYSTEM or OWN below.
 """
-import configparser, fcntl, glob, hashlib, json, os, re, select, shlex, shutil, subprocess, sys, tempfile, time
+import configparser, fcntl, glob, hashlib, json, os, re, select, shlex, shutil, signal, subprocess, sys, tempfile, time
 
 HOME = os.path.expanduser("~")
 CONFIG = os.environ.get("XDG_CONFIG_HOME") or HOME + "/.config"
@@ -194,7 +194,8 @@ class Json:
         if not hit: return text
         items = way[-1]["items"]; i = items.index(hit)
         start, end = len(text[:hit[1]].rstrip()), hit[4] or hit[3]
-        if not re.match(r"\s*(\n|\})", text[end:]): start = max(start, text.rfind("\n", 0, hit[1]) + 1) # what follows must not end up behind a comment
+        noted = "//" in text[text.rfind("\n", 0, start) + 1:start]
+        if not re.match(r"\s*\n" if noted else r"\s*(\n|\})", text[end:]): start = max(start, text.rfind("\n", 0, hit[1]) + 1) # what follows must not end up behind a comment
         out = text[:start] + text[end:]
         if not hit[4] and i: out = out[:items[i - 1][4] - 1] + out[items[i - 1][4]:]
         if made and len(items) == 1: return self.drop(out, key[:-1], made - 1)
@@ -292,7 +293,7 @@ def running(a, home, config, flatpak):
         for lock in filter(None, a.get("lock", "").split("|")):
             lock = lock.format(home=home, config=config)
             try: pid = os.readlink(lock).rpartition("-")[2] if os.path.islink(lock) else open(lock).read(20).strip()
-            except OSError: continue
+            except (OSError, ValueError): continue
             e = exe(pid) if pid.isdigit() else None # a number can be left behind and belong to another program by now
             if e and (e in names or e.startswith("electron") or any(n in text(pid, "cmdline").lower() for n in names)): return int(pid)
     found = {}
@@ -311,6 +312,7 @@ class Pass:
         self.dry, self.lines, self.waits, self.changed = dry, [], {}, False
         try: self.state = json.load(open(STATE + "/state.json"))
         except (OSError, ValueError): self.state = {}
+        if not isinstance(self.state, dict) or not isinstance(self.state.get("done", {}), dict): self.state = {}
         self.off, self.done = self.state.get("off", False), self.state.setdefault("done", {})
 
     def save(self):
@@ -326,9 +328,11 @@ class Pass:
         for a, home, config, flatpak in places():
             paths = files(a, home, config)
             if not paths:
-                if not self.off and (live := running(a, home, config, flatpak)): self.waits[a["name"]] = live
+                if not self.off and (live := running(a, home, config, flatpak)): self.waits[a["name"], flatpak] = live
                 self.say(a, flatpak, "not started yet: set after its first run")
-            for p in paths: (self.whole if a["kind"] == "file" else self.one)(a, home, config, flatpak, os.path.realpath(p))
+            for p in map(os.path.realpath, paths):
+                try: (self.whole if a["kind"] == "file" else self.one)(a, home, config, flatpak, p)
+                except OSError as e: self.say(a, flatpak, "cannot be written: " + (e.strerror or "error"), p) # the other apps still get theirs
         if self.dry: return
         self.save(); self.bare()
 
@@ -364,14 +368,14 @@ class Pass:
         except Broken: return self.say(a, flatpak, "cannot be read: left alone", path)
         if new != text:
             if live := running(a, home, config, flatpak):
-                self.waits[a["name"]] = live
+                self.waits[a["name"], flatpak] = live
                 return self.say(a, flatpak, "waits until it is closed", path)
             if self.dry: return self.say(a, flatpak, "would be put back" if self.off else "would be set", path)
             if not self.off: self.keep(recs); self.save()
-            if old is None and not self.off: self.state.setdefault("new", []).append(path)
+            if old is None and not self.off and path not in self.state.get("new", []): self.state.setdefault("new", []).append(path)
             gone = self.off and path in self.state.get("new", []) and new.split() in (["{}"], ["{", "}"])
             if not self.replace(path, old, None if gone else new.encode("utf-8", "surrogateescape"), lambda: running(a, home, config, flatpak)):
-                self.waits[a["name"]] = running(a, home, config, flatpak) or 0
+                self.waits[a["name"], flatpak] = running(a, home, config, flatpak) or 0
                 return self.say(a, flatpak, "waits until it is closed", path)
             for r in recs.values():
                 if r: r.pop("open", None)
@@ -393,10 +397,14 @@ class Pass:
         else: new = want
         live = running(a, home, config, flatpak)
         if live or self.dry:
-            if live: self.waits[a["name"]] = live
+            if live: self.waits[a["name"], flatpak] = live
             return self.say(a, flatpak, "waits until it is closed" if live else "would be put back" if self.off else "would be set", path)
         if not self.off: self.done[path] = {"set": md5(want)}; self.save()
-        if self.replace(path, cur, new, lambda: running(a, home, config, flatpak)):
+        try: done = self.replace(path, cur, new, lambda: running(a, home, config, flatpak))
+        except OSError:
+            if not self.off: self.done.pop(path)
+            raise
+        if done:
             if self.off:
                 self.done.pop(path)
                 try: os.rmdir(os.path.dirname(path))
@@ -404,7 +412,7 @@ class Pass:
             self.say(a, flatpak, "put back" if self.off else "set", path)
         else:
             if not self.off: self.done.pop(path)
-            self.waits[a["name"]] = running(a, home, config, flatpak) or 0
+            self.waits[a["name"], flatpak] = running(a, home, config, flatpak) or 0
 
     def keep(self, recs):
         for k, r in recs.items():
@@ -413,7 +421,7 @@ class Pass:
 
     def replace(self, path, old, new, live):
         if old is not None: # one copy of the original, readable by you only: it can hold private things
-            copy = STATE + "/original/" + path.strip("/").replace("/", "%")[-200:]
+            copy = STATE + "/original/" + path.strip("/").replace("/", "%").encode("utf-8", "surrogateescape")[-200:].decode("utf-8", "ignore")
             os.makedirs(os.path.dirname(copy), mode=0o700, exist_ok=True)
             if not os.path.exists(copy): write(copy, old, 0o600)
         try:
@@ -440,7 +448,13 @@ def bare_file(names):
         + ", ".join('["%s"] = true' % n for n in names) + " }\n"
 
 def write(path, data, mode=None):
-    d = os.path.dirname(path); fd, tmp = tempfile.mkstemp(prefix=".nexus-", dir=d)
+    d = os.path.dirname(path); stops = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
+    signal.pthread_sigmask(signal.SIG_BLOCK, stops) # a stop waits for the rename: no half file stays behind
+    try: put_file(d, path, data, mode)
+    finally: signal.pthread_sigmask(signal.SIG_UNBLOCK, stops)
+
+def put_file(d, path, data, mode):
+    fd, tmp = tempfile.mkstemp(prefix=".nexus-", dir=d)
     try:
         with os.fdopen(fd, "wb") as f: f.write(data); f.flush(); os.fsync(f.fileno())
         try: mode = mode or os.stat(path).st_mode & 0o7777

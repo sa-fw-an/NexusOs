@@ -121,6 +121,8 @@ Singleton {
     }
     function locate(networkChanged) {
         if (!root.gpsActive || !root.wanted || locateProc.running) return;
+        // without a network it finds nothing, and the place found before would be given up for the saved city
+        if (!Network.ethernet && ["disconnected", "disabled", "connecting"].includes(Network.wifiStatus)) return;
         const now = Date.now();
         const recent = root.lookups.filter(t => t <= now && now - t < 24 * 3600 * 1000);
         const last = recent.length > 0 ? recent[recent.length - 1] : 0;
@@ -191,9 +193,15 @@ Singleton {
     property bool cacheChecked: false
     function fetchIfDue() {
         if (!root.cacheChecked) { cacheWait.restart(); return; } // the cache file answers within a moment
+        if (!HyprlandData.screensOn) return; // asked again when the screen is on
         root.locate(Network.networkName !== "" && Network.networkName !== root.lookupNetwork);
         // after a failed try whose own retry was dropped, because nobody looked any more, it is due as well
-        if (!root.hasData || root.lastError !== "" && !retryTimer.running || Date.now() - root.lastFetch > root.fetchInterval - 5000) root.getData();
+        // the place may have been changed while nobody looked
+        if (!root.hasData || root.data.query !== root.query || root.lastError !== "" && !retryTimer.running || Date.now() - root.lastFetch > root.fetchInterval - 5000) root.getData();
+    }
+    Connections {
+        target: HyprlandData
+        function onScreensOnChanged() { if (HyprlandData.screensOn && root.wanted) root.fetchIfDue(); }
     }
     Timer { id: cacheWait; interval: 1500; onTriggered: { root.cacheChecked = true; if (root.wanted) root.fetchIfDue(); } }
     property double lastFetch: 0
@@ -216,7 +224,8 @@ Singleton {
     Timer { id: placeMoved; interval: 200; onTriggered: if (root.wanted) root.getData() }
 
     onUseUSCSChanged: {
-        root.getData();
+        if (root.wanted && root.cacheChecked) root.getData(); // at start-up the cached reading has the right unit already
+        else if (root.cacheChecked) root.lastFetch = 0; // the next one to look gets it anew
     }
     property var data: ({
         uv: 0,
@@ -344,7 +353,7 @@ Singleton {
     }
     Timer {
         id: retryTimer
-        onTriggered: { root.retryAt = 0; if (root.wanted) root.getData(); }
+        onTriggered: { root.retryAt = 0; if (root.wanted && HyprlandData.screensOn) root.getData(); }
     }
     // a manual retry from a view (tap on the offline state)
     function retry() { retryTimer.stop(); root.retryAt = 0; root.retryAttempts = 0; root.getData(); if (root.loading) root.sayLoading(); }

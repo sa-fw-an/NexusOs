@@ -1,4 +1,5 @@
 import qs
+import qs.services
 import qs.services.assistant
 import qs.modules.common
 import qs.modules.common.widgets
@@ -18,6 +19,7 @@ RippleButton {
     colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
     colRippleToggled: Appearance.colors.colSecondaryContainerActive
     Accessible.name: Assistant.name
+    Accessible.description: Assistant.ping ? Translation.tr("Something new is waiting") : ""
     onClicked: GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen
     contentItem: Item {
         MaterialSymbol {

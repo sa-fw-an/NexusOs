@@ -65,9 +65,12 @@ if args.path is not None:
     image = Image.open(args.path)
 
     if image.format == "GIF":
-        image.seek(1)
+        try:
+            image.seek(1)
+        except EOFError:  # one picture only
+            pass
 
-    if image.mode in ["L", "P"]:
+    if image.mode not in ("RGB", "RGBA"):  # grey with transparency, CMYK, ...
         image = image.convert('RGB')
     wsize, hsize = image.size
     wsize_new, hsize_new = calculate_optimal_size(wsize, hsize, args.size)

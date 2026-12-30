@@ -31,4 +31,8 @@ function put(data, name, text, was) {
     list.splice(at < 0 ? list.length : Math.min(at, list.length), 0, { name: name, text: text })
     return { notes: data.notes, list: list }
 }
-function remove(data, name) { return { notes: data.notes, list: data.list.filter(s => s.name !== name) } }
+// only the one with this text: a file edited by hand can have a name twice
+function remove(data, name, text) {
+    const at = data.list.findIndex(s => s.name === name && (text === undefined || s.text === text))
+    return { notes: data.notes, list: data.list.filter((s, i) => i !== at) }
+}

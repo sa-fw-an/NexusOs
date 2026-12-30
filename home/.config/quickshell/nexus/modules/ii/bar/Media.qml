@@ -194,7 +194,7 @@ Item {
     // the pill stops at 320 px; a cut title shows in full (macOS menu bar extras)
     PopupToolTip {
         extraVisibleCondition: mouseArea.containsMouse && pillLabel.truncated && !MediaIsland.open
-        anchorEdges: Edges.Bottom
+        anchorEdges: Config.options.bar.bottom ? Edges.Top : Edges.Bottom
         text: pillLabel.text
     }
 
@@ -204,6 +204,7 @@ Item {
         component: MediaIslandCard {
             screen: root.QsWindow.window?.screen ?? null
             pillRect: root.pillRect()
+            low: Config.options.bar.bottom && !Config.options.bar.vertical
         }
     }
 
@@ -213,6 +214,7 @@ Item {
         component: IslandToast {
             screen: root.QsWindow.window?.screen ?? null
             pillRect: root.pillRect()
+            low: Config.options.bar.bottom && !Config.options.bar.vertical
         }
     }
 }

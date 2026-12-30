@@ -33,10 +33,10 @@ const FINE = {
     "nexus/welcome.qml": ["args"],
     "spotlight/shell.qml": ["Zones.FIND", "c.sh", "$1", 'usr.join(" ")'],                                                      // the list of commands, services
     // scripts: names of variables
-    ".local/bin/nexus-font-apply": ["LT", "LM", "SIZE"],                                                                 // LT, LM: in_lua
+    ".local/bin/nexus-font-apply": ["LT", "LM", "SIZE", "line"],                                                                 // LT, LM: in_lua; line: in_sed
     ".local/bin/nexus-do": ["3"], ".local/bin/nexus-keep": ["B", "E"], ".local/bin/nexus-lint": ["ROOT"], ".local/bin/nexus-lock": ["keys", "lua"], ".local/bin/nexus-paste-plain": ["mods"],
     ".local/bin/nexus-printer": ["k", "before", "get", "after"], ".local/bin/nexus-qs-keeper": ["cmd"], ".local/bin/nexus-qs-watchdog": ["RUN"], ".local/bin/nexus-smoke": ["1", "XDG_RUNTIME_DIR"],
-    ".local/bin/nexus-session": ['w["ws"]', "sel", "ww", "hh", 'mon["x"] + x', 'mon["y"] + y'], ".local/bin/nexus-update": ["v"],
+    ".local/bin/nexus-session": ['w["ws"]', "sel", "box", "ww", "hh", 'mon["x"] + x', 'mon["y"] + y'], ".local/bin/nexus-update": ["v"],
     ".config/nexusos/theme/apply-style.sh": ["LUA"],
     ".config/quickshell/nexus/scripts/colors/applycolor.sh": ["term_alpha"], ".config/quickshell/nexus/scripts/colors/hypr_live_colors.sh": ["LUA", "1"],
     ".config/quickshell/nexus/scripts/colors/code/material-code-set-color.sh": ["new_color"],

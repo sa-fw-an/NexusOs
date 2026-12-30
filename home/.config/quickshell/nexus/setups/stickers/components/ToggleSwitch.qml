@@ -1,5 +1,6 @@
 // From impasto (github.com/andreumassanet/impasto), components/ToggleSwitch.qml. GPL-3.0.
 import QtQuick
+import qs.modules.common.widgets.states
 
 import "../theme"
 
@@ -7,6 +8,7 @@ Rectangle {
     id: root
 
     property bool checked: false
+    property string name: ""
 
     signal toggled(bool checked)
 
@@ -37,6 +39,14 @@ Rectangle {
         }
         Behavior on color { ColorAnimation { duration: Theme.durationFast } }
     }
+
+    activeFocusOnTab: true
+    Keys.onPressed: event => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key) && !event.modifiers) { root.toggled(!root.checked); event.accepted = true } }
+    FocusRing { show: root.activeFocus }
+    Accessible.role: Accessible.CheckBox
+    Accessible.name: root.name
+    Accessible.onPressAction: root.toggled(!root.checked)
+    Accessible.checked: root.checked
 
     MouseArea {
         id: mouse

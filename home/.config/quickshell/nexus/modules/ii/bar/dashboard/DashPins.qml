@@ -65,13 +65,13 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Appearance.spacing.l
-        width: fullText.implicitWidth + 32; height: 36
+        width: fullText.implicitWidth + 32; height: Appearance.room(36)
         radius: Appearance.rounding.verysmall
         color: Appearance.colors.colErrorContainer
         StyledText { id: fullText; anchors.centerIn: parent; text: root.leftOut > 1 ? Translation.tr("Pins are full (24). %1 were not added. Unpin some to add more.").arg(root.leftOut) : Translation.tr("Pins are full (24). Unpin one to add more."); color: Appearance.colors.colOnErrorContainer; font.pixelSize: Appearance.font.pixelSize.smallie }
     }
     readonly property int cols: 6
-    readonly property int cellH: 116
+    readonly property int cellH: Appearance.room(116)
     ColumnLayout {
         anchors.fill: parent
         spacing: Appearance.spacing.m
@@ -112,13 +112,15 @@ Item {
                 }
                 cellWidth: Math.floor(width / 6)
                 cellHeight: root.cellH
-                model: Dashboard.pins
+                // rows by what they say: a list of new objects jumped to its top and lost the keys after every change
+                model: ScriptModel { values: Dashboard.pins.map(p => JSON.stringify(p)) }
                 clip: true
                 delegate: Item {
                     id: tile
-                    required property var modelData
+                    required property string modelData
                     required property int index
-                    function focusTile() { tileRect.forceActiveFocus(); }
+                    readonly property var pin: JSON.parse(tile.modelData)
+                    function focusTile() { tileRect.forceActiveFocus(Qt.TabFocusReason); }
                     width: GridView.view.cellWidth
                     height: GridView.view.cellHeight
                     Rectangle {
@@ -131,7 +133,7 @@ Item {
                         // GNOME Files / macOS Finder sidebar: pins are keyboard-reachable: Tab, arrows in the grid,
                         // Enter opens, Delete unpins, the menu key opens the menu
                         function openMenuAt(x, y) {
-                            const pin = tile.modelData;
+                            const pin = tile.pin;
                             const p = tileRect.mapToItem(root, x, y);
                             const entries = [{ icon: "open_in_new", label: Translation.tr("Open"), act: () => Dashboard.openPin(pin) }];
                             if (pin.kind !== "app")
@@ -142,15 +144,21 @@ Item {
                         }
                         activeFocusOnTab: true
                         Accessible.role: Accessible.Button
-                        Accessible.name: tile.modelData.name
+                        Accessible.name: tile.pin.name
+                        Accessible.onPressAction: Dashboard.openPin(tile.pin)
+                        onActiveFocusChanged: if (activeFocus) { pinsWheel.stop(); pinsGrid.positionViewAtIndex(tile.index, GridView.Contain); }
                         Keys.onPressed: event => {
                             const g = pinsGrid, i = tile.index, cols = Math.max(1, Math.floor(g.width / g.cellWidth));
                             let to = -1;
-                            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) Dashboard.openPin(tile.modelData);
-                            else if (event.key === Qt.Key_Delete) Dashboard.removePin(tile.modelData.path);
+                            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) Dashboard.openPin(tile.pin);
+                            else if (event.key === Qt.Key_Delete) {
+                                const next = g.itemAtIndex(i + 1) ?? g.itemAtIndex(i - 1);
+                                Dashboard.removePin(tile.pin.path);
+                                next?.focusTile();
+                            }
                             else if (event.key === Qt.Key_Menu) tileRect.openMenuAt(tileRect.width / 2, tileRect.height / 2);
-                            else if (event.key === Qt.Key_Right) to = i + 1;
-                            else if (event.key === Qt.Key_Left) to = i - 1;
+                            else if (event.key === Qt.Key_Right) to = Translation.rightToLeft ? i - 1 : i + 1;
+                            else if (event.key === Qt.Key_Left) to = Translation.rightToLeft ? i + 1 : i - 1;
                             else if (event.key === Qt.Key_Down) to = i + cols;
                             else if (event.key === Qt.Key_Up) to = i - cols;
                             else return;
@@ -166,7 +174,7 @@ Item {
                             spacing: Appearance.spacing.s
                             Item {
                                 id: pinIcon
-                                readonly property string src: root.iconFor(tile.modelData)
+                                readonly property string src: root.iconFor(tile.pin)
                                 Layout.alignment: Qt.AlignHCenter
                                 implicitWidth: 52; implicitHeight: 52
                                 IconImage {
@@ -181,22 +189,22 @@ Item {
                                     visible: !realIcon.visible
                                     anchors.fill: parent
                                     implicitSize: 52
-                                    shape: tile.modelData.kind === "folder" ? MaterialShape.Shape.Cookie9Sided : tile.modelData.kind === "app" ? MaterialShape.Shape.Cookie12Sided : MaterialShape.Shape.Pentagon
-                                    color: tile.modelData.kind === "folder" ? Appearance.colors.colPrimaryContainer : tile.modelData.kind === "app" ? Appearance.colors.colTertiaryContainer : Appearance.colors.colSecondaryContainer
+                                    shape: tile.pin.kind === "folder" ? MaterialShape.Shape.Cookie9Sided : tile.pin.kind === "app" ? MaterialShape.Shape.Cookie12Sided : MaterialShape.Shape.Pentagon
+                                    color: tile.pin.kind === "folder" ? Appearance.colors.colPrimaryContainer : tile.pin.kind === "app" ? Appearance.colors.colTertiaryContainer : Appearance.colors.colSecondaryContainer
                                 }
                                 MaterialSymbol {
                                     visible: !realIcon.visible
                                     anchors.centerIn: parent
-                                    text: tile.modelData.kind === "folder" ? "folder" : tile.modelData.kind === "app" ? "apps" : "description"
+                                    text: tile.pin.kind === "folder" ? "folder" : tile.pin.kind === "app" ? "apps" : "description"
                                     fill: 1; iconSize: 24
-                                    color: tile.modelData.kind === "folder" ? Appearance.colors.colOnPrimaryContainer : tile.modelData.kind === "app" ? Appearance.colors.colOnTertiaryContainer : Appearance.colors.colOnSecondaryContainer
+                                    color: tile.pin.kind === "folder" ? Appearance.colors.colOnPrimaryContainer : tile.pin.kind === "app" ? Appearance.colors.colOnTertiaryContainer : Appearance.colors.colOnSecondaryContainer
                                 }
                             }
                             StyledText {
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
                                 elide: Text.ElideMiddle
-                                text: tile.modelData.name
+                                text: tile.pin.name
                                 color: Appearance.colors.colOnSurface
                                 font.pixelSize: Appearance.font.pixelSize.smallie
                             }
@@ -208,7 +216,7 @@ Item {
                             acceptedButtons: Qt.LeftButton | Qt.RightButton
                             cursorShape: Qt.PointingHandCursor
                             onClicked: ev => {
-                                if (ev.button !== Qt.RightButton) { Dashboard.openPin(tile.modelData); return; }
+                                if (ev.button !== Qt.RightButton) { Dashboard.openPin(tile.pin); return; }
                                 // GNOME Files bookmarks: Open, Reveal in Files, Copy path, Unpin
                                 tileRect.openMenuAt(ev.x, ev.y);
                             }
@@ -221,7 +229,7 @@ Item {
                             visible: tMouse.containsMouse || xMouse.containsMouse
                             color: xMouse.containsMouse ? Appearance.colors.colErrorContainer : Appearance.colors.colLayer1Hover
                             MaterialSymbol { anchors.centerIn: parent; text: "close"; iconSize: 14; color: Appearance.colors.colOnSurface }
-                            MouseArea { id: xMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Dashboard.removePin(tile.modelData.path) }
+                            MouseArea { id: xMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Dashboard.removePin(tile.pin.path) }
                             PopupToolTip { extraVisibleCondition: xMouse.containsMouse; text: Translation.tr("Unpin") }
                         }
                     }

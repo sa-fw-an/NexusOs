@@ -139,8 +139,8 @@ Scope {
                     }
                     if (event.key === Qt.Key_Escape) { if (win.dragGrab) win.dragGrab.cancel(); else WidgetRegistry.closeStore(); }
                     else if (event.key === Qt.Key_Z && event.modifiers === Qt.ControlModifier) WidgetRegistry.undo();
-                    else if (event.key === Qt.Key_Right || event.key === Qt.Key_Tab) gallery.incrementCurrentIndex();
-                    else if (event.key === Qt.Key_Left || event.key === Qt.Key_Backtab) gallery.decrementCurrentIndex();
+                    else if (event.key === Qt.Key_Right) gallery.incrementCurrentIndex();
+                    else if (event.key === Qt.Key_Left) gallery.decrementCurrentIndex();
                     else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) { const e = win.shownEntries[gallery.currentIndex]; if (e) win.addDefault(e); }
                     else return;
                     event.accepted = true;
@@ -189,8 +189,8 @@ Scope {
                                         else WidgetRegistry.closeStore();
                                     } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                                         const e = win.shownEntries[gallery.currentIndex]; if (e) win.addDefault(e);
-                                    } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Down) gallery.incrementCurrentIndex();
-                                    else if (event.key === Qt.Key_Backtab || event.key === Qt.Key_Up) gallery.decrementCurrentIndex();
+                                    } else if (event.key === Qt.Key_Down) gallery.incrementCurrentIndex();
+                                    else if (event.key === Qt.Key_Up) gallery.decrementCurrentIndex();
                                     else return;
                                     event.accepted = true;
                                 }
@@ -390,6 +390,7 @@ Scope {
                                     SettingsButton { // Settings button (tonal), not a filled pill
                                         Layout.fillWidth: true
                                         label: cardItem.modelData.legacy && cardItem.count > 0 ? Translation.tr("Remove") : Translation.tr("Add")
+                                        onActiveFocusChanged: if (activeFocus) gallery.currentIndex = cardItem.index // Tab brings its card into view
                                         destructive: !!(cardItem.modelData.legacy && cardItem.count > 0) // legacy is undefined on most entries
                                         onClicked: {
                                             if (cardItem.modelData.legacy && cardItem.count > 0) WidgetRegistry.removeInstance(cardItem.modelData.id);

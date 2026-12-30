@@ -56,6 +56,24 @@
  {
   "page": "Wallpaper",
   "group": "",
+  "label": "Previous wallpaper",
+  "description": "Undo the last change",
+  "keywords": [
+   "background",
+   "bg",
+   "change",
+   "image",
+   "last",
+   "picture",
+   "previous",
+   "the",
+   "undo",
+   "wallpaper"
+  ]
+ },
+ {
+  "page": "Wallpaper",
+  "group": "",
   "label": "Your wallpapers",
   "description": "Pictures in ~/Pictures/Wallpapers and its folders. Click one to use it.",
   "keywords": [
@@ -1271,6 +1289,132 @@
    "taskbar",
    "top",
    "topbar"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Dashboard pages",
+  "label": "Media",
+  "description": "",
+  "keywords": [
+   "bar",
+   "dashboard",
+   "media",
+   "pages",
+   "panel",
+   "statusbar",
+   "taskbar",
+   "top",
+   "topbar"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Dashboard pages",
+  "label": "Clipboard",
+  "description": "",
+  "keywords": [
+   "bar",
+   "clipboard",
+   "copy",
+   "dashboard",
+   "history",
+   "pages",
+   "panel",
+   "paste",
+   "statusbar",
+   "taskbar",
+   "top",
+   "topbar"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Dashboard pages",
+  "label": "System",
+  "description": "",
+  "keywords": [
+   "bar",
+   "dashboard",
+   "pages",
+   "panel",
+   "statusbar",
+   "system",
+   "taskbar",
+   "top",
+   "topbar"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Dashboard pages",
+  "label": "Wallpapers",
+  "description": "",
+  "keywords": [
+   "background",
+   "bar",
+   "bg",
+   "dashboard",
+   "image",
+   "pages",
+   "panel",
+   "picture",
+   "statusbar",
+   "taskbar",
+   "top",
+   "topbar",
+   "wallpapers"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Dashboard pages",
+  "label": "Pins",
+  "description": "",
+  "keywords": [
+   "bar",
+   "dashboard",
+   "pages",
+   "panel",
+   "pins",
+   "statusbar",
+   "taskbar",
+   "top",
+   "topbar"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Dashboard pages",
+  "label": "Board",
+  "description": "",
+  "keywords": [
+   "bar",
+   "board",
+   "dashboard",
+   "pages",
+   "panel",
+   "statusbar",
+   "taskbar",
+   "top",
+   "topbar"
+  ]
+ },
+ {
+  "page": "Top bar",
+  "group": "Dashboard pages",
+  "label": "Weather",
+  "description": "",
+  "keywords": [
+   "bar",
+   "dashboard",
+   "pages",
+   "panel",
+   "statusbar",
+   "taskbar",
+   "top",
+   "topbar",
+   "weather"
   ]
  },
  {
@@ -2979,7 +3123,7 @@
   "page": "Multitasking",
   "group": "After a restart",
   "label": "Reopen windows after a restart",
-  "description": "Opens the apps you had open again, on the same desktops and in the same places. What was open inside them comes back only if the app remembers it. Terminals and games stay closed.",
+  "description": "Opens the apps you had open again, on the same desktops, in the same places, maximised, minimised or in full screen as they were. What was open inside them comes back only if the app remembers it. Terminals and games stay closed.",
   "keywords": [
    "after",
    "again",
@@ -2990,9 +3134,14 @@
    "closed",
    "comes",
    "desktops",
+   "display",
+   "full",
    "games",
    "had",
    "inside",
+   "maximised",
+   "minimised",
+   "monitor",
    "multitasking",
    "only",
    "open",
@@ -3002,12 +3151,15 @@
    "reopen",
    "restart",
    "same",
+   "screen",
    "stay",
    "terminals",
    "the",
    "them",
+   "they",
    "virtual",
    "was",
+   "were",
    "what",
    "windows",
    "workspace",

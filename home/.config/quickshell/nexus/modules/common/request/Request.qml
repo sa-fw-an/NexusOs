@@ -43,7 +43,7 @@ Process {
         root.answered(out.text, code);
     }
     onRunningChanged: {
-        if (root.running) return;
+        if (root.running) { root._exited = false; return; } // asked again from onAnswered: that end has been dealt with
         if (root._exited) { root._exited = false; return; }
         root._force.stop(); // it could not be started
         const again = root._stale && root.busy;

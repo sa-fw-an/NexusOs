@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Quickshell
 import qs.modules.common.functions
 import qs.modules.common.utils
 import qs.services
@@ -35,9 +36,14 @@ GCloudApi {
         prepMultiproc.runSequence(seq);
     }
 
+    // they show the whole screen; also when there is no key, or the overlay closes before the answer
+    function removeFiles() { Quickshell.execDetached(["rm", "-f", "--", root.imageBase64FilePath, root.payloadFilePath]); }
+    Component.onDestruction: root.removeFiles()
+
     onPreparationReadyChanged: {
         if (!preparationReady) return;
         if (GoogleCloud.tokenError || GoogleCloud.keyError) {
+            root.removeFiles();
             root.state = GCloudApi.State.Error;
             root.error(Translation.tr("Set your Google Cloud service account key"));
             return;
@@ -60,7 +66,7 @@ GCloudApi {
 -H "x-goog-user-project: ${GoogleCloud.projectId}" \
 -H "Content-Type: application/json" \
 https://vision.googleapis.com/v1/images:annotate \
--d @'${payloadFilePath}'`
+-d @'${payloadFilePath}'; rm -f -- '${imageBase64FilePath}' '${payloadFilePath}'` // the picture shows the screen
         ]);
 
         seq.push((out) => {

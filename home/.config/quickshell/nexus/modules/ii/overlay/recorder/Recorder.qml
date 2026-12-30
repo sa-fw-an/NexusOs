@@ -5,6 +5,7 @@ import Quickshell
 import qs
 import qs.services
 import qs.modules.common
+import qs.modules.common.act
 import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.ii.overlay
@@ -29,25 +30,25 @@ StyledOverlayWidget {
 
                 BigRecorderButton {
                     materialSymbol: "screenshot_region"
-                    name: "Screenshot region"
+                    name: Translation.tr("Screenshot region")
                     onClicked: OverlayContext.closeAnd(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "screenshot"])
                 }
 
                 BigRecorderButton {
                     materialSymbol: "photo_camera"
-                    name: "Screenshot"
+                    name: Translation.tr("Screenshot")
                     onClicked: OverlayContext.closeAnd(["bash", "-c", "set -o pipefail; grim - | wl-copy"], Translation.tr("The screenshot was not copied"))
                 }
 
                 BigRecorderButton {
                     materialSymbol: "screen_record"
-                    name: "Record region"
+                    name: Translation.tr("Record region")
                     onClicked: OverlayContext.closeAnd(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "recordWithSound"])
                 }
                 
                 BigRecorderButton {
                     materialSymbol: "capture"
-                    name: "Record screen"
+                    name: Translation.tr("Record screen")
                     onClicked: OverlayContext.closeAnd([Directories.recordScriptPath, "--fullscreen", "--sound"])
                 }
             }
@@ -61,7 +62,7 @@ StyledOverlayWidget {
                 colRipple: Appearance.colors.colLayer3Active
                 onClicked: {
                     GlobalStates.overlayOpen = false;
-                    Qt.openUrlExternally(FileUtils.fileUrl(FileUtils.expandHome(Config.options.screenRecord.savePath) || Directories.videos)); // as record.sh
+                    Act.launch(["xdg-open", FileUtils.expandHome(Config.options.screenRecord.savePath) || FileUtils.trimFileProtocol(Directories.videos)], Translation.tr("Couldn't open the recordings folder")); // as record.sh
                 }
                 contentItem: Row {
                     anchors.centerIn: parent

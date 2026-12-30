@@ -71,8 +71,8 @@ compare_running_models_and_modelfiles() {
 }
 
 get_running_model_paths() {
-    blobs=$(ps aux | grep -- '--model' | grep -v grep | grep -Po '(?<=--model\s).*' | cut -d ' ' -f1)
-    if [ -z "$blobs" ]; then
+    mapfile -t blobs < <(ps aux | grep -- '--model' | grep -v grep | grep -Po '(?<=--model\s).*' | cut -d ' ' -f1)
+    if [ ${#blobs[@]} = 0 ]; then
         echo -e "\n\n Warning: No running Ollama models detected!\n"
         exit 0
     fi
@@ -81,15 +81,15 @@ get_running_model_paths() {
 parse_modelfiles() {
     if [ -z "$json_out" ]; then
         echo -e "\nConnecting to $ollama_url:$port\n"
-        if [ -z "$(curl -s $ollama_url:$port)" ]; then
+        if [ -z "$(curl -s --max-time 5 $ollama_url:$port)" ]; then
            echo -e "Could not connect to Ollama. Check the ollama_url parameter and that the server is running\n"
            exit 1
         fi
-        curl -s "$ollama_url:$port"
+        curl -s --max-time 5 "$ollama_url:$port"
     fi
-    local models=( $(curl -s "$ollama_url:$port/api/tags" | jq -r '.models[].name') )
+    local models=( $(curl -s --max-time 5 "$ollama_url:$port/api/tags" | jq -r '.models[].name') )
     for model in "${models[@]}"; do
-        local modelfile=$(curl -s "$ollama_url:$port/api/show" -d '{ "name": "'"$model"'", "modelfile": true }' | jq   -r '.modelfile')
+        local modelfile=$(curl -s --max-time 5 "$ollama_url:$port/api/show" -d '{ "name": "'"$model"'", "modelfile": true }' | jq   -r '.modelfile')
         model_name_paths+=($model,$(echo "$modelfile" | awk '/^FROM/{print $2}'))
     done
 }

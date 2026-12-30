@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Quickshell
 import qs.modules.common.effects
 import qs
+import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
@@ -215,9 +216,8 @@ AbstractOverlayWidget {
     function center() {
         const targetX = (root.parent.width - contentColumn.width) / 2 - root.resizeMargin
         const targetY = (root.parent.height - contentContainer.height) / 2 - titleBar.implicitHeight + border.border.width - root.resizeMargin
-        root.x = targetX
-        root.y = targetY
         root.savePosition(targetX, targetY)
+        root.followSaved()
     }
 
     visible: OverlayContext.present || actuallyPinned
@@ -286,7 +286,7 @@ AbstractOverlayWidget {
                         materialSymbol: "recenter"
                         onClicked: root.center()
                         StyledToolTip {
-                            text: "Center"
+                            text: Translation.tr("Center")
                         }
                     }
 
@@ -296,7 +296,7 @@ AbstractOverlayWidget {
                         toggled: !root.clickthrough
                         onClicked: root.toggleClickthrough()
                         StyledToolTip {
-                            text: "Clickable when pinned"
+                            text: Translation.tr("Clickable when pinned")
                         }
                     }
 
@@ -305,7 +305,7 @@ AbstractOverlayWidget {
                         toggled: root.pinned
                         onClicked: root.togglePinned()
                         StyledToolTip {
-                            text: "Pin"
+                            text: Translation.tr("Pin")
                         }
                     }
 
@@ -313,7 +313,7 @@ AbstractOverlayWidget {
                         materialSymbol: "close"
                         onClicked: root.close()
                         StyledToolTip {
-                            text: "Close"
+                            text: Translation.tr("Close")
                         }
                     }
                 }

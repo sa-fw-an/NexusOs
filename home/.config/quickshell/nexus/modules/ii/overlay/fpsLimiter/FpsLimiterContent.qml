@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import Quickshell.Io
 import qs.modules.common
+import qs.modules.common.act
 import qs.modules.common.widgets
 import qs.modules.ii.overlay
 
@@ -42,7 +43,7 @@ OverlayBackground {
         if (fpsSetter.running) return;
         fpsSetter.command = ["bash", "-c", `f="$HOME/.config/MangoHud/MangoHud.conf"
             mkdir -p "\${f%/*}" || exit 1
-            if grep -q '^fps_limit=' "$f" 2>/dev/null; then sed -i "s/^fps_limit=.*/fps_limit=$1/" "$f"; else { [ ! -s "$f" ] || [ -z "$(tail -c 1 "$f")" ] || echo; echo "fps_limit=$1"; } >> "$f"; fi || exit 1
+            if grep -q '^fps_limit=' "$f" 2>/dev/null; then sed -i --follow-symlinks "s/^fps_limit=.*/fps_limit=$1/" "$f"; else { [ ! -s "$f" ] || [ -z "$(tail -c 1 "$f")" ] || echo; echo "fps_limit=$1"; } >> "$f"; fi || exit 1
             pkill -SIGUSR2 mangohud; true`, "nexus", String(fpsValue)];
         fpsSetter.running = true;
     }
@@ -50,7 +51,10 @@ OverlayBackground {
     Process {
         id: fpsSetter
         onExited: code => { // the check mark only for a limit that is written
-            if (code !== 0) return root.fail(Translation.tr("The limit was not saved"));
+            if (code !== 0) { // the number stays in the field and covers the placeholder
+                Act.say(Translation.tr("The limit was not saved"), "~/.config/MangoHud/MangoHud.conf");
+                return root.fail(Translation.tr("The limit was not saved"));
+            }
             root.currentState = FpsLimiterContent.State.Success;
             iconResetTimer.restart();
             fpsField.text = "";
@@ -77,6 +81,7 @@ OverlayBackground {
 
         IconToolbarButton {
             id: applyButton
+            Accessible.name: Translation.tr("Save")
             text: switch (root.currentState) {
                 case FpsLimiterContent.State.Error: return "close";
                 case FpsLimiterContent.State.Success: return "check";

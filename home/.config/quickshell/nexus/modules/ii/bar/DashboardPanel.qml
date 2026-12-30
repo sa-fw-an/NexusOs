@@ -14,8 +14,8 @@ import Quickshell
 import Quickshell.Wayland
 
 /**
- * NexusOS Dashboard: drops from under the bar clock, laid out at its final size; only its offset and opacity
- * move (panelmotion/PanelMotion.qml). Left icon rail with the tabs; only the active tab runs. Esc closes, 1-6 pick a
+ * NexusOS Dashboard: drops from under the bar clock at the edge of the screen, laid out at its final size; only its offset and opacity
+ * move (panelmotion/PanelMotion.qml). Left icon rail with the tabs; only the active tab runs. Esc closes, 1-8 pick a
  * tab, Ctrl+Tab cycles. Click outside closes (focus grab). Built once in idle time and kept
  * (Dashboard.built): while hidden the window is unmapped and nothing in it runs.
  */
@@ -28,17 +28,21 @@ PanelWindow {
     property bool fromClock: true // false when opened standalone (bar hidden): no clock to fly from
     property rect anchorRect: Qt.rect((screen?.width ?? 1920) / 2 - 80, 6, 160, 28)
     // DMS DPopoutHost clamps the popout to the screen minus edge gaps: the panel is designed at
-    // 940 x 648; on a smaller screen (1366x768 @1.25 = 1093x614 logical) the whole body scales down to fit
+    // 940 x 712; on a smaller screen (1366x768 @1.25 = 1093x614 logical) the whole body scales down to fit
     // below the bar, instead of running off the bottom edge
     readonly property real designW: Appearance.room(940)
-    readonly property real designH: Appearance.room(648) // room for three notification rows
+    readonly property real designH: Appearance.room(712) // room for three rows of quick toggles and three notifications
     readonly property real screenH: win.screen?.height ?? 1080
-    readonly property real fit: Math.max(0.5, Math.min(1, (screenW - 16) / designW, (screenH - Appearance.sizes.barHeight - 6 - 12) / designH))
+    readonly property real fit: Math.max(0.5, Math.min(1, (screenW - 16 - startInset - edgeInset) / designW, (screenH - Appearance.sizes.barHeight - 6 - 12) / designH))
     readonly property real panelW: Math.round(designW * fit)
     readonly property real panelH: Math.round(designH * fit)
     readonly property real screenW: win.screen?.width ?? 1920
-    readonly property real panelX: Math.max(8, Math.min(screenW - panelW - 8, anchorRect.x + anchorRect.width / 2 - panelW / 2))
-    readonly property real panelY: Appearance.sizes.barHeight + 6
+    property real edgeInset: 0 // a vertical bar along the edge it opens at
+    property real startInset: 0 // the same at the left
+    readonly property real edge: Appearance.spacing.s
+    readonly property real panelX: Math.max(edge + startInset, Math.min(screenW - panelW - edge - edgeInset, anchorRect.x + anchorRect.width / 2 - panelW / 2))
+    readonly property bool low: win.fromClock && Config.options.bar.bottom && !Config.options.bar.vertical // over a bar at the bottom
+    readonly property real panelY: low ? screenH - Appearance.sizes.barHeight - 6 - panelH : Appearance.sizes.barHeight + 6
     readonly property real winX: 0 // full-screen window: a scrim dims the desktop (and its widgets) behind
 
     readonly property var tabMeta: ({
@@ -48,6 +52,8 @@ PanelWindow {
         kanban: { icon: "view_kanban", name: Translation.tr("Board") },
         wallpapers: { icon: "wallpaper", name: Translation.tr("Wallpapers") },
         weather: { icon: "partly_cloudy_day", name: Translation.tr("Weather") },
+        clipboard: { icon: "content_paste", name: Translation.tr("Clipboard") },
+        system: { icon: "monitor_heart", name: Translation.tr("System") },
     })
 
     color: "transparent"
@@ -116,9 +122,9 @@ PanelWindow {
         else if (ctrl && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab || event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp)) {
             // browser / GNOME notebook tabs: Ctrl+Shift+Tab and Ctrl+Page Up go back a tab
             const back = event.key === Qt.Key_Backtab || event.key === Qt.Key_PageUp || (event.modifiers & Qt.ShiftModifier);
-            const n = Dashboard.tabs.length, i = Dashboard.tabs.indexOf(Dashboard.tab);
-            Dashboard.tab = Dashboard.tabs[(i + (back ? n - 1 : 1)) % n];
-        } else if (!ctrl && event.key >= Qt.Key_1 && event.key <= Qt.Key_6) Dashboard.tab = Dashboard.tabs[event.key - Qt.Key_1];
+            const n = Dashboard.rail.length, i = Dashboard.rail.indexOf(Dashboard.tab);
+            Dashboard.tab = Dashboard.rail[i < 0 ? (back ? n - 1 : 0) : (i + (back ? n - 1 : 1)) % n]; // -1: a page of the setup, not in the list
+        } else if (!ctrl && event.key >= Qt.Key_1 && event.key < Qt.Key_1 + Dashboard.rail.length) Dashboard.tab = Dashboard.rail[event.key - Qt.Key_1];
         else return;
         event.accepted = true;
     }
@@ -142,9 +148,10 @@ PanelWindow {
     }
     Rectangle { // scrim: quiets the desktop widgets behind the panel; click to close
         id: inputArea
-        y: Appearance.sizes.barHeight
+        readonly property real barRoom: win.fromClock && !Config.options.bar.vertical ? Appearance.sizes.barHeight : 0
+        y: win.low ? 0 : inputArea.barRoom
         width: parent.width
-        height: parent.height - y
+        height: parent.height - inputArea.barRoom
         color: Appearance.m3colors.m3scrim
         opacity: 0.38 * motion.fade
         MouseArea { anchors.fill: parent; onClicked: Dashboard.hide() }
@@ -158,7 +165,7 @@ PanelWindow {
         height: win.panelH
         radius: Appearance.rounding.windowRounding
         opacity: motion.fade
-        transform: Translate { y: -14 * motion.shift }
+        transform: Translate { y: (win.low ? 14 : -14) * motion.shift }
         // opaque, like the Settings window: surfaceContainerLow under surfaceContainer cards
         color: Appearance.m3colors.m3surfaceContainerLow
         border.width: Appearance.style.border
@@ -189,13 +196,13 @@ PanelWindow {
             // ---- icon rail ----
             Column {
                 id: rail
-                x: 12
+                anchors { left: parent.left; leftMargin: 12 } // not x: the page hangs on it and right-to-left turns only anchors round
                 y: 16
                 width: Appearance.room(56)
                 spacing: Appearance.spacing.s
                 Repeater {
                     id: railRepeater
-                    model: Dashboard.tabs
+                    model: ScriptModel { values: Dashboard.rail }
                     Item {
                         id: railItem
                         required property string modelData
@@ -260,13 +267,18 @@ PanelWindow {
                         }
                         // rail reachable with Tab, Space / Enter selects
                         activeFocusOnTab: true
+                        Accessible.role: Accessible.PageTab
+                        Accessible.name: win.tabMeta[railItem.modelData].name
+                        Accessible.selectable: true
+                        Accessible.selected: railItem.active
+                        Accessible.onPressAction: Dashboard.tab = railItem.modelData
                         Keys.onPressed: event => {
-                            const k = event.key, n = Dashboard.tabs.length;
+                            const k = event.key, n = Dashboard.rail.length;
                             if (k === Qt.Key_Space || k === Qt.Key_Return || k === Qt.Key_Enter) { Dashboard.tab = railItem.modelData; event.accepted = true; }
                             // a vertical rail: Up / Down / Home / End move along it and open that tab (M3 navigation rail)
                             else if (k === Qt.Key_Up || k === Qt.Key_Down || k === Qt.Key_Home || k === Qt.Key_End) {
                                 const i = k === Qt.Key_Home ? 0 : k === Qt.Key_End ? n - 1 : (railItem.index + (k === Qt.Key_Up ? n - 1 : 1)) % n;
-                                Dashboard.tab = Dashboard.tabs[i];
+                                Dashboard.tab = Dashboard.rail[i];
                                 railRepeater.itemAt(i)?.forceActiveFocus(Qt.TabFocusReason);
                                 event.accepted = true;
                             }
@@ -294,11 +306,12 @@ PanelWindow {
                     anchors.fill: parent
                     tab: Dashboard.tab
                     names: Dashboard.tabs
+                    early: Dashboard.rail
                     ground: panel.color
                     ahead: !Battery.available || Battery.onAc // on battery a page is built when the pointer is on its tab
                     shown: Dashboard.open || motion.mapped
                     animate: Dashboard.open && motion.mapped && motion.fade > 0.99
-                    pages: name => ({ media: mediaTab, pins: pinsTab, kanban: kanbanTab, wallpapers: wallpapersTab, weather: weatherTab })[name] ?? overviewTab
+                    pages: name => ({ media: mediaTab, pins: pinsTab, kanban: kanbanTab, wallpapers: wallpapersTab, weather: weatherTab, clipboard: clipboardTab, system: systemTab })[name] ?? overviewTab
                 }
             }
         }
@@ -310,4 +323,6 @@ PanelWindow {
     Component { id: kanbanTab; DashKanban {} }
     Component { id: wallpapersTab; DashWallpapers {} }
     Component { id: weatherTab; DashWeather {} }
+    Component { id: clipboardTab; DashClipboard {} }
+    Component { id: systemTab; DashSystem {} }
 }

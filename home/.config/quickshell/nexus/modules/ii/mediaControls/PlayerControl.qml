@@ -1,4 +1,5 @@
 pragma ComponentBehavior: Bound
+import qs.services
 import qs.modules.common
 import qs.modules.common.models
 import qs.modules.common.widgets
@@ -17,8 +18,11 @@ Item { // Player instance
     property string artDownloadLocation: Directories.coverArt
     property string artFileName: Qt.md5(artUrl)
     property string artFilePath: `${artDownloadLocation}/${artFileName}`
-    property color artDominantColor: ColorUtils.mix((colorQuantizer?.colors[0] ?? Appearance.colors.colPrimary), Appearance.colors.colPrimaryContainer, 0.8) || Appearance.m3colors.m3secondaryContainer
+    property color artDominantColor: !root.artUrl ? Appearance.m3colors.m3secondaryContainer : ColorUtils.mix((colorQuantizer?.colors[0] ?? Appearance.colors.colPrimary), Appearance.colors.colPrimaryContainer, 0.8) || Appearance.m3colors.m3secondaryContainer
     property bool downloaded: false
+    // a live stream has no length: nothing to divide by and nowhere to jump to
+    readonly property bool hasLength: (player?.length ?? 0) > 0
+    readonly property real progress: hasLength ? player.position / player.length : 0
     property list<real> visualizerPoints: []
     property real maxVisualizerValue: 1000 // Max value in the data points
     property int visualizerSmoothing: 2 // Number of points to average for smoothing
@@ -62,7 +66,6 @@ Item { // Player instance
         root.downloaded = false
         if (!root.artUrl) {
             coverArtDownloader.cancel()
-            root.artDominantColor = Appearance.m3colors.m3secondaryContainer
             return;
         }
 
@@ -216,7 +219,7 @@ Item { // Player instance
                         font.pixelSize: Appearance.font.pixelSize.small
                         color: blendedColors.colSubtext
                         elide: Text.ElideRight
-                        text: `${StringUtils.friendlyTimeForSeconds(root.player?.position)} / ${StringUtils.friendlyTimeForSeconds(root.player?.length)}`
+                        text: `${StringUtils.friendlyTimeForSeconds(root.player?.position)}${root.hasLength ? ` / ${StringUtils.friendlyTimeForSeconds(root.player.length)}` : ""}`
                     }
                     RowLayout {
                         id: sliderRow
@@ -227,6 +230,7 @@ Item { // Player instance
                         }
                         TrackChangeButton {
                             iconName: "skip_previous"
+                            Accessible.name: Translation.tr("Previous")
                             downAction: () => root.player?.previous()
                         }
                         Item {
@@ -237,13 +241,13 @@ Item { // Player instance
                             Loader {
                                 id: sliderLoader
                                 anchors.fill: parent
-                                active: root.player?.canSeek ?? false
+                                active: (root.player?.canSeek ?? false) && root.hasLength
                                 sourceComponent: StyledSlider { 
                                     configuration: StyledSlider.Configuration.Wavy
                                     highlightColor: blendedColors.colPrimary
                                     trackColor: blendedColors.colSecondaryContainer
                                     handleColor: blendedColors.colPrimary
-                                    value: root.player?.position / root.player?.length
+                                    value: root.progress
                                     onMoved: {
                                         root.player.position = value * root.player.length;
                                     }
@@ -257,12 +261,12 @@ Item { // Player instance
                                     left: parent.left
                                     right: parent.right
                                 }
-                                active: !(root.player?.canSeek ?? false)
+                                active: !sliderLoader.active
                                 sourceComponent: StyledProgressBar { 
                                     wavy: root.player?.isPlaying
                                     highlightColor: blendedColors.colPrimary
                                     trackColor: blendedColors.colSecondaryContainer
-                                    value: root.player?.position / root.player?.length
+                                    value: root.progress
                                 }
                             }
 
@@ -270,12 +274,14 @@ Item { // Player instance
                         }
                         TrackChangeButton {
                             iconName: "skip_next"
+                            Accessible.name: Translation.tr("Next")
                             downAction: () => root.player?.next()
                         }
                     }
 
                     RippleButton {
                         id: playPauseButton
+                        Accessible.name: root.player?.isPlaying ? Translation.tr("Pause") : Translation.tr("Play")
                         anchors.right: parent.right
                         anchors.bottom: sliderRow.top
                         anchors.bottomMargin: Appearance.spacing.xs

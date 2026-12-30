@@ -300,6 +300,8 @@ end
 -- (a submap needs at least one bind to exist; F24 is not on any keyboard here)
 raw.define_submap("nxcapture", function() raw.bind("F24", hl.dsp.no_op()) end)
 local capture_timer = nil
+-- the config was read again meanwhile: that timer is gone, and no shortcut would work any more
+hl.timer(function() if not capture_timer then NX.capture(false) end end, { timeout = 1, type = "oneshot" })
 function NX.capture(on)
     if on then
         hl.dispatch(hl.dsp.submap("nxcapture"))

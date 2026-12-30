@@ -17,7 +17,7 @@ import qs.modules.common.act
 
 /**
  * NexusOS Dashboard state: the panel that drops from the bar clock (modules/ii/bar/DashboardPanel.qml).
- * Tabs: overview, media, pins, kanban, wallpapers, weather. Pins and the Kanban board persist in
+ * Tabs: overview, media, clipboard, system, wallpapers, pins, kanban, weather. Pins and the Kanban board persist in
  * ~/.local/share/nexus/{pins,kanban}.json (read when the dashboard first opens; written atomically).
  *
  * IPC: qs -c nexus ipc call dashboard open|close|toggle|tab <name>|status
@@ -25,7 +25,11 @@ import qs.modules.common.act
 Singleton {
     id: root
 
-    readonly property var tabs: ["overview", "media", "pins", "kanban", "wallpapers", "weather"]
+    readonly property var tabs: ["overview", "media", "clipboard", "system", "wallpapers", "pins", "kanban", "weather"]
+    // the list at the left: the chosen pages (Settings › Top bar), and one that something else opened, while it is open
+    readonly property var chosen: root.tabs.filter(t => t === "overview" || Array.from(Config.options.dashboard.pages).includes(t))
+    readonly property var rail: root.chosen.concat(root.tabs.includes(root.tab) && !root.chosen.includes(root.tab) ? [root.tab] : [])
+    function setPage(name: string, on: bool): void { Config.options.dashboard.pages = root.tabs.filter(t => t === name ? on : root.chosen.includes(t)); }
     property var setupTabs: [] // the pages only the setup in use has
     property bool open: false
     property bool mapped: false

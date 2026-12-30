@@ -8,7 +8,7 @@ import "../Skies.js" as Skies
 
 Pane {
     id: root
-    Sky { id: sky }
+    Sky { id: sky; live: root.live && !root.preview }
     readonly property var art: Skies.of(Weather.condition.kind, sky.night(sky.now))
     readonly property bool wide: cols >= 30
     readonly property int spare: rows - 6

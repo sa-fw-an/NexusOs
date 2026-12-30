@@ -121,6 +121,8 @@ Singleton {
 
     // Stopwatch
     function refreshStopwatch() {  // Stopwatch stores time in 10ms
+        // The clock was set back: go on from the time shown last, not below zero
+        if (Persistent.states.timer.stopwatch.start > getCurrentTimeIn10ms()) Persistent.states.timer.stopwatch.start = getCurrentTimeIn10ms() - stopwatchTime;
         stopwatchTime = getCurrentTimeIn10ms() - stopwatchStart;
     }
 

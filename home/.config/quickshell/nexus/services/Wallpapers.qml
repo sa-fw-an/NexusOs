@@ -159,12 +159,12 @@ Singleton {
     Process {
         id: randomProc
         property bool darkMode: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const path = text.replace(/\0$/, "");
-                if (path !== "") root.apply(path, randomProc.darkMode);
-                else Act.say(Translation.tr("No other wallpaper in this folder"), root.effectiveDirectory.split("/").pop());
-            }
+        stdout: StdioCollector { id: randomOut }
+        onExited: code => {
+            if (code !== 0) return; // stopped: asked again meanwhile
+            const path = randomOut.text.replace(/\0$/, "");
+            if (path !== "") root.apply(path, randomProc.darkMode);
+            else Act.say(Translation.tr("No other wallpaper in this folder"), root.effectiveDirectory.split("/").pop());
         }
     }
 
@@ -264,7 +264,8 @@ Singleton {
         prewarmProc.command = ["bash", "-c",
             'stamp="$1"; dir="$2"; shift 2; ' +
             'if [ -e "$stamp" ] && [ -z "$(find "$dir" -newer "$stamp" -print -quit 2>/dev/null)" ]; then exit 0; fi; ' +
-            '"$@" && mkdir -p "${stamp%/*}" && touch "$stamp"',
+            'mkdir -p "${stamp%/*}"; touch "$stamp.new"; ' + // the time of the start: a picture that comes while it runs is newer
+            'if "$@"; then mv -f "$stamp.new" "$stamp"; else rm -f "$stamp.new"; fi',
             "prewarm", root.prewarmStamp, dir, root.wallthumbsScriptPath, "--size", root.prewarmSize, "--recursive", dir];
         prewarmProc.running = true;
     }
@@ -277,7 +278,7 @@ Singleton {
     Timer {
         id: newFilesDebounce
         interval: 3000
-        onTriggered: if (!thumbgenProc.running) root.generateThumbnail(root.prewarmSize)
+        onTriggered: if (thumbgenProc.running) restart(); else root.generateThumbnail(root.prewarmSize) // the running one may have passed them by
     }
     // files appearing in a folder that is already listed (not the model's own first fill at
     // startup or after navigating, which counted up from 0 and re-ran the generator on every start)

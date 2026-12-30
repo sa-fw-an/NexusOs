@@ -12,11 +12,16 @@ Categories:
            a line marked `// motion-lint: ignore (<reason>)` is functional timing (progress / loading / countdown)
 Skips translations, ReloadPopup.qml (must render without Appearance)."""
 import os, re, sys, collections
-args = [a for a in sys.argv[1:] if not a.startswith('--')]
+args = []; cats = None; todo = sys.argv[1:]
+while todo:
+    a = todo.pop(0)
+    if a == '--cat' and todo: cats = set(todo.pop(0).split(','))
+    elif a.startswith('--cat='): cats = set(a[6:].split(','))
+    elif a == '--summary': pass
+    elif a.startswith('-'): sys.exit(__doc__)
+    else: args.append(a)
 root = os.path.expanduser(args[0] if args else '~/.config/quickshell/nexus')
-cats = None
-for a in sys.argv[1:]:
-    if a.startswith('--cat'): cats = set(sys.argv[sys.argv.index(a) + 1].split(','))
+if not os.path.isdir(root): sys.exit(f'nexus-token-lint: no folder {root}') # not "total 0"
 summary = '--summary' in sys.argv
 GRID = {0, 1, 2, 4, 8, 12, 16, 24, 32}
 RX = [

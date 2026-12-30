@@ -5,6 +5,7 @@ import Quickshell
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.act
 import qs.modules.settings.components
 
 // Printers: around ~/.local/bin/nexus-printer (CUPS). Nothing runs until somebody opens this page or prints.
@@ -18,6 +19,7 @@ SettingsPage {
     property string cost: ""
     property string busy: ""        // what is being done now, "" = nothing
     property string message: ""
+    property bool unread: false     // the message is about the reading, and goes with the next one that works
     property var found: []
     property bool searched: false
     property bool searchFailed: false
@@ -31,11 +33,14 @@ SettingsPage {
         runner.run([page.helper, "status"], (code, out) => {
             page.asking = false;
             try {
-                page.state = JSON.parse(out);
-                if (!page.loaded) page.message = "";
+                const state = JSON.parse(out);
+                if (JSON.stringify(state) !== JSON.stringify(page.state)) page.state = state; // new rows only for something new: they lose the keyboard
+                if (!page.loaded || page.unread) page.message = "";
+                page.unread = false;
                 page.loaded = true;
             } catch (e) {
                 page.message = Translation.tr("The printers could not be read.");
+                page.unread = true;
             }
             if (page.loaded && !page.state.installed && !page.cost) page.askCost();
         });
@@ -51,7 +56,8 @@ SettingsPage {
         if (page.busy) return;
         page.busy = what;
         page.message = "";
-        runner.run([page.helper].concat(args), (code, out, err) => {
+        page.unread = false;
+        runner.act([page.helper].concat(args), (code, out, err) => {
             page.busy = "";
             if (code !== 0 && code !== 126) page.message = args[0] === "install" ? page.installError(out + err) : (out.trim().split("\n")[0] || Translation.tr("That didn't work."));
             if (code === 0 && done) done();
@@ -81,7 +87,7 @@ SettingsPage {
     Timer { // only while the page is open: jobs move on by themselves
         interval: 4000
         repeat: true
-        running: page.visible && page.loaded && page.state.installed && !page.busy && page.state.jobs.length > 0
+        running: page.onScreen && page.loaded && page.state.installed && !page.busy && page.state.jobs.length > 0
         onTriggered: page.refresh()
     }
 
@@ -251,7 +257,7 @@ SettingsPage {
             subtitle: Translation.tr("Most scanners and printers with a scanner in your network work without a driver.")
             SettingsButton { // opens the program, or offers to install it
                 label: Translation.tr("Open")
-                onClicked: Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/nexus-open", "start", "scan"])
+                onClicked: Act.launch([Quickshell.env("HOME") + "/.local/bin/nexus-open", "start", "scan"], Translation.tr("Couldn't open the scanner program"))
             }
         }
     }

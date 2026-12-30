@@ -7,6 +7,7 @@ count four times. A list that is not complete starts with "# <entries seen>", an
 Folders are read level by level, taking turns between the folders of the home folder, so running out of time also costs
 only the deepest entries of the biggest folders. Hidden and generated files are left out.
 """
+import glob
 import os
 import sys
 import time
@@ -154,6 +155,12 @@ def main():
     for folder in reversed(order):  # deepest first: how much is below each folder
         folder.size = len(folder.dirs) + folder.count + sum(d.size for d in folder.dirs)
     os.makedirs(os.path.dirname(out), exist_ok=True)
+    for old in glob.glob(glob.escape(out) + ".*.tmp"):  # left by one that was killed
+        try:
+            if time.time() - os.path.getmtime(old) > 300:
+                os.unlink(old)
+        except OSError:
+            pass
     part = f"{out}.{os.getpid()}.tmp"
     try:
         with open(part, "wb") as f:

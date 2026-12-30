@@ -105,9 +105,9 @@ def find_least_busy_region(image_path, region_width=300, region_height=200, scre
                 max_var = var
                 max_coords = (x, y)
     if busiest:
-        return max_coords, max_var
+        return max_coords, max_var, (region_width, region_height)
     else:
-        return min_coords, min_var
+        return min_coords, min_var, (region_width, region_height)
 
 def find_largest_region(image_path, screen_width=None, screen_height=None, verbose=False, stride=2, screen_mode="fill", threshold=100.0, aspect_ratio=1.0, horizontal_padding=50, vertical_padding=50):
     img = cv2.imread(image_path, cv2.IMREAD_GRAYSCALE)
@@ -291,7 +291,7 @@ def get_dominant_color(image_path, x, y, w, h, screen_width=None, screen_height=
         non_black = region
     region = np.float32(non_black)
     if region.shape[0] < 3:
-        return [int(x) for x in np.mean(region, axis=0)]
+        return [int(x) for x in reversed(np.mean(region, axis=0))]  # BGR to RGB
     # K-means to find dominant color
     criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 10, 1.0)
     K = min(3, region.shape[0])
@@ -358,7 +358,7 @@ def main():
             print(json.dumps({"error": "No region found under the threshold."}))
         return
 
-    coords, variance = find_least_busy_region(
+    coords, variance, (args.width, args.height) = find_least_busy_region(
         args.image_path,
         region_width=args.width,
         region_height=args.height,

@@ -55,6 +55,9 @@ AbstractWidget {
     
     property bool autoPlaced: false // otherwise the bindings are the subclass's own (DeskWidget; the pictures in the widget chooser were pushed out of their box)
     onWallpaperPathChanged: refreshPlacementIfNeeded()
+    // another resolution or scale: the place found before can lie outside the screen
+    onScaledScreenWidthChanged: if (autoPlaced) refreshPlacementIfNeeded()
+    onScaledScreenHeightChanged: if (autoPlaced) refreshPlacementIfNeeded()
     onPlacementStrategyChanged: {
         if (root.placementStrategy === "free" && root.autoPlaced) { // the automatic place below assigned both, which ended their bindings
             root.autoPlaced = false;

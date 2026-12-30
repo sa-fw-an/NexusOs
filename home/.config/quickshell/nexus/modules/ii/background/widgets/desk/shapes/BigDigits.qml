@@ -28,6 +28,7 @@ Row {
         delegate: MorphText {
             required property int index
             text: digits.text.charAt(index)
+            visible: index < digits.text.length // 1 to 9 o'clock stay centred
             font.family: digits.ink ? Kit.fontMono : Appearance.font.family.expressive
             font.pixelSize: digits.ink ? 76 : digits.big
             font.weight: digits.ink ? Font.Bold : Font.Black

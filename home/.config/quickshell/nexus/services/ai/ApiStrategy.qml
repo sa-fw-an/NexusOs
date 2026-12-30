@@ -14,7 +14,7 @@ QtObject {
     function readLine(line: string): var { // the JSON object, "[DONE]", or null when there is nothing to do yet
         let text = line.trim();
         if (text.startsWith("data:")) text = text.slice(5).trim();
-        else if (!pending && (!text || text.startsWith(":"))) return null;
+        else if (!pending && (!text || /^(:|(event|id|retry):)/.test(text))) return null; // the other fields of an event stream
         else text = pending + text;
         if (!text || text === "[DONE]") return text || null;
         try {

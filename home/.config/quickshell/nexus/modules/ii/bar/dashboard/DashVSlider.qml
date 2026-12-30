@@ -112,9 +112,12 @@ Item {
     // Page Up / Down 10 %, Home / End min / max, M (or Space / Enter) mutes where that applies
     activeFocusOnTab: true
     Accessible.role: Accessible.Slider
-    Accessible.name: root.label
+    Accessible.name: `${root.label} ${Math.round(root.shown * 100)}%`
+    Accessible.onIncreaseAction: root.moved(Math.min(1, root.value + 0.05))
+    Accessible.onDecreaseAction: root.moved(Math.max(0, root.value - 0.05))
     Keys.onPressed: event => {
         const k = event.key;
+        if (event.modifiers & Qt.ControlModifier) return; // Ctrl+Page Up / Down turn the pages of the Dashboard
         let v = -1;
         if (k === Qt.Key_Up || k === Qt.Key_Right) v = root.value + 0.05;
         else if (k === Qt.Key_Down || k === Qt.Key_Left) v = root.value - 0.05;

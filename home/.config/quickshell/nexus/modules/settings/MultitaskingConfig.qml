@@ -132,7 +132,7 @@ SettingsPage {
         title: Translation.tr("After a restart")
         SettingsSwitchRow {
             title: Translation.tr("Reopen windows after a restart")
-            subtitle: Translation.tr("Opens the apps you had open again, on the same desktops and in the same places. What was open inside them comes back only if the app remembers it. Terminals and games stay closed.")
+            subtitle: Translation.tr("Opens the apps you had open again, on the same desktops, in the same places, maximised, minimised or in full screen as they were. What was open inside them comes back only if the app remembers it. Terminals and games stay closed.")
             checked: page.reopen
             onToggled: v => page.setReopen(v)
         }

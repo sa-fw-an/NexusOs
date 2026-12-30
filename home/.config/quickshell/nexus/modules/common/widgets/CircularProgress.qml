@@ -57,17 +57,18 @@ Item {
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             id: secondaryPath
-            strokeColor: root.colSecondary
+            strokeColor: secondaryArc.sweepAngle < 0 ? root.colSecondary : "transparent"
             strokeWidth: root.lineWidth
             capStyle: ShapePath.RoundCap
             fillColor: "transparent"
             PathAngleArc {
+                id: secondaryArc
                 centerX: root.centerX
                 centerY: root.centerY
                 radiusX: root.arcRadius
                 radiusY: root.arcRadius
                 startAngle: root.startAngle - root.gapAngle
-                sweepAngle: -(360 - root.degree - 2 * root.gapAngle)
+                sweepAngle: Math.min(0, root.degree + 2 * root.gapAngle - 360) // nearly full: no room for the rest, it went the other way
             }
         }
         ShapePath {

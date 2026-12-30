@@ -43,6 +43,7 @@ ColumnLayout {
         Accessible.role: Accessible.RadioButton
         Accessible.name: card.setup.name
         Accessible.checked: card.active
+        Accessible.onPressAction: Setups.apply(card.setup.id)
         RippleButton {
             id: moreButton
             visible: card.setup.own === true

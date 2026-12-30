@@ -1,7 +1,7 @@
 // From impasto (github.com/andreumassanet/impasto), desktop/faces/{Squares,Wides,Larges}.qml. GPL-3.0.
 import QtQuick
-import Quickshell
 
+import qs.services as Nexus
 import "../theme"
 import "../services"
 import "../components"
@@ -9,12 +9,7 @@ import "../components"
 Card {
     id: face
 
-    readonly property date today: clock.date
-
-    SystemClock {
-        id: clock
-        precision: SystemClock.Minutes
-    }
+    readonly property date today: Nexus.DateTime.now
 
     WidgetFace {
         anchors.fill: parent
@@ -55,7 +50,7 @@ Card {
 
                             readonly property date date: {
                                 const base = new Date(face.today)
-                                base.setDate(base.getDate() - (base.getDay() + 6) % 7 + day.index)
+                                base.setDate(base.getDate() - (base.getDay() - Tr.weekStart + 7) % 7 + day.index)
                                 return base
                             }
                             readonly property bool today: day.date.toDateString() === face.today.toDateString()

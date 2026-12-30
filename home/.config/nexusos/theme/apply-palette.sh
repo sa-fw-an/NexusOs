@@ -27,8 +27,8 @@ case "$P" in
         want_src=preset; want_preset="$P"; want_accent=""; args=(--preset "$P") ;;
 esac
 
-IFS=$'\t' read -r cur_src cur_preset cur_accent < <(jq -r '[.appearance.palette.source // "auto", .appearance.palette.preset // "",
-    .appearance.palette.accentColor // ""] | @tsv' "$CFG" 2>/dev/null)
+IFS=$'\x1f' read -r cur_src cur_preset cur_accent < <(jq -r '[.appearance.palette.source // "auto", .appearance.palette.preset // "",
+    .appearance.palette.accentColor // ""] | join("\u001f")' "$CFG" 2>/dev/null)
 if [[ -z "$FORCE" && "$cur_src" == "$want_src" && "$cur_preset" == "$want_preset" \
       && ( "$want_src" != accent || "${cur_accent,,}" == "${want_accent,,}" ) && -s "$GEN/colors.json" ]]; then
     python3 "$D/nexus-accent.py" >/dev/null 2>&1 || true   # GNOME accent-color = nearest accent to the palette primary

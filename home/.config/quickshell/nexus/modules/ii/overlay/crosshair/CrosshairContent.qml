@@ -74,6 +74,7 @@ Item {
         for (let i = 0; i < args.length; i+= 2) {
             let key = args[i];
             let value = args[i+1];
+            if (value === undefined) break; // the code ends in the middle
             let targetKey = root.propertyMap[key];
             let targetType = typeof root[targetKey];
 

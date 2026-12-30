@@ -84,6 +84,13 @@ class Problem(Exception):
     pass
 
 
+def moment(t):
+    try:
+        return datetime.fromtimestamp(t)
+    except (OverflowError, ValueError, OSError):  # a damaged date, far outside the calendar
+        return datetime.max if t > 0 else datetime.min
+
+
 def covered(path):
     """the nearest folder above `path` that has readable snapshots, or None"""
     d = path
@@ -152,7 +159,7 @@ def versions(path):
         if key is not None and key == last:
             continue
         last = key
-        v = {"number": n, "path": p, "folder": folder, "taken": d, "changed": datetime.fromtimestamp(st.st_mtime),
+        v = {"number": n, "path": p, "folder": folder, "taken": d, "changed": moment(st.st_mtime),
              "size": st.st_size, "same": bool(now) and key is not None and key == (now.st_mtime_ns, now.st_size)}
         if folder:
             try:
@@ -186,14 +193,19 @@ def free_name(path, d, is_folder):
 
 def restore(path, v):
     dest = free_name(path, v["changed"] if not v["folder"] else v["taken"], v["folder"])
+    plain = os.path.isfile(v["path"]) and not os.path.islink(v["path"])
     try:
         os.makedirs(os.path.dirname(dest), exist_ok=True)  # its folder may have been deleted too
+        if plain:
+            open(dest, "x").close()  # ours from here on, so a copy that stops half way (full disk) can be taken away again
     except OSError as e:
         raise Problem(e.strerror or str(e))
     # -T: dest is the copy itself; none-fail: stop if someone made a file with this name in the meantime
-    r = subprocess.run(["cp", "-a", "--reflink=auto", "--update=none-fail", "-T", "--", v["path"], dest],
+    r = subprocess.run(["cp", "-a", "--reflink=auto", *([] if plain else ["--update=none-fail"]), "-T", "--", v["path"], dest],
                        capture_output=True, text=True, errors="replace")
     if r.returncode != 0:
+        if plain:
+            os.unlink(dest)
         raise Problem((r.stderr.strip().splitlines() or [tr("Couldn't make the copy.")])[-1])
     return dest
 

@@ -40,7 +40,7 @@ Panel {
             to: Audio.volumeCeiling
             value: Audio.value
             enabled: Audio.ready
-            onMoved: Audio.slide(Audio.sink?.audio, value)
+            onMoved: Audio.setLevel(Audio.sink?.audio, value)
             Wheel { onTurned: up => up ? Audio.incrementVolume() : Audio.decrementVolume() }
         }
         FilledSlider {

@@ -72,12 +72,16 @@ Slider {
         // decided once it has its place; off, not only "not accepted", or the page would stop under the pointer
         property bool inPage: true
         property real acc: 0
+        property real seen: 0
         property real goal: 0
         property real at: 0
         Component.onCompleted: inPage = ScrollUtils.inPage(root)
         enabled: root.enabled && !inPage
         onWheel: event => {
-            acc += ScrollUtils.valueTravel(event); // a step per notch (120): touchpads and fine wheels send many small parts
+            const travel = ScrollUtils.valueTravel(event), t = Date.now();
+            if (t - seen > 400 || acc * travel < 0) acc = 0; // rested, or turned round
+            seen = t;
+            acc += travel; // a step per notch (120): touchpads and fine wheels send many small parts
             const dir = Math.trunc(acc / 120);
             if (dir === 0) return;
             acc -= dir * 120;

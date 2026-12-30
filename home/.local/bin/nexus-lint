@@ -43,10 +43,12 @@ while [ $# -gt 0 ]; do
         --only=*) ONLY=${1#--only=} ;;
         --update-baseline) UPDATE_BASELINE=1 ;;
         -*) echo "nexus-lint: unknown option $1" >&2; usage 2 ;;
-        *) FILES+=("$(readlink -f -- "$1")") ;;
+        *) [ -f "$1" ] || { echo "nexus-lint: no such file: $1" >&2; exit 2; }
+            FILES+=("$(readlink -f -- "$1")") ;;
     esac
     shift
 done
+for s in ${ONLY//,/ }; do case $s in qml|sh|lua|py|tokens|secrets) ;; *) echo "nexus-lint: unknown section $s" >&2; usage 2 ;; esac; done
 want() { case ",$ONLY," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
 
 # Stay out of the way of the desktop.
@@ -96,6 +98,7 @@ for d, dirs, files in os.walk(cfg):
     lines = ["module " + ("qs" if rel == "." else "qs." + rel.replace(os.sep, "."))]
     for f in sorted(files):
         src = os.path.join(d, f)
+        if not os.path.isfile(src): continue  # a link to nothing, such as an editor's lock file
         if f.endswith((".qml", ".js", ".mjs")) or f == ".qmllint.ini":
             shutil.copy2(src, os.path.join(tgt, f))
         if f.endswith(".qml") and f[:1].isupper():
@@ -181,6 +184,7 @@ lint_sh() {
     echo "${#files[@]}" > "$TMP/count-sh"
     # Exclusions from DankMaterialShell .pre-commit-config.yaml; SC1091 = unfollowable `source`.
     "$sc" -f json1 -x -e SC2164,SC2001,SC2012,SC2317,SC1091 "${files[@]}" > "$TMP/sc.json" 2>/dev/null || true
+    python3 -c 'import json, sys; json.load(open(sys.argv[1]))["comments"]' "$TMP/sc.json" 2>/dev/null || { note "sh: shellcheck gave no report, skipped"; return 0; }
     python3 - "$TMP/sc.json" "$ROOT" >> "$FIND" <<'PY'
 import json, os, sys
 try:
@@ -236,7 +240,8 @@ lint_py() {
     command -v python3 >/dev/null 2>&1 || { note "py: python3 not found, skipped"; return 0; }
     local -a files=()
     while IFS= read -r f; do in_scope "$(readlink -f -- "$f")" && files+=("$f"); done \
-        < <(find "$QS" "$ROOT/.config/nexusos" -name '*.py' -type f -not -path '*/.venv/*' -not -path '*/backup-original/*' 2>/dev/null | sort)
+        < <({ find "$QS" "$ROOT/.config/nexusos" -name '*.py' -type f -not -path '*/.venv/*' -not -path '*/backup-original/*' 2>/dev/null
+              for f in "$ROOT"/.local/bin/nexus-*; do [ -f "$f" ] && head -c 128 "$f" | head -1 | grep -aqE '^#!.*\bpython' && echo "$f"; done; } | sort)
     [ ${#files[@]} -gt 0 ] || return 0
     echo "${#files[@]}" > "$TMP/count-py"
     python3 - "$ROOT" "${files[@]}" >> "$FIND" <<'PY'
@@ -293,7 +298,7 @@ for cfg in ("nexus", "spotlight", "mission", "nexus-splash"):
         for fn in files:
             if not fn.endswith(".qml") or fn == "Appearance.qml": continue
             f = os.path.join(d, fn)
-            if only and os.path.realpath(f) not in only: continue
+            if only and os.path.realpath(f) not in only or not os.path.isfile(f): continue
             for i, line in enumerate(open(f, errors="replace"), 1):
                 s = line.strip()
                 if s.startswith("//"): continue
@@ -383,6 +388,9 @@ if update == "1":
         print("\nbaseline NOT updated: run without file arguments to update it");
     else:
         os.makedirs(os.path.dirname(base), exist_ok=True)
+        # what did not run now keeps its counts
+        ran = set(only.split(",")) - {n.split(":")[0].split("/")[0] for n in notes if any(w in n for w in ("skipped", "no report", "syntax only"))}
+        cur = {**{k: n for k, n in old.items() if k[0] not in ran}, **{k: n for k, n in cur.items() if k[0] in ran}}
         with open(base + ".tmp", "w") as fh:
             fh.write("# nexus-lint baseline: tool, category, file, count. Counts may only go down (ratchet).\n")
             for k, n in sorted(cur.items()): fh.write("%s\t%s\t%s\t%d\n" % (k + (n,)))

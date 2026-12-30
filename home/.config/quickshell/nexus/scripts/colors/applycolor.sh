@@ -86,7 +86,7 @@ apply_anyterm() {
   for file in /dev/pts/*; do
     if [[ $file =~ ^/dev/pts/[0-9]+$ ]]; then
       {
-      cat "$STATE_DIR"/user/generated/terminal/sequences.txt >"$file"
+      timeout 5 cat "$STATE_DIR"/user/generated/terminal/sequences.txt >"$file" # a terminal stopped with Ctrl+S takes nothing
       } & disown || true
     fi
   done

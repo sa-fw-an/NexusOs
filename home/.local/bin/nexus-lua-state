@@ -25,11 +25,13 @@ read)
     # empty although the good copy is not: Settings writes both, so it wasn't Settings
     s=$(state "$F") && { [ "$s" != "{}" ] || g=$(state "$G") || g="{}"; [ "$s" != "{}" ] || [ "$g" = "{}" ]; } && { echo "$s"; exit; }
     [ -e "$F" ] || { echo null; exit; }
+    # said and kept already, and there is nothing to put back: not again at every start
+    state "$G" >/dev/null || { last=$(ls -1 "$F".broken-* 2>/dev/null | sort | tail -n 1); [ -n "$last" ] && cmp -s -- "$last" "$F" && { echo null; exit; }; }
     kept=$F.broken-$(date +%Y%m%d-%H%M%S)
     cp -- "$F" "$kept" && cmp -s -- "$F" "$kept" || { rm -f -- "$kept"; echo null; exit 1; }
     ls -1 "$F".broken-* 2>/dev/null | sort -r | tail -n +6 | while IFS= read -r f; do rm -f -- "$f"; done # the newest 5 stay
     if s=$(state "$G") && put "$F" < "$G"; then echo "$s"; what="The last good copy was put back."; else echo null; what="Nothing in it could be read."; fi
-    notify-send -a NexusOS -i dialog-warning-symbolic -- "Your saved settings in ${F##*/} were damaged" "$what The damaged file is kept as ${kept/#"$HOME"/\~}" >/dev/null 2>&1 ;;
+    timeout 5 notify-send -a NexusOS -i dialog-warning-symbolic -- "Your saved settings in ${F##*/} were damaged" "$what The damaged file is kept as ${kept/#"$HOME"/\~}" >/dev/null 2>&1 ;;
 write)
     t=$(mktemp) || exit 1; trap 'rm -f "$t"' EXIT
     cat > "$t" && state "$t" >/dev/null && put "$F" < "$t" && remember "$t" && put "$G" < "$t" || exit 1 ;;

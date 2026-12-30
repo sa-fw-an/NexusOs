@@ -5,6 +5,7 @@ import qs.services.core
 import qs.services.dashboard
 import qs.services.island
 import qs.services.lockkeys
+import qs.services.media
 import qs.modules.common
 import QtQuick
 import Quickshell
@@ -18,28 +19,40 @@ Scope {
     id: root
 
     // ---- dashboard. "home" is this setup's first page; the shared "overview" (tiles, notifications) is its Controls page.
-    readonly property list<string> pages: ["home", "overview", "media", "performance", "kanban", "pins", "wallpapers", "weather"]
+    readonly property list<string> all: ["home", "overview", "media", "performance", "clipboard", "system", "kanban", "pins", "wallpapers", "weather"]
+    // the chosen ones (Settings > Top bar), and one that something else opened, until the dashboard closes
+    property string extra: ""
+    function keepExtra(): void { if (Dashboard.open && !root.chosen.includes(Dashboard.tab)) root.extra = Dashboard.tab; }
+    readonly property var chosen: root.all.filter(p => !Dashboard.tabs.includes(p) || Dashboard.chosen.includes(p))
+    readonly property var pages: root.all.filter(p => root.chosen.includes(p) || p === root.extra || p === Dashboard.tab)
     property bool dashByHover: false // opened from the edge: it goes when the pointer leaves
-    Connections { target: Dashboard; function onOpenChanged() { if (!Dashboard.open) root.dashByHover = false; } }
+    Connections { target: Dashboard; function onOpenChanged() { if (!Dashboard.open) { root.dashByHover = false; root.extra = ""; } else root.keepExtra(); } function onTabChanged() { root.keepExtra(); } }
     Component.onCompleted: {
-        Dashboard.setupTabs = root.pages.filter(p => !Dashboard.tabs.includes(p));
+        Dashboard.setupTabs = root.all.filter(p => !Dashboard.tabs.includes(p));
         if (!Dashboard.open) Dashboard.tab = "home";
         Qt.callLater(() => { root.answering = true; });
+        GlobalStates.osdVolumeOpen = false; // the OSD that would have closed it is gone
+        MediaIsland.hide();
+        MediaIsland.closed();
     }
     property bool answering: false // the usual panels answer these IPC targets until they are gone
     Component.onDestruction: {
         Dashboard.setupTabs = [];
         if (!Dashboard.tabs.includes(Dashboard.tab)) Dashboard.tab = "overview";
+        Dashboard.closed(); // on its way in: nobody else tells
+        GlobalStates.osdVolumeOpen = false;
     }
     function toggleDash(name: string, page: string): void {
         if (Dashboard.open && Dashboard.screenName === name && Dashboard.tab === page) { Dashboard.hide(); return; }
         root.dashByHover = false;
-        Dashboard.show(name);
         Dashboard.tab = page;
+        Dashboard.show(name);
     }
 
     // ---- power buttons: the screen they are open on
     property string sessionScreen: ""
+    Connections { target: GlobalStates; function onScreenLockedChanged() { if (GlobalStates.screenLocked) root.sessionScreen = ""; } }
+    Connections { target: Screens; function onScreensChanged() { if (root.sessionScreen !== "" && !Screens.has(root.sessionScreen)) root.sessionScreen = ""; } }
 
     // ---- media controls: the dashboard's Media page
     Connections {
@@ -48,6 +61,14 @@ Scope {
             if (!GlobalStates.mediaControlsOpen) return;
             GlobalStates.mediaControlsOpen = false;
             root.toggleDash(ActiveScreen.name, "media");
+        }
+    }
+    Connections { // and for the media card of the usual bar
+        target: MediaIsland
+        function onOpenChanged() {
+            if (!MediaIsland.open) return;
+            const name = MediaIsland.screenName || ActiveScreen.name;
+            Qt.callLater(() => { MediaIsland.hide(); MediaIsland.closed(); root.toggleDash(name, "media"); });
         }
     }
     IpcHandler {
@@ -89,6 +110,8 @@ Scope {
     function say(icon: string, title: string, value: string, time = 0): void {
         if (root.settled) root.showOsd({ icon: icon, title: title, value: value, error: false, time: time });
     }
+    // turned down by the protection: that is a change too, and must not take the reason away
+    function showVolume(): void { if (Audio.ready && !(GlobalStates.osdVolumeOpen && root.message?.error)) root.showOsd(null); }
     function keepOsd(): void { osdTimeout.restart(); }
     Timer { id: osdTimeout; interval: root.message?.time || Config.options.osd.timeout; onTriggered: GlobalStates.osdVolumeOpen = false }
     Connections { target: Brightness; function onBrightnessChanged() { root.showOsd(null); } }
@@ -98,8 +121,8 @@ Scope {
     }
     Connections {
         target: Audio.sink?.audio ?? null
-        function onVolumeChanged() { if (Audio.ready) root.showOsd(null); }
-        function onMutedChanged() { if (Audio.ready) root.showOsd(null); }
+        function onVolumeChanged() { root.showVolume(); }
+        function onMutedChanged() { root.showVolume(); }
     }
     Connections { target: Audio; function onSinkProtectionTriggered(reason) { root.showOsd({ icon: "dangerous", title: reason, value: "", error: true }); } }
     Connections {
@@ -134,10 +157,7 @@ Scope {
     GlobalShortcut { name: "osdVolumeHide"; description: "Hides volume OSD on press"; onPressed: GlobalStates.osdVolumeOpen = false }
 
     Variants {
-        model: {
-            const list = Config.options.bar.screenList;
-            return list && list.length > 0 ? Screens.screens.filter(s => list.includes(s.name)) : Screens.screens;
-        }
+        model: Screens.screens // also one without a bar: the panels come out of the frame
         LazyLoader {
             id: loader
             required property ShellScreen modelData

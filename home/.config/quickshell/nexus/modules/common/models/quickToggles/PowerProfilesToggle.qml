@@ -4,6 +4,7 @@ import qs.services
 
 QuickToggleModel {
     name: Translation.tr("Power profile")
+    available: Battery.profilesKnown // without the service a click did nothing
     Component.onCompleted: Battery.checkProfiles()
     toggled: Battery.profilesKnown && PowerProfiles.profile !== PowerProfile.Balanced
     icon: switch(PowerProfiles.profile) {

@@ -11,7 +11,9 @@ Rectangle {
     property bool showBreadcrumb: true
     onShowBreadcrumbChanged: {
         addressInput.text = root.directory;
+        if (!root.showBreadcrumb) Qt.callLater(() => addressInput.forceActiveFocus());
     }
+    onDirectoryChanged: addressInput.text = root.directory // typing ended its binding
 
     signal navigateToDirectory(string path)
 
@@ -39,6 +41,10 @@ Rectangle {
             contentItem: MaterialSymbol {
                 text: "drive_folder_upload"
                 iconSize: Appearance.font.pixelSize.larger
+            }
+
+            StyledToolTip {
+                text: Translation.tr("Parent folder")
             }
         }
 

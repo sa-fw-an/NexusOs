@@ -47,6 +47,7 @@ WidgetFace {
             IconButton {
                 iconColor: face.ink.text
                 icon: "󰅖"
+                name: Tr.t("Cancel")
                 enabled: TimerService.running
                 opacity: TimerService.running ? 1 : 0.35
                 onClicked: TimerService.cancel()

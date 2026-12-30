@@ -18,6 +18,7 @@ TextField {
     property bool password: false
     property bool showPasswordToggle: root.password
     property bool passwordVisible: false
+    onVisibleChanged: if (!visible) root.passwordVisible = false // the next password starts hidden
     implicitHeight: Appearance.sizes.fieldHeight
     implicitWidth: Appearance.sizes.fieldWidth
     // start / end insets, mirrored for RTL (omarchy Ui/TextField.qml); the reveal button sits at the end

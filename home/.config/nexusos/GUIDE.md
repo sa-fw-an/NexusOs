@@ -200,7 +200,7 @@ This is for normal windows. If you want the computer to arrange them for you, re
 - Click an app in the Dock to go to its window.
 
 ### Open the same windows after a restart <!-- try: multitasking -->
-Turn on **Reopen windows after a restart** in **Settings › Multitasking**. Your apps open again on the same desktops, in the same places. Terminals and games stay closed. What was open inside an app comes back only if the app remembers it.
+Turn on **Reopen windows after a restart** in **Settings › Multitasking**. Your apps open again on the same desktops, in the same places, maximised, minimised or in full screen as they were. Terminals and games stay closed, but a terminal that opens by itself goes back to its place. What was open inside an app comes back only if the app remembers it.
 
 ---
 
@@ -310,10 +310,13 @@ From left to right:
 - **System load:** how busy memory and processor are. Hover for details, click for the task manager.
 - **Music:** appears while something plays. See the island below.
 - **Desktops:** one dot for each. Click one to go there, scroll to go through them, right-click for Mission Control.
-- **Clock:** click it for the Dashboard. Hover it for the date, your next events and your tasks.
-- **Small buttons:** screenshot, colour picker, microphone and others. You choose which ones.
+- **Weather and signs of apps**, if you have any.
+- **Small buttons:** screenshot, colour picker, microphone and others. You choose which ones; after a new installation only the on-screen keyboard is there.
+- **Network, Bluetooth and messages:** click them for the Dashboard. A sign for muted sound, a muted microphone, a recording or new messages shows only while there is one.
 - **Battery:** click it for the power settings.
-- **Weather, signs of apps, waiting updates, network, Bluetooth and messages** at the right. Scroll here to change the volume.
+- **Date and time:** at the edge. Click for the Dashboard; hover for your next events and your tasks.
+
+Scroll on the right half to change the volume.
 
 Buttons act when you let go: press, move off the button and let go, and nothing opens.
 
@@ -321,8 +324,8 @@ If the bar gets too narrow, the less important parts hide first.
 
 **Settings › Top bar** moves the bar to another edge, hides it until needed, and chooses what it shows.
 
-### The heartbeat cookie
-A small cookie shape for computers that others can reach. It is calm when remote access works, turns to a warning when a part of it is down, and beats once when someone connects.
+### The warning for remote access
+For computers that others can reach: a red sign appears beside the network sign when a part of the remote access is down for more than a few seconds. Rest the pointer on it to see which part. While all is well there is no sign.
 
 ### The island <!-- try: media -->
 The middle of the bar comes alive when something happens. Volume, brightness, charging, downloads, timers and logins from outside show for a moment and go by themselves.
@@ -338,16 +341,20 @@ The AI chat in the left sidebar (if you turned that sidebar on) shows you exactl
 ## Dashboard <!-- icon: space_dashboard -->
 
 ### One panel for the day <!-- try: dashboard, board, notifications -->
-Click the clock or press <kbd>Super+A</kbd>. Keys <kbd>1</kbd> to <kbd>6</kbd> open a page, <kbd>Ctrl+Tab</kbd> goes to the next one, <kbd>Esc</kbd> closes.
+Click the clock or the signs beside it, or press <kbd>Super+A</kbd>. It opens in the corner under the clock. The number keys open a page, <kbd>Ctrl+Tab</kbd> goes to the next one, <kbd>Esc</kbd> closes.
 
 | Page | What you find there |
 |---|---|
-| Overview <!-- tab: overview --> | Clock, calendar, weather, what is playing, quick switches, volume and brightness, notifications, and the power buttons. |
+| Overview <!-- tab: overview --> | Clock, calendar, weather, what is playing, quick switches, volume and brightness, notifications, waiting updates, and the power buttons. |
 | Media <!-- tab: media --> | What is playing, with controls and the choice of speaker. |
+| Clipboard <!-- tab: clipboard --> | What you copied, words and pictures. Click one to copy it again. |
+| System <!-- tab: system --> | How busy and warm the computer is, whether remote access and your own services run, the last logins, and which programs use the most memory. |
 | Pins <!-- tab: pins --> | Files, folders and apps you want at hand. Drop them there, or press the pin beside a recent file. |
 | Board <!-- tab: kanban --> | Your tasks as cards in columns, with notes and reminders beside them. Drag a card to move it, right-click it to change or delete it. |
 | Wallpapers <!-- tab: wallpapers --> | Your pictures, to change the background with one click. |
 | Weather <!-- tab: weather --> | The next hours and days. |
+
+Pins, Board and Weather are not in the list at first; the weather in the Overview opens its page. **Dashboard pages** in **Settings › Top bar** chooses the pages. Your own services for the System page go into `dashboard.services` in `~/.config/nexusos/config.json`.
 
 ### Quick switches
 Wi-Fi, Bluetooth, night light, staying awake, dark mode, do not disturb, sound, microphone, game mode, second screen, screenshot, colour picker, naming the song that plays, and the on-screen keyboard. The pencil lets you choose which are shown and in which order.

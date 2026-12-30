@@ -91,6 +91,10 @@ SettingsPage {
         interval: 600
         onTriggered: Quickshell.execDetached([page.switchwall, "--noswitch"])
     }
+    Component.onDestruction: { // the page is left before they were due
+        if (appColours.running) Quickshell.execDetached([page.switchwall, "--noswitch"]);
+        if (paletteLater.running) page.applyPalette(paletteLater.palette);
+    }
     function applyPreset(id) {
         if (id === page.presetId || page.pending) return;
         page.remember("preset", id, "");
@@ -105,7 +109,7 @@ SettingsPage {
         page.runSwitchwall("--noswitch --auto");
     }
     function applyAccent(c) {
-        const hex = String(c).toLowerCase();
+        const hex = String(c).toLowerCase().replace(/^(?=[0-9a-f]{6}$)/, "#");
         if (!/^#[0-9a-f]{6}$/.test(hex) || (page.source === "accent" && page.accent.toLowerCase() === hex)) return;
         page.remember("accent", "", hex);
         page.pending = `accent:${hex}`;
@@ -481,7 +485,7 @@ SettingsPage {
                 }
                 SettingsButton {
                     label: Translation.tr("Apply")
-                    enabled: /^#[0-9a-fA-F]{6}$/.test(customHex.text.trim())
+                    enabled: /^#?[0-9a-fA-F]{6}$/.test(customHex.text.trim())
                     onClicked: page.applyAccent(customHex.text.trim())
                 }
                 SettingsButton {

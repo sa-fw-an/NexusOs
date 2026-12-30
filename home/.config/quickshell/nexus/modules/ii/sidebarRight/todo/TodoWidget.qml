@@ -143,7 +143,7 @@ Item {
             radius: Appearance.rounding.normal
 
             function addTask() {
-                if (todoInput.text.length > 0) {
+                if (todoInput.text.trim().length > 0) {
                     Todo.addTask(todoInput.text)
                     todoInput.text = ""
                     root.showAddDialog = false
@@ -209,7 +209,7 @@ Item {
                     }
                     DialogButton {
                         buttonText: Translation.tr("Add")
-                        enabled: todoInput.text.length > 0
+                        enabled: todoInput.text.trim().length > 0
                         onClicked: dialog.addTask()
                     }
                 }

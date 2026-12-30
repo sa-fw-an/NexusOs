@@ -20,7 +20,7 @@ def clock(t):
     try:
         cfg = json.loads((pathlib.Path.home() / ".config/nexusos/config.json").read_text())
         ap = "ap" in cfg.get("time", {}).get("format", "").lower()
-    except (OSError, ValueError):
+    except (OSError, ValueError, AttributeError, TypeError):  # whatever stands in there, the reminder is shown
         ap = False
     d = datetime.datetime.fromtimestamp(t)
     s = (d.strftime("%-I:%M ") + ("AM" if d.hour < 12 else "PM")) if ap else d.strftime("%H:%M")

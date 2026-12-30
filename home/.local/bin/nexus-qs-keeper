@@ -66,7 +66,9 @@ launch() { # $1 = config
         log "ACTION relaunched $1 via Hyprland"
     else
         log "ACTION hyprctl failed; launching $1 directly"
-        setsid -f sh -c "$cmd" >/dev/null 2>&1 < /dev/null
+        # a unit of its own: started from here it would run as slowly as this service
+        systemd-run --user --quiet --collect -E HYPRLAND_INSTANCE_SIGNATURE="$HYPRLAND_INSTANCE_SIGNATURE" -E WAYLAND_DISPLAY="$WAYLAND_DISPLAY" \
+            sh -c "$cmd" >/dev/null 2>&1 || setsid -f sh -c "$cmd" >/dev/null 2>&1 < /dev/null
     fi
 }
 declare -A PID=() HIST=()
@@ -84,6 +86,8 @@ if [ "${1:-}" = --key ]; then
     [ "$r" != "revived 0" ] && { settle; exit 0; }
     log "ACTION CTRL+SUPER+R full restart"
     killall qs quickshell; sleep 0.3
+    # a stopped or stuck one does not end by itself, and would stand beside the new one
+    for _ in {1..10}; do pidof qs quickshell >/dev/null || break; sleep 0.2; done; killall -q -KILL qs quickshell
     sh -c '"$HOME/.local/bin/nexus-qs-run" & "$HOME/.local/bin/nexus-qs-env" qs -c spotlight & "$HOME/.config/quickshell/mission/start.sh" &' 8>&-
     settle; exit 0
 fi

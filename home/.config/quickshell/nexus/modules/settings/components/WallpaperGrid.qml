@@ -24,8 +24,7 @@ ColumnLayout {
     readonly property bool all: root.folder === ""
     property string current: Config.options.background.wallpaperPath ?? ""
     onCurrentChanged: if (!root.listing && root.current.startsWith((root.all ? root.baseFolder : root.folder) + "/") && !root.files.includes(root.current)) lister.list() // downloaded just now
-    property int thumbRevision: 0 // bumped when thumbnails get generated, so missing ones retry
-    property var generated: ({})
+    signal thumbMade(string path) // a missing one, or a new one of a picture that was replaced
     property var files: []
     property bool listing: true
     readonly property int fileCount: root.files.length
@@ -82,12 +81,7 @@ ColumnLayout {
         }
         stdout: SplitParser {
             onRead: line => {
-                if (line.startsWith("FILE ")) {
-                    const g = root.generated;
-                    g[line.slice(5)] = true;
-                    root.generated = g;
-                    root.thumbRevision++;
-                }
+                if (line.startsWith("FILE ")) root.thumbMade(line.slice(5));
             }
         }
     }
@@ -207,11 +201,12 @@ ColumnLayout {
                     opacity: status === Image.Ready ? 1 : 0
                     Behavior on opacity { Anim { type: Anim.DefaultEffects } }
                     onStatusChanged: if (status === Image.Ready) root.noteReady()
-                    Connections { // a missing thumbnail was just generated: load it
+                    Connections { // its thumbnail was just generated: load it
                         target: root
-                        function onThumbRevisionChanged() {
-                            if (img.status !== Image.Error || !root.generated[cell.filePath]) return;
+                        function onThumbMade(path) {
+                            if (path !== cell.filePath) return;
                             img.source = "";
+                            img.cache = false; // or the picture from before comes back
                             img.source = `file://${root.thumbFor(cell.filePath)}`;
                         }
                     }

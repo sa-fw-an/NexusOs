@@ -40,7 +40,9 @@ function inline(s) {
 }
 function plain(segs) { return segs.map(x => x.s).join("") }
 
-function cells(line) { return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim()) }
+function cells(line) { // "\|" is a stroke in the text
+    return line.trim().replace(/\\\|/g, "\u0001").replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim().replace(/\u0001/g, "|"))
+}
 
 // -> [{ title, icon, topics: [{ title, tries: [], blocks: [{ kind: "p" | "li" | "step" | "code" | "table", ... }] }] }]
 function parse(md) {
@@ -223,7 +225,8 @@ function excerpt(text, query, max) {
     const first = fold(query).trim().split(/\s+/)[0] ?? "", at = Math.max(0, fold(text).indexOf(first))
     let from = Math.max(0, at - Math.floor(max / 3))
     if (from > 0) from = text.indexOf(" ", from) + 1
-    return (from > 0 ? "… " : "") + text.slice(from, from + max).replace(/\s+\S*$/, "") + (from + max < text.length ? " …" : "")
+    const more = from + max < text.length, piece = text.slice(from, from + max)
+    return (from > 0 ? "… " : "") + (more ? piece.replace(/\s+\S*$/, "") + " …" : piece)
 }
 
 // ---------------------------------------------------------------- for the screen

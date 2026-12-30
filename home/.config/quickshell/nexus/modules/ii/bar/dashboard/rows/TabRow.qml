@@ -13,6 +13,7 @@ Rectangle {
     property string detail: ""
     property int titleElide: Text.ElideMiddle // file names keep their ending
     property string trailing: ""
+    property bool alarm: false   // the text at the right is bad news
     property string icon: ""     // symbol
     property url image: ""       // app icon or picture, instead of the symbol
     property bool picture: false // image is a photo: fill the box
@@ -32,11 +33,16 @@ Rectangle {
     Accessible.onPressAction: if (root.opens) root.opened()
     Keys.onPressed: event => {
         if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter && event.key !== Qt.Key_Space) return;
+        if (!root.opens) return;
         root.opened();
         event.accepted = true;
     }
     HoverLayer { hovered: root.opens && mouse.containsMouse; pressed: root.opens && mouse.pressed }
     FocusRing { show: root.activeFocus }
+    onActiveFocusChanged: { // Tab goes on to rows that are out of view: the list follows
+        const list = root.ListView.view;
+        if (root.activeFocus && list) list.currentIndex = list.indexAt(root.x + 1, root.y + 1);
+    }
     MouseArea {
         id: mouse
         anchors.fill: parent
@@ -46,8 +52,7 @@ Rectangle {
     }
     Item {
         id: pic
-        x: Appearance.spacing.s
-        anchors.verticalCenter: parent.verticalCenter
+        anchors { left: parent.left; leftMargin: Appearance.spacing.s; verticalCenter: parent.verticalCenter } // not x: the title hangs on it and right-to-left turns only anchors round
         width: 32; height: 32
         Image { // app icon
             id: appImg
@@ -107,7 +112,7 @@ Rectangle {
         id: time
         anchors { right: action.left; rightMargin: root.trailing !== "" ? Appearance.spacing.s : 0; verticalCenter: parent.verticalCenter }
         text: root.trailing
-        color: Appearance.colors.colSubtext
+        color: root.alarm ? Appearance.colors.colError : Appearance.colors.colSubtext
         font.pixelSize: Appearance.font.pixelSize.smaller
     }
     HeaderIconButton {

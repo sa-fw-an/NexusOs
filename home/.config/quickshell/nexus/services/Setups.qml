@@ -184,8 +184,8 @@ Singleton {
         onTriggered: setWall.exec(["bash", "-c", `
             [ ! -f "$1" ] || exit 0
             if [ ! -f "$2" ] && [ -n "$4" ]; then
-                part="$2.part"; trap 'rm -f "$part"' EXIT; mkdir -p "\${2%/*}"
-                curl -fsSL --proto =https --max-filesize 100M --connect-timeout 8 --max-time 120 -o "$part" "$3" && echo "$4  $part" | sha256sum -c --status && mv -n "$part" "$2"
+                part="$2.part"; trap 'kill $! 2>/dev/null; rm -f "$part"' EXIT; trap 'exit 143' TERM; mkdir -p "\${2%/*}"
+                curl -fsSL --proto =https --max-filesize 100M --connect-timeout 8 --max-time 120 -o "$part" "$3" & wait $! && echo "$4  $part" | sha256sum -c --status && mv -n "$part" "$2"
             fi
             [ -f "$2" ] && exit 3 || exit 4`, "nexus", path, own, online ? WallpaperCollection.link(online.file) : "", online?.sha256 ?? ""])
     }
@@ -261,6 +261,7 @@ Singleton {
             onExited: code => { proc.done(code, out.text.trim(), err.text.split("\n")[0].trim()); proc.destroy(); }
         }
     }
+    function back(id: string): void { root.gone = root.gone.filter(g => g !== id); } // a new one may get the folder name of a deleted one
     function run(args: var, done: var): void { job.createObject(root, { command: ["python3", "-I", root.helper, ...args], done: done }).running = true; }
     // one at a time; `done` gets the output when it worked
     function ask(args: var, done: var): string {
@@ -291,7 +292,7 @@ Singleton {
 
     // a new setup from the desktop as it is; it is the current one from then on, and nothing on the screen moves
     function keep(name: string): string {
-        return root.ask(["save", JSON.stringify(root.now(name))], id => root.refresh(() => {
+        return root.ask(["save", JSON.stringify(root.now(name))], id => { root.back(id); root.refresh(() => {
             if (!root.list.some(s => s.id === id)) return;
             root.saved = Object.assign({}, root.saved, { [root.current]: root.snapshot(), [id]: undefined });
             root.current = id;
@@ -299,7 +300,7 @@ Singleton {
             const own = root.wallpaperOf(root.data), bg = Config.options.background; // it got a copy of a wallpaper that another own setup brought
             if (own.startsWith(root.ownDir + "/") && own !== bg.wallpaperPath) bg.wallpaperPath = own;
             root.shoot(id, Translation.tr("Saved."));
-        }));
+        }); });
     }
     function update(): string { // the current one, from the desktop as it is
         const id = root.current;
@@ -320,7 +321,7 @@ Singleton {
     }
     function add(file: string): string {
         const types = root.builtin.reduce((l, s) => l.concat((s.widgetTypes ?? []).map(t => t.id)), Array.from(root.ownWidgets));
-        return root.ask(["import", file, "--types", types.join(",")], id => root.refresh(() => root.told(Translation.tr("%1 was added.").arg(root.list.find(s => s.id === id)?.name ?? id), false)));
+        return root.ask(["import", file, "--types", types.join(",")], id => { root.back(id); root.refresh(() => root.told(Translation.tr("%1 was added.").arg(root.list.find(s => s.id === id)?.name ?? id), false)); });
     }
     function remove(id: string): string {
         if (!root.mine.some(s => s.id === id)) return `not your own setup: ${id}`;

@@ -34,7 +34,7 @@ SettingsPage {
     function pickZone(zone) {
         if (!zone) return;
         if (zone === page.timezone) { tzDialog.close(); return; }
-        runner.run(["timedatectl", "set-timezone", zone], code => {
+        runner.act(["timedatectl", "set-timezone", zone], code => {
             page.message = code !== 0 ? Translation.tr("Couldn't change the time zone.") : "";
             page.refresh();
         });
@@ -46,7 +46,7 @@ SettingsPage {
             title: Translation.tr("Automatic date and time")
             subtitle: Translation.tr("Uses the internet to keep the clock right. Changing this needs your password.")
             checked: page.ntp
-            onToggled: v => runner.run(["timedatectl", "set-ntp", v ? "true" : "false"], code => {
+            onToggled: v => runner.act(["timedatectl", "set-ntp", v ? "true" : "false"], code => {
                 page.message = code !== 0 ? Translation.tr("Couldn't change automatic time.") : "";
                 page.refresh();
             })

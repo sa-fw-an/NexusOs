@@ -24,22 +24,26 @@ decode_udisks_name() {
 }
 
 prop() { busctl get-property org.freedesktop.UDisks2 "$1" "$2" "$3" 2>/dev/null; }
+marked() { local t=${1//&/'&amp;'}; t=${t//</'&lt;'}; printf '%s' "${t//>/'&gt;'}"; } # the text of a notification is markup
 strval() { sed -E 's/^s "(.*)"$/\1/' <<<"$1"; }
 
 notify_mounted() { # dev  mountpoint  drive-object
-    local dev=$1 mp=$2 drive=$3 label size a
+    local dev=$1 mp=$2 drive=$3 label size a id
+    id=$(lsblk -dno UUID "$dev" 2>/dev/null)
     label=$(lsblk -dno LABEL "$dev" 2>/dev/null)
     [[ -n $label ]] || label=$(strval "$(prop "$drive" org.freedesktop.UDisks2.Drive Model)")
     [[ -n $label ]] || label="USB drive"
     size=$(lsblk -dno SIZE "$dev" 2>/dev/null | tr -d ' ')
     # Eject needs this process, so it waits, but not for ever: after an hour INT makes notify-send close its
     # notification and exit (its buttons would do nothing without the process)
-    a=$(timeout -s INT 3600 notify-send -a Files -i drive-removable-media -A open=Open -A eject=Eject \
-        -- "$label connected" "${size:+$size · }${mp}")
+    a=$(timeout -k 5 -s INT 3600 notify-send -a Files -i drive-removable-media -A open=Open -A eject=Eject \
+        -- "$label connected" "${size:+$size · }$(marked "$mp")")
     case "$a" in
         open) if mountpoint -q -- "$mp"; then xdg-open "$mp" # the notification may be an hour old
               else notify-send -a Files -i drive-removable-media -- "$label can't be opened" "It was ejected or unplugged."; fi ;;
-        eject) eject_drive "$dev" "$drive" "$label" ;;
+        # another stick can have got the same name since
+        eject) if [[ -b $dev && $(lsblk -dno UUID "$dev" 2>/dev/null) == "$id" ]]; then eject_drive "$dev" "$drive" "$label"
+               else notify-send -a Files -i drive-removable-media -- "$label is not connected any more" "It was ejected or unplugged."; fi ;;
     esac
 }
 
@@ -60,7 +64,7 @@ eject_drive() { # dev  drive-object  label
         if [[ $err == *"target is busy"* || $err == *DeviceBusy* ]]; then
             notify-send -a Files -i drive-removable-media -- "$label is in use" "Close the files and apps using it, then eject again."
         else
-            notify-send -a Files -i drive-removable-media "Couldn't eject $label" "${err##*: }"
+            notify-send -a Files -i drive-removable-media "Couldn't eject $label" "$(marked "${err##*: }")"
         fi
         return 1
     fi
@@ -75,7 +79,7 @@ mount_filesystem() {
     until error=$(udisksctl mount --no-user-interaction -b "$dev" 2>&1 >/dev/null); do
         [[ $error != *AlreadyMounted* ]] || break # Files was faster: it mounts what was unlocked in it
         if [[ $error != *NotAuthorizedCanObtain* ]] || ((--tries == 0)); then
-            notify-send -a Files -i drive-removable-media "Couldn't open the drive" "${error##*: }"
+            notify-send -a Files -i drive-removable-media "Couldn't open the drive" "$(marked "${error##*: }")"
             return 1
         fi
         sleep 0.2
@@ -107,7 +111,7 @@ handle_block_device() {
     fi
     if cleartext=$(prop "$path" org.freedesktop.UDisks2.Encrypted CleartextDevice); then
         if [[ $cleartext == 'o "/"' ]]; then
-            ( a=$(timeout -s INT 3600 notify-send -a Files -i drive-removable-media -A open="Open in Files" \
+            ( a=$(timeout -k 5 -s INT 3600 notify-send -a Files -i drive-removable-media -A open="Open in Files" \
                 "Encrypted drive connected" "Open it in Files to enter its passphrase.")
               [[ $a == open ]] && nautilus --new-window >/dev/null 2>&1 ) &
         fi

@@ -20,7 +20,7 @@ Singleton {
      * @returns { string| null }
      */
     function getDomain(url) {
-        const match = url.match(/^(?:https?:\/\/)?(?:www\.)?([^\/]+)/);
+        const match = url.match(/^(?:https?:\/\/)?(?:www\.)?([^\/?#]+)/);
         return match ? match[1] : null;
     }
 
@@ -203,7 +203,7 @@ Singleton {
      * @returns { string }
      */
     function friendlyTimeForSeconds(seconds) {
-        if (isNaN(seconds) || seconds < 0)
+        if (!(seconds >= 0 && seconds < 1e9)) // a live stream says it is endless, or 292,000 years long
             return "0:00";
         seconds = Math.floor(seconds);
         const h = Math.floor(seconds / 3600);

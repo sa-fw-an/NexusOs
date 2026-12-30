@@ -1,5 +1,6 @@
 // From impasto (github.com/andreumassanet/impasto), components/CardLevel.qml. GPL-3.0.
 import QtQuick
+import qs.modules.common.widgets.states
 import qs.modules.common.functions
 import "../theme"
 import "../components"
@@ -44,16 +45,22 @@ Item {
         opacity: root.live && (mouse.containsMouse || mouse.pressed) ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
     }
+    function set(value: real): void { root.moved(value); root.released(value) }
+    activeFocusOnTab: root.live
+    Keys.onLeftPressed: root.set(Math.max(0, root.value - 0.05))
+    Keys.onRightPressed: root.set(Math.max(root.value, Math.min(1, root.value + 0.05)))
+    FocusRing { show: root.activeFocus }
     MouseArea {
         id: mouse
         function at(event): real { return Math.max(0, Math.min(1, event.x / width)) }
+        function full(): real { return root.held >= 1 ? Math.max(1, root.value) : root.held } // its end does not turn a louder one (over 100 %) down
         anchors.fill: parent
         hoverEnabled: true
         enabled: root.live
         cursorShape: Qt.PointingHandCursor
-        onPressed: event => { root.held = at(event); root.moved(root.held) }
-        onPositionChanged: event => { if (pressed) { root.held = at(event); root.moved(root.held) } }
-        onReleased: { root.released(root.held); root.held = -1 }
+        onPressed: event => { root.held = at(event); root.moved(full()) }
+        onPositionChanged: event => { if (pressed) { root.held = at(event); root.moved(full()) } }
+        onReleased: { root.released(full()); root.held = -1 }
         onCanceled: root.held = -1
         onWheel: event => {
             const n = ScrollUtils.amounts(root, event);

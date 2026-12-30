@@ -313,7 +313,7 @@ Item { // Bar content region
                 colBackgroundToggled: Appearance.colors.colSecondaryContainer
                 colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
                 colRippleToggled: Appearance.colors.colSecondaryContainerActive
-                toggled: GlobalStates.sidebarRightOpen
+                toggled: GlobalStates.sidebarRightOpen || rightPress.open // opens the Dashboard while the sidebar is off
                 property color colText: toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer0
 
                 Behavior on colText {
@@ -322,6 +322,15 @@ Item { // Bar content region
 
                 downAction: () => rightPress.press()
                 onClicked: rightPress.click()
+                Accessible.name: Translation.tr("Quick settings")
+                Accessible.description: statusTip.text
+                Accessible.onPressAction: rightPress.click()
+
+                Bar.StatusTip {
+                    id: statusTip
+                    extraVisibleCondition: rightSidebarButton.hovered && !rightPress.open
+                    anchorEdges: Config.options.bar.bottom ? Edges.Left : Edges.Right
+                }
 
                 ColumnLayout {
                     id: indicatorsColumnLayout
@@ -331,7 +340,7 @@ Item { // Bar content region
                     readonly property real target: {
                         const icon = networkIcon.implicitHeight;
                         const h = [soundIcon.reveal ? icon : 0, micIcon.reveal ? icon : 0, xkbIndicator.active ? xkbIndicator.implicitHeight : 0,
-                            bellIcon.reveal ? notificationUnreadCount.implicitHeight : 0, icon, BluetoothStatus.available ? icon : 0].filter(x => x > 0);
+                            bellIcon.reveal ? notificationUnreadCount.implicitHeight : 0, remoteDown.shown ? remoteDown.implicitHeight : 0, icon, BluetoothStatus.available ? icon : 0].filter(x => x > 0);
                         return h.reduce((a, b) => a + b, 0) + (h.length - 1) * realSpacing + 4 * 2
                             + [soundIcon, micIcon, bellIcon].reduce((a, i) => a + (!i.reveal && i.implicitHeight > 0 ? i.implicitHeight + realSpacing : 0), 0);
                     }
@@ -388,6 +397,13 @@ Item { // Bar content region
                         Bar.NotificationUnreadCount {
                             id: notificationUnreadCount
                         }
+                    }
+                    Bar.RemoteDown {
+                        id: remoteDown
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.bottomMargin: indicatorsColumnLayout.realSpacing
+                        visible: shown
+                        tipEdges: Config.options.bar.bottom ? Edges.Left : Edges.Right
                     }
                     MaterialSymbol {
                         id: networkIcon

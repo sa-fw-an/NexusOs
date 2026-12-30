@@ -1,7 +1,7 @@
 // From impasto (github.com/andreumassanet/impasto), desktop/faces/sticker/ClockFace.qml. GPL-3.0.
 import QtQuick
-import Quickshell
 
+import qs.services as Nexus
 import "../theme"
 import "../services"
 
@@ -16,11 +16,6 @@ Item {
 
     readonly property bool dial: root.family === "2x2" || root.family === "4x4"
     readonly property real side: Math.min(root.width, root.height)
-
-    SystemClock {
-        id: clock
-        precision: SystemClock.Minutes
-    }
 
     Loader {
         anchors.fill: parent
@@ -37,8 +32,8 @@ Item {
                 id: plate
 
                 readonly property real middle: plate.width / 2
-                readonly property real hours: clock.date.getHours() % 12 + clock.date.getMinutes() / 60
-                readonly property real minutes: clock.date.getMinutes()
+                readonly property real hours: Nexus.DateTime.now.getHours() % 12 + Nexus.DateTime.now.getMinutes() / 60
+                readonly property real minutes: Nexus.DateTime.now.getMinutes()
 
                 anchors.centerIn: parent
                 anchors.verticalCenterOffset: root.family === "4x4" ? -root.side * 0.05 : 0
@@ -111,8 +106,8 @@ Item {
                 y: plate.y + plate.height - height * 0.35
                 seed: root.seed + "date"
                 hue: root.ink.red
-                reading: Tr.date(clock.date, "dddd")
-                note: Tr.date(clock.date, "d MMMM yyyy")
+                reading: Tr.date(Nexus.DateTime.now, "dddd")
+                note: Tr.date(Nexus.DateTime.now, "d MMMM yyyy")
                 size: 1.3
                 room: root.width * 0.8
             }
@@ -123,7 +118,7 @@ Item {
         id: figures
 
         Item {
-            readonly property string stamp: Tr.date(clock.date, SettingsService.clockFormat)
+            readonly property string stamp: Tr.date(Nexus.DateTime.now, SettingsService.clockFormat)
             readonly property var parts: stamp.split(" ")[0].split("")
             readonly property var hues: [root.ink.accent, root.ink.red, root.ink.yellow,
                                          root.ink.green, root.ink.blue]

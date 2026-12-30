@@ -59,9 +59,9 @@ Page {
         visible: MediaService.available
         spacing: 10
 
-        IconButton { round: true; icon: "󰒮"; iconSize: 19; enabled: MediaService.canPrevious; onClicked: MediaService.previous() }
-        IconButton { round: true; icon: MediaService.playing ? "󰏤" : "󰐊"; iconSize: 26; onClicked: MediaService.toggle() }
-        IconButton { round: true; icon: "󰒭"; iconSize: 19; enabled: MediaService.canNext; onClicked: MediaService.next() }
+        IconButton { round: true; icon: "󰒮"; name: Tr.t("Previous"); iconSize: 19; enabled: MediaService.canPrevious; onClicked: MediaService.previous() }
+        IconButton { round: true; icon: MediaService.playing ? "󰏤" : "󰐊"; name: MediaService.playing ? Tr.t("Pause") : Tr.t("Play"); iconSize: 26; onClicked: MediaService.toggle() }
+        IconButton { round: true; icon: "󰒭"; name: Tr.t("Next"); iconSize: 19; enabled: MediaService.canNext; onClicked: MediaService.next() }
     }
 
     component Time: Text {

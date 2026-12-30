@@ -1,7 +1,7 @@
 // From impasto (github.com/andreumassanet/impasto), desktop/faces/{Squares,Wides,Larges}.qml. GPL-3.0.
 import QtQuick
-import Quickshell
 
+import qs.services as Nexus
 import "../theme"
 import "../services"
 import "../components"
@@ -9,15 +9,10 @@ import "../components"
 WidgetFace {
     id: face
 
-    label: Tr.date(clock.date, face.family === "2x2" ? "ddd" : "dddd")
-    reading: Tr.date(clock.date, SettingsService.clockFormat)
+    label: Tr.date(Nexus.DateTime.now, face.family === "2x2" ? "ddd" : "dddd")
+    reading: Tr.date(Nexus.DateTime.now, SettingsService.clockFormat)
     readingSize: face.family === "4x4" ? 76 : Theme.fontSizeWidget
-    note: Tr.date(clock.date, face.family === "2x2" ? "d MMMM" : "d MMMM yyyy")
-
-    SystemClock {
-        id: clock
-        precision: SystemClock.Minutes
-    }
+    note: Tr.date(Nexus.DateTime.now, face.family === "2x2" ? "d MMMM" : "d MMMM yyyy")
 
     Text {
         anchors.centerIn: parent

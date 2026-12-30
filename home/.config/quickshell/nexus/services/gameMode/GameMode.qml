@@ -21,8 +21,12 @@ Singleton {
         run.command = [Quickshell.shellPath("scripts/hyprland/effects.sh"), "gamemode", root.on ? "on" : "off"];
         run.running = true;
     }
-    Process { id: run }
     Process {
+        id: run
+        onExited: code => { if (code !== 0) status.running = true; } // it did not work: the tile says what is
+    }
+    Process {
+        id: status
         running: true
         command: [Quickshell.shellPath("scripts/hyprland/effects.sh"), "gamemode", "status"]
         onExited: code => root.on = code === 0

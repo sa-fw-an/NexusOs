@@ -13,6 +13,7 @@ Singleton {
     property bool downloadRunning: false
     property bool sleepOff: false // server mode: systemd's sleep targets are masked
     Process {
+        id: sleepProc
         running: true
         command: ["systemctl", "show", "-p", "LoadState", "--value", "sleep.target"]
         stdout: StdioCollector { onStreamFinished: root.sleepOff = text.trim() === "masked" }
@@ -21,6 +22,7 @@ Singleton {
     function refresh() {
         packageManagerRunning = false;
         downloadRunning = false;
+        sleepProc.running = true; // server mode may have been switched since
         detectPackageManagerProc.running = false;
         detectPackageManagerProc.running = true;
         detectDownloadProc.running = false;

@@ -81,7 +81,9 @@ Scope {
 
     // Running apps keyed by lower-case app id, in first-seen order
     readonly property var running: {
-        const ignored = (Config.options?.dock.ignoredAppRegexes ?? []).map(p => new RegExp(p, "i"));
+        const ignored = (Config.options?.dock.ignoredAppRegexes ?? []).map(p => {
+            try { return new RegExp(p, "i"); } catch (e) { console.warn("[Dock] ignoredAppRegexes:", e); return null; } // one bad line must not empty the dock
+        }).filter(r => r !== null);
         const map = {};
         const order = [];
         for (const t of ToplevelManager.toplevels.values) {
@@ -328,6 +330,11 @@ Scope {
         target: Appearance.m3colors
         function onDarkmodeChanged() { themeCheckDelay.restart(); }
     }
+    Connections { // an app that was installed meanwhile brings its own icon
+        target: DesktopEntries
+        function onApplicationsChanged() { newApps.restart(); }
+    }
+    Timer { id: newApps; interval: 5000; onTriggered: root.reindexIcons() }
     IpcHandler { // scripts (the icon theme installer) can ask for a re-index: qs -c nexus ipc call dock reindexIcons
         target: "dock"
         function reindexIcons(): string { root.reindexIcons(); return "reindexing"; }
@@ -504,8 +511,10 @@ Scope {
     function start(entry, action) {
         if (entry.runInTerminal)
             Act.launch(["xdg-terminal-exec"].concat(action.command), Translation.tr("Couldn't open %1").arg(entry.name));
-        else
+        else if (entry.workingDirectory || action.command.length === 0)
             action.execute();
+        else // execute() says nothing when the program is not there
+            Act.launch(action.command, Translation.tr("Couldn't open %1").arg(entry.name));
     }
 
     function newWindowAction(appId) {
@@ -615,6 +624,7 @@ Scope {
     }
 
     function quitApp(appKey) {
+        WindowClosings.expect();
         for (const t of (root.running.map[appKey]?.toplevels ?? []))
             t.close();
     }
@@ -626,6 +636,11 @@ Scope {
         showHidden: true
         showDirs: true
         showDotAndDotDot: false
+    }
+    Process { // before the first thing is thrown away there is no such folder: the model then lists the shell's own one, for ever
+        running: true
+        command: ["sh", "-c", '[ -d "$1/files" ] && exit 1; umask 077; mkdir -p "$1/files" "$1/info"', "nexus", root.trashDir.replace(/\/files$/, "")]
+        onExited: code => { if (code === 0) { trashModel.folder = "file:///"; trashModel.folder = "file://" + root.trashDir; } }
     }
     readonly property bool trashFull: trashModel.count > 0
 
@@ -975,7 +990,7 @@ Scope {
             Timer {
                 interval: 2500
                 repeat: true
-                running: win.visible && root.visibleByDefault && root.smartHide && win.seen.length > 0 && !win.engaged && root.drag === null
+                running: win.visible && root.visibleByDefault && root.smartHide && win.seen.length > 0 && !win.engaged && root.drag === null && HyprlandData.screensOn
                 onTriggered: root.askPlaces()
             }
 
@@ -1237,7 +1252,7 @@ Scope {
                     });
                     entries.push({
                         text: Translation.tr("Close"),
-                        action: () => t?.close()
+                        action: () => { WindowClosings.expect(); t?.close(); }
                     });
                 } else if (it.kind === "trash") {
                     entries.push({

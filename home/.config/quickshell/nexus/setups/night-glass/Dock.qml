@@ -22,6 +22,8 @@ Scope {
         target: "dock"
         function reindexIcons(): string { return "ok"; }
         function iconTheme(): string { return ""; }
+        function preview(app: string, live: int): string { return ""; } // it has no window previews
+        function previewState(): string { return "[]"; }
     }
     Variants {
         model: Config.options.dock.enable ? Screens.screens.filter(s => Config.options.dock.showOn !== "primary" || s.name === ActiveScreen.name) : []
@@ -159,6 +161,7 @@ Scope {
                         onContainsMouseChanged: { if (containsMouse) tip.over = cell; else if (tip.over === cell) tip.over = null; }
                         onClicked: mouse => mouse.button === Qt.RightButton ? cell.more() : cell.used()
                     }
+                    Component.onDestruction: if (tip.over === cell) tip.over = null // its app was closed under the pointer
                     Accessible.role: Accessible.Button
                     Accessible.name: cell.name
                     Accessible.onPressAction: cell.used()

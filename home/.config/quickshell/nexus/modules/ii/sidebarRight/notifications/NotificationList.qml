@@ -5,6 +5,7 @@ import qs.services
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Quickshell
 
 Item {
     id: root
@@ -18,7 +19,7 @@ Item {
         anchors.bottomMargin: Appearance.spacing.xs
         clip: true
         spacing: Appearance.spacing.s
-        model: Array.from(Notifications.list).reverse()
+        model: ScriptModel { values: Notifications.list.filter(n => !!n).reverse() } // a new one does not send the list back to the top
         delegate: NotificationCard {
             required property var modelData
             width: ListView.view.width

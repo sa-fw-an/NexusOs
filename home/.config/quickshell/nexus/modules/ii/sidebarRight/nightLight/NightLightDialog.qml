@@ -161,8 +161,9 @@ WindowDialog {
                 leftMargin: 4
                 rightMargin: 4
             }
-            value: root.brightnessMonitor.brightness
-            onMoved: root.brightnessMonitor.setBrightness(value)
+            enabled: root.brightnessMonitor?.available ?? false
+            value: root.brightnessMonitor?.brightness ?? 0
+            onMoved: root.brightnessMonitor?.setBrightness(value)
         }
     }
 

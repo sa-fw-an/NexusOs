@@ -54,6 +54,7 @@ LazyLoader {
 
     component: PanelWindow {
         id: popupWindow
+        screen: root.hoverTarget?.QsWindow.window?.screen ?? null // the screen of the bar, not the one with the focus
         FrameTap { name: "popup" } // perfProbe frame counter
         color: "transparent"
 

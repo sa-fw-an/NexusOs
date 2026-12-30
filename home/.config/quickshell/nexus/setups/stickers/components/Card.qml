@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell.Widgets
 import qs.modules.common
+import qs.modules.common.functions
 import "../theme"
 import "../services"
 
@@ -57,7 +58,7 @@ Item {
                     width: root.widget?.scaledScreenWidth ?? 1920
                     height: root.widget?.scaledScreenHeight ?? 1080
                     readonly property string path: Config.options.background.wallpaperPath
-                    source: Qt.resolvedUrl(/\.(mp4|webm|mkv|avi|mov)$/.test(path) ? Config.options.background.thumbnailPath : path)
+                    source: FileUtils.fileUrl(/\.(mp4|webm|mkv|avi|mov)$/i.test(path) ? Config.options.background.thumbnailPath : path)
                     sourceSize: Qt.size(48, 27)
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true

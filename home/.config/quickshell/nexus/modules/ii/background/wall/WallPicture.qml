@@ -34,6 +34,7 @@ Item {
         anchors.fill: parent
         source: root.source
         sourceSize: Qt.size(480, 480)
+        autoTransform: true // a photo held upright
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: false
@@ -44,6 +45,7 @@ Item {
         width: root.pixels.width; height: root.pixels.height
         source: root.held ? "" : root.source
         sourceSize: root.pixels
+        autoTransform: true
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         retainWhileLoading: true

@@ -4,6 +4,7 @@ import QtQuick
 import qs.services
 import qs.services.core
 import qs.services.dashboard
+import qs.modules.common.widgets.states
 import qs.modules.ii.bar.dashboard
 import ".."
 
@@ -77,6 +78,9 @@ Item {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: mouse => { if (mouse.button === Qt.LeftButton) tile.control.go(); else if (tile.index < 2) root.kind = tile.index === 0 ? "wifi" : "bt"; }
                     }
+                    FocusRing { show: tile.activeFocus }
+                    activeFocusOnTab: ready
+                    Keys.onPressed: event => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key)) { control.go(); event.accepted = true; } }
                     Accessible.role: Accessible.CheckBox
                     Accessible.name: tile.control.name
                     Accessible.checked: tile.control.on
@@ -86,9 +90,9 @@ Item {
         }
         Column {
             width: parent.width
-            Level { title: Translation.tr("Volume"); icon: controls.volumeIcon; value: controls.muted ? 0 : controls.volume; enabled: controls.sound !== null; onTurned: v => { controls.sound.muted = false; controls.sound.volume = v; } onTap: Audio.toggleMute() }
-            Level { title: Translation.tr("Microphone"); readonly property var mic: Audio.mic; icon: mic?.muted ?? true ? "mic_off" : "mic"; value: mic?.muted ?? true ? 0 : Math.min(1, mic.volume); enabled: mic !== null; onTurned: v => { mic.muted = false; mic.volume = v; } onTap: Audio.toggleMicMute() }
-            Level { title: Translation.tr("Brightness"); icon: "sun"; value: controls.monitor?.brightness ?? 0; enabled: controls.monitor?.available ?? true; onTurned: v => controls.monitor?.setBrightness(v) }
+            Level { title: Translation.tr("Volume"); icon: controls.volumeIcon; value: controls.muted ? 0 : controls.volume; enabled: controls.sound !== null; onTurned: v => { Audio.setLevel(controls.sound, v); } onTap: Audio.toggleMute() }
+            Level { title: Translation.tr("Microphone"); readonly property var mic: Audio.mic; icon: mic?.muted ?? true ? "mic_off" : "mic"; value: mic?.muted ?? true ? 0 : mic.volume; enabled: mic !== null; onTurned: v => { Audio.setLevel(mic, v); } onTap: Audio.toggleMicMute() }
+            Level { title: Translation.tr("Brightness"); icon: "sun"; value: controls.monitor?.brightness ?? 0; enabled: controls.monitor?.available ?? false; onTurned: v => controls.monitor?.setBrightness(v) }
         }
     }
 

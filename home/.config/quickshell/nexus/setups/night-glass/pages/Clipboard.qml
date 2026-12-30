@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import qs.services
 import qs.services.dashboard
+import qs.modules.common.act
 import ".."
 
 Item {
@@ -12,9 +13,15 @@ Item {
     onLiveChanged: if (live) { Cliphist.refresh(); search.take(); } else search.text = ""
     readonly property var found: {
         const q = search.text.trim().toLowerCase();
-        return Array.from(Cliphist.entries).map(e => ({ raw: e, id: e.split("\t")[0], text: e.slice(e.indexOf("\t") + 1) })).filter(e => q === "" || e.text.toLowerCase().includes(q));
+        return Array.from(Cliphist.entries).map(e => ({ id: e.split("\t")[0], text: e.slice(e.indexOf("\t") + 1) })).filter(e => q === "" || e.text.toLowerCase().includes(q));
     }
-    function copy(e) { if (!e) return; Quickshell.execDetached(["sh", "-c", 'printf %s "$1" | cliphist decode | wl-copy', "sh", e.raw]); Dashboard.hide(); }
+    // read first, copy then: an entry that is gone from the history must not empty the clipboard
+    function copy(e) {
+        if (!e) return;
+        Act.run(["sh", "-c", 'f=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/nexus-clip.XXXXXX") || exit 1; trap \'rm -f "$f"\' EXIT; cliphist decode "$1" > "$f" 2>/dev/null && [ -s "$f" ] || exit 1; wl-copy < "$f"', "sh", e.id],
+            Translation.tr("Couldn't copy it. The clipboard is unchanged."));
+        Dashboard.hide();
+    }
     Field { id: search; width: parent.width; hint: Translation.tr("Search what you copied"); onAccepted: root.copy(root.found[0]); onDown: if (list.count > 0) { list.currentIndex = 0; list.forceActiveFocus(); } }
     ListView {
         id: list

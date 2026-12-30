@@ -74,7 +74,7 @@ MouseArea {
                         generateThumbnail: false
                         sourcePath: fileModelData.filePath
 
-                        cache: true
+                        cache: false // a picture that was replaced keeps its thumbnail's name
                         fillMode: Image.PreserveAspectCrop
                         clip: true
 
@@ -87,7 +87,6 @@ MouseArea {
                                 thumbnailImage.source = thumbnailImage.thumbnailPath;
                             }
                             function onThumbnailGeneratedFile(filePath) {
-                                if (thumbnailImage.status !== Image.Error) return;
                                 if (Qt.resolvedUrl(thumbnailImage.sourcePath) !== Qt.resolvedUrl(filePath)) return;
                                 thumbnailImage.source = "";
                                 thumbnailImage.source = thumbnailImage.thumbnailPath;

@@ -4,6 +4,7 @@ import Quickshell.Services.Pipewire
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.act
 import qs.modules.settings.components
 
 SettingsPage {
@@ -121,7 +122,7 @@ SettingsPage {
             subtitle: Translation.tr("Plays a short sound on the selected output.")
             SettingsButton {
                 label: Translation.tr("Play sound")
-                onClicked: Quickshell.execDetached(["bash", "-c", "pw-play /usr/share/sounds/freedesktop/stereo/audio-volume-change.oga 2>/dev/null || paplay /usr/share/sounds/freedesktop/stereo/audio-volume-change.oga"])
+                onClicked: Act.run(["bash", "-c", "pw-play /usr/share/sounds/freedesktop/stereo/audio-volume-change.oga 2>/dev/null || paplay /usr/share/sounds/freedesktop/stereo/audio-volume-change.oga"], Translation.tr("Couldn't play the test sound"))
             }
         }
     }
@@ -160,7 +161,7 @@ SettingsPage {
             title: Translation.tr("No apps are playing sound")
         }
         Repeater {
-            model: page.streams
+            model: ScriptModel { values: page.streams } // a slider being dragged stays when another app starts to play
             delegate: VolumeRow {
                 required property var modelData
                 title: Audio.appNodeDisplayName(modelData)

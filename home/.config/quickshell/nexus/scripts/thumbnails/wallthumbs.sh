@@ -61,6 +61,7 @@ total=$(( ${#todo[@]} / 4 ))
 one() {
     local px=$1 p=$2 th=$3 uri=$4 mt=$5 tmp
     tmp="$th.$$.$RANDOM.tmp.png"
+    trap 'rm -f "$tmp"; exit 1' TERM
     if vipsthumbnail "$p" --size "${px}x${px}" -o "$tmp" 2>/dev/null \
         || magick "${p}[0]" -thumbnail "${px}x${px}" "$tmp" 2>/dev/null; then
         # Freedesktop metadata (best effort), then publish atomically
@@ -73,8 +74,13 @@ one() {
 export -f one
 # 2 decoders at most: a thumbnail batch must not light up every core
 jobs=$(( $(nproc) / 2 )); [ "$jobs" -gt 2 ] && jobs=2; [ "$jobs" -lt 1 ] && jobs=1
-n=0
+n=0 job=
+# stopped (another folder was chosen): the decoders stop too. They are a process group of their own for that.
+trap '[ -n "$job" ] && kill -- "-$job" 2>/dev/null; exit 143' TERM INT HUP
+set -m
 printf '%s\0' "${todo[@]}" | xargs -0 -n 4 -P "$jobs" bash -c 'one "$@"' _ "$px" | while read -r line; do
     n=$((n + 1))
     if [ "$progress" = 1 ]; then echo "$line"; echo "PROGRESS $n/$total"; fi
-done
+done &
+job=$(jobs -p)
+wait "$job" 2>/dev/null; wait

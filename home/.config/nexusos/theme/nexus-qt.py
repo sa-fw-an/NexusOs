@@ -50,9 +50,9 @@ def qt6ct():
     ch = (COLOURS or not os.path.exists(scheme)) and write_if_changed(scheme, "[ColorScheme]\nactive_colors=%s\ndisabled_colors=%s\ninactive_colors=%s\n"
                           % (", ".join(active), ", ".join(disabled), ", ".join(active)))
     conf = os.path.join(d, "qt6ct.conf")
-    cp = configparser.RawConfigParser()
+    cp = configparser.RawConfigParser(strict=False, allow_no_value=True, delimiters=("=",))
     cp.optionxform = str
-    cp.read(conf)
+    cp.read(conf, encoding="utf-8")
     if not cp.has_section("Appearance"):
         cp.add_section("Appearance")
     cp.set("Appearance", "color_scheme_path", scheme)
@@ -104,6 +104,7 @@ def qt6ct():
 
 def write_if_changed(path, text):
     """Atomic + durable write (tmp, fsync, rename), skipped when the content is unchanged (no needless app repaint)."""
+    path = os.path.realpath(path)       # a link (dotfiles folder) stays a link
     try:
         if open(path, encoding="utf-8").read() == text:
             return False
@@ -111,17 +112,21 @@ def write_if_changed(path, text):
         pass
     d = os.path.dirname(path); os.makedirs(d, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix="." + os.path.basename(path) + ".", dir=d)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(text); f.flush(); os.fsync(f.fileno())
-    os.chmod(tmp, 0o644)
-    os.replace(tmp, path)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text); f.flush(); os.fsync(f.fileno())
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, path)
+    except BaseException:       # a full disk
+        os.unlink(tmp)
+        raise
     return True
 
 
 def kdeglobals():
     """kdeglobals in ONE configparser pass (was ~30 kwriteconfig6 processes). Darkly reads KColorScheme from it."""
     path = os.path.join(HOME, ".config/kdeglobals")
-    cp = configparser.RawConfigParser(interpolation=None, strict=False)
+    cp = configparser.RawConfigParser(interpolation=None, strict=False, allow_no_value=True, delimiters=("=",))  # "key[$d]", "eDP-1 screen: Width=9"
     cp.optionxform = str
     cp.read(path, encoding="utf-8")
 

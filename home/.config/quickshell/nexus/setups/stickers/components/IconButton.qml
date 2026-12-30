@@ -1,5 +1,6 @@
 // From impasto (github.com/andreumassanet/impasto), components/IconButton.qml. GPL-3.0.
 import QtQuick
+import qs.modules.common.widgets.states
 
 import "../theme"
 
@@ -10,6 +11,7 @@ Rectangle {
     property int iconSize: 13
     property color iconColor: Theme.text
     property bool active: false
+    property string name: ""
     property bool round: false
 
     signal clicked()
@@ -34,6 +36,13 @@ Rectangle {
 
         Behavior on color { ColorAnimation { duration: Theme.durationFast } }
     }
+
+    activeFocusOnTab: true
+    Keys.onPressed: event => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key) && !event.modifiers) { root.clicked(); event.accepted = true } }
+    FocusRing { show: root.activeFocus }
+    Accessible.role: Accessible.Button
+    Accessible.name: root.name
+    Accessible.onPressAction: root.clicked()
 
     MouseArea {
         id: mouse

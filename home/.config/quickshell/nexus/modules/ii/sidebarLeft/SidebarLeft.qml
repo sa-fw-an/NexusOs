@@ -50,7 +50,7 @@ Scope { // Scope
         }
         stdout: StdioCollector {
             onStreamFinished: {
-                pinWithFunnyHyprlandWorkaroundProc.hook(text);
+                pinWithFunnyHyprlandWorkaroundProc.hook?.(text);
             }
         }
     }

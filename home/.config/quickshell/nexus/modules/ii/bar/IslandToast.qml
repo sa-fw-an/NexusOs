@@ -59,7 +59,10 @@ PanelWindow {
     // out of the pill (the morph travels there)
     readonly property real centreX: screenW / 2
     readonly property real capX: Math.max(8, Math.min(screenW - capW - 8, centreX - capW / 2))
-    readonly property real capY: Appearance.sizes.barHeight + 6
+    property bool low: false // over a bar at the bottom
+    readonly property real capY: low ? win.implicitHeight - Appearance.sizes.barHeight - 6 - capH : Appearance.sizes.barHeight + 6
+    // the pill is given in the window of the bar, which ends where this one does at the bottom
+    readonly property real pillY: low ? win.implicitHeight - (Appearance.sizes.barHeight + Appearance.rounding.screenRounding) + win.pillRect.y : win.pillRect.y
     // the surface spans the whole bar width at a fixed height (only the mask follows the capsule), so a
     // pill that moves or changes width while the island is open never resizes / moves the layer surface
     readonly property real winX: 0
@@ -71,11 +74,12 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     exclusiveZone: 0
     anchors {
-        top: true
+        top: !win.low
+        bottom: win.low
         left: true
         right: true
     }
-    implicitHeight: capY + capH + 24
+    implicitHeight: Appearance.sizes.barHeight + 6 + capH + 24
     WlrLayershell.namespace: "noanim"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -133,7 +137,7 @@ PanelWindow {
     Rectangle {
         id: capsule
         x: win.lerp(win.pillRect.x, win.capX, win.p) - win.winX
-        y: win.lerp(win.pillRect.y, win.capY, win.p)
+        y: win.lerp(win.pillY, win.capY, win.p)
         width: Math.max(1, win.lerp(win.pillRect.width, win.animCapW, win.p))
         height: Math.max(1, win.lerp(win.pillRect.height, win.capH, Math.min(1, win.p)))
         radius: win.lerp(win.pillRect.height / 2, Appearance.rounding.card, Math.min(1, win.p)) // bar pill -> card box
@@ -354,6 +358,9 @@ PanelWindow {
             // ---- action chip ----
             Rectangle {
                 id: actionChip
+                Accessible.role: Accessible.Button
+                Accessible.name: actionText.text
+                Accessible.onPressAction: DynamicIsland.runAction()
                 Layout.alignment: Qt.AlignVCenter
                 visible: !!win.shownEv?.action
                 implicitHeight: 28

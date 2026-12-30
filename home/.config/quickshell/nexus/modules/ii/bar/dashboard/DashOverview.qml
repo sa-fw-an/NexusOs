@@ -14,6 +14,7 @@ import qs.modules.ii.background.widgets.kit
 import qs.modules.ii.bar.dashboard.menu
 import qs.modules.ii.bar.dashboard.notifs
 import qs.modules.ii.bar.dashboard.power
+import qs.modules.ii.bar.dashboard.rows
 import qs.modules.ii.bar.dashboard.tiles
 import qs.modules.common.widgets.surface
 import qs.modules.common.effects
@@ -156,7 +157,7 @@ Item {
                             running: true
                             command: ["sh", "-c", 'for f in "$HOME/.face" "$HOME/.face.icon" "/var/lib/AccountsService/icons/$USER"; do [ -s "$f" ] && { printf %s "$f"; exit 0; }; done; exit 1']
                             stdout: StdioCollector { id: faceOut }
-                            onExited: code => { if (code === 0 && faceOut.text) face.source = `file://${faceOut.text}`; }
+                            onExited: code => { if (code === 0 && faceOut.text) face.source = FileUtils.fileUrl(faceOut.text); }
                         }
                         Image {
                             id: face
@@ -265,7 +266,7 @@ Item {
                 id: cal
                 Layout.fillWidth: true
                 Layout.preferredHeight: Appearance.room(290)
-                property date today: clock.date
+                property date today: new Date(clock.date.getFullYear(), clock.date.getMonth(), clock.date.getDate()) // the day only: the clock ticks every second and 42 cells follow this
                 property int monthOffset: 0
                 readonly property date shown: new Date(cal.today.getFullYear(), cal.today.getMonth() + cal.monthOffset, 1)
                 readonly property int firstDow: (cal.shown.getDay() - DateTime.calendarLocale.firstDayOfWeek + 7) % 7
@@ -298,8 +299,8 @@ Item {
                         Repeater {
                             model: [
                                 { icon: "today", tip: Translation.tr("Today"), step: 0 },
-                                { icon: "chevron_left", tip: Translation.tr("Previous month"), step: -1 },
-                                { icon: "chevron_right", tip: Translation.tr("Next month"), step: 1 },
+                                { icon: Translation.rightToLeft ? "chevron_right" : "chevron_left", tip: Translation.tr("Previous month"), step: -1 },
+                                { icon: Translation.rightToLeft ? "chevron_left" : "chevron_right", tip: Translation.tr("Next month"), step: 1 },
                             ]
                             Rectangle {
                                 id: chev
@@ -330,8 +331,10 @@ Item {
                     Grid {
                         id: calGrid
                         activeFocusOnTab: CalendarEvents.any
+                        Accessible.role: Accessible.Table
+                        Accessible.name: `${Translation.tr("Calendar")}, ${Qt.locale().toString(cal.day ?? cal.today, "dddd, d MMMM")}`
                         Keys.onPressed: event => {
-                            const step = { [Qt.Key_Left]: -1, [Qt.Key_Right]: 1, [Qt.Key_Up]: -7, [Qt.Key_Down]: 7 }[event.key];
+                            const step = { [Qt.Key_Left]: -1, [Qt.Key_Right]: 1, [Qt.Key_Up]: -7, [Qt.Key_Down]: 7 }[event.key] * (Translation.rightToLeft && (event.key === Qt.Key_Left || event.key === Qt.Key_Right) ? -1 : 1);
                             if (!step) return;
                             const from = cal.day ?? cal.today;
                             cal.pick(new Date(from.getFullYear(), from.getMonth(), from.getDate() + step));
@@ -434,6 +437,7 @@ Item {
                 FocusRing { parent: weatherCard; show: weatherCard.activeFocus }
                 Accessible.role: Accessible.Button
                 Accessible.name: Translation.tr("Weather")
+                Accessible.onPressAction: weatherCard.act()
                 RowLayout {
                     anchors.fill: parent
                     spacing: Appearance.spacing.m
@@ -663,11 +667,14 @@ Item {
                     }
                 }
             }
+
+            UpdatesRow { Layout.fillWidth: true; visible: Updates.count > 0 && cal.day === null }
         }
 
         // ===== column C =====
         ColumnLayout {
             id: colC
+            enabled: pickerLoader.reveal < 1 // covered by the picker: Tab and Space must not reach what lies under it
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: root.gap
@@ -883,6 +890,7 @@ Item {
                             activeFocusOnTab: nbtn.visible
                             Accessible.role: Accessible.Button
                             Accessible.name: nbtn.entry.name ?? nbtn.entry.tip
+                            Accessible.onPressAction: nbtn.entry.act()
                             Keys.onPressed: event => { if (nbtn.entry.menu && (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier)))) { nbtn.openMenu(); event.accepted = true; } else if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { nbtn.entry.act(); event.accepted = true; } }
                             FocusRing { show: nbtn.activeFocus }
                             PopupToolTip { extraVisibleCondition: nbMouse.containsMouse; text: nbtn.entry.tip; anchorEdges: Edges.Left } // above it lies the power mode strip
@@ -937,14 +945,14 @@ Item {
                 // list / macOS Notification Center collapsed rows): icon, title, app · body. Click runs its default
                 // action, the x (or a middle click) dismisses, "+N" opens the app's group, hover shows the full text.
                 // The viewport is a whole number of rows, so nothing is ever cut.
-                readonly property real minRowH: 40
+                readonly property real minRowH: Appearance.room(40)
                 // rows grow a little (to 48) to use the height that is left, so no empty strip stays under them
                 // with few notices the whole text gets the free height (up to 8 lines)
                 // (counted once the rows have stopped moving: a height that changes during a slide leaves rows over each other)
                 property int settled: 0
                 Timer { id: settleTimer; interval: 450; onTriggered: notifCard.settled = notifList.count }
                 readonly property int bodyLines: !notifList.allFit || notifCard.settled === 0 || notifCard.settled < notifList.count ? 1
-                    : Math.max(1, Math.min(8, Math.floor(((notifList.area + notifList.spacing) / notifCard.settled - notifList.spacing - 27) / 15)))
+                    : Math.max(1, Math.min(8, Math.floor(((notifList.area + notifList.spacing) / notifCard.settled - notifList.spacing - Appearance.room(27)) / Appearance.room(15))))
                 readonly property real rowH: notifList.allFit ? minRowH : Math.max(minRowH, Math.min(Appearance.room(48), Math.floor((notifList.area - (notifList.roomForMore ? 28 : 0) + 4) / notifList.fitRows) - 4))
                 StyledListView { // smooth wheel (end-4 StyledListView)
                     id: notifList
@@ -1005,13 +1013,18 @@ Item {
                         // Delete / Backspace dismisses, Up / Down move between rows
                         activeFocusOnTab: nrow.visible
                         Accessible.role: Accessible.Button
+                        Accessible.onPressAction: nrow.act()
+                        function act() {
+                            if (!nrow.n) return;
+                            if ((nrow.n.actions ?? []).some(a => a.identifier === "default")) Notifications.attemptInvokeAction(nrow.n.notificationId, "default");
+                            else root.showNotifs(nrow.n.notificationId); // nothing to open: its whole text, in the list
+                        }
                         Accessible.name: [nrow.n?.appName ?? "", nrow.n?.summary ?? "", nrow.body].filter(x => x !== "").join(", ")
                         Keys.onPressed: event => {
                             if (!nrow.n) return;
                             const k = event.key;
                             if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) {
-                                if ((nrow.n.actions ?? []).some(a => a.identifier === "default")) Notifications.attemptInvokeAction(nrow.n.notificationId, "default");
-                                else root.showNotifs(nrow.n.notificationId);
+                                nrow.act();
                             } else if (k === Qt.Key_Menu || (k === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
                                 const p = nrow.mapToItem(ctxMenu, 24, nrow.height);
                                 ctxMenu.open(root.notifMenu(nrow.n), p.x, p.y);
@@ -1036,13 +1049,12 @@ Item {
                                 if (!nrow.n) return;
                                 if (ev.button === Qt.RightButton) { const p = mapToItem(ctxMenu, ev.x, ev.y); ctxMenu.open(root.notifMenu(nrow.n), p.x, p.y); return; }
                                 if (ev.button === Qt.MiddleButton) { Notifications.discardNotification(nrow.n.notificationId); return; }
-                                if ((nrow.n.actions ?? []).some(a => a.identifier === "default")) Notifications.attemptInvokeAction(nrow.n.notificationId, "default");
-                                else root.showNotifs(nrow.n.notificationId); // nothing to open: its whole text, in the list
+                                nrow.act();
                             }
                         }
                         Item { // app icon (falls back to a symbol)
                             id: nIcon
-                            x: 8; anchors.verticalCenter: parent.verticalCenter
+                            anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
                             width: 24; height: 24
                             IconImage { id: nImg; anchors.fill: parent; source: nrow.icon; asynchronous: true; visible: nrow.icon !== "" && status !== Image.Error }
                             MaterialSymbol { anchors.centerIn: parent; visible: !nImg.visible; text: nrow.urgent ? "priority_high" : "notifications"; iconSize: 18; color: Appearance.colors.colOnSurfaceVariant }
@@ -1126,6 +1138,7 @@ Item {
                     activeFocusOnTab: visible
                     Accessible.role: Accessible.Button
                     Accessible.name: moreText.text
+                    Accessible.onPressAction: root.showNotifs(-1)
                     Keys.onPressed: event => { if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { root.showNotifs(-1); event.accepted = true; } }
                     FocusRing { show: moreRow.activeFocus }
                     HoverLayer { hovered: moreMouse.containsMouse; pressed: moreMouse.pressed }

@@ -57,7 +57,7 @@ nmcli -s -e no -g 802-11-wireless-security.key-mgmt,802-11-wireless.hidden,802-1
             root.connName = l[0] ?? "";
             const km = (l[1] ?? "").trim();
             root.hidden = (l[2] ?? "").trim() === "yes";
-            root.security = km === "sae" ? "SAE" : km.startsWith("wpa") ? "WPA" : km === "none" && (l[4] ?? "").length ? "WEP" : km === "" ? "nopass" : "WPA";
+            root.security = km === "sae" ? "SAE" : km.startsWith("wpa") ? "WPA" : km === "none" && (l[4] ?? "").length ? "WEP" : km === "" || km === "owe" ? "nopass" : "WPA";
             root.psk = root.security === "WEP" ? (l[4] ?? "") : (l[3] ?? "");
             if (root.security !== "nopass" && root.psk === "") { // polkit refused (not a local session) or agent-owned secret
                 root.error = Translation.tr("Couldn't read the saved password for this network.");

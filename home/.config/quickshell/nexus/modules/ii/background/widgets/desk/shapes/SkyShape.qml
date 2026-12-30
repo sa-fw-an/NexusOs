@@ -17,7 +17,7 @@ Item {
     // Weather.condition / Weather.hasData, shared with the Dashboard and the lock glance
     readonly property bool hasData: Weather.hasData
     readonly property string kind: Weather.condition.kind
-    readonly property string icon: hasData ? Weather.condition.icon : "location_searching"
+    readonly property string icon: hasData ? Weather.condition.icon : Weather.stateIcon
     readonly property var form: {
         if (!hasData) return MaterialShape.Shape.Cookie4Sided;
         switch (k.kind) {
@@ -103,7 +103,7 @@ Item {
         KitText {
             id: place
             anchors.centerIn: parent
-            text: k.hasData ? `${k.w.city}` : "Set a city in Settings › Desktop to pin it"
+            text: Weather.placeName || Translation.tr("Set a city")
             font.pixelSize: Appearance.font.pixelSize.smaller
             font.weight: Font.Medium
             color: Kit.c.colOnSecondaryContainer

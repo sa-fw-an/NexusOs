@@ -51,7 +51,7 @@ Block {
             visible: !root.small
             spacing: 34
             Repeater {
-                model: (Weather.data.days ?? []).slice(0, 3)
+                model: (Weather.data.days ?? []).filter(d => d.ts >= new Date(DateTime.now).setHours(0, 0, 0, 0)).slice(0, 3) // an old reading starts with a day that is over
                 Column {
                     id: day
                     required property var modelData

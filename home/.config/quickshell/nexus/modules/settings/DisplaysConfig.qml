@@ -449,7 +449,7 @@ SettingsPage {
     function tryApply(layout, monitors) {
         if (!page.loaded || page.pending) return;
         page.previous = { layout: page.layoutFromActual(), monitors: page.monitorsFromActual() };
-        page.pending = { layout: page.copy(layout), monitors: page.copy(monitors) };
+        page.pending = { layout: page.copy(layout), monitors: page.copy(monitors), set: page.setKey };
         page.trying = true;
         page.keepAfter = false;
         page.step(["hyprctl", "eval", page.applyLua(page.pending.layout, page.pending.monitors)], page.tryDone);
@@ -502,8 +502,8 @@ SettingsPage {
         const st = page.copy(page.saved);
         st.monitors = Object.assign({}, st.monitors ?? {}, p.monitors);
         st.layouts = st.layouts ?? {};
-        const primaryBefore = st.layouts[page.setKey]?.primary;
-        st.layouts[page.setKey] = p.layout;
+        const primaryBefore = st.layouts[p.set]?.primary;
+        st.layouts[p.set] = p.layout; // a display may have been plugged in during the countdown
         page.saved = st;
         page.pending = null;
         page.settling = true;
@@ -736,6 +736,28 @@ SettingsPage {
                             Behavior on height { Anim { type: Anim.StandardSmall } }
                             Behavior on opacity { Anim { type: Anim.DefaultEffects } }
                             Behavior on border.color { CAnim { baseDuration: Appearance.animation.motion.defaultEffects } }
+
+                            // Space or Enter selects it, the arrows move it to that side of the others
+                            activeFocusOnTab: visible
+                            Accessible.role: Accessible.Button
+                            Accessible.name: `${tile.o.number}  ${tile.o.label}` + (tile.r.on ? "" : ", " + Translation.tr("Off"))
+                            Accessible.onPressAction: page.selectedKey = tile.o.key
+                            Keys.onPressed: event => {
+                                const far = { [Qt.Key_Left]: [-1, 0], [Qt.Key_Right]: [1, 0], [Qt.Key_Up]: [0, -1], [Qt.Key_Down]: [0, 1] }[event.key];
+                                if (far && tile.movable) page.moveTo(tile.o.key, tile.r.x + far[0] * 100000, tile.r.y + far[1] * 100000);
+                                else if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key)) page.selectedKey = tile.o.key;
+                                else return;
+                                event.accepted = true;
+                            }
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.margins: -3
+                                visible: tile.activeFocus
+                                color: "transparent"
+                                radius: tile.radius + 3
+                                border.width: 2
+                                border.color: Appearance.colors.colFocus
+                            }
 
                             // number (top left)
                             Rectangle {

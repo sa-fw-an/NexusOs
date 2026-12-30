@@ -15,6 +15,7 @@ Card {
     readonly property var data_: Weather.data
     readonly property bool ready_: Weather.hasData
     readonly property var hours: (root.data_?.hours ?? []).filter(h => h.ts > DateTime.now.getTime()).slice(0, 6)
+    function iconAt(h: var): var { const at = new Date(h.ts); return Weather.conditionFor(Weather.kindOf(h.code), Weather.nightAt(at.getHours() * 60 + at.getMinutes())); }
     readonly property string rain: {
         const h = root.data_?.hours?.filter(q => q.ts <= DateTime.now.getTime()).pop() ?? root.data_?.hours?.[0];
         return h ? `${h.rain}%` : "--";
@@ -110,7 +111,7 @@ Card {
                         width: parent.width / Math.max(1, root.hours.length)
                         spacing: 3
                         Word { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.locale().toString(new Date(parent.modelData.ts), (Config.options.time.format ?? "").toUpperCase().includes("AP") ? "h AP" : "hh:mm"); font.pixelSize: Appearance.cardPx(12); opacity: 0.9 }
-                        MaterialSymbol { anchors.horizontalCenter: parent.horizontalCenter; text: Weather.conditionFor(Weather.kindOf(parent.modelData.code), false).icon; iconSize: 24; fill: 1; color: Appearance.colors.colPrimary }
+                        MaterialSymbol { anchors.horizontalCenter: parent.horizontalCenter; text: root.iconAt(parent.modelData).icon; iconSize: 24; fill: 1; color: Appearance.colors.colPrimary }
                         Word { anchors.horizontalCenter: parent.horizontalCenter; text: parent.modelData.temp; font.pixelSize: Appearance.cardPx(14); font.weight: Font.DemiBold }
                     }
                 }

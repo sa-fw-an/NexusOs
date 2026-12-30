@@ -16,7 +16,7 @@ Card {
     StyledText {
         visible: root.title !== ""
         // Terminal (boxFrames): btop-style title on the top border in the accent colour
-        x: Appearance.style.boxFrames ? 10 : root.titleX
+        anchors { left: parent.left; leftMargin: Appearance.style.boxFrames ? 10 : root.titleX }
         y: Appearance.style.boxFrames ? -height / 2 : 14
         text: Appearance.style.boxFrames ? `┤ ${root.title.toLowerCase()} ├` : root.title
         color: Appearance.style.boxFrames ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1

@@ -114,11 +114,11 @@ Item {
             x: -8
             spacing: 4
 
-            IconButton { visible: root.face === "media"; round: true; icon: "󰒮"; iconSize: 17; enabled: MediaService.canPrevious; onClicked: MediaService.previous() }
-            IconButton { visible: root.face === "media"; round: true; icon: MediaService.playing ? "󰏤" : "󰐊"; iconSize: 22; onClicked: MediaService.toggle() }
-            IconButton { visible: root.face === "media"; round: true; icon: "󰒭"; iconSize: 17; enabled: MediaService.canNext; onClicked: MediaService.next() }
-            IconButton { visible: root.face === "timer"; round: true; icon: TimerService.paused ? "󰐊" : "󰏤"; iconSize: 22; onClicked: TimerService.toggle() }
-            IconButton { visible: root.face === "timer"; round: true; icon: "󰑐"; iconSize: 17; onClicked: TimerService.cancel() }
+            IconButton { visible: root.face === "media"; round: true; icon: "󰒮"; name: Tr.t("Previous"); iconSize: 17; enabled: MediaService.canPrevious; onClicked: MediaService.previous() }
+            IconButton { visible: root.face === "media"; round: true; icon: MediaService.playing ? "󰏤" : "󰐊"; name: MediaService.playing ? Tr.t("Pause") : Tr.t("Play"); iconSize: 22; onClicked: MediaService.toggle() }
+            IconButton { visible: root.face === "media"; round: true; icon: "󰒭"; name: Tr.t("Next"); iconSize: 17; enabled: MediaService.canNext; onClicked: MediaService.next() }
+            IconButton { visible: root.face === "timer"; round: true; icon: TimerService.paused ? "󰐊" : "󰏤"; name: TimerService.action; iconSize: 22; onClicked: TimerService.toggle() }
+            IconButton { visible: root.face === "timer"; round: true; icon: "󰑐"; name: Tr.t("Reset"); iconSize: 17; onClicked: TimerService.cancel() }
         }
     }
 

@@ -34,7 +34,8 @@ function sunTimes(date, lat, lon) { // NOAA approximation; null in polar day/nig
     var cosH = (Math.cos(90.833 * rad) - Math.sin(lat * rad) * Math.sin(decl)) / (Math.cos(lat * rad) * Math.cos(decl));
     if (cosH > 1 || cosH < -1) return null;
     var ha = Math.acos(cosH) / rad;
-    var utcMidnight = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+    var utcMidnight = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
+        - Math.round((-date.getTimezoneOffset() - 4 * lon) / 1440) * 86400000; // Apia, Tonga: the clock is a day ahead of the sun
     return { sunrise: new Date(utcMidnight + (720 - 4 * (lon + ha) - eqt) * 60000),
              sunset: new Date(utcMidnight + (720 - 4 * (lon - ha) - eqt) * 60000) };
 }

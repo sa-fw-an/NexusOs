@@ -12,7 +12,7 @@ import Quickshell
 import Quickshell.Bluetooth
 import qs.modules.common.act
 
-// The Dashboard's quick toggles, in the user's order (TileCatalog). Two rows show; more scroll by whole rows, so the
+// The Dashboard's quick toggles, in the user's order (TileCatalog). Three rows show; more scroll by whole rows, so the
 // notifications below keep their room. Arrow keys move between tiles (GNOME Quick Settings grid).
 Item {
     id: root
@@ -21,7 +21,7 @@ Item {
     readonly property int gap: Appearance.spacing.s
     readonly property int tileH: Appearance.room(56)
     readonly property int rows: Math.ceil(TileCatalog.ids.length / 2)
-    readonly property int shownRows: Math.min(2, root.rows)
+    readonly property int shownRows: Math.min(3, root.rows)
     implicitHeight: root.shownRows > 0 ? root.shownRows * (root.tileH + root.gap) - root.gap : 0
 
     // a tile's action needs the screen: close the Dashboard first, act once it is gone (this item is gone by then too)
@@ -46,7 +46,7 @@ Item {
         height: root.height + (root.shownRows > 0 ? root.gap : 0)
         cellWidth: width / 2
         cellHeight: root.tileH + root.gap
-        interactive: root.rows > 2
+        interactive: root.rows > 3
         clip: interactive
         snapMode: GridView.SnapToRow
         boundsBehavior: Flickable.StopAtBounds
@@ -70,7 +70,8 @@ Item {
                 function onMenuRequested(x, y) { root.openMenu(root.tileMenu(cell.modelData), cell.item, x, y); }
             }
             Keys.onPressed: event => {
-                const step = ({ [Qt.Key_Left]: -1, [Qt.Key_Right]: 1, [Qt.Key_Up]: -2, [Qt.Key_Down]: 2 })[event.key] ?? 0;
+                const on = Translation.rightToLeft ? -1 : 1;
+                const step = ({ [Qt.Key_Left]: -on, [Qt.Key_Right]: on, [Qt.Key_Up]: -2, [Qt.Key_Down]: 2 })[event.key] ?? 0;
                 const to = step !== 0 ? grid.itemAtIndex(cell.index + step)?.item : null;
                 if (!to) return;
                 to.forceActiveFocus(Qt.TabFocusReason);

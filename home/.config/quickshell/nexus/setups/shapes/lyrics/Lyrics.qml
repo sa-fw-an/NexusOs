@@ -2,7 +2,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
-import Quickshell.Io
+import qs.modules.common.request
 import qs.services
 
 // The lines of the song that plays and the one that is sung now. Asked for only while a view shows them (users > 0).
@@ -58,7 +58,7 @@ Singleton {
 
     function ask(): void {
         if (root.users <= 0 || root.song === root.loaded) return;
-        fetcher.running = false;
+        fetcher.cancel();
         next.stop();
         root.lines = [];
         root.current = -1;
@@ -67,22 +67,19 @@ Singleton {
         root.status = "loading";
         root.askedAt = Date.now();
         fetcher.song = root.song;
-        fetcher.command = ["timeout", "60", "python3", Quickshell.shellPath("setups/shapes/lyrics/lyrics.py"),
-            `${Quickshell.env("HOME")}/.cache/nexus/lyrics`, root.title, root.artist, String(Math.floor(root.player?.length ?? 0))];
-        fetcher.running = true;
+        fetcher.ask(["timeout", "60", "python3", Quickshell.shellPath("setups/shapes/lyrics/lyrics.py"),
+            `${Quickshell.env("HOME")}/.cache/nexus/lyrics`, root.title, root.artist, String(Math.floor(root.player?.length ?? 0))]);
     }
-    Process {
+    Request {
         id: fetcher
         property string song: ""
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (fetcher.song !== root.song) return;
-                let l = [];
-                try { l = JSON.parse(text); } catch (e) {}
-                root.lines = l;
-                root.status = l.length > 0 ? "ok" : "missing";
-                root.read();
-            }
+        onAnswered: text => {
+            if (fetcher.song !== root.song) return;
+            let l = [];
+            try { l = JSON.parse(text); } catch (e) {}
+            root.lines = l;
+            root.status = l.length > 0 ? "ok" : "missing";
+            root.read();
         }
     }
     Timer { id: soon; interval: 200; onTriggered: root.ask() } // title and artist change one after the other

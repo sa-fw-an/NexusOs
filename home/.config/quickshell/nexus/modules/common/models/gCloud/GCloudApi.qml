@@ -23,6 +23,12 @@ NestableObject {
     }
 
     function handleApiOutput(out: string): bool {
+        if (out.trim() === "") { // curl got no answer
+            root.state = GCloudApi.State.Error;
+            root.errorMessage = "No answer from Google Cloud. Is there a connection?";
+            root.error(root.errorMessage);
+            return false;
+        }
         try {
             root.outputData = JSON.parse(out);
             if (outputData.error) {

@@ -143,7 +143,7 @@ Item {
                         Anim { running: true; target: mark; property: "opacity"; from: 0; to: 1; type: Anim.DefaultEffects }
                     }
                 }
-                Key { id: go; anchors { right: parent.right; rightMargin: 7; verticalCenter: parent.verticalCenter } implicitWidth: 38; implicitHeight: 38; icon: "arrow_forward"; name: Translation.tr("Unlock"); on: root.lock.length > 0; onPressed: root.lock.submit() }
+                Key { activeFocusOnTab: false; id: go; anchors { right: parent.right; rightMargin: 7; verticalCenter: parent.verticalCenter } implicitWidth: 38; implicitHeight: 38; icon: "arrow_forward"; name: Translation.tr("Unlock"); on: root.lock.length > 0; onPressed: root.lock.submit() }
             }
             Words {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -177,9 +177,9 @@ Item {
                 Row {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 4
-                    Key { icon: "skip_previous"; name: Translation.tr("Previous"); bare: true; enabled: rail.media?.canPrevious ?? false; onPressed: root.lock.previousSong() }
-                    Key { icon: rail.media?.playing ? "pause" : "play_arrow"; name: rail.media?.playing ? Translation.tr("Pause") : Translation.tr("Play"); on: true; onPressed: root.lock.toggleSong() }
-                    Key { icon: "skip_next"; name: Translation.tr("Next"); bare: true; enabled: rail.media?.canNext ?? false; onPressed: root.lock.nextSong() }
+                    Key { activeFocusOnTab: false; icon: "skip_previous"; name: Translation.tr("Previous"); bare: true; enabled: rail.media?.canPrevious ?? false; onPressed: root.lock.previousSong() }
+                    Key { activeFocusOnTab: false; icon: rail.media?.playing ? "pause" : "play_arrow"; name: rail.media?.playing ? Translation.tr("Pause") : Translation.tr("Play"); on: true; onPressed: root.lock.toggleSong() }
+                    Key { activeFocusOnTab: false; icon: "skip_next"; name: Translation.tr("Next"); bare: true; enabled: rail.media?.canNext ?? false; onPressed: root.lock.nextSong() }
                 }
             }
             Row {
@@ -207,7 +207,7 @@ Item {
                     Icon { anchors.verticalCenter: parent.verticalCenter; text: root.lock.battery?.charging ? "bolt" : root.lock.battery?.plugged ? "power" : Icons.getBatteryIcon(root.lock.battery?.percent ?? 0); size: 19; color: parent.tone }
                     Words { anchors.verticalCenter: parent.verticalCenter; text: `${root.lock.battery?.percent ?? 0}%`; figures: true; size: 14 / Look.k; color: parent.tone }
                 }
-                Key { id: powerKey; anchors.verticalCenter: parent.verticalCenter; implicitWidth: 40; implicitHeight: 40; icon: "power_settings_new"; name: Translation.tr("Power"); on: root.lock.powerOpen || root.lock.powerFocus || root.lock.action !== ""; onPressed: root.lock.openPower() }
+                Key { activeFocusOnTab: false; id: powerKey; anchors.verticalCenter: parent.verticalCenter; implicitWidth: 40; implicitHeight: 40; icon: "power_settings_new"; name: Translation.tr("Power"); on: root.lock.powerOpen || root.lock.powerFocus || root.lock.action !== ""; onPressed: root.lock.openPower() }
             }
         }
     }

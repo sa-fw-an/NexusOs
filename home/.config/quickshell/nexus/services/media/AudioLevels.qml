@@ -72,7 +72,7 @@ Singleton {
     }
     Process {
         id: lister
-        command: ["pactl", "-f", "json", "list", "sink-inputs"]
+        command: ["timeout", "5", "pactl", "-f", "json", "list", "sink-inputs"]
         stdout: StdioCollector {
             onStreamFinished: {
                 let list = [];

@@ -178,6 +178,7 @@ Rectangle {
             activeFocusOnTab: true
             Accessible.role: Accessible.Link
             Accessible.name: moreLink.page
+            Accessible.onPressAction: moreLink.act()
             Keys.onPressed: event => { if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { moreLink.act(); event.accepted = true; } }
             FocusRing { show: moreLink.activeFocus }
         }

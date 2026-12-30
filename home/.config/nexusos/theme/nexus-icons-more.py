@@ -5,7 +5,7 @@ More2, ... one per theme of the old chain) holds only the names our own themes l
 app sees the icons of the home folder but /usr/share is its own, and an updated pack leaves no broken links. On btrfs they share
 the space. The picture stays the same in every program: the themes are asked in the old order, and the folders keep their order
 (GTK takes the last of two that fit equally well; Qt goes by the order in the icon cache); only neighbours that differ in nothing but the kind become one."""
-import configparser, fcntl, hashlib, os, shutil, struct, subprocess, sys
+import configparser, fcntl, hashlib, os, shutil, struct, subprocess, sys, time
 KEYS = ("Size", "Scale", "Type", "MinSize", "MaxSize", "Threshold", "Context")
 
 
@@ -215,7 +215,7 @@ def main():
     todo = [(os.path.join(base, f"{name}-More-{m}"), own, inh.split(",")) for m, own, inh in (a.split("=") for a in sys.argv[3:])]
     if any(read(roots, own) is None for _, own, _ in todo):
         return 1
-    now = "".join(stamp(roots, inh, own) for _, own, inh in todo)
+    look = lambda: "".join(stamp(roots, inh, own) for _, own, inh in todo)
     def fresh(out):
         try:
             with open(os.path.join(out, ".stamp")) as f:
@@ -223,8 +223,24 @@ def main():
         except OSError:
             return False
     fronts = [(out.replace("-More-", "-Own-"), own) for out, own, _ in todo]
-    if all(fresh(out) for out, *_ in todo + fronts):
-        return 0
+    # nexus-icons.path does not watch while we run: a pack that changed meanwhile is seen here
+    for left in range(4, -1, -1):
+        now = look()
+        if all(fresh(out) for out, *_ in todo + fronts):
+            return 0
+        try:
+            make(roots, todo, fronts, now)
+        except OSError:     # files went away under us
+            if not left or look() == now:
+                raise
+        if left and look() != now:
+            time.sleep(3)
+    if look() != now:
+        print("NexusOS icons: the icon packs keep changing; the next run builds them again", file=sys.stderr)
+    return 0
+
+
+def make(roots, todo, fronts, now):
     made = []
     for (front_, _), (out, own, inh) in zip(fronts, todo):
         parts, rest = want = plan(roots, own, inh); parts = parts or [[]]
@@ -241,7 +257,6 @@ def main():
         while os.path.lexists(o := out.replace("-More-", f"-More{i}-")):        # from a chain that was longer
             subprocess.run(["rm", "-rf", "--", o], check=True); i += 1
         front(front_, roots, own, os.path.basename(out) + ",hicolor", now); made.append((names, want))
-    return 0
 
 
 if __name__ == "__main__":

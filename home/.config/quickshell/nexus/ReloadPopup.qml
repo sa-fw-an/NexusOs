@@ -4,6 +4,7 @@ import qs.modules.common.effects
 import Quickshell
 import Quickshell.Wayland
 import qs.modules.common
+import qs.services
 
 Scope {
 	id: root
@@ -92,7 +93,7 @@ Scope {
 						font.family: Appearance.font.family.title
 						font.pixelSize: Appearance.font.pixelSize.large
 						font.weight: Font.Medium
-						text: root.failed ? "Shell reload failed" : "Shell reloaded"
+						text: root.failed ? Translation.tr("Shell reload failed") : Translation.tr("Shell reloaded")
 						color: failed ? Appearance.colors.colOnErrorContainer : Appearance.colors.colOnLayer0
 					}
 
@@ -101,6 +102,9 @@ Scope {
 						font.family: Appearance.font.family.monospace
 						font.pixelSize: Appearance.font.pixelSize.smallie
 						text: root.errorString
+						textFormat: Text.PlainText // it may quote code with < and >
+						wrapMode: Text.Wrap
+						Layout.maximumWidth: (popup.screen?.width ?? 1280) - 100
 						color: failed ? Appearance.colors.colOnErrorContainer : Appearance.colors.colOnLayer0
 						// When visible is false, it also takes up no space.
 						visible: root.errorString != ""

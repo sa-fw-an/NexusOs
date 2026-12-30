@@ -31,7 +31,7 @@ Process {
 
     stdout: StdioCollector {
         onStreamFinished: {
-            const path = text.split("\n")[0].trim();
+            const path = text.replace(/\n+$/, ""); // a name may end in a space or hold a new line
             if (path.length > 0) root.accepted(path);
         }
     }

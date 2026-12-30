@@ -1,5 +1,6 @@
 // From impasto (github.com/andreumassanet/impasto), bar/island/NetworkDetail.qml. GPL-3.0.
 import QtQuick
+import qs.modules.common.widgets.states
 import QtQuick.Layouts
 import "../theme"
 import "../components"
@@ -29,6 +30,13 @@ Rectangle {
 
     Behavior on height { NumberAnimation { duration: Theme.durationFast; easing.type: Theme.easing } }
     Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+
+    activeFocusOnTab: true
+    Keys.onPressed: event => { if (root.activeFocus && [Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key) && !event.modifiers) { root.clicked(); event.accepted = true } }
+    FocusRing { show: root.activeFocus }
+    Accessible.role: Accessible.Button
+    Accessible.name: [root.name, root.note].filter(t => t).join(", ")
+    Accessible.onPressAction: root.clicked()
 
     MouseArea {
         id: mouse

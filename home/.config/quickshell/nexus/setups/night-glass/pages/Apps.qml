@@ -5,6 +5,7 @@ import Quickshell
 import qs.services
 import qs.services.dashboard
 import qs.modules.common.act
+import qs.modules.common.functions
 import qs.modules.common.themeicons
 import ".."
 
@@ -51,7 +52,7 @@ Item {
             width: grid.cellWidth; height: grid.cellHeight
             Rectangle { anchors { fill: parent; margins: 3 } radius: Look.card; color: cell.marked ? Look.fillHover : "transparent" }
             Rectangle { visible: picture.status !== Image.Ready; x: (parent.width - 46) / 2; y: 14; width: 46; height: 46; radius: 14; color: Look.fillHover; Words { anchors.centerIn: parent; text: cell.modelData.name.charAt(0).toUpperCase(); size: 20 } }
-            Image { id: picture; x: (parent.width - 46) / 2; y: 14; width: 46; height: 46; sourceSize: Qt.size(92, 92); asynchronous: true; source: (cell.modelData.icon ?? "").startsWith("/") ? "file://" + cell.modelData.icon : ThemeIcons.path(cell.modelData.icon, true) }
+            Image { id: picture; x: (parent.width - 46) / 2; y: 14; width: 46; height: 46; sourceSize: Qt.size(92, 92); asynchronous: true; source: (cell.modelData.icon ?? "").startsWith("/") ? FileUtils.fileUrl(cell.modelData.icon) : ThemeIcons.path(cell.modelData.icon, true) }
             Words { y: 68; x: 8; width: parent.width - 16; horizontalAlignment: Text.AlignHCenter; text: cell.modelData.name; size: 12.5; color: cell.marked ? Look.ink : Look.second }
             MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.launch(cell.modelData) }
             Accessible.role: Accessible.Button

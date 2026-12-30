@@ -47,8 +47,8 @@ Page {
                 onClicked: root.away = 0
             }
         }
-        IconButton { icon: "󰅁"; iconSize: 16; onClicked: root.away-- }
-        IconButton { icon: "󰅂"; iconSize: 16; onClicked: root.away++ }
+        IconButton { icon: "󰅁"; name: Tr.t("Previous month"); iconSize: 16; onClicked: root.away-- }
+        IconButton { icon: "󰅂"; name: Tr.t("Next month"); iconSize: 16; onClicked: root.away++ }
     }
 
     MonthGrid {
@@ -105,6 +105,7 @@ Page {
             IconButton {
                 visible: CalendarEvents.canJoin(event.modelData)
                 icon: "󰕧"
+                name: Tr.t("Join the video call")
                 iconSize: 16
                 onClicked: CalendarEvents.join(event.modelData)
             }

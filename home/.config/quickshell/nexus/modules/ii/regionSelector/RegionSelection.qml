@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import qs.modules.common
+import qs.modules.common.act
 import qs.modules.common.utils
 import qs.modules.common.functions
 import qs.modules.common.widgets
@@ -21,7 +22,7 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.namespace: "quickshell:regionSelector"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: root.phase === RegionSelection.Phase.Post ? WlrKeyboardFocus.None : WlrKeyboardFocus.OnDemand
     exclusionMode: ExclusionMode.Ignore
     anchors {
         left: true
@@ -149,7 +150,7 @@ PanelWindow {
     property real targetedRegionWidth: 0
     property real targetedRegionHeight: 0
     function targetedRegionValid() {
-        return (root.targetedRegionX >= 0 && root.targetedRegionY >= 0)
+        return root.targetedRegionWidth > 0 && root.targetedRegionHeight > 0 // a window may start left of the screen
     }
     function setRegionToTargeted() {
         const padding = Config.options.regionSelector.targetRegions.selectionPadding; // room for the border, which is cut off otherwise
@@ -218,19 +219,26 @@ PanelWindow {
         screenshotDir: root.screenshotDir
         screenshotPath: root.screenshotPath
         onExited: (exitCode, exitStatus) => {
-            if (root.enableContentRegions) imageDetectionProcess.running = true;
+            root.frozen = exitCode === 0;
+            if (!root.frozen && !root.isRecording) { // the file still has the picture from last time
+                Act.say(Translation.tr("Screenshot failed"), Translation.tr("The picture could not be written."));
+                root.dismiss();
+                return;
+            }
+            if (root.frozen && root.enableContentRegions) imageDetectionProcess.running = true;
             root.preparationDone = !checkRecordingProc.running;
         }
     }
     property bool isRecording: root.action === RegionSelection.SnipAction.Record || root.action === RegionSelection.SnipAction.RecordWithSound
+    property bool frozen: false // there is a new picture of the screen
     property bool recordingShouldStop: false
     Process {
         id: checkRecordingProc
         running: isRecording
         command: ["pidof", "wf-recorder"]
         onExited: (exitCode, exitStatus) => {
+            root.recordingShouldStop = (exitCode === 0); // first: the next line acts on it
             root.preparationDone = !screenshotProc.running
-            root.recordingShouldStop = (exitCode === 0);
         }
     }
     property bool preparationDone: false
@@ -294,10 +302,9 @@ PanelWindow {
     // the toolbar's timer applies to whichever button is used
     function act(kind) { root.delay > 0 ? root.startTimer(kind) : root.shoot(kind, 0); }
     function clampRegion() {
-        root.regionX = Math.max(0, Math.min(root.regionX, root.screen.width - 1));
-        root.regionY = Math.max(0, Math.min(root.regionY, root.screen.height - 1));
-        root.regionWidth = Math.max(0, Math.min(root.regionWidth, root.screen.width - root.regionX));
-        root.regionHeight = Math.max(0, Math.min(root.regionHeight, root.screen.height - root.regionY));
+        const x = Math.max(0, root.regionX), y = Math.max(0, root.regionY);
+        root.setRegion(x, y, Math.max(0, Math.min(root.regionX + root.regionWidth, root.screen.width) - x),
+            Math.max(0, Math.min(root.regionY + root.regionHeight, root.screen.height) - y));
     }
     function selectScreen() { root.regionX = 0; root.regionY = 0; root.regionWidth = root.screen.width; root.regionHeight = root.screen.height; }
     function selectWindow() {
@@ -322,11 +329,14 @@ PanelWindow {
             : `magick ${root.q(root.screenshotPath)} -crop ${root.pxW}x${root.pxH}+${Math.round(root.regionX * root.monitorScale)}+${Math.round(root.regionY * root.monitorScale)} +repage ${outQ}`;
         const title = kind === "save" ? Translation.tr("Screenshot saved") : Translation.tr("Screenshot copied");
         const sub = `${root.pxW} × ${root.pxH}` + (saveDir !== "" ? "  ·  " + (ownDir || Translation.tr("Pictures/Screenshots")) : "");
+        const editor = Config.options.regionSelector.annotation.useSatty ? "satty" : "swappy";
+        // without a folder the pictures lie in memory: the last 5 stay, for their notifications
+        const tidy = saveDir !== "" ? "" : `ls -1t ${root.q(root.screenshotDir)}/shot-*.png | tail -n +6 | xargs -r -d '\\n' rm -f; `;
         const then = kind === "edit"
-            ? `swappy -f ${outQ}`
+            ? `if command -v ${editor} >/dev/null; then ${editor} -f ${outQ}; else "$HOME/.local/bin/nexus-do" --say ${root.q(Translation.tr("Couldn't edit the screenshot"))} ${root.q(Translation.tr("%1 isn't installed.").arg(editor))}; fi`
             // image + file hint -> a popup card with the thumbnail and Open / Edit / Show in Files / Delete (Notifications.nexusActions)
             : `t=${root.q(title)}; wl-copy < ${outQ} || ${kind === "save" ? "true" : `t=${root.q(Translation.tr("The screenshot was not copied"))}`}; notify-send -a ${root.q(Translation.tr("Screenshot"))} -i ${outQ} -h string:image-path:${outQ} -h string:x-nexus-file:${outQ} "$t" ${root.q(sub)}`;
-        CaptureFlow.start(wait, root.screen.name, ["bash", "-c", `if mkdir -p "$(dirname ${outQ})" && ${grab}; then rm -f ${root.q(root.screenshotPath)}; ${then}; `
+        CaptureFlow.start(wait, root.screen.name, ["bash", "-c", `if mkdir -p "$(dirname ${outQ})" && ${grab}; then rm -f ${root.q(root.screenshotPath)}; ${tidy}${then}; `
             + `else notify-send -a ${root.q(Translation.tr("Screenshot"))} ${root.q(Translation.tr("Screenshot failed"))} ${root.q(Translation.tr("The picture could not be written."))}; fi`]);
         root.dismiss();
     }
@@ -340,11 +350,7 @@ PanelWindow {
             return;
         }
 
-        // Clamp region to screen bounds
-        root.regionX = Math.max(0, Math.min(root.regionX, root.screen.width - root.regionWidth));
-        root.regionY = Math.max(0, Math.min(root.regionY, root.screen.height - root.regionHeight));
-        root.regionWidth = Math.max(0, Math.min(root.regionWidth, root.screen.width - root.regionX));
-        root.regionHeight = Math.max(0, Math.min(root.regionHeight, root.screen.height - root.regionY));
+        root.clampRegion();
 
         // Adjust action
         if (root.action === RegionSelection.SnipAction.Copy || root.action === RegionSelection.SnipAction.Edit) {
@@ -405,7 +411,7 @@ PanelWindow {
 
     Image { // For freezing: the grim capture (physical pixels) scaled to the output
         anchors.fill: parent
-        source: root.preparationDone ? "file://" + root.screenshotPath : ""
+        source: root.preparationDone && root.frozen && root.phase !== RegionSelection.Phase.Post ? "file://" + root.screenshotPath : ""
         cache: false
         smooth: true
         visible: root.phase === RegionSelection.Phase.Select || root.phase === RegionSelection.Phase.Review
@@ -824,6 +830,16 @@ PanelWindow {
                         width: sep ? 9 : btnRow.implicitWidth + 24
                         height: 40
                         anchors.verticalCenter: parent.verticalCenter
+                        Accessible.role: btn.sep ? Accessible.Separator : Accessible.Button
+                        Accessible.name: btn.modelData.label ?? ""
+                        Accessible.onPressAction: btn.press()
+                        function press() {
+                            const id = btn.modelData.id;
+                            if (id === "copy" || id === "save" || id === "edit") root.act(id);
+                            else if (id === "window") root.selectWindow();
+                            else if (id === "screen") root.selectScreen();
+                            else if (id === "timer") root.startTimer(root.primaryKind);
+                        }
                         Rectangle {
                             visible: btn.sep
                             anchors.centerIn: parent
@@ -864,13 +880,7 @@ PanelWindow {
                             enabled: !btn.sep
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                const id = btn.modelData.id;
-                                if (id === "copy" || id === "save" || id === "edit") root.act(id);
-                                else if (id === "window") root.selectWindow();
-                                else if (id === "screen") root.selectScreen();
-                                else if (id === "timer") root.startTimer(root.primaryKind);
-                            }
+                            onClicked: btn.press()
                         }
                         StyledToolTip {
                             visible: btnMouse.containsMouse && !btn.sep

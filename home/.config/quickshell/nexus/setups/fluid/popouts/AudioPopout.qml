@@ -15,11 +15,11 @@ Column {
     PwObjectTracker { objects: Audio.outputDevices.concat(Audio.inputDevices) }
 
     Heading { text: Translation.tr("Output device") }
-    Devices { model: Audio.outputDevices.slice(0, 6); current: Audio.sink; onPicked: node => Audio.setDefaultSink(node) }
+    Devices { model: Audio.outputDevices; current: Audio.sink; onPicked: node => Audio.setDefaultSink(node) }
     Hint { visible: Audio.outputDevices.length === 0; text: Translation.tr("No output device") }
     Item { width: 1; height: 6 }
     Heading { text: Translation.tr("Input device") }
-    Devices { model: Audio.inputDevices.slice(0, 6); current: Audio.source; onPicked: node => Audio.setDefaultSource(node) }
+    Devices { model: Audio.inputDevices; current: Audio.source; onPicked: node => Audio.setDefaultSource(node) }
     Hint { visible: Audio.inputDevices.length === 0; text: Translation.tr("No microphone") }
     Item { width: 1; height: 6 }
     Heading {

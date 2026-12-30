@@ -1,6 +1,7 @@
 import QtQuick
 import qs.modules.common
 import qs.modules.common.motion
+import qs.modules.common.widgets.states
 
 // A round or capsule key.
 Rectangle {
@@ -37,6 +38,9 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
         onClicked: mouse => mouse.button === Qt.RightButton ? root.pressedRight() : root.pressed()
     }
+    activeFocusOnTab: true
+    Keys.onPressed: event => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key) && !event.modifiers) { root.pressed(); event.accepted = true; } }
+    FocusRing { show: root.activeFocus }
     Accessible.role: Accessible.Button
     Accessible.name: root.name
     Accessible.onPressAction: root.pressed()

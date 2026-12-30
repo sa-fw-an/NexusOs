@@ -21,6 +21,10 @@ Item {
         ...(root.translatorEnabled ? [{"icon": "translate", "name": Translation.tr("Translator")}] : [])
     ]
 
+    // A page is made once: when the assistant came or a switch changed, all of them were made again and a text that was being written was lost
+    property var pages: ({})
+    function page(key: string, component: Component): Item { return pages[key] ?? (pages[key] = component.createObject(root)); }
+
     Keys.onPressed: (event) => {
         if (event.modifiers === Qt.ControlModifier) {
             if (event.key === Qt.Key_PageDown) {
@@ -86,10 +90,10 @@ Item {
                 }
 
                 contentChildren: [
-                    ...(Assistant.available ? [assistant.createObject()] : []),
-                    ...(root.aiChatEnabled ? [aiChat.createObject()] : []),
-                    ...(root.translatorEnabled ? [translator.createObject()] : []),
-                    ...((root.tabButtonList.length === 0) ? [placeholder.createObject()] : []),
+                    ...(Assistant.available ? [root.page("assistant", assistant)] : []),
+                    ...(root.aiChatEnabled ? [root.page("aiChat", aiChat)] : []),
+                    ...(root.translatorEnabled ? [root.page("translator", translator)] : []),
+                    ...((root.tabButtonList.length === 0) ? [root.page("placeholder", placeholder)] : []),
                 ]
             }
         }

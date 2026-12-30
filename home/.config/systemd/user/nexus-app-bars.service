@@ -7,6 +7,8 @@ Type=oneshot
 Nice=15
 # a package manager writes several files: take them together
 ExecStartPre=/usr/bin/sleep 3
+# and until pacman is done: what it writes while this runs would not start it again
+ExecStartPre=/bin/sh -c 'i=0; while [ -e /var/lib/pacman/db.lck ] && [ $$i -lt 300 ]; do sleep 2; i=$$((i + 1)); done'
 ExecStart=%h/.local/bin/nexus-app-bars --auto
 [Install]
 WantedBy=graphical-session.target

@@ -25,7 +25,7 @@ Singleton {
             if (error === FileViewError.FileNotFound) setText(""); // a file that is not there cannot be watched
         }
     }
-    Timer { running: root.active; interval: 1000; repeat: true; triggeredOnStart: true; onTriggered: root.now = Date.now() }
+    Timer { running: root.active && HyprlandData.screensOn; interval: 1000; repeat: true; triggeredOnStart: true; onTriggered: root.now = Date.now() }
     Timer { // a recorder that was killed leaves the file as it was
         running: root.active
         interval: 15000

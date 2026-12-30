@@ -23,6 +23,7 @@ Item {
 
     // Widget variables
     property string translatedText: ""
+    property bool failed: false // offline, or no trans
     property list<string> languages: []
 
     // Options
@@ -54,6 +55,7 @@ Item {
             } else {
                 translateProc.cancel();
                 root.translatedText = "";
+                root.failed = false;
             }
         }
     }
@@ -63,7 +65,10 @@ Item {
         // the space: trans reads the file of a text that starts with file:// and opens the page of one with https://
         command: ["trans", "-brief", "-no-bidi", "-source", root.sourceLanguage, "-target", root.targetLanguage, "--", " " + root.inputField.text.trim()]
         // With -brief mode, we get output with no metadata
-        onAnswered: text => root.translatedText = text.trim()
+        onAnswered: (text, code) => {
+            root.translatedText = text.trim();
+            root.failed = root.translatedText === "";
+        }
     }
 
     Process {
@@ -113,7 +118,7 @@ Item {
                 TextCanvas { // Content translation
                     id: outputCanvas
                     isInput: false
-                    placeholderText: Translation.tr("Translation goes here...")
+                    placeholderText: root.failed ? Translation.tr("The text could not be translated. Check the internet connection.") : Translation.tr("Translation goes here...")
                     property bool hasTranslation: (root.translatedText.trim().length > 0)
                     text: hasTranslation ? root.translatedText : ""
                     GroupButton {
@@ -181,7 +186,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     iconSize: Appearance.font.pixelSize.larger
                     text: "content_paste"
-                    color: deleteButton.enabled ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext
+                    color: Appearance.colors.colOnLayer1
                 }
                 onClicked: {
                     root.inputField.text = Quickshell.clipboardText

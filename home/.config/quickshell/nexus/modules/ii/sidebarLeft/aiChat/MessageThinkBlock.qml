@@ -11,7 +11,7 @@ import qs.modules.common.effects
 Item {
     id: root
     readonly property string blockType: "think"
-    function source(): string { return root.segmentContent; }
+    function source(): string { return messageTextBlock.source(); }
     // These are needed on the parent loader
     property bool editing: false
     property bool renderMarkdown: true
@@ -154,18 +154,16 @@ Item {
                 implicitHeight: messageTextBlock.implicitHeight
                 color: Appearance.colors.colLayer2
 
-                // Load data for the message at the correct scope
-                property bool editing: root.editing
-                property bool renderMarkdown: root.renderMarkdown
-                property bool enableMouseSelection: root.enableMouseSelection
-                property var messageData: root.messageData
-                property bool done: root.done
-
                 MessageTextBlock {
                     id: messageTextBlock
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
+                    editing: root.editing
+                    renderMarkdown: root.renderMarkdown
+                    enableMouseSelection: root.enableMouseSelection
+                    messageData: root.messageData
+                    done: root.done
                     segmentContent: root.segmentContent
                 }
             }

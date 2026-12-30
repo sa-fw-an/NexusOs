@@ -48,7 +48,8 @@ launch() { # title command...
     for _ in {1..25}; do
         if ! kill -0 "$pid" 2>/dev/null; then
             wait "$pid"; rc=$?
-            # 128 and more: ended by a signal, mostly because the user closed it
+            # 128 and more: ended by a signal, mostly because the user closed it (not ILL, ABRT, BUS, FPE and SEGV: it crashed)
+            case $rc in 0) ;; 132|134|135|136|139) say "$title" "${1##*/} crashed."; return "$rc" ;; esac
             if [ "$rc" -gt 0 ] && [ "$rc" -lt 128 ]; then say "$title" "$(reason "$1" "$rc")"; return "$rc"; fi
             return 0
         fi
@@ -59,14 +60,17 @@ launch() { # title command...
 
 limit=30
 run() { # title command...
-    local title=$1 err out rc; shift
+    local title=$1 out rc; shift
     present "$1" "$title" || return 127
     # a file, not $(...): wl-copy leaves a process behind that would keep a pipe open until the next copy
     err=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/nexus-do.XXXXXX") || err=/dev/null
-    timeout "$limit" "$@" </dev/null >/dev/null 2>"$err"; rc=$?
-    out=$(grep -v '^[[:space:]]*$' "$err" | tail -n 1)
+    [ "$err" = /dev/null ] || trap 'rm -f "$err"' EXIT
+    # -k: a program that ignores the end gets killed (137)
+    timeout -k 3 "$limit" "$@" </dev/null >/dev/null 2>"$err"; rc=$?
+    # -a, iconv: a message in an old encoding is still a message, and a notification takes only UTF-8
+    out=$(iconv -c -f UTF-8 -t UTF-8 "$err" 2>/dev/null | grep -av '^[[:space:]]*$' | tail -n 1)
     [ "$err" = /dev/null ] || rm -f "$err"
-    if [ "$rc" -eq 124 ]; then say "$title" "${1##*/} didn't answer within $limit seconds."
+    if [ "$rc" -eq 124 ] || { [ "$rc" -eq 137 ] && [ "$limit" != 0 ]; }; then say "$title" "${1##*/} didn't answer within $limit seconds."
     elif [ "$rc" -ne 0 ]; then
         say "$title" "${out:-$(reason "$1" "$rc")}"
     fi

@@ -52,6 +52,7 @@ Page {
                     Layout.preferredWidth: 46
                     enabled: TimerService.running
                     icon: "󰑐"
+                    name: Tr.t("Reset")
                     onClicked: TimerService.cancel()
                 }
             }

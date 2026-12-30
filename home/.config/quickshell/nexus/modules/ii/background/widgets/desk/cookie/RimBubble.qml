@@ -82,7 +82,7 @@ Item {
         id: m
         anchors.fill: parent
         hoverEnabled: true
-        enabled: rb.clickable || rb.tip.length > 0
+        enabled: rb.opacity > 0 && (rb.clickable || rb.tip.length > 0) // faded out it still took clicks
         acceptedButtons: rb.clickable ? Qt.LeftButton : Qt.NoButton
         cursorShape: rb.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: rb.activated()

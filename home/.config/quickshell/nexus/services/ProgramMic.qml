@@ -72,5 +72,5 @@ Scope {
     }
     Timer { id: late; interval: 700; onTriggered: root.look() } // what changed before it listened
     Timer { id: settle; interval: 40; onTriggered: root.look() }
-    Timer { id: retry; interval: 3000; onTriggered: if (root.on) { listener.running = true; root.look(); } }
+    Timer { id: retry; interval: 3000; onTriggered: if (root.on) { listener.running = Qt.binding(() => root.on); root.look(); } }
 }

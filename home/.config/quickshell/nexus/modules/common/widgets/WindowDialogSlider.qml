@@ -28,6 +28,7 @@ Column {
     }
     StyledSlider {
         id: sliderWidget
+        Accessible.name: sliderName.text
         anchors {
             left: parent.left
             right: parent.right

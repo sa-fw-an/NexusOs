@@ -13,6 +13,7 @@ Scope {
     id: root
     property bool loaded: false // until the exit has played
     property string chosen: ""
+    property string screenName: "" // where it was opened: it does not follow the pointer to another screen
 
     Connections {
         target: GlobalStates
@@ -22,6 +23,7 @@ Scope {
             for (const p of ["sidebarLeftOpen", "sidebarRightOpen", "mediaControlsOpen", "overlayOpen", "cheatsheetOpen", "sessionOpen", "wallpaperSelectorOpen"])
                 if (GlobalStates[p]) GlobalStates[p] = false;
             root.chosen = "";
+            root.screenName = ActiveScreen.name;
             root.loaded = true;
         }
         function onScreenLockedChanged() {
@@ -45,7 +47,7 @@ Scope {
         component: PanelWindow {
             id: win
             readonly property bool leaving: !GlobalStates.setupSwitcherOpen
-            screen: ActiveScreen.screen
+            screen: Quickshell.screens.find(s => s.name === root.screenName) ?? ActiveScreen.screen
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"

@@ -34,9 +34,10 @@ ListView {
             // by the device, not by the size of the event: a quick flick of the fingers is large, a fine wheel's step small
             const scrollFactor = !ScrollUtils.fromTouchpad(wheelEvent) ? root.mouseScrollFactor : root.touchpadScrollFactor;
 
-            const maxY = Math.max(0, root.contentHeight - root.height);
+            const minY = root.originY - root.topMargin; // the origin is not 0 once rows above were estimated or removed
+            const maxY = Math.max(minY, root.originY + root.contentHeight + root.bottomMargin - root.height);
             const base = scrollAnim.running ? root.scrollTargetY : root.contentY;
-            var targetY = Math.max(0, Math.min(base - delta * scrollFactor, maxY));
+            var targetY = Math.max(minY, Math.min(base - delta * scrollFactor, maxY));
 
             root.scrollTargetY = targetY;
             root.contentY = targetY;
@@ -122,7 +123,8 @@ ListView {
         animations: animateAppearance ? [
             Appearance?.animation.elementMoveExit.numberAnimation.createObject(this, {
                 property: "x",
-                to: Appearance.reduceMotion ? 0 : root.width + root.removeOvershoot, // Reduce motion: only the fade
+                // Reduce motion: only the fade. Bound here: read outside, every new width would make the animations again
+                to: Qt.binding(() => Appearance.reduceMotion ? 0 : root.width + root.removeOvershoot),
             }),
             Appearance?.animation.elementMoveFast.numberAnimation.createObject(this, {
                 property: "opacity",

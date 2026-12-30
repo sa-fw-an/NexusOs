@@ -23,7 +23,7 @@ Singleton {
     // and every view shows "--" and an empty gauge, never the start values (DankMaterialShell DgopService: "--").
     property bool ready: false
     property bool cpuReady: false
-    property int staleAfter: 10000
+    readonly property int staleAfter: Math.max(10000, pollTimer.interval * 2 + 1000) // the interval can be 10 s, twice that in power saver
     property double lastRead: 0
     readonly property string memoryText: root.percentText(root.memoryUsedPercentage, root.ready)
     readonly property string cpuText: root.percentText(root.cpuUsage, root.cpuReady)
@@ -57,22 +57,13 @@ Singleton {
     }
 
     function updateMemoryUsageHistory() {
-        memoryUsageHistory = [...memoryUsageHistory, memoryUsedPercentage]
-        if (memoryUsageHistory.length > historyLength) {
-            memoryUsageHistory.shift()
-        }
+        memoryUsageHistory = [...memoryUsageHistory, memoryUsedPercentage].slice(-Math.max(1, historyLength))
     }
     function updateSwapUsageHistory() {
-        swapUsageHistory = [...swapUsageHistory, swapUsedPercentage]
-        if (swapUsageHistory.length > historyLength) {
-            swapUsageHistory.shift()
-        }
+        swapUsageHistory = [...swapUsageHistory, swapUsedPercentage].slice(-Math.max(1, historyLength))
     }
     function updateCpuUsageHistory() {
-        cpuUsageHistory = [...cpuUsageHistory, cpuUsage]
-        if (cpuUsageHistory.length > historyLength) {
-            cpuUsageHistory.shift()
-        }
+        cpuUsageHistory = [...cpuUsageHistory, cpuUsage].slice(-Math.max(1, historyLength))
     }
     function updateHistories() {
         updateMemoryUsageHistory()
@@ -114,7 +105,7 @@ Singleton {
         const before = previousCpuStats;
         const fresh = before && now - before.t < pollTimer.interval * 2 + 1000 && total > before.total;
         if (fresh) {
-            cpuUsage = 1 - (idle - before.idle) / (total - before.total);
+            cpuUsage = Math.max(0, Math.min(1, 1 - (idle - before.idle) / (total - before.total))); // the kernel's count of waiting can go back
             root.cpuReady = true;
             root.primeTries = 0;
             root.updateHistories();
@@ -156,7 +147,7 @@ Singleton {
         printErrors: false
         onLoaded: {
             const khz = parseFloat(text());
-            root.maxAvailableCpuString = isNaN(khz) || khz <= 0 ? "--" : (khz / 1000000).toFixed(0) + " GHz";
+            root.maxAvailableCpuString = isNaN(khz) || khz <= 0 ? "--" : (khz / 1000000).toFixed(1) + " GHz";
         }
     }
 }

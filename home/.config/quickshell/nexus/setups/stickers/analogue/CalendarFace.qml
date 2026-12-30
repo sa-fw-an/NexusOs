@@ -1,7 +1,7 @@
 // From impasto (github.com/andreumassanet/impasto), desktop/faces/analogue/CalendarFace.qml. GPL-3.0.
 import QtQuick
-import Quickshell
 
+import qs.services as Nexus
 import "../theme"
 import "../services"
 import "../components"
@@ -9,15 +9,10 @@ import "../components"
 Card {
     id: root
 
-    readonly property date today: clock.date
+    readonly property date today: Nexus.DateTime.now
     readonly property var paperInk: ({
         text: Theme.paperInk, muted: Theme.paperInkMuted, accent: root.ink.accent, accentText: root.ink.accentText
     })
-
-    SystemClock {
-        id: clock
-        precision: SystemClock.Minutes
-    }
 
     Loader {
         anchors.fill: parent
@@ -81,7 +76,7 @@ Card {
 
                         readonly property date date: {
                             const base = new Date(root.today)
-                            base.setDate(base.getDate() - (base.getDay() + 6) % 7 + day.index)
+                            base.setDate(base.getDate() - (base.getDay() - Tr.weekStart + 7) % 7 + day.index)
                             return base
                         }
 

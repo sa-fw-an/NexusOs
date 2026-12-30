@@ -21,4 +21,5 @@ QtObject {
     property Timer ticker: Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: root.live && root.playing; onTriggered: root.read() }
     property Connections track: Connections { target: root.player; function onPostTrackChanged() { root.read(); } function onPositionChanged() { root.read(); } }
     onLiveChanged: if (live) read()
+    onPlayerChanged: if (live) read() // a paused one does not say it by itself
 }

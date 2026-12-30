@@ -47,9 +47,21 @@ QtObject {
         const e = root.entry(app);
         root.start(e, (e?.actions ?? []).find(a => /^new[-_]?window$/i.test(a.id ?? "")) ?? e);
     }
+    // a double click is one wish, and an app that is still coming up is not started again (as in the usual dock)
+    property var lastClick: ({ key: "", at: 0 })
+    property var startedAt: ({})
+    onListChanged: { for (const a of root.list) if (a.windows.length > 0) delete root.startedAt[a.key]; }
     // the window used last; the one before it when that one is in front already
     function activate(app) {
-        if (app.windows.length === 0) { root.launch(app); return; }
+        const now = Date.now(), again = root.lastClick.key === app.key && now - root.lastClick.at < 400;
+        root.lastClick = { key: app.key, at: now };
+        if (again) return;
+        if (app.windows.length === 0) {
+            if (now - (root.startedAt[app.key] ?? 0) < 6000) return;
+            if (root.entry(app)) root.startedAt[app.key] = now;
+            root.launch(app);
+            return;
+        }
         const all = app.windows.map(t => ({ at: root.address(t), front: t.activated, age: HyprlandData.windowByAddress[root.address(t)]?.focusHistoryID ?? 999 })).sort((a, b) => a.age - b.age);
         const next = all.find(w => !w.front && w.at !== "");
         if (next && (all.length > 1 || !all[0].front)) root.focus(next.at);

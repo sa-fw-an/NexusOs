@@ -39,6 +39,7 @@ ContentPage {
     // The window is in front again: something may have been changed elsewhere meanwhile, so pages read their state again.
     signal lookedAgain()
     readonly property bool inFront: root.visible && root.Window.visibility !== Window.Hidden && (root.Window.window?.active ?? false) // a closed window stays "active"
+    readonly property bool onScreen: root.visible && (root.Window.window?.visible ?? false) // a closed window lives on for a minute
     property bool wasInFront: false
     onInFrontChanged: if (inFront) { if (root.wasInFront) root.lookedAgain(); root.wasInFront = true; }
 
@@ -143,6 +144,9 @@ ContentPage {
             implicitHeight: backRow.implicitHeight
             // Tab reaches it, Space / Enter go back (Alt+Left / Esc too: SettingsApp)
             activeFocusOnTab: visible
+            Accessible.role: Accessible.Button
+            Accessible.name: Translation.tr("Back") + ", " + Translation.tr(root.backTo)
+            Accessible.onPressAction: HyprSettings.navigateTo(root.backTo)
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                     HyprSettings.navigateTo(root.backTo);

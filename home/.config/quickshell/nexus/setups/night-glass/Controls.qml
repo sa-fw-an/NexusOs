@@ -10,7 +10,7 @@ QtObject {
     property var screen: null
     readonly property var monitor: Brightness.getMonitorForScreen(root.screen)
     readonly property var sound: Audio.sink?.audio ?? null
-    readonly property real volume: Math.min(1, sound?.volume ?? 0)
+    readonly property real volume: sound?.volume ?? 0 // over 1 with over-amplification
     readonly property bool muted: sound?.muted ?? true
     readonly property string volumeIcon: muted || volume <= 0 ? "volume_off" : volume < 0.34 ? "volume_mute" : volume < 0.67 ? "volume_down" : "volume_up"
     function pick(kind) { Dashboard.show(root.screen?.name ?? "", "overview"); Dashboard.pickerRequest = kind; } // the list of networks or devices

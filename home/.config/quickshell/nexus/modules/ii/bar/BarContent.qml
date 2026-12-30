@@ -48,10 +48,10 @@ Item { // Bar content region
     }
     // ---- who gives way when the bar is full: room/BarRoom.js decides, here is what everything needs. The order used to hang on
     // the width of the screen alone, so whatever came on top (Do not disturb, a recording, tray icons) was pushed over its neighbour.
-    // Right of the workspaces, in this order: tray icons go behind their arrow, the tool buttons, the date, the weather, the
-    // updates, wide gaps between the status icons, the recorder's minutes, the tray arrow; the battery last of all. Left: the
+    // Right of the workspaces, in this order: tray icons go behind their arrow, the tool buttons, the date, the weather,
+    // wide gaps between the status icons, the recorder's minutes, the tray arrow; the battery last of all. Left: the
     // window title, the readings, the words of the song. The time, the status icons, a running recording and every other sign stay.
-    readonly property var endOrder: ["tray", "tools", "date", "weather", "updates", "gaps", "minutes", "trayArrow", "battery"]
+    readonly property var endOrder: ["tray", "tools", "date", "weather", "gaps", "minutes", "trayArrow", "battery"]
     readonly property var startOrder: ["title", "readings", "song"]
     property var plan: null
     function goneAt(what: string, start: int, end: int): bool {
@@ -60,7 +60,7 @@ Item { // Bar content region
     }
     function gone(what: string): bool { return root.goneAt(what, root.plan?.start ?? 0, root.plan?.end ?? 0); }
     readonly property real gap: Appearance.spacing.xs
-    readonly property real groupGap: root.gap + (Config.options?.bar.borderless ? 1 + root.gap : 0) // between the three middle groups
+    readonly property real groupGap: root.gap + (Config.options?.bar.borderless ? 1 + root.gap : 0) // between the two middle groups
     readonly property real titleLeast: Appearance.room(96)
     readonly property real titleMargins: (Assistant.available ? Appearance.spacing.s : 10 + Appearance.rounding.screenRounding) + Appearance.rounding.screenRounding
     // the left edge, without the window title
@@ -73,30 +73,27 @@ Item { // Bar content region
     function startNeed(level: int): real {
         return root.startEdge + (root.goneAt("title", level, 0) ? 0 : root.titleLeast + root.titleMargins) + root.leftGroupNeed(level) + root.groupGap;
     }
-    function rightGroupNeed(level: int): real {
-        return 2 * rightCenterGroupContent.padding + clockWidget.timeWidth
-            + (Config.options.bar.verbose && !root.goneAt("date", 0, level) ? clockWidget.dateWidth : 0)
-            + (Config.options.bar.verbose && !root.goneAt("tools", 0, level) ? utilButtons.implicitWidth + root.gap : 0)
-            + (Battery.available && !root.goneAt("battery", 0, level) ? batteryIndicator.implicitWidth + root.gap : 0);
-    }
-    // the right edge; `now` = as wide as it is at this moment, in the middle of a movement too
-    function endEdge(level: int, now: bool): real {
-        const known = [rightSidebarButton, recButton, updatesButton, sysTray, edgeFiller, weatherSlot];
+    readonly property bool toolsOn: Config.options.bar.verbose && Object.values(utilButtons.on).some(x => x)
+    function endEdge(level: int): real {
+        const known = [clockArea, batteryIndicator, rightSidebarButton, utilButtons, recButton, sysTray, edgeFiller, weatherSlot];
         const parts = [
-            now ? rightSidebarButton.implicitWidth : indicatorsRowLayout.target(root.goneAt("gaps", 0, level)) + indicatorsRowLayout.extra,
+            clockArea.need(Config.options.bar.verbose && !root.goneAt("date", 0, level)),
+            Battery.available && !root.goneAt("battery", 0, level) ? batteryIndicator.implicitWidth : 0,
+            indicatorsRowLayout.target(root.goneAt("gaps", 0, level)) + indicatorsRowLayout.extra,
+            root.toolsOn && !root.goneAt("tools", 0, level) ? utilButtons.implicitWidth : 0,
             recButton.visible ? recButton.need(root.goneAt("minutes", 0, level)) : 0,
-            Updates.count > 0 && !root.goneAt("updates", 0, level) ? updatesButton.implicitWidth * (now ? updatesRoom.amount : 1) : 0,
             root.goneAt("trayArrow", 0, level) ? 0 : root.goneAt("tray", 0, level) ? Math.min(sysTray.foldedWidth, sysTray.openWidth) : sysTray.openWidth,
-            weatherSlot.active && !root.goneAt("weather", 0, level) ? (weatherSlot.implicitWidth + root.gap) * (now ? weatherRoom.amount : 1) : 0
+            weatherSlot.active && !root.goneAt("weather", 0, level) ? weatherSlot.implicitWidth + root.gap : 0
         ].filter(w => w > 0);
         for (const c of rightSectionRowLayout.children) // whatever else is put into that row counts and stays
             if (!known.includes(c) && c.visible && c.implicitWidth > 0) parts.push(c.implicitWidth);
-        return parts.reduce((a, b) => a + b + root.gap, Appearance.rounding.screenRounding);
+        return parts.reduce((a, b) => a + b + root.gap, root.edgeMargin);
     }
+    readonly property real edgeMargin: Appearance.spacing.s // the Dashboard keeps the same distance to the edge
     readonly property var needs: ({
         length: root.width, slack: Appearance.room(16), centred: true, soft: root.endOrder.indexOf("battery"),
         start: [0, 1, 2, 3].map(l => root.startNeed(l)),
-        end: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(l => root.groupGap + root.rightGroupNeed(l) + root.endEdge(l, false)),
+        end: [0, 1, 2, 3, 4, 5, 6, 7, 8].map(l => root.groupGap + root.endEdge(l)),
         cells: root.allCells, cell: workspacesWidget.workspaceButtonWidth,
         pad: 2 * middleCenterGroup.padding, least: 5
     })
@@ -109,23 +106,9 @@ Item { // Bar content region
     readonly property int cells: Math.min(root.plan?.cells ?? 99, root.allCells)
     readonly property real workspacesSize: root.cells * workspacesWidget.workspaceButtonWidth + 2 * middleCenterGroup.padding
     readonly property real workspacesAt: Math.round(BarRoom.place(root.width, root.workspacesSize, root.needs.start[root.plan?.start ?? 0], root.needs.end[root.plan?.end ?? 0]))
-    // the groups beside the workspaces are as wide as before, narrower where the edges need the room, never narrower than what they hold
+    // the group beside the workspaces: narrower where the edge needs the room, never narrower than what it holds
     readonly property real leftGroupWidth: Math.max(root.leftGroupNeed(root.plan?.start ?? 0), Math.min(Appearance.sizes.barCenterSideModuleWidth,
         root.workspacesAt - root.groupGap - root.startEdge - (root.gone("title") ? 0 : root.titleLeast + root.titleMargins)))
-    readonly property real rightGroupRoom: Math.min(Appearance.sizes.barCenterSideModuleWidth,
-        root.width - root.workspacesAt - root.workspacesSize - root.groupGap - root.endEdge(root.plan?.end ?? 0, true))
-    readonly property real rightGroupWidth: Math.max(root.rightGroupNeed(root.plan?.end ?? 0), Math.min(root.rightGroupRoom, rightGroupGlide.at))
-    // narrower at once, wider with a movement, so the clock glides
-    QtObject {
-        id: rightGroupGlide
-        property real at: Appearance.sizes.barCenterSideModuleWidth
-        readonly property Anim move: Anim { target: rightGroupGlide; property: "at"; type: Anim.DefaultEffects }
-    }
-    onRightGroupRoomChanged: {
-        rightGroupGlide.move.stop();
-        if (root.rightGroupRoom <= rightGroupGlide.at) rightGroupGlide.at = root.rightGroupRoom;
-        else { rightGroupGlide.move.to = root.rightGroupRoom; rightGroupGlide.move.start(); }
-    }
 
     component VerticalBarSeparator: Rectangle {
         Layout.topMargin: Appearance.sizes.baseBarHeight / 3
@@ -273,75 +256,6 @@ Item { // Bar content region
             }
         }
 
-        VerticalBarSeparator {
-            visible: Config.options?.bar.borderless
-        }
-
-        MouseArea {
-            id: rightCenterGroup
-            anchors.verticalCenter: parent.verticalCenter
-            implicitWidth: root.rightGroupWidth
-            implicitHeight: rightCenterGroupContent.implicitHeight
-
-            cursorShape: Qt.PointingHandCursor
-            onPressed: panelPress.press()
-            onClicked: panelPress.click() // on this bar's screen
-            // the busiest click target gets the shared hover / press layer (caelestia StateLayer).
-            // A passive HoverHandler: it never takes hover from the clock's own popup MouseArea.
-            HoverHandler { id: clockGroupHover }
-            HoverLayer {
-                anchors.topMargin: 4; anchors.bottomMargin: 4
-                radius: Appearance.rounding.small
-                hovered: clockGroupHover.hovered
-                pressed: rightCenterGroup.pressed || clockMouse.pressed
-                visible: !root.dashHere
-            }
-
-            BarGroup {
-                id: rightCenterGroupContent
-                anchors.fill: parent
-                ClockWidget {
-                    id: clockWidget
-                    showDate: Config.options.bar.verbose && !root.gone("date")
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.fillWidth: true
-                    // not inside the MouseArea: there it takes the hover from the popup of the clock
-                    HoverHandler { onHoveredChanged: Dashboard.hint(hovered, root.screen?.name ?? "") }
-                    MouseArea { // the clock opens the Dashboard (the rest of the group: sidebar)
-                        id: clockMouse
-                        anchors.fill: parent
-                        z: 10
-                        cursorShape: Qt.PointingHandCursor
-                        onPressed: clockPress.press()
-                        onClicked: clockPress.click()
-                    }
-                }
-
-                UtilButtons {
-                    id: utilButtons
-                    visible: Config.options.bar.verbose && !root.gone("tools")
-                    Layout.alignment: Qt.AlignVCenter
-                }
-
-                BatteryIndicator {
-                    id: batteryIndicator
-                    visible: Battery.available && !root.gone("battery")
-                    Layout.alignment: Qt.AlignVCenter
-                }
-            }
-            // (macOS Control Center / GNOME quick settings keep the indicators and highlight the open
-            // item): while the Dashboard is open here, the group stays, battery and buttons included, on an
-            // "open" fill, the time included (an empty slot read as a glitch). No marker dot.
-            Rectangle {
-                anchors.fill: parent
-                anchors.topMargin: 4; anchors.bottomMargin: 4
-                radius: Appearance.rounding.small
-                color: ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.88) // an M3 "pressed" state layer over the group
-                opacity: root.dashHere ? 1 : 0
-                visible: opacity > 0
-                Behavior on opacity { Anim { type: Anim.DefaultEffects } }
-            }
-        }
     }
 
     FocusedScrollMouseArea { // Right side | scroll to change volume
@@ -360,8 +274,10 @@ Item { // Bar content region
         onScrollDown: Audio.decrementVolume();
         onScrollUp: Audio.incrementVolume();
         onMovedAway: GlobalStates.osdVolumeOpen = false;
-        onPressed: panelPress.press()
-        onClicked: panelPress.click()
+        // the corner of the screen belongs to the clock; the empty part of the bar opens nothing
+        function atEdge(x: real): bool { return Translation.rightToLeft ? x < clockArea.x + clockArea.width : x > clockArea.x; }
+        onPressed: event => { if (atEdge(event.x)) clockPress.press(); else event.accepted = false; }
+        onClicked: event => { if (atEdge(event.x)) clockPress.click(); }
 
         // Visual content
         ScrollHint {
@@ -379,11 +295,59 @@ Item { // Bar content region
             spacing: Appearance.spacing.xs
             layoutDirection: Qt.RightToLeft
 
+            MouseArea { // date and time, at the edge: the Dashboard drops from here
+                id: clockArea
+                function need(date: bool): real { return clockWidget.timeWidth + (date ? clockWidget.dateWidth : 0) + 2 * Appearance.spacing.s; }
+                Layout.alignment: Qt.AlignVCenter
+                Layout.rightMargin: root.edgeMargin
+                Layout.fillHeight: true
+                implicitWidth: need(clockWidget.showDate)
+                cursorShape: Qt.PointingHandCursor
+                HoverHandler { id: clockHover; onHoveredChanged: Dashboard.hint(hovered, root.screen?.name ?? "") }
+                Rectangle { // open: the same fill as the status icons
+                    anchors { fill: parent; topMargin: 4; bottomMargin: 4 }
+                    radius: Appearance.rounding.small
+                    color: Appearance.colors.colSecondaryContainer
+                    opacity: root.dashHere ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { Anim { type: Anim.DefaultEffects } }
+                }
+                HoverLayer {
+                    anchors.topMargin: 4; anchors.bottomMargin: 4
+                    radius: Appearance.rounding.small
+                    hovered: clockHover.hovered
+                    pressed: clockMouse.pressed
+                    visible: !root.dashHere
+                }
+                ClockWidget {
+                    id: clockWidget
+                    anchors.fill: parent
+                    dateFirst: true
+                    ink: root.dashHere ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer0
+                    showDate: Config.options.bar.verbose && !root.gone("date")
+                }
+                MouseArea { // above the clock: its own area is for the popup on hover only
+                    id: clockMouse
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    Accessible.role: Accessible.Button
+                    Accessible.name: Translation.tr("Dashboard")
+                    Accessible.onPressAction: clockPress.click()
+                    onPressed: clockPress.press()
+                    onClicked: clockPress.click()
+                }
+            }
+
+            BatteryIndicator {
+                id: batteryIndicator
+                visible: Battery.available && !root.gone("battery")
+                Layout.alignment: Qt.AlignVCenter
+            }
+
             RippleButton { // Right sidebar button
                 id: rightSidebarButton
 
                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                Layout.rightMargin: Appearance.rounding.screenRounding
                 Layout.fillWidth: false
 
                 implicitWidth: indicatorsRowLayout.implicitWidth + 10 * 2
@@ -412,22 +376,10 @@ Item { // Bar content region
 
                 // the status icons in words (GNOME / macOS status menus name the
                 // network); a PopupToolTip under the button, so it is not clipped by the bar surface
-                PopupToolTip {
+                StatusTip {
                     id: statusTip
                     extraVisibleCondition: rightSidebarButton.hovered && !root.dashHere
-                    anchorEdges: Edges.Bottom
-                    text: {
-                        const p = [];
-                        p.push(Network.statusText);
-                        if (BluetoothStatus.available)
-                            p.push(BluetoothStatus.connected ? Translation.tr("Bluetooth connected")
-                                : BluetoothStatus.enabled ? Translation.tr("Bluetooth on") : Translation.tr("Bluetooth off"));
-                        if (Audio.sink?.audio?.muted ?? false) p.push(Translation.tr("Sound muted"));
-                        if (Audio.mic?.muted ?? false) p.push(Translation.tr("Microphone muted"));
-                        if (Notifications.silent) p.push(Notifications.dndText);
-                        else if (Notifications.unread > 0) p.push(Translation.tr("%1 unread").arg(Notifications.unread));
-                        return p.join(" · ");
-                    }
+                    anchorEdges: Config.options.bar.bottom ? Edges.Top : Edges.Bottom
                 }
 
                 RowLayout {
@@ -500,11 +452,11 @@ Item { // Bar content region
                             id: notificationUnreadCount
                         }
                     }
-                    Item { // NexusOS server heartbeat: one cookie = sshd + tunnel + Remote Desktop
+                    RemoteDown {
                         id: heartbeat
                         Layout.alignment: Qt.AlignVCenter
-                        implicitHeight: 16
-                        readonly property bool known: DynamicIsland.serves
+                        tipEdges: Config.options.bar.bottom ? Edges.Top : Edges.Bottom
+                        readonly property bool known: shown
                         readonly property bool wanted: known
                         // reveals with an animated width (like the unread-count Revealer), no pop
                         implicitWidth: known ? 16 : 0
@@ -515,38 +467,6 @@ Item { // Bar content region
                         Behavior on implicitWidth { Anim { type: Anim.FastSpatial } }
                         Behavior on beside { Anim { type: Anim.FastSpatial } }
                         Behavior on opacity { Anim { type: Anim.FastEffects } }
-                        MaterialShape {
-                            id: heartShape
-                            anchors.fill: parent
-                            implicitSize: 16
-                            shape: Shapes.of(DynamicIsland.healthy ? "good" : "alert")
-                            color: DynamicIsland.healthy ? rightSidebarButton.colText : Appearance.colors.colError
-                            transform: Scale { id: beatScale; origin.x: 8; origin.y: 8 }
-                        }
-                        SequentialAnimation { // one soft beat per server event; nothing runs in between
-                            id: beatAnim
-                            Anim { target: beatScale; properties: "xScale,yScale"; to: 1.45; type: Anim.FastEffects; baseDuration: 140 }
-                            Anim { target: beatScale; properties: "xScale,yScale"; to: 1; type: Anim.DefaultSpatial; baseDuration: 420 }
-                        }
-                        Connections {
-                            target: DynamicIsland
-                            function onBeat() { beatAnim.restart(); }
-                        }
-                        // hover only (NoButton), so a click on the cookie opens the Dashboard like the rest
-                        // of the button; the tip opens under the bar in plain words
-                        // instead of raw systemd states ("SSH active · Tunnel inactive")
-                        MouseArea { id: heartMouse; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; acceptedButtons: Qt.NoButton }
-                        PopupToolTip {
-                            extraVisibleCondition: heartMouse.containsMouse
-                            anchorEdges: Config.options.bar.bottom ? Edges.Top : Edges.Bottom
-                            function word(s) {
-                                return s === "active" ? Translation.tr("on") : s === "activating" || s === "reloading" ? Translation.tr("starting")
-                                    : s === "failed" ? Translation.tr("failed") : Translation.tr("off");
-                            }
-                            text: DynamicIsland.healthWords.every(w => w === "active") ? Translation.tr("Remote access on: SSH, tunnel and Remote Desktop")
-                                : Translation.tr("SSH %1 · Tunnel %2 · Remote Desktop %3").arg(word(DynamicIsland.health.ssh))
-                                    .arg(word(DynamicIsland.health.tunnel)).arg(word(DynamicIsland.health.rdp))
-                        }
                     }
                     MaterialSymbol {
                         id: networkIcon
@@ -572,6 +492,12 @@ Item { // Bar content region
                         color: rightSidebarButton.colText
                     }
                 }
+            }
+
+            UtilButtons {
+                id: utilButtons
+                visible: root.toolsOn && !root.gone("tools")
+                Layout.alignment: Qt.AlignVCenter
             }
 
             RippleButton { // recording indicator; click stops (record.sh toggles)
@@ -641,43 +567,6 @@ Item { // Bar content region
                 }
             }
 
-            RippleButton { // updates waiting (DankMaterialShell SystemUpdate): icon and number, only while there are some
-                id: updatesButton
-                visible: Updates.count > 0 && updatesRoom.amount > 0
-                RoomSlot { id: updatesRoom; wanted: !root.gone("updates") }
-                opacity: updatesRoom.amount
-                clip: updatesRoom.amount < 1
-                Layout.alignment: Qt.AlignVCenter
-                Layout.fillWidth: false
-                implicitWidth: updatesRow.implicitWidth + 8 * 2
-                Layout.preferredWidth: implicitWidth * updatesRoom.amount
-                implicitHeight: updatesRow.implicitHeight + 5 * 2
-                buttonRadius: Appearance.rounding.small
-                colBackground: ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
-                colBackgroundHover: Appearance.colors.colLayer1Hover
-                colRipple: Appearance.colors.colLayer1Active
-                readonly property string label: Updates.count === 1 ? Translation.tr("1 update available") : Translation.tr("%1 updates available").arg(Updates.count)
-                onClicked: Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "settings", "open", "Updates"])
-                Accessible.name: updatesButton.label
-                PopupToolTip {
-                    extraVisibleCondition: updatesButton.hovered
-                    anchorEdges: Config.options.bar.bottom ? Edges.Top : Edges.Bottom
-                    text: updatesButton.label
-                }
-                RowLayout {
-                    id: updatesRow
-                    anchors.centerIn: parent
-                    spacing: Appearance.spacing.xs
-                    MaterialSymbol { text: "system_update_alt"; iconSize: Appearance.font.pixelSize.larger; color: Appearance.colors.colOnLayer0 }
-                    StyledText {
-                        text: Updates.count
-                        font.family: Appearance.font.family.numbers
-                        font.pixelSize: Appearance.font.pixelSize.small
-                        color: Appearance.colors.colOnLayer0
-                    }
-                }
-            }
-
             SysTray {
                 id: sysTray
                 visible: !root.gone("trayArrow")
@@ -741,7 +630,7 @@ Item { // Bar content region
         }
     }
 
-    // NexusOS Dashboard, grown out of this bar's clock (only on the screen it was opened on)
+    // NexusOS Dashboard, under this bar's clock (only on the screen it was opened on)
     // while the Dashboard is open here, the bar's clock text has "flown into" its clock tile and the
     // media label steps aside (the Dashboard shows both); they fade back on close
     readonly property bool dashHere: Dashboard.open && Dashboard.screenName === (root.screen?.name ?? "")
@@ -755,8 +644,8 @@ Item { // Bar content region
             screen: root.screen ?? null
             anchorRect: {
                 const p = clockWidget.mapToItem(null, 0, 0);
-                if (!clockWidget.visible || clockWidget.width < 20 || p.x < 1) // not laid out yet: grow from top-centre
-                    return Qt.rect((root.screen?.width ?? 1920) / 2 - 80, 6, 160, 28);
+                if (!clockWidget.visible || clockWidget.width < 20 || p.x < 1) // not laid out yet: the corner
+                    return Qt.rect(Translation.rightToLeft ? 0 : (root.screen?.width ?? 1920) - 160, 6, 160, 28);
                 return Qt.rect(p.x, p.y + 4, clockWidget.width, Math.max(28, clockWidget.height - 8));
             }
         }

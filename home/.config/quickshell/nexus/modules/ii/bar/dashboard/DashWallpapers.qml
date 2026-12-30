@@ -11,6 +11,7 @@ import qs.modules.common.motion
 import QtQuick
 import QtQuick.Layouts
 import qs.modules.common.effects
+import qs.modules.common.act
 import Quickshell
 import Quickshell.Widgets
 
@@ -61,7 +62,7 @@ Item {
     function begin() {
         root.located = false;
         Wallpapers.generateThumbnail("large");
-        if (root.currentDir.startsWith(root.wallRoot) && Wallpapers.effectiveDirectory !== root.currentDir)
+        if (`${root.currentDir}/`.startsWith(root.wallRoot + "/") && Wallpapers.effectiveDirectory !== root.currentDir)
             Wallpapers.setDirectory(root.currentDir);
         else Qt.callLater(root.locateCurrent);
     }
@@ -100,7 +101,7 @@ Item {
             }
         }
 
-        Row { // breadcrumb (where am I), flat chips like the scheme row
+        Flow { // breadcrumb (where am I), flat chips like the scheme row
             Layout.fillWidth: true
             visible: root.crumbs.length > 1 || Wallpapers.effectiveDirectory !== root.wallRoot
             spacing: Appearance.spacing.xxs
@@ -111,13 +112,23 @@ Item {
                     required property var modelData
                     required property int index
                     spacing: Appearance.spacing.xxs
-                    MaterialSymbol { visible: crumb.index > 0; anchors.verticalCenter: parent.verticalCenter; text: "chevron_right"; iconSize: 16; color: Appearance.colors.colSubtext }
+                    MaterialSymbol { visible: crumb.index > 0; anchors.verticalCenter: parent.verticalCenter; text: Translation.rightToLeft ? "chevron_left" : "chevron_right"; iconSize: 16; color: Appearance.colors.colSubtext }
                     Rectangle {
+                        id: crumbBox
                         readonly property bool last: crumb.index === root.crumbs.length - 1
+                        function go() { if (!crumbBox.last) Wallpapers.setDirectory(crumb.modelData.path); }
+                        activeFocusOnTab: !crumbBox.last
+                        Accessible.role: crumbBox.last ? Accessible.StaticText : Accessible.Button
+                        Accessible.name: crumb.modelData.name
+                        Accessible.onPressAction: crumbBox.go()
+                        Keys.onReturnPressed: crumbBox.go()
+                        Keys.onEnterPressed: crumbBox.go()
+                        Keys.onSpacePressed: crumbBox.go()
+                        FocusRing { show: crumbBox.activeFocus }
                         width: crumbText.width + 16; height: Appearance.room(26); radius: Appearance.rounding.verysmall
                         color: crumbMouse.containsMouse && !last ? Appearance.colors.colLayer1Hover : "transparent"
                         StyledText { id: crumbText; anchors.centerIn: parent; width: Math.min(implicitWidth, 220); elide: Text.ElideMiddle; text: crumb.modelData.name; /* long folder names elide */ color: parent.last ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext; font.pixelSize: Appearance.font.pixelSize.smallie; font.weight: parent.last ? Font.Medium : Font.Normal }
-                        MouseArea { id: crumbMouse; anchors.fill: parent; hoverEnabled: true; enabled: !parent.last; cursorShape: Qt.PointingHandCursor; onClicked: Wallpapers.setDirectory(crumb.modelData.path) }
+                        MouseArea { id: crumbMouse; anchors.fill: parent; hoverEnabled: true; enabled: !parent.last; cursorShape: Qt.PointingHandCursor; onClicked: crumbBox.go() }
                     }
                 }
             }
@@ -152,6 +163,11 @@ Item {
                     }
                     // keyboard, like SettingsSegmented (Tab, Space / Enter)
                     activeFocusOnTab: true
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: chip.modelData.name
+                    Accessible.checkable: true
+                    Accessible.checked: chip.active
+                    Accessible.onPressAction: chip.pick()
                     Keys.onPressed: event => { if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { chip.pick(); event.accepted = true; } }
                     FocusRing { show: chip.activeFocus }
                 }
@@ -173,11 +189,19 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             // GNOME Background / macOS Wallpaper grids: Tab into the grid, arrows move, Enter previews
             // (or opens a folder), Backspace goes up a folder
-            activeFocusOnTab: true
+            activeFocusOnTab: Dashboard.wallPreview === "" // under the preview it takes no keys
+            Accessible.role: Accessible.List
+            Accessible.name: Translation.tr("Wallpapers")
             keyNavigationEnabled: true
             highlightFollowsCurrentItem: false
             onActiveFocusChanged: if (activeFocus && currentIndex < 0 && count > 0) currentIndex = 0
+            // without the highlight the view does not follow the arrow keys by itself
+            onCurrentIndexChanged: if (activeFocus && currentIndex >= 0) { gridWheel.stop(); positionViewAtIndex(currentIndex, GridView.Contain); }
             Keys.onPressed: event => {
+                if (Dashboard.wallPreview !== "") { // covered
+                    event.accepted = [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space, Qt.Key_Backspace, Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(event.key);
+                    return;
+                }
                 if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) { grid.currentItem?.activate(); event.accepted = true; }
                 else if (event.key === Qt.Key_Backspace && Wallpapers.effectiveDirectory !== root.wallRoot) { Wallpapers.navigateUp(); event.accepted = true; }
             }
@@ -221,7 +245,7 @@ Item {
                     label: Translation.tr("Open folder")
                     onClicked: {
                         const dir = Wallpapers.effectiveDirectory || root.wallRoot;
-                        Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" && exec xdg-open "$1"', "sh", dir]);
+                        Act.launch(["sh", "-c", 'mkdir -p "$1" && exec xdg-open "$1"', "sh", dir], Translation.tr("Couldn't open %1").arg(dir));
                         Dashboard.hide();
                     }
                 }
@@ -240,6 +264,10 @@ Item {
                 required property bool fileIsDir
                 width: grid.cellWidth
                 height: grid.cellHeight
+                Accessible.role: cell.fileIsDir ? Accessible.Button : Accessible.ListItem
+                Accessible.name: cell.fileName
+                Accessible.selected: cell.isCurrent
+                Accessible.onPressAction: cell.activate()
                 readonly property bool isCurrent: !cell.fileIsDir && FileUtils.trimFileProtocol(cell.filePath) === root.current
                 function activate() {
                     if (cell.fileIsDir) { Wallpapers.select(cell.filePath); return; }
@@ -317,6 +345,9 @@ Item {
             preview.path = Dashboard.wallPreview;
         }
         Component.onCompleted: preview.follow()
+        // the keys go to the buttons once they show (takeKeys) and come back to the grid
+        onShownChanged: if (!preview.shown && (applyButton.activeFocus || backButton.activeFocus)) grid.forceActiveFocus(Qt.TabFocusReason)
+        function takeKeys() { if (preview.shown && grid.activeFocus) applyButton.forceActiveFocus(Qt.TabFocusReason); }
         Connections { target: Dashboard; function onWallPreviewChanged() { preview.follow(); } }
         visible: Dashboard.wallPreview !== "" || wipe.r > 0
         // the wipe waits for the decoded image, so it never sweeps in an empty grey disc
@@ -369,6 +400,8 @@ Item {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 12 }
             height: 52
             opacity: preview.shown && (previewImg.status === Image.Error || wipe.r > preview.target * 0.6) ? 1 : 0
+            visible: opacity > 0
+            onVisibleChanged: if (visible) Qt.callLater(preview.takeKeys)
             Behavior on opacity { Anim { type: Anim.DefaultEffects } }
             RowLayout {
                 anchors.fill: parent
@@ -383,11 +416,14 @@ Item {
                     font.pixelSize: Appearance.font.pixelSize.small
                 }
                 SettingsButton {
+                    id: backButton
                     label: Translation.tr("Back")
                     onClicked: Dashboard.wallPreview = ""
                 }
                 SettingsButton {
+                    id: applyButton
                     label: Translation.tr("Apply")
+                    question: true // the Enter that opened the preview is no answer
                     suggested: true
                     onClicked: {
                         Wallpapers.select(Dashboard.wallPreview);

@@ -8,9 +8,15 @@ ListView {
     property var breadcrumbDirectory: ""
     Component.onCompleted: breadcrumbDirectory = directory;
     onDirectoryChanged: {
-        if (breadcrumbDirectory.startsWith(directory)) return;
+        Qt.callLater(root.showCurrent);
+        const inside = directory.replace(/\/*$/, "/");
+        if (`${breadcrumbDirectory}/`.startsWith(inside)) return;
         breadcrumbDirectory = directory
     }
+    onWidthChanged: Qt.callLater(root.showCurrent)
+    readonly property var names: breadcrumbDirectory === "/" ? [""] : breadcrumbDirectory.split("/")
+    readonly property int current: directory.trim() === "/" ? 0 : directory.split("/").length - 1
+    function showCurrent(): void { root.positionViewAtIndex(root.current, ListView.Contain); }
 
     signal navigateToDirectory(string path)
 
@@ -18,21 +24,18 @@ ListView {
     clip: true
     spacing: Appearance.spacing.xxs
 
-    model: breadcrumbDirectory.split("/")
+    model: root.names
     delegate: SelectionGroupButton {
         id: folderButton
         required property var modelData
         required property int index
         buttonText: index === 0 ? "/" : modelData
-        toggled: {
-            if (directory.trim() === "/") return index === 0;
-            return index === directory.split("/").length - 1
-        }
+        toggled: index === root.current
         leftmost: index === 0
-        rightmost: index === breadcrumbDirectory.split("/").length - 1
+        rightmost: index === root.names.length - 1
 
         onClicked: {
-            root.navigateToDirectory(breadcrumbDirectory.split("/").slice(0, index + 1).join("/"))
+            root.navigateToDirectory(root.names.slice(0, index + 1).join("/") || "/")
         }
     }
 }

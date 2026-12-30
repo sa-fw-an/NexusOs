@@ -146,6 +146,7 @@ Scope { // Scope
                     spacing: Appearance.spacing.xs
                     VerticalButtonGroup {
                         OskControlButton { // Pin button
+                            Accessible.name: Translation.tr("Pin")
                             toggled: root.pinned
                             downAction: () => root.pinned = !root.pinned
                             contentItem: MaterialSymbol {
@@ -156,6 +157,7 @@ Scope { // Scope
                             }
                         }
                         OskControlButton {
+                            Accessible.name: Translation.tr("Hide keyboard")
                             onClicked: () => {
                                 oskRoot.hide()
                             }

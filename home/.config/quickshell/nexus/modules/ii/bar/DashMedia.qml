@@ -88,9 +88,9 @@ Item {
                             tooltip: muted ? Translation.tr("Unmute") : Translation.tr("Mute")
                             onClicked: if (devVolume.audio) devVolume.audio.muted = !muted
                         }
-                        VolumeBar { Layout.fillWidth: true; audio: devVolume.audio }
+                        VolumeBar { Layout.fillWidth: true; audio: devVolume.audio; label: `${devCard.modelData.title}, ${Translation.tr("Volume")}` }
                         StyledText {
-                            Layout.preferredWidth: 40
+                            Layout.preferredWidth: Appearance.room(40)
                             horizontalAlignment: Text.AlignRight
                             text: `${Math.round((devVolume.audio?.volume ?? 0) * 100)}%`
                             color: Appearance.colors.colOnSurfaceVariant
@@ -109,6 +109,15 @@ Item {
                             id: dev
                             required property var modelData
                             readonly property bool current: (devCard.modelData.sink ? Audio.sink : Audio.source) === dev.modelData
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.RadioButton
+                            Accessible.name: devName.text
+                            Accessible.checked: dev.current
+                            Accessible.onPressAction: dev.act()
+                            Keys.onPressed: event => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key)) { dev.act(); event.accepted = true; } }
+                            FocusRing { show: dev.activeFocus; offset: 0 } // the list cuts what sticks out
+                            onActiveFocusChanged: if (dev.activeFocus) dev.ListView.view.currentIndex = dev.ListView.view.indexAt(dev.x + 1, dev.y + 1) // into view
+                            function act() { if (devCard.modelData.sink) Audio.setDefaultSink(dev.modelData); else Audio.setDefaultSource(dev.modelData); }
                             width: ListView.view.width
                             height: Appearance.sizes.fieldHeight
                             radius: Appearance.rounding.verysmall
@@ -120,6 +129,7 @@ Item {
                                 spacing: Appearance.spacing.s
                                 MaterialSymbol { text: dev.current ? "check" : devCard.modelData.sink ? "speaker" : "mic"; iconSize: 18; color: dev.current ? Appearance.colors.colCurrentIcon : Appearance.colors.colOnSurfaceVariant }
                                 StyledText {
+                                    id: devName
                                     Layout.fillWidth: true
                                     elide: Text.ElideRight
                                     text: devCard.modelData.sink ? media.deviceName(dev.modelData) : Audio.friendlyDeviceName(dev.modelData)
@@ -133,7 +143,7 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: devCard.modelData.sink ? Audio.setDefaultSink(dev.modelData) : Audio.setDefaultSource(dev.modelData)
+                                onClicked: dev.act()
                             }
                         }
                     }
@@ -195,7 +205,7 @@ Item {
                                 font.pixelSize: Appearance.font.pixelSize.smaller
                             }
                         }
-                        VolumeBar { Layout.fillWidth: true; audio: appRow.modelData.audio }
+                        VolumeBar { Layout.fillWidth: true; audio: appRow.modelData.audio; label: `${Audio.appNodeDisplayName(appRow.modelData)}, ${Translation.tr("Volume")}` }
                     }
                 }
             }

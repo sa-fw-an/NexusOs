@@ -69,11 +69,13 @@ function wirelessDevices(text) {
     return `${text ?? ""}`.split("\n").map(l => (l.match(/^\s*([^\s:]+):/) ?? [])[1]).filter(d => !!d);
 }
 
+// the fields of one line of `nmcli -t` / `-g`: ":" and "\" inside a field have a "\" before them
+function splitLine(l) { return l.replace(/\\(.)/g, (m, c) => c === ":" ? "\u0001" : c).split(":").map(x => x.replace(/\u0001/g, ":")); }
+
 // One answer of `nmcli -t -f RUNNING,CONNECTIVITY,WIFI g; nmcli -t -f DEVICE,TYPE,STATE,CONNECTION d`, for a shell that
 // started before NetworkManager. null = NetworkManager does not answer.
 function parseNmcli(text) {
-    const split = l => l.replace(/\\(.)/g, (m, c) => c === ":" ? "\u0001" : c).split(":").map(x => x.replace(/\u0001/g, ":"));
-    const lines = `${text ?? ""}`.split("\n").filter(l => l !== "").map(split);
+    const lines = `${text ?? ""}`.split("\n").filter(l => l !== "").map(splitLine);
     const g = lines.shift();
     if (!g || g[0] !== "running") return null;
     const state = s => /^connected/.test(s) ? "connected" : /^(connecting|deactivating)/.test(s) ? "connecting" : s === "disconnected" ? "disconnected" : "unknown";

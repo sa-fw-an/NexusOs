@@ -2,6 +2,7 @@
 import QtQuick
 import Quickshell
 
+import qs.services as Nexus
 import "../theme"
 import "../services"
 
@@ -13,9 +14,11 @@ Item {
     property bool numerals: false
     property bool minuteTicks: false
     property bool dateWindow: false
+    property bool live: true
 
     readonly property bool seconds: SettingsService.clockShowsSeconds
-    readonly property date now: clock.date
+    readonly property bool ticking: root.seconds && root.live
+    readonly property date now: root.ticking ? clock.date : Nexus.DateTime.now
     readonly property real r: root.size / 2
 
     width: root.size
@@ -23,7 +26,8 @@ Item {
 
     SystemClock {
         id: clock
-        precision: root.seconds ? SystemClock.Seconds : SystemClock.Minutes
+        enabled: root.ticking
+        precision: SystemClock.Seconds
     }
 
     Rectangle {

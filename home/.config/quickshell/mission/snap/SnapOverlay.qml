@@ -148,6 +148,8 @@ Scope {
         parser: SplitParser { splitMarker: ""; onRead: data => fetch.buf += data }
         onError: e => { if (e !== 1) { console.warn("snap: hyprland socket error", e); running = false; root.runAfter(); } }
     }
+    // an answer that never comes must not hold up every later key and drag
+    Timer { interval: 1500; running: fetch.running; onTriggered: { console.warn("snap: no answer from Hyprland"); fetch.running = false; fetch.connected = false; root.runAfter(); } }
     function nums(css) { return String(css).trim().split(/\s+/).map(Number); }
     function ingest(parts) {
         try {
@@ -273,6 +275,7 @@ Scope {
         cx = x; cy = y;
         if (mode !== "drag") return;
         const m = monAt(x, y);
+        if (!m) return;
         if (m !== dragMon) { dragMon = m; panelOpen = false; }
         const W = mW(m), H = mH(m), lx = x - m.x, ly = y - m.y;
         dragPanelPos(m);
@@ -314,12 +317,9 @@ Scope {
         if (!dragging) return;
         cx = +a[2]; cy = +a[3];
         track(cx, cy);
-        const addr = dragAddr, m = dragMon, z = zone, L = hoverL, Z = hoverZ;
-        dragging = false;
-        panelOpen = false;
-        mode = "";
-        root.previewHideReq();
-        linger();
+        // let go before the screens were read: dragMon is still the one of the time before
+        const addr = dragAddr, m = mode === "drag" ? dragMon : monAt(cx, cy), z = zone, L = hoverL, Z = hoverZ;
+        dragStop();
         if (!m || !z) return inReach(addr, m);
         if (z === "max") {
             snapTo(addr, "max", null, -1, false);
@@ -330,6 +330,14 @@ Scope {
             snapTo(addr, z, edgeFrac[z], -1, false, m);
             offerAssist(addr, m, edgeFrac[z], edgeRest[z].map(k => edgeFrac[k]));
         }
+    }
+    function dragStop() {
+        dragging = false;
+        panelOpen = false;
+        zone = "";
+        mode = "";
+        root.previewHideReq();
+        linger();
     }
     Timer { id: lingerT; interval: Math.max(root.anim, Tokens.reduceMotion ? Tokens.reducedFade : 0) + 40; onTriggered: root.lingering = false }
     function linger() { lingering = true; lingerT.restart(); }
@@ -429,6 +437,7 @@ Scope {
         endAssist(false);
         fetchThen(() => {
             const m = monAt(box.x + box.w / 2, box.y + box.h / 2);
+            if (!m) return;
             let cur = fs ? "max" : (snapped[addr]?.key ?? "");
             if (cur === "max" && !fs) cur = "";
             let next = keyMap[dir][cur];
@@ -449,6 +458,7 @@ Scope {
         fetchThen(() => {
             if (tiled(addr)) return;
             const m = monAt(box.x + box.w / 2, box.y + box.h / 2);
+            if (!m) return;
             dragMon = m;
             pickAddr = addr; pickFs = fs ? 1 : 0; pickBox = box;
             // under the window's maximize button, like Windows 11 (clamped to the screen)
@@ -689,16 +699,20 @@ Scope {
             }
             if (ev.name === "closewindow") {
                 const addr = "0x" + ev.data;
+                if (root.dragging && root.dragAddr === addr) root.dragStop();
                 if (root.snapped[addr]) { const sn = root.snapped; delete sn[addr]; root.snapped = sn; root.tellSnapped(); }
                 if (root.saved[addr]) { const sv = root.saved; delete sv[addr]; root.saved = sv; }
                 if (root.mode === "menu" && root.menuWin?.address === addr || root.mode === "pick" && root.pickAddr === addr) root.closePick();
                 if (root.mode === "assist") {
+                    const at = root.assistWins.findIndex(w => w.address === addr);
                     root.assistWins = root.assistWins.filter(w => w.address !== addr);
                     if (!root.assistWins.length) root.endAssist(true);
-                    else root.assistSel = Math.min(root.assistSel, root.assistWins.length - 1);
+                    // one before the chosen one closed: the same window stays chosen
+                    else root.assistSel = Math.min(at >= 0 && at < root.assistSel ? root.assistSel - 1 : root.assistSel, root.assistWins.length - 1);
                 }
             } else if (ev.name === "configreloaded" || ev.name === "monitoraddedv2" || ev.name === "monitorremovedv2") {
-                root.fetchThen(() => {});
+                // the picker, menu or assist was on a screen that is gone
+                root.fetchThen(() => { if (root.interactive && !root.mons.some(m => m.name === root.dragMon?.name)) { root.closePick(); root.endAssist(false); } });
             } else if (root.mode === "assist" && (ev.name === "workspacev2" || ev.name === "openwindow")) {
                 root.endAssist(true);
             }
@@ -755,6 +769,13 @@ Scope {
                 anchors.fill: parent
                 visible: root.active && win.mine
                 focus: true
+                // the keyboard stays here, so what the arrow keys choose has to be said
+                Accessible.role: Accessible.Pane
+                Accessible.name: "Snap"
+                readonly property string a11yCur: !win.mine ? "" : root.mode === "menu" ? (root.menuItems[root.menuAt]?.text ?? "")
+                    : root.mode === "pick" && root.layouts[root.hoverL]?.[root.hoverZ] ? root.zoneName(root.layouts[root.hoverL][root.hoverZ], root.hoverL, root.hoverZ)
+                    : root.mode === "assist" ? (root.assistWins[root.assistSel]?.title || root.assistWins[root.assistSel]?.class || "") : ""
+                onA11yCurChanged: if (a11yCur.length > 0) Accessible.announce(a11yCur)
                 Keys.onEscapePressed: { root.closePick(); root.endAssist(true); }
                 Keys.onPressed: event => root.snapKey(event)
 

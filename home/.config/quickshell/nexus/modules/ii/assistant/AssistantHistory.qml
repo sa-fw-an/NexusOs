@@ -46,7 +46,7 @@ ColumnLayout {
             colBackgroundToggledHover: Appearance.colors.colCurrentHover
             colRippleToggled: Appearance.colors.colLayer1Active
             enabled: !Assistant.turn
-            Accessible.name: modelData.title ?? ""
+            Accessible.name: modelData.title || Translation.tr("Chat without a title")
             onClicked: { if (!chat.toggled) Assistant.openChat(modelData); root.picked(); }
             Keys.onReturnPressed: chat.clicked()
             Keys.onEnterPressed: chat.clicked()

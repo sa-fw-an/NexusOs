@@ -77,7 +77,12 @@ Item {
     // with its desktop id com.microsoft.VSCode, which no theme has: "Could not load icon" / a magenta square).
     // It is the sender's icon: it goes in the icon cookie above (iconSource), never in the picture slot.
     readonly property bool imageIsIcon: (notif?.image ?? "").startsWith("image://icon/")
-    readonly property string imageIconName: imageIsIcon ? decodeURIComponent(notif.image.slice(13).split("?")[0]) : ""
+    readonly property string imageIconName: {
+        if (!root.imageIsIcon) return "";
+        const name = notif.image.slice(13);
+        if (name === (notif.nexusFile ?? "")) return name; // "%" and "?" are part of a file's name
+        try { return decodeURIComponent(name.split("?")[0]); } catch (e) { return name; }
+    }
     // our file notifications (screenshots, recordings) send the picture as an absolute path: a thumbnail, not an icon
     readonly property bool imageIsPicture: imageIsIcon && imageIconName.startsWith("/") && (notif?.nexusFile ?? "") !== ""
     readonly property string imageSource: imageIsPicture ? FileUtils.fileUrl(imageIconName) : imageIsIcon ? "" : (notif?.image ?? "")
@@ -112,7 +117,14 @@ Item {
     Connections {
         target: root.popup ? root.notif : null
         function onExitingChanged() {
-            if (!root.notif?.exiting || root.leaving) return;
+            if (!root.notif?.exiting) { // it got something new to say while it left
+                if (!root.leaving || !root.notif?.popup || flyOut.running) return;
+                leaveAnim.stop();
+                root.leaving = false;
+                enterAnim.restart();
+                return;
+            }
+            if (root.leaving) return;
             root.leaving = true;
             enterAnim.stop();
             leaveAnim.restart();
@@ -156,7 +168,7 @@ Item {
     // -------- relative time ("now", "5 m" ...), ticking only while visible
     property double now: Date.now()
     Timer {
-        interval: 30000; repeat: true
+        interval: 30000; repeat: true; triggeredOnStart: true // shown again after an hour, it said "now"
         running: root.visible && root.notif !== null
         onTriggered: root.now = Date.now()
     }
@@ -364,6 +376,9 @@ Item {
                             cursorShape: Qt.PointingHandCursor
                             onContainsMouseChanged: if (containsMouse) root.buttonUnder = moreMouse; else if (root.buttonUnder === moreMouse) root.buttonUnder = null
                             onClicked: root.stackClicked()
+                            Accessible.role: Accessible.Button
+                            Accessible.name: Translation.tr("%1 more from %2 · show all").arg(root.stackCount).arg(root.notif?.appName || Translation.tr("this app"))
+                            Accessible.onPressAction: root.stackClicked()
                         }
                         PopupToolTip {
                             extraVisibleCondition: moreMouse.containsMouse
@@ -535,7 +550,11 @@ Item {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onContainsMouseChanged: if (containsMouse) root.buttonUnder = pillMouse; else if (root.buttonUnder === pillMouse) root.buttonUnder = null
-                                onClicked: if (root.notif) Notifications.attemptInvokeAction(root.notif.notificationId, pill.modelData.identifier)
+                                function run(): void { if (root.notif) Notifications.attemptInvokeAction(root.notif.notificationId, pill.modelData.identifier); }
+                                onClicked: run()
+                                Accessible.role: Accessible.Button
+                                Accessible.name: pill.modelData.text
+                                Accessible.onPressAction: run()
                             }
                         }
                     }
@@ -618,6 +637,9 @@ Item {
                             cursorShape: parent.isHeader ? Qt.ArrowCursor : Qt.PointingHandCursor
                             onContainsMouseChanged: if (containsMouse) root.menuUnder = itemMouse; else if (root.menuUnder === itemMouse) root.menuUnder = null
                             onClicked: if (!parent.isHeader) cardMenu.run(modelData)
+                            Accessible.role: parent.isHeader ? Accessible.StaticText : Accessible.MenuItem
+                            Accessible.name: modelData.header ?? modelData.label
+                            Accessible.onPressAction: if (!parent.isHeader) cardMenu.run(modelData)
                         }
                     }
                 }

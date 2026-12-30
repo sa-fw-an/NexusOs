@@ -36,7 +36,7 @@ MouseArea { // Right side | scroll to change volume
         const touchpad = ScrollUtils.fromTouchpad(event);
         const step = touchpad ? 50 : 120;
         const dy = ScrollUtils.valueDelta(event);
-        if (root.wheelAcc !== 0 && Math.sign(dy) !== Math.sign(root.wheelAcc)) root.wheelAcc = 0; // direction flip
+        if (dy !== 0 && root.wheelAcc !== 0 && Math.sign(dy) !== Math.sign(root.wheelAcc)) root.wheelAcc = 0; // direction flip
         root.wheelAcc += dy;
         accReset.restart();
         while (Math.abs(root.wheelAcc) >= step) {

@@ -42,7 +42,11 @@ Singleton {
     Timer {
         id: recount
         interval: 30000
-        onTriggered: { checkUpdatesProc.fresh = true; root.refresh(); }
+        onTriggered: {
+            if (checkUpdatesProc.running) { checkUpdatesProc.again = true; return; } // its count may be from before the change
+            checkUpdatesProc.fresh = true;
+            root.refresh();
+        }
     }
     function setCount(n) { // also called by Settings > Updates, so both show the same number
         root.count = n;
@@ -96,7 +100,11 @@ notify-send -a Updates -i system-software-update -h string:x-nexus-settings:Upda
         id: checkUpdatesProc
         property bool fresh: false // skip the stored count once
         environment: ({ NEXUS_FRESH: checkUpdatesProc.fresh ? "1" : "" })
-        onExited: checkUpdatesProc.fresh = false
+        property bool again: false
+        onExited: {
+            checkUpdatesProc.fresh = false;
+            if (checkUpdatesProc.again) { checkUpdatesProc.again = false; recount.restart(); }
+        }
         // NexusOS: a shell reload re-ran checkupdates (network + pacman db copy) every time; reuse a result
         // younger than 10 min (and not from the future: the clock may have been set back) from ~/.cache/nexus/updates-count (the periodic timer is >= that interval).
         command: ["bash", "-c", "f=\"${XDG_CACHE_HOME:-$HOME/.cache}/nexus/updates-count\"; if [ -z \"$NEXUS_FRESH\" ] && [ -s \"$f\" ] && age=$(( $(date +%s) - $(stat -c %Y \"$f\") )) && [ $age -ge 0 ] && [ $age -lt 600 ]; then cat \"$f\"; else mkdir -p \"${f%/*}\"; out=$(\"$HOME/.local/bin/nexus-pkg\" updates); rc=$?; if [ $rc -ne 0 ] && [ $rc -ne 2 ]; then cat \"$f\" 2>/dev/null; exit 1; fi; n=$(printf '%s' \"$out\" | grep -c .); echo \"$n\" > \"$f.tmp\" && mv \"$f.tmp\" \"$f\"; echo \"$n\"; fi"]

@@ -5,4 +5,6 @@ Type=oneshot
 Nice=15
 # a package manager writes for a while: wait for it
 ExecStartPre=/usr/bin/sleep 20
+# and until pacman is done: what it writes while this runs would not start it again
+ExecStartPre=/bin/sh -c 'i=0; while [ -e /var/lib/pacman/db.lck ] && [ $$i -lt 300 ]; do sleep 2; i=$$((i + 1)); done'
 ExecStart=/usr/bin/env python3 %h/.config/nexusos/theme/nexus-icons.py more

@@ -33,9 +33,13 @@ Scope {
     property var rows: []
     property string bindsText: ""
     function toggle() { if (root.wanted) root.close(); else root.open(); }
-    function open() { if (!root.wanted) screenName = ActiveScreen.name; root.wanted = true; bindsProc.running = true; }
+    function open() { if (GlobalStates.screenLocked) return; if (!root.wanted) screenName = ActiveScreen.name; root.wanted = true; bindsProc.running = true; }
     function close() { root.wanted = false; }
     onWantedChanged: GlobalStates.cheatsheetOpen = root.wanted
+    Connections { // the lock and the setup switcher close it by the shared switch
+        target: GlobalStates
+        function onCheatsheetOpenChanged() { if (!GlobalStates.cheatsheetOpen) root.close(); }
+    }
     property string screenName: ""
     GivesWay { active: root.wanted; onAsked: root.close() }
 
@@ -93,6 +97,9 @@ Scope {
     // labels: the shared map in modules/common/shortcuts/ShortcutNames.qml (also used by Settings > Keyboard shortcuts)
     function strip(d) { return ShortcutNames.label(d); }
 
+    function onDigit(b, n) { // the key of the number row or the keypad (by its place: 10-19 and 79-90)
+        return b.key === String(n % 10) || /^(code:|KP_)/i.test(b.key) || !b.key && (b.keycode === (n % 10 || 10) + 9 || b.keycode >= 79 && b.keycode <= 90);
+    }
     function build(binds) {
         // 1) group "... N" and "... Left|Right|Up|Down" variants
         const groups = {};
@@ -102,9 +109,11 @@ Scope {
             const d = b.description.trim();
             let m = /^(.*?)\s+(\d+|left|right|up|down)$/i.exec(d);
             // a direction is only a variant when the key really is that arrow ("Shut down" on Del is not)
-            if (m && !/^\d+$/.test(m[2]) && !["Left", "Right", "Up", "Down"].includes(b.key)) m = null;
+            if (m && !/^\d+$/.test(m[2]) && !["left", "right", "up", "down"].includes(String(b.key).toLowerCase())) m = null;
+            // nor is a number when the key is another one ("Open notes 2" on N)
+            if (m && /^\d+$/.test(m[2]) && !onDigit(b, Number(m[2]))) m = null;
             const base = m ? m[1] : d;
-            const gk = base + "|" + b.modmask + "|" + (m ? "v" : keyOf(b));
+            const gk = base + "|" + b.modmask + "|" + (!m ? keyOf(b) : /^\d+$/.test(m[2]) ? "number" : "direction");
             if (!groups[gk]) { groups[gk] = { desc: base, mask: b.modmask, keys: [], variants: [], cat: categoryOf(d) }; order.push(gk); }
             const g = groups[gk];
             if (m) g.variants.push(m[2]); else g.keys.push(keyOf(b));
@@ -139,7 +148,11 @@ Scope {
         stdout: StdioCollector {
             onStreamFinished: {
                 if (text !== root.bindsText) {
-                    try { root.rows = root.build(JSON.parse(text)).concat(root.appRows); root.bindsText = text; } catch (e) { console.log("cheatsheet: bad binds json", e); }
+                    try { root.rows = root.build(JSON.parse(text)).concat(root.appRows); root.bindsText = text; } catch (e) { // the keys of the programs are still true
+                        console.warn("[Cheatsheet] the shortcuts could not be read:", e);
+                        root.rows = root.appRows;
+                        root.bindsText = "";
+                    }
                 }
                 root.built = true;
             }
@@ -222,7 +235,7 @@ Scope {
                     rightPadding: 0
                     icon: "keyboard"
                     title: Translation.tr("Keyboard shortcuts")
-                    subtitle: Translation.tr("%1 shortcuts · your current keys").arg(win.rows.length)
+                    subtitle: root.bindsText === "" ? Translation.tr("Your own shortcuts could not be read") : Translation.tr("%1 shortcuts · your current keys").arg(win.rows.length)
                     SearchField {
                         id: search
                         Layout.preferredWidth: 300

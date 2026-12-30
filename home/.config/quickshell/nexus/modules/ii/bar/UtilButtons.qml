@@ -12,6 +12,10 @@ import qs.modules.common.act
 Item {
     id: root
     property bool borderless: Config.options.bar.borderless
+    readonly property var on: { // which ones are chosen
+        const u = Config.options.bar.utilButtons;
+        return [u.showScreenSnip, u.showScreenRecord, u.showColorPicker, u.showKeyboardToggle, u.showMicToggle, u.showDarkModeToggle, u.showPerformanceProfileToggle];
+    }
     implicitWidth: rowLayout.implicitWidth + rowLayout.spacing * 2
     implicitHeight: rowLayout.implicitHeight
 

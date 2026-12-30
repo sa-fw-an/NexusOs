@@ -352,24 +352,19 @@ Singleton {
         onRunningChanged: if (!running && root.listAgain) { root.listAgain = false; Qt.callLater(root.listNetworks); }
         command: ["nmcli", "-g", "ACTIVE,SIGNAL,FREQ,SSID,BSSID,SECURITY", "d", "w"]
         environment: ({
-            LANG: "C",
-            LC_ALL: "C"
+            LANGUAGE: "C",
+            LC_ALL: "C.UTF-8" // in plain "C" the names lose every letter that is not ASCII, and joining looks for "Caf?"
         })
         stdout: StdioCollector {
             onStreamFinished: {
-                const PLACEHOLDER = "__ESCAPED_COLON__";
-                const rep = new RegExp("\\\\:", "g");
-                const rep2 = new RegExp(PLACEHOLDER, "g");
-
                 const allNetworks = text.trim().split("\n").map(n => {
-                    const net = n.replace(rep, PLACEHOLDER).split(":");
+                    const net = State.splitLine(n);
                     return {
                         active: net[0] === "yes",
                         strength: parseInt(net[1]),
                         frequency: parseInt(net[2]),
-                        // an SSID with ":" came out as "Cafe<placeholder>Guest"; `-g` also escapes "\\"
-                        ssid: (net[3] ?? "").replace(rep2, ":").replace(/\\\\/g, "\\"),
-                        bssid: net[4]?.replace(rep2, ":") ?? "",
+                        ssid: net[3] ?? "",
+                        bssid: net[4] ?? "",
                         security: net[5] || ""
                     };
                 }).filter(n => n.ssid && n.ssid.length > 0);
@@ -398,8 +393,9 @@ Singleton {
 
                 const rNetworks = root.wifiNetworks;
 
-                // one row per name (above), so the name is the identity; the connected one stays even when a scan missed it
-                const destroyed = rNetworks.filter(rn => !rn.active && !wifiNetworks.find(n => n.ssid === rn.ssid));
+                // one row per name (above), so the name is the identity; the connected one stays even when a scan missed it, and so
+                // does, for two minutes, the one a password is being typed for
+                const destroyed = rNetworks.filter(rn => !rn.active && !(rn.askingPassword && Date.now() - rn.seenAt < 120000) && !wifiNetworks.find(n => n.ssid === rn.ssid));
                 for (const network of destroyed)
                     rNetworks.splice(rNetworks.indexOf(network), 1).forEach(n => n.destroy());
 
@@ -407,6 +403,7 @@ Singleton {
                     const match = rNetworks.find(n => n.ssid === network.ssid);
                     if (match) {
                         match.lastIpcObject = network;
+                        match.seenAt = Date.now();
                     } else {
                         rNetworks.push(apComp.createObject(root, {
                             lastIpcObject: network

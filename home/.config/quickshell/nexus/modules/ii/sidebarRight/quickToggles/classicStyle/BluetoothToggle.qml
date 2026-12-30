@@ -1,6 +1,7 @@
 import qs
 import qs.services
 import qs.modules.common
+import qs.modules.common.act
 import qs.modules.common.widgets
 import QtQuick
 import Quickshell
@@ -15,7 +16,7 @@ QuickToggleButton {
         Bluetooth.defaultAdapter.enabled = !Bluetooth.defaultAdapter?.enabled
     }
     altAction: () => {
-        Quickshell.execDetached(["bash", "-c", `${Config.options.apps.bluetooth}`])
+        Act.shell(Config.options.apps.bluetooth, Translation.tr("Couldn't open the Bluetooth settings"))
         GlobalStates.sidebarRightOpen = false
     }
     StyledToolTip {

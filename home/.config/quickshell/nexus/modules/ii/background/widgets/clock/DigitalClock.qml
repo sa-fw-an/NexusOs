@@ -16,7 +16,7 @@ ColumnLayout {
     // Time
     ClockText {
         id: timeTextTop
-        text: clockColumn.isVertical ? (/[ap]m/i.test(DateTime.time) ? DateTime.time.split(":")[0] : DateTime.time.split(":")[0].padStart(2, "0")) : DateTime.time
+        text: clockColumn.isVertical ? (/ap/i.test(Config.options.time.format) ? DateTime.time.split(":")[0] : DateTime.time.split(":")[0].padStart(2, "0")) : DateTime.time
         color: clockColumn.colText
         horizontalAlignment: Text.AlignHCenter
         font {

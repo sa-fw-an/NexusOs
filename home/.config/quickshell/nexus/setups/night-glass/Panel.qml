@@ -11,8 +11,11 @@ import qs.services.media
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.motion
+import qs.modules.common.widgets.states
 
 Scope {
+    Component.onCompleted: { Desk.used = true; MediaIsland.hide(); MediaIsland.closed(); }
+    Component.onDestruction: { Desk.used = false; Dashboard.closed(); }
     LazyLoader {
         id: keeper
         readonly property bool now: Dashboard.mapped
@@ -22,22 +25,22 @@ Scope {
             id: win
             screen: Screens.screens.find(s => s.name === Dashboard.screenName) ?? ActiveScreen.screen
             readonly property bool open: Dashboard.open
-            readonly property var pages: [
-                { id: "apps", icon: "apps", name: Translation.tr("Apps") },
-                { id: "control", icon: "tune", name: Translation.tr("Control") },
-                { id: "today", icon: "calendar_month", name: Translation.tr("Today") },
-                { id: "media", icon: "music", name: Translation.tr("Media") },
-                { id: "focus", icon: "timer", name: Translation.tr("Focus") },
-                { id: "board", icon: "view_kanban", name: Translation.tr("Board") },
-                { id: "pins", icon: "keep", name: Translation.tr("Pins") },
-                { id: "clipboard", icon: "clipboard", name: Translation.tr("Clipboard") },
-                { id: "wallpapers", icon: "image", name: Translation.tr("Wallpapers") },
-                { id: "weather", icon: "partly_cloudy_day", name: Translation.tr("Weather") }
-            ]
-            function step(by) {
-                const i = pages.findIndex(p => p.id === Desk.page);
-                Desk.show(Dashboard.screenName, pages[(i + by + pages.length) % pages.length].id);
-            }
+            readonly property var meta: ({
+                apps: { icon: "apps", name: Translation.tr("Apps") },
+                control: { icon: "tune", name: Translation.tr("Control") },
+                today: { icon: "calendar_month", name: Translation.tr("Today") },
+                media: { icon: "music", name: Translation.tr("Media") },
+                focus: { icon: "timer", name: Translation.tr("Focus") },
+                board: { icon: "view_kanban", name: Translation.tr("Board") },
+                pins: { icon: "keep", name: Translation.tr("Pins") },
+                clipboard: { icon: "clipboard", name: Translation.tr("Clipboard") },
+                system: { icon: "monitor_heart", name: Translation.tr("System") },
+                wallpapers: { icon: "image", name: Translation.tr("Wallpapers") },
+                weather: { icon: "partly_cloudy_day", name: Translation.tr("Weather") }
+            })
+            // the chosen ones (Settings > Top bar), and one that something else opened, while it is open
+            readonly property var pages: Object.keys(meta).filter(p => !Desk.tabs[p] || Dashboard.chosen.includes(Desk.tabs[p]) || p === Desk.page)
+            function step(by) { Desk.show(Dashboard.screenName, pages[(pages.indexOf(Desk.page) + by + pages.length) % pages.length]); }
             property real reach: 0
             property real arrive: 0
             onOpenChanged: { if (open) { leaving.stop(); coming.restart(); sheet.forceActiveFocus(); } else { coming.stop(); leaving.restart(); GlobalFocusGrab.removeDismissable(win); } }
@@ -82,12 +85,12 @@ Scope {
                 anchors.verticalCenter: parent.verticalCenter
                 width: wide
                 height: tall
-                Keys.onEscapePressed: { if (Dashboard.wallPreview !== "") Dashboard.wallPreview = ""; else Dashboard.hide(); }
+                Keys.onEscapePressed: { if (Desk.page === "control" && page.item?.kind) page.item.kind = ""; else if (Dashboard.wallPreview !== "") Dashboard.wallPreview = ""; else Dashboard.hide(); }
                 Keys.onPressed: e => {
                     const ctrl = e.modifiers & Qt.ControlModifier;
                     if (ctrl && (e.key === Qt.Key_Tab || e.key === Qt.Key_PageDown)) win.step(e.modifiers & Qt.ShiftModifier ? -1 : 1);
                     else if (ctrl && (e.key === Qt.Key_Backtab || e.key === Qt.Key_PageUp)) win.step(-1);
-                    else if (e.modifiers & Qt.AltModifier && e.key >= Qt.Key_0 && e.key <= Qt.Key_9) Desk.show(Dashboard.screenName, win.pages[(e.key - Qt.Key_0 + 9) % 10].id);
+                    else if (e.modifiers & Qt.AltModifier && e.key >= Qt.Key_0 && e.key <= Qt.Key_9) { const p = win.pages[(e.key - Qt.Key_0 + 9) % 10]; if (p) Desk.show(Dashboard.screenName, p); }
                     else return;
                     e.accepted = true;
                 }
@@ -124,20 +127,24 @@ Scope {
                                     Words { anchors.verticalCenter: parent.verticalCenter; text: "NexusOS"; size: 17; font.weight: Font.DemiBold }
                                 }
                                 Repeater {
-                                    model: win.pages
+                                    model: ScriptModel { values: win.pages }
                                     Item {
                                         id: row
-                                        required property var modelData
-                                        readonly property bool chosen: Desk.page === modelData.id
+                                        required property string modelData
+                                        readonly property var page: win.meta[modelData]
+                                        readonly property bool chosen: Desk.page === modelData
                                         readonly property color tone: chosen || spot.containsMouse ? Look.ink : Look.second
-                                        width: nav.width; height: 37
+                                        width: nav.width; height: Math.min(37, (sheet.tall - 180) / win.pages.length - nav.spacing) // all of them on a low screen too
                                         Wash { anchors.fill: parent; visible: row.chosen || spot.containsMouse; tone: row.chosen ? Qt.alpha(Look.ink, 0.22) : Look.fillHover }
-                                        Icon { x: 12; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.icon; size: 18; color: row.tone }
-                                        Words { x: 42; width: parent.width - x - 6; anchors.verticalCenter: parent.verticalCenter; text: row.modelData.name; font.weight: row.chosen ? Font.DemiBold : Font.Medium; color: row.tone }
-                                        MouseArea { id: spot; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Desk.show(Dashboard.screenName, row.modelData.id) }
+                                        Icon { x: 12; anchors.verticalCenter: parent.verticalCenter; text: row.page.icon; size: 18; color: row.tone }
+                                        Words { x: 42; width: parent.width - x - 6; anchors.verticalCenter: parent.verticalCenter; text: row.page.name; font.weight: row.chosen ? Font.DemiBold : Font.Medium; color: row.tone }
+                                        MouseArea { id: spot; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Desk.show(Dashboard.screenName, row.modelData) }
+                                        FocusRing { show: row.activeFocus }
+                                        activeFocusOnTab: true
+                                        Keys.onPressed: e => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(e.key) && !e.modifiers) { Desk.show(Dashboard.screenName, row.modelData); e.accepted = true; } }
                                         Accessible.role: Accessible.PageTab
-                                        Accessible.name: row.modelData.name
-                                        Accessible.onPressAction: Desk.show(Dashboard.screenName, row.modelData.id)
+                                        Accessible.name: row.page.name
+                                        Accessible.onPressAction: Desk.show(Dashboard.screenName, row.modelData)
                                     }
                                 }
                             }

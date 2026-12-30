@@ -9,13 +9,14 @@ import ".."
 Item {
     id: root
     readonly property date now: DateTime.now
-    property date first: new Date(now.getFullYear(), now.getMonth(), 1)
-    readonly property bool here: first.getFullYear() === now.getFullYear() && first.getMonth() === now.getMonth()
+    property int shift: 0 // months from this one
+    readonly property date first: new Date(now.getFullYear(), now.getMonth() + shift, 1)
+    readonly property bool here: shift === 0
     readonly property int start: DateTime.calendarLocale.firstDayOfWeek % 7
     readonly property int lead: (first.getDay() - start + 7) % 7
     readonly property real cell: 40
     implicitHeight: 60 + 24 + cell * 6
-    function month(by) { first = new Date(first.getFullYear(), first.getMonth() + by, 1); }
+    function month(by) { shift += by; }
     WheelHandler {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => {
@@ -32,7 +33,7 @@ Item {
     Row {
         anchors { right: parent.right; verticalCenter: day.verticalCenter }
         spacing: 2
-        Key { visible: !root.here; bare: true; icon: "today"; iconSize: 16; name: Translation.tr("Back to today"); onPressed: root.first = new Date(root.now.getFullYear(), root.now.getMonth(), 1) }
+        Key { visible: !root.here; bare: true; icon: "today"; iconSize: 16; name: Translation.tr("Back to today"); onPressed: root.shift = 0 }
         Key { bare: true; icon: "chevron_left"; iconSize: 16; name: Translation.tr("Previous"); onPressed: root.month(-1) }
         Key { bare: true; icon: "chevron_right"; iconSize: 16; name: Translation.tr("Next"); onPressed: root.month(1) }
     }

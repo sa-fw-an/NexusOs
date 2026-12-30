@@ -104,7 +104,7 @@ Item {
     HoverHandler { id: titleHover }
     PopupToolTip {
         extraVisibleCondition: titleHover.hovered && (titleCopies.itemAt(root.current)?.cut ?? false)
-        anchorEdges: Edges.Bottom
+        anchorEdges: Config.options.bar.bottom ? Edges.Top : Edges.Bottom
         text: root.shown[root.current]?.title ?? ""
     }
 

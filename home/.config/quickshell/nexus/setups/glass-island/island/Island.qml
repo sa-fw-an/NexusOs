@@ -54,7 +54,7 @@ PanelWindow {
     Connections { target: GlobalFocusGrab; function onDismissed() { win.page = ""; } }
     Connections { target: Dashboard; function onOpenChanged() { if (Dashboard.open) win.show(""); } }
     Component.onCompleted: GlobalFocusGrab.addPersistent(win)
-    Component.onDestruction: { GlobalFocusGrab.removeDismissable(win); GlobalFocusGrab.removePersistent(win); }
+    Component.onDestruction: { if (leave.running) DynamicIsland.closed(); GlobalFocusGrab.removeDismissable(win); GlobalFocusGrab.removePersistent(win); }
 
     color: "transparent"
     exclusionMode: ExclusionMode.Normal

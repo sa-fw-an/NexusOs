@@ -83,10 +83,7 @@ RoundCorner {
             onMovedAway: {
                 if (!Config.options.sidebar.cornerOpen.valueScroll)
                     return;
-                if (cornerWidget.isLeft)
-                    GlobalStates.osdBrightnessOpen = false;
-                else
-                    GlobalStates.osdVolumeOpen = false;
+                GlobalStates.osdVolumeOpen = false; // one switch for both, volume and brightness
             }
 
             Loader {
