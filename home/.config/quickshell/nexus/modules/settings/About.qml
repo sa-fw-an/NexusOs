@@ -163,6 +163,13 @@ SettingsPage {
 
     SettingsGroup {
         SettingsRow {
+            title: Translation.tr("Guide book")
+            subtitle: Translation.tr("What everything does, and every shortcut")
+            clickable: true
+            showChevron: true
+            onClicked: Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "guide", "open"])
+        }
+        SettingsRow {
             title: Translation.tr("Legal notices")
             subtitle: Translation.tr("Open-source licenses for the software in NexusOS.")
             clickable: true

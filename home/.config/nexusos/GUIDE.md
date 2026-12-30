@@ -1,284 +1,633 @@
-# NexusOS user guide
+# NexusOS guide book
 
-Short answers, grouped by what you want to do. Every shortcut is in the table at the end.
-Tip: press **Super+/** to see the shortcuts on screen. In Spotlight, type `what` to see what's new.
+What everything does and how to use it, in short. No experience with Linux is needed.
+On the desktop, press <kbd>Super+H</kbd> to read this as a book with a search box. **Super** is the key with the Windows logo.
 
----
-
-## Everyday use
-
-### The bar
-- **Workspace dots** on the left. A filled dot has windows; an outline dot is empty. Hover a dot for a tooltip.
-  Scroll over the dots to switch desktops. Right-click them for Mission Control.
-- **The island** sits in the centre. See *Dynamic Island* below.
-- **The window title** shows the app's real name, like "Files", not `org.gnome.Nautilus`.
-- **Click the clock** to open the Dashboard. Hover it to see the date, uptime, your next events and your top Board tasks.
-- **Battery** shows a plug when the charger is in.
-- **The heartbeat cookie** beats when someone uses SSH or Remote Desktop. It turns grey if the remote access drops.
-- Hover popups close by themselves when another panel opens.
-
-### Dashboard
-Open it by clicking the clock, or with **Super+A** or **Super+N**. It opens on the screen you are using.
-- **Tabs:** Overview, Media, Pins, Board, Wallpapers and Weather. Press **1–6** to jump to a tab, **Ctrl+Tab** to go to the next one, and **Esc** to close.
-- **Overview:** the clock, calendar, sliders, Wi-Fi and Bluetooth tiles, notifications and the power row.
-  The power row warns you before it cuts off people connected over SSH or Remote Desktop.
-- **Your events:** Settings > Calendars adds Google Calendar, Outlook, iCloud and others by their calendar link, or an .ics file. Days with events have dots; click a day to see them. Events are only shown, never changed.
-- **Board:** add a card and press Enter. Right-click a card to edit, move or delete it.
-  **Ctrl+←/→** moves the selected card to another column.
-- **Media:** player controls and one list of outputs. With nothing playing, buttons start your music app.
-- **Wallpapers:** opens in the current wallpaper's folder. Use the folder chips at the top to move around.
-- The bar's clock and battery stay visible while the Dashboard is open.
-
-### Dynamic Island
-- While music plays, a media pill shows in the bar's centre. Click it for the media card, which has the art, controls and an output picker.
-- Short events show as capsules under the bar: volume, brightness, charging, downloads, remote logins, fingerprint, notifications and timers.
-  Each kind of event has its own shape. Capsules go away on their own.
-
-### Notifications
-- Notifications from one app are grouped together, shown as "+N more". Click the chevron to read the full text.
-- Right-click a notification for more options. The action buttons fill the row.
-- While the Dashboard is open, new notifications don't pop up; they wait in the Dashboard list.
-- **Focus mode** (**Super+F12**) turns on Do Not Disturb. Your old setting comes back when you leave.
-
-### Spotlight
-Open it with **Super+Space**. Tap **Super** alone for all apps; **Super+V** opens clipboard history.
-- Just type. Results mix apps, commands, files, windows and calculations. Small typos are forgiven.
-- **Prefixes** switch the mode:
-
-| Type | Mode |
-|---|---|
-| `=` | Calculator, units, time zones |
-| `:` | Emoji and symbols |
-| `cb ` | Clipboard history |
-| `f ` | Files |
-| `w ` | Open windows |
-| `tr ` | Translate (`tr :de hello` translates into German) |
-| `svc ` | System services: status and logs |
-| `>` | Commands, including your own scripts |
-
-- **Ctrl+1–8** jumps between modes: Home, All apps, Commands, Files, Clipboard, Emoji, Windows, Services. It works on any keyboard layout.
-  You can also click the rail on the left.
-- **Ctrl+K** opens the actions for the selected result, for example *Reveal in Files*, *Copy path*, *Paste*, *Close window* or *View logs*.
-  The hint chips at the bottom show each action's shortcut.
-- **Clipboard:** Enter pastes into the app you were using. Ctrl+Enter copies only. Ctrl+P pins an entry, and Del removes it.
-- **Your own commands:** put executable scripts in `~/.config/nexusos/commands/`.
-  Spotlight shows them under Commands. Ctrl+Shift+P pins a command to Home.
-- Backspace in an empty box goes back to Home. Esc closes.
-
-**Snippets:** in the clipboard list, Ctrl+S saves an entry under a name you type. Snippets are listed there, and typing the start of a name in Spotlight finds them; Enter pastes. Ctrl+R renames, Del deletes, Ctrl+E opens the file (`~/.local/share/nexus/snippets.md`: a `## name` line, then the text). Nothing watches what you type.
-
-### Mission Control
-Open it with **Super+Tab** or a four-finger swipe up. The desktop strip runs along the top.
-- **Move a window:** drag it onto a desktop in the strip. Drop it on **+** to make a new desktop, or on another screen's tile to send it there.
-- **Type to search:** start typing and Spotlight's window search takes over.
-- **Keyboard:**
-  - arrows or Tab pick a window, and Enter opens it;
-  - **Ctrl+1–9** sends the window to that desktop, and **Ctrl+0** to a new one;
-  - **Shift+←/→** moves it one desktop, and **Shift+↑/↓** moves it to another screen;
-  - Del closes the window, and **Ctrl+A** shows the windows of every screen.
-- **Alt+Tab** switches windows, also those on other desktops and screens, while you hold Alt. Alt+Shift+Tab goes back, and Esc cancels.
-- **Alt+`** (the key above Tab) switches between the windows of the app you are using, on every desktop.
-- **Super+Shift+Tab** opens the workspace grid.
-
-### Snap (Windows 11 style)
-- **Drag a window** by its title bar to a screen edge. The left or right edge gives half the screen, a corner gives a quarter, and the top edge maximizes.
-- **Drag to the top centre** to show the layout picker. Drop the window on a zone.
-- **Snap Assist:** once one half is filled, your other windows are offered for the free space. Pick one with the arrows and Enter, or with a click.
-- **Keyboard:** **Super+←/→/↑/↓** snaps like on Windows. **Super+Z** opens the layout picker:
-  numbers choose a layout, arrows choose a zone, and Enter applies it.
-- Drag a snapped window away and it gets its old size back.
-- **Resize a snapped window** at the edge it shares with another one, and both change together.
-- **Right-click a title bar**, or press **Alt+Space**, for the window menu: minimize, maximize, snap, move to another desktop, close.
-
-### Desktop widgets
-- **Add widgets:** right-click the desktop and choose **Widgets…** to open the Widget Store.
-  - Type to search.
-  - Drag a card onto the desktop, or press Enter to add it.
-  - Choose the Cookie or Ink look at the top.
-  - Esc clears the search, then closes the store.
-- **Move a widget:** drag it. Widgets never overlap. A click does nothing else, so you can't move one by accident.
-- **Right-click a widget** for its menu, which has *Widget Settings…*.
-- Widgets are hidden on Remote Desktop screens. To show them there, set `background.remoteWidgets: true`.
-
-### Windows
-- **Title bar buttons:** minimize, maximize and close on the right. GTK apps such as Files now have the same three buttons.
-- **Minimize** (**Super+H**) moves the window to a hidden desktop. **Super+Shift+H** shows your minimized windows.
-- **Cascading:** each new window opens 32 px down and right of the last one, so it never covers it completely. The first window on a desktop opens in the centre.
-- Focusing a window also brings it to the front.
-
-- **Reopen windows after a restart** (off by default): turn it on in **Settings › Multitasking**.
-  Your apps open again on the same desktops, in the same places. Terminals and games stay closed.
-  What was open inside an app comes back only if the app remembers it.
-
-### Files
-- **Quick look:** select a file in Files and press **Space**. Arrow keys show the next file; Space or Esc closes it.
-- **Previous versions:** right-click a file or folder and choose **Previous versions**. *Open* shows an old version read-only.
-  *Restore a copy* puts it next to the original with its date in the name; the present file is never replaced.
-  - Looking for a deleted file? Right-click the folder it was in.
-  - This needs a btrfs home folder and `snapper` with a config for it; how often it saves is set there.
-  - The copies are on the same disk, so they are not a backup.
-- **Send to a nearby device:** right-click files and choose it, or open **LocalSend** from Spotlight or **Settings › Sharing**.
-  The other phone or computer needs LocalSend and the same network.
-  This computer can receive only while the LocalSend window is open.
-- **Files and links without a program:** a double click tells you what the file is and offers one free program, with its size. Nothing is installed until you say so.
-  All offers are listed in **Settings › Apps**, for example Word, Excel and PowerPoint files. A mail address asks once where you write your mail.
-- **Calendar invitations** show what, when (in your time) and where. Take the reminder, or add the event in your calendar app or browser: a calendar added in Settings > Calendars then shows it here too.
-- **Printing:** **Settings › Printers** installs it in one step, finds printers in your network and at USB, and shows what waits or why it stopped. A plain text file sent with `lp` from a terminal can fail: the print filter of CUPS (libcupsfilters 2.2.1) crashes on the Nimbus fonts. Print it from an app instead.
+<!-- The desktop shows this file as its guide book. The remarks in the lines tell it what a line is about:
+icon (sign of a chapter), try (buttons), bind and chord (which shortcut a row describes), and the names of
+pages, tabs, setups, prefixes and widgets. Keep them the same as in the desktop. -->
 
 ---
 
-## Settings highlights (Super+I)
-- **Search:** the search box finds single settings, not only pages. Try "caps", "proxy" or "cursor size".
-  Clicking a result opens the page and highlights that setting.
-- **Accessibility:**
-  - **Reduce motion** removes movement in the shell, windows and apps. Short fades stay.
-  - **Large text** makes text in apps and in the shell 25% bigger.
-  - **Screen reader support** lets Orca and other tools read apps. Apps opened after the change follow it at once; all apps follow it after the next sign-in. You need to install Orca yourself.
-  - **High contrast**, **Cursor size** and **Zoom** (also Super+= and Super+-) are on the same page.
-- **Typography & motion:**
-  - **Animation speed** sets the speed for the shell and for window animations together.
-  - **Fonts:** choose the Interface, Titles, Numbers and Monospace fonts from a searchable list of installed fonts.
-- **Power › Lighter effects on battery:** on battery or in Power Saver, blur, shadows and animations turn off. They come back on the charger.
-- **Notifications › Notifications on the lock screen:** the lock screen shows how many notifications are waiting, never what they say.
-- **Shortcuts:** change key bindings here. The changes apply at once, with no reload.
-- **Sharing:** turn SSH and Remote Desktop on or off, and set the Remote Desktop password.
+## Start here <!-- icon: explore -->
+
+### The first five minutes <!-- try: spotlight, dashboard, mission -->
+**Super** is the key with the Windows logo. Almost everything starts with it.
+1. Tap **Super** and let go. All your apps appear. Type a few letters and press <kbd>Enter</kbd>.
+2. Press <kbd>Super+Space</kbd> for Spotlight, the search box for everything: apps, files, settings, sums.
+3. Click the clock in the top bar, or press <kbd>Super+A</kbd>. This is the Dashboard, with your calendar, quick switches and messages.
+4. Press <kbd>Super+Tab</kbd> to see all open windows and desktops at once.
+5. Press <kbd>Super+I</kbd> for Settings. Its search box finds single settings, not only pages.
+
+### Getting help <!-- try: cheatsheet, shortcuts -->
+- <kbd>Super+H</kbd> opens this guide. Type in the box at the top to search all of it.
+- <kbd>Super+/</kbd> shows a sheet with all keyboard shortcuts.
+- In Spotlight, type `guide` for this book or `what's new` for the newest changes.
+- The keys in this book are the ones set on this computer. Change one in **Settings › Keyboard shortcuts** and the book shows the new one.
+
+### What is on the screen
+- **Top bar:** desktops, music, clock, battery and small signs. See *Top bar and island*.
+- **Dock:** your favourite and open apps, at the bottom. See *Dock, desktop and widgets*.
+- **Desktop:** right-click it for a menu with widgets, wallpaper and settings.
+
+This book describes the setup called NexusOS. Other setups move or replace the bar, the Dock and the panels, but the shortcuts stay the same.
 
 ---
 
-## Remote use
+## Every shortcut <!-- icon: keyboard_command_key -->
 
-### SSH
-- **Settings › Sharing** turns the SSH server on or off; it asks you to confirm before it turns it off.
-- **Terminals that survive a dropped connection:** `ssh -t user@host .local/bin/nexus-keep`; run it again to come back. Settings > Sharing > Keep terminals running does it for every login (off by default). Ctrl+B, then D leaves it running; `exit` ends it. Logins share one session; `nexus-keep NAME` opens another. For one plain login while it is on, name the shell: `ssh -t user@host bash`. `ssh host command`, scp and sftp never use it. Undo by hand: `nexus-keep --off`. A restart of the computer ends the sessions.
+Hold the first keys and press the last one. You can change every shortcut that has a name in **Settings › Keyboard shortcuts**.
 
-### Remote Desktop (RDP)
-The server (`nexus-rdp`, source in `src/nexus-rdp`) is not part of the installer. Once you have built and installed it:
-1. Turn it on in **Settings › Sharing › Remote desktop** and set a password.
-   Use a different password from your login password.
-2. On your own network, connect Remote Desktop Connection (`mstsc`) or FreeRDP to the computer's address on port 3389.
-   Do not open that port to the internet; use a VPN or a tunnel to reach it from elsewhere.
-
-Good to know:
-- **Wait 2 minutes after the computer starts.** It refuses new screens until it has been up for 2 minutes and is not busy.
-  It also waits 60 s between adding and removing screens. mstsc retries by itself, so just let it reconnect.
-- **If you drop off, your session is kept for 15 minutes.** Reconnect and you land where you left off.
-- **Stuck keys release themselves.** Held keys and modifiers reset on every reconnect, focus change and disconnect.
-  If Ctrl or Super ever seems stuck, click outside the mstsc window and back in.
-- Ctrl+Alt+F-keys are blocked, so they can't switch the computer's console.
-- With the lid closed, a laptop's own screen stays off while you are connected.
-
----
-
-## Recovery
-
-### What happens on its own
-- **A shell part crashes:** `nexus-qs-keeper` restarts Spotlight or Mission Control within about 7 s.
-  `nexus-qs-watchdog` restarts the main shell within about 10 s if it is gone, or if it hangs.
-- **The shell uses a lot of memory:** when it stays more than 300 MB above its level after login for 20 minutes, you get one notice a day suggesting a restart.
-- **A settings file is damaged or suddenly almost empty:** the missing values come back from the last good copy, the
-  damaged file stays next to it as `config.json.broken-DATE`, and a message says so. A key or two that you take out by
-  hand simply goes back to its default. Deleting `config.json` alone brings your settings back too. To start fresh with all
-  defaults, run `nexus-config-set --reset`: it first keeps your settings as `config.json.bak-reset-DATE`.
-  `nexus-config-set --restore FILE` puts such a copy, or one of the good copies, back (yours is kept the same way).
-  If the settings and the last good copy were both emptied, a message says so and its button does this for you.
-- **You emptied your notes, tasks or pins and want them back:** older copies are in `~/.local/state/nexus/good`, for
-  example `local_share_nexus_notes.md.day-20260115` (the last 3 days with a change) and `....before-20260115-093000`
-  (before a large part was removed, the last 3). `.clash-DATE` is the side that lost when the shell and
-  another program changed the file in the same moment (the last 3).
-
-### What you can do
-- **Ctrl+Super+R** restarts only the shell parts that died. If all of them are running, it restarts them all.
-- **Look at the logs:**
-  - `~/.cache/nexus/qs-exit.log` has one line per shell exit, with its exit code;
-  - `~/.cache/nexus/qs-nexus.log` has the shell's output;
-  - `~/.cache/nexus/qs-keeper.log` and `qs-watchdog.log` show the restarts.
-- **Find missing parts:** `./install.sh doctor` in the folder you cloned.
-- **Remove an extra** (Arch):
-  - Quick look: `sudo pacman -Rns sushi`
-  - The right-click entries in Files: `sudo pacman -Rns nautilus-python`
-
----
-
-## Keyboard shortcuts
+### Search and panels <!-- try: shortcuts, cheatsheet -->
 
 | Keys | What it does |
 |---|---|
-| **Search and shell** | |
-| Super+Space | Spotlight |
-| Super (tap) | All apps |
-| Super+V | Clipboard history |
-| Super+Shift+V | Paste as plain text (in the clipboard list: Shift+Enter) |
-| Super+A / Super+N | Dashboard |
-| Super+/ | Keyboard shortcuts on screen |
-| Super+I | Settings |
-| Super+F12 | Focus mode |
-| Super+M | Media controls |
-| Super+K | On-screen keyboard |
-| Super+J | Show or hide the bar |
-| Super+Shift+W | Switch the desktop setup |
-| Ctrl+Super+T | Change wallpaper |
-| Ctrl+Super+Alt+T | Random wallpaper |
-| Ctrl+Super+Shift+D | Light or dark mode |
-| Ctrl+Super+R | Restart shell parts |
-| Ctrl+Super+Alt+/ | Edit your own key bindings |
-| **Windows** | |
-| Super+Tab | Mission Control |
-| Super+D or Super+Alt+D | Show the desktop; again brings the windows back |
-| Super+Shift+Tab | Workspace grid |
-| Alt+Tab / Alt+Shift+Tab | Switch windows |
-| Alt+` / Alt+Shift+` | Switch windows of the same app |
-| Alt+Space or right-click the title bar | Window menu |
-| Super+←/→/↑/↓ | Snap the window |
-| Super+Z | Snap layouts |
-| Super+Alt+arrows | Focus the window in that direction |
-| Super+Shift+arrows | Move the window in that direction |
-| Super+Q | Close the window |
-| Super+Shift+Alt+Q | Force-close a window |
-| Super+H | Minimize |
-| Super+Shift+H | Show minimized windows |
-| Super+↑ or double-click the title bar | Maximize |
-| Super+F | Fullscreen |
-| Super+Alt+Space | Float or tile |
-| Super+Alt+P | Pin the window on all desktops |
-| Super+drag / Super+right-drag | Move / resize a window |
-| **Desktops** | |
-| Super+1…0 | Bring that desktop to this screen |
-| Super+Alt+1…0 | Send the window to that desktop |
-| Super+scroll, Ctrl+Super+[ / ] | Previous or next desktop |
-| Super+Shift+Page Up/Down | Send the window to the previous or next desktop |
-| Super+S | Scratchpad |
-| Super+Alt+S | Send the window to the scratchpad |
-| Super+P | Project: laptop only, duplicate, extend or second screen |
-| **Screenshots and tools** | |
-| Print | Screenshot, saved to Pictures/Screenshots and copied |
-| Ctrl+Print | Screenshot to the clipboard only |
-| Alt+Print | Screenshot of the window, with its title bar |
-| Super+Shift+5 | Screenshot and recording toolbar, with a timer |
-| Super+Shift+S | Screenshot a region |
-| Super+Shift+X | Copy text from the screen |
-| Super+Shift+T | Translate text on the screen |
-| Super+Shift+A | Search a region with Google Lens |
-| Super+Shift+C | Pick a colour |
-| Super+Shift+R | Record a region |
-| Super+Shift+Alt+R | Record the screen with sound |
-| Super+= / Super+- | Zoom in or out |
-| **Apps** | |
-| Super+Return, Super+T, Ctrl+Alt+T | Terminal (Ctrl+Shift+F searches it; closing asks while a command runs) |
-| Super+E | Files (pictures open in Image Viewer, PDFs in Document Viewer) |
-| Super+W | Browser |
-| Super+C | Code editor |
-| Super+X | Text editor |
-| Ctrl+Super+V | Volume mixer |
-| Ctrl+Shift+Esc | Task manager |
-| **Media** | |
-| Super+Shift+P | Play or pause |
-| Super+Shift+N / Super+Shift+B | Next or previous track |
-| Super+Shift+M | Mute |
-| Super+Alt+M | Mute the microphone |
-| **Session** | |
-| Super+L or Super+Shift+L | Lock |
-| Ctrl+Alt+Delete | Power menu |
-| Ctrl+Shift+Alt+Super+Delete | Shut down |
-| Super+Alt+F1 | Pass all keys to a virtual machine (press again to leave) |
+| <kbd>Super+H</kbd> <!-- bind: Shell: Guide book --> | Opens this guide book, when you want to know how something works. |
+| <kbd>Super+/</kbd> <!-- bind: Shell: Toggle cheatsheet --> | Shows all shortcuts on one sheet, for a quick look. |
+| <kbd>Super+Space</kbd> <!-- bind: Spotlight search --> | Opens Spotlight, to find and start anything by typing. |
+| <kbd>Super</kbd> <!-- bind: Spotlight: all apps --> | Tapped alone, shows all apps. Useful when you do not know the name of an app. |
+| <kbd>Super+V</kbd> <!-- bind: Clipboard history (Spotlight) --> | Lists what you copied before, so you can paste something older. |
+| <kbd>Super+.</kbd> <!-- bind: Utilities: Emoji >> clipboard --> | Opens the emoji and symbols, to put one into your text. |
+| <kbd>Super+A</kbd> <!-- bind: Shell: Dashboard (left sidebar if sidebar.left.enable) --> | Opens the Dashboard: calendar, weather, quick switches and your tasks. |
+| <kbd>Super+N</kbd> <!-- bind: Shell: Dashboard notifications (right sidebar if sidebar.right.enable) --> | Opens the Dashboard at your notifications, to read what you missed. |
+| <kbd>Super+O</kbd> <!-- bind: Shell: Assistant (Dashboard if no agent is set up) --> | Opens the assistant if you have set one up, otherwise the Dashboard. |
+| <kbd>Super+M</kbd> <!-- bind: Shell: Toggle media controls --> | Opens the media player card, to pause, skip or change the speaker. |
+| <kbd>Super+G</kbd> <!-- bind: Shell: Toggle widget overlay --> | Lays small tools over the screen, such as notes, a volume mixer and system load. Handy in a game. |
+| <kbd>Super+K</kbd> <!-- bind: Shell: Toggle on-screen keyboard --> | Shows a keyboard on the screen, for touch or a broken key. |
+| <kbd>Super+J</kbd> <!-- bind: Shell: Toggle bar --> | Hides the top bar or brings it back, when you need the room. |
+| <kbd>Super+I</kbd> <!-- bind: App: Settings app --> | Opens Settings. |
+| <kbd>Super+Shift+W</kbd> <!-- bind: Shell: Switch setup --> | Lets you choose another setup: a different look and layout of the whole desktop. |
+| <kbd>Super+F12</kbd> <!-- bind: Focus mode --> | Starts or ends focus mode, which dims everything but the window you work in. |
 
-If sleep is turned off on your system (masked in systemd), Sleep in the power menu is off too.
+### Windows <!-- try: multitasking -->
+
+| Keys | What it does |
+|---|---|
+| <kbd>Alt+Tab</kbd> <!-- bind: Switch windows --> | Goes to another window. Hold Alt, press Tab until it is the right one, let go. |
+| <kbd>Alt+Shift+Tab</kbd> <!-- bind: Switch windows (back) --> | The same, backwards, when you went one too far. |
+| <kbd>Alt+`</kbd> <!-- bind: Switch windows of the same app --> | Goes through the windows of the app you are using, on every desktop. The key is above Tab. |
+| <kbd>Alt+Shift+`</kbd> <!-- bind: Switch windows of the same app (back) --> | The same, backwards. |
+| <kbd>Super+Q</kbd> <!-- bind: Window: Close --> | Closes the window. |
+| <kbd>Alt+F4</kbd> <!-- chord: ALT + F4 --> | Closes the window too, for those used to it. |
+| <kbd>Super+Alt+Shift+Q</kbd> <!-- bind: Window: Force-close a window --> | Ends an app that no longer answers: click its window. Unsaved work in it is lost. |
+| <kbd>Super+Ctrl+H</kbd> <!-- bind: Minimize window --> | Minimises the window, to put it away without closing it. |
+| <kbd>Super+Shift+H</kbd> <!-- bind: Show minimized windows --> | Shows the minimised windows, to get one back. |
+| <kbd>Super+F</kbd> <!-- bind: Window: Fullscreen --> | Fills the whole screen with the window, without bar and Dock. Again to go back. |
+| <kbd>Super+Alt+F</kbd> <!-- bind: Window: Fullscreen spoof --> | Tells the app it is full screen while the window keeps its size. Good for a video in a small window. |
+| <kbd>Super+arrows</kbd> <!-- bind: Window: Snap * --> | Snaps the window to that side; up makes it larger, down smaller. In tiling it moves the focus instead. |
+| <kbd>Super+Z</kbd> <!-- bind: Window: Snap layouts --> | Opens the layouts, to place the window in a part of the screen. In tiling it changes how the space is divided. |
+| <kbd>Super+Shift+arrows</kbd> <!-- bind: Window: Move * --> | Moves the window in that direction. In tiling it changes places with its neighbour. |
+| <kbd>Super+Alt+arrows</kbd> <!-- bind: Window: Focus * --> | Goes to the window on that side, without the mouse. |
+| <kbd>Super+Left drag</kbd> <!-- bind: Window: Move --> | Moves a window from any spot inside it; no need to aim for the title bar. |
+| <kbd>Super+Right drag</kbd> <!-- bind: Window: Resize --> | Changes the size of a window from any spot inside it. |
+| <kbd>Alt+Space</kbd> <!-- bind: Window: Menu --> | Opens the menu of the window: minimise, maximise, snap, move to a desktop, close. |
+| <kbd>Super+Alt+P</kbd> <!-- bind: Window: Pin --> | Keeps the window on top and on all desktops, like a video while you work. Again to let it go. |
+| <kbd>Super+Y</kbd> <!-- bind: Window: Switch between floating and tiling --> | Switches between normal windows and tiling, where windows share the screen by themselves. |
+| <kbd>Super+Shift+Y</kbd> <!-- bind: Window: Next tiling style --> | Goes to the next of the four tiling styles. |
+| <kbd>Super+Alt+Space</kbd> <!-- bind: Window: Float/Tile --> | Takes only this window out of the tiles, or puts it in. |
+
+### Desktops <!-- try: mission -->
+
+| Keys | What it does |
+|---|---|
+| <kbd>Super+Tab</kbd> <!-- bind: Mission Control --> | Opens Mission Control: all windows and desktops at a glance. |
+| <kbd>Super+1…0</kbd> <!-- bind: Workspace: Focus # --> | Goes to that desktop; 0 is desktop 10. |
+| <kbd>Super+Ctrl+Left</kbd> <!-- bind: Workspace: Focus left --> | Goes to the desktop on the left. |
+| <kbd>Super+Ctrl+Right</kbd> <!-- bind: Workspace: Focus right --> | Goes to the desktop on the right. |
+| <kbd>Super+Scroll ↑</kbd> / <kbd>Super+Scroll ↓</kbd> <!-- chord: SUPER + mouse_up; SUPER + mouse_down --> | Goes through the desktops with the mouse wheel. |
+| <kbd>Super+Alt+1…0</kbd> <!-- bind: Window: Send to workspace # --> | Sends the window to that desktop, to tidy up. |
+| <kbd>Super+Shift+PgUp</kbd> <!-- bind: Window: Send to workspace left --> | Sends the window one desktop to the left. |
+| <kbd>Super+Shift+PgDn</kbd> <!-- bind: Window: Send to workspace right --> | Sends the window one desktop to the right. |
+| <kbd>Super+D</kbd> <!-- bind: Show desktop --> | Shows the empty desktop. Again brings the windows back as they were. |
+| <kbd>Super+S</kbd> <!-- bind: Workspace: Toggle scratchpad --> | Shows or hides the scratchpad, a hidden place for windows you need now and then. |
+| <kbd>Super+Alt+S</kbd> <!-- bind: Window: Send to scratchpad --> | Puts the window into the scratchpad. |
+| <kbd>Super+P</kbd> <!-- bind: Project: laptop / duplicate / extend / second screen --> | Chooses what a second screen or projector shows. |
+
+### Screenshots and screen tools <!-- try: capture -->
+
+| Keys | What it does |
+|---|---|
+| <kbd>PrtSc</kbd> <!-- bind: Utilities: Screenshot (saved and copied) --> | Takes a picture of the whole screen, saves it and copies it. |
+| <kbd>Ctrl+PrtSc</kbd> <!-- bind: Utilities: Screenshot to clipboard --> | Copies the whole screen without saving a file, to paste it at once. |
+| <kbd>Alt+PrtSc</kbd> <!-- bind: Utilities: Screenshot of the window --> | Takes a picture of the window you are in. |
+| <kbd>Shift+PrtSc</kbd> <!-- bind: Utilities: Screenshot of an area --> | Takes a picture of the part you choose. |
+| <kbd>Super+Shift+S</kbd> <!-- bind: Utilities: Screen snip --> | The same: a picture of an area or a window that you point at. |
+| <kbd>Super+Shift+5</kbd> <!-- bind: Utilities: Screenshot and recording toolbar --> | Opens a toolbar with all kinds of screenshots and recordings, and a timer. |
+| <kbd>Super+Shift+R</kbd> <!-- bind: Utilities: Record region (no sound) --> | Records a part of the screen as a video, without sound. Again to stop. |
+| <kbd>Super+Alt+Shift+R</kbd> <!-- bind: Utilities: Record screen (with sound) --> | Records the whole screen with sound, for example to show how something is done. Again to stop. |
+| <kbd>Super+Shift+X</kbd> <!-- bind: Utilities: Character recognition >> clipboard --> | Copies text out of a picture or video on the screen. |
+| <kbd>Super+Shift+T</kbd> <!-- bind: Utilities: Translate screen content --> | Translates the text on the screen, once it is set up. |
+| <kbd>Super+Shift+A</kbd> <!-- bind: Utilities: Google Lens --> | Looks up a part of the screen with Google Lens. The picture is sent to Google. |
+| <kbd>Super+Shift+C</kbd> <!-- bind: Utilities: Pick color #RRGGBB >> clipboard --> | Copies the colour of the point you click, for design work. |
+| <kbd>Super+=</kbd> <!-- bind: Screen: Zoom in --> | Makes the screen larger around the pointer, to read small text. |
+| <kbd>Super+-</kbd> <!-- bind: Screen: Zoom out --> | Makes it smaller again. |
+
+### Apps <!-- try: apps, appspage -->
+
+| Keys | What it does |
+|---|---|
+| <kbd>Super+Enter</kbd> <!-- bind: App: Terminal --> | Opens the terminal, a window for typed commands. |
+| <kbd>Super+T</kbd> <!-- chord: SUPER + T --> | Opens the terminal too. |
+| <kbd>Super+E</kbd> <!-- bind: App: File manager --> | Opens Files, to find your folders and documents. |
+| <kbd>Super+W</kbd> <!-- bind: App: Browser --> | Opens the web browser. |
+| <kbd>Super+C</kbd> <!-- bind: App: Code editor --> | Opens the code editor. |
+| <kbd>Super+X</kbd> <!-- bind: App: Text editor --> | Opens the text editor for a quick plain text. |
+| <kbd>Super+Ctrl+V</kbd> <!-- bind: App: Volume mixer --> | Opens the volume mixer, to make one app quieter than the others. |
+| <kbd>Ctrl+Shift+Esc</kbd> <!-- bind: App: Task manager --> | Opens the task manager, to see what makes the computer slow. |
+| <kbd>Super+Shift+V</kbd> <!-- bind: Utilities: Paste as plain text --> | Pastes only the words, without the fonts and colours of the page they came from. |
+
+### Sound and music <!-- try: media -->
+
+| Keys | What it does |
+|---|---|
+| <kbd>Super+Shift+P</kbd> <!-- bind: Media: Play/pause media --> | Plays or pauses, whatever app the music is in. |
+| <kbd>Super+Shift+N</kbd> <!-- bind: Media: Next track --> | Goes to the next song. |
+| <kbd>Super+Shift+B</kbd> <!-- bind: Media: Previous track --> | Goes to the previous song. |
+| <kbd>Super+Shift+M</kbd> <!-- bind: Media: Toggle mute --> | Turns the sound off or on. |
+| <kbd>Super+Alt+M</kbd> <!-- bind: Media: Toggle mic --> | Turns the microphone off or on, for example in a call. |
+
+### Look <!-- try: darklight, wallpaper -->
+
+| Keys | What it does |
+|---|---|
+| <kbd>Super+Ctrl+T</kbd> <!-- bind: Shell: Change wallpaper --> | Opens your wallpapers, to choose another one. Again closes them. |
+| <kbd>Super+Ctrl+Alt+T</kbd> <!-- bind: Shell: Random wallpaper --> | Takes any wallpaper, when you want a surprise. |
+| <kbd>Super+Ctrl+Shift+D</kbd> <!-- bind: Shell: Toggle light/dark mode --> | Switches between light and dark. |
+
+### Lock, power and repair <!-- try: power -->
+
+| Keys | What it does |
+|---|---|
+| <kbd>Super+L</kbd> <!-- bind: Session: Lock --> | Locks the screen when you walk away. Your apps go on. |
+| <kbd>Ctrl+Alt+Del</kbd> <!-- bind: Shell: Toggle session menu --> | Opens the power menu: lock, sleep, log out, restart, shut down. |
+| <kbd>Power button</kbd> <!-- bind: Session: Power menu --> | A short press on the power button opens the power menu too. |
+| <kbd>Super+Ctrl+Alt+Shift+Del</kbd> <!-- bind: Session: Shut down --> | Shuts the computer down at once. |
+| <kbd>Super+Ctrl+R</kbd> <!-- bind: Shell: Restart widgets --> | Restarts the bar, the Dock and the panels if they hang. Your windows stay open. |
+| <kbd>Touchpad key</kbd> <!-- bind: Touchpad on/off --> | Turns the touchpad off or on, for example when your hand touches it while you type. |
+| <kbd>Super+Ctrl+Alt+/</kbd> <!-- bind: Edit user keybinds --> | Opens the file with your own shortcuts, for people who like to edit by hand. |
+| <kbd>Super+Alt+F1</kbd> <!-- chord: SUPER + ALT + F1 --> | Hands all shortcuts to a virtual machine. Press it again to get them back. |
+
+Two more appear only if the program behind them is installed: one that opens your office program, and one that sums up selected text with a local AI.
+
+---
+
+## Windows <!-- icon: select_window -->
+
+### The basics
+- The three buttons at the right of a title bar minimise, maximise and close the window. A double click on the title bar maximises it.
+- A minimised window waits in the Dock. Click it there, or press <kbd>Super+Shift+H</kbd> to see them all.
+- Each new window opens a little lower and further right than the last, so it never covers it completely.
+- Right-click a title bar, or press <kbd>Alt+Space</kbd>, for the window menu.
+- Hold **Super** and drag a window with the left button to move it, with the right button to change its size.
+
+### Snap: windows side by side <!-- try: multitasking -->
+- Drag a window by its title bar to the left or right edge for half the screen, into a corner for a quarter, to the top to maximise it.
+- Drag it to the middle of the top edge to choose from ready-made layouts, and drop it on a part.
+- When one half is filled, your other windows are offered for the free space. Click one, or press <kbd>Esc</kbd>.
+- With the keys: <kbd>Super+arrows</kbd>. Or press <kbd>Super+Z</kbd>, choose a layout with a number or the arrows, then press <kbd>Enter</kbd>.
+- Two snapped windows share an edge: pull it, and both change.
+- Drag a snapped window away and it gets its old size back.
+
+This is for normal windows. If you want the computer to arrange them for you, read *Tiling*.
+
+### Finding the right window
+- Hold **Alt** and press **Tab** to go through all windows, also those on other desktops and screens. <kbd>Esc</kbd> cancels.
+- In Spotlight, type `w ` and a part of the title.
+- Click an app in the Dock to go to its window.
+
+### Open the same windows after a restart <!-- try: multitasking -->
+Turn on **Reopen windows after a restart** in **Settings › Multitasking**. Your apps open again on the same desktops, in the same places. Terminals and games stay closed. What was open inside an app comes back only if the app remembers it.
+
+---
+
+## Tiling <!-- icon: auto_awesome_mosaic -->
+
+### What tiling is <!-- try: multitasking -->
+Normally windows float: they lie where you put them and may cover each other. In tiling, windows share the screen by themselves. Nothing overlaps, there is nothing to drag, and the windows have no title bar. A coloured frame shows the one you are in. It suits those who mostly use the keyboard.
+- <kbd>Super+Y</kbd> switches tiling on and off. The windows you have open are arranged at once.
+- You can also choose it in **Settings › Multitasking**, under **Window layout**. Your choice stays after a restart.
+
+### Four styles
+<kbd>Super+Shift+Y</kbd> goes to the next style. Each has its own use:
+
+| Style | What it does |
+|---|---|
+| Automatic | Each new window splits the space of the window you are in. Good for two to four windows. |
+| Main and side | One large window, the others beside it. Good for writing with notes and a browser at hand. |
+| Scrolling | Windows stand side by side on a long strip that slides sideways. No window gets squeezed, however many you open. |
+| One at a time | Every window fills the screen, and you step through them. Good on a small screen. |
+
+### The keys in tiling
+- <kbd>Super+arrows</kbd> goes to the window on that side. In *One at a time* it goes to the previous or next window.
+- <kbd>Super+Shift+arrows</kbd> moves the window itself.
+- <kbd>Super+Z</kbd> changes the space. *Automatic*: side by side or one above the other. *Main and side*: this window becomes the large one. *Scrolling*: the next width, from a third of the screen to all of it. In *One at a time* it does nothing.
+- <kbd>Super+Alt+Space</kbd> takes only this window out of the tiles, or puts it back.
+
+### What always floats
+Settings, small dialogs, windows for opening and saving a file, picture-in-picture videos, the calculator, and windows you keep on all desktops. They lie above the tiles.
+
+---
+
+## Desktops and Mission Control <!-- icon: view_cozy -->
+
+### Why more than one desktop
+Desktops are extra screens you cannot see. Keep mail on one and your work on another, and nothing is in the way. Go to one with <kbd>Super+1…0</kbd>, with three or four fingers on the touchpad, or by scrolling over the dots in the top bar.
+
+### Mission Control <!-- try: mission -->
+Open it with <kbd>Super+Tab</kbd>, or swipe up with three or four fingers. All windows of the desktop lie side by side, and the desktops are in a strip along the top.
+- Drag a window onto a desktop in the strip to send it there. Drop it on **+** for a new desktop, or on another screen.
+- Drag one desktop onto another to swap their windows.
+- Double-click the name of a desktop to change it, or press <kbd>F2</kbd>.
+- Start typing to search all windows.
+- Keys: arrows choose, <kbd>Enter</kbd> opens, <kbd>Del</kbd> closes the window. <kbd>Ctrl+1</kbd> to <kbd>Ctrl+9</kbd> send it to that desktop, <kbd>Ctrl+0</kbd> to a new one. <kbd>Ctrl+A</kbd> shows the windows of all screens. <kbd>Esc</kbd> goes back.
+
+### Scratchpad
+A hidden place for a window you need now and then, like a calculator or a chat. Put a window there with <kbd>Super+Alt+S</kbd>, and show or hide it with <kbd>Super+S</kbd>, on any desktop.
+
+### Hot corner <!-- try: multitasking -->
+Turn it on in **Settings › Multitasking**, then push the pointer into a corner of the screen. You choose the corner and what it opens.
+
+### A second screen or projector <!-- try: display, displays -->
+Press <kbd>Super+P</kbd> and choose: only the laptop, the same picture on both, one large desktop over both, or only the second screen. Then keep the change, or it goes back by itself after 15 seconds. Size and place of the screens are in **Settings › Displays**.
+
+---
+
+## Spotlight <!-- icon: search -->
+
+### Find and do anything <!-- try: spotlight, calculator, apps -->
+Press <kbd>Super+Space</kbd> and type. Small typing mistakes are forgiven. It finds:
+- apps, also some that are not installed yet, with an offer to install them;
+- files and folders, open windows, and pages and single switches of Settings;
+- commands, such as *lock*, *restart*, *do not disturb* or *take a screenshot*;
+- answers: `12*7`, `$20 to eur`, `5 km in miles`, `time in tokyo`;
+- reminders, snippets of text you saved, and a web search if nothing else fits.
+
+<kbd>Enter</kbd> opens the first result. The arrow keys choose another one, and <kbd>Tab</kbd> jumps to the next group.
+
+### Letters that switch the mode
+Type one of these first and Spotlight searches only there:
+
+| Type | What it searches |
+|---|---|
+| `=` <!-- prefix: = --> | Calculator, units, money and time zones: `= 15% of 80` |
+| `:` <!-- prefix: : --> | Emoji and symbols: `:smile` |
+| `>` <!-- prefix: > --> | Commands, your own ones too |
+| `cb ` <!-- prefix: cb --> | What you copied before |
+| `f ` <!-- prefix: f --> | Files and folders |
+| `w ` <!-- prefix: w --> | Open windows |
+| `tr ` <!-- prefix: tr --> | Translation: `tr :de hello` gives German |
+| `svc ` <!-- prefix: svc --> | System services and their logs, for experts |
+
+You can also click the signs on the left, or press <kbd>Ctrl+1</kbd> to <kbd>Ctrl+8</kbd>.
+
+### More than opening
+<kbd>Ctrl+K</kbd> lists everything you can do with the chosen result, such as showing a file in its folder, copying its path, closing a window or keeping an app in the Dock. <kbd>Backspace</kbd> in the empty box goes back to the start, <kbd>Esc</kbd> closes.
+
+### Clipboard history <!-- try: clipboard, emoji -->
+<kbd>Super+V</kbd> shows what you copied, newest first.
+- <kbd>Enter</kbd> pastes into the app you were in. <kbd>Shift+Enter</kbd> pastes without fonts and colours. <kbd>Ctrl+Enter</kbd> only copies.
+- <kbd>Ctrl+P</kbd> keeps an entry at the top, <kbd>Del</kbd> removes it.
+- <kbd>Ctrl+S</kbd> saves a text as a snippet under a name. Type the start of that name in Spotlight later and press <kbd>Enter</kbd> to paste it. Good for an address or a standard answer.
+- The history also holds passwords you copy. Clear it in **Settings › Screen lock & privacy**, or with the command *Clear clipboard history*.
+
+### Reminders <!-- try: reminder -->
+Type `remind 20 check the oven` and press <kbd>Enter</kbd>: after 20 minutes a message appears. Type `remind` alone to see and cancel the ones that wait.
+
+### Your own commands <!-- try: commands -->
+Spotlight comes with small commands such as *Eject drives*, *Empty trash*, *Install apps* and *My IP*. To add yours, put a script into the folder `~/.config/nexusos/commands`. The file README there explains the first lines a script needs.
+
+---
+
+## Top bar and island <!-- icon: toast -->
+
+### What is in the bar <!-- try: topbar -->
+From left to right:
+- **Window title:** the app you are in. Scroll here to change the brightness of the screen.
+- **System load:** how busy memory and processor are. Hover for details, click for the task manager.
+- **Music:** appears while something plays. See the island below.
+- **Desktops:** one dot for each. Click one to go there, scroll to go through them, right-click for Mission Control.
+- **Clock:** click it for the Dashboard. Hover it for the date, your next events and your tasks.
+- **Small buttons:** screenshot, colour picker, microphone and others. You choose which ones.
+- **Battery:** click it for the power settings.
+- **Weather, signs of apps, waiting updates, network, Bluetooth and messages** at the right. Scroll here to change the volume.
+
+If the bar gets too narrow, the less important parts hide first.
+
+**Settings › Top bar** moves the bar to another edge, hides it until needed, and chooses what it shows.
+
+### The heartbeat cookie
+A small cookie shape for computers that others can reach. It is calm when remote access works, turns to a warning when a part of it is down, and beats once when someone connects.
+
+### The island <!-- try: media -->
+The middle of the bar comes alive when something happens. Volume, brightness, charging, downloads, timers and logins from outside show for a moment and go by themselves.
+- While music plays, a small pill shows the song. Click it for the card with the picture, the controls and the choice of speaker. A middle click plays or pauses, a right click goes to the next song.
+
+### Assistant
+<kbd>Super+O</kbd> opens a chat with an AI program that runs on this computer. You need to set one up first; until then the key opens the Dashboard. All AI features can be turned off in **Settings › Advanced**.
+
+---
+
+## Dashboard <!-- icon: space_dashboard -->
+
+### One panel for the day <!-- try: dashboard, board, notifications -->
+Click the clock or press <kbd>Super+A</kbd>. Keys <kbd>1</kbd> to <kbd>6</kbd> open a page, <kbd>Ctrl+Tab</kbd> goes to the next one, <kbd>Esc</kbd> closes.
+
+| Page | What you find there |
+|---|---|
+| Overview <!-- tab: overview --> | Clock, calendar, weather, what is playing, quick switches, volume and brightness, notifications, and the power buttons. |
+| Media <!-- tab: media --> | What is playing, with controls and the choice of speaker. |
+| Pins <!-- tab: pins --> | Files, folders and apps you want at hand. Drop them there, or press the pin beside a recent file. |
+| Board <!-- tab: kanban --> | Your tasks as cards in columns, with notes and reminders beside them. Drag a card to move it, right-click it to change or delete it. |
+| Wallpapers <!-- tab: wallpapers --> | Your pictures, to change the background with one click. |
+| Weather <!-- tab: weather --> | The next hours and days. |
+
+### Quick switches
+Wi-Fi, Bluetooth, night light, staying awake, dark mode, do not disturb, sound, microphone, game mode, second screen, screenshot, colour picker, naming the song that plays, and the on-screen keyboard. The pencil lets you choose which are shown and in which order.
+- **Awake** keeps the screen on and the computer from sleeping.
+- **Game mode** turns off animations, blur and shadows, so games run faster.
+- **Identify music** listens for some seconds and tells you the song.
+
+### Your calendar <!-- try: calendars -->
+**Settings › Calendars** adds Google Calendar, Outlook, iCloud and others by their link, or from a file. Days with events have a dot; click a day to see them. The desktop only reads your calendar and never changes it.
+
+---
+
+## Dock, desktop and widgets <!-- icon: dock_to_bottom -->
+
+### The Dock <!-- try: desktop -->
+- Click an app to open it or go to its window. A middle click opens a new window.
+- Right-click it for its windows, for *Pin* and *Unpin*, to move it to another desktop, or to close it.
+- Drag apps to put them in order. Drag one out to remove it.
+- Drop a file on an app to open it with that app, or on the trash to delete it.
+- Hold a file over an app for a moment and its window comes forward, so you can drop it there.
+- **Settings › Desktop** makes the Dock hide itself, and changes what it shows.
+
+### The desktop menu
+Right-click the empty desktop for widgets, wallpaper, light or dark, Mission Control, Files, a terminal, display settings, Settings and the lock.
+
+### Widgets <!-- try: widgets, desktop -->
+Small cards on the desktop. Right-click the desktop and choose **Widgets…** for the gallery. Drag a card to the desktop, or press <kbd>Enter</kbd>.
+
+| Widget | What it shows |
+|---|---|
+| Time <!-- widget: bigTime --> | The time in large digits, with the date. |
+| Clock <!-- widget: clock --> | The clock shaped like a cookie. |
+| Calendar <!-- widget: today --> | Today, this month and your next tasks. |
+| Agenda <!-- widget: agenda --> | The next events of your calendars and your reminders. |
+| Weather <!-- widget: sky --> | The weather now, in the next hours and days. |
+| Music <!-- widget: beat --> | What is playing, with controls. |
+| System <!-- widget: vitals --> | Processor, memory and disk. |
+| Battery <!-- widget: charge --> | Charge, time left and battery health. |
+| Screen time <!-- widget: screenTime --> | How long you used your apps today. |
+| Network <!-- widget: network --> | Speed, Wi-Fi and addresses. |
+| Server <!-- widget: serverStatus --> | For a computer others can reach: how it runs and who is connected. |
+
+- Drag a widget to move it. Widgets never overlap.
+- Right-click it for its size (Small, Medium, Large) and style (Flat, Ink, Cookie), or to remove it. A mistake can be undone there too.
+
+### Moving things
+Weather on the wallpaper, light that follows the music and other small movements are in **Settings › Desktop**. They stop on a low battery and when a window covers them.
+
+### Quiet scene
+For a computer that others reach from outside: at night, or with the lid closed and nobody there, it shows a large clock and the state of the remote access. Any key or movement ends it. The switch is in **Settings › Desktop**.
+
+---
+
+## Look and setups <!-- icon: palette -->
+
+### Setups: a whole new desktop <!-- try: setups, theme -->
+A setup changes the bar, the panels, the desktop and the lock screen together. Press <kbd>Super+Shift+W</kbd> to choose, or open **Settings › Theme & colours**. Your files, apps and shortcuts stay as they are.
+
+| Setup | How it looks |
+|---|---|
+| NexusOS <!-- setup: NexusOS --> | The standard one: top bar, island, Dock and Dashboard. |
+| Shapes <!-- setup: Shapes --> | The wallpaper in one large shape on a plain desktop, with loose pills for a bar and the words of the song. |
+| Cosy <!-- setup: Cosy --> | The wallpaper in an arch, with glass cards for tasks, notes and time around it. |
+| Glass Island <!-- setup: Glass Island --> | Glass cards, an island at the top that opens into pages, and a Dock that grows out of the lower edge. |
+| Stickers <!-- setup: Stickers --> | Pastel stickers with a white rim and a black island. |
+| Night Glass <!-- setup: Night Glass --> | A slim bar at the left and one large sheet of smoked glass. Dark and calm. |
+| HUD <!-- setup: HUD --> | A huge clock, weather, tasks and the words of the song written straight on the wallpaper. |
+| Terminal <!-- setup: Terminal --> | A line of text at the top and a board of panes, all in one typeface. |
+| Fluid <!-- setup: Fluid --> | A thin frame around the screen; every panel flows out of its edges. |
+
+You can save your own changes as a new setup, share it as a file, or put a setup back as it came.
+
+### Colours, light and dark <!-- try: darklight, theme -->
+- The colours come from your wallpaper. In **Settings › Theme & colours** you can choose a fixed colour or a ready-made theme instead.
+- <kbd>Super+Ctrl+Shift+D</kbd> switches between light and dark. It can also change by itself in the evening.
+- Corners, shadows, spacing and transparency are on the same page.
+
+### Wallpaper <!-- try: wallpaper -->
+<kbd>Super+Ctrl+T</kbd> opens your pictures. **Settings › Wallpaper** can tint the picture in the evening and at night.
+
+### Text and movement
+**Settings › Typography & motion** has the fonts and the speed of all animations. *Reduce motion* there leaves only short fades.
+
+---
+
+## Notifications and focus <!-- icon: notifications -->
+
+### Notifications <!-- try: notifications, notificationpage -->
+Messages from apps show for a moment, then wait in the Dashboard. Messages of one app are kept together: click the arrow to see them all. While the Dashboard is open, new ones go straight into its list.
+- **Do Not Disturb** keeps them quiet. **Settings › Notifications** turns it on at set hours, holds messages while you share the screen, and lets you choose for each app.
+- On the lock screen you see only how many there are, unless you allow more.
+
+### Focus mode <!-- try: focus -->
+<kbd>Super+F12</kbd> dims everything but the window you are in, folds the widgets away, keeps notifications quiet and starts a work timer in the island. Press it again to go back; everything is as before.
+
+### Screen time
+**Settings › Screen time** shows how long you used each app and can tell you when a daily limit is reached. The app stays open. The numbers never leave this computer, and you can turn the counting off.
+
+---
+
+## Screenshots and screen tools <!-- icon: screenshot_region -->
+
+### Take a picture <!-- try: area, capture -->
+- <kbd>PrtSc</kbd> takes the whole screen. The file goes into **Pictures/Screenshots** and is copied as well.
+- <kbd>Super+Shift+S</kbd> lets you choose. Drag over an area, click a window, or click an empty spot for the whole screen.
+- After that, buttons and keys say what to do with it: <kbd>Enter</kbd> takes the picture, <kbd>Ctrl+C</kbd> only copies, <kbd>Ctrl+S</kbd> saves, <kbd>E</kbd> opens it for drawing, <kbd>T</kbd> sets a timer.
+
+### The toolbar <!-- try: capture -->
+<kbd>Super+Shift+5</kbd> shows five choices: the entire screen, a window, a portion, record the screen, record a portion. Keys <kbd>1</kbd> to <kbd>5</kbd> pick one, <kbd>Enter</kbd> starts. **Options** has the timer, the place to save, and sound for recordings.
+
+### Record a video
+Start it from the toolbar, or with <kbd>Super+Shift+R</kbd> for a part of the screen. A red button with the time shows in the bar while it runs; click it to stop. The video goes into your **Videos** folder.
+
+### Copy or translate text on the screen <!-- try: ocr, translate -->
+- <kbd>Super+Shift+X</kbd> and drag over any text, even in a picture. The words are copied.
+- <kbd>Super+Shift+T</kbd> translates the whole screen. It needs a key for Google Cloud and asks for it the first time. The picture of your screen is sent to Google.
+
+### Tools over the screen <!-- try: overlay -->
+<kbd>Super+G</kbd> opens a layer with a crosshair, a frame rate limit, a floating picture, a recorder, system load, notes and a volume mixer. Drag them where you like. A pinned one stays when the layer closes. <kbd>Esc</kbd> closes it.
+
+### On-screen keyboard <!-- try: keyboard -->
+<kbd>Super+K</kbd> shows it. The pin keeps it in its place, so windows do not lie under it.
+
+---
+
+## Touchpad gestures <!-- icon: swipe -->
+
+### Swipes and pinches <!-- try: gestures -->
+
+| Movement | What it does |
+|---|---|
+| Three or four fingers left or right | Goes to the next desktop |
+| Three or four fingers up | Mission Control |
+| Three fingers down | The windows of the app you are in |
+| Four fingers down | Shows the desktop |
+| Four fingers together | All apps |
+| Four fingers apart | Shows the desktop |
+
+These are the ones it starts with. In **Settings › Gestures** you can give every movement another job, choose a ready-made set like that of Windows or GNOME, and try it out on the spot. **Reset** there brings the first ones back and removes your own commands; it asks before. Some touchpads can only tell three fingers apart.
+
+### Pointer
+- Shake the pointer quickly and it grows for a moment, so you find it again.
+- Speed, tapping and the scroll direction are in **Settings › Mouse & touchpad**.
+
+---
+
+## Files, apps and printing <!-- icon: folder_open -->
+
+### Files
+- Press <kbd>Space</kbd> on a file for a quick look without opening it.
+- Right-click a file or folder and choose **Previous versions** to see how it was before. *Restore a copy* puts the old one next to the present one and replaces nothing. For a deleted file, do it on the folder it was in. This needs a disk of the type btrfs, with hourly copies set up.
+- Right-click files to send them to a phone or computer nearby. The other one needs the free app LocalSend and must be in the same network.
+- A USB stick opens a message with *Open* and *Eject*. Eject it before you pull it out.
+
+### Apps <!-- try: apps, appspage -->
+- **Settings › Apps** decides which app opens web pages, pictures, music and other files, and which apps start when you log in.
+- If nothing can open a file, a double click tells you what it is and offers a free program for it. Nothing is installed until you agree.
+- To install or remove programs, use *Install apps* and *Uninstall apps* in Spotlight.
+
+### Printing <!-- try: printers -->
+**Settings › Printers** sets up printing in one step, finds printers in your network or on a cable, and shows what is waiting and why.
+
+---
+
+## Lock, sleep and power <!-- icon: lock -->
+
+### Lock screen <!-- try: lockpage -->
+<kbd>Super+L</kbd> locks. Type your password, or use the fingerprint reader if you set it up in **Settings › Fingerprint**. **Settings › Screen lock & privacy** decides when it locks by itself and what it shows.
+
+### Power menu <!-- try: power -->
+<kbd>Ctrl+Alt+Del</kbd> opens it. The first press on a button asks, the second does it, so nothing happens by accident. It waits for programs with unsaved work, and warns you about downloads, updates and people connected from outside. If sleep is turned off on your system, *Sleep* is missing here.
+
+### Battery <!-- try: power-page -->
+**Settings › Power** has the power mode, when the screen turns off, when the computer sleeps, and what closing the lid does. On battery, blur and shadows can turn off to save power; movements stay smooth.
+
+---
+
+## Easier to see and use <!-- icon: accessibility_new -->
+
+### Accessibility <!-- try: accessibility -->
+In **Settings › Accessibility**:
+- **Large text** makes the text bigger, in the desktop and in apps.
+- **High contrast** makes borders and text stand out.
+- **Reduce motion** takes away movement and leaves short fades.
+- **Cursor size** makes the pointer bigger.
+- **Zoom** enlarges the screen around the pointer. <kbd>Super+=</kbd> and <kbd>Super+-</kbd> do the same at any time.
+- **Screen reader support** lets a program such as Orca read apps aloud. You install Orca yourself.
+
+---
+
+## Every page of Settings <!-- icon: settings -->
+
+### What is where <!-- try: settings -->
+Open Settings with <kbd>Super+I</kbd>. Type in its search box to find a single switch.
+
+| Page | What you can do there |
+|---|---|
+| Wallpaper <!-- page: Wallpaper --> | Choose the background picture and tint it in the evening. |
+| Theme & colours <!-- page: Theme & colours --> | Setups, light and dark, colours, corners and transparency. |
+| Typography & motion <!-- page: Typography & motion --> | Fonts and the speed of animations. |
+| Top bar <!-- page: Top bar --> | Where the bar sits, when it hides and what it shows. |
+| Desktop <!-- page: Desktop --> | Clock and widgets on the desktop, the Dock, moving wallpaper. |
+| Multitasking <!-- page: Multitasking --> | Tiling, snapping, hot corner, desktops and switching windows. |
+| Notifications <!-- page: Notifications --> | Do Not Disturb, the lock screen, and choices for each app. |
+| Search <!-- page: Search --> | What Spotlight searches, and the search engine for the web. |
+| Apps <!-- page: Apps --> | Which app opens what, and what starts when you log in. |
+| Screen time <!-- page: Screen time --> | How long you used your apps, and daily limits. |
+| Wi-Fi <!-- page: Wi-Fi --> | Networks, saved and hidden ones too, airplane mode and a hotspot of your own. |
+| Network <!-- page: Network --> | Cable, VPN and proxy. |
+| Bluetooth <!-- page: Bluetooth --> | Connect headphones, mice and other devices. |
+| Calendars <!-- page: Calendars --> | Show your online calendars on the desktop. |
+| Displays <!-- page: Displays --> | Screens, size of everything, brightness and night light. |
+| Sound <!-- page: Sound --> | Speakers, microphone, balance and a highest volume. |
+| Printers <!-- page: Printers --> | Printers, scanning and what waits to be printed. |
+| Power <!-- page: Power --> | Battery, power mode, sleep and the lid. |
+| Mouse & touchpad <!-- page: Mouse & touchpad --> | Speed, tapping, scrolling and the main button. |
+| Keyboard <!-- page: Keyboard --> | Languages, key repeat and what Caps Lock does. |
+| Gestures <!-- page: Gestures --> | What each swipe on the touchpad does. |
+| Keyboard shortcuts <!-- page: Keyboard shortcuts --> | See, change and add shortcuts. |
+| Accessibility <!-- page: Accessibility --> | Larger text, more contrast, less movement, zoom. |
+| Screen lock & privacy <!-- page: Screen lock & privacy --> | When the screen locks, what it shows, and clearing your histories. |
+| Fingerprint <!-- page: Fingerprint --> | Unlock with a finger. |
+| System <!-- page: System --> | An overview of the pages below. |
+| Updates <!-- page: Updates --> | Look for updates and install them. |
+| Recovery <!-- page: Recovery --> | Older copies of your files and of the system. |
+| About <!-- page: About --> | What is in this computer, and this guide. |
+| Users <!-- page: Users --> | Your name and password. |
+| Date & time <!-- page: Date & time --> | Time zone and how the time is written. |
+| Region & language <!-- page: Region & language --> | Language and how dates are written. |
+| Sharing <!-- page: Sharing --> | The computer's name, remote access and sending files. |
+| Advanced <!-- page: Advanced --> | The settings file, AI features and other rare things. |
+
+---
+
+## Remote use <!-- icon: lan -->
+
+### Terminal from another computer (SSH) <!-- try: sharing -->
+**Settings › Sharing** turns remote login on or off. If the connection drops, commands that run would stop. To keep them, log in with the line shown there under *Keep a single terminal running*, or turn on *Keep terminals running* for every login. <kbd>Ctrl+B</kbd>, then <kbd>D</kbd>, leaves it running, and `exit` ends it. A restart of the computer ends it too.
+
+### Remote Desktop <!-- try: sharing -->
+See and use this desktop from another computer. The program for it, `nexus-rdp`, is not part of the normal installation.
+1. Turn it on in **Settings › Sharing** and set a password. Do not take your login password.
+2. On your own network, connect with a Remote Desktop app to this computer's address, port 3389. Never open that port to the internet; use a VPN or a tunnel.
+
+- After a start of the computer, wait two minutes before you connect.
+- If the connection drops, your session is kept for 15 minutes.
+- If a key seems stuck, click outside the remote window and back into it.
+
+---
+
+## Updates and recovery <!-- icon: healing -->
+
+### Updates <!-- try: updates -->
+The bar shows how many updates wait. Press **Update now** in **Settings › Updates**; it asks for your password. Nothing is ever installed on its own. Keep working meanwhile, but do not switch the computer off.
+
+### When something hangs
+- The bar, the Dock, Spotlight and the panels start again by themselves after a crash, usually within seconds.
+- If they do not, press <kbd>Super+Ctrl+R</kbd>. Your windows stay open.
+- If only one app hangs, press <kbd>Super+Alt+Shift+Q</kbd> and click its window.
+
+### When something is gone <!-- try: recovery -->
+- **A file:** right-click its folder in Files and choose **Previous versions**.
+- **Settings of the desktop:** a damaged file is repaired from the last good copy by itself, and a message tells you.
+- **Notes, tasks or pins:** older copies are in the folder `~/.local/state/nexus/good`.
+- **The whole system after a bad update:** **Settings › Recovery** shows the saved states and the steps to go back. It only shows them; nothing starts by itself.
+
+These copies are on the same disk. Keep a real backup on another one.
+
+---
+
+## Commands for the terminal <!-- icon: terminal -->
+
+### Only if you like typing
+Everything here can also be done with the mouse, except where it says so.
+
+| Command | What it does |
+|---|---|
+| `nexus-update` | Updates the whole system. With `--aur` also the packages built by the community. |
+| `nexus-reminder add 20 tea` | Reminds you in 20 minutes. `list` shows the ones that wait. |
+| `nexus-keep` | Keeps a remote terminal alive when the connection drops. |
+| `nexus-open FILE` | Opens a file, or offers a program for it. |
+| `nexus-config-set --reset` | Puts all settings of the desktop back to the start, after it has kept a copy. Only here. |
+| `nexus-config-set --restore FILE` | Brings such a copy back. Only here. |
+| `./install.sh doctor` | In the folder you installed from: tells you which parts are missing. Only here. |
+
+### Remove an extra (Arch)
+- The quick look in Files: `sudo pacman -Rns sushi`
+- The right-click entries in Files: `sudo pacman -Rns nautilus-python`
+
+### Where the logs are
+For someone who helps you: `~/.cache/nexus/qs-nexus.log` has the messages of the desktop, `~/.cache/nexus/qs-exit.log` one line for each time it ended.

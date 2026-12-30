@@ -7,6 +7,7 @@ Settings live in **Settings** (Spotlight: type the page name) or, where noted, i
 
 | Keys | What it does |
 |---|---|
+| **Super + H** | Guide book: what everything does, and every shortcut |
 | **Super + Space** | Spotlight: apps, commands, files, clipboard, emoji, windows, services, maths |
 | **Super + V** | Clipboard history (Spotlight's clipboard view) |
 | **Super + P** | Display modes: laptop only, duplicate, extend, second screen only |

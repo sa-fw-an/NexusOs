@@ -13,6 +13,7 @@ import qs.modules.ii.cheatsheet
 import qs.modules.ii.displayMode
 import qs.modules.ii.dock
 import qs.modules.ii.focusMode
+import qs.modules.ii.guide
 import qs.modules.ii.nightServer
 import qs.modules.ii.lock
 import qs.modules.ii.mediaControls
@@ -51,6 +52,7 @@ Scope {
     PanelLoader { component: DisplayModePanel {} }
     PanelLoader { extraCondition: Config.options.dock.enable && !Setups.has("dock"); component: Dock {} }
     PanelLoader { component: FocusMode {} }
+    PanelLoader { component: Guide {} } // SUPER+H
     PanelLoader { component: NightServer {} }
     PanelLoader { ungated: true; component: Lock {} }
     PanelLoader { extraCondition: !Setups.has("media"); component: MediaControls {} }

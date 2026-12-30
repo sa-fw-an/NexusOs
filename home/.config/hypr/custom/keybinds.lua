@@ -5,11 +5,14 @@ hl.bind("SUPER + Space", hl.dsp.global("spotlight:toggle"), { description = "Spo
 -- SUPER tap opens Spotlight's all-apps view
 hl.bind("SUPER + SUPER_L", hl.dsp.global("spotlight:appsTap"), { release = true, description = "Spotlight: all apps" })
 hl.bind("SUPER + SUPER_R", hl.dsp.global("spotlight:appsTap"), { release = true })
-hl.bind("SUPER + H", function() NXMIN.minimize() end, { description = "Minimize window" })  -- custom/minimize.lua
+hl.bind("SUPER + H", hl.dsp.global("quickshell:guideToggle"), { description = "Shell: Guide book" })
+hl.bind("SUPER + CTRL + H", function() NXMIN.minimize() end, { description = "Minimize window" })  -- custom/minimize.lua
+hl.bind("SUPER + Y", function() if NXTILE then NXTILE.toggle() end end, { description = "Window: Switch between floating and tiling" })  -- custom/tiling.lua
+hl.bind("SUPER + SHIFT + Y", function() if NXTILE then NXTILE.next() end end, { description = "Window: Next tiling style" })
 hl.bind("SUPER + SHIFT + H", hl.dsp.workspace.toggle_special("minimized"), { description = "Show minimized windows" })
 -- back from tiled to where and as large as it was (custom/wm.lua)
 pcall(hl.unbind, "SUPER + ALT + Space")
-hl.bind("SUPER + ALT + Space", function() NXWM.float_tile() end, { description = "Window: Float/Tile" })
+hl.bind("SUPER + ALT + Space", function() if NXTILE and NXTILE.one then NXTILE.one() else NXWM.float_tile() end end, { description = "Window: Float/Tile" })
 
 
 -- macOS-style Mission Control (gestures, SUPER/ALT+Tab)
@@ -157,11 +160,6 @@ if is_file_exists(HOME .. "/.config/hypr/custom/carry.lua") then
     require("custom.carry")
 end
 
--- NexusOS Settings app: generated settings (keep last so they override everything above)
-if is_file_exists(HOME .. "/.config/hypr/custom/settings-ui.lua") then
-    require("custom.settings-ui")
-end
-
 -- NexusOS server mode: the lid never suspends (system keeps running).
 -- Lid closed: with an external display the built-in panel turns off and the external one becomes
 -- the only screen (docked); without one the panel just blanks (DPMS). Lid open: back as before.
@@ -199,3 +197,8 @@ hl.bind("SUPER + SHIFT + W", hl.dsp.global("quickshell:setupSwitcherToggle"), { 
 
 -- NexusOS Focus mode: dim all but the focused window, Do Not Disturb, pomodoro (modules/ii/focusMode)
 hl.bind("SUPER + F12", hl.dsp.global("quickshell:focusModeToggle"), { description = "Focus mode" })
+
+-- NexusOS Settings app: generated settings (keep last so they override everything above)
+if is_file_exists(HOME .. "/.config/hypr/custom/settings-ui.lua") then
+    require("custom.settings-ui")
+end
