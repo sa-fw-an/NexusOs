@@ -62,7 +62,7 @@ Singleton {
     function maybeNotify(n) {
         Quickshell.execDetached(["bash", "-c", `f="\${XDG_CACHE_HOME:-$HOME/.cache}/nexus/updates-notified"; [ "$1" -gt 0 ] || { rm -f "$f"; exit 0; }
 read -r last cnt < "$f" 2>/dev/null; now=$(date +%s); age=$(( now - \${last:-0} ))
-[ $age -ge 86400 ] && { [ "$1" -gt "\${cnt:-0}" ] || [ $age -ge 604800 ]; } || exit 0
+[ $age -lt 0 ] || [ $age -ge 86400 ] && { [ "$1" -gt "\${cnt:-0}" ] || [ $age -lt 0 ] || [ $age -ge 604800 ]; } || exit 0
 echo "$now $1" > "$f"
 # the hint adds the "Open Updates" button (Notifications.nexusActions): -A left a notify-send waiting for days
 notify-send -a Updates -i system-software-update -h string:x-nexus-settings:Updates "$3" "$2"`, "upd", `${n}`,
@@ -99,8 +99,8 @@ notify-send -a Updates -i system-software-update -h string:x-nexus-settings:Upda
         onExited: checkUpdatesProc.fresh = false
         // NexusOS: a shell reload re-ran checkupdates (network + pacman db copy) every time; reuse a result
         // younger than 10 min (and not from the future: the clock may have been set back) from ~/.cache/nexus/updates-count (the periodic timer is >= that interval).
-        command: ["bash", "-c", "f=\"${XDG_CACHE_HOME:-$HOME/.cache}/nexus/updates-count\"; if [ -z \"$NEXUS_FRESH\" ] && [ -s \"$f\" ] && age=$(( $(date +%s) - $(stat -c %Y \"$f\") )) && [ $age -ge 0 ] && [ $age -lt 600 ]; then cat \"$f\"; else mkdir -p \"${f%/*}\"; out=$(\"$HOME/.local/bin/nexus-pkg\" updates); rc=$?; if [ $rc -eq 1 ]; then cat \"$f\" 2>/dev/null; exit 1; fi; n=$(printf '%s' \"$out\" | grep -c .); echo \"$n\" > \"$f.tmp\" && mv \"$f.tmp\" \"$f\"; echo \"$n\"; fi"]
-        // offline / db lock (checkupdates exit 1): the last count stays, not "0 updates"
+        command: ["bash", "-c", "f=\"${XDG_CACHE_HOME:-$HOME/.cache}/nexus/updates-count\"; if [ -z \"$NEXUS_FRESH\" ] && [ -s \"$f\" ] && age=$(( $(date +%s) - $(stat -c %Y \"$f\") )) && [ $age -ge 0 ] && [ $age -lt 600 ]; then cat \"$f\"; else mkdir -p \"${f%/*}\"; out=$(\"$HOME/.local/bin/nexus-pkg\" updates); rc=$?; if [ $rc -ne 0 ] && [ $rc -ne 2 ]; then cat \"$f\" 2>/dev/null; exit 1; fi; n=$(printf '%s' \"$out\" | grep -c .); echo \"$n\" > \"$f.tmp\" && mv \"$f.tmp\" \"$f\"; echo \"$n\"; fi"]
+        // offline / db lock / killed (anything but 0 and 2): the last count stays, not "0 updates"
         stdout: StdioCollector {
             onStreamFinished: {
                 const n = parseInt(text.trim());

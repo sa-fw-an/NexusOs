@@ -54,9 +54,11 @@ if [ "$gui" = 1 ]; then
     rc=${PIPESTATUS[0]}
     case $rc in 0) ;; 126|127) state cancelled; exit 0 ;; *) false ;; esac
 else "$PKG" upgrade; fi || die "$("$PKG" tool) failed — nothing else was changed"
-if [ "$aur" = 1 ] && command -v yay >/dev/null; then
+aur_failed=0
+if [ "$aur" = 1 ] && [ "$("$PKG" backend)" = arch ]; then
     say "Updating AUR packages"
-    yay -Sua || warn "AUR update failed (official packages are already updated)"
+    if ! command -v yay >/dev/null; then warn "The AUR packages were not updated: yay is not installed"; aur_failed=1
+    else yay -Sua || { warn "AUR update failed (official packages are already updated)"; aur_failed=1; }; fi
 fi
 
 kern_after=$("$PKG" version kernel)
@@ -137,6 +139,7 @@ fi
 if [ "$rebuilt" = 1 ]; then ok "Plugins load at the next Hyprland start"; fi
 if [ "$gui" = 1 ]; then
     restart=""; { [ "$kern_before" != "$kern_after" ] || [ "$hypr_before" != "$hypr_after" ] || "$PKG" reboot-needed; } && restart="Restart the computer when it suits you, to use everything that is new."
+    [ -n "$restart" ] || [ "$libinput_new" = 0 ] || restart="Log out and back in when it suits you, to use the touchpad driver."
     broken=(); [ "$failed" = 0 ] || broken+=("title bars and window snapping"); [ -z "$li_why" ] || broken+=("the touchpad driver")
     later=""; if [ "$failed" = 1 ] || [ "$li_why" = failed ]; then later=" The next update tries again."; fi
     [ "$li_why" != refused ] || later+=" The downloaded source of the touchpad driver has a wrong checksum and was refused; the next update tries again."
@@ -148,3 +151,4 @@ if [ "$gui" = 1 ]; then
         note dialog-warning "The update is installed, but not everything was rebuilt" "Not rebuilt: $list.$later Details: ~/.cache/nexus/update.log${restart:+. $restart}"
     else state done; note system-software-update "Your system is up to date" "$restart"; fi
 fi
+exit $aur_failed

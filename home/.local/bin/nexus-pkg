@@ -75,7 +75,8 @@ arch_kernel() {
     case "$(uname -r)" in *-zen*) echo linux-zen ;; *-rt*-lts*) echo linux-rt-lts ;; *-lts*) echo linux-lts ;; *-hardened*) echo linux-hardened ;; *-rt*) echo linux-rt ;; *) echo linux ;; esac
 }
 arch_version()        { local p=$1; [ "$p" = kernel ] && p=$(arch_kernel); pacman -Q "$p" 2>/dev/null | cut -d' ' -f2; }
-arch_last_upgrade()   { grep -a "starting full system upgrade" /var/log/pacman.log 2>/dev/null | tail -1 | cut -c2-17; }
+# "starting" is also written for one that was declined or failed: only one that installed something counts
+arch_last_upgrade()   { LC_ALL=C awk '/\[PACMAN\] Running /{t=""} /starting full system upgrade/{t=substr($0,2,16)} t && /transaction completed/{l=t; t=""} END{if(l)print l}' "${NEXUS_PACMAN_LOG:-/var/log/pacman.log}" 2>/dev/null; }
 arch_reboot_needed()  { [ ! -d "/usr/lib/modules/$(uname -r)" ]; }
 
 # ------------------------------------------------------------------ Ubuntu
@@ -164,7 +165,7 @@ case "$cmd" in
     backend) echo "$B" ;;
     tool)    [ "$B" = arch ] && echo pacman || echo apt ;;
     source)  os_name ;;
-    count)   out=$("${B}_updates"); rc=$?; [ $rc = 1 ] && exit 1; printf '%s' "$out" | grep -c .; exit $rc ;;
+    count)   out=$("${B}_updates"); rc=$?; [ $rc = 0 ] || [ $rc = 2 ] || exit 1; printf '%s' "$out" | grep -c .; exit $rc ;;
     info|installed-info|install|gui-install|gui-install-file|size|remove|version)
         [ $# -gt 0 ] || { echo "nexus-pkg $cmd: which package?" >&2; exit 64; }
         "${B}_${cmd//-/_}" "$@" ;;

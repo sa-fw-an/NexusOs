@@ -26,13 +26,16 @@ NXG.DEFAULTS = {
 local function d(x) hl.dispatch(x) end
 local function global(name) return function() d(hl.dsp.global(name)) end end
 local function run(cmd) return function() d(hl.dsp.exec_cmd(cmd)) end end
+-- like the media keys: the player the bar shows, not the one playerctl picks
+local function media(what) return run("bash ~/.config/quickshell/nexus/scripts/media/key.sh " .. what) end
 local function keys(mods, key) return function() d(hl.dsp.send_shortcut({ mods = mods, key = key })) end end
 local function full(mode) return function() d(hl.dsp.window.fullscreen({ mode = mode, action = "toggle" })) end end
 local function desktop(by)
     return function()
         if NXDESK and NXDESK.leave and NXDESK.leave() then return end
-        local here = hl.get_active_workspace()
-        d(hl.dsp.focus({ workspace = NXG.neighbour(by) or (here and here.id) }))
+        local to = NXG.neighbour(by)
+        if to then d(hl.dsp.focus({ workspace = to }))
+        elseif by > 0 and not (NXG.now and NXG.now.ends == "stop") then NXG.step(by) end      -- "New desktop at the end"
     end
 end
 
@@ -93,7 +96,7 @@ NXG.ACTIONS = {
     maximise = full("maximized"), fullscreen = full("fullscreen"),
     close = function() d(hl.dsp.window.close()) end,
     back = keys("ALT", "Left"), forward = keys("ALT", "Right"),
-    play = run("playerctl play-pause"), next = run("playerctl next"), previous = run("playerctl previous"),
+    play = media("play-pause"), next = media("next"), previous = media("previous"),
     mute = run("wpctl set-mute @DEFAULT_SINK@ toggle"),
     screenshot = global("quickshell:regionScreenshot"),
     screenshot_full = run("CAPTURE_NOWAIT=1 bash ~/.config/quickshell/nexus/modules/ii/captureBar/capture.sh shot screen folder 0"),

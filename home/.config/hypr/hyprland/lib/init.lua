@@ -18,14 +18,23 @@ function system_keyboard()
       local f = io.open(name, "r")
       if f then
          for line in f:lines() do
-            local key, value = line:match('^%s*([A-Z]+)%s*=%s*["\']?([%w%-_,]*)')
+            local key, value = line:match('^%s*([A-Z]+)%s*=%s*["\']?([%w%-_,.]*)')
             if key and value ~= "" and not found[key] then found[key] = value end
          end
          f:close()
       end
    end
    if found.XKBLAYOUT then return found.XKBLAYOUT, found.XKBVARIANT or "" end
-   -- only a console keymap ("de-latin1", "uk"): its first part is the layout name for most countries
+   -- only a console keymap ("de-latin1", "uk"): systemd has a list of what each one is on a desktop
+   local f = found.KEYMAP and io.open("/usr/share/systemd/kbd-model-map", "r")
+   if f then
+      for line in f:lines() do
+         local keymap, layout, variant = line:match("^(%S+)%s+(%S+)%s+%S+%s+(%S+)")
+         if keymap == found.KEYMAP then f:close() return layout, variant == "-" and "" or variant end
+      end
+      f:close()
+   end
+   -- not in the list: its first part is the layout name for most countries
    local map = (found.KEYMAP or ""):match("^(%l%l)%f[%L]")
    map = ({ uk = "gb", la = "latam", sv = "se", cf = "ca", sg = "ch" })[map] or map
    if map and is_file_exists("/usr/share/X11/xkb/symbols/" .. map) then return map, "" end

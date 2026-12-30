@@ -117,13 +117,16 @@ def local_unknown(uri):
 
 
 def add(label, uri):
+    uri = re.sub(r"^[A-Za-z]+(?=://)", lambda m: m[0].lower(), uri.strip())
     if not re.fullmatch(r"(ipps?|https?|socket|lpd|dnssd|usb)://[^\s\"'\\]+", uri):
-        host = uri.strip()
+        host = uri
         if not re.fullmatch(r"[A-Za-z0-9.\-]+(:\d+)?|\[[0-9A-Fa-f:]+\](:\d+)?", host):
             sys.exit("That is not the address of a printer.")
         uri = f"ipp://{host}/ipp/print"
     if uri.startswith("http"):
         uri = "ipp" + uri[4:]
+        if uri.rstrip("/").count("/") == 2:  # only the printer's address, as copied from the browser
+            uri = uri.rstrip("/") + "/ipp/print"
     label = "".join(c for c in label if c.isprintable()).strip()[:100] or uri.split("/")[2]
     n = queue_name(label)
     # retry-job: paper out or switched off, the page waits; a fault must not leave the printer stopped until an administrator comes, and a page
@@ -180,7 +183,10 @@ def simple(root, *c):
 
 
 def known(n):
-    if n not in {p["name"] for p in status()["printers"]}:
+    s = status()
+    if not s["ready"]:
+        sys.exit("The printing service does not answer.")
+    if n not in {p["name"] for p in s["printers"]}:
         sys.exit("This printer is not there any more.")
     return n
 

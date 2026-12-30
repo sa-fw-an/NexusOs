@@ -25,6 +25,7 @@ if hl.plugin.dynamic_cursors then
     hl.config({ plugin = { dynamic_cursors = {
         enabled = true,
         mode = "none",          -- no tilting, rotating or stretching
+        ignore_warps = false,   -- remote desktop sets the place of the pointer instead of moving it: count that, too. One jump is no shake
         shake = {
             enabled = true,
             threshold = 5.0,    -- about the number of strokes within one second; one fast stroke is 1, there and back 2

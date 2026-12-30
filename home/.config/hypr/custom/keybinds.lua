@@ -79,8 +79,14 @@ hl.bind("SHIFT + Print", hl.dsp.global("quickshell:regionScreenshot"), { descrip
 
 -- upstream (end-4) developer test binds sent sample critical
 -- notifications on a stray SUPER+ALT+F11/F12/Equal press; the AI-summary mouse bind needs ollama.
+local function installed(app) -- Ollama's own installer uses /usr/local/bin, snaps have /snap/bin
+    for dir in (os.getenv("PATH") or "/usr/local/bin:/usr/bin"):gmatch("[^:]+") do
+        if is_file_exists(dir .. "/" .. app) then return true end
+    end
+    return false
+end
 for _, k in ipairs({ "SUPER + ALT + F11", "SUPER + ALT + F12", "SUPER + ALT + Equal" }) do pcall(hl.unbind, k) end
-if not is_file_exists("/usr/bin/ollama") then pcall(hl.unbind, "SUPER + SHIFT + ALT + mouse:273") end
+if not installed("ollama") then pcall(hl.unbind, "SUPER + SHIFT + ALT + mouse:273") end
 -- CTRL+SHIFT+Escape opens Mission Center (the pinned task manager), like Windows; btop in a
 -- terminal stays the fallback.
 pcall(hl.unbind, "CTRL + SHIFT + Escape")
@@ -97,13 +103,17 @@ hl.bind("XF86PowerOff", hl.dsp.exec_cmd("qs -c nexus ipc call TEST_ALIVE || pkil
 NX_TOUCHPAD = NX_TOUCHPAD or { on = true }
 local function nx_touchpad(state)
     if state == nil then state = not NX_TOUCHPAD.on end
-    NX_TOUCHPAD.on = state
+    local said = "No touchpad found"
     for _, d in ipairs(hl.get_devices() or {}) do
         local n = d.name or ""
-        if n:lower():match("touchpad") or n:lower():match("trackpad") then hl.device({ name = n, enabled = state }) end
+        local l = n:lower()
+        if l:match("touchpad") or l:match("trackpad") or l:match("glidepoint") or l:match("bcm5974") then -- ALPS, older MacBooks
+            hl.device({ name = n, enabled = state })
+            NX_TOUCHPAD.on, said = state, state and "Touchpad on" or "Touchpad off"
+        end
     end
     hl.dispatch(hl.dsp.exec_cmd("notify-send -a System -i input-touchpad -t 1500 -h int:transient:1 "
-        .. "-h string:x-canonical-private-synchronous:nexus-touchpad '" .. (state and "Touchpad on" or "Touchpad off") .. "'"))
+        .. "-h string:x-canonical-private-synchronous:nexus-touchpad '" .. said .. "'"))
 end
 hl.bind("XF86TouchpadToggle", function() nx_touchpad() end, { description = "Touchpad on/off" })
 hl.bind("XF86TouchpadOn", function() nx_touchpad(true) end)
@@ -147,7 +157,7 @@ hl.bind("SUPER + Period", hl.dsp.global("spotlight:emoji"), { description = "Uti
 pcall(hl.unbind, "ALT + F4")
 hl.bind("ALT + F4", hl.dsp.window.close())
 -- the office shortcut does nothing (and shows in the Keyboard shortcuts sheet) while no office suite is installed
-if not (is_file_exists("/usr/bin/wps") or is_file_exists("/usr/bin/onlyoffice-desktopeditors") or is_file_exists("/usr/bin/libreoffice")) then
+if not (installed("wps") or installed("onlyoffice-desktopeditors") or installed("libreoffice")) then
     pcall(hl.unbind, "CTRL + SUPER + SHIFT + ALT + W")
 end
 -- CTRL+ALT+R started a full-screen recording: an unlisted chord taken from every app (SUPER+SHIFT+ALT+R and the

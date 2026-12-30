@@ -8,7 +8,7 @@ local DIR = os.getenv("HOME") .. "/.local/state/nexus/session"
 local QUIET, AFTER_CLOSE = 3, 20 -- seconds. Shutting down closes every window: the session ends before 20 s are over.
 
 if NXSESSION and NXSESSION.subs then for _, s in ipairs(NXSESSION.subs) do pcall(function() s:remove() end) end end
-NXSESSION = { subs = {}, last = nil, hold = 0, timer = nil, paused = false }
+NXSESSION = { subs = {}, last = nil, before = {}, hold = 0, timer = nil, paused = false }
 local S = NXSESSION
 
 local function enabled()
@@ -19,16 +19,21 @@ end
 
 function S.save()
     if S.paused or not enabled() then return end
-    local out = {}
+    local out, before = {}, {}
     for _, w in ipairs(hl.get_windows() or {}) do
         local ws, m = w.workspace, w.monitor
         local class = (w.class or ""):gsub("%c", "")
         -- only desktops 1-10 are restored; special ones hold minimized windows and the scratchpad
         if w.mapped and class ~= "" and ws and m and not ws.special and ws.id >= 1 and ws.id <= 10 then
-            out[#out + 1] = table.concat({ class, ws.id, math.floor(w.at.x - m.x), math.floor(w.at.y - m.y),
+            local line = table.concat({ class, ws.id, math.floor(w.at.x - m.x), math.floor(w.at.y - m.y),
                 math.floor(w.size.x), math.floor(w.size.y), w.floating and 1 or 0, w.fullscreen == 1 and 1 or 0 }, "\t")
+            -- full screen is a desktop for as long as it lasts, and as large as the screen: what counts is the place from before
+            if (w.fullscreen or 0) >= 2 then line = S.before[w.address] or line end
+            before[w.address] = line
+            out[#out + 1] = line
         end
     end
+    S.before = before
     table.sort(out)
     local text = table.concat(out, "\n") .. "\n"
     if text == S.last then return end

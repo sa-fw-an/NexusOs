@@ -16,6 +16,7 @@ NXD = {
     ready = false,      -- no notifications during startup
     sig = nil,          -- connected set last handled
     gen = 0,
+    seen = {},          -- connector -> description of what was connected then
     ws_home = {},       -- workspace id -> key of the display it belongs on
     pos = {},           -- key -> where a display without a saved layout was last
 }
@@ -288,7 +289,8 @@ function NXD.apply(opts)
             if e.key == lay.primary then pcall(hl.config, { cursor = { default_monitor = e.name } }) end
         end
     end
-    NXD.sig = NXD.set_key(list)
+    NXD.sig, NXD.seen = NXD.set_key(list), {}
+    for _, e in ipairs(list) do NXD.seen[e.name] = e.desc end
     NXD.blank_if_lid_closed()
     later(400, NXD.restore_ws)
     return rules, lay
@@ -384,6 +386,8 @@ local function on_change()
     if sig == NXD.sig then return end
     local before = {}
     for k in string.gmatch(NXD.sig or "", "[^|]+") do before[k] = true end
+    -- the key of a display changes when a second one of the same model comes or goes: it was there all the same
+    for _, e in ipairs(list) do if NXD.seen[e.name] == e.desc then before[e.key] = true end end
     local prev = {}
     for _, e in ipairs(list) do
         if before[e.key] then prev[e.name] = true end

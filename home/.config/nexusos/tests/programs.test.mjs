@@ -10,8 +10,8 @@ const none = (rule, wrong) => eq(rule, [...new Set(wrong)].sort(), []);
 
 // bash itself, and what a bare Arch and Ubuntu have (coreutils, grep, sed, util-linux, procps, systemd, dbus, iproute2, glib ...)
 const SHELL = ": . [ * break cd command compgen continue coproc declare disown echo eval exec exit export false getopts jobs let local mapfile popd printf pushd pwd read readonly return set shift shopt source test trap true type ulimit umask unset wait";
-const BASE = `awk base64 basename bash cat chmod cmp cp cut date df dirname env faillock file find findmnt flock free getconf getent grep head hostnamectl id install ionice ip
-    journalctl kill localectl logger loginctl ls lsblk md5sum mkdir mkfifo mktemp mv nice passwd pgrep pidof pkill prlimit ps readlink realpath renice rfkill rm sed seq setpriv
+const BASE = `awk base64 basename bash cat chmod cmp cp cut date df dirname env faillock file find findmnt flock free getconf getent grep head hostnamectl iconv id install ionice ip
+    journalctl kill localectl logger loginctl losetup ls lsblk md5sum mkdir mkfifo mktemp mountpoint mv nice passwd pgrep pidof pkill prlimit ps readlink realpath renice rfkill rm sed seq setpriv
     setsid sh sha1sum sha256sum sleep sort stat stdbuf sudo sync systemctl systemd-run tail timedatectl timeout touch tput tr uname uptime wc whoami xargs zcat busctl
     dbus-send dbus-update-activation-environment gdbus gio gsettings`;
 // program: package on Arch | on Ubuntu, where the name is another one
@@ -23,7 +23,7 @@ const IN = {
     inotifywait: "inotify-tools", bluetoothctl: "bluez-utils|bluez", qalc: "libqalculate|qalc", orca: "", swappy: "", bc: "",
     "notify-send": "libnotify|libnotify-bin", "secret-tool": "libsecret|libsecret-tools", "gnome-keyring-daemon": "gnome-keyring", "wl-copy": "wl-clipboard", "wl-paste": "wl-clipboard",
     "gtk-launch": "gtk3|libgtk-3-bin", "gtk-update-icon-cache": "gtk3|libgtk-3-bin", killall: "psmisc", pkexec: "polkit|pkexec", udisksctl: "udisks2",
-    "xdg-mime": "xdg-utils", "xdg-open": "xdg-utils", "xdg-user-dir": "xdg-user-dirs", sushi: "sushi|gnome-sushi",
+    "xdg-mime": "xdg-utils", "xdg-open": "xdg-utils", "xdg-terminal-exec": "", "xdg-user-dir": "xdg-user-dirs", sushi: "sushi|gnome-sushi",
 };
 // started only when it is there, or its place says what is missing
 const OPTIONAL = {

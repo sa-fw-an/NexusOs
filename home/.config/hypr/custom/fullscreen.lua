@@ -142,6 +142,13 @@ local function app_name(w)
     return n:sub(1, 1):upper() .. n:sub(2)
 end
 
+-- the app is gone from its space but another window is still there: an ordinary desktop, without the app's name
+local function plain_name(id, addr)
+    if others_on(id, addr) then
+        hl.dispatch(hl.dsp.workspace.rename({ workspace = id, name = NXNAMES and NXNAMES.list[id] or tostring(id) }))
+    end
+end
+
 local function reconcile(addr)
     local w = hl.get_window("address:" .. addr)
     local s = spaces[addr]
@@ -182,6 +189,7 @@ local function reconcile(addr)
         -- Hyprland has already restored the pre-fullscreen floating geometry; keep it across the move
         local x, y, ww, hh = w.at.x, w.at.y, w.size.x, w.size.y
         hl.dispatch(hl.dsp.window.move({ workspace = s.origin, follow = false, window = target }))
+        plain_name(s.space, addr)
         if w.floating and (w.fullscreen or 0) == 0 then
             hl.dispatch(hl.dsp.window.move({ x = x, y = y, window = target }))
             hl.dispatch(hl.dsp.window.resize({ x = ww, y = hh, window = target }))
@@ -224,6 +232,7 @@ hl.on("window.close", function(w)
     spaces[w.address] = nil
     save()
     if s.inplace then return end
+    plain_name(s.space, w.address)
     local here = hl.get_active_workspace()
     if here and here.id == s.space and not others_on(s.space, w.address) then
         hl.dispatch(hl.dsp.focus({ workspace = s.origin, on_current_monitor = true }))
@@ -241,6 +250,7 @@ hl.on("window.move_to_workspace", function(w)
     -- a moment later: Hyprland is still in the middle of moving the window
     leaving[addr] = hl.timer(function()
         leaving[addr] = nil
+        plain_name(s.space, addr)
         local here = hl.get_active_workspace()
         if here and here.id == s.space and not others_on(s.space, addr) then
             hl.dispatch(hl.dsp.focus({ workspace = s.origin, on_current_monitor = true }))

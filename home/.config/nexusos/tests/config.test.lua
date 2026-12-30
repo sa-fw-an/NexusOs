@@ -1,4 +1,4 @@
--- A damaged file of the Hyprland config must not take the others with it. Run: lua config.test.lua [folder of hyprland.lua]
+-- A damaged file of the Hyprland config must not take the others with it; what single files of it do. Run: lua config.test.lua [folder of hyprland.lua]
 local from = arg[1] or (os.getenv("HOME") .. "/.config/hypr")
 local dir = os.tmpname(); os.remove(dir)
 local names = { "hyprland/lib/init", "hyprland/services/init", "hyprland/env", "hyprland/execs", "hyprland/general", "hyprland/rules", "hyprland/colors", "hyprland/keybinds",
@@ -6,7 +6,7 @@ local names = { "hyprland/lib/init", "hyprland/services/init", "hyprland/env", "
 os.execute(("mkdir -p '%s/.config/hypr/hyprland/'{lib,services,shellOverrides} '%s/.config/hypr/custom' '%s/.config/nexusos/my'"):gsub("%%s", dir):gsub("^(.*)$", "bash -c \"%1\""))
 local function write(path, text) local f = assert(io.open(dir .. path, "w")); f:write(text); f:close() end
 local getenv, failed, n = os.getenv, 0, 0
-os.getenv = function(k) if k == "HOME" then return dir end return getenv(k) end
+os.getenv = function(k) if k == "HOME" or k == "XDG_RUNTIME_DIR" then return dir end return getenv(k) end
 package.path = dir .. "/.config/hypr/?.lua;" .. dir .. "/.config/hypr/?/init.lua"
 local function run(broken, text) -- which files were loaded, and what Hyprland is told
     for _, f in ipairs(names) do
@@ -34,5 +34,93 @@ fine, err = run("/.config/hypr/monitors.lua", "nonsense here")
 ok("a broken monitors.lua: your own file still counts", LOADED.my and not fine, missing())
 fine = run("/.config/hypr/hyprland/colors.lua", "")
 ok("an empty file is no error", fine and missing() == "hyprland/colors", missing())
+-- The files themselves, with a Hyprland that only takes notes: `sent` is what they told it
+local open, sent, handlers, timers, W = io.open, {}, {}, {}, {}
+local function dsp(path) return setmetatable({}, { __index = function(_, k) return dsp(path == "" and k or path .. "." .. k) end, __call = function(_, a) return { path, a } end }) end
+local function fresh(t)
+    sent, handlers, timers, W = {}, {}, {}, t or {}
+    hl = setmetatable({ dsp = dsp(""), dispatch = function(x) sent[#sent + 1] = x end, on = function(e, f) local g = handlers[e]; handlers[e] = g and function(x) g(x) f(x) end or f; return { remove = function() end } end,
+        timer = function(f) local x = { f = f, set_enabled = function() end }; timers[#timers + 1] = x; return x end, exec_cmd = function(c) sent[#sent + 1] = { "exec_cmd", c } end,
+        device = function(a) sent[#sent + 1] = { "device", a } end, bind = function(k, f) W.keys[k] = f end, unbind = function(k) W.keys[k] = nil end, get_config = function() return 0 end,
+        get_window = function(a) for _, w in ipairs(W.windows or {}) do if "address:" .. w.address == a then return w end end end, get_windows = function() return W.windows end,
+        get_workspace_windows = function(id) local o = {}; for _, w in ipairs(W.windows or {}) do if w.workspace.id == id then o[#o + 1] = w end end return o end },
+        { __index = function(_, k) return function() return W[k] end end })
+    W.keys = W.keys or {}
+end
+local function told(name, find) for _, x in ipairs(sent) do local a = type(x[2]) == "table" and (x[2].name or x[2].workspace) or x[2]; if x[1] == name and tostring(a):find(find, 1, true) then return true end end return false end
+local function last_timer() timers[#timers].f() end
+HOME, NX, NXG, NXDESK, NXNAMES = dir, nil, nil, nil, nil
+package.path = from .. "/?.lua;" .. package.path
+package.loaded["custom.still"] = nil
+fresh()
+
+dofile(from .. "/hyprland/lib/init.lua")
+for _, c in ipairs({ { "de-latin1", "de", "" }, { "de_CH-latin1", "ch", "de_nodeadkeys" }, { "fr_CH", "ch", "fr" }, { "trq", "tr", "" }, { "slovene", "si", "" }, { "et", "ee", "" }, { "dvorak", "us", "dvorak" }, { "uk", "gb", "" }, { "nothing", "us", "" } }) do
+    local list = "de-latin1 de pc105 - x\nde_CH-latin1 ch pc105 de_nodeadkeys x\nfr_CH ch pc105 fr x\ntrq tr pc105 - x\nslovene si pc105 - x\net ee pc105 - x\ndvorak us pc105 dvorak x\n"
+    io.open = function(name, mode)
+        local text = name == "/etc/vconsole.conf" and "KEYMAP=" .. c[1] .. "\n" or name == "/usr/share/systemd/kbd-model-map" and list
+        if not text then return name ~= "/etc/default/keyboard" and open(name, mode) or nil end
+        local f = io.tmpfile(); f:write(text); f:seek("set"); return f
+    end
+    local l, v = system_keyboard()
+    io.open = open
+    ok("console keymap " .. c[1], l == c[2] and v == c[3], l .. " " .. v)
+end
+
+fresh({ get_active_workspace = { id = 2 }, get_active_monitor = { name = "a" }, get_monitors = { { name = "a" } }, get_workspaces = { { id = 1, monitor = { name = "a" } }, { id = 2, monitor = { name = "a" } } } })
+dofile(from .. "/custom/gestures.lua")
+NXG.now = { ends = "new" }; NXG.ACTIONS.desktop_next()
+ok("a swipe on from the last desktop opens an empty one", told("focus", "3"), #sent)
+sent = {}; NXG.now = { ends = "stop" }; NXG.ACTIONS.desktop_next()
+ok("switched off: it stays", not told("focus", "3"), #sent)
+sent = {}; NXG.ACTIONS.play()
+ok("a gesture for music acts on the player the bar shows", told("exec_cmd", "media/key.sh play-pause"), sent[1] and sent[1][2])
+
+fresh({ get_cursor_pos = { x = 0, y = 0 }, get_monitor_at = { x = 0, y = 0, width = 1920, height = 1080, scale = 1 } })
+dofile(from .. "/custom/settings-ui-lib.lua")
+NX.hot_corner("top-left", "spotlight"); last_timer()
+ok("the hot corner asks whether the screen is locked", told("exec_cmd", "locked") and not told("global", "spotlight"), sent[1] and sent[1][1])
+
+local app = { address = "1", class = "mpv", mapped = true, floating = true, fullscreen = 2, workspace = { id = 1 }, monitor = { x = 0, y = 0 }, at = { x = 9, y = 9 }, size = { x = 500, y = 300 } }
+local note = { address = "2", class = "Notes", mapped = true, floating = true, fullscreen = 0, workspace = { id = 1 }, monitor = { x = 0, y = 0 }, at = { x = 9, y = 9 }, size = { x = 500, y = 300 } }
+for _, how in ipairs({ "leaves full screen", "is closed" }) do
+    os.remove(dir .. "/nexus-fullscreen-spaces")
+    app.fullscreen, app.workspace, note.workspace = 2, { id = 1 }, { id = 1 }
+    fresh({ windows = { app, note }, get_active_workspace = { id = 1 }, get_active_monitor = { name = "a" }, get_monitors = {}, get_workspaces = { { id = 1, monitor = { name = "a" } } } })
+    dofile(from .. "/custom/fullscreen.lua")
+    handlers["window.fullscreen"](app); last_timer()
+    ok("a full-screen app gets a desktop with its name", told("workspace.rename", "Mpv"), #sent)
+    app.workspace, note.workspace, sent = { id = 2 }, { id = 2 }, {}
+    if how == "is closed" then handlers["window.close"](app) else app.fullscreen = 0; handlers["window.fullscreen"](app); last_timer() end
+    ok("it " .. how .. " while another window is there: that desktop is called by its number again", told("workspace.rename", "2"), #sent)
+end
+
+os.execute("mkdir -p '" .. dir .. "/.local/state/nexus/session'"); write("/.local/state/nexus/session/on", "")
+app.fullscreen, app.workspace = 0, { id = 3 }
+fresh({ windows = { app } }); dofile(from .. "/custom/session.lua"); NXSESSION.save()
+app.fullscreen, app.workspace, app.at, app.size = 2, { id = 4 }, { x = 0, y = 0 }, { x = 1920, y = 1080 }; NXSESSION.save()
+local f = open(dir .. "/.local/state/nexus/session/windows"); local saved = f:read("a"); f:close()
+ok("a full-screen window is remembered with its own place", saved == "mpv\t3\t9\t9\t500\t300\t1\t0\n", saved)
+
+local function screen(name, desc) return { name = name, description = desc, x = 0, y = 0, width = 1920, height = 1080, scale = 1, enabled = true, physical_width = 500 } end
+fresh({ get_monitors = { screen("DP-1", "Dell U27") }, get_workspaces = {}, get_monitor = screen("DP-1", "Dell U27") })
+dofile(from .. "/custom/displays.lua"); NXD.read_lid = function() return false end; NXD.lid_closed = false; NXD.apply(); NXD.ready = true
+local function change(list) W.get_monitors, sent, timers = list, {}, {}; handlers["monitor.added"](); local i = 1; while timers[i] do timers[i].f(); i = i + 1 end; local c = 0; for _, x in ipairs(sent) do if x[1] == "exec_cmd" then c = c + 1 end end return c end
+local c = change({ screen("DP-1", "Dell U27"), screen("DP-2", "Dell U27") })
+ok("a second display of the same model: one message", c == 1, c)
+c = change({ screen("DP-1", "Dell U27") })
+ok("it is unplugged: no message that the other one was connected", c == 0, c)
+
+package.loaded["custom.mission"], package.loaded["custom.snap"], package.loaded["custom.lock"], package.loaded["custom.carry"] = true, true, true, true
+os.execute("mkdir -p '" .. dir .. "/bin'"); write("/bin/ollama", "")
+os.getenv = function(k) if k == "PATH" then return dir .. "/bin" end return (k == "HOME" or k == "XDG_RUNTIME_DIR") and dir or getenv(k) end
+local ai = "SUPER + SHIFT + ALT + mouse:273"
+fresh({ get_devices = { { name = "a mouse" } }, keys = { [ai] = true } }); dofile(from .. "/custom/keybinds.lua")
+ok("a program outside /usr/bin keeps its shortcut", W.keys[ai], "unbound")
+W.keys.XF86TouchpadToggle()
+ok("no touchpad: it doesn't say that it is off", not told("exec_cmd", "Touchpad off"), sent[1] and sent[1][2])
+W.get_devices, sent = { { name = "alpsps/2-alps-glidepoint" } }, {}; NX_TOUCHPAD.on = true; W.keys.XF86TouchpadToggle()
+ok("an ALPS touchpad is switched off", told("device", "glidepoint") and told("exec_cmd", "Touchpad off"), #sent)
+
 os.execute("rm -rf '" .. dir .. "'")
 print(failed == 0 and ("%d checks"):format(n) or ("%d of %d failed"):format(failed, n)); os.exit(failed == 0)

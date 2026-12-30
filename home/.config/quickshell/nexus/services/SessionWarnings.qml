@@ -39,7 +39,9 @@ Singleton {
         id: detectDownloadProc
         // no `curl`: the shell itself (weather, favicons, AI, media art) and scripts run curl all the time, so
         // the warning showed for nothing. Downloaders + partial browser downloads only.
-        command: ["bash", "-c", "pidof wget aria2c yt-dlp || ls \"$1\" | grep -qE '\\.(crdownload|part)$'", "x", FileUtils.trimFileProtocol(Directories.downloads)]
+        // A browser that was closed or crashed leaves such a file behind for ever: only one that still grows counts.
+        // -x: yt-dlp is a script.
+        command: ["bash", "-c", "pidof -x wget aria2c yt-dlp || find \"$1/\" -maxdepth 1 -type f \\( -name '*.crdownload' -o -name '*.part' \\) -mmin -5 2>/dev/null | grep -q .", "x", FileUtils.trimFileProtocol(Directories.downloads)]
         onExited: (exitCode, exitStatus) => {
             root.downloadRunning = (exitCode === 0);
         }

@@ -5,9 +5,15 @@
 After Omarchy's bin/omarchy-reminder (MIT): one transient systemd user timer each. Different here: the reminder is
 saved in ~/.local/share/nexus/reminders, so it comes back after a restart; one that came due while the laptop was off
 or asleep is shown at the next login or wake-up; the notification waits for the desktop if it is restarting."""
-import datetime, json, os, pathlib, re, subprocess, sys, time
+import datetime, json, locale, os, pathlib, re, subprocess, sys, time
 
 DIR = pathlib.Path(os.environ.get("XDG_DATA_HOME") or pathlib.Path.home() / ".local/share") / "nexus/reminders"
+ID = re.compile(r"[0-9]+-[0-9]+")  # another file in the folder ("12-3 (copy)") is no reminder
+LAST = 253370764800  # the start of the year 9999: a later time cannot be written as a date
+try:
+    locale.setlocale(locale.LC_TIME, "")  # the names of days and months
+except locale.Error:
+    pass
 
 
 def clock(t):
@@ -17,12 +23,12 @@ def clock(t):
     except (OSError, ValueError):
         ap = False
     d = datetime.datetime.fromtimestamp(t)
-    s = d.strftime("%-I:%M %p" if ap else "%H:%M")
+    s = (d.strftime("%-I:%M ") + ("AM" if d.hour < 12 else "PM")) if ap else d.strftime("%H:%M")
     return s if d.date() == datetime.date.today() else d.strftime("%a %-d %b, ") + s
 
 
 def path(i):
-    if not re.fullmatch(r"[0-9]+-[0-9]+", i):
+    if not ID.fullmatch(i):
         sys.exit(f"nexus-reminder: no reminder {i}")
     return DIR / f"{i}.json"
 
@@ -30,15 +36,15 @@ def path(i):
 def load(i):
     try:
         r = json.loads(path(i).read_text())
-        return {"id": i, "at": int(r["at"]), "text": str(r["text"])}
+        return {"id": i, "at": min(max(int(r["at"]), 0), LAST), "text": str(r["text"])}
     except FileNotFoundError:
         return None  # cancelled
-    except (OSError, ValueError, KeyError, TypeError):  # damaged: its name still says when
-        return {"id": i, "at": int(i.split("-")[0]), "text": "Reminder (its text could not be read)"}
+    except (OSError, ValueError, KeyError, TypeError, OverflowError):  # damaged: its name still says when
+        return {"id": i, "at": min(int(i.split("-")[0]), LAST), "text": "Reminder (its text could not be read)"}
 
 
 def pending():
-    return sorted(filter(None, (load(p.stem) for p in DIR.glob("[0-9]*-[0-9]*.json"))), key=lambda r: r["at"])
+    return sorted(filter(None, (load(p.stem) for p in DIR.glob("[0-9]*-[0-9]*.json") if ID.fullmatch(p.stem))), key=lambda r: r["at"])
 
 
 def arm(r):
@@ -56,7 +62,7 @@ def notify(title, body, *extra):
 def add(when, text):
     now = time.time()
     if m := re.fullmatch(r"@(\d{1,12})", when):
-        at = int(m[1])
+        at = min(int(m[1]), LAST)
         if now - 60 < at <= now:  # a moment late, as when a cancelled one is taken back
             at = int(now) + 2
     elif re.fullmatch(r"\d{1,6}", when):

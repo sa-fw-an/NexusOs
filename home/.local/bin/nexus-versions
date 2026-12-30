@@ -67,6 +67,11 @@ def when(d):
     return f"{d.strftime('%a')} {d.day} {d.strftime('%b')}{'' if d.year == today.year else ' ' + str(d.year)}, {clock(d)}"
 
 
+def shown(name):
+    """a file name for the screen: one that is not UTF-8 (from an old archive) has bytes no window can draw"""
+    return os.fsencode(name).decode("utf-8", "replace")
+
+
 def human(n):
     for u in ("bytes", "kB", "MB", "GB", "TB"):
         if n < 1000 or u == "TB":
@@ -162,6 +167,8 @@ def free_name(path, d, is_folder):
     """a name next to the original that nobody uses"""
     folder, name = os.path.split(path)
     stem, ext = (name, "") if is_folder else os.path.splitext(name)
+    if len(ext) > 20:  # a dot in a long name, no ending: the name can be shortened there too
+        stem, ext = name, ""
     if stem.endswith(".tar"):
         stem, ext = stem[:-4], ".tar" + ext
     tag = f"{d:%Y-%m-%d} {d:%H.%M}"
@@ -169,7 +176,7 @@ def free_name(path, d, is_folder):
         # room for the 255-byte limit on names
         s = stem
         extra = f" ({tag})" if i == 1 else f" ({tag}, {i})"
-        while len((s + extra + ext).encode()) > 255:
+        while len(os.fsencode(s + extra + ext)) > 255:
             s = s[:-1]
         p = os.path.join(folder, s + extra + ext)
         if not os.path.lexists(p):
@@ -179,9 +186,13 @@ def free_name(path, d, is_folder):
 
 def restore(path, v):
     dest = free_name(path, v["changed"] if not v["folder"] else v["taken"], v["folder"])
+    try:
+        os.makedirs(os.path.dirname(dest), exist_ok=True)  # its folder may have been deleted too
+    except OSError as e:
+        raise Problem(e.strerror or str(e))
     # -T: dest is the copy itself; none-fail: stop if someone made a file with this name in the meantime
     r = subprocess.run(["cp", "-a", "--reflink=auto", "--update=none-fail", "-T", "--", v["path"], dest],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, errors="replace")
     if r.returncode != 0:
         raise Problem((r.stderr.strip().splitlines() or [tr("Couldn't make the copy.")])[-1])
     return dest
@@ -204,6 +215,7 @@ def cli(argv):
             print(json.dumps({"path": path, "versions": [dump(v) for v in vs]}, indent=1))
         elif argv[0] == "--restore":
             path, vs, _ = versions(argv[2])
+            sys.stdout.reconfigure(errors="surrogateescape")
             print(restore(path, next(v for v in vs if v["number"] == int(argv[1]))))
     except Problem as e:
         print(e, file=sys.stderr)
@@ -282,7 +294,7 @@ class Window(Adw.ApplicationWindow):
             self.status("document-open-recent-symbolic", tr("See how a file was before"),
                         tr("A copy of your home folder is kept every hour. Choose a file or folder to see its older versions."), True)
             return
-        self.heading.set_subtitle(os.path.basename(path.rstrip("/")) or path)
+        self.heading.set_subtitle(shown(os.path.basename(path.rstrip("/")) or path))
         spin = Adw.Spinner(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, width_request=32, height_request=32)
         self.body.set_child(spin)
 
@@ -313,7 +325,7 @@ class Window(Adw.ApplicationWindow):
         page = Adw.PreferencesPage()
         folder = older[0]["folder"]
         group = Adw.PreferencesGroup(
-            title=GLib.markup_escape_text(os.path.dirname(asked).replace(HOME, "~", 1) + "/" + os.path.basename(asked)),
+            title=GLib.markup_escape_text(shown(os.path.dirname(asked).replace(HOME, "~", 1) + "/" + os.path.basename(asked))),
             description=tr("Restoring puts a copy next to the original. The present one stays as it is."))
         page.add(group)
         for v in older:
@@ -369,7 +381,7 @@ class Window(Adw.ApplicationWindow):
             if isinstance(r, Exception):
                 self.toast(str(r))
             else:
-                self.toast(tr("Restored as %1", os.path.basename(r)), tr("Show"),
+                self.toast(tr("Restored as %1", shown(os.path.basename(r))), tr("Show"),
                            lambda: Gtk.FileLauncher.new(Gio.File.new_for_path(r)).open_containing_folder(self, None, None))
             return False
         threading.Thread(target=work, daemon=True).start()

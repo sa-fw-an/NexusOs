@@ -7,9 +7,9 @@ for f in "$@"; do
     # only a file:// address is percent-encoded; a plain path may contain a real "%" or "\"
     case "$f" in file://*) f=${f#file://}; f=${f//\\/\\\\}; f=$(printf '%b' "${f//%/\\x}") ;; esac
     [ -f "$f" ] || { notify-send -a Files "Couldn't open the disk image" "$f is not a file"; continue; }
-    out=$(udisksctl loop-setup -r -f "$f" 2>&1) || { notify-send -a Files "Couldn't open the disk image" "${out##*: }"; continue; }
-    loop=$(grep -o '/dev/loop[0-9]*' <<<"$out" | head -n 1)
-    sleep 0.5
+    loop=$(losetup -nO NAME -j "$f" 2>/dev/null | head -n 1); had=$loop # open already: show it again, not a second drive
+    [ -n "$loop" ] || out=$(udisksctl loop-setup -r -f "$f" 2>&1) || { [[ $out == *NotAuthorizedDismissed* ]] || notify-send -a Files "Couldn't open the disk image" "${out##*: }"; continue; }
+    [ -n "$loop" ] || { loop=$(grep -o '/dev/loop[0-9]*' <<<"$out" | head -n 1); sleep 0.5; }
     mp=""
     for d in $(lsblk -rpno PATH "$loop"); do
         lsblk -no FSTYPE "$d" | grep -q . || continue
@@ -20,7 +20,7 @@ for f in "$@"; do
     if [ -n "$mp" ]; then
         xdg-open "$mp"
     else
-        udisksctl loop-delete --no-user-interaction -b "$loop" >/dev/null 2>&1
+        [ -n "$had" ] || udisksctl loop-delete --no-user-interaction -b "$loop" >/dev/null 2>&1
         notify-send -a Files "Couldn't open the disk image" "No readable filesystem in ${f##*/}"
     fi
 done

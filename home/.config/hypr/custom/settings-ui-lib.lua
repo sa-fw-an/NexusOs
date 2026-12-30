@@ -339,7 +339,7 @@ end
 -- Runs an action when the pointer is pushed into a screen corner (GNOME/macOS style).
 -- corner: "top-left" | "top-right" | "bottom-left" | "bottom-right" | "" (off)
 local hc = { corner = "", action = "mission", timer = nil, armed = true }
-local HC_ACTIONS = {
+NX.HC_ACTIONS = {
     mission = function() hl.dispatch(hl.dsp.event("mc:toggle")) end,
     spotlight = function() hl.dispatch(hl.dsp.global("spotlight:toggle")) end,
     notifications = function() hl.dispatch(hl.dsp.global("quickshell:sidebarRightToggle")) end,
@@ -370,7 +370,9 @@ function NX.hot_corner(corner, action)
         if d <= 1 then
             if hc.armed then
                 hc.armed = false
-                pcall(HC_ACTIONS[hc.action] or HC_ACTIONS.mission)
+                local id = NX.HC_ACTIONS[hc.action] and hc.action or "mission"
+                -- the timer runs on the lock screen too, so ask first (as custom/gestures.lua does)
+                hl.dispatch(hl.dsp.exec_cmd("hyprctl -j locked | grep -q '\"locked\": false' && hyprctl eval 'NX.HC_ACTIONS." .. id .. "()'"))
             end
         elseif d > 32 then
             hc.armed = true
