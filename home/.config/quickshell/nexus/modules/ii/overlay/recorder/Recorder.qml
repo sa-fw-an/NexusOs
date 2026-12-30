@@ -8,7 +8,6 @@ import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.ii.overlay
-import qs.modules.common.act
 
 StyledOverlayWidget {
     id: root
@@ -31,37 +30,25 @@ StyledOverlayWidget {
                 BigRecorderButton {
                     materialSymbol: "screenshot_region"
                     name: "Screenshot region"
-                    onClicked: {
-                        GlobalStates.overlayOpen = false;
-                        Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "screenshot"]);
-                    }
+                    onClicked: OverlayContext.closeAnd(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "screenshot"])
                 }
 
                 BigRecorderButton {
                     materialSymbol: "photo_camera"
                     name: "Screenshot"
-                    onClicked: {
-                        GlobalStates.overlayOpen = false;
-                        Act.run(["bash", "-c", "set -o pipefail; grim - | wl-copy"], Translation.tr("The screenshot was not copied"));
-                    }
+                    onClicked: OverlayContext.closeAnd(["bash", "-c", "set -o pipefail; grim - | wl-copy"], Translation.tr("The screenshot was not copied"))
                 }
 
                 BigRecorderButton {
                     materialSymbol: "screen_record"
                     name: "Record region"
-                    onClicked: {
-                        GlobalStates.overlayOpen = false;
-                        Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "recordWithSound"]);
-                    }
+                    onClicked: OverlayContext.closeAnd(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "recordWithSound"])
                 }
                 
                 BigRecorderButton {
                     materialSymbol: "capture"
                     name: "Record screen"
-                    onClicked: {
-                        GlobalStates.overlayOpen = false;
-                        Quickshell.execDetached([Directories.recordScriptPath, "--fullscreen", "--sound"]);
-                    }
+                    onClicked: OverlayContext.closeAnd([Directories.recordScriptPath, "--fullscreen", "--sound"])
                 }
             }
 

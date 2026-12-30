@@ -33,8 +33,9 @@ and saving belong to `DeskWidget`; a face takes only the clicks of its own butto
 ## Parts
 
 A part's root is a `Scope`, a `PanelWindow` or `Variants`. A replacement answers the same IPC calls and `GlobalStates` flags as the panel it
-replaces, so shortcuts keep working. Layer namespaces start with `nexus-setup`. The compositor does not blur what is
-behind them: a card that needs a soft background draws the blurred wallpaper itself.
+replaces, so shortcuts keep working. Layer namespaces start with `nexus-setup`. If the name ends in `-blur`, Hyprland
+blurs what is behind it wherever the layer is at least half opaque (`hypr/custom/rules.lua`). That is drawn again with every change behind the layer,
+so it is only for glass that lies over windows; a card on the desktop draws the blurred wallpaper itself.
 Colours, radii, fonts and durations come from `Appearance`. Files in a setup refer to each other by relative path.
 
 ## The user's own setups

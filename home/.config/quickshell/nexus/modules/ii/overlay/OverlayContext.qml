@@ -1,7 +1,10 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
+import QtQuick
 import Quickshell
+import qs
 import qs.services
+import qs.modules.common.act
 
 Singleton {
     id: root
@@ -23,6 +26,26 @@ Singleton {
     // set by Overlay.qml: how much of the overlay is there (0 to 1), and whether anything of it is (also while it leaves)
     property real fade: 0
     property bool present: false
+
+    // for what takes a picture of the screen: closes the overlay and starts the program when it has faded out.
+    // `fail`: the message when it does not work (Act.run)
+    property var next: null // { cmd, fail }
+    function closeAnd(cmd: var, fail = "") {
+        root.next = { cmd: cmd, fail: fail };
+        GlobalStates.overlayOpen = false;
+        if (!root.present) root.gone(); // pressed on a pinned widget: nothing has to fade
+    }
+    function gone() { if (root.next) afterFrame.restart(); } // by Overlay.qml
+    Timer {
+        id: afterFrame
+        interval: 50
+        onTriggered: {
+            const n = root.next;
+            root.next = null;
+            if (n.fail) Act.run(n.cmd, n.fail);
+            else Quickshell.execDetached(n.cmd);
+        }
+    }
 
     property list<string> pinnedWidgetIdentifiers: []
     property list<var> clickableWidgets: []

@@ -23,6 +23,7 @@ ColumnLayout {
     property string folder: "" // "" = All (base folder and its subfolders)
     readonly property bool all: root.folder === ""
     property string current: Config.options.background.wallpaperPath ?? ""
+    onCurrentChanged: if (!root.listing && root.current.startsWith((root.all ? root.baseFolder : root.folder) + "/") && !root.files.includes(root.current)) lister.list() // downloaded just now
     property int thumbRevision: 0 // bumped when thumbnails get generated, so missing ones retry
     property var generated: ({})
     property var files: []
@@ -270,7 +271,7 @@ ColumnLayout {
         }
         StyledText {
             Layout.alignment: Qt.AlignHCenter
-            text: Translation.tr("Add images to this folder, or use Browse.")
+            text: Translation.tr("Add images to this folder, or use “Other file…”.")
             font.pixelSize: Appearance.font.pixelSize.smallie
             color: Appearance.colors.colSubtext
         }

@@ -12,6 +12,7 @@ Scope {
     id: root
 
     property bool leaving: false // closed, still fading out
+    onLeavingChanged: if (!leaving) OverlayContext.gone()
 
     property Component regionComponent: Component {
         Region {}

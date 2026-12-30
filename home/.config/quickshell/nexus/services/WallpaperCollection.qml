@@ -63,13 +63,20 @@ Singleton {
             wait $! && [ "$(stat -c %s "$part")" = "$3" ] && mv -n "$part" "$to"`,
             "nexus", root.target(picture.file), root.link(picture.file), String(picture.bytes)]);
     }
+    function stop(): void { // something else was chosen meanwhile
+        if (root.fetching === "") return;
+        root.fetching = "";
+        get.running = false;
+    }
+    Connections { target: Wallpapers; function onPicked(path: string) { root.stop(); } }
+    Connections { target: Setups; function onSwitched() { root.stop(); } }
     Process {
         id: get
         property var picture: null
         property bool darkMode: true
         stdout: SplitParser { onRead: size => root.progress = Math.min(1, Number(size) / Math.max(1, get.picture.bytes)) }
         onExited: code => {
-            if (code === 143 || code === 15) return;
+            if (code === 143 || code === 15 || root.fetching === "") return;
             const file = root.fetching;
             root.fetching = "";
             if (code === 0) Wallpapers.apply(root.target(file), get.darkMode);

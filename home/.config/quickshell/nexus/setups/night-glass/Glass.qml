@@ -1,5 +1,6 @@
 // From iNiR by snowarch (https://github.com/snowarch/inir), GPL-3.0-only
-// (families/nihil/style/NGlass.qml): a pane of smoked glass with a bright edge. The blur under it is the compositor's.
+// (families/nihil/style/NGlass.qml): a pane of smoked glass with a bright edge. The blur under it is the
+// compositor's, for layers named nexus-setup-*-blur (hypr/custom/rules.lua); on the lock screen the backdrop is blurred already.
 import QtQuick
 
 Item {

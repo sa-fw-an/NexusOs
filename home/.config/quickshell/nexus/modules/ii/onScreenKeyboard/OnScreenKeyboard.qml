@@ -54,6 +54,16 @@ Scope { // Scope
         }
     }
 
+    // The dock keeps its place at the lower edge and the keyboard stands above it, also while the dock is hidden: it comes when the
+    // pointer goes there, and the keyboard would lie over it. Not for a dock that reserves its room: Hyprland has moved us already.
+    readonly property real dockRoom: {
+        const dock = Config.options.dock, bar = Config.options.bar;
+        if (!dock.enable || (Setups.has("dock") && dock.pinnedOnStartup && !dock.smartHide)) return 0;
+        const icon = Math.round(Math.max(32, Math.min(104, dock.height * 56 / 60)));
+        const room = icon + Math.round(icon * 0.12) + Math.round(icon * 0.16) + 8; // modules/ii/dock/Dock.qml; the docks of the setups are lower
+        return Math.max(0, room - (bar.bottom && !bar.vertical && !bar.autoHide.enable ? Appearance.sizes.barHeight : 0));
+    }
+
     component OskControlButton: GroupButton { // Pin button
         baseWidth: 40
         baseHeight: 40
@@ -80,6 +90,7 @@ Scope { // Scope
                 left: true
                 right: true
             }
+            margins.bottom: root.dockRoom
 
             function hide() {
                 GlobalStates.oskOpen = false
@@ -107,7 +118,7 @@ Scope { // Scope
             }
             // Where the keys are (the window is as wide as the screen), for Spotlight, which must not take a tap on them for a click outside
             readonly property string keysBox: oskRoot.visible && oskRoot.backingWindowVisible
-                ? JSON.stringify([oskBackground.x, oskBackground.y, oskBackground.width, oskBackground.height, oskRoot.width, oskRoot.height, root.pinned]) : ""
+                ? JSON.stringify([oskBackground.x, oskBackground.y, oskBackground.width, oskBackground.height, oskRoot.width, oskRoot.height, root.pinned, root.dockRoom]) : ""
             onKeysBoxChanged: placeDelay.restart()
 
             // Background

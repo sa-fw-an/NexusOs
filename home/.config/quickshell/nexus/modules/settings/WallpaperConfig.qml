@@ -72,11 +72,13 @@ SettingsPage {
                         model: [
                             { icon: "folder_open", label: Translation.tr("Wallpaper browser"), sub: Translation.tr("See them all, large"), act: "browse" },
                             { icon: "cloud_download", label: Translation.tr("Get more"), sub: Translation.tr("The NexusOS collection online"), act: "more" },
-                            { icon: "image", label: Translation.tr("Other file…"), sub: Translation.tr("Pick any picture"), act: "file" }
+                            { icon: "image", label: Translation.tr("Other file…"), sub: Translation.tr("Pick any picture"), act: "file" },
+                            { icon: "undo", label: Translation.tr("Previous wallpaper"), sub: Translation.tr("Undo the last change"), act: "undo" }
                         ]
                         delegate: Rectangle {
                             id: act
                             required property var modelData
+                            visible: modelData.act !== "undo" || Wallpapers.canUndo
                             Layout.fillWidth: true
                             implicitHeight: 56
                             radius: Appearance.rounding.small
@@ -125,7 +127,9 @@ SettingsPage {
                                     else if (act.modelData.act === "more") {
                                         GlobalStates.wallpaperSelectorOnline = true;
                                         GlobalStates.wallpaperSelectorOpen = true;
-                                    } else
+                                    } else if (act.modelData.act === "undo")
+                                        Wallpapers.undo();
+                                    else
                                         wallFile.open();
                                 }
                             }

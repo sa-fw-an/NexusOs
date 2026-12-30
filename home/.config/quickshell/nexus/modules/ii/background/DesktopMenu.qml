@@ -39,6 +39,7 @@ Scope {
         { icon: "folder_open", text: Translation.tr("Open Files"), run: () => Act.launch(["nautilus", "--new-window", root.home], Translation.tr("Couldn't open Files")) },
         { separator: true },
         { icon: "wallpaper", text: Translation.tr("Change wallpaper"), run: () => Quickshell.execDetached([root.settingsScript, "Wallpaper"]) },
+        ...(Wallpapers.canUndo ? [{ icon: "undo", text: Translation.tr("Previous wallpaper"), run: () => Wallpapers.undo() }] : []),
         { icon: "monitor", text: Translation.tr("Display settings"), run: () => Quickshell.execDetached([root.settingsScript, "Displays"]) },
         { icon: "settings", text: Translation.tr("Settings"), run: () => Quickshell.execDetached([root.settingsScript]) },
         ...(root.widgetsHere ? [{ icon: "widgets", text: Translation.tr("Widgets"), run: () => WidgetRegistry.openStore(root.screen?.name ?? "") }] : []),

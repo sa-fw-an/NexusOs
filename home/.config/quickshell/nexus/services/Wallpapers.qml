@@ -1,6 +1,7 @@
 import qs.modules.common
 import qs.modules.common.models
 import qs.modules.common.functions
+import qs.modules.common.act
 import QtQuick
 import Qt.labs.folderlistmodel
 import Quickshell
@@ -71,6 +72,59 @@ Singleton {
         root.changed()
     }
 
+    // ---- the wallpapers before this one, the last at the end: whoever changed it (a page, the file dialog, another program).
+    // A setup that brings its own wallpaper is not a change to undo, and neither is the -dark version of the same picture.
+    property list<string> before: []
+    readonly property bool canUndo: root.before.length > 0
+    readonly property string now: Config.options.background.wallpaperPath
+    property string last: ""
+    property bool quiet: false // the next change is a setup's
+    property list<string> undone: [] // asked for by undo() and not there yet; the script takes a moment, and two can be on the way
+    onNowChanged: root.changedTo(root.now)
+    function changedTo(path) {
+        const was = root.last;
+        root.last = path;
+        const back = root.undone.indexOf(path);
+        if (back !== -1) {
+            root.undone = root.undone.slice(back + 1);
+            return;
+        }
+        if (!Config.ready || was === "" || was === path || Setups.sameWall(was, path)) return;
+        if (!root.quiet) root.before = [...root.before.filter(p => p !== path), was].slice(-20);
+        root.quiet = false;
+    }
+    function undo() {
+        const path = root.before[root.before.length - 1];
+        if (!path || undoProc.running) return;
+        root.before = root.before.slice(0, -1);
+        undoProc.path = path;
+        undoProc.exec(["test", "-f", path]);
+    }
+    Process {
+        id: undoProc
+        property string path: ""
+        onExited: code => {
+            if (code !== 0) {
+                Act.say(Translation.tr("The wallpaper before is no longer there"), undoProc.path.split("/").pop());
+                return;
+            }
+            const coming = [...root.undone]; // a copy, not a view of the list
+            root.apply(undoProc.path); // clears the list
+            root.undone = [...coming, undoProc.path];
+        }
+    }
+    onPicked: {
+        root.quiet = false;
+        root.undone = [];
+    }
+    Connections {
+        target: Setups
+        function onSwitched() {
+            root.before = [];
+            root.quiet = Setups.wallComing !== "";
+        }
+    }
+
     Process {
         id: selectProc
         property string filePath: ""
@@ -93,11 +147,23 @@ Singleton {
         selectProc.select(filePath, darkMode);
     }
 
+    // of the folder that is open and the folders in it; while a search is typed, of what it shows
     function randomFromCurrentFolder(darkMode = Appearance.m3colors.darkmode) {
-        if (folderModel.count === 0) return;
-        const randomIndex = Math.floor(Math.random() * folderModel.count);
-        const filePath = folderModel.get(randomIndex, "filePath");
-        root.select(filePath, darkMode);
+        const shown = root.searchQuery.trim() === "" ? [] : Array.from({ length: folderModel.count }, (_, i) => i).filter(i => !folderModel.isFolder(i)).map(i => folderModel.get(i, "filePath"));
+        randomProc.darkMode = darkMode;
+        randomProc.exec(["bash", "-c", 'now=$1 dir=$2 exts=$3; shift 3; { if [ $# -gt 0 ]; then printf "%s\\0" "$@"; else find -L "$dir" -maxdepth 4 -regextype posix-extended -type f -iregex ".*\\.($exts)" -not -path "$dir/*/.*" -not -path "$dir/.*" -print0 2>/dev/null; fi; } | grep -zvxF -e "$now" | sort -zR | head -zn 1',
+            "nexus", root.now || "-", root.effectiveDirectory, root.extensions.join("|"), ...shown]);
+    }
+    Process {
+        id: randomProc
+        property bool darkMode: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const path = text.replace(/\0$/, "");
+                if (path !== "") root.apply(path, randomProc.darkMode);
+                else Act.say(Translation.tr("No other wallpaper in this folder"), root.effectiveDirectory.split("/").pop());
+            }
+        }
     }
 
     Process {

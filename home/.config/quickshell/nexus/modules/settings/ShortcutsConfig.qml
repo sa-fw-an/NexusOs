@@ -128,10 +128,10 @@ SettingsPage {
 
     property string query: ""
     readonly property var filteredRows: {
-        const q = page.query.trim().toLowerCase();
+        const q = page.query.trim().toLowerCase(), joined = t => t.toLowerCase().replace(/\s*\+\s*/g, "+"); // "Super+Q" as in the guide
         if (!q) return page.rows;
         return page.rows.filter(r => r.title.toLowerCase().includes(q) || r.category.toLowerCase().includes(q)
-            || r.keys.some(k => KeyUtil.text(page.effectiveKey(k)).toLowerCase().includes(q)));
+            || r.keys.some(k => joined(KeyUtil.text(page.effectiveKey(k))).includes(joined(q))));
     }
     readonly property var categories: {
         const present = [...new Set(page.filteredRows.map(r => r.category))];

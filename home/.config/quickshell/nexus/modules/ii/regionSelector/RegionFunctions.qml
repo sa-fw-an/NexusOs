@@ -51,14 +51,16 @@ Singleton {
         return keep;
     }
 
+    // Without the windows that a panel hides for the most part. One that only touches them (a helper surface of 1 x 1 px in the
+    // corner of the screen is always there) leaves them to be chosen.
     function filterWindowRegionsByLayers(windowRegions, layerRegions) {
-        return windowRegions.filter(windowRegion => {
-            for (let i = 0; i < layerRegions.length; ++i) {
-                if (intersectionOverUnion(windowRegion, layerRegions[i]) > 0)
-                    return false;
-            }
-            return true;
-        });
+        const span = (a, b, i) => Math.max(0, Math.min(a.at[i] + a.size[i], b.at[i] + b.size[i]) - Math.max(a.at[i], b.at[i]));
+        return windowRegions.filter(w => !layerRegions.some(l => span(w, l, 0) * span(w, l, 1) > w.size[0] * w.size[1] / 2));
+    }
+
+    // The parts of the desktop itself: bars, docks and frames, also those of a setup. Their surfaces are larger than what is seen of them.
+    function isChrome(namespace) {
+        return namespace === "nexus-focus" || /:(bar|verticalBar|dock)/.test(namespace) || /^nexus-setup[-:](bar|dock|edge|frame|island)/.test(namespace);
     }
 
     function filterImageRegions(regions, windowRegions, threshold = 0.1) {

@@ -84,7 +84,7 @@ RippleButton {
     downAction: () => {
         if (isCaps) { // as pressing Shift twice
             if (Ydotool.shiftMode === 2) Ydotool.releaseShiftKeys();
-            else { Ydotool.press(Ydotool.shiftKeys[0]); Ydotool.shiftMode = 2; }
+            else Ydotool.lockShift();
             return;
         }
         if (isSticky) {
@@ -92,7 +92,7 @@ RippleButton {
             if (!heldBefore) Ydotool.press(keycode);
             return;
         }
-        Ydotool.press(root.keycode);
+        Ydotool.press(root.keycode, root.type === "normal" && Ydotool.shiftMode === 2);
         if (isShift && Ydotool.shiftMode == 0) Ydotool.shiftMode = 1;
     }
     releaseAction: () => {
@@ -113,7 +113,7 @@ RippleButton {
                     capsLockTimer.startWaiting();
                 } else {
                     if (capsLockTimer.canCaps) {
-                        Ydotool.shiftMode = 2; // Caps lock mode
+                        Ydotool.lockShift(); // Caps lock mode
                     } else {
                         Ydotool.releaseShiftKeys()
                     }

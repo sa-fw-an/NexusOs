@@ -230,7 +230,7 @@ Item {
         root.maximized = !root.maximized;
         Hyprland.dispatch(`hl.dsp.window.fullscreen({ mode = "maximized", action = "${root.maximized ? "set" : "unset"}" })`);
     }
-    // Minimize = the NexusOS minimize (SUPER+H, custom/minimize.lua): the window flies into its Dock icon.
+    // Minimize = the NexusOS minimize (SUPER+CTRL+H, custom/minimize.lua): the window flies into its Dock icon.
     // The header button is a click in this window, so it is the active window (like toggleMaximize).
     function minimize() {
         Hyprland.dispatch(`function() if NXMIN then NXMIN.minimize() else hl.dispatch(hl.dsp.window.move({ workspace = "special:minimized", follow = false })) end end`);

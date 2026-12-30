@@ -89,7 +89,16 @@ Scope {
     }
 
     // ---- focused window geometry -----------------------------------------------------------
-    property var win: null // { x, y, w, h, fullscreen } in global layout coordinates, or null
+    property var win: null // { x, y, w, h, bar, fullscreen } in global layout coordinates, or null
+    // The title bar is drawn above the window's own area and belongs to it (as in regionSelector/RegionSelection.qml)
+    property int barHeight: 0
+    Process {
+        running: root.on
+        command: ["hyprctl", "getoption", "plugin:hyprbars:bar_height", "-j"]
+        stdout: StdioCollector { onStreamFinished: { try { root.barHeight = JSON.parse(text).int ?? 0; } catch (e) { root.barHeight = 0; } } }
+    }
+    // tags set by ~/.config/hypr/custom/termbar.lua on windows without the title bar
+    function hasBar(w) { return w.fullscreen !== 2 && !Array.from(w.tags ?? []).some(t => /^nx-(nobar|csd)\*?$/.test(t)); }
     Socket {
         id: poll
         property string buf: ""
@@ -119,9 +128,9 @@ Scope {
         try {
             const w = JSON.parse(text);
             if (!w.address || !w.at || !w.size || w.hidden) { root.win = null; return; }
-            const n = { x: w.at[0], y: w.at[1], w: w.size[0], h: w.size[1], fullscreen: (w.fullscreen ?? 0) > 0 };
+            const n = { x: w.at[0], y: w.at[1], w: w.size[0], h: w.size[1], bar: root.hasBar(w), fullscreen: (w.fullscreen ?? 0) > 0 };
             const o = root.win;
-            if (!o || o.x !== n.x || o.y !== n.y || o.w !== n.w || o.h !== n.h || o.fullscreen !== n.fullscreen) root.win = n;
+            if (!o || o.x !== n.x || o.y !== n.y || o.w !== n.w || o.h !== n.h || o.bar !== n.bar || o.fullscreen !== n.fullscreen) root.win = n;
         } catch (e) {
             root.win = null;
         }
@@ -144,7 +153,7 @@ Scope {
                 root.drag = { cx: +a[2], cy: +a[3], x: +a[4], y: +a[5], w: +a[6], h: +a[7] };
             } else if (a[0] === "move" && root.drag) {
                 const d = root.drag;
-                root.win = { x: d.x + (+a[1] - d.cx), y: d.y + (+a[2] - d.cy), w: d.w, h: d.h, fullscreen: false };
+                root.win = { x: d.x + (+a[1] - d.cx), y: d.y + (+a[2] - d.cy), w: d.w, h: d.h, bar: root.win?.bar ?? false, fullscreen: false };
             } else if (a[0] === "end") {
                 root.drag = null;
                 root.pollNow();
@@ -198,9 +207,10 @@ Scope {
                 return cx >= s.x && cx < s.x + s.width && cy >= s.y && cy < s.y + s.height;
             }
             readonly property real tx: here ? root.win.x - modelData.x : width / 2
-            readonly property real ty: here ? root.win.y - modelData.y : height / 2
+            readonly property real bar: here && root.win.bar ? Math.max(0, Math.min(root.barHeight, root.win.y - modelData.y)) : 0
+            readonly property real ty: here ? root.win.y - modelData.y - bar : height / 2
             readonly property real tw: here ? root.win.w : 0
-            readonly property real th: here ? root.win.h : 0
+            readonly property real th: here ? root.win.h + bar : 0
             property real hx: tx
             property real hy: ty
             property real hw: tw

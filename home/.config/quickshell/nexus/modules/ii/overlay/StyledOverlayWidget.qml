@@ -75,8 +75,16 @@ AbstractOverlayWidget {
     }
 
     // Positioning & sizing
-    x: Math.round(persistentStateEntry.x) // whole pixels, else it is blurred
-    y: Math.round(persistentStateEntry.y) // whole pixels, else it is blurred
+    x: placed(persistentStateEntry.x, width, parent?.width ?? 0)
+    y: placed(persistentStateEntry.y, height, parent?.height ?? 0)
+    // Whole pixels, else it is blurred; and on the screen, also when it was left on a larger one
+    function placed(at: real, size: real, room: real): int { return Math.round(room > 0 ? Math.max(0, Math.min(at, room - size)) : at); }
+    function followSaved() { // moving and resizing write over these
+        contentContainer.implicitWidth = Qt.binding(() => Math.max(root.persistentStateEntry.width, root.minimumWidth));
+        contentContainer.implicitHeight = Qt.binding(() => Math.max(root.persistentStateEntry.height, root.minimumHeight));
+        root.x = Qt.binding(() => root.placed(root.persistentStateEntry.x, root.width, root.parent?.width ?? 0));
+        root.y = Qt.binding(() => root.placed(root.persistentStateEntry.y, root.height, root.parent?.height ?? 0));
+    }
     pinned: persistentStateEntry.pinned
     clickthrough: persistentStateEntry.clickthrough
     drag {
@@ -123,8 +131,8 @@ AbstractOverlayWidget {
     }
 
     // Hooks
+    // no onCanceled: it comes when the DragHandler takes the pointer over, just before that one is `active`
     onReleased: if (!dragHandler.active) root.resizing = false
-    onCanceled: if (!dragHandler.active) root.resizing = false
     onPressed: (event) => {
         // We're only interested in handling resize here
         root.resizing = false; // left over from a press on the edge without a drag: the next drag of the title resized instead of moving
@@ -143,28 +151,30 @@ AbstractOverlayWidget {
         } else if (root.resizeXDirection !== 0 && root.resizeYDirection === 0) {
             root.resizeYDirection = event.y < root.height / 2 ? -1 : 1;
         }
+        root.before = Qt.rect(root.x, root.y, contentContainer.width, contentContainer.height);
     }
-    onPositionChanged: (event) => {
-        if (!resizing) return;
-        contentContainer.implicitWidth = Math.max(root.persistentStateEntry.width + dragHandler.xAxis.activeValue * root.resizeXDirection, root.minimumWidth);
-        contentContainer.implicitHeight = Math.max(root.persistentStateEntry.height + dragHandler.yAxis.activeValue * root.resizeYDirection, root.minimumHeight);
-        const negativeXDrag = root.resizeXDirection === -1;
-        const negativeYDrag = root.resizeYDirection === -1;
-        const wantedX = root.persistentStateEntry.x + (negativeXDrag ? dragHandler.xAxis.activeValue : 0)
-        const wantedY = root.persistentStateEntry.y + (negativeYDrag ? dragHandler.yAxis.activeValue : 0)
-        const negativeXDragLimit = root.persistentStateEntry.x + root.persistentStateEntry.width - contentContainer.implicitWidth;
-        const negativeYDragLimit = root.persistentStateEntry.y + root.persistentStateEntry.height - contentContainer.implicitHeight;
-        root.x = negativeXDrag ? Math.min(wantedX, negativeXDragLimit) : wantedX;
-        root.y = negativeYDrag ? Math.min(wantedY, negativeYDragLimit) : wantedY;
+    property rect before // place and size of the content when the pull began
+    function resizeBy(dx: real, dy: real) {
+        const least = Math.max(root.minimumWidth, titleBar.implicitWidth - contentContainer.Layout.leftMargin * 2);
+        const w = Math.round(Math.max(least, before.width + dx * root.resizeXDirection));
+        const h = Math.round(Math.max(root.minimumHeight, before.height + dy * root.resizeYDirection));
+        contentContainer.implicitWidth = w;
+        contentContainer.implicitHeight = h;
+        if (root.resizeXDirection === -1) root.x = before.x + before.width - w; // the other edge stays where it is
+        if (root.resizeYDirection === -1) root.y = before.y + before.height - h;
     }
     DragHandler {
         id: dragHandler
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         target: (root.draggable && !root.resizing && !root.gaveUp) ? root : null
+        onActiveTranslationChanged: if (active && root.resizing) root.resizeBy(activeTranslation.x, activeTranslation.y)
         onActiveChanged: { // Handle drag release
             if (!active) {
                 root.resizing = false;
-                if (!root.gaveUp) root.savePosition();
+                if (!root.gaveUp) {
+                    root.savePosition();
+                    root.followSaved();
+                }
                 root.gaveUp = false;
             }
         }
@@ -178,13 +188,8 @@ AbstractOverlayWidget {
     function giveUp() {
         if (!dragHandler.active) return;
         gaveUp = true;
-        if (root.resizing) { // only then was the size written over; as it is declared below
-            contentContainer.implicitWidth = Qt.binding(() => Math.max(root.persistentStateEntry.width, root.minimumWidth));
-            contentContainer.implicitHeight = Qt.binding(() => Math.max(root.persistentStateEntry.height, root.minimumHeight));
-        }
         root.resizing = false;
-        root.x = Math.round(persistentStateEntry.x);
-        root.y = Math.round(persistentStateEntry.y);
+        root.followSaved();
     }
     WhileHeld { of: root; on: dragHandler.active && !root.gaveUp; cursorShape: root.cursorShape; onGiveUp: root.giveUp() }
 
