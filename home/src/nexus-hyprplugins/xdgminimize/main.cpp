@@ -6,7 +6,7 @@
 //      as the xdg-shell spec requires when capabilities change), and
 //   2. forwards each set_minimized request to Hyprland's own `window.minimize` event (the one foreign-toplevel
 //      taskbars use), so Lua decides what minimize means: custom/minimize.lua moves the window to
-//      special:minimized exactly like SUPER+H.
+//      special:minimized exactly like SUPER+CTRL+H.
 // Robustness: capabilities are sent when the window is created
 // AND again when it maps (a capabilities event racing the client's initial configure was lost about half the time),
 // and listeners are keyed by object, not address (a closed toplevel's address is often reused by the next one).

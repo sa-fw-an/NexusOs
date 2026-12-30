@@ -1,0 +1,6 @@
+[Unit]
+Description=NexusOS: sets the title bar of an app as soon as it is closed
+[Service]
+Type=exec
+Nice=15
+ExecStart=%h/.local/bin/nexus-app-bars --wait

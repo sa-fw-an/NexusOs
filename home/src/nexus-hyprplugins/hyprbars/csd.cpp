@@ -1,7 +1,9 @@
 // NexusOS: does this window draw its own title bar? Hyprland answers "server side" to everybody and keeps what the
 // client asked for only in two private protocol lists, so this file reads those lists. It never writes to them.
-//   xdg-decoration object            -> the client leaves the bar to us (kitty asks for "client side" only because
-//                                       hide_window_decorations is on: it draws nothing itself)
+//   xdg-decoration, client side      -> own title bar, or none on purpose (Electron and Chromium with their own buttons,
+//                                       frameless Qt). kitty with hide_window_decorations asks for this, too, and draws
+//                                       nothing: custom/termbar.lua lists such apps
+//   xdg-decoration, otherwise        -> ours
 //   KDE server-decoration, client    -> own title bar (GTK 3 with a header bar)
 //   KDE server-decoration, otherwise -> ours (GTK 3 and 4 without a header bar)
 //   neither                          -> own title bar, as the xdg-decoration protocol says (GTK 4 with a header bar)
@@ -33,8 +35,8 @@ bool clientDrawsTitleBar(PHLWINDOW window) {
         if (!tl || !tl->m_resource || tl->m_window.lock() != window)
             continue;
 
-        if (PROTO::xdgDecoration->m_decorations.contains(tl->m_resource->resource()))
-            return false;
+        if (const auto IT = PROTO::xdgDecoration->m_decorations.find(tl->m_resource->resource()); IT != PROTO::xdgDecoration->m_decorations.end())
+            return IT->second && IT->second->mostRecentlyRequested == ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE;
 
         const auto XDG     = tl->m_owner.lock();
         const auto SURFACE = XDG ? XDG->m_surface.lock() : nullptr;

@@ -11,6 +11,7 @@ import QtQuick.Window
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import Quickshell.Wayland
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -225,10 +226,11 @@ Item {
     readonly property Item pageItem: root.pageLoader?.item ?? null
 
     // ---------------------------------------------------------------- window controls
-    property bool maximized: false
+    // as the compositor has it: Super+D, the snap layouts and a second maximized window change it, too
+    readonly property var ownWindow: ToplevelManager.toplevels.values.find(t => t.appId === "org.quickshell" && t.title === root.Window.window?.title) ?? null
+    readonly property bool maximized: root.ownWindow?.maximized ?? false
     function toggleMaximize() {
-        root.maximized = !root.maximized;
-        Hyprland.dispatch(`hl.dsp.window.fullscreen({ mode = "maximized", action = "${root.maximized ? "set" : "unset"}" })`);
+        Hyprland.dispatch(`hl.dsp.window.fullscreen({ mode = "maximized", action = "${root.maximized ? "unset" : "set"}" })`);
     }
     // Minimize = the NexusOS minimize (SUPER+CTRL+H, custom/minimize.lua): the window flies into its Dock icon.
     // The header button is a click in this window, so it is the active window (like toggleMaximize).
@@ -326,19 +328,25 @@ Item {
             HeaderIconButton { // window controls: minimize, maximize, close (34 px slots, 8 px gap, as termbar / CSD)
                 tabStop: false
                 icon: "remove"
-                tooltip: Translation.tr("Minimise")
+                tooltip: WindowKeys.name("minimize")
+                shortcut: root.Window.active ? WindowKeys.keys("minimize") : ""
+                onHoveredChanged: if (hovered) WindowKeys.refresh()
                 onClicked: root.minimize()
             }
             HeaderIconButton {
                 tabStop: false
                 icon: root.maximized ? "close_fullscreen" : "open_in_full"
-                tooltip: root.maximized ? Translation.tr("Restore") : Translation.tr("Maximise")
+                tooltip: WindowKeys.name(root.maximized ? "restore" : "maximize")
+                shortcut: root.Window.active ? WindowKeys.keys(root.maximized ? "restore" : "maximize") : ""
+                onHoveredChanged: if (hovered) WindowKeys.refresh()
                 onClicked: root.toggleMaximize()
             }
             HeaderIconButton {
                 tabStop: false
                 icon: "close"
-                tooltip: Translation.tr("Close")
+                tooltip: WindowKeys.name("close")
+                shortcut: root.Window.active ? WindowKeys.keys("close") : ""
+                onHoveredChanged: if (hovered) WindowKeys.refresh()
                 danger: true
                 onClicked: root.closeRequested()
             }

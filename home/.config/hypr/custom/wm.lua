@@ -27,6 +27,11 @@ end
 -- e.g. the portal's picker); X11 dialogs keep that rule.
 hl.window_rule({ name = "nexus-dialog-on-parent", match = { xwayland = false, title = "^(Open File|Select a File|Open Folder|Save As|Library|File Upload|Choose wallpaper)(.*)$|^(.*)(wants to save|wants to open)$" }, center = false })
 
+-- A maximized window fills the screen up to its edges: no round corners, line or shadow, which leave a cut look there.
+hl.window_rule({ name = "nexus-max-flush", match = { fullscreen_state_internal = 1 }, rounding = 0, border_size = 0, no_shadow = true })
+-- A tiled one keeps the gap to the edge of the screen otherwise (a floating one never has it).
+hl.workspace_rule({ workspace = "f[1]", gaps_out = 0 })
+
 -- Videos keep their shape when you resize the player (QuickTime, Celluloid): no black bars.
 hl.window_rule({ name = "nexus-mpv-aspect", match = { class = "^(mpv)$" }, keep_aspect_ratio = true })
 

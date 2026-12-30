@@ -64,6 +64,7 @@ CHyprBar::CHyprBar(PHLWINDOW pWindow) : IHyprWindowDecoration(pWindow) {
 }
 
 CHyprBar::~CHyprBar() {
+    endTip();
     std::erase(g_pGlobalState->bars, m_self);
 }
 
@@ -157,6 +158,11 @@ bool CHyprBar::inputIsValid(const std::optional<ITouch::SDownEvent>& touchEvent)
 void CHyprBar::onMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEvent e) {
     const bool PRESSED = e.state == WL_POINTER_BUTTON_STATE_PRESSED;
 
+    if (PRESSED && m_tip.button >= 0) {
+        m_tipMuted = m_tip.button;
+        endTip();
+    }
+
     if ((m_bDraggingThis || m_bCancelledDown || m_bDragPending) && !m_bTouchEv) {
         if (e.button == m_heldButton) {
             // NexusOS: the release of a press this bar took always ends it, even if a layer (e.g. the
@@ -209,6 +215,8 @@ void CHyprBar::onMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEvent 
 }
 
 void CHyprBar::onTouchDown(Event::SCallbackInfo& info, ITouch::SDownEvent e) {
+    endTip();
+
     // Nothing to do while another finger holds a window
     if (e.touchID != 0 || !inputIsValid(e))
         return;
@@ -253,6 +261,8 @@ void CHyprBar::onMouseMove(Vector2D coords) {
     // ensure proper redraws of button icons on hover when using hardware cursors
     if (g_pGlobalState->config.iconOnHover->value() || std::ranges::any_of(g_pGlobalState->buttons, [](const auto& b) { return b.hasHover; }))
         damageOnButtonHover();
+
+    updateTip();
 
     // buttons_on_hover: the buttons only exist while the cursor is over the bar,
     // so the whole bar has to be redrawn as the cursor crosses its edge.
@@ -540,8 +550,10 @@ void CHyprBar::renderBarButtons(Render::CRenderContext& ctx, CBox* barBox, const
 
         if (INACTIVECOLOR > 0) {
             color = m_bWindowHasFocus ? color : configColor(INACTIVECOLOR);
-            if (INVALIDATEICONS && button.userfg && button.iconTex)
-                button.iconTex = nullptr;
+            if (INVALIDATEICONS && button.userfg) {
+                button.iconTex          = nullptr;
+                button.iconMaximizedTex = nullptr;
+            }
         }
 
         // NexusOS: hover highlight (bit i is maintained by renderBarButtonsText)
@@ -573,6 +585,7 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
     const bool BUTTONSRIGHT = ALIGNBUTTONS != "left";
     const auto visibleCount = getVisibleButtonCount(BARBUTTONPADDING, BARPADDING, Vector2D{barBox->w, barBox->h}, scale);
     const auto COORDS       = cursorRelativeToBar();
+    const bool MAXIMIZED    = Fullscreen::controller()->isFullscreen(m_pWindow.lock());
 
     int        offset        = BARPADDING * scale;
     float      noScaleOffset = BARPADDING;
@@ -588,27 +601,32 @@ void CHyprBar::renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, c
         bool       hovering   = VECINRECT(COORDS, currentPos.x, currentPos.y, currentPos.x + button.size + BARBUTTONPADDING, currentPos.y + button.size);
         noScaleOffset += BARBUTTONPADDING + button.size;
 
-        const bool NEEDICON = !button.icon.empty() &&
-            (!button.iconTex || button.iconTex->m_texID == 0 || !button.m_fIconScale.has_value() || std::abs(button.m_fIconScale.value_or(0.F) - scale) > 1e-6);
+        // both pictures are kept: the buttons are shared by all windows, and only some of these are maximized
+        const bool  SECOND = MAXIMIZED && !button.iconMaximized.empty();
+        const auto& ICON   = SECOND ? button.iconMaximized : button.icon;
+        auto&       tex    = SECOND ? button.iconMaximizedTex : button.iconTex;
+        auto&       drawn  = SECOND ? button.m_fIconMaximizedScale : button.m_fIconScale;
+
+        const bool  NEEDICON = !ICON.empty() && (!tex || tex->m_texID == 0 || !drawn.has_value() || std::abs(drawn.value_or(0.F) - scale) > 1e-6);
         if (NEEDICON) {
             // render icon
             auto fgcol = button.userfg ? button.fgcol : (button.bgcol.r + button.bgcol.g + button.bgcol.b < 1) ? CHyprColor(0xFFFFFFFF) : CHyprColor(0xFF000000);
 
-            button.iconTex =
-                g_pHyprRenderer->renderText(button.icon, fgcol, std::round(button.size * 0.62 * scale), false, g_pGlobalState->config.barTextFont->value(), scaledButtonSize);
-            button.m_fIconScale = scale;
+            tex =
+                g_pHyprRenderer->renderText(ICON, fgcol, std::round(button.size * 0.62 * scale), false, g_pGlobalState->config.barTextFont->value(), scaledButtonSize);
+            drawn = scale;
         }
 
-        if (!button.iconTex || button.iconTex->m_texID == 0)
+        if (!tex || tex->m_texID == 0)
             continue;
 
-        const auto iconX = barBox->x + (BUTTONSRIGHT ? barBox->width - offset - scaledButtonSize / 2.0 : offset + scaledButtonSize / 2.0) - button.iconTex->m_size.x / 2.0;
-        const auto iconY = barBox->y + barBox->height / 2.0 - button.iconTex->m_size.y / 2.0;
-        CBox       pos   = {iconX, iconY, button.iconTex->m_size.x, button.iconTex->m_size.y};
+        const auto iconX = barBox->x + (BUTTONSRIGHT ? barBox->width - offset - scaledButtonSize / 2.0 : offset + scaledButtonSize / 2.0) - tex->m_size.x / 2.0;
+        const auto iconY = barBox->y + barBox->height / 2.0 - tex->m_size.y / 2.0;
+        CBox       pos   = {iconX, iconY, tex->m_size.x, tex->m_size.y};
         pos.round(); // snap to whole pixels, otherwise the icon is sampled at a half-pixel offset and blurs
 
         if (!ICONONHOVER || (ICONONHOVER && m_iButtonHoverState > 0))
-            g_pHyprOpenGL->renderTexture(ctx, button.iconTex, pos, {.a = a});
+            g_pHyprOpenGL->renderTexture(ctx, tex, pos, {.a = a});
         offset += scaledButtonsPad + scaledButtonSize;
 
         bool currentBit = (m_iButtonHoverState & (1 << i)) != 0;
@@ -801,6 +819,8 @@ eDecorationType CHyprBar::getDecorationType() {
 }
 
 void CHyprBar::updateWindow(PHLWINDOW pWindow) {
+    if (m_tip.button >= 0 && assignedBoxGlobal() != m_tipBox) // moved away from under the pointer
+        endTip();
     damageEntire();
 }
 
@@ -867,6 +887,8 @@ void CHyprBar::updateRules() {
     if (PWINDOW->m_ruleApplicator->m_otherProps.props.contains(g_pGlobalState->titleColorRuleIdx))
         m_bForcedTitleColor = CHyprColor(Config::ParserUtils::parseColor(PWINDOW->m_ruleApplicator->m_otherProps.props.at(g_pGlobalState->titleColorRuleIdx)->effect).value_or(0));
 
+    if (m_hidden)
+        endTip();
     if (prevHidden != m_hidden)
         g_pDecorationPositioner->repositionDeco(this);
     if (prevForcedTitleColor != m_bForcedTitleColor)
@@ -897,4 +919,72 @@ void CHyprBar::damageOnButtonHover() {
 
         offset += BARBUTTONPADDING + b.size;
     }
+}
+
+// NexusOS: the button under the pointer, for the label the shell draws (modules/ii/barTips). Told only when it changes:
+//   nexusbarhover>>ADDRESS,NAME,X,Y,HEIGHT,MAXIMIZED   X = middle of the button, Y = lower edge, HEIGHT = of the bar
+//   nexusbarhover>>ADDRESS,                            no longer
+void CHyprBar::updateTip() {
+    STip       tip;
+    const CBox BOX    = assignedBoxGlobal();
+    const auto COORDS = cursorRelativeToBar();
+
+    if (!m_hidden && VECINRECT(COORDS, 0, 0, BOX.w, BOX.h)) {
+        // the same places as in doButtonPress
+        const auto PADDING = g_pGlobalState->config.barButtonPadding->value();
+        const auto EDGE    = g_pGlobalState->config.barPadding->value();
+        const bool RIGHT   = g_pGlobalState->config.barButtonsAlignment->value() != "left";
+        const auto VISIBLE = getVisibleButtonCount(PADDING, EDGE, BOX.size(), 1.F);
+        double     offset  = EDGE;
+        for (size_t i = 0; i < VISIBLE; ++i) {
+            const auto&    B   = g_pGlobalState->buttons[i];
+            const Vector2D POS = Vector2D{RIGHT ? BOX.w - PADDING - B.size - offset : offset, (BOX.h - B.size) / 2.0}.floor();
+            if (!B.tip.empty() && VECINRECT(COORDS, POS.x, POS.y, POS.x + B.size + PADDING, POS.y + B.size)) {
+                tip.button = i;
+                tip.x      = std::round(BOX.x + (RIGHT ? BOX.w - offset - B.size / 2.0 : offset + B.size / 2.0));
+                tip.y      = std::round(BOX.y + BOX.h);
+                break;
+            }
+            offset += PADDING + B.size;
+        }
+    }
+
+    if (tip.button != m_tipMuted)
+        m_tipMuted = -1;
+    if (tip.button < 0 && m_tip.button < 0)
+        return;
+
+    using namespace Desktop::View;
+    const auto WINDOW = m_pWindow.lock();
+    if (tip.button < 0 || tip.button == m_tipMuted || m_bTouchEv || m_bCancelledDown || m_bDraggingThis || g_pInputManager->hasHeldButtons() || !validMapped(WINDOW) ||
+        WINDOW->position(IGeometric::GEOMETRIC_CURRENT) != WINDOW->position(IGeometric::GEOMETRIC_GOAL) || !inputIsValid() ||
+        WINDOW->hasPopupAt(g_pInputManager->getMouseCoordsInternal())) {
+        endTip();
+        return;
+    }
+
+    tip.maximized = Fullscreen::controller()->isFullscreen(WINDOW);
+    if (tip == m_tip)
+        return;
+
+    m_tip                  = tip;
+    m_tipBox               = BOX;
+    m_tipWindow            = (uintptr_t)WINDOW.get();
+    g_pGlobalState->tipBar = m_self;
+    IPC::Socket2::sock()->postEvent({.event = "nexusbarhover",
+                                     .data  = std::format("0x{:x},{},{},{},{},{}", m_tipWindow, g_pGlobalState->buttons[tip.button].tip, tip.x, tip.y,
+                                                          (int)std::round(BOX.h), tip.maximized ? 1 : 0)});
+}
+
+void CHyprBar::endTip() {
+    if (m_tip.button < 0)
+        return;
+
+    m_tip = {};
+    if (g_pGlobalState->tipBar != m_self) // another bar has spoken since
+        return;
+
+    g_pGlobalState->tipBar.reset();
+    if (IPC::Socket2::sock())
+        IPC::Socket2::sock()->postEvent({.event = "nexusbarhover", .data = std::format("0x{:x},", m_tipWindow)});
 }

@@ -1,0 +1,513 @@
+#!/usr/bin/env python3
+"""nexus-app-bars : one title bar per window. Finds the installed apps that draw their own title bar and sets the
+app's own switch for the system one, so that the window gets ours (hypr/custom/termbar.lua).
+
+  nexus-app-bars            set the switches (also after --undo)
+  nexus-app-bars --list     every app in the table and how it stands
+  nexus-app-bars --dry-run  what would change; writes nothing
+  nexus-app-bars --undo     put the old values back and stay off
+  --auto (login, new app), --wait (until a running app is closed), --seen CLASS (a window that draws its own bar)
+
+A file is only written while its app is closed, by a new file and a rename; everything else in it stays byte for byte.
+A value that you change after it was set here is yours and stays. State and one copy of each original:
+~/.local/state/nexusos/app-bars. Adding an app: one line in APPS, SYSTEM or OWN below.
+"""
+import configparser, fcntl, glob, hashlib, json, os, re, select, shlex, shutil, subprocess, sys, tempfile, time
+
+HOME = os.path.expanduser("~")
+CONFIG = os.environ.get("XDG_CONFIG_HOME") or HOME + "/.config"
+STATE = (os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state") + "/nexusos/app-bars"
+UNKNOWN = (os.environ.get("XDG_CACHE_HOME") or HOME + "/.cache") + "/nexus/app-bars-unknown"
+BARE = CONFIG + "/hypr/custom/bare.lua"
+PROC = "/proc"
+
+HERMES = """\
+// NexusOS draws the title bar with minimize, maximize and close. This hides the app's own three buttons and gives
+// their space back to the header.
+const CSS = `
+[data-window-controls] { display: none !important; }
+[style*="--titlebar-tools-right"] { --titlebar-tools-right: 0.75rem !important; }
+`
+
+export default {
+  id: 'nexus-window',
+  name: 'NexusOS title bar',
+  register(ctx) {
+    if (!window.hermesDesktop?.windowControls?.custom) return // the web app has no such buttons
+    const style = document.createElement('style')
+    style.dataset.nexusWindow = ''
+    style.textContent = CSS
+    document.head.appendChild(style)
+    ctx.onDispose(() => style.remove())
+  }
+}
+"""
+
+# ---- the table
+VSCODE = [("window.titleBarStyle",), '"native"'], [("window.customTitleBarVisibility",), '"never"']
+CHROME = [("browser", "custom_chrome_frame"), "false"],
+FIREFOX = ["browser.tabs.inTitlebar", "0"],
+# name | programs | Flatpak | window class | format | files, from {config} or {home} | switches | rest
+# make: the file may be made before the first start. lock: names the running process. host: a Flatpak that uses ~/.config
+def app(name, programs, flatpak, cls, kind, files, keys, **rest):
+    return dict(name=name, programs=programs.split(), flatpak=flatpak.split(), cls=cls, kind=kind, files=files.split("|"), keys=keys, **rest)
+def code(name, programs, flatpak, cls, folder):
+    return app(name, programs, flatpak, cls, "jsonc", "{config}/%s/User/settings.json" % folder, VSCODE, make=True, lock="{config}/%s/code.lock" % folder)
+def chrome(name, programs, flatpak, cls, folder):
+    return app(name, programs, flatpak, cls, "json", "{config}/%s/*/Preferences" % folder, CHROME, lock="{config}/%s/SingletonLock" % folder)
+APPS = [
+    code("VS Code", "code", "com.visualstudio.code", r"code|com\.microsoft\.VSCode|com\.visualstudio\.code", "Code"),
+    code("VS Code Insiders", "code-insiders", "com.visualstudio.code.insiders", r"code-insiders|com\.microsoft\.VSCodeInsiders", "Code - Insiders"),
+    code("Code - OSS", "code-oss", "com.visualstudio.code-oss", r"code-oss|com\.visualstudio\.code\.oss", "Code - OSS"),
+    code("VSCodium", "codium vscodium", "com.vscodium.codium", r"(vs)?codium|com\.vscodium\.codium", "VSCodium"),
+    code("VSCodium Insiders", "codium-insiders vscodium-insiders", "com.vscodium.codium-insiders", r"(vs)?codium-insiders", "VSCodium - Insiders"),
+    chrome("Brave", "brave brave-browser brave-browser-stable", "com.brave.Browser", r"brave-browser|com\.brave\.Browser", "BraveSoftware/Brave-Browser"),
+    chrome("Brave Beta", "brave-beta brave-browser-beta", "", r"brave-browser-beta", "BraveSoftware/Brave-Browser-Beta"),
+    chrome("Brave Nightly", "brave-nightly brave-browser-nightly", "", r"brave-browser-nightly", "BraveSoftware/Brave-Browser-Nightly"),
+    chrome("Chrome", "google-chrome google-chrome-stable", "com.google.Chrome", r"google-chrome|com\.google\.Chrome", "google-chrome"),
+    chrome("Chrome Beta", "google-chrome-beta", "", r"google-chrome-beta", "google-chrome-beta"),
+    chrome("Chrome Dev", "google-chrome-unstable", "com.google.ChromeDev", r"google-chrome-unstable", "google-chrome-unstable"),
+    chrome("Chromium", "chromium chromium-browser", "org.chromium.Chromium", r"chromium(-browser)?|org\.chromium\.Chromium", "chromium"),
+    app("Firefox", "firefox firefox-esr firefox-developer-edition firefox-nightly firefox-beta", "org.mozilla.firefox", r"firefox.*|org\.mozilla\.firefox",
+        "prefs", "{home}/.mozilla/firefox|{config}/mozilla/firefox", FIREFOX),
+    app("LibreWolf", "librewolf", "io.gitlab.librewolf-community", r"librewolf.*|io\.gitlab\.librewolf-community",
+        "prefs", "{home}/.librewolf|{config}/librewolf/librewolf", FIREFOX),
+    app("Thunderbird", "thunderbird", "org.mozilla.Thunderbird org.mozilla.thunderbird", r"thunderbird.*|org\.mozilla\.[Tt]hunderbird",
+        "prefs", "{home}/.thunderbird|{config}/thunderbird", (["mail.tabs.drawInTitlebar", "false"],)),
+    app("Obsidian", "obsidian", "md.obsidian.Obsidian", r"obsidian|md\.obsidian\.Obsidian", "json", "{config}/obsidian/obsidian.json",
+        ([("frame",), '"native"'],), lock="{config}/obsidian/SingletonLock"),
+    app("Vesktop", "vesktop", "dev.vencord.Vesktop", r"vesktop|dev\.vencord\.Vesktop", "json", "{config}/vesktop/settings.json",
+        ([("nativeTitleBar",), "true"],), lock="{config}/vesktop/sessionData/SingletonLock|{config}/vesktop/SingletonLock"),
+    app("Legcord", "legcord", "app.legcord.Legcord", r"legcord|app\.legcord\.Legcord", "json", "{config}/legcord/storage/settings.json",
+        ([("windowStyle",), '"native"'],), lock="{config}/legcord/SingletonLock"),
+    app("Logseq", "logseq", "com.logseq.Logseq", r"logseq|com\.logseq\.Logseq", "edn", "{config}/Logseq/configs.edn",
+        ([":window/native-titlebar?", "true"],), lock="{config}/Logseq/SingletonLock"),
+    app("Zed", "zed zeditor zed-editor", "dev.zed.Zed", r"dev\.zed\.Zed.*|zed", "jsonc", "{config}/zed/settings.json",
+        ([("window_decorations",), '"server"'],), make=True, host=True),
+    app("Hermes", "hermes", "", r"com\.nousresearch\.hermes", "file", "{home}/.hermes/desktop-plugins/nexus-window/plugin.js",
+        ([None, HERMES],), root="{home}/.hermes", lock="{config}/Hermes/SingletonLock", bare="com.nousresearch.hermes"),
+]
+# these ask for the system title bar by themselves
+SYSTEM = "Slack, Signal, Element, GitHub Desktop, Bitwarden, Alacritty, WezTerm, Ghostty, kitty, Spotify"
+# no switch, or none that is known to work: their own title bar stays, alone
+OWN = {
+    "Cursor": r"cursor", "Windsurf": r"windsurf|devin.*", "Discord": r"discord|com\.discordapp\.Discord", "Telegram": r"org\.telegram\.desktop|telegram-desktop",
+    "Vivaldi": r"vivaldi-(stable|snapshot)|com\.vivaldi\.Vivaldi", "Edge": r"microsoft-edge.*|com\.microsoft\.Edge", "Zen": r"zen.*|app\.zen_browser\.zen",
+    "Steam": r"steam|steamwebhelper", "web apps of a browser": r"(brave|chrome|chromium|msedge|crx)-.+", "GNOME apps": r"org\.gnome\..*",
+}
+# they ask for no title bar and draw none: ours stays
+DRAW_NONE = ["kitty"]
+
+
+# ---- the files: look(text, key) -> value or None, put(text, key, value) -> text, drop(text, key, made) -> text
+class Broken(Exception): pass
+
+TOKEN = re.compile(r'\s+|(?P<note>//[^\n]*|/\*.*?\*/)|"(?:[^"\\\x00-\x1f]|\\.)*"|[{}\[\],:]|(?:true|false|null|-?\d[\d.eE+-]*)(?=[\s,\]}/]|$)', re.S)
+
+class Json:
+    """Finds places in the text; the text itself is never written anew."""
+    def __init__(self, notes): self.notes = notes # notes: comments and a comma after the last member are allowed
+
+    def read(self, text):
+        self.text, self.at, pos = text, [], int(text.startswith("\ufeff"))
+        while pos < len(text):
+            m = TOKEN.match(text, pos)
+            if not m or (m.group("note") and not self.notes): raise Broken
+            if not m.group("note") and not m.group().isspace(): self.at.append(m.span())
+            pos = m.end()
+        self.at.append((len(text), len(text))); self.i = 0
+        if len(self.at) == 1: return None
+        try: root = self.value()
+        except RecursionError: raise Broken
+        if self.i != len(self.at) - 1 or root is None: raise Broken
+        return root
+
+    def next(self): s = self.at[self.i]; self.i += 1; return self.text[s[0]:s[1]], s
+    def peek(self): s, e = self.at[self.i]; return self.text[s:e]
+
+    def value(self): # an object: {"open": place after the brace, "items": [(name, start of name, start and end of value, end of the comma or None, value)]}
+        t, (_, end) = self.next()
+        if t not in ("{", "["):
+            if t in ("", "}", "]", ",", ":"): raise Broken
+            return None
+        close, node = "}" if t == "{" else "]", {"open": end, "items": []}
+        while self.peek() != close:
+            name, start = None, None
+            if t == "{":
+                raw, (start, _) = self.next()
+                if raw[:1] != '"' or self.next()[0] != ":": raise Broken
+                try: name = json.loads(raw)
+                except ValueError: raise Broken
+            first = self.at[self.i][0]
+            child, last, comma = self.value(), self.at[self.i - 1][1], None
+            if self.peek() == ",":
+                comma = self.next()[1][1]
+                if self.peek() == close and not self.notes: raise Broken
+            elif self.peek() != close: raise Broken
+            if t == "{": node["items"].append((name, start, first, last, comma, child))
+        self.i += 1
+        return node if t == "{" else None
+
+    def find(self, text, key): # the objects on the way and the member itself (of two with one name the last counts, as for the apps)
+        node = self.read(text); way = []
+        if node is None:
+            if len(self.at) == 1: return way, None
+            raise Broken
+        for k in key:
+            if node is None: raise Broken # there, but no object
+            way.append(node); hit = [n for n in node["items"] if n[0] == k]
+            if not hit: return way, None
+            node = hit[-1][5]
+        return way, hit[-1]
+
+    def look(self, text, key):
+        hit = self.find(text, key)[1]
+        return text[hit[2]:hit[3]] if hit else None
+
+    def same(self, a, b):
+        try: return a is not None and json.loads(a) == json.loads(b) and type(json.loads(a)) is type(json.loads(b))
+        except ValueError: return False
+
+    def put(self, text, key, value):
+        way, hit = self.find(text, key)
+        if hit: return text[:hit[2]] + value + text[hit[3]:], 0
+        if not way:
+            if not self.notes: raise Broken # cut to nothing: not ours to repair
+            return text + "{\n    " + self.member(key, value, " ") + "\n}\n", 0
+        node, rest = way[-1], key[len(way) - 1:]
+        o = node["open"]
+        if node["items"]:
+            _, start, first, *_ = node["items"][0]
+            line = re.search(r"\r?\n[ \t]*$", text[o:start])
+            new = (line.group() if line else "") + self.member(rest, value, " " if text[first - 1].isspace() else "") + ","
+        else: # empty, perhaps with a comment in it
+            line = re.search(r"\r?\n", text[o:])
+            new = (line.group() + "    " if line and re.match(r"[^}\n]*\n", text[o:]) else "") + self.member(rest, value, " ")
+        return text[:o] + new + text[o:], len(rest) - 1
+
+    def member(self, key, value, gap):
+        for k in reversed(key[1:]): value = "{" + json.dumps(k) + ":" + gap + value + "}"
+        return json.dumps(key[0]) + ":" + gap + value
+
+    def drop(self, text, key, made):
+        way, hit = self.find(text, key)
+        if not hit: return text
+        items = way[-1]["items"]; i = items.index(hit)
+        start, end = len(text[:hit[1]].rstrip()), hit[4] or hit[3]
+        if not re.match(r"\s*(\n|\})", text[end:]): start = max(start, text.rfind("\n", 0, hit[1]) + 1) # what follows must not end up behind a comment
+        out = text[:start] + text[end:]
+        if not hit[4] and i: out = out[:items[i - 1][4] - 1] + out[items[i - 1][4]:]
+        if made and len(items) == 1: return self.drop(out, key[:-1], made - 1)
+        return out
+
+class Prefs: # prefs.js of Firefox: one line per setting
+    def line(self, key): return re.compile(r'^user_pref\("%s",[ \t]*(.*?)\);[ \t]*(\r?\n|$)' % re.escape(key), re.M)
+    def look(self, text, key):
+        if "\0" in text or text.strip() and not re.search(r"^(#|//|/\*|user_pref\()", text, re.M): raise Broken
+        hit = self.line(key).findall(text)
+        return hit[-1][0] if hit else None
+    def same(self, a, b): return a == b
+    def put(self, text, key, value):
+        hit = list(self.line(key).finditer(text))
+        if hit: return text[:hit[-1].start(1)] + value + text[hit[-1].end(1):], 0
+        first = re.search(r"^user_pref\(", text, re.M); new = 'user_pref("%s", %s);\n' % (key, value)
+        at = first.start() if first else len(text)
+        return text[:at] + ("\n" if at and text[at - 1] != "\n" else "") + new + text[at:], 0
+    def drop(self, text, key, made): return self.line(key).sub("", text)
+
+class Edn: # configs.edn of Logseq: one map on one line
+    def find(self, text, key):
+        if not re.fullmatch(r"\s*\{.*\}\s*", text, re.S): raise Broken
+        for m in re.finditer(r'"(?:[^"\\]|\\.)*"|;[^\n]*|(?<![^\s,{])%s\s+([^\s,}]+)(,? ?)' % re.escape(key), text):
+            if m.group(1): return m
+    def look(self, text, key): m = self.find(text, key); return m and m.group(1)
+    def same(self, a, b): return a == b
+    def put(self, text, key, value):
+        m = self.find(text, key)
+        if m: return text[:m.start(1)] + value + text[m.end(1):], 0
+        at = text.index("{") + 1
+        return text[:at] + key + " " + value + ("" if re.match(r"\s*\}", text[at:]) else ", ") + text[at:], 0
+    def drop(self, text, key, made):
+        m = self.find(text, key); head, tail = text[:m.start()], text[m.end():]
+        return (re.sub(r",?\s*$", "", head) if tail.lstrip().startswith("}") else head) + tail
+
+FORMAT = {"json": Json(False), "jsonc": Json(True), "prefs": Prefs(), "edn": Edn()}
+
+
+# ---- what is installed
+def installed():
+    """programs named in the .desktop files, and the names of the Flatpaks"""
+    share = [os.environ.get("XDG_DATA_HOME") or HOME + "/.local/share"] + (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
+    share += ["/var/lib/flatpak/exports/share", HOME + "/.local/share/flatpak/exports/share"]
+    programs, flatpaks = set(), set()
+    for d in dict.fromkeys(share):
+        for f in glob.glob(glob.escape(d) + "/applications/**/*.desktop", recursive=True):
+            try: text = open(f, encoding="utf-8", errors="replace").read()
+            except OSError: continue
+            if "flatpak/exports" in f: flatpaks.add(os.path.basename(f)[:-8]); continue
+            for line in re.findall(r"^Exec=(.*)$", text, re.M):
+                try: words = shlex.split(line)
+                except ValueError: words = line.split()
+                while words and (words[0] == "env" or re.match(r"\w+=", words[0])): words.pop(0)
+                if words:
+                    p = os.path.basename(words[0]).lower()
+                    if p.endswith(".appimage"): p = re.split(r"[-_.]?(?:v?\d|x86|linux|appimage)", p)[0].rstrip("-_.")
+                    programs.add(p)
+    return programs, flatpaks
+
+def places(apps=None):
+    """(app, home, config, Flatpak or None) for everything in the table that is there"""
+    programs, flatpaks = installed()
+    for a in apps or APPS:
+        if programs & set(a["programs"]): yield a, HOME, CONFIG, None
+        for f in a["flatpak"]:
+            if f in flatpaks: yield a, *((HOME, CONFIG) if a.get("host") else (f"{HOME}/.var/app/{f}", f"{HOME}/.var/app/{f}/config")), f
+
+def files(a, home, config):
+    """(files that are there or may be made, whether the app has been started)"""
+    out = []
+    for p in a["files"]:
+        if a["kind"] == "prefs":
+            root = p.format(home=home, config=config); ini = configparser.RawConfigParser(strict=False)
+            try: ini.read(root + "/profiles.ini", encoding="utf-8")
+            except (configparser.Error, UnicodeDecodeError): continue
+            for s in ini.sections():
+                d = ini.get(s, "path", fallback="")
+                if s.lower().startswith("profile") and d: out.append(os.path.join(root, d, "prefs.js"))
+        else:
+            out += [f for f in glob.glob(p.format(home=glob.escape(home), config=glob.escape(config))) if os.path.basename(os.path.dirname(f)) not in ("System Profile", "Guest Profile")]
+            if not out and (a.get("make") or a["kind"] == "file" and os.path.isdir(a["root"].format(home=home))): return [p.format(home=home, config=config)]
+    return [f for f in dict.fromkeys(out) if os.path.exists(f)]
+
+def running(a, home, config, flatpak):
+    """the main process of the app, or None"""
+    def exe(pid):
+        try: return os.path.basename(os.readlink(f"{PROC}/{pid}/exe").removesuffix(" (deleted)")).lower()
+        except OSError: return None
+    def text(pid, f):
+        try: return open(f"{PROC}/{pid}/{f}", errors="replace").read()
+        except OSError: return ""
+    names = {p.lower() for p in a["programs"]} | {"chrome" if "chrome" in p else p + "-bin" for p in a["programs"]}
+    if not flatpak:
+        for lock in filter(None, a.get("lock", "").split("|")):
+            lock = lock.format(home=home, config=config)
+            try: pid = os.readlink(lock).rpartition("-")[2] if os.path.islink(lock) else open(lock).read(20).strip()
+            except OSError: continue
+            e = exe(pid) if pid.isdigit() else None # a number can be left behind and belong to another program by now
+            if e and (e in names or e.startswith("electron") or any(n in text(pid, "cmdline").lower() for n in names)): return int(pid)
+    found = {}
+    for pid in filter(str.isdigit, os.listdir(PROC)):
+        try:
+            if os.stat(f"{PROC}/{pid}").st_uid != os.getuid(): continue
+        except OSError: continue
+        if f"app-flatpak-{flatpak}-" in text(pid, "cgroup").replace("\\x2d", "-") if flatpak else exe(pid) in names:
+            found[int(pid)] = int((re.search(r"^PPid:\s*(\d+)", text(pid, "status"), re.M) or [0, 0])[1])
+    return min((p for p in found if found[p] not in found), default=None)
+
+
+# ---- the work
+class Pass:
+    def __init__(self, dry=False):
+        self.dry, self.lines, self.waits, self.changed = dry, [], {}, False
+        try: self.state = json.load(open(STATE + "/state.json"))
+        except (OSError, ValueError): self.state = {}
+        self.off, self.done = self.state.get("off", False), self.state.setdefault("done", {})
+
+    def save(self):
+        if self.dry: return
+        os.makedirs(STATE, mode=0o700, exist_ok=True)
+        write(STATE + "/state.json", json.dumps(self.state, indent=1).encode(), 0o600)
+
+    def say(self, a, flatpak, what, path=None):
+        name = a["name"] + (" (Flatpak)" if flatpak else "")
+        self.lines.append((name, what, path.replace(HOME, "~", 1) if path else ""))
+
+    def run(self):
+        for a, home, config, flatpak in places():
+            paths = files(a, home, config)
+            if not paths:
+                if not self.off and (live := running(a, home, config, flatpak)): self.waits[a["name"]] = live
+                self.say(a, flatpak, "not started yet: set after its first run")
+            for p in paths: (self.whole if a["kind"] == "file" else self.one)(a, home, config, flatpak, os.path.realpath(p))
+        if self.dry: return
+        self.save(); self.bare()
+
+    def one(self, a, home, config, flatpak, path):
+        f, mark = FORMAT[a["kind"]], lambda k: path + "\t" + (k if isinstance(k, str) else "/".join(k))
+        try: old = open(path, "rb").read()
+        except FileNotFoundError: old = None
+        except OSError: return self.say(a, flatpak, "cannot be read: left alone", path)
+        text = (old or b"").decode("utf-8", "surrogateescape"); new, recs, yours = text, {}, False
+        try:
+            if a["kind"] == "prefs" and not self.off: # user.js wins at every start; what stands there was put there by hand
+                try: own = re.sub(r"/\*.*?\*/", "", open(os.path.dirname(path) + "/user.js", errors="replace").read(), flags=re.S)
+                except OSError: own = ""
+                hit = f.line(a["keys"][0][0]).findall(own)
+                if hit and hit[-1][0] != a["keys"][0][1]: return self.say(a, flatpak, "set by you in user.js: left alone", path)
+            for key, want in a["keys"]:
+                cur, rec = f.look(text, key), self.done.get(mark(key))
+                if self.off:
+                    if rec and not rec.get("found") and f.same(cur, rec["set"]):
+                        new = f.drop(new, key, rec.get("made", 0)) if rec["was"] is None else f.put(new, key, rec["was"])[0]
+                    if rec: recs[mark(key)] = None
+                elif f.same(cur, want):
+                    if not rec: recs[mark(key)] = {"set": want, "was": cur, "found": True}
+                    elif rec.get("open"): recs[mark(key)] = {k: v for k, v in rec.items() if k != "open"}
+                # gone from the file: most apps store their default that way, so it was chosen. Chromium writes its value out; there the profile is new.
+                elif rec and old is not None and (cur is not None or a["keys"] is not CHROME) and not f.same(cur, rec["set"]) and not (rec.get("open") and cur == rec["was"]): yours = True; break
+                else: recs[mark(key)] = {"set": want, "was": rec["was"] if rec and not rec.get("found") else cur, "open": True}
+            if yours: return self.say(a, flatpak, "set by you: left alone", path)
+            if not self.off:
+                for key, want in reversed(a["keys"]):
+                    if recs.get(mark(key), {}).get("open"): new, recs[mark(key)]["made"] = f.put(new, key, want)
+                if any(not f.same(f.look(new, k), w) for k, w in a["keys"]): raise Broken
+        except Broken: return self.say(a, flatpak, "cannot be read: left alone", path)
+        if new != text:
+            if live := running(a, home, config, flatpak):
+                self.waits[a["name"]] = live
+                return self.say(a, flatpak, "waits until it is closed", path)
+            if self.dry: return self.say(a, flatpak, "would be put back" if self.off else "would be set", path)
+            if not self.off: self.keep(recs); self.save()
+            if old is None and not self.off: self.state.setdefault("new", []).append(path)
+            gone = self.off and path in self.state.get("new", []) and new.split() in (["{}"], ["{", "}"])
+            if not self.replace(path, old, None if gone else new.encode("utf-8", "surrogateescape"), lambda: running(a, home, config, flatpak)):
+                self.waits[a["name"]] = running(a, home, config, flatpak) or 0
+                return self.say(a, flatpak, "waits until it is closed", path)
+            for r in recs.values():
+                if r: r.pop("open", None)
+            self.say(a, flatpak, "put back" if self.off else "set", path)
+        elif not self.off: self.say(a, flatpak, "ours", path)
+        self.keep(recs)
+
+    def whole(self, a, home, config, flatpak, path): # a file that is ours as a whole
+        want = a["keys"][0][1].encode(); rec = self.done.get(path); md5 = lambda b: hashlib.md5(b).hexdigest()
+        try: cur = open(path, "rb").read()
+        except OSError: cur = None
+        mine = rec and cur is not None and md5(cur) == rec["set"]
+        if self.off:
+            if not mine or rec.get("found"): self.done.pop(path, None); return
+            new = None
+        elif cur == want: self.done.setdefault(path, {"set": md5(want), "found": True}); return self.say(a, flatpak, "ours", path)
+        elif cur is not None and not mine or cur is None and rec and os.path.isdir(os.path.dirname(os.path.dirname(path))):
+            return self.say(a, flatpak, "set by you: left alone", path)
+        else: new = want
+        live = running(a, home, config, flatpak)
+        if live or self.dry:
+            if live: self.waits[a["name"]] = live
+            return self.say(a, flatpak, "waits until it is closed" if live else "would be put back" if self.off else "would be set", path)
+        if not self.off: self.done[path] = {"set": md5(want)}; self.save()
+        if self.replace(path, cur, new, lambda: running(a, home, config, flatpak)):
+            if self.off:
+                self.done.pop(path)
+                try: os.rmdir(os.path.dirname(path))
+                except OSError: pass
+            self.say(a, flatpak, "put back" if self.off else "set", path)
+        else:
+            if not self.off: self.done.pop(path)
+            self.waits[a["name"]] = running(a, home, config, flatpak) or 0
+
+    def keep(self, recs):
+        for k, r in recs.items():
+            if r: self.done[k] = dict(r)
+            else: self.done.pop(k, None)
+
+    def replace(self, path, old, new, live):
+        if old is not None: # one copy of the original, readable by you only: it can hold private things
+            copy = STATE + "/original/" + path.strip("/").replace("/", "%")[-200:]
+            os.makedirs(os.path.dirname(copy), mode=0o700, exist_ok=True)
+            if not os.path.exists(copy): write(copy, old, 0o600)
+        try:
+            with open(path, "rb") as f: now = f.read()
+        except FileNotFoundError: now = None
+        if now != old or live(): return False
+        if new is None: os.unlink(path)
+        else: os.makedirs(os.path.dirname(path), exist_ok=True); write(path, new)
+        self.changed = True
+        return True
+
+    def bare(self): # for termbar.lua, which reads it at login; a running Hyprland is told
+        names = DRAW_NONE + [a["bare"] for a in APPS if a.get("bare") and os.path.exists(a["files"][0].format(home=HOME, config=CONFIG))]
+        text = bare_file(names)
+        try:
+            if open(BARE).read() == text: return
+        except (OSError, UnicodeDecodeError): pass
+        if not os.path.isdir(os.path.dirname(BARE)): return
+        write(BARE, text.encode())
+        call("hyprctl", "eval", "if NXBAR and NXBAR.load_bare then NXBAR.load_bare() end")
+
+def bare_file(names):
+    return "-- GENERATED by ~/.local/bin/nexus-app-bars: windows that ask for no title bar and have no buttons of their own. They get ours.\nreturn { " \
+        + ", ".join('["%s"] = true' % n for n in names) + " }\n"
+
+def write(path, data, mode=None):
+    d = os.path.dirname(path); fd, tmp = tempfile.mkstemp(prefix=".nexus-", dir=d)
+    try:
+        with os.fdopen(fd, "wb") as f: f.write(data); f.flush(); os.fsync(f.fileno())
+        try: mode = mode or os.stat(path).st_mode & 0o7777
+        except FileNotFoundError: mode = 0o644
+        os.chmod(tmp, mode); os.replace(tmp, path)
+    except BaseException:
+        os.unlink(tmp); raise
+
+def call(*cmd):
+    try: subprocess.run(cmd, timeout=5, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError): pass
+
+def locked(work):
+    os.makedirs(STATE, mode=0o700, exist_ok=True)
+    with open(STATE + "/lock", "w") as f: fcntl.flock(f, fcntl.LOCK_EX); return work()
+
+def pass_now(off=None):
+    def work():
+        p = Pass()
+        if off is not None: p.off = p.state["off"] = off
+        p.run(); return p
+    return locked(work)
+
+def until_closed(pids): # sleeps in the kernel until one of them has ended
+    fds, poll = [], select.poll()
+    for pid in pids:
+        try: fds.append(os.pidfd_open(pid)); poll.register(fds[-1], select.POLLIN)
+        except OSError: pass
+    if len(fds) == len(pids): poll.poll()
+    for fd in fds: os.close(fd)
+    time.sleep(1)
+
+def seen(cls):
+    """a window with this class draws its own title bar"""
+    if any(re.fullmatch(a["cls"], cls, re.I) for a in APPS): return True
+    cls = "".join(c for c in cls if c.isprintable())[:120].strip()
+    if not cls or any(re.fullmatch(r, cls, re.I) for r in OWN.values()): return False
+    def note():
+        try: have = open(UNKNOWN).read().splitlines()
+        except (OSError, UnicodeDecodeError): have = []
+        if cls not in have and len(have) < 500:
+            os.makedirs(os.path.dirname(UNKNOWN), exist_ok=True)
+            with open(UNKNOWN, "a") as f: f.write(cls + "\n")
+    locked(note)
+    return False
+
+def show(lines):
+    for name, what, path in lines: print(f"{name:20} {what:42} {path}".rstrip())
+
+def main(args):
+    if args and args[0] not in ("--list", "--dry-run", "--undo", "--auto", "--wait", "--seen"): print(__doc__); return 0 if args[0] in ("-h", "--help") else 2
+    what = args[0] if args else ""
+    if what in ("--list", "--dry-run"):
+        p = Pass(dry=True); p.run()
+        if what == "--list":
+            there = {n.removesuffix(" (Flatpak)") for n, *_ in p.lines}
+            p.lines += [(a["name"], "not installed", "") for a in APPS if a["name"] not in there]
+        show(p.lines)
+        if p.off: print("Off since --undo; nexus-app-bars without a word sets the switches again.")
+        if what == "--list": print("\nAsk for our title bar by themselves:", SYSTEM + ".\nKeep their own, alone:", ", ".join(OWN) + ".")
+        return 0
+    if what == "--seen" and (len(args) != 2 or not seen(args[1])): return 0
+    p = pass_now({"": False, "--undo": True}.get(what))
+    if what in ("", "--undo"): show(p.lines)
+    if what == "--wait":
+        while p.waits: until_closed(list(p.waits.values())); p = pass_now()
+    elif p.waits: call("systemctl", "--user", "--no-block", "restart", "nexus-app-bars-wait.service")
+    return 0
+
+if __name__ == "__main__": sys.exit(main(sys.argv[1:]))

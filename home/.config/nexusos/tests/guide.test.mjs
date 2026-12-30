@@ -81,6 +81,12 @@ if (lua) {
         return !now.length ? [] : r.cells[0].filter(s => s.t === "key" && !now.some(k => Book.id(k) === Book.id(Book.written(s.s))))
             .map(s => `${r.marks.bind.join("; ")}: ${s.s}, the key is ${now.map(k => k.join("+")).join(" or ")}`); }));
 }
+// ---- the labels under the buttons of a title bar name their shortcut by its description
+if (lua) {
+    const does = [...read("nexus/services/WindowKeys.qml").matchAll(/^ +(minimize|maximize|restore|close): (\[.*\]),?$/gm)].map(m => [m[1], JSON.parse(m[2])]);
+    eq("title bar: the four buttons", does.map(d => d[0]), ["minimize", "maximize", "restore", "close"]);
+    none("title bar: a button without its shortcut", does.filter(([, d]) => !d.some(x => live.includes(x))).map(d => d[0]));
+}
 none("shortcut: no sentence", rows.filter(r => (r.marks.bind || r.marks.chord) && Book.plain(r.cells[1] ?? []).length <= 14).map(r => Book.plain(r.cells[0])));
 
 // ---- pages of Settings

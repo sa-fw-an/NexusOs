@@ -8,6 +8,7 @@ import qs.services
 import qs.modules.ii.background
 import qs.modules.ii.bar
 import qs.modules.ii.bar.standalone
+import qs.modules.ii.barTips
 import qs.modules.ii.captureBar
 import qs.modules.ii.cheatsheet
 import qs.modules.ii.displayMode
@@ -47,6 +48,7 @@ Scope {
     PanelLoader { extraCondition: !Config.options.bar.vertical && !Setups.has("bar"); component: Bar {} }
     PanelLoader { extraCondition: !Setups.has("dashboard"); component: StandaloneDashboard {} }
     PanelLoader { component: Background {} }
+    PanelLoader { component: BarTips {} } // the buttons of the title bars
     PanelLoader { component: Cheatsheet {} }
     PanelLoader { component: CaptureBar {} } // SUPER+SHIFT+5 screenshot / recording toolbar
     PanelLoader { component: DisplayModePanel {} }

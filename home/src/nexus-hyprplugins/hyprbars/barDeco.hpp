@@ -51,6 +51,7 @@ class CHyprBar : public IHyprWindowDecoration {
     void                               updateRules();
     void                               setTitle(std::optional<std::string> title);
     void                               onConfigReloaded();
+    void                               endTip();
 
     WP<CHyprBar>                       m_self;
 
@@ -87,6 +88,7 @@ class CHyprBar : public IHyprWindowDecoration {
     void renderBarButtons(Render::CRenderContext& ctx, CBox* barBox, const float scale, const float a);
     void renderBarButtonsText(Render::CRenderContext& ctx, CBox* barBox, const float scale, const float a);
     void damageOnButtonHover();
+    void updateTip();
 
     bool inputIsValid(const std::optional<ITouch::SDownEvent>& touchEvent = std::nullopt);
     void onMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEvent e);
@@ -129,6 +131,16 @@ class CHyprBar : public IHyprWindowDecoration {
 
     // store hover state for buttons as a bitfield
     unsigned int m_iButtonHoverState = 0;
+
+    // the button the shell shows a label for, -1: none
+    struct STip {
+        int  button = -1, x = 0, y = 0;
+        bool maximized                         = false;
+        bool operator==(const STip& other) const = default;
+    } m_tip;
+    CBox m_tipBox;        // where the bar was then
+    uintptr_t m_tipWindow = 0;
+    int  m_tipMuted = -1; // pressed: no label until the pointer has left it
 
     // for dynamic updates
     int    m_iLastHeight = 0;

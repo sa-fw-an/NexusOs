@@ -129,7 +129,7 @@ Singleton {
         if (n.endsWith("v2")) n = n.slice(0, -2);
         switch (n) {
         // noise: nothing we expose changes (custom = Mission Control gesture stream)
-        case "screencast": case "custom": case "activelayout": case "submap": case "bell":
+        case "screencast": case "custom": case "nexusbarhover": case "activelayout": case "submap": case "bell":
         case "ignoregrouplock": case "lockgroups":
             return;
         case "openlayer": case "closelayer":

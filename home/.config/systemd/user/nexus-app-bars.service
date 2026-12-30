@@ -1,0 +1,12 @@
+[Unit]
+Description=NexusOS: one title bar per window, for the apps that are installed
+After=graphical-session.target
+StartLimitIntervalSec=0
+[Service]
+Type=oneshot
+Nice=15
+# a package manager writes several files: take them together
+ExecStartPre=/usr/bin/sleep 3
+ExecStart=%h/.local/bin/nexus-app-bars --auto
+[Install]
+WantedBy=graphical-session.target

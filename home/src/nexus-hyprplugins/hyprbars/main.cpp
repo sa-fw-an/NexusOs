@@ -5,6 +5,8 @@
 #include <any>
 #include <hyprland/src/Compositor.hpp>
 #include <hyprland/src/desktop/view/window/Window.hpp>
+#include <hyprland/src/desktop/view/LayerSurface.hpp>
+#include <hyprland/src/protocols/LayerShell.hpp>
 #include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/config/ConfigManager.hpp>
@@ -43,7 +45,14 @@ static void onNewWindow(PHLWINDOW window) {
     }
 }
 
+// NexusOS: the label of a button goes when the window under it does. nullptr: whatever window it is
+static void endTip(PHLWINDOW window = nullptr) {
+    if (const auto BAR = g_pGlobalState->tipBar.lock(); BAR && (!window || BAR->getOwner() == window))
+        BAR->endTip();
+}
+
 static void onPreConfigReload() {
+    endTip();
     g_pGlobalState->buttons.clear();
 }
 
@@ -136,6 +145,28 @@ int newLuaButton(lua_State* L) {
     }
 
     {
+        // NexusOS: optional icon_maximized
+        Hyprutils::Utils::CScopeGuard x([L] { lua_pop(L, 1); });
+        lua_getfield(L, 1, "icon_maximized");
+        if (!lua_isnil(L, -1)) {
+            if (!lua_isstring(L, -1))
+                return Config::Lua::Bindings::Internal::configError(L, "add_button: icon_maximized must be a string");
+            button.iconMaximized = lua_tostring(L, -1);
+        }
+    }
+
+    {
+        // NexusOS: optional tip
+        Hyprutils::Utils::CScopeGuard x([L] { lua_pop(L, 1); });
+        lua_getfield(L, 1, "tip");
+        if (!lua_isnil(L, -1)) {
+            if (!lua_isstring(L, -1))
+                return Config::Lua::Bindings::Internal::configError(L, "add_button: tip must be a string");
+            button.tip = lua_tostring(L, -1);
+        }
+    }
+
+    {
         Hyprutils::Utils::CScopeGuard x([L] { lua_pop(L, 1); });
 
         lua_getfield(L, 1, "action");
@@ -204,6 +235,21 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_pGlobalState->titleColorRuleIdx = Desktop::Rule::windowEffects()->registerEffect("hyprbars:title_color");
 
     static auto P  = Event::bus()->m_events.window.open.listen([&](PHLWINDOW w) { onNewWindow(w); });
+    static auto P6 = Event::bus()->m_events.window.close.listen([&](PHLWINDOW w) { endTip(w); });
+    static auto P7 = Event::bus()->m_events.window.fullscreen.listen([&](PHLWINDOW w) { endTip(w); });
+    static auto P8 = Event::bus()->m_events.window.moveToWorkspace.listen([&](PHLWINDOW w, PHLWORKSPACE) { endTip(w); });
+    static auto P9 = Event::bus()->m_events.workspace.active.listen([&](PHLWORKSPACE) { endTip(); });
+    static auto P10 = Event::bus()->m_events.workspace.specialActive.listen([&](PHLWORKSPACE, PHLMONITOR) { endTip(); });
+    // something came up over the bar: the pointer has not moved, so nobody else tells
+    static auto P11 = Event::bus()->m_events.window.openLate.listen([&](PHLWINDOW) { endTip(); });
+    static auto P12 = Event::bus()->m_events.window.active.listen([&](PHLWINDOW w, Desktop::eFocusReason) {
+        if (const auto BAR = g_pGlobalState->tipBar.lock(); BAR && w && BAR->getOwner() != w)
+            BAR->endTip();
+    });
+    static auto P13 = Event::bus()->m_events.layer.opened.listen([&](PHLLS l) {
+        if (l && l->m_layer >= ZWLR_LAYER_SHELL_V1_LAYER_TOP && l->m_namespace != "quickshell:popup" /* the label itself */)
+            endTip();
+    });
     static auto P3 = Event::bus()->m_events.window.updateRules.listen([&](PHLWINDOW w) { onUpdateWindowRules(w); });
 
     g_pGlobalState->config.barColor            = makeShared<Config::Values::CColorValue>("plugin:hyprbars:bar_color", "Change the bar color", 0x88333333);

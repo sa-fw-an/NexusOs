@@ -51,12 +51,12 @@ function NEXUS_BAR_APPLY(c)
         hl.config({ decoration = { shadow = { color = (c.text:gsub("%x%x%)$", "e6)")) } } })
     end
     if hb.clear_buttons then hb.clear_buttons() end
-    local function btn(icon, hover, action)
-        hb.add_button({ bg_color = "rgba(00000000)", hover_color = hover, fg_color = c.icon, size = 34, icon = icon, action = action })
+    local function btn(tip, icon, hover, action, maximized) -- tip: the label under it (nexus shell, modules/ii/barTips)
+        hb.add_button({ tip = tip, icon_maximized = maximized, bg_color = "rgba(00000000)", hover_color = hover, fg_color = c.icon, size = 34, icon = icon, action = action })
     end
-    btn("\u{e5cd}", c.danger or c.hover, [[hyprctl dispatch 'hl.dsp.window.close()']]) -- Material Symbols "close"
-    btn("\u{f1ce}", c.hover, MAXIMIZE)                                                   -- Material Symbols "open_in_full"
-    btn("\u{e15b}", c.hover, "hyprctl eval 'NXMIN.minimize()'") -- Material Symbols "remove": same as SUPER+CTRL+H (custom/minimize.lua)
+    btn("close", "\u{e5cd}", c.danger or c.hover, [[hyprctl dispatch 'hl.dsp.window.close()']]) -- Material Symbols "close"
+    btn("maximize", "\u{f1ce}", c.hover, MAXIMIZE, "\u{f1cf}")                                       -- "open_in_full", maximized: "close_fullscreen"
+    btn("minimize", "\u{e15b}", c.hover, "hyprctl eval 'NXMIN.minimize()'") -- Material Symbols "remove": same as SUPER+CTRL+H (custom/minimize.lua)
     NEXUS_BAR = c
 end
 
@@ -94,10 +94,43 @@ hl.window_rule({ name = "nexus-nobar-fullscreen", match = { fullscreen_state_int
 hl.window_rule({ name = "nexus-nobar-settings", match = { class = "^(org.quickshell)$", title = "^(Settings)$" }, ["hyprbars:no_bar"] = true, tag = "+nx-nobar" })
 -- 5. Any other libadwaita / libhandy app: those toolkits always draw their own header, so no hand-kept list is needed.
 --    (Plain GTK is not enough: a GTK window without a header bar asks for the compositor's.)
---    The library names are read once per app from /proc/<pid>/maps when its first window opens; browsers and Electron
+--    The plugin asks the window itself, so this holds for Electron, Chromium and Qt apps with their own buttons, too.
+--    Without that function the library names are read once per app from /proc/<pid>/maps when its first window opens; browsers and Electron
 --    never load them.
 hl.window_rule({ name = "nexus-nobar-adw", match = { tag = "nx-csd" }, ["hyprbars:no_bar"] = true })
+--    When a window leaves real fullscreen Hyprland drops no_bar (nexus-nobar-fullscreen set it, too) and asks only the rules about fullscreen
+--    again: without these the app would have two title bars from then on.
+for _, tag in ipairs({ "nx-csd", "nx-nobar", "nx-tile" }) do
+    for state = 0, 1 do
+        hl.window_rule({ name = "nexus-nobar-" .. tag .. "-" .. state, match = { tag = tag, fullscreen_state_internal = state }, ["hyprbars:no_bar"] = true })
+    end
+end
 NXBAR = NXBAR or { seen = {} }
+-- They ask for "no title bar" and still get ours: kitty (hide_window_decorations) draws none, and Hermes hides its own
+-- three buttons (~/.hermes/desktop-plugins/nexus-window). Ours is the one to keep wherever an app can hide its own.
+-- The list is custom/bare.lua, written by ~/.local/bin/nexus-app-bars, which also calls this when the list changes.
+function NXBAR.load_bare()
+    local ok, list = pcall(dofile, os.getenv("HOME") .. "/.config/hypr/custom/bare.lua")
+    NXBAR.bare = ok and type(list) == "table" and list or NXBAR.bare or { kitty = true }
+end
+NXBAR.load_bare()
+local function bare(w, class)                 -- by class, or by program: `kitty --class name` is kitty, too
+    if NXBAR.bare[class] then return true end
+    local f = io.open("/proc/" .. tostring(w.pid) .. "/comm", "r")
+    local name = f and f:read("l")
+    if f then f:close() end
+    return NXBAR.bare[name or ""] == true
+end
+-- The first window of a class that draws its own buttons: nexus-app-bars sets the app's switch once the app is closed, or
+-- notes a class it does not know in ~/.cache/nexus/app-bars-unknown.
+NXBAR.told = NXBAR.told or {}
+function NXBAR.tell(w, class)
+    if class == "" or NXBAR.told[class] then return end
+    NXBAR.told[class] = true
+    for _, t in ipairs(w.tags or {}) do if t:match("^nx%-nobar") then return end end
+    if NXBAR.own_header(w.pid) then return end -- libadwaita: no switch, and styled like ours
+    hl.exec_cmd("$HOME/.local/bin/nexus-app-bars --seen '" .. class:gsub("'", "'\\''") .. "'")
+end
 function NXBAR.own_header(pid)
     local f = io.open("/proc/" .. pid .. "/maps", "r")
     if not f then return nil end
@@ -117,7 +150,10 @@ function NXBAR.on_open(w)
         if own == nil then return end
         if class ~= "" then NXBAR.seen[class] = own end
     end
-    if own then hl.dispatch(hl.dsp.window.tag({ tag = "+nx-csd", window = "address:" .. w.address })) end
+    if own and not bare(w, class) then
+        hl.dispatch(hl.dsp.window.tag({ tag = "+nx-csd", window = "address:" .. w.address }))
+        NXBAR.tell(w, class)
+    end
 end
 if not NXBAR.hooked then
     NXBAR.hooked = true

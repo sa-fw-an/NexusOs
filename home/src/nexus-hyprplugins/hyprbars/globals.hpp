@@ -23,6 +23,11 @@ struct SHyprButton {
     std::string          icon    = "";
     SP<Render::ITexture> iconTex;
     std::optional<float> m_fIconScale;
+    // NexusOS: shown instead of icon while the window is maximized (empty: always icon)
+    std::string          iconMaximized = "";
+    SP<Render::ITexture> iconMaximizedTex;
+    std::optional<float> m_fIconMaximizedScale;
+    std::string          tip = ""; // NexusOS: "close", "maximize", "minimize": told to the shell while the pointer rests on it
 };
 
 class CHyprBar;
@@ -30,6 +35,7 @@ class CHyprBar;
 struct SGlobalState {
     std::vector<SHyprButton>  buttons;
     std::vector<WP<CHyprBar>> bars;
+    WP<CHyprBar>              tipBar; // the bar that last told the shell of a button under the pointer
     uint32_t                  nobarRuleIdx      = 0;
     uint32_t                  barColorRuleIdx   = 0;
     uint32_t                  titleColorRuleIdx = 0;

@@ -14,6 +14,7 @@ Rectangle {
     Accessible.onPressAction: root.clicked()
     property string icon: "close"
     property string tooltip: ""
+    property string shortcut: "" // shown behind the tooltip
     property bool danger: false
     property bool tabStop: true // window controls say false, as in GNOME: Tab, Tab, Tab, Enter closed the window
     property real iconSize: 20
@@ -63,6 +64,7 @@ Rectangle {
     }
     StyledToolTip {
         text: root.tooltip
+        keys: root.shortcut
         extraVisibleCondition: root.tooltip.length > 0 && mouse.containsMouse
     }
 }

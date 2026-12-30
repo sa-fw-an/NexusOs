@@ -5,6 +5,7 @@ import QtQuick.Controls
 
 ToolTip {
     id: root
+    property string keys: "" // the shortcut, behind the text
     property bool extraVisibleCondition: true
     property bool alternativeVisibleCondition: false
     property bool immediate: false // a value that is being changed; everything else waits (Appearance.tooltips)
@@ -34,6 +35,7 @@ ToolTip {
         id: contentItem
         font: root.font
         text: root.text
+        keys: root.keys
         shown: root.internalVisibleCondition
         horizontalPadding: root.horizontalPadding
         verticalPadding: root.verticalPadding
