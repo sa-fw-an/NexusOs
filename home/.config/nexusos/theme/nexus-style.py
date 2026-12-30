@@ -26,7 +26,7 @@ MARK = "nexus-style:"
 PIXEL_FONT = "Silkscreen"
 
 # today's values (hyprland/general.lua + custom/animations.lua + custom/termbar.lua); the default style restores them live
-DEFAULT_HYPR = {"rounding": 18, "rounding_power": 2.5, "border_size": 1, "gaps_in": 4, "gaps_out": 5,
+DEFAULT_HYPR = {"rounding": 18, "rounding_power": 2.5, "border_size": 2, "gaps_in": 4, "gaps_out": 5,
                 "blur": True, "blur_size": 8, "blur_passes": 2, "blur_xray": True, "blur_layers": False,
                 "shadow": {"enabled": True, "sharp": False, "range": 16, "offset": [0, 2], "render_power": 4,
                            "color": "rgba(00000020)"},
@@ -284,6 +284,8 @@ def gtk_scaled_base(scale, cap, pill):
         9999 if pill else r(6))
     s += "popover > contents, popover.menu > contents, .card, tooltip.background { border-radius: %dpx; }\n" % r(12)
     s += "window.csd, window.dialog, decoration, sheet { border-radius: %dpx; }\n" % r(15)
+    # a maximized window reaches into the corners of the screen; the line above would win against the toolkit's own rule
+    s += "window.csd.maximized, window.csd.fullscreen, .maximized decoration, .fullscreen decoration { border-radius: 0; }\n"
     return s
 
 

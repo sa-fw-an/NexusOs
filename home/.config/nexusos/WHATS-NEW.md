@@ -3,6 +3,16 @@
 The newest changes first, then a quick tour of the main features. Open this any time from Spotlight: type **what's new**.
 Settings live in **Settings** (Spotlight: type the page name) or, where noted, in `~/.config/nexusos/config.json`.
 
+## New in 1.0.2 (30 December 2026)
+
+- **Title bars**: one per window, the same everywhere an app allows it, also in apps you install later. Rest the pointer on a button to see what it does and its shortcut. While a window is maximised, the button shows that it restores.
+- **Typing** right after Alt+Tab, or into the search of Mission Control, no longer loses letters.
+- **Windows**: the line around them is a little wider, so you see at once which one is active. Maximised windows reach right into the corners of the screen.
+- **Remote desktop**: the wallpaper follows the size of the remote window, shaking the pointer works there, and the camera of the other computer can be used here.
+- **Search**: sums like `2(3+4)` and `log(8,2)`, and units like `5 lbs to kg`.
+- **Chat**: models on this computer can ask to run a command too; you approve each one.
+- More than 180 repairs in Settings, bar, Dock, notifications, wallpaper, widgets, calendars, commands and the installers.
+
 ## New in 1.0.1 (30 December 2026)
 
 - **Previous wallpaper**: right-click the desktop to take back the last change, up to 20 times.

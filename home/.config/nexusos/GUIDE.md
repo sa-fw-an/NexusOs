@@ -174,7 +174,9 @@ Two more appear only if the program behind them is installed: one that opens you
 ## Windows <!-- icon: select_window -->
 
 ### The basics
-- The three buttons at the right of a title bar minimise, maximise and close the window. A double click on the title bar maximises it.
+- The three buttons at the right of a title bar minimise, maximise and close the window. A double click on the title bar maximises it. The round corners of the screen turn square meanwhile.
+- Rest the pointer on one of these buttons to read what it does and its shortcut.
+- Apps you install get this title bar by themselves where they allow it, after you have closed them once. If you prefer the app's own bar, choose it in the app: NexusOS leaves it. `nexus-app-bars --list` shows how each app stands.
 - A minimised window waits in the Dock. Click it there, or press <kbd>Super+Shift+H</kbd> to see them all.
 - Each new window opens a little lower and further right than the last, so it never covers it completely.
 - Right-click a title bar, or press <kbd>Alt+Space</kbd>, for the window menu.
@@ -271,7 +273,7 @@ Type one of these first and Spotlight searches only there:
 
 | Type | What it searches |
 |---|---|
-| `=` <!-- prefix: = --> | Calculator, units, money and time zones: `= 15% of 80` |
+| `=` <!-- prefix: = --> | Calculator, units, money and time zones: `= 15% of 80`, `= log(8,2)`, `= 5 lbs to kg` |
 | `:` <!-- prefix: : --> | Emoji and symbols: `:smile` |
 | `>` <!-- prefix: > --> | Commands, your own ones too |
 | `cb ` <!-- prefix: cb --> | What you copied before |
@@ -489,7 +491,7 @@ Start it from the toolbar, or with <kbd>Super+Shift+R</kbd> for a part of the sc
 These are the ones it starts with. In **Settings › Gestures** you can give every movement another job, choose a ready-made set like that of Windows or GNOME, and try it out on the spot. **Reset** there brings the first ones back and removes your own commands; it asks before. Some touchpads can only tell three fingers apart.
 
 ### Pointer
-- Shake the pointer quickly and it grows for a moment, so you find it again.
+- Shake the pointer quickly and it grows for a moment, so you find it again. This works over remote desktop too.
 - Speed, tapping and the scroll direction are in **Settings › Mouse & touchpad**.
 
 ---
@@ -598,6 +600,8 @@ See and use this desktop from another computer. The program for it, `nexus-rdp`,
 - After a start of the computer, wait two minutes before you connect.
 - If the connection drops, your session is kept for 15 minutes.
 - If a key seems stuck, click outside the remote window and back into it.
+- When the remote window changes its size, the wallpaper follows.
+- The camera of the computer you sit at can be used here: in the Remote Desktop app of Windows open **Show Options › Local Resources › More**, choose **Video capture devices** and connect again. It needs the camera part of `nexus-rdp`; its README has the steps.
 
 ---
 

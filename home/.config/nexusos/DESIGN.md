@@ -86,4 +86,4 @@ Colours: one source. `NEXUS_BAR` {bar, text, icon, hover, danger} in `hypr/hyprl
 - Mode lives only in gsettings (color-scheme + gtk-theme); settings.ini has no theme / prefer-dark keys.
 - GTK 3 programs read gtk.css only when they start, so their colours are in a theme whose name changes with them (`theme/nexus-gtk3.py`: `~/.local/share/themes/NexusOS-<mode>-<hash>`); GTK 4 rereads its gtk.css.
 - New floating windows cascade +32/+32 from a window already at their spot (wrapping to the work area's top-left), like macOS / Win11; the first one on a desktop is centred (`hypr/custom/cascade.lua`).
-Adding an app: if it draws its own header bar, add its class to the rule `nexus-nobar-csd` in termbar.lua (and to `noBarClass` in `~/.config/quickshell/mission/shell.qml`); otherwise do nothing. Never add another title-bar style, colour set or button set.
+Adding an app: if it has a switch for the bar of the system, add a line to the table in `~/.local/bin/nexus-app-bars`; otherwise do nothing, the plugin asks the window itself. Never add another title-bar style, colour set or button set.

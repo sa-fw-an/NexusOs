@@ -2,6 +2,26 @@
 
 `./install.sh update` installs the newest version, `./install.sh back` returns to the one before.
 
+## 1.0.2 (30 December 2026)
+
+**New**
+- One title bar per window, the same in every app that allows it. Apps you install later follow by themselves; `nexus-app-bars --list` shows each one, `--undo` puts their own settings back
+- A label under the buttons of a title bar says what they do and names the shortcut; a maximised window shows a restore button
+- Remote desktop: the camera of the other computer can be used here (steps in the README of nexus-rdp)
+- The line around windows is 2 px wide in the styles NexusOS, Glass and Tiles; the corners of the screen are square while a window is maximised
+
+**Repaired**, more than 180 faults, among them
+- Letters typed right after Alt+Tab or into the search of Mission Control are no longer lost
+- Displays: a new scale, resolution or orientation leaves no gap and no overlap between two displays
+- Settings: time zone, 12-hour times in other languages, Wi-Fi switch, proxy and VPN files, keypad shortcuts, printers
+- Bar, Dock, notifications: terminal apps start, notifications that are updated stay, saved Wi-Fi networks are recognised
+- Search: `log(8,2)`, `2(3+4)`, pounds, m² and µm; linked folders; names and texts in older encodings
+- Chat: saving an edited message keeps it, models on this computer can ask to run a command, and you approve it
+- Wallpapers: search, "Random", light and dark without the picture file, `.MOV` files; weather icons where the sun sets after midnight
+- The hot corner does nothing on the lock screen; the keyboard layout fits the console keymap
+- Remote desktop: the wallpaper follows the size of the window, shaking the pointer makes it grow
+- Installers: uninstalling keeps your pictures, setups and later changes; running the installer again brings missing files back
+
 ## 1.0.1 (30 December 2026)
 
 **New**
