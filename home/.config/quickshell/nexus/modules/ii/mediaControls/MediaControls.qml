@@ -69,7 +69,7 @@ Scope {
 
     Process {
         id: cavaProc
-        running: mediaControlsLoader.active
+        running: mediaControlsLoader.active && !Appearance.reduceMotion
         onRunningChanged: {
             if (!cavaProc.running) {
                 root.visualizerPoints = [];

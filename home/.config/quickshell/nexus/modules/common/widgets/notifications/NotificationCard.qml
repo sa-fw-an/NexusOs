@@ -55,7 +55,7 @@ Item {
     readonly property string iconSource: {
         const a = notif?.appIcon ?? "";
         if (a.startsWith("material:")) return "";
-        if (a.startsWith("/")) return "file://" + a; // a bare path would be looked up inside the shell (snapd sends its icon this way)
+        if (a.startsWith("/")) return FileUtils.fileUrl(a); // a bare path would be looked up inside the shell (snapd sends its icon this way)
         if (a.startsWith("file:") || a.startsWith("image:")) return a;
         // the app's own icon (caelestia: Quickshell.iconPath(appIcon)); desktop entries may give an
         // absolute path (kitty: /usr/lib/kitty/logo/kitty.png), which iconPath would turn into a bad qrc: URL
@@ -67,7 +67,7 @@ Item {
         const hintEntryIcon = hintIcon ? (DesktopEntries.heuristicLookup(hintIcon)?.icon ?? "") : "";
         for (const name of [a, hintIcon, hintEntryIcon, entryIcon]) {
             if (!name) continue;
-            if (name.startsWith("/")) return "file://" + name;
+            if (name.startsWith("/")) return FileUtils.fileUrl(name);
             const p = ThemeIcons.path(name, true);
             if (p) return p;
         }
@@ -80,7 +80,7 @@ Item {
     readonly property string imageIconName: imageIsIcon ? decodeURIComponent(notif.image.slice(13).split("?")[0]) : ""
     // our file notifications (screenshots, recordings) send the picture as an absolute path: a thumbnail, not an icon
     readonly property bool imageIsPicture: imageIsIcon && imageIconName.startsWith("/") && (notif?.nexusFile ?? "") !== ""
-    readonly property string imageSource: imageIsPicture ? "file://" + imageIconName : imageIsIcon ? "" : (notif?.image ?? "")
+    readonly property string imageSource: imageIsPicture ? FileUtils.fileUrl(imageIconName) : imageIsIcon ? "" : (notif?.image ?? "")
     // progress said once: a body that is only the percentage is hidden (the bar shows it);
     // a body with real text keeps it and the bar drops its label
     readonly property bool bodyIsProgress: progress >= 0
@@ -176,10 +176,13 @@ Item {
 
     // pause the popup timeout while the pointer is on the card
     readonly property bool hovered: cardMouse.containsMouse || closeMouse.containsMouse || actionsHovered || menuHovered
-    property bool actionsHovered: false
+    // the area under the pointer, not a yes or no: going from one button to the next, the new one can say "here" before the old one says "left"
+    property Item buttonUnder: null
+    property Item menuUnder: null
+    readonly property bool actionsHovered: root.buttonUnder !== null
     // Like a GNOME / macOS context menu, the right-click menu closes when the pointer leaves the card for 0.6 s and
     // when the card is hidden; it does not hold the timeout by itself.
-    property bool menuHovered: false
+    readonly property bool menuHovered: root.menuUnder !== null
     Timer {
         interval: 600
         running: root.menuOpen && !cardMouse.containsMouse && !root.menuHovered && !root.actionsHovered
@@ -345,7 +348,7 @@ Item {
                         height: Appearance.room(22)
                         width: moreText.implicitWidth + 16
                         radius: Appearance.rounding.unsharpenmore
-                        color: moreMouse.containsMouse ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colSecondaryContainer
+                        color: moreMouse.containsPress ? Appearance.colors.colSecondaryContainerActive : moreMouse.containsMouse ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colSecondaryContainer
                         StyledText {
                             id: moreText
                             anchors.centerIn: parent
@@ -359,7 +362,7 @@ Item {
                             anchors.fill: parent; anchors.margins: -3
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onContainsMouseChanged: root.actionsHovered = containsMouse
+                            onContainsMouseChanged: if (containsMouse) root.buttonUnder = moreMouse; else if (root.buttonUnder === moreMouse) root.buttonUnder = null
                             onClicked: root.stackClicked()
                         }
                         PopupToolTip {
@@ -373,7 +376,7 @@ Item {
                         anchors.right: moreChip.visible ? moreChip.left : closeBtn.left; anchors.rightMargin: Appearance.spacing.s
                         anchors.verticalCenter: parent.verticalCenter
                         width: 22; height: 22; radius: Appearance.rounding.verysmall // Settings icon button, not a circle
-                        color: expandMouse.containsMouse ? Appearance.colors.colLayer4Hover : "transparent"
+                        color: expandMouse.containsPress ? Appearance.colors.colLayer4Active : expandMouse.containsMouse ? Appearance.colors.colLayer4Hover : "transparent"
                         MaterialSymbol { // caelestia Notification.qml expandBtn - one chevron that turns over
                             anchors.centerIn: parent
                             text: "expand_more"; iconSize: 18
@@ -386,7 +389,7 @@ Item {
                             anchors.fill: parent; anchors.margins: -4
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onContainsMouseChanged: root.actionsHovered = containsMouse
+                            onContainsMouseChanged: if (containsMouse) root.buttonUnder = expandMouse; else if (root.buttonUnder === expandMouse) root.buttonUnder = null
                             onClicked: root.expanded = !root.expanded
                             Accessible.role: Accessible.Button
                             Accessible.name: root.expanded ? Translation.tr("Show less") : Translation.tr("Show more")
@@ -405,7 +408,7 @@ Item {
                         opacity: root.hovered ? 1 : 0
                         visible: opacity > 0
                         Behavior on opacity { Anim { type: Anim.FastEffects } }
-                        color: closeMouse.containsMouse ? ColorUtils.over(Appearance.colors.colLayer4, Appearance.colors.colLayer4Hover) : Appearance.colors.colLayer4
+                        color: closeMouse.containsPress ? ColorUtils.over(Appearance.colors.colLayer4, Appearance.colors.colLayer4Active) : closeMouse.containsMouse ? ColorUtils.over(Appearance.colors.colLayer4, Appearance.colors.colLayer4Hover) : Appearance.colors.colLayer4
                         MaterialSymbol {
                             anchors.centerIn: parent
                             text: "close"; iconSize: 16
@@ -531,7 +534,7 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onContainsMouseChanged: root.actionsHovered = containsMouse
+                                onContainsMouseChanged: if (containsMouse) root.buttonUnder = pillMouse; else if (root.buttonUnder === pillMouse) root.buttonUnder = null
                                 onClicked: if (root.notif) Notifications.attemptInvokeAction(root.notif.notificationId, pill.modelData.identifier)
                             }
                         }
@@ -591,7 +594,7 @@ Item {
                         width: menuCol.width
                         height: isHeader ? 28 : 36
                         radius: Appearance.rounding.verysmall
-                        color: !isHeader && itemMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
+                        color: !isHeader && itemMouse.containsPress ? Appearance.colors.colLayer1Active : !isHeader && itemMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
                         MaterialSymbol {
                             x: 10
                             anchors.verticalCenter: parent.verticalCenter
@@ -613,7 +616,7 @@ Item {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: parent.isHeader ? Qt.ArrowCursor : Qt.PointingHandCursor
-                            onContainsMouseChanged: root.menuHovered = containsMouse
+                            onContainsMouseChanged: if (containsMouse) root.menuUnder = itemMouse; else if (root.menuUnder === itemMouse) root.menuUnder = null
                             onClicked: if (!parent.isHeader) cardMenu.run(modelData)
                         }
                     }

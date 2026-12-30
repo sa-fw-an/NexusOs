@@ -53,9 +53,9 @@ Scope {
         osdTimeout.restart();
     }
     Connections {
-        target: Audio.source?.audio ?? null
+        target: Audio.mic
         function onMutedChanged() {
-            const m = Audio.source?.audio?.muted ?? false;
+            const m = Audio.mic?.muted ?? false;
             root.showMessage(m ? "mic_off" : "mic", Translation.tr("Microphone"), m ? Translation.tr("Muted") : Translation.tr("On"));
         }
     }

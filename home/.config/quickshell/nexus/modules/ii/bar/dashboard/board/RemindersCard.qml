@@ -9,6 +9,7 @@ import qs.modules.common.widgets.events
 import qs.modules.ii.bar.dashboard
 import qs.modules.ii.bar.dashboard.rows
 import QtQuick
+import Quickshell
 import QtQuick.Layouts
 
 // Dashboard > Board: reminders (macOS Reminders): write it, choose when. The same list as Spotlight's "remind".
@@ -36,6 +37,10 @@ DashCard {
     }
     readonly property var events: root.visible ? CalendarEvents.upcoming(7, false) : [] // this week's, among the reminders
     readonly property var entries: Notes.reminders.map(r => ({ at: r.at * 1000, reminder: r })).concat(root.events.map(e => ({ at: e.start, event: e }))).sort((a, b) => a.at - b.at)
+    readonly property var rows: { // the second of two equal ones gets a number
+        const seen = {};
+        return root.entries.map(e => { const k = JSON.stringify(e), n = seen[k] = (seen[k] ?? 0) + 1; return n > 1 ? JSON.stringify(Object.assign({ n: n }, e)) : k; });
+    }
     function add(t) {
         const what = field.text.trim();
         if (what === "") return;
@@ -78,7 +83,38 @@ DashCard {
             visible: root.entries.length === 0 && !Notes.cancelled && field.text.trim() === ""
             text: Translation.tr("Nothing planned. Write what, then choose when.")
         }
-        RowLayout { // a cancelled one can be brought back for a few seconds
+        StyledListView {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            // rows by what they say: with a list of new objects it jumped to its top after every change
+            model: ScriptModel { values: root.rows }
+            delegate: Loader {
+                id: entry
+                required property string modelData
+                readonly property var it: JSON.parse(entry.modelData)
+                width: ListView.view.width
+                sourceComponent: entry.it.event ? eventRow : reminderRow
+                Component {
+                    id: eventRow
+                    EventLine { entry: entry.it.event }
+                }
+                Component {
+                    id: reminderRow
+                    TabRow {
+                        opens: false
+                        title: entry.it.reminder.text
+                        titleElide: Text.ElideRight
+                        detail: DateTime.untilText(entry.it.reminder.at * 1000)
+                        icon: "alarm"
+                        actionIcon: "close"
+                        actionTip: Translation.tr("Cancel reminder")
+                        onActed: Notes.cancel(entry.it.reminder)
+                    }
+                }
+            }
+        }
+        RowLayout { // a cancelled one can be brought back for a few seconds; below the list, so that no row moves under the pointer
             Layout.fillWidth: true
             visible: Notes.cancelled !== null
             StyledText {
@@ -90,35 +126,6 @@ DashCard {
                 font.pixelSize: Appearance.font.pixelSize.smallie
             }
             SettingsButton { label: Translation.tr("Undo"); onClicked: Notes.undoCancel() }
-        }
-        StyledListView {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            clip: true
-            model: root.entries
-            delegate: Loader {
-                id: entry
-                required property var modelData
-                width: ListView.view.width
-                sourceComponent: entry.modelData.event ? eventRow : reminderRow
-                Component {
-                    id: eventRow
-                    EventLine { entry: entry.modelData.event }
-                }
-                Component {
-                    id: reminderRow
-                    TabRow {
-                        opens: false
-                        title: entry.modelData.reminder.text
-                        titleElide: Text.ElideRight
-                        detail: DateTime.untilText(entry.modelData.reminder.at * 1000)
-                        icon: "alarm"
-                        actionIcon: "close"
-                        actionTip: Translation.tr("Cancel reminder")
-                        onActed: Notes.cancel(entry.modelData.reminder)
-                    }
-                }
-            }
         }
     }
 }

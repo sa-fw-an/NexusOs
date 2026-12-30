@@ -24,7 +24,7 @@ Item {
     readonly property string screenName: root.QsWindow.window?.screen?.name ?? ""
     // live visualizer only on the bar of the screen the user is on (other bars show the note), and
     // not while the card is open (its halo is the visualizer then; saves a bar redraw per frame)
-    readonly property bool liveHere: AudioLevels.active && root.screenName === ActiveScreen.name && !MediaIsland.open
+    readonly property bool liveHere: AudioLevels.active && !Appearance.reduceMotion && root.screenName === ActiveScreen.name && !MediaIsland.open
     readonly property bool toastHere: DynamicIsland.mapped && root.screenName === ActiveScreen.name && !MediaIsland.mapped
     readonly property bool cardHere: MediaIsland.mapped && MediaIsland.screenName === root.screenName
     readonly property real maxPillWidth: 320
@@ -169,7 +169,15 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton | Qt.RightButton | Qt.LeftButton
-        onPressed: event => {
+        PanelPress {
+            id: cardPress
+            open: MediaIsland.open && root.screenName === MediaIsland.screenName
+            onShow: MediaIsland.show(root.screenName)
+            onHide: MediaIsland.hide()
+        }
+        SidebarPress { id: timerPress; screenName: root.screenName }
+        onPressed: { cardPress.press(); timerPress.press(); }
+        onClicked: event => {
             if (event.button === Qt.MiddleButton) {
                 root.activePlayer?.togglePlaying();
             } else if (event.button === Qt.BackButton) {
@@ -177,8 +185,8 @@ Item {
             } else if (event.button === Qt.ForwardButton || event.button === Qt.RightButton) {
                 root.activePlayer?.next();
             } else if (event.button === Qt.LeftButton) {
-                if (MediaIsland.timerPill) GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
-                else MediaIsland.toggle(root.screenName);
+                if (MediaIsland.timerPill) timerPress.click();
+                else cardPress.click();
             }
         }
     }

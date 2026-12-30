@@ -108,6 +108,7 @@ PanelWindow {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onContainsMouseChanged: if (win.event || !containsMouse) DynamicIsland.hold = containsMouse
+            Component.onDestruction: DynamicIsland.hold = false // no leave comes when the window goes
             onClicked: { if (win.event) DynamicIsland.runAction(); else win.show(win.last); }
             Accessible.role: Accessible.Button
             Accessible.name: DateTime.time
@@ -274,7 +275,7 @@ PanelWindow {
                 spacing: 9
                 Symbol { look: look; anchors.verticalCenter: parent.verticalCenter; size: 16; fill: 1; text: Network.materialSymbol }
                 Symbol { look: look; anchors.verticalCenter: parent.verticalCenter; size: 16; fill: 1; text: controls.volumeIcon }
-                Symbol { look: look; anchors.verticalCenter: parent.verticalCenter; size: 16; fill: 1; visible: Audio.source?.audio?.muted ?? false; text: "mic_off" }
+                Symbol { look: look; anchors.verticalCenter: parent.verticalCenter; size: 16; fill: 1; visible: Audio.mic?.muted ?? false; text: "mic_off" }
                 Symbol { look: look; anchors.verticalCenter: parent.verticalCenter; size: 16; visible: BluetoothStatus.enabled; text: BluetoothStatus.connected ? "bluetooth_connected" : "bluetooth" }
                 Symbol { look: look; anchors.verticalCenter: parent.verticalCenter; size: 16; visible: Notifications.silent; text: "do_not_disturb_on" }
                 Row {

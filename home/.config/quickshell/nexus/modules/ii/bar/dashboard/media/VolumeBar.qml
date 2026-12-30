@@ -24,7 +24,7 @@ Rectangle {
         anchors.topMargin: -6
         anchors.bottomMargin: -6
         cursorShape: Qt.PointingHandCursor
-        function setAt(x) { Audio.setLevel(bar.audio, Math.max(0, Math.min(1, x / bar.width))); }
+        function setAt(x) { Audio.slide(bar.audio, Math.max(0, Math.min(1, x / bar.width))); }
         property real before: 0
         property bool wasMuted: false
         onPressed: ev => { if (pressedButtons !== Qt.LeftButton) return; before = bar.audio?.volume ?? 0; wasMuted = bar.audio?.muted ?? false; setAt(ev.x); }
@@ -46,7 +46,7 @@ Rectangle {
             if (steps === 0) return;
             wheelAcc -= steps * 120;
             const to = Math.max(0, Math.min(1, a.volume + 0.05 * steps));
-            if (steps > 0) Audio.setLevel(a, to); else a.volume = to;
+            if (steps > 0) Audio.slide(a, to); else a.volume = to;
         }
     }
 }

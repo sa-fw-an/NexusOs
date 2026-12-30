@@ -27,6 +27,8 @@ Item {
     readonly property string screenName: root.screen?.name ?? ""
     readonly property bool busy: tray.busy || root.dashHere
     readonly property bool dashHere: Dashboard.open && Dashboard.screenName === root.screenName
+    PanelPress { id: dashPress; open: root.dashHere; onShow: Dashboard.show(root.screenName); onHide: Dashboard.hide() }
+    PanelPress { id: cardPress; open: MediaIsland.open && MediaIsland.screenName === root.screenName; onShow: MediaIsland.show(root.screenName); onHide: MediaIsland.hide() }
     readonly property bool roomy: width >= 1600
     readonly property var tipSide: Config.options.bar.bottom ? Edges.Top : Edges.Bottom
     function rectOf(item: var): rect {
@@ -118,7 +120,8 @@ Item {
                 height: parent.height
                 cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-                onPressed: event => event.button === Qt.MiddleButton ? MprisController.togglePlaying() : MediaIsland.toggle(root.screenName)
+                onPressed: cardPress.press()
+                onClicked: event => event.button === Qt.MiddleButton ? MprisController.togglePlaying() : cardPress.click()
                 Accessible.role: Accessible.Button
                 Accessible.name: Translation.tr("Media controls")
             }
@@ -385,7 +388,7 @@ Item {
                 Mark { text: Network.materialSymbol }
                 Mark { visible: BluetoothStatus.available; text: BluetoothStatus.connected ? "bluetooth_connected" : BluetoothStatus.enabled ? "bluetooth" : "bluetooth_disabled" }
                 Mark { text: state.muted ? "volume_off" : "volume_up" }
-                Mark { visible: Audio.source?.audio?.muted ?? false; text: "mic_off" }
+                Mark { visible: Audio.mic?.muted ?? false; text: "mic_off" }
                 Mark {
                     visible: Notifications.silent || Notifications.unread > 0
                     text: Notifications.silent ? "notifications_paused" : "notifications_unread"
@@ -393,12 +396,12 @@ Item {
                 }
                 HyprlandXkbIndicator { anchors.verticalCenter: parent.verticalCenter; color: Appearance.colors.colOnPrimaryContainer }
             }
-            MouseArea { id: stateArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onPressed: Dashboard.toggle(root.screenName) }
+            MouseArea { id: stateArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onPressed: dashPress.press(); onClicked: dashPress.click() }
             PopupToolTip {
                 extraVisibleCondition: stateArea.containsMouse && !root.dashHere
                 anchorEdges: root.tipSide
                 text: [Network.statusText, !BluetoothStatus.available ? "" : BluetoothStatus.connected ? Translation.tr("Bluetooth connected") : BluetoothStatus.enabled ? Translation.tr("Bluetooth on") : Translation.tr("Bluetooth off"),
-                    state.muted ? Translation.tr("Sound muted") : "", Audio.source?.audio?.muted ? Translation.tr("Microphone muted") : "",
+                    state.muted ? Translation.tr("Sound muted") : "", Audio.mic?.muted ? Translation.tr("Microphone muted") : "",
                     Notifications.silent ? Notifications.dndText : Notifications.unread > 0 ? Translation.tr("%1 unread").arg(Notifications.unread) : ""].filter(s => s).join(" · ")
             }
             Accessible.role: Accessible.Button
@@ -454,7 +457,8 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onPressed: Dashboard.toggle(root.screenName)
+                onPressed: dashPress.press()
+                onClicked: dashPress.click()
                 onContainsMouseChanged: Dashboard.hint(containsMouse, root.screenName)
                 ClockWidgetPopup { hoverTarget: clockArea }
             }

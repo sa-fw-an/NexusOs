@@ -3,6 +3,7 @@ import qs
 import qs.services
 import qs.services.core
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.common.motion
 import qs.modules.ii.dock.preview
@@ -361,14 +362,14 @@ Scope {
         if (!root.iconsReady)
             return "";
         if (name?.startsWith("/"))
-            return "file://" + name;
+            return FileUtils.fileUrl(name); // "#", "?" and "%" are part of a name
         // Only icons that exist (iconPath(.., true) is "" for a missing one): the plain call draws Qt's magenta
         // squares. With nothing left DockIcon draws a symbol.
         for (const n of [name, fallback, "application-x-executable"]) {
             if (!n) continue;
             // the tinted ones have a path per tint, so a new wallpaper's icons are drawn (and only those are drawn again)
             const p = n in ThemeIcons.tinted ? "" : root.indexedIcon(n);
-            const found = p ? "file://" + p : ThemeIcons.path(n, true);
+            const found = p ? FileUtils.fileUrl(p) : ThemeIcons.path(n, true);
             if (found) return found;
         }
         return "";

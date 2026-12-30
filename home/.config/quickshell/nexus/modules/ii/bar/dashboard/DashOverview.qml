@@ -223,7 +223,7 @@ Item {
                         mutable: true
                         muted: Audio.sink?.audio?.muted ?? false
                         value: Math.min(1, Audio.sink?.audio?.volume ?? 0)
-                        onMoved: v => { Audio.setLevel(Audio.sink?.audio, v); }
+                        onMoved: v => { Audio.slide(Audio.sink?.audio, v); }
                         onIconClicked: Audio.toggleMute()
                     }
                     Item { Layout.fillWidth: true }
@@ -239,12 +239,12 @@ Item {
                     Item { Layout.fillWidth: true }
                     DashVSlider {
                         Layout.fillHeight: true
-                        icon: (Audio.source?.audio?.muted ?? false) ? "mic_off" : "mic"
+                        icon: (Audio.mic?.muted ?? false) ? "mic_off" : "mic"
                         label: Translation.tr("Mic")
                         mutable: true
-                        muted: Audio.source?.audio?.muted ?? false
-                        value: Math.min(1, Audio.source?.audio?.volume ?? 0)
-                        onMoved: v => { if (Audio.source?.audio) Audio.source.audio.volume = v; }
+                        muted: Audio.mic?.muted ?? false
+                        value: Math.min(1, Audio.mic?.volume ?? 0)
+                        onMoved: v => { if (Audio.mic) Audio.mic.volume = v; }
                         onIconClicked: Audio.toggleMicMute()
                     }
                     Item { Layout.fillWidth: true }
@@ -982,12 +982,12 @@ Item {
                         readonly property string body: (nrow.n?.body ?? "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim()
                         readonly property string icon: {
                             const n = nrow.n, a = n?.appIcon ?? "";
-                            if (a.startsWith("/") || a.startsWith("file:")) return a.startsWith("/") ? "file://" + a : a;
+                            if (a.startsWith("/") || a.startsWith("file:")) return a.startsWith("/") ? FileUtils.fileUrl(a) : a;
                             const hint = (n?.image ?? "").startsWith("image://icon/") ? decodeURIComponent(n.image.slice(13).split("?")[0]) : "";
                             const names = [a.startsWith("material:") ? "" : a, hint, hint ? (DesktopEntries.heuristicLookup(hint)?.icon ?? "") : "", DesktopEntries.heuristicLookup(n?.appName ?? "")?.icon ?? ""];
                             for (const nm of names) {
                                 if (!nm) continue;
-                                if (nm.startsWith("/")) return "file://" + nm;
+                                if (nm.startsWith("/")) return FileUtils.fileUrl(nm);
                                 const p = ThemeIcons.path(nm, true);
                                 if (p) return p;
                             }

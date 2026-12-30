@@ -96,13 +96,12 @@ Item { // Bar content region
         height: middleSection.y
         width: Appearance.sizes.verticalBarWidth
 
-        onScrollDown: Brightness.decreaseBrightness()
-        onScrollUp: Brightness.increaseBrightness()
+        onScrollDown: Brightness.decreaseBrightness(root.brightnessMonitor) // this bar's screen
+        onScrollUp: Brightness.increaseBrightness(root.brightnessMonitor)
         onMovedAway: GlobalStates.osdBrightnessOpen = false
-        onPressed: event => {
-            if (event.button === Qt.LeftButton)
-                GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen;
-        }
+        Bar.SidebarPress { id: leftPress; left: true; screenName: root.screen?.name ?? "" }
+        onPressed: leftPress.press()
+        onClicked: leftPress.click()
 
         ColumnLayout { // Content
             id: topSectionColumnLayout
@@ -227,11 +226,9 @@ Item { // Bar content region
         onScrollDown: Audio.decrementVolume();
         onScrollUp: Audio.incrementVolume();
         onMovedAway: GlobalStates.osdVolumeOpen = false;
-        onPressed: event => {
-            if (event.button === Qt.LeftButton) {
-                GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
-            }
-        }
+        Bar.SidebarPress { id: rightPress; screenName: root.screen?.name ?? "" }
+        onPressed: rightPress.press()
+        onClicked: rightPress.click()
 
         ColumnLayout {
             id: bottomSectionColumnLayout
@@ -323,9 +320,8 @@ Item { // Bar content region
                     animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
                 }
 
-                onPressed: {
-                    GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
-                }
+                downAction: () => rightPress.press()
+                onClicked: rightPress.click()
 
                 ColumnLayout {
                     id: indicatorsColumnLayout
@@ -359,7 +355,7 @@ Item { // Bar content region
                     Revealer {
                         vertical: true
                         id: micIcon
-                        reveal: Audio.source?.audio?.muted ?? false
+                        reveal: Audio.mic?.muted ?? false
                         Layout.fillWidth: true
                         Layout.bottomMargin: reveal ? indicatorsColumnLayout.realSpacing : 0
                         Behavior on Layout.bottomMargin {

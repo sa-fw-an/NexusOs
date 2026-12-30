@@ -39,6 +39,13 @@ Item { // Bar content region
         if (Dashboard.rightSidebarOn) GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
         else Dashboard.toggle(root.screen?.name ?? "");
     }
+    SidebarPress { id: panelPress; screenName: root.screen?.name ?? "" }
+    PanelPress { // the clock: always the Dashboard
+        id: clockPress
+        open: root.dashHere
+        onShow: Dashboard.show(root.screen?.name ?? "")
+        onHide: Dashboard.hide()
+    }
     // ---- who gives way when the bar is full: room/BarRoom.js decides, here is what everything needs. The order used to hang on
     // the width of the screen alone, so whatever came on top (Do not disturb, a recording, tray icons) was pushed over its neighbour.
     // Right of the workspaces, in this order: tray icons go behind their arrow, the tool buttons, the date, the weather, the
@@ -277,7 +284,8 @@ Item { // Bar content region
             implicitHeight: rightCenterGroupContent.implicitHeight
 
             cursorShape: Qt.PointingHandCursor
-            onPressed: root.togglePanel() // on this bar's screen
+            onPressed: panelPress.press()
+            onClicked: panelPress.click() // on this bar's screen
             // the busiest click target gets the shared hover / press layer (caelestia StateLayer).
             // A passive HoverHandler: it never takes hover from the clock's own popup MouseArea.
             HoverHandler { id: clockGroupHover }
@@ -304,7 +312,8 @@ Item { // Bar content region
                         anchors.fill: parent
                         z: 10
                         cursorShape: Qt.PointingHandCursor
-                        onPressed: Dashboard.toggle(root.screen?.name ?? "")
+                        onPressed: clockPress.press()
+                        onClicked: clockPress.click()
                     }
                 }
 
@@ -351,9 +360,8 @@ Item { // Bar content region
         onScrollDown: Audio.decrementVolume();
         onScrollUp: Audio.incrementVolume();
         onMovedAway: GlobalStates.osdVolumeOpen = false;
-        onPressed: event => {
-            if (event.button === Qt.LeftButton) root.togglePanel(); 
-        }
+        onPressed: panelPress.press()
+        onClicked: panelPress.click()
 
         // Visual content
         ScrollHint {
@@ -395,7 +403,8 @@ Item { // Bar content region
                     animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
                 }
 
-                onPressed: root.togglePanel() 
+                downAction: () => panelPress.press()
+                onClicked: panelPress.click()
                 // the status button read as an unnamed button in Orca; its words are the hover tip's
                 Accessible.name: Translation.tr("Quick settings")
                 Accessible.description: statusTip.text
@@ -414,7 +423,7 @@ Item { // Bar content region
                             p.push(BluetoothStatus.connected ? Translation.tr("Bluetooth connected")
                                 : BluetoothStatus.enabled ? Translation.tr("Bluetooth on") : Translation.tr("Bluetooth off"));
                         if (Audio.sink?.audio?.muted ?? false) p.push(Translation.tr("Sound muted"));
-                        if (Audio.source?.audio?.muted ?? false) p.push(Translation.tr("Microphone muted"));
+                        if (Audio.mic?.muted ?? false) p.push(Translation.tr("Microphone muted"));
                         if (Notifications.silent) p.push(Notifications.dndText);
                         else if (Notifications.unread > 0) p.push(Translation.tr("%1 unread").arg(Notifications.unread));
                         return p.join(" · ");
@@ -428,7 +437,7 @@ Item { // Bar content region
                     // how wide the button will be when everything that is moving has arrived
                     function target(tight: bool): real {
                         const icon = networkIcon.implicitWidth;
-                        const w = [Audio.sink?.audio?.muted ? icon : 0, Audio.source?.audio?.muted ? icon : 0, xkbIndicator.active ? xkbIndicator.implicitWidth : 0,
+                        const w = [Audio.sink?.audio?.muted ? icon : 0, Audio.mic?.muted ? icon : 0, xkbIndicator.active ? xkbIndicator.implicitWidth : 0,
                             Notifications.silent || Notifications.unread > 0 ? notificationUnreadCount.implicitWidth : 0,
                             heartbeat.known ? 16 : 0, icon, BluetoothStatus.available ? bluetoothIcon.implicitWidth : 0].filter(x => x > 0);
                         return w.reduce((a, b) => a + b, 0) + (w.length - 1) * (tight ? 8 : 16) + 10 * 2;
@@ -456,7 +465,7 @@ Item { // Bar content region
                     Revealer {
                         id: micIcon
                         readonly property bool wanted: reveal
-                        reveal: Audio.source?.audio?.muted ?? false
+                        reveal: Audio.mic?.muted ?? false
                         Layout.fillHeight: true
                         property real beside: reveal ? 1 : 0
                         Layout.rightMargin: beside * indicatorsRowLayout.realSpacing

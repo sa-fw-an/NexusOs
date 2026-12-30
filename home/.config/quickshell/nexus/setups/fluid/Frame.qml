@@ -103,9 +103,9 @@ Scope {
     }
     Connections { target: Audio; function onSinkProtectionTriggered(reason) { root.showOsd({ icon: "dangerous", title: reason, value: "", error: true }); } }
     Connections {
-        target: Audio.source?.audio ?? null
+        target: Audio.mic
         function onMutedChanged() {
-            const muted = Audio.source?.audio?.muted ?? false;
+            const muted = Audio.mic?.muted ?? false;
             root.say(muted ? "mic_off" : "mic", Translation.tr("Microphone"), muted ? Translation.tr("Muted") : Translation.tr("On"));
         }
     }

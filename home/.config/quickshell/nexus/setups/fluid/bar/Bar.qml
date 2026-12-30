@@ -220,7 +220,7 @@ Item {
                 }
                 StatusIcon {
                     popout: "audio"
-                    visible: Audio.source?.audio?.muted ?? false
+                    visible: Audio.mic?.muted ?? false
                     symbol: "mic_off"
                     onClicked: Audio.toggleMicMute()
                 }

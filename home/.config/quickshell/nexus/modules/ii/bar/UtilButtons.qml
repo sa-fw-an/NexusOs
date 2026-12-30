@@ -6,7 +6,6 @@ import qs.modules.common.motion
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import qs.modules.common.act
 
@@ -103,7 +102,7 @@ Item {
                 MaterialSymbol {
                     horizontalAlignment: Qt.AlignHCenter
                     fill: 0
-                    text: Pipewire.defaultAudioSource?.audio?.muted ? "mic_off" : "mic"
+                    text: Audio.mic?.muted ? "mic_off" : "mic"
                     iconSize: Appearance.font.pixelSize.large
                     color: Appearance.colors.colOnLayer2
                 }

@@ -144,6 +144,7 @@ PanelWindow {
 
         HoverHandler {
             onHoveredChanged: DynamicIsland.hold = hovered
+            Component.onDestruction: DynamicIsland.hold = false // no leave comes when the window goes
         }
         // the capsule can always be dismissed without acting (NotificationCard: middle click +
         // swipe; DMS DIslandSurface handles Left/Right separately): middle or right click dismisses, a
@@ -330,7 +331,7 @@ PanelWindow {
                     handleColor: "transparent" // cookie thumb below (clock family), as SettingsSliderRow
                     onMoved: {
                         const k = DynamicIsland.current?.kind;
-                        if (k === "volume" && Audio.sink?.audio) Audio.setLevel(Audio.sink.audio, capSlider.value);
+                        if (k === "volume" && Audio.sink?.audio) Audio.slide(Audio.sink.audio, capSlider.value);
                         else if (k === "brightness") {
                             const m = Brightness.getMonitorForScreen(win.screen);
                             const mon = m?.available ? m : Brightness.monitors.find(x => x.internal);
@@ -341,7 +342,7 @@ PanelWindow {
                         shape: MaterialShape.Shape.Cookie9Sided
                         implicitSize: capSlider.pressed ? 18 : 14
                         color: win.colStrong
-                        x: capSlider.leftPadding + capSlider.visualPosition * capSlider.effectiveDraggingWidth - width / 2
+                        x: capSlider.leftPadding + capSlider.shownPosition * capSlider.effectiveDraggingWidth - width / 2
                         y: (capSlider.height - height) / 2
                         Behavior on implicitSize {
                             Anim { type: Anim.StandardSmall }

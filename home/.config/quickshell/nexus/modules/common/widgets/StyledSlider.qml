@@ -86,8 +86,7 @@ Slider {
             const now = Date.now(), base = now - at < 400 ? goal : root.value;
             at = now;
             goal = Math.max(root.from, Math.min(root.to, base + dir * step));
-            // The slider's own way, as keys and drags go. "root.value = ..." went through the Behavior below, so moved() told
-            // the value of the notch before, and it cut the binding to the real value.
+            // The slider's own way, as keys and drags go. "root.value = ..." would cut the binding to the real value.
             const d = goal - root.value, s = root.stepSize;
             if (d !== 0) {
                 root.stepSize = Math.abs(d);
@@ -100,10 +99,15 @@ Slider {
 
     GiveUp { id: giveUp; slider: root } // Esc or a right click while it is dragged
 
-    Behavior on value { // This makes the adjusted value (like volume) shift smoothly
-        enabled: !giveUp.on
-        SmoothedAnimation {
-            velocity: Appearance.animation.elementMoveFast.velocity
+    // What is drawn. `value` itself always tells the truth; a change from elsewhere (keys, wheel, another app) glides to its
+    // place, the finger is followed at once. Overlaid thumbs use this too.
+    property real shownPosition: root.visualPosition
+    Behavior on shownPosition {
+        enabled: root.visible && !root.pressed && !giveUp.on && !Appearance.reduceMotion
+        NumberAnimation {
+            duration: Appearance.animation.elementMoveFast.duration
+            easing.type: Appearance.animation.elementMoveFast.type
+            easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
         }
     }
 
@@ -119,7 +123,7 @@ Slider {
         width: root.trackDotSize
         height: root.trackDotSize
         radius: Appearance.rounding.full
-        color: normalizedValue > root.visualPosition ? root.dotColor : root.dotColorHighlighted
+        color: normalizedValue > root.shownPosition ? root.dotColor : root.dotColorHighlighted
 
         Behavior on color {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
@@ -139,9 +143,9 @@ Slider {
         width: root.width
         implicitHeight: trackWidth
         property var normalized: root.dividerValues.map(v => (v - root.from) / (root.to - root.from))
-        property var filtered: normalized.filter(v => Math.abs(v - root.visualPosition) * effectiveDraggingWidth > handleMargins + handleWidth / 2 - dividerMargins)
-        property var leftValues: [0, ...filtered.filter(v => v < root.visualPosition), root.visualPosition]
-        property var rightValues: [root.visualPosition, ...filtered.filter(v => v > root.visualPosition), 1]
+        property var filtered: normalized.filter(v => Math.abs(v - root.shownPosition) * effectiveDraggingWidth > handleMargins + handleWidth / 2 - dividerMargins)
+        property var leftValues: [0, ...filtered.filter(v => v < root.shownPosition), root.shownPosition]
+        property var rightValues: [root.shownPosition, ...filtered.filter(v => v > root.shownPosition), 1]
         property var leftWidths: leftValues.map((v, i, a) => a[i + 1] - v).slice(0, -1)
         property var rightWidths: rightValues.map((v, i, a) => a[i + 1] - v).slice(0, -1)
 
@@ -190,7 +194,7 @@ Slider {
                     height: root.trackWidth
                     Connections {
                         target: root
-                        function onValueChanged() { wavyFill.requestPaint(); }
+                        function onShownPositionChanged() { wavyFill.requestPaint(); }
                         function onHighlightColorChanged() { wavyFill.requestPaint(); }
                     }
                     FrameAnimation {
@@ -239,7 +243,7 @@ Slider {
 
         implicitWidth: root.handleWidth
         implicitHeight: root.handleHeight
-        x: root.leftPadding + (root.visualPosition * root.effectiveDraggingWidth) - (root.handleWidth / 2)
+        x: root.leftPadding + (root.shownPosition * root.effectiveDraggingWidth) - (root.handleWidth / 2)
         anchors.verticalCenter: parent.verticalCenter
         radius: Appearance.rounding.full
         color: root.handleColor

@@ -47,30 +47,32 @@ SettingsPage {
     component VolumeRow: SettingsSliderRow {
         id: vrow
         property var node
+        property var audio: node?.audio ?? null
         property real maxVolume: 1
         from: 0
         to: maxVolume
         fromLabel: ""
         toLabel: ""
         formatValue: v => `${Math.round(v * 100)}%`
-        value: node?.audio?.volume ?? 0
-        onMoved: v => { if (vrow.node?.isSink) Audio.setLevel(vrow.node.audio, v); else if (vrow.node?.audio) vrow.node.audio.volume = v; }
+        value: audio?.volume ?? 0
+        onMoved: v => { if (vrow.node?.isSink) Audio.setLevel(vrow.audio, v); else if (vrow.audio) vrow.audio.volume = v; }
         control: [
             StyledText {
-                text: `${Math.round((vrow.node?.audio?.volume ?? 0) * 100)}%`
+                text: `${Math.round((vrow.audio?.volume ?? 0) * 100)}%`
                 font.pixelSize: Appearance.font.pixelSize.smallie
                 color: Appearance.colors.colSubtext
             },
-            MuteButton { node: vrow.node }
+            MuteButton { audio: vrow.audio }
         ]
     }
 
     component MuteButton: SettingsButton {
         property var node
-        readonly property bool muted: node?.audio?.muted ?? false
+        property var audio: node?.audio ?? null
+        readonly property bool muted: audio?.muted ?? false
         label: muted ? Translation.tr("Unmute") : Translation.tr("Mute")
         implicitWidth: 84
-        onClicked: if (node?.audio) node.audio.muted = !node.audio.muted
+        onClicked: if (audio) audio.muted = !audio.muted
     }
 
     SettingsGroup {
@@ -144,6 +146,7 @@ SettingsPage {
             visible: !!page.source
             title: Translation.tr("Input volume")
             node: page.source
+            audio: Audio.mic // also for a microphone made by a program
             maxVolume: Config.options.audio.overAmplify ? 1.5 : 1 // as the output: 100 % is the end of the slider
             defaultValue: 1
         }

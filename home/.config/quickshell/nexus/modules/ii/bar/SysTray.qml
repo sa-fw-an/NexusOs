@@ -91,7 +91,14 @@ Item {
             toggled: root.trayOverflowOpen
             property bool containsMouse: hovered
 
-            downAction: () => root.trayOverflowOpen = !root.trayOverflowOpen
+            PanelPress {
+                id: overflowPress
+                open: root.trayOverflowOpen
+                onShow: root.trayOverflowOpen = true
+                onHide: root.trayOverflowOpen = false
+            }
+            downAction: () => overflowPress.press()
+            onClicked: overflowPress.click()
 
             Layout.fillHeight: !root.vertical
             Layout.fillWidth: root.vertical

@@ -9,7 +9,7 @@ import "../theme"
 Capsule {
     id: root
 
-    visible: Recording.active || ScreenShare.shown || layout.active || (Audio.source?.audio?.muted ?? false) || Updates.count > 0
+    visible: Recording.active || ScreenShare.shown || layout.active || (Audio.mic?.muted ?? false) || Updates.count > 0
 
     Chip {
         visible: Recording.active
@@ -29,7 +29,7 @@ Capsule {
     }
 
     Chip {
-        visible: Audio.source?.audio?.muted ?? false
+        visible: Audio.mic?.muted ?? false
         glyph: "󰍭"
         tint: Theme.indicatorWarn
         tip: Tr.t("Microphone muted")

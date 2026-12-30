@@ -192,9 +192,9 @@ Item {
         Tile {
             icon: on ? "mic" : "mic_off"
             title: Translation.tr("Microphone")
-            subtitle: !Audio.source ? Translation.tr("No microphone") : on ? Translation.tr("On") : Translation.tr("Muted")
-            enabled: Audio.source !== null
-            on: !(Audio.source?.audio?.muted ?? true)
+            subtitle: !Audio.source ? Translation.tr("No microphone") : !Audio.mic ? Translation.tr("Unknown") : on ? Translation.tr("On") : Translation.tr("Muted")
+            enabled: Audio.mic !== null
+            on: !(Audio.mic?.muted ?? true)
             onClicked: Audio.toggleMicMute()
         }
     }

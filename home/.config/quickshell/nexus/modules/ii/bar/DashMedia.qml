@@ -75,7 +75,7 @@ Item {
                     }
                     RowLayout { // the volume of the device in use (GNOME Settings Sound, DankMaterialShell AudioTab)
                         id: devVolume
-                        readonly property var audio: (devCard.modelData.sink ? Audio.sink : Audio.source)?.audio ?? null
+                        readonly property var audio: devCard.modelData.sink ? Audio.sink?.audio ?? null : Audio.mic
                         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                         height: 28
                         visible: devCard.devices.length > 0 && devVolume.audio !== null
@@ -112,7 +112,7 @@ Item {
                             width: ListView.view.width
                             height: Appearance.sizes.fieldHeight
                             radius: Appearance.rounding.verysmall
-                            color: dev.current ? Appearance.colors.colCurrent : devMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
+                            color: dev.current ? Appearance.colors.colCurrent : devMouse.containsPress ? Appearance.colors.colLayer1Active : devMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
                             RowLayout {
                                 anchors.fill: parent
                                 anchors.leftMargin: Appearance.spacing.m
@@ -174,6 +174,7 @@ Item {
                                 activeFocusOnTab: true
                                 Keys.onPressed: event => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key)) { muteBtn.flip(); event.accepted = true; } }
                                 FocusRing { show: muteBtn.activeFocus }
+                                HoverLayer { anchors.margins: -4; radius: Appearance.rounding.verysmall; hovered: muteMouse.containsMouse; pressed: muteMouse.pressed }
                                 text: muted ? "volume_off" : "volume_up"
                                 iconSize: 16
                                 color: muted ? Appearance.colors.colError : Appearance.colors.colOnSurfaceVariant

@@ -44,7 +44,9 @@ MouseArea {
         hovered: root.containsMouse
         pressed: root.pressed
     }
-    onPressed: (event) => {
+    property bool menuWasOpen: false // a press beside the menu can close it before the click comes
+    onPressed: root.menuWasOpen = menu.active
+    onClicked: (event) => {
         switch (event.button) {
         case Qt.MiddleButton:
             item.secondaryActivate();
@@ -53,14 +55,11 @@ MouseArea {
             if (!(item.onlyMenu && item.hasMenu)) { item.activate(); break; }
             // menu-only item: fall through to the menu
         case Qt.RightButton:
-            if (item.hasMenu)
-                if (menu.active && menu.item && typeof menu.item.close === "function")
-                    menu.item.close();
-                else 
-                    menu.open();
+            if (!item.hasMenu) break;
+            if (menu.active) menu.item?.close();
+            else if (!root.menuWasOpen) menu.open();
             break;
         }
-        event.accepted = true;
     }
     onEntered: {
         tooltip.text = TrayService.getTooltipForItem(root.item);

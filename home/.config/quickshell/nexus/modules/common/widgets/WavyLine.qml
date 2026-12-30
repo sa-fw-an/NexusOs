@@ -8,6 +8,7 @@ Canvas {
     property color color: Appearance?.colors.colPrimary ?? "#685496"
     property real lineWidth: 4
     property real fullLength: width
+    property real phase: 0 // stands still with Reduce motion, however often it is painted
 
     onPaint: {
         var ctx = getContext("2d");
@@ -15,7 +16,8 @@ Canvas {
 
         var amplitude = root.lineWidth * root.amplitudeMultiplier;
         var frequency = root.frequency;
-        var phase = Date.now() / 400.0;
+        if (!Appearance.reduceMotion) root.phase = Date.now() / 400.0;
+        var phase = root.phase;
         var centerY = height / 2;
 
         ctx.strokeStyle = root.color;

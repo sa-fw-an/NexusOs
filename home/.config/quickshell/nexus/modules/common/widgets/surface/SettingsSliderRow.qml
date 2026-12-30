@@ -73,9 +73,9 @@ SettingsRow {
                 shape: MaterialShape.Shape.Cookie9Sided
                 implicitSize: slider.pressed ? 26 : 22
                 color: Appearance.colors.colPrimary
-                x: slider.leftPadding + slider.visualPosition * slider.effectiveDraggingWidth - width / 2
+                x: slider.leftPadding + slider.shownPosition * slider.effectiveDraggingWidth - width / 2
                 y: (slider.height - height) / 2
-                rotation: slider.visualPosition * 120
+                rotation: slider.shownPosition * 120
                 Behavior on implicitSize {
                     Anim { type: Anim.StandardSmall }
                 }

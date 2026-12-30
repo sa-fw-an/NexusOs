@@ -26,7 +26,7 @@ QtObject {
           go: () => Notifications.silent = !Notifications.silent },
         { icon: "nightlight", name: Translation.tr("Night light"), state: root.word(Hyprsunset.temperatureActive), on: Hyprsunset.temperatureActive, go: () => Hyprsunset.toggleTemperature() },
         { icon: "coffee", name: Translation.tr("Keep awake"), state: root.word(Idle.inhibit), on: Idle.inhibit, go: () => Idle.toggleInhibit() },
-        { icon: Audio.source?.audio?.muted ?? true ? "mic_off" : "mic", name: Translation.tr("Microphone"), state: root.word(!(Audio.source?.audio?.muted ?? true)),
-          on: !(Audio.source?.audio?.muted ?? true), ready: Audio.source !== null, go: () => Audio.toggleMicMute() }
+        { icon: Audio.mic?.muted ?? true ? "mic_off" : "mic", name: Translation.tr("Microphone"), state: root.word(!(Audio.mic?.muted ?? true)),
+          on: !(Audio.mic?.muted ?? true), ready: Audio.source !== null, go: () => Audio.toggleMicMute() }
     ]
 }

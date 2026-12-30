@@ -4,8 +4,8 @@ import qs.services
 QuickToggleModel {
     name: Translation.tr("Audio input")
     statusText: !Audio.source ? Translation.tr("No microphone") : toggled ? Translation.tr("Enabled") : Translation.tr("Muted")
-    toggled: !(Audio.source?.audio?.muted ?? true)
-    icon: Audio.source?.audio?.muted ?? true ? "mic_off" : "mic"
+    toggled: !(Audio.mic?.muted ?? true)
+    icon: Audio.mic?.muted ?? true ? "mic_off" : "mic"
     mainAction: () => {
         Audio.toggleMicMute()
     }

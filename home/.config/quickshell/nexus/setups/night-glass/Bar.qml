@@ -185,7 +185,7 @@ Scope {
                                 spacing: 11
                                 Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 18; text: Network.ethernet ? "lan" : Network.wifiEnabled && Network.wifiName ? "wifi" : "wifi_off" }
                                 Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 18; text: controls.muted || controls.volume <= 0 ? "volume_mute" : controls.volume < 0.5 ? "volume_down" : "volume_up" }
-                                Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 18; visible: Audio.source?.audio?.muted ?? false; text: "mic_off" }
+                                Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 18; visible: Audio.mic?.muted ?? false; text: "mic_off" }
                                 Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 18; visible: BluetoothStatus.enabled; text: BluetoothStatus.connected ? "bluetooth_connected" : "bluetooth" }
                                 Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 18; visible: Notifications.silent; text: "moon" }
                                 Column {

@@ -15,6 +15,9 @@ Singleton {
     property bool ready: Pipewire.defaultAudioSink?.ready ?? false
     property PwNode sink: Pipewire.defaultAudioSink
     property PwNode source: Pipewire.defaultAudioSource
+    // volume and mute of the microphone in use; null when there is none or it is not read yet. Not source.audio: that is empty for one made by a program
+    readonly property var mic: root.source?.audio ?? (programMic.known ? programMic.audio : null)
+    ProgramMic { id: programMic; on: root.source !== null && root.source.ready && !root.source.audio; node: root.source?.name ?? "" }
     readonly property real hardMaxValue: 2.00 // Upper limit, whatever is asked for
     property string audioTheme: Config.options.sounds.theme
     property real value: sink?.audio?.volume ?? 0
@@ -43,7 +46,10 @@ Singleton {
     readonly property list<var> outputAppNodes: root.appNodes(true)
     readonly property list<var> inputAppNodes: root.appNodes(false)
     readonly property list<var> outputDevices: root.devices(true)
-    readonly property list<var> inputDevices: root.devices(false)
+    readonly property list<var> inputDevices: { // with the one in use, also when a program makes it
+        const l = root.devices(false);
+        return programMic.on && !l.includes(root.source) ? l.concat([root.source]) : l;
+    }
 
     // Signals
     signal sinkProtectionTriggered(string reason);
@@ -57,13 +63,15 @@ Singleton {
         if (value > 0 && audio.muted) audio.muted = false;
         audio.volume = value;
     }
+    // from a slider that ends at 100 %: its end does not turn a louder one (over-amplification) down
+    function slide(audio, value) { root.setLevel(audio, value >= 1 ? Math.max(1, audio?.volume ?? 1) : value); }
     function toggleMute() {
         const a = root.sink?.audio;
         if (a) a.muted = !a.muted;
     }
 
     function toggleMicMute() {
-        const a = root.source?.audio;
+        const a = root.mic;
         if (a) a.muted = !a.muted;
     }
 
@@ -72,8 +80,7 @@ Singleton {
         const a = root.sink?.audio;
         if (!a || isNaN(a.volume)) return;
         const step = a.volume < 0.1 ? 0.01 : 0.02;
-        if (a.volume >= root.volumeCeiling) return;
-        a.volume = Math.min(root.volumeCeiling, a.volume + step);
+        root.setLevel(a, Math.max(a.volume, Math.min(root.volumeCeiling, a.volume + step))); // heard again, as with the volume key
     }
 
     function decrementVolume() {

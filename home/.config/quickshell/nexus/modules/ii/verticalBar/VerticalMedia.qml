@@ -30,7 +30,14 @@ MouseArea {
     acceptedButtons: Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton | Qt.RightButton | Qt.LeftButton
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
     cursorShape: Qt.PointingHandCursor
-    onPressed: (event) => {
+    Bar.PanelPress {
+        id: panelPress
+        open: GlobalStates.mediaControlsOpen
+        onShow: GlobalStates.mediaControlsOpen = true
+        onHide: GlobalStates.mediaControlsOpen = false
+    }
+    onPressed: panelPress.press()
+    onClicked: (event) => {
         if (event.button === Qt.MiddleButton) {
             activePlayer?.togglePlaying();
         } else if (event.button === Qt.BackButton) {
@@ -38,7 +45,7 @@ MouseArea {
         } else if (event.button === Qt.ForwardButton || event.button === Qt.RightButton) {
             activePlayer?.next();
         } else if (event.button === Qt.LeftButton) {
-            GlobalStates.mediaControlsOpen = !GlobalStates.mediaControlsOpen
+            panelPress.click();
         }
     }
 

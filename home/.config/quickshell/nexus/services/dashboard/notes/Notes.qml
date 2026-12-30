@@ -53,7 +53,11 @@ Singleton {
     readonly property string tool: `${root.home}/.local/bin/nexus-reminder`
     function refresh() { lister.running = true; } // while it runs: once more afterwards
     function remind(at, what) { root.queue([root.tool, "add", `@${Math.round(at / 1000)}`, what]); root.cancelled = null; }
-    function cancel(r) { root.queue([root.tool, "cancel", r.id]); root.cancelled = r; undoTimer.restart(); }
+    function cancel(r) { // gone at once: when the list answered later, the rows moved up under the next click
+        root.queue([root.tool, "cancel", r.id]);
+        root.reminders = root.reminders.filter(x => x.id !== r.id);
+        root.cancelled = r; undoTimer.restart();
+    }
     function undoCancel() { const r = root.cancelled; if (r) root.remind(r.at * 1000, r.text); }
     Timer { id: undoTimer; interval: 6000; onTriggered: root.cancelled = null }
     property var jobs: []
@@ -71,6 +75,7 @@ Singleton {
         command: [root.tool, "list", "--json"]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (worker.running || root.jobs.length > 0) return; // read before the change; it is read again after it
                 let l = [];
                 try { l = JSON.parse(text); } catch (e) {}
                 root.reminders = l;

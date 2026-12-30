@@ -61,6 +61,8 @@ Singleton {
         }
         if (root.suppressed && ev.priority < 85) return; // not worth replaying later
         const cur = root.current;
+        // the ticks of a running download leave "Downloaded · Open" of another one its time
+        if (ev.value === -2 && [cur, ...root.queue].some(e => e && e.kind === ev.kind && e.value !== -2)) return;
         if (cur && cur.kind === ev.kind) { // same kind: update in place
             if (ev.kind === "notification") ev.more = (cur.more ?? 0) + (Date.now() - root.shownAt < 1500 ? 1 : 0); // the ones nobody could read; they are in the list
             root.current = ev;
@@ -169,10 +171,10 @@ Singleton {
     // caelestia modules/osd (microphone OSD) and noctalia Modules/OSD (InputVolume + LockKey types):
     // the keys that had no transient feedback get a short capsule like volume / brightness.
     Connections {
-        target: Audio.source?.audio ?? null
+        target: Audio.mic
         function onMutedChanged() {
             if (!root.armed || !root.ownsOsd) return;
-            const m = Audio.source?.audio?.muted ?? false;
+            const m = Audio.mic?.muted ?? false;
             root.post({ kind: "mic", priority: 100, duration: 1600, accent: m ? "error" : "primary",
                 icon: m ? "mic_off" : "mic", title: Translation.tr("Microphone"),
                 subtitle: m ? Translation.tr("Muted") : Translation.tr("On") });

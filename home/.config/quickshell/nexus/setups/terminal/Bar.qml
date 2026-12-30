@@ -136,7 +136,7 @@ Scope {
                     readonly property bool line: (e?.value ?? -1) >= 0 && (e.value < 1 || !!e.slider)
                     width: words.width + 4 * Tui.cw; height: parent.height - 1
                     color: hover.containsMouse ? Tui.hover : "transparent"
-                    MouseArea { id: hover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onContainsMouseChanged: DynamicIsland.hold = containsMouse; onClicked: DynamicIsland.runAction() }
+                    MouseArea { id: hover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onContainsMouseChanged: DynamicIsland.hold = containsMouse; Component.onDestruction: DynamicIsland.hold = false; onClicked: DynamicIsland.runAction() }
                     Row {
                         id: words
                         anchors.centerIn: parent
@@ -193,7 +193,7 @@ Scope {
                         Accessible.name: Translation.tr("Volume")
                     }
                     Sep { visible: noMic.visible }
-                    Do { id: noMic; visible: Audio.source?.audio?.muted ?? false; anchors.verticalCenter: parent.verticalCenter; boxed: false; say: "mic off"; name: Translation.tr("Microphone muted"); onPressed: Audio.toggleMicMute() }
+                    Do { id: noMic; visible: Audio.mic?.muted ?? false; anchors.verticalCenter: parent.verticalCenter; boxed: false; say: "mic off"; name: Translation.tr("Microphone muted"); onPressed: Audio.toggleMicMute() }
                     Sep { visible: BluetoothStatus.enabled }
                     Do { visible: BluetoothStatus.enabled; anchors.verticalCenter: parent.verticalCenter; boxed: false; say: "bt " + (BluetoothStatus.connected ? "+" : "-"); name: Translation.tr("Bluetooth"); onPressed: Dashboard.toggle(win.output) }
                     Sep { visible: Battery.available }

@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs
 import qs.services
 import qs.services.assistant
@@ -25,9 +26,9 @@ RippleButton {
     colRippleToggled: Appearance.colors.colSecondaryContainerActive
     toggled: GlobalStates.sidebarLeftOpen
 
-    onPressed: {
-        GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen;
-    }
+    SidebarPress { id: panelPress; left: true; screenName: root.QsWindow.window?.screen?.name ?? "" }
+    downAction: () => panelPress.press()
+    onClicked: panelPress.click()
 
     Connections {
         target: Ai

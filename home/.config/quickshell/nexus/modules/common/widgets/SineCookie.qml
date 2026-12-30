@@ -19,7 +19,7 @@ Item {
     property real shapeRotation: 0
 
     Loader {
-        active: constantlyRotate
+        active: root.constantlyRotate && !Appearance.reduceMotion
         sourceComponent: FrameAnimation {
             running: true
             onTriggered: {

@@ -103,9 +103,9 @@ Singleton {
     readonly property bool playerVolume: !!root.player && root.player.volumeSupported && root.player.canControl
     readonly property real volume: root.playerVolume ? root.player.volume : (Audio.sink?.audio?.volume ?? 0)
     function setVolume(v) {
-        v = Math.max(0, Math.min(1, v));
+        v = Math.max(0, Math.min(root.playerVolume ? 1 : Math.max(Audio.volumeCeiling, root.volume), v));
         if (root.playerVolume) root.player.volume = v;
-        else if (Audio.sink?.audio) Audio.sink.audio.volume = v;
+        else Audio.setLevel(Audio.sink?.audio, v);
     }
     function toggleMute() {
         if (root.playerVolume) {

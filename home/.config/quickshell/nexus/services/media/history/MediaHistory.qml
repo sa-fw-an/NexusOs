@@ -28,7 +28,7 @@ Singleton {
         root.list = [e].concat(root.list.filter(x => x.title !== e.title || x.artist !== e.artist)).slice(0, 30);
         root.save();
     }
-    function remove(e) { root.list = root.list.filter(x => x !== e); root.save(); }
+    function remove(e) { root.list = root.list.filter(x => x.title !== e.title || x.artist !== e.artist); root.save(); } // a row hands over a copy, never the entry itself
     function clear() { root.list = []; root.save(); }
     // back to the page or file it was played from, else the app it was played in
     function open(e) {

@@ -22,7 +22,7 @@ MouseArea {
 
     // right click refreshes quietly (it posted a "Refreshing (manually triggered)" notification each
     // time, through the deprecated injected `mouse`); a left click with no reading retries / opens the city setting
-    onPressed: (mouse) => {
+    onClicked: (mouse) => {
         if (mouse.button === Qt.RightButton) Weather.retry();
         else if (!Weather.hasData) Weather.stateAction();
     }

@@ -81,6 +81,7 @@ Item {
     readonly property color colText: Appearance.colors.colOnLayer2
     readonly property color colSub: Appearance.colors.colOnSurfaceVariant
     readonly property color colHover: ColorUtils.transparentize(Appearance.colors.colOnLayer2, 0.92)
+    readonly property color colPress: ColorUtils.transparentize(Appearance.colors.colOnLayer2, 0.84)
 
     // spacing scale: 16 outer padding, 12 between blocks, 8 inside a block
     ColumnLayout {
@@ -174,7 +175,7 @@ Item {
                             implicitHeight: Appearance.sizes.controlHeight
                             implicitWidth: startRow.named ? startIcon.width + startName.implicitWidth + 22 : Appearance.sizes.controlHeight
                             radius: Appearance.rounding.verysmall
-                            color: startMouse.pressed ? Appearance.colors.colSecondaryContainerActive
+                            color: startMouse.containsPress ? Appearance.colors.colSecondaryContainerActive
                                 : startMouse.containsMouse ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colSecondaryContainer
                             Behavior on color { CAnim { baseDuration: Appearance.animation.motion.fastEffects } }
                             MaterialSymbol {
@@ -289,7 +290,7 @@ Item {
                 Layout.fillWidth: true
                 continuous: true
                 target: MediaIsland.volume
-                onCommit: v => MediaIsland.setVolume(v)
+                onCommit: v => MediaIsland.setVolume(v >= 1 ? Math.max(1, MediaIsland.volume) : v) // the end of the slider does not turn a louder one down
             }
             StyledText {
                 Layout.preferredWidth: 38
@@ -358,7 +359,7 @@ Item {
                     Layout.fillWidth: true
                     implicitHeight: 34
                     radius: Appearance.rounding.verysmall // a menu row, not a pill
-                    color: appMouse.containsMouse ? win.colHover : "transparent"
+                    color: appMouse.containsPress ? win.colPress : appMouse.containsMouse ? win.colHover : "transparent"
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Appearance.spacing.s
@@ -446,7 +447,7 @@ Item {
     property real lvl: 0
     Connections {
         target: AudioLevels
-        enabled: win.live
+        enabled: win.live && !Appearance.reduceMotion
         function onFrame() { win.lvl += (Math.min(1, AudioLevels.level * 1.8) - win.lvl) * 0.35; }
         function onActiveChanged() { if (!AudioLevels.active) win.lvl = 0; }
     }
@@ -497,7 +498,7 @@ Item {
             // turns like a record while sound flows, stepped by the cava frames (no extra 60 fps loop)
             Connections {
                 target: AudioLevels
-                enabled: win.live && (win.player?.isPlaying ?? AudioLevels.flowing)
+                enabled: win.live && !Appearance.reduceMotion && (win.player?.isPlaying ?? AudioLevels.flowing)
                 function onFrame() { record.rotation = (record.rotation + 0.5) % 360; } // 15 fps -> 7.5 deg/s
             }
 
@@ -555,7 +556,7 @@ Item {
         implicitHeight: 26
         implicitWidth: bubbleRow.implicitWidth + 22
         radius: Appearance.rounding.verysmall // flat box, not a pill
-        color: bubble.current ? ColorUtils.transparentize(win.colAccent, 0.8) : bubbleMouse.containsMouse ? win.colHover : "transparent"
+        color: bubble.current ? ColorUtils.transparentize(win.colAccent, 0.8) : bubbleMouse.containsPress ? win.colPress : bubbleMouse.containsMouse ? win.colHover : "transparent"
         border.width: bubble.current ? 0 : 1
         border.color: Appearance.colors.colOutlineVariant
         Behavior on color {
@@ -613,7 +614,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: width / 2
-            color: btnMouse.pressed ? ColorUtils.transparentize(win.colText, 0.84) : (btnMouse.containsMouse || btn.toggled) ? win.colHover : "transparent"
+            color: btnMouse.containsPress ? ColorUtils.transparentize(win.colText, 0.84) : (btnMouse.containsMouse || btn.toggled) ? win.colHover : "transparent"
             Behavior on color { CAnim { baseDuration: Appearance.animation.motion.fastEffects } }
         }
         MaterialSymbol {
@@ -648,7 +649,7 @@ Item {
             anchors.centerIn: parent
             implicitSize: 56
             shape: play.playing ? MaterialShape.Shape.Cookie7Sided : MaterialShape.Shape.Circle
-            color: playMouse.pressed ? ColorUtils.mix(win.colAccent, win.colOnAccent, 0.8) : playMouse.containsMouse ? ColorUtils.mix(win.colAccent, win.colOnAccent, 0.9) : win.colAccent
+            color: playMouse.containsPress ? ColorUtils.mix(win.colAccent, win.colOnAccent, 0.8) : playMouse.containsMouse ? ColorUtils.mix(win.colAccent, win.colOnAccent, 0.9) : win.colAccent
             Behavior on color { CAnim { baseDuration: Appearance.animation.motion.fastEffects } }
         }
         MaterialSymbol {
@@ -697,9 +698,9 @@ Item {
             shape: MaterialShape.Shape.Cookie9Sided
             implicitSize: slider.pressed ? 26 : 22
             color: win.colAccent
-            x: slider.leftPadding + slider.visualPosition * slider.effectiveDraggingWidth - width / 2
+            x: slider.leftPadding + slider.shownPosition * slider.effectiveDraggingWidth - width / 2
             y: (slider.height - height) / 2
-            rotation: slider.visualPosition * 120
+            rotation: slider.shownPosition * 120
             Behavior on implicitSize {
                 Anim { type: Anim.StandardSmall }
             }
@@ -711,7 +712,7 @@ Item {
         implicitHeight: Appearance.sizes.controlHeight - 2
         implicitWidth: Math.min(170, outRow.implicitWidth + 24)
         radius: Appearance.rounding.verysmall // a Settings combo box, not a pill
-        color: outputMenu.shown ? Appearance.colors.colSecondaryContainer : outMouse.containsMouse ? win.colHover : "transparent"
+        color: outputMenu.shown ? (outMouse.containsPress ? Appearance.colors.colSecondaryContainerActive : Appearance.colors.colSecondaryContainer) : outMouse.containsPress ? win.colPress : outMouse.containsMouse ? win.colHover : "transparent"
         border.width: outputMenu.shown ? 0 : 1
         border.color: Qt.alpha(Appearance.colors.colOutlineVariant, 0.9)
         Behavior on color {
@@ -791,7 +792,7 @@ Item {
                     Layout.fillWidth: true
                     implicitHeight: 34
                     radius: Appearance.rounding.verysmall // a menu row, not a pill
-                    color: dev.current ? Appearance.colors.colCurrent : devMouse.containsMouse ? win.colHover : "transparent"
+                    color: dev.current ? Appearance.colors.colCurrent : devMouse.containsPress ? win.colPress : devMouse.containsMouse ? win.colHover : "transparent"
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Appearance.spacing.m

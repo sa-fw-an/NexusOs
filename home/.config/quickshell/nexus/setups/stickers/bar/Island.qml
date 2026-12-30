@@ -137,6 +137,7 @@ PanelWindow {
                     if (!hover.hovered) hover.quiet = false
                     DynamicIsland.hold = hover.hovered && root.layer === "notice"
                 }
+                Component.onDestruction: DynamicIsland.hold = false // no leave comes when the window goes
             }
 
             FocusScope {

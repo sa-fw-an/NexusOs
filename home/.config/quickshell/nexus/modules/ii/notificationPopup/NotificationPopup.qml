@@ -146,7 +146,7 @@ Scope {
                 height: Appearance.sizes.controlHeight - 2
                 width: moreLabel.implicitWidth + 28
                 radius: Appearance.rounding.verysmall // a Settings button, not a pill
-                color: moreMouse.containsMouse ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colSecondaryContainer
+                color: moreMouse.containsPress ? Appearance.colors.colSecondaryContainerActive : moreMouse.containsMouse ? Appearance.colors.colSecondaryContainerHover : Appearance.colors.colSecondaryContainer
                 border.width: 1
                 border.color: Appearance.colors.colCardBorder
                 StyledText {
