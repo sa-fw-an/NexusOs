@@ -144,6 +144,15 @@ gtk_look() { # keep the old theme, icons, cursor and fonts of GTK apps for unins
     done
     echo "  GTK theme, icons and font set (they apply to GNOME too; uninstall puts the old ones back)"
 }
+gtk3_colours() { # the colours of GTK 3 programs, as a theme (nexus-gtk3.py); without a session, or with a theme of your own, in gtk.css
+    local now; now=$(gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null) || now=
+    [ -s "$HOME/.local/state/quickshell/user/generated/gtk-3.0.css" ] || { # an earlier version had them only in gtk.css
+        ! grep -q '@define-color nx_bg #' "$HOME/.config/gtk-3.0/gtk.css" 2>/dev/null || cp "$HOME/.config/gtk-3.0/gtk.css" "$HOME/.local/state/quickshell/user/generated/gtk-3.0.css" || true; }
+    case $now in
+        "'adw-gtk3"*|"'NexusOS"*|"'HighContrast"*) python3 "$HOME/.config/nexusos/theme/nexus-gtk3.py" ;;
+        *) env -u DBUS_SESSION_BUS_ADDRESS python3 "$HOME/.config/nexusos/theme/nexus-gtk3.py" ;;
+    esac || echo "  the colours of GTK 3 programs were not set; they are at the next change of wallpaper or light and dark"
+}
 remove_files() { # everything in the home folder; NEXUS_SAVED is where your own things go
     local s k v f moved=0 flag=()
     [ "$dry" = 0 ] || flag=(--dry-run)
@@ -158,7 +167,8 @@ remove_files() { # everything in the home folder; NEXUS_SAVED is where your own 
     if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ "$(gsettings get org.gnome.desktop.wm.preferences button-layout 2>/dev/null)" = "':minimize,maximize,close'" ]; then run gsettings reset org.gnome.desktop.wm.preferences button-layout || true; fi
     if [ -s "$STATE/downloads" ]; then while read -r f; do case "$f" in "$HOME"/*) run rm -rf -- "$f" ;; esac; done < "$STATE/downloads"; fi
     for f in "$HOME"/.local/share/icons/NexusOS/.{accent,build} "$HOME"/.local/share/icons/.nexus-icons.lock "$HOME"/.local/share/icons/NexusOS-{More,More2,Own,Qt}-{dark,light} \
-             "$HOME"/.local/share/icons/NexusOS-{dark,light}-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]; do      # made by nexus-icons.py, some for each wallpaper
+             "$HOME"/.local/share/icons/NexusOS-{dark,light}-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f] \
+             "$HOME"/.local/share/themes/.nexus-gtk3.lock "$HOME"/.local/share/themes/.nexus-gtk3-* "$HOME"/.local/share/themes/NexusOS-{dark,light}-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]; do      # made by nexus-icons.py and nexus-gtk3.py, some for each wallpaper
         { [ ! -e "$f" ] && [ ! -L "$f" ]; } || run rm -rf -- "$f"; done
     for f in "$HOME"/.config/{quickshell/{nexus,spotlight,mission},nexusos} "$HOME"/.local/share/nautilus-python/extensions; do [ ! -d "$f" ] || run find "$f" -type d -name __pycache__ -prune -exec rm -rf {} +; done
     NEXUS_SAVED="$HOME/nexusos-removed-$(date +%Y%m%d-%H%M%S)"; export NEXUS_SAVED

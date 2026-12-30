@@ -36,6 +36,7 @@ m="old files backed up"; ok test "$(cat .local/state/nexusos-installer/backup/.c
 m="own files kept"; ok test -e .config/hypr/custom/mine.lua -a -x .local/bin/mytool -a "$(cat .config/nexusos/my/hyprland.lua)" = "-- my key"
 m="no path of another user"; grep -rIlE "/home/[a-z]|@HOME@" .config .local/bin .local/share/applications .local/share/nautilus-python src 2>/dev/null | xargs -r grep -nE '/home/[a-z]|@HOME@' | grep -v "/home/$USER/" > $T/paths; ok test ! -s $T/paths; head $T/paths
 m="colours generated"; G=.local/state/quickshell/user/generated; ok test -s $G/material_colors.scss -a -s $G/colors.json -a -s $G/terminal/kitty-theme.conf
+m="GTK 3 programs get these colours too"; c=$(grep -m1 "nx_bg #" $G/gtk-3.0.css); ok test -n "$c" -a "$(grep -m1 "nx_bg #" .config/gtk-3.0/gtk.css)" = "$c"
 m="in /etc from this installer: only the rules for the on-screen keyboard and the touchpad"; unowned > $T/unowned; ok test "$(grep -iE 'nexus|greetd|sshd|NetworkManager' $T/unowned | sort | tr '\n' ' ')" = "/etc/udev/rules.d/70-nexusos-uinput.rules /etc/udev/rules.d/71-nexusos-touchpad.rules "; sed 's/^/      made by packages: /' $T/unowned
 m="no service enabled by the installer"; ok test -z "$(sudo find /etc/systemd -newer $T/before -name '*nexus*')"
 m="Hyprland accepts the config, all shell configs load"; ~/nexusos/ubuntu/tests/check-config.sh > $T/cc.log 2>&1; rc=$?; ok test $rc = 0; sed 's/^/      /' $T/cc.log
@@ -57,6 +58,9 @@ rm .local/state/quickshell/user/generated/colors.json; $I doctor > $T/doc.log 2>
 [ "${KEEP:-0}" = 1 ] && exit $bad
 
 mkdir -p .local/state/quickshell/user; echo '["buy milk"]' > .local/state/quickshell/user/todo.json
+gt() { env XDG_CONFIG_HOME=$T/x GSETTINGS_BACKEND=keyfile DBUS_SESSION_BUS_ADDRESS=unix:path=/none "$@"; }    # as in a session, with settings of its own
+gt gsettings set org.gnome.desktop.interface color-scheme prefer-dark; gt python3 .config/nexusos/theme/nexus-gtk3.py; th=$(gt gsettings get org.gnome.desktop.interface gtk-theme | tr -d "'")
+m="in a session the colours are a GTK 3 theme"; ok test -s ".local/share/themes/$th/gtk-3.0/gtk.css" -a "${th#NexusOS-dark-}" != "$th"
 snap > $T/b1; $I uninstall --dry-run > $T/ud.log 2>&1; rc=$?; snap > $T/b2; m="uninstall --dry-run changes nothing"; ok test $rc = 0 -a -z "$(diff $T/b1 $T/b2)"
 m="uninstall refuses inside a session"; HYPRLAND_INSTANCE_SIGNATURE=x $I uninstall > $T/us.log 2>&1; ok test $? != 0 -a -e .config/quickshell/nexus/shell.qml
 $I uninstall > $T/u.log 2>&1; rc=$?; m="uninstall: exit 0"; ok test $rc = 0; tail -3 $T/u.log | cut -c1-300

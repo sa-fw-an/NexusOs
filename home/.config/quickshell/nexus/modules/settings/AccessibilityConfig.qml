@@ -110,13 +110,9 @@ SettingsPage {
             onToggled: v => {
                 page.highContrast = v;
                 Appearance.highContrast = v; // at once; the loader reads the key as well
-                page.gset("org.gnome.desktop.a11y.interface", "high-contrast", v);
                 // GTK 4 / libadwaita apps follow the key through the settings portal; GTK 3 apps only follow
-                // their theme (GNOME's settings daemon swaps it to HighContrast), so swap it here as well.
-                // switchwall.sh keeps it when light / dark changes.
-                const dark = Appearance.m3colors.darkmode;
-                page.gset("org.gnome.desktop.interface", "gtk-theme",
-                    v ? (dark ? "HighContrastInverse" : "HighContrast") : (dark ? "adw-gtk3-dark" : "adw-gtk3"));
+                // their theme, which nexus-gtk3.py makes from the same key (switchwall.sh too, when light / dark changes).
+                runner.run(["bash", "-c", `gsettings set org.gnome.desktop.a11y.interface high-contrast ${v ? "true" : "false"}; python3 ~/.config/nexusos/theme/nexus-gtk3.py`]);
             }
         }
         SettingsSwitchRow { // GNOME 47 Accessibility > Seeing > Status shapes (colour is not the only on/off cue)

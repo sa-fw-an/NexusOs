@@ -77,5 +77,6 @@ Colours: one source. `NEXUS_BAR` {bar, text, icon, hover, danger} in `hypr/hyprl
 - One font: Settings → Typography fonts are pushed to GTK, Qt (qt6ct [Fonts]), hyprbars (hyprland/fonts.lua) and kitty by `~/.local/bin/nexus-font-apply`.
 - Theme files are written atomically (`~/.local/bin/nexus-atomic-write`: tmp + fsync + rename); nexus-smoke "theme-files" fails on NUL padding or unbalanced CSS.
 - Mode lives only in gsettings (color-scheme + gtk-theme); settings.ini has no theme / prefer-dark keys.
+- GTK 3 programs read gtk.css only when they start, so their colours are in a theme whose name changes with them (`theme/nexus-gtk3.py`: `~/.local/share/themes/NexusOS-<mode>-<hash>`); GTK 4 rereads its gtk.css.
 - New floating windows cascade +32/+32 from a window already at their spot (wrapping to the work area's top-left), like macOS / Win11; the first one on a desktop is centred (`hypr/custom/cascade.lua`).
 Adding an app: if it draws its own header bar, add its class to `nexus-nobar-csd` (and the copy in `~/.config/quickshell/mission/shell.qml` `noBarClass`); otherwise do nothing. Never add another title-bar style, colour set or button set.

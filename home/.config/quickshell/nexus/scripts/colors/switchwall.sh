@@ -45,23 +45,17 @@ handle_kde_material_you_colors() {
 pre_process() {
     local mode_flag="$1"
     # Set GNOME color-scheme if mode_flag is dark or light
-    # the light/dark mode lives ONLY in gsettings (color-scheme + gtk-theme; GTK reads them through the
+    # the light/dark mode lives ONLY in gsettings (color-scheme here, gtk-theme in gtk3_now; GTK reads them through the
     # settings portal). gtk-{3,4}.0/settings.ini carry no theme/prefer-dark keys, so light really reaches GTK3.
     # Written only when changed (omarchy-theme-set-gnome set_if_changed), so a repeat switch triggers no app restyle.
     set_if_changed() { [[ "$(gsettings get "$1" "$2" 2>/dev/null)" == "'$3'" ]] || gsettings set "$1" "$2" "$3"; }
     # GTK apps draw their own buttons and GNOME's default is only an X: minimise and maximise too, as every other window has.
     # Only over that default, never over a choice of yours.
     [[ "$(gsettings get org.gnome.desktop.wm.preferences button-layout 2>/dev/null)" != "'appmenu:close'" ]] || gsettings set org.gnome.desktop.wm.preferences button-layout ':minimize,maximize,close'
-    # Settings > Accessibility > High contrast swaps GTK 3 to the built-in HighContrast themes; keep that
-    local hc; hc=$(gsettings get org.gnome.desktop.a11y.interface high-contrast 2>/dev/null)
     if [[ "$mode_flag" == "dark" ]]; then
         set_if_changed org.gnome.desktop.interface color-scheme 'prefer-dark'
-        [[ "$hc" == "true" ]] && set_if_changed org.gnome.desktop.interface gtk-theme 'HighContrastInverse' \
-            || set_if_changed org.gnome.desktop.interface gtk-theme 'adw-gtk3-dark'
     elif [[ "$mode_flag" == "light" ]]; then
         set_if_changed org.gnome.desktop.interface color-scheme 'prefer-light'
-        [[ "$hc" == "true" ]] && set_if_changed org.gnome.desktop.interface gtk-theme 'HighContrast' \
-            || set_if_changed org.gnome.desktop.interface gtk-theme 'adw-gtk3'
     fi
     # the setting is the only place that remembers the mode, and gsettings is silent when the disk is full
     if [[ "$mode_flag" == dark || "$mode_flag" == light ]] && [[ "$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null)" != "'prefer-$mode_flag'" ]]; then
@@ -71,6 +65,10 @@ pre_process() {
     if [ ! -d "$CACHE_DIR"/user/generated ]; then
         mkdir -p "$CACHE_DIR"/user/generated
     fi
+}
+
+gtk3_now() { # GTK 3 programs: the new colours and mode as a theme with a name of its own, which open ones follow
+    python3 "$XDG_CONFIG_HOME/nexusos/theme/nexus-gtk3.py" 9>&- >/dev/null 2>&1 &
 }
 
 icons_now() { # the icons get their colour while the terminal's is still being made: all change together
@@ -264,7 +262,8 @@ fast_mode_switch() { # mode-only change with a valid cache: copy cached files, n
         if command -v nexus-atomic-write >/dev/null; then nexus-atomic-write "$out" < "$C/tpl/$name"; else cp "$C/tpl/$name" "$out.tmp" && mv -f "$out.tmp" "$out"; fi
     done < <(list_templates)
     cp "$C/material_colors.scss" "$STATE_DIR/user/generated/material_colors.scss"
-    pre_process "$mode" # gsettings: libadwaita/GTK4 restyle live, GTK3 reloads with the new gtk.css
+    pre_process "$mode" # gsettings: libadwaita/GTK4 restyle live
+    gtk3_now
     "$SCRIPT_DIR"/applycolor.sh 9>&- # kitty (SIGUSR1) + terminal sequences, backgrounded inside
     "$SCRIPT_DIR"/hypr_live_colors.sh 9>&- >/dev/null 2>&1 & # borders + title bars in the running Hyprland
     ( app_theme_for_mode "$mode" ) 9>&- >/dev/null 2>&1 &
@@ -527,6 +526,7 @@ switch() {
         enable_apps_shell=$(jq -r '.appearance.wallpaperTheming.enableAppsAndShell' "$SHELL_CONFIG_FILE")
         if [ "$enable_apps_shell" == "false" ]; then
             echo "App and shell theming disabled, skipping matugen and color generation"
+            gtk3_now # the mode still changes
             return
         fi
     fi
@@ -549,10 +549,10 @@ switch() {
         read_config
         preset_generate "$mode_flag" "" "$STATE_DIR/user/generated/material_colors.scss" "$CFG_WALL" \
             || { echo "[switchwall] preset '$CFG_PRESET' failed" >&2; generated=""; failed=preset; }
-        icons_now
+        icons_now; gtk3_now
     else
     matugen "${matugen_args[@]}" || { generated=""; failed=matugen; }
-    icons_now
+    icons_now; gtk3_now
     local scss="$STATE_DIR/user/generated/material_colors.scss"
     if "$VENV_DIR/bin/python3" "$SCRIPT_DIR/generate_colors_material.py" "${generate_colors_material_args[@]}" > "$scss.tmp" && [[ -s "$scss.tmp" ]]; then
         mv "$scss.tmp" "$scss"

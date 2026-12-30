@@ -230,6 +230,7 @@ if [ $dry = 0 ]; then
     say "Wallpaper and colours"; first_colours
     [ "${C[wallpapers]}" = no ] || setup_wallpapers
     gtk_look
+    gtk3_colours
     for f in mimeinfo intent; do f="$HOME/.local/share/applications/$f.cache"; [ -e "$f" ] || own "$f"; done
     update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null || true    # else a sandboxed program finds no app for Word files, phone numbers ...
     systemctl --user daemon-reload 2>/dev/null || true

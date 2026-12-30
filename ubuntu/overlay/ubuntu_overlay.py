@@ -43,10 +43,6 @@ with open(I, "w", encoding="utf-8") as h: json.dump([r for r in rows if r["page"
 # ---- other places and names than on Arch
 edit(Q + "services/Updates.qml", ('"/var/log/pacman.log"', '"/var/log/dpkg.log"'))
 edit(".config/kitty/nexus.conf", ("\nshell zsh\n", "\n# shell zsh   (the login shell is used; set another one here)\n"))
-# snapd offers to install a theme for snaps when the name of the GTK 3 theme, or a part of it, is one in its store ("adw-gtk3-dark"
-# is: gtk-theme-adw-gtk3). The installer links the same theme as NexusOS and NexusOS-dark, which nobody has published there.
-edit(Q + "scripts/colors/switchwall.sh", ("gtk-theme 'adw-gtk3-dark'", "gtk-theme 'NexusOS-dark'"), ("gtk-theme 'adw-gtk3'", "gtk-theme 'NexusOS'"))
-edit(Q + "modules/settings/AccessibilityConfig.qml", ('(dark ? "adw-gtk3-dark" : "adw-gtk3")', '(dark ? "NexusOS-dark" : "NexusOS")'))
 edit(".config/qt6ct/qt6ct.conf", ("style=Darkly", "style=Breeze"))
 edit(".local/share/applications/localsend.desktop",     # installed in the home folder, hidden when it is not
      ("Exec=localsend %U\n", "Exec=@HOME@/.local/bin/localsend %U\nTryExec=@HOME@/.local/bin/localsend\n"))
