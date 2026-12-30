@@ -67,9 +67,11 @@ SettingsPage {
         p.running = true;
     }
 
+    property bool hiddenTry: false // the network of the last try does not show its name
     function connect(ssid, password, hidden) {
         page.errorText = "";
         page.busySsid = ssid;
+        page.hiddenTry = !!hidden;
         joiner.join(ssid, password ?? "", !!hidden);
     }
     WifiJoiner { // shared with the Dashboard: the password goes over stdin, never on a command line
@@ -77,7 +79,7 @@ SettingsPage {
         onJoined: page.joinDone()
         onFailed: (ssid, reason) => {
             page.errorText = reason === "password" ? Translation.tr("Couldn't connect to “%1”. Check the password.").arg(ssid) : Translation.tr("Couldn't connect to “%1”.").arg(ssid);
-            if (reason === "password") passwordDialog.ask(ssid);
+            if (reason === "password") passwordDialog.ask(ssid, page.hiddenTry);
             page.joinDone();
         }
     }
@@ -96,12 +98,7 @@ SettingsPage {
     }
 
     function activateSaved(ssid) {
-        page.busySsid = ssid;
-        page.run(["nmcli", "--wait", "25", "connection", "up", "id", ssid], {}, (code) => {
-            page.busySsid = "";
-            if (code !== 0) page.errorText = Translation.tr("Couldn't connect to “%1”.").arg(ssid);
-            Network.update();
-        });
+        page.connect(ssid, "", false); // asks for the password when the saved one no longer works
     }
 
     Component {
@@ -226,10 +223,14 @@ SettingsPage {
                 required property var modelData
                 readonly property bool busy: page.busySsid === modelData.ssid
                 title: modelData.ssid
-                subtitle: modelData.active ? Translation.tr("Connected") : busy ? Translation.tr("Connecting…") : page.isSaved(modelData.ssid) ? Translation.tr("Saved") : ""
+                readonly property bool portal: modelData.active && page.net.wifiStatus === "portal"
+                readonly property bool enterprise: !modelData.active && (modelData.security ?? "").includes("802.1X") && !page.isSaved(modelData.ssid)
+                subtitle: portal ? Translation.tr("Sign in") : modelData.active ? Translation.tr("Connected") : enterprise ? Translation.tr("Needs a user name (not supported)") : busy ? Translation.tr("Connecting…") : page.isSaved(modelData.ssid) ? Translation.tr("Saved") : ""
                 clickable: true
                 onClicked: {
-                    if (modelData.active) detailsDialog.show(modelData.ssid);
+                    if (netRow.enterprise) return;
+                    if (netRow.portal) Network.openPublicWifiPortal();
+                    else if (modelData.active) detailsDialog.show(modelData.ssid);
                     else if (page.isSaved(modelData.ssid)) page.guarded(true, Translation.tr("Switch to “%1”?").arg(modelData.ssid), Translation.tr("Switch"), () => page.activateSaved(modelData.ssid), Translation.tr("SSH and Remote Desktop will drop."));
                     else if (modelData.isSecure) passwordDialog.ask(modelData.ssid);
                     else page.guarded(true, Translation.tr("Switch to “%1”?").arg(modelData.ssid), Translation.tr("Switch"), () => page.connect(modelData.ssid, "", false), Translation.tr("SSH and Remote Desktop will drop."));
@@ -390,8 +391,11 @@ SettingsPage {
     SettingsDialog {
         id: passwordDialog
         property string ssid: ""
-        function ask(s) {
+        property bool hidden: false
+        readonly property int least: (page.net.friendlyWifiNetworks.find(n => n?.ssid === passwordDialog.ssid)?.security ?? "").includes("WEP") ? 5 : 8
+        function ask(s, hidden) {
             passwordDialog.ssid = s;
+            passwordDialog.hidden = !!hidden;
             pwField.text = "";
             passwordDialog.open();
         }
@@ -404,7 +408,7 @@ SettingsPage {
             placeholderText: Translation.tr("Password")
             echoMode: showPw.checked ? TextInput.Normal : TextInput.Password
             wrapMode: TextEdit.NoWrap
-            onAccepted: if (text.length >= 8) connectBtn.clicked()
+            onAccepted: if (connectBtn.enabled) connectBtn.clicked()
         }
         SettingsSwitchRow {
             id: showPw
@@ -419,9 +423,9 @@ SettingsPage {
                 id: connectBtn
                 label: Translation.tr("Connect")
                 suggested: true
-                enabled: pwField.text.length >= 8
+                enabled: pwField.text.length >= passwordDialog.least
                 onClicked: {
-                    page.connect(passwordDialog.ssid, pwField.text, false);
+                    page.connect(passwordDialog.ssid, pwField.text, passwordDialog.hidden);
                     passwordDialog.close();
                 }
             }
@@ -442,9 +446,11 @@ SettingsPage {
             Layout.fillWidth: true
             placeholderText: Translation.tr("Network name")
             wrapMode: TextEdit.NoWrap
+            onAccepted: hiddenPw.forceActiveFocus()
         }
         SettingsTextField {
             id: hiddenPw
+            onAccepted: if (hiddenConnect.enabled) hiddenConnect.clicked()
             Layout.fillWidth: true
             placeholderText: Translation.tr("Password (leave empty for open networks)")
             password: true
@@ -454,6 +460,7 @@ SettingsPage {
             Item { Layout.fillWidth: true },
             SettingsButton { label: Translation.tr("Cancel"); onClicked: hiddenDialog.close() },
             SettingsButton {
+                id: hiddenConnect
                 label: Translation.tr("Connect")
                 suggested: true
                 enabled: hiddenSsid.text.length > 0 && (hiddenPw.text.length === 0 || hiddenPw.text.length >= 8)
@@ -498,7 +505,7 @@ SettingsPage {
                                 label: Translation.tr("Forget")
                                 destructive: true
                                 enabled: !modelData.active
-                                onClicked: page.run(["nmcli", "connection", "delete", "uuid", modelData.uuid], {}, () => page.refreshSaved())
+                                onClicked: forgetDialog.ask(modelData)
                             }
                         }
                     }
@@ -515,6 +522,32 @@ SettingsPage {
         buttons: [
             Item { Layout.fillWidth: true },
             SettingsButton { label: Translation.tr("Done"); suggested: true; onClicked: savedDialog.close() }
+        ]
+    }
+
+    SettingsDialog {
+        id: forgetDialog
+        property var network: null
+        function ask(n) { forgetDialog.network = n; forgetDialog.open(); }
+        title: Translation.tr("Forget “%1”?").arg(forgetDialog.network?.name ?? "")
+        description: Translation.tr("Its password is deleted. To use it again you will have to enter it again.")
+        buttons: [
+            Item { Layout.fillWidth: true },
+            SettingsButton { label: Translation.tr("Cancel"); onClicked: forgetDialog.close() },
+            SettingsButton {
+                label: Translation.tr("Forget")
+                destructive: true
+                onClicked: {
+                    const n = forgetDialog.network;
+                    forgetDialog.close();
+                    page.run(["nmcli", "connection", "delete", "uuid", n.uuid], {}, code => {
+                        page.refreshSaved();
+                        if (code === 0) return;
+                        savedDialog.close();
+                        page.errorText = Translation.tr("“%1” was not forgotten.").arg(n.name);
+                    });
+                }
+            }
         ]
     }
 
@@ -614,9 +647,11 @@ SettingsPage {
             Layout.fillWidth: true
             placeholderText: Translation.tr("Network name")
             wrapMode: TextEdit.NoWrap
+            onAccepted: hsPw.forceActiveFocus()
         }
         SettingsTextField {
             id: hsPw
+            onAccepted: if (hsStart.enabled) hsStart.clicked()
             Layout.fillWidth: true
             placeholderText: Translation.tr("Password (at least 8 characters)")
             password: true
@@ -626,6 +661,7 @@ SettingsPage {
             Item { Layout.fillWidth: true },
             SettingsButton { label: Translation.tr("Cancel"); onClicked: hotspotDialog.close() },
             SettingsButton {
+                id: hsStart
                 label: Translation.tr("Turn on")
                 suggested: true
                 enabled: hsName.text.length > 0 && hsPw.text.length >= 8

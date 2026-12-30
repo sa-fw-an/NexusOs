@@ -52,8 +52,11 @@ SettingsPage {
         return { state: "default", current: "" };
     }
 
+    // read again at every visit: the list is only made anew when something in it is different
+    readonly property string bindText: JSON.stringify(hs.bindDump.binds ?? [])
+    readonly property var binds: JSON.parse(page.bindText)
     readonly property var rows: {
-        const binds = (hs.bindDump.binds ?? []).filter(b => !b.transparent && !b.norm.startsWith("switch:"));
+        const binds = page.binds.filter(b => !b.transparent && !b.norm.startsWith("switch:"));
         // group entries by key
         const byKey = [];
         const keyIndex = {};
@@ -207,28 +210,35 @@ SettingsPage {
         }
     }
 
+    // The list is long: the first group comes at once and the others in small steps, so that opening the page does not
+    // hold up the shell. After that a change replaces them all at once, and the page stays where it is scrolled to.
+    property bool filled: false
+    Timer { running: page.hs.bindsLoaded; interval: 1500; onTriggered: page.filled = true }
     Repeater {
         model: page.categories
-        delegate: SettingsGroup {
+        delegate: LaterGroup {
             id: catGroup
             required property string modelData
             required property int index
             readonly property bool collapsible: modelData === "Other" && page.query.length === 0
             readonly property var catRows: page.filteredRows.filter(r => r.category === catGroup.modelData)
-            title: modelData === "Other" ? Translation.tr("Other shortcuts") : Translation.tr(modelData)
-            // the page's instruction lives in the first group's description (no page subtitles)
-            description: modelData === "Other" ? Translation.tr("Shortcuts defined without a name.")
-                : index === 0 ? Translation.tr("Click a shortcut to change or disable it.") : ""
+            asynchronous: catGroup.index > 0 && !page.filled && page.query.length === 0
+            SettingsGroup {
+                title: catGroup.modelData === "Other" ? Translation.tr("Other shortcuts") : Translation.tr(catGroup.modelData)
+                // the page's instruction lives in the first group's description (no page subtitles)
+                description: catGroup.modelData === "Other" ? Translation.tr("Shortcuts defined without a name.")
+                    : catGroup.index === 0 ? Translation.tr("Click a shortcut to change or disable it.") : ""
 
-            Repeater {
-                model: catGroup.collapsible && !page.showOther ? [] : catGroup.catRows
-                delegate: ShortcutRow {}
-            }
-            SettingsRow {
-                visible: catGroup.collapsible
-                title: page.showOther ? Translation.tr("Hide") : Translation.tr("Show %1 more").arg(catGroup.catRows.length)
-                clickable: true
-                onClicked: page.showOther = !page.showOther
+                Repeater {
+                    model: catGroup.collapsible && !page.showOther ? [] : catGroup.catRows
+                    delegate: ShortcutRow {}
+                }
+                SettingsRow {
+                    visible: catGroup.collapsible
+                    title: page.showOther ? Translation.tr("Hide") : Translation.tr("Show %1 more").arg(catGroup.catRows.length)
+                    clickable: true
+                    onClicked: page.showOther = !page.showOther
+                }
             }
         }
     }
@@ -500,6 +510,7 @@ SettingsPage {
         property int editIndex: -1
         property string mode: "app"
         property string appId: ""
+        property string autoName: "" // the name filled in from the app: another app replaces it, a typed one stays
         property string key: ""
         title: editIndex >= 0 ? Translation.tr("Edit shortcut") : Translation.tr("Add shortcut")
         description: Translation.tr("Open an app or run a command with a key combination.")
@@ -521,6 +532,7 @@ SettingsPage {
             appSearch.text = "";
             const m = (o?.cmd ?? "").match(/^gtk-launch (?:'([^']+)'|(\S+))$/);
             addDialog.appId = m ? (m[1] ?? m[2]) : "";
+            addDialog.autoName = addDialog.appId ? DesktopEntries.byId(addDialog.appId)?.name ?? "" : "";
             addDialog.mode = (!o || m) ? "app" : "command";
             addDialog.open();
         }
@@ -601,7 +613,8 @@ SettingsPage {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 addDialog.appId = appItem.modelData.id;
-                                if (!nameField.text || addDialog.apps.some(a => a.name === nameField.text)) nameField.text = appItem.modelData.name;
+                                if (!nameField.text || nameField.text === addDialog.autoName) nameField.text = appItem.modelData.name;
+                                addDialog.autoName = appItem.modelData.name;
                             }
                         }
                     }

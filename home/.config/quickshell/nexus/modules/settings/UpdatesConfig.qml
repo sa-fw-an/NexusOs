@@ -114,7 +114,7 @@ SettingsPage {
 
     // what nexus-update --gui is doing: update.state holds one line
     readonly property string cacheDir: `${FileUtils.trimFileProtocol(Directories.home)}/.cache/nexus`
-    property string updateState: ""     // "" | running | cancelled | failed
+    property string updateState: ""     // "" | running | cancelled | failed | partial
     property string updateText: ""
     property int updatePid: 0
     readonly property bool updating: page.updateState === "running"
@@ -131,7 +131,7 @@ SettingsPage {
             page.updateState = m[2] ? "running" : m[1];
             if (page.updating) // it may have ended without a word (the computer was switched off)
                 runner.run(["kill", "-0", `${page.updatePid}`], code => { if (code !== 0) page.updateState = ""; });
-            else if (was === "running" && m[1] === "done") page.check();
+            else if (was === "running" && (m[1] === "done" || m[1] === "partial")) page.check();
             else if (was === "") page.updateState = ""; // how an earlier one ended is no news
         }
     }
@@ -190,6 +190,7 @@ SettingsPage {
                     text: page.updating ? Translation.tr("Updating your system")
                         : page.checking ? Translation.tr("Checking for updates…")
                         : page.updateState === "failed" ? Translation.tr("The update did not finish")
+                        : page.updateState === "partial" ? Translation.tr("The update is installed, but not everything was rebuilt")
                         : page.checkError ? page.checkError
                         : page.total === 0 ? Translation.tr("Your system is up to date")
                         : page.total === 1 ? Translation.tr("1 update available") : Translation.tr("%1 updates available").arg(page.total)
@@ -202,7 +203,7 @@ SettingsPage {
                     Layout.fillWidth: true
                     // wrap only between the two parts (no orphaned "PM" on its own line)
                     text: page.updating ? page.updateText + ". " + Translation.tr("You can go on working. Do not switch the computer off.")
-                        : page.updateState === "failed" ? page.updateText
+                        : page.updateState === "failed" || page.updateState === "partial" ? page.updateText
                         : page.updateState === "cancelled" ? Translation.tr("Nothing was changed: the password was not given.")
                         : Translation.tr("Last checked %1").arg(page.when(page.lastCheck)).replace(/ /g, "\u00a0") + (page.lastUpgrade ? " · " + Translation.tr("last updated %1").arg(page.lastUpgrade).replace(/ /g, "\u00a0") : "")
                     wrapMode: Text.Wrap
@@ -217,7 +218,7 @@ SettingsPage {
                 onClicked: page.check()
             }
             SettingsButton {
-                visible: page.updateState === "failed"
+                visible: page.updateState === "failed" || page.updateState === "partial"
                 label: Translation.tr("Show details")
                 onClicked: Quickshell.execDetached(["xdg-open", `${page.cacheDir}/update.log`])
             }

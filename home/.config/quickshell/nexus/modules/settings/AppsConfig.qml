@@ -75,6 +75,7 @@ SettingsPage {
 
     SettingsGroup {
         title: Translation.tr("Default apps")
+        loading: !page.loaded
         description: Translation.tr("Apps used to open links and files.")
         SettingsRow {
             visible: !page.loaded
@@ -214,8 +215,9 @@ SettingsPage {
             Layout.fillWidth: true
             placeholderText: Translation.tr("Search apps")
             wrapMode: TextEdit.NoWrap
+            onTextChanged: addDialog.picked = "" // another search: the app picked before may not be in the list any more
             onAccepted: {
-                if (!addDialog.picked) addDialog.picked = addDialog.apps.find(a => !addDialog.isAdded(a.id))?.id ?? "";
+                if (!addDialog.picked && appSearch.text.trim()) addDialog.picked = addDialog.apps.find(a => !addDialog.isAdded(a.id))?.id ?? "";
                 if (addDialog.picked) addBtn.clicked();
             }
         }

@@ -20,6 +20,25 @@
  {
   "page": "Wallpaper",
   "group": "",
+  "label": "Get more",
+  "description": "The NexusOS collection online",
+  "keywords": [
+   "background",
+   "bg",
+   "collection",
+   "get",
+   "image",
+   "more",
+   "nexusos",
+   "online",
+   "picture",
+   "the",
+   "wallpaper"
+  ]
+ },
+ {
+  "page": "Wallpaper",
+  "group": "",
   "label": "Other file…",
   "description": "Pick any picture",
   "keywords": [
@@ -495,7 +514,7 @@
   "page": "Theme & colours",
   "group": "Light & dark",
   "label": "Light from",
-  "description": "24-hour time, for example 07:00",
+  "description": "",
   "keywords": [
    "appearance",
    "color",
@@ -505,10 +524,7 @@
    "dark",
    "dark mode",
    "day",
-   "example",
-   "for",
    "from",
-   "hour",
    "hue",
    "light",
    "light mode",
@@ -516,7 +532,6 @@
    "night",
    "style",
    "theme",
-   "time",
    "tint"
   ]
  },
@@ -524,7 +539,7 @@
   "page": "Theme & colours",
   "group": "Light & dark",
   "label": "Dark from",
-  "description": "24-hour time, for example 19:00",
+  "description": "",
   "keywords": [
    "appearance",
    "color",
@@ -534,10 +549,7 @@
    "dark",
    "dark mode",
    "day",
-   "example",
-   "for",
    "from",
-   "hour",
    "hue",
    "light",
    "light mode",
@@ -545,7 +557,6 @@
    "night",
    "style",
    "theme",
-   "time",
    "tint"
   ]
  },
@@ -995,12 +1006,10 @@
   "page": "Top bar",
   "group": "Layout",
   "label": "Show tooltips on click",
-  "description": "Instead of when hovering.",
+  "description": "",
   "keywords": [
    "bar",
    "click",
-   "hovering",
-   "instead",
    "layout",
    "panel",
    "show",
@@ -1008,8 +1017,7 @@
    "taskbar",
    "tooltips",
    "top",
-   "topbar",
-   "when"
+   "topbar"
   ]
  },
  {
@@ -2807,6 +2815,21 @@
  },
  {
   "page": "Multitasking",
+  "group": "Window layout",
+  "label": "How windows are arranged",
+  "description": "",
+  "keywords": [
+   "are",
+   "arranged",
+   "how",
+   "layout",
+   "multitasking",
+   "window",
+   "windows"
+  ]
+ },
+ {
+  "page": "Multitasking",
   "group": "General",
   "label": "Hot corner",
   "description": "Push the pointer into a corner of the screen to open an overview.",
@@ -3128,29 +3151,6 @@
  {
   "page": "Notifications",
   "group": "",
-  "label": "Hold messages while the screen is shared",
-  "description": "",
-  "keywords": [
-   "alert",
-   "call",
-   "disturb",
-   "dnd",
-   "hold",
-   "meeting",
-   "messages",
-   "notif",
-   "notifications",
-   "notifs",
-   "presentation",
-   "screen",
-   "share",
-   "shared",
-   "sharing"
-  ]
- },
- {
-  "page": "Notifications",
-  "group": "",
   "label": "From",
   "description": "",
   "keywords": [
@@ -3203,6 +3203,40 @@
    "window",
    "work",
    "you"
+  ]
+ },
+ {
+  "page": "Notifications",
+  "group": "",
+  "label": "Hold messages while the screen is shared",
+  "description": "In a call, others don't see them pop up. They wait in the list. Urgent ones still show.",
+  "keywords": [
+   "alert",
+   "alerts",
+   "call",
+   "display",
+   "don't",
+   "hold",
+   "list",
+   "messages",
+   "monitor",
+   "notif",
+   "notifications",
+   "notifs",
+   "ones",
+   "others",
+   "pop",
+   "screen",
+   "see",
+   "shared",
+   "show",
+   "still",
+   "the",
+   "them",
+   "they",
+   "urgent",
+   "wait",
+   "while"
   ]
  },
  {
@@ -6036,6 +6070,33 @@
  {
   "page": "Screen lock & privacy",
   "group": "Lock screen look",
+  "label": "Lock screen",
+  "description": "Match it to your desktop setup, or always use the standard one.",
+  "keywords": [
+   "always",
+   "desktop",
+   "display",
+   "lock",
+   "lockscreen",
+   "login",
+   "look",
+   "match",
+   "monitor",
+   "one",
+   "privacy",
+   "screen",
+   "security",
+   "setup",
+   "standard",
+   "the",
+   "use",
+   "workspace",
+   "your"
+  ]
+ },
+ {
+  "page": "Screen lock & privacy",
+  "group": "Lock screen look",
   "label": "Centre the clock",
   "description": "",
   "keywords": [
@@ -6744,6 +6805,25 @@
    "about",
    "device",
    "name"
+  ]
+ },
+ {
+  "page": "About",
+  "group": "",
+  "label": "Guide book",
+  "description": "What everything does, and every shortcut",
+  "keywords": [
+   "about",
+   "and",
+   "book",
+   "does",
+   "every",
+   "everything",
+   "guide",
+   "hotkey",
+   "keybind",
+   "shortcut",
+   "what"
   ]
  },
  {

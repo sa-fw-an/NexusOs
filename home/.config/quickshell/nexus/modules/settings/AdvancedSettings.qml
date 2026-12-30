@@ -106,7 +106,8 @@ SettingsPage {
         }
         CfgSlider {
             title: Translation.tr("Update system resources every")
-            path: "resources.updateInterval"; from: 100; to: 10000; stepSize: 100; unit: " ms"
+            path: "resources.updateInterval"; factor: 0.001; from: 0.1; to: 10; stepSize: 0.1
+            formatValue: v => `${Math.round(v * 10) / 10} s`
         }
         CfgText {
             title: Translation.tr("Web user agent")

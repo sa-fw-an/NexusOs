@@ -15,6 +15,9 @@ ContentPage {
     baseWidth: root.width > 0 ? Math.min(640, root.width - 2 * Appearance.spacing.m) : 640 // a narrow window: the page follows it
     bottomContentPadding: 48
 
+    // lower groups (LaterGroup) are still being built: everything below them will move
+    function filling() { return Array.from(root.contentData).some(k => k?.group !== undefined && k.status === Loader.Loading); }
+
     // Sticky section header: the title of the group scrolled past stays pinned at the top of the page.
     property string stickyTitle: ""
     function updateSticky() {

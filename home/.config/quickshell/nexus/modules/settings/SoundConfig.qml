@@ -54,7 +54,7 @@ SettingsPage {
         toLabel: ""
         formatValue: v => `${Math.round(v * 100)}%`
         value: node?.audio?.volume ?? 0
-        onMoved: v => { if (vrow.node?.audio) vrow.node.audio.volume = v; }
+        onMoved: v => { if (vrow.node?.isSink) Audio.setLevel(vrow.node.audio, v); else if (vrow.node?.audio) vrow.node.audio.volume = v; }
         control: [
             StyledText {
                 text: `${Math.round((vrow.node?.audio?.volume ?? 0) * 100)}%`

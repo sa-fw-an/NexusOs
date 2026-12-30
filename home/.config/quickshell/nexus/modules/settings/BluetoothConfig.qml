@@ -50,6 +50,11 @@ SettingsPage {
         return "bluetooth";
     }
 
+    // two devices with the same name: the address tells them apart
+    function lineOf(d) {
+        const twin = page.devices.some(o => o !== d && o.name === d.name);
+        return [page.stateText(d), twin ? d.address : ""].filter(t => t).join(" · ");
+    }
     function stateText(d) {
         if (d.state === BluetoothDeviceState.Connecting) return Translation.tr("Connecting…");
         if (d.state === BluetoothDeviceState.Disconnecting) return Translation.tr("Disconnecting…");
@@ -101,7 +106,7 @@ SettingsPage {
                 required property var modelData
                 property bool wasConnecting: false
                 title: modelData.name
-                subtitle: page.stateText(modelData)
+                subtitle: page.lineOf(modelData)
                 Connections {
                     target: devRow.modelData
                     function onStateChanged() {
@@ -173,12 +178,11 @@ SettingsPage {
                 required property var modelData
                 property bool wasPairing: false
                 title: modelData.name
-                subtitle: page.stateText(modelData)
+                subtitle: page.lineOf(modelData)
                 clickable: !modelData.pairing
                 onClicked: {
                     page.errorText = "";
-                    nearRow.modelData.trusted = true;
-                    nearRow.modelData.pair();
+                    BluetoothStatus.pair(nearRow.modelData);
                 }
                 Connections {
                     target: nearRow.modelData

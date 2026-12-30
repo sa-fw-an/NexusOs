@@ -22,12 +22,8 @@ SettingsPage {
     }
 
     function localeName(code) {
-        try {
-            const l = Qt.locale(code.replace(/\..*$/, ""));
-            return `${l.nativeLanguageName} (${l.nativeTerritoryName})`;
-        } catch (e) {
-            return code;
-        }
+        const l = Qt.locale(code.replace(/\..*$/, ""));
+        return l.nativeLanguageName ? `${l.nativeLanguageName} (${l.nativeTerritoryName})` : code; // C and POSIX have no language
     }
 
     SettingsGroup {
@@ -48,12 +44,14 @@ SettingsPage {
                 enabled: page.locales.length > 1
                 options: (page.locales.length ? page.locales : [page.systemLang]).map(l => ({ label: page.localeName(l), value: l }))
                 current: page.systemLang
-                onSelected: v => runner.run(["localectl", "set-locale", `LANG=${v}`], code => {
-                    if (code === 0) {
-                        page.systemLang = v;
-                        page.message = Translation.tr("Log out and back in to use the new language.");
-                    } else page.message = Translation.tr("The language couldn't be changed.");
-                })
+                onSelected: v => {
+                    const was = page.systemLang;
+                    page.systemLang = v;
+                    runner.run(["localectl", "set-locale", `LANG=${v}`], code => {
+                        page.message = code === 0 ? Translation.tr("Log out and back in to use the new language.") : Translation.tr("The language couldn't be changed.");
+                        if (code !== 0 && page.systemLang === v) page.systemLang = was; // the menu shows what is really set
+                    });
+                }
             }
         }
         SettingsRow {

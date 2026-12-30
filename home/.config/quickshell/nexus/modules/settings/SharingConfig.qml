@@ -168,7 +168,7 @@ SettingsPage {
         }
         SettingsRow {
             title: Translation.tr("Remote desktop password")
-            subtitle: page.rdpHasPassword ? Translation.tr("Set. Use your login password here too, or pick another; update it when you change your login password.")
+            subtitle: page.rdpHasPassword ? Translation.tr("Set. Use a different password from your login password.")
                                           : Translation.tr("Used by remote desktop apps to sign in (at least 4 characters).")
             SettingsTextField {
                 id: rdpPw

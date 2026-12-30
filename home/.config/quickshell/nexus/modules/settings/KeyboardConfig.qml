@@ -263,6 +263,7 @@ SettingsPage {
             wrapMode: TextEdit.NoWrap
             // Enter adds the first match that isn't added yet
             onAccepted: {
+                if (!searchField.text.trim()) return;
                 const m = sourceList.model.find(s => !page.sources.some(x => x.layout === s.layout && x.variant === s.variant));
                 if (!m) return;
                 page.setSources(page.sources.concat([{ layout: m.layout, variant: m.variant }]));
@@ -296,9 +297,8 @@ SettingsPage {
                 }
                 model: {
                     const q = searchField.text.trim().toLowerCase();
-                    const list = q.length === 0 ? page.allSources : page.allSources.filter(s =>
+                    return q.length === 0 ? page.allSources : page.allSources.filter(s =>
                         s.name.toLowerCase().includes(q) || s.layout === q || s.variant.toLowerCase() === q);
-                    return list.slice(0, 400);
                 }
                 delegate: Rectangle {
                     id: srcItem

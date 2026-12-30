@@ -33,6 +33,7 @@ SettingsPage {
     Component.onCompleted: refresh()
     function pickZone(zone) {
         if (!zone) return;
+        if (zone === page.timezone) { tzDialog.close(); return; }
         runner.run(["timedatectl", "set-timezone", zone], code => {
             page.message = code !== 0 ? Translation.tr("Couldn't change the time zone.") : "";
             page.refresh();
@@ -94,6 +95,8 @@ SettingsPage {
         width: 480
         onOpened: {
             tzSearch.text = "";
+            tzList.currentIndex = tzList.model.indexOf(page.timezone); // Enter without a search keeps the zone that is set
+            tzList.positionViewAtIndex(Math.max(0, tzList.currentIndex), ListView.Center);
             tzSearch.forceActiveFocus();
         }
         SettingsTextField {
@@ -120,7 +123,7 @@ SettingsPage {
                 boundsBehavior: Flickable.StopAtBounds
                 model: {
                     const q = tzSearch.text.trim().toLowerCase().replace(/ /g, "_");
-                    return page.zones.filter(z => !q || z.toLowerCase().includes(q)).slice(0, 300);
+                    return page.zones.filter(z => !q || z.toLowerCase().includes(q));
                 }
                 delegate: Rectangle {
                     id: tzItem
@@ -130,7 +133,7 @@ SettingsPage {
                     height: 40
                     radius: Appearance.rounding.verysmall - 2
                     color: current ? Appearance.colors.colCurrent : tzMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
-                    border.width: tzItem.ListView.isCurrentItem && tzSearch.text.length > 0 ? 2 : 0
+                    border.width: tzItem.ListView.isCurrentItem && !tzItem.current ? 2 : 0
                     border.color: tzItem.current ? Appearance.colors.colOnCurrent : Appearance.colors.colFocus
                     StyledText {
                         anchors.verticalCenter: parent.verticalCenter

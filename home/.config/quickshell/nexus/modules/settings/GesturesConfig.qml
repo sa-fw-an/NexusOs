@@ -69,6 +69,7 @@ SettingsPage {
         slots[key] = action;
         page.hs.setGestures({ slots: slots });
     }
+    function saveTyped() { page.Window.activeFocusItem?.editingFinished?.(); } // the rows change to other gestures: a command being typed is kept first
     function setCommand(key, cmd) {
         const cmds = Object.assign({}, page.g.cmds);
         if (cmd) cmds[key] = cmd;
@@ -209,7 +210,7 @@ SettingsPage {
                     { label: Translation.tr("4 fingers"), value: 4 }
                 ]
                 currentValue: page.fingers
-                onSelected: v => page.fingers = v
+                onSelected: v => { page.saveTyped(); page.fingers = v; }
             }
             SettingsSegmented {
                 options: [
@@ -217,7 +218,7 @@ SettingsPage {
                     { label: Translation.tr("With Super"), value: "super+" }
                 ]
                 currentValue: page.mod
-                onSelected: v => page.mod = v
+                onSelected: v => { page.saveTyped(); page.mod = v; }
             }
         }
         SettingsRow {
@@ -305,9 +306,27 @@ SettingsPage {
             SettingsButton {
                 label: Translation.tr("Reset")
                 enabled: JSON.stringify(page.g) !== JSON.stringify(page.hs.gestureDefaults)
-                onClicked: page.hs.resetGestures()
+                onClicked: confirmReset.open() // own commands can't be brought back
             }
         }
+    }
+
+    SettingsDialog {
+        id: confirmReset
+        title: Translation.tr("Reset all gestures?")
+        description: Translation.tr("Every gesture and value goes back to its default, and your own commands are removed.")
+        buttons: [
+            Item { Layout.fillWidth: true },
+            SettingsButton { label: Translation.tr("Cancel"); onClicked: confirmReset.close() },
+            SettingsButton {
+                label: Translation.tr("Reset")
+                destructive: true
+                onClicked: {
+                    page.hs.resetGestures();
+                    confirmReset.close();
+                }
+            }
+        ]
     }
 
     SettingsGroup {

@@ -15,8 +15,7 @@ SettingsTextField {
     function shown(v) {
         const m = /^(\d{1,2}):(\d{2})$/.exec(v ?? "");
         if (!m) return v ?? "";
-        const d = new Date();
-        d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+        const d = new Date(2000, 0, 1, Number(m[1]), Number(m[2])); // a fixed day: today may be the one that skips an hour
         return Qt.locale().toString(d, root.format);
     }
     function parse(s) {

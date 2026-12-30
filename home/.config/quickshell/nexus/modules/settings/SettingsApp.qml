@@ -133,10 +133,13 @@ Item {
         interval: 120
         repeat: true
         property int tries: 0
+        property bool moving: false
         property var lastFlashed: null
-        onRunningChanged: if (running) tries = 0
+        onRunningChanged: if (running) { tries = 0; moving = false; }
         onTriggered: {
             const page = root.pageLoader?.item;
+            const filling = page?.filling?.() ?? false;
+            if (filling || rowFinder.moving) { rowFinder.moving = filling; return; } // once more after the last group: its place is known then
             const row = page && root.pageLoader.status === Loader.Ready && root.pageLoader.opacity > 0.5 ? (root.findRow(page, root.pendingRow, 0, root.pendingGroup) ?? (rowFinder.tries > 8 ? root.findRow(page, root.pendingRow, 0) : null)) : null;
             if (row && page.contentItem) {
                 const y = row.mapToItem(page.contentItem, 0, 0).y;

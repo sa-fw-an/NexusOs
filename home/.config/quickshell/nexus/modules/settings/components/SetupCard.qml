@@ -21,6 +21,7 @@ ColumnLayout {
         activeFocusOnTab: true
         Keys.onSpacePressed: Setups.apply(card.setup.id)
         Keys.onReturnPressed: Setups.apply(card.setup.id)
+        Keys.onEnterPressed: Setups.apply(card.setup.id)
         SetupPicture {
             anchors.fill: parent
             setup: card.setup
@@ -56,6 +57,7 @@ ColumnLayout {
             onClicked: card.more(moreButton)
             Keys.onSpacePressed: card.more(moreButton)
             Keys.onReturnPressed: card.more(moreButton)
+            Keys.onEnterPressed: card.more(moreButton)
             contentItem: MaterialSymbol {
                 anchors.centerIn: parent
                 horizontalAlignment: Text.AlignHCenter
