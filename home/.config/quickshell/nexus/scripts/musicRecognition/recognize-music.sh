@@ -3,7 +3,7 @@
 INTERVAL=2
 TOTAL_DURATION=30
 SOURCE_TYPE="monitor"  # monitor | input
-FIFO=$(mktemp -u /tmp/songrec_out_XXXXXX)
+FIFO=$(mktemp -u "${XDG_RUNTIME_DIR:-/tmp}/songrec_out_XXXXXX")
 
 while getopts "i:t:s:" opt; do
   case $opt in

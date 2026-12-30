@@ -79,7 +79,7 @@ SettingsPage {
 
     SettingsGroup {
         SettingsSwitchRow {
-            title: Translation.tr("Do Not Disturb")
+            title: Translation.tr("Do not disturb")
             subtitle: page.dnd && Config.options.notifications.dndUntil > 0 ? Translation.tr("On until %1.").arg(DateTime.untilText(Config.options.notifications.dndUntil))
                 : Translation.tr("Notifications are kept in the list but don't pop up.")
             checked: page.dnd
@@ -90,7 +90,7 @@ SettingsPage {
             title: Translation.tr("Turn on automatically")
             subtitle: Config.options.notifications.schedule.enable
                 ? Translation.tr("On from %1 to %2. Turning it off by hand lasts until the next start.").arg(quietFrom.shown(Config.options.notifications.schedule.from)).arg(quietFrom.shown(Config.options.notifications.schedule.to))
-                : Translation.tr("Do Not Disturb on a schedule, for example at night.")
+                : Translation.tr("Do not disturb on a schedule, for example at night.")
             path: "notifications.schedule.enable"
         }
         SettingsRow {
@@ -119,7 +119,7 @@ SettingsPage {
                 { label: Translation.tr("Weekends"), value: "weekends" }]
         }
         CfgSwitch {
-            title: Translation.tr("Do Not Disturb in Focus mode")
+            title: Translation.tr("Do not disturb in Focus mode")
             subtitle: Translation.tr("Focus mode (Super+F12) darkens everything but the window you work in.")
             path: "focusMode.dnd"
         }

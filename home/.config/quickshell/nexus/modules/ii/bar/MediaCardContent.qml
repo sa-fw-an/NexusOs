@@ -3,6 +3,7 @@ import qs.services
 import qs.services.media
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.widgets.states
 import qs.modules.common.functions
 import qs.modules.common.effects
 import qs.modules.common.motion
@@ -597,8 +598,15 @@ Item {
         property real size: 40
         property real iconPx: Math.round(btn.size * 0.6)
         property bool toggled: false
-        property string tip: ""
+        property string tip: ({ skip_previous: Translation.tr("Previous"), skip_next: Translation.tr("Next"), more_horiz: Translation.tr("More") })[btn.icon]
+            ?? (btn.icon.startsWith("volume_") ? (MediaIsland.muted ? Translation.tr("Unmute") : Translation.tr("Mute")) : "")
         signal clicked()
+        Accessible.role: Accessible.Button
+        Accessible.name: btn.tip
+        Accessible.onPressAction: btn.clicked()
+        activeFocusOnTab: btn.enabled
+        Keys.onPressed: event => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key)) { btn.clicked(); event.accepted = true; } }
+        FocusRing { show: btn.activeFocus }
         implicitWidth: size
         implicitHeight: size
         opacity: enabled ? 1 : 0.4
@@ -628,6 +636,12 @@ Item {
     component PlayButton: Item {
         id: play
         readonly property bool playing: win.player?.isPlaying ?? false
+        Accessible.role: Accessible.Button
+        Accessible.name: play.playing ? Translation.tr("Pause") : Translation.tr("Play")
+        Accessible.onPressAction: MprisController.togglePlaying()
+        activeFocusOnTab: true
+        Keys.onPressed: event => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key)) { MprisController.togglePlaying(); event.accepted = true; } }
+        FocusRing { show: play.activeFocus }
         implicitWidth: 56
         implicitHeight: 56
         MaterialShape {

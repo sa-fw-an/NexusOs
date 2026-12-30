@@ -16,6 +16,7 @@ ColumnLayout {
     Text {
         Layout.fillWidth: true
         text: root.title
+        textFormat: Text.PlainText
         elide: Text.ElideRight
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeMedium
@@ -26,6 +27,7 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: text !== ""
         text: root.line
+        textFormat: Text.PlainText
         elide: Text.ElideRight
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeSmall

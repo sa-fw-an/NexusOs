@@ -1,4 +1,5 @@
 import qs.modules.common
+import qs.modules.common.act
 import qs.modules.common.motion
 import qs.modules.common.functions
 import qs.modules.common.widgets
@@ -446,7 +447,12 @@ Item {
                     elide: Text.ElideRight
                     font.pixelSize: Appearance.font.pixelSize.smallie
                     color: Appearance.colors.colOnLayer1
-                    onLinkActivated: link => Qt.openUrlExternally(link)
+                    onLinkActivated: link => {
+                        if (!/^file:\/\/\//i.test(link)) return Act.web(link);
+                        let path = link.slice(7); // shown in its folder, not opened
+                        try { path = decodeURIComponent(path); } catch (e) {} // a "%" of its own
+                        Act.launch(["nautilus", "--select", path], Translation.tr("Couldn't show %1").arg(path.replace(/^.*\//, "")));
+                    }
                 }
                 // progress (download-type notifications send the "value" hint)
                 Item {

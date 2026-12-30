@@ -6,6 +6,8 @@ import QtQuick.Controls
 
 RippleButton {
     id: root
+    Accessible.role: Accessible.PageTab
+    Accessible.selected: root.current
     required property string materialSymbol
     required property bool current
     horizontalPadding: 10

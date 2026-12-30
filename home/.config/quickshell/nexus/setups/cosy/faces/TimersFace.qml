@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import qs.services
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import "../../shapes/faces"
 
@@ -13,10 +14,6 @@ Item {
     property bool live: true
     property bool preview: false
     readonly property int stopwatch: TimerService.stopwatchTime / 100
-    function clock(s: int): string {
-        const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, two = n => String(n).padStart(2, "0");
-        return h > 0 ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
-    }
     SystemClock { // the service itself counts only for the sidebar
         enabled: root.live && !root.preview && root.size !== "s" && TimerService.stopwatchRunning
         precision: SystemClock.Seconds
@@ -90,7 +87,7 @@ Item {
 
     Tile {
         icon: TimerService.pomodoroBreak ? "coffee" : "visibility"
-        value: root.clock(TimerService.pomodoroSecondsLeft)
+        value: StringUtils.friendlyTimeForSeconds(TimerService.pomodoroSecondsLeft)
         label: TimerService.pomodoroBreak ? Translation.tr("Break") : Translation.tr("Focus")
         action: Translation.tr("Focus")
         running: TimerService.pomodoroRunning
@@ -104,7 +101,7 @@ Item {
         visible: root.size !== "s"
         place: 1
         icon: "timer"
-        value: root.clock(root.stopwatch)
+        value: StringUtils.friendlyTimeForSeconds(root.stopwatch)
         label: Translation.tr("Stopwatch")
         action: label
         running: TimerService.stopwatchRunning
@@ -120,7 +117,7 @@ Item {
         visible: root.size !== "s"
         place: 2
         icon: "hourglass_top"
-        value: root.clock(Countdown.left)
+        value: StringUtils.friendlyTimeForSeconds(Countdown.left)
         label: Translation.tr("Countdown")
         action: label
         running: Countdown.running

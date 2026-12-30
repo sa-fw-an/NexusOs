@@ -39,7 +39,7 @@ Singleton {
         "input.numlock_by_default",
         "input.touchpad.drag_3fg",
         "input.follow_mouse", "general.resize_on_border", "binds.workspace_back_and_forth",
-        "misc.animate_manual_resizes", "animations.enabled", "cursor.hide_on_key_press", "misc.vfr",
+        "misc.animate_manual_resizes", "animations.enabled", "cursor.hide_on_key_press",
         "decoration.dim_inactive", "cursor.inactive_timeout", "cursor.zoom_factor"
     ]
 
@@ -73,11 +73,9 @@ Singleton {
     readonly property bool modalOpen: modalCount > 0
 
     signal navigateRequested(string pageName)
-    signal shortcutChangeRequested(string query)
     property string pendingShortcutQuery: ""
     function requestShortcutChange(query) {
         root.pendingShortcutQuery = query;
-        root.shortcutChangeRequested(query);
     }
     function navigateTo(pageName) {
         root.navigateRequested(pageName);
@@ -295,7 +293,7 @@ for p in glob.glob("/sys/class/input/event*/device/name"):
         Quickshell.execDetached(["hyprctl", "eval", `hl.env("XCURSOR_THEME", ${root.luaValue(theme)}) hl.env("XCURSOR_SIZE", "${size}") hl.env("HYPRCURSOR_SIZE", "${size}")`]);
         // Apps started by D-Bus / systemd (Files, portals, the file chooser) take the session environment,
         // and GTK reads settings.ini: update both.
-        Quickshell.execDetached(["sh", "-c", 'dbus-update-activation-environment --systemd "XCURSOR_THEME=$1" "XCURSOR_SIZE=$2" "HYPRCURSOR_SIZE=$2"; for f in "$HOME"/.config/gtk-3.0/settings.ini "$HOME"/.config/gtk-4.0/settings.ini; do [ -f "$f" ] && sed -i -e "s|^gtk-cursor-theme-size=.*|gtk-cursor-theme-size=$2|" -e "s|^gtk-cursor-theme-name=.*|gtk-cursor-theme-name=$1|" "$f"; done', "sh", theme, `${size}`]);
+        Quickshell.execDetached(["sh", "-c", 'dbus-update-activation-environment --systemd "XCURSOR_THEME=$1" "XCURSOR_SIZE=$2" "HYPRCURSOR_SIZE=$2"; t=$(printf %s "$1" | sed "s/[\\\\&|]/\\\\\\\\&/g"); for f in "$HOME"/.config/gtk-3.0/settings.ini "$HOME"/.config/gtk-4.0/settings.ini; do [ -f "$f" ] && sed -i -e "s|^gtk-cursor-theme-size=.*|gtk-cursor-theme-size=$2|" -e "s|^gtk-cursor-theme-name=.*|gtk-cursor-theme-name=$t|" "$f"; done', "sh", theme, `${size}`]);
     }
 
     // the shell command that starts an app; an id may hold spaces (Wine: "wine-Programs-Foo Bar")

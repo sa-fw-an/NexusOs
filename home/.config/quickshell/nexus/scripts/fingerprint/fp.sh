@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # NexusOS fingerprint helper for Settings › Fingerprint (fprintd).
-#   fp.sh list            -> "device: yes|no", "stages: N", then one enrolled finger per line ("finger: right-index-finger")
+#   fp.sh list            -> "device: yes|no|missing" (missing: fprintd is not installed), "stages: N", then one enrolled finger per line ("finger: right-index-finger")
 #   fp.sh enroll <finger> -> fprintd-enroll output, line-buffered (Ctrl-C/SIGINT/SIGTERM stops and releases the sensor)
 #   fp.sh verify          -> fprintd-verify output, line-buffered
 #   fp.sh delete <finger> -> remove one finger
@@ -14,6 +14,7 @@ dev=${dev:-/net/reactivated/Fprint/Device/0}
 
 case "${1:-}" in
     list)
+        command -v fprintd-list >/dev/null || { echo "device: missing"; exit 0; }
         out="$(fprintd-list "$user" 2>&1)"
         if grep -q "No devices available" <<<"$out" || ! grep -q "Device at" <<<"$out"; then
             echo "device: no"

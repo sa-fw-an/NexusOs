@@ -15,9 +15,9 @@ QtObject {
     function hued(saturation: real, lightness: real): color {
         return Qt.hsla(Math.max(0, root.primary.hslHue), root.grey ? 0 : saturation, lightness, 1)
     }
-    readonly property color accent: root.hued(0.55, 0.42)
-    readonly property color accentHover: root.hued(0.55, 0.5)
-    readonly property color accentLine: root.hued(0.62, 0.62) // thin strokes and words on black
+    readonly property color accent: Appearance.readableInk(root.hued(0.55, 0.42), [root.accentText, root.stickerPaper]) // yellow and green are lighter than blue at the same depth
+    readonly property color accentHover: Qt.darker(root.accent, 1.15)
+    readonly property color accentLine: Appearance.readableInk(root.hued(0.62, 0.62), [root.island, root.surfaceHover]) // thin strokes and words on black
     readonly property color accentText: "#ffffff"
 
     readonly property color red: "#f38ba8"
@@ -41,7 +41,7 @@ QtObject {
 
     readonly property color paperWash: "#c4ffffff"
     readonly property color paperInk: "#1c1c1e"
-    readonly property color paperInkMuted: "#9a1c1c1e"
+    readonly property color paperInkMuted: "#a61c1c1e"
     readonly property real paperRadius: 10
 
     readonly property color stickerPaper: "#fbf7ee"
@@ -56,15 +56,15 @@ QtObject {
         groundOpacity: root.dark ? 0.76 : 0.8,
         border: root.dark ? "#33ffffff" : "#1f000000",
         text: root.dark ? "#f2f2f5" : "#1c1c1e",
-        muted: root.dark ? "#a1a1a8" : "#66666c",
-        accent: root.dark ? root.hued(0.55, 0.5) : root.accent,
+        muted: root.dark ? "#a1a1a8" : "#5c5c62",
+        accent: root.dark ? Appearance.readableInk(Appearance.readableInk(root.hued(0.55, 0.5), [Qt.rgba(0, 0, 0, 1)], 4.5), [root.accentText]) : root.accent, // seen on black, and under white words
         accentText: root.accentText,
         raised: root.dark ? "#2a2a2c" : "#e4e4e8",
         dim: root.dark ? "#55555a" : "#c3c3c9",
         red: root.red, green: root.green, yellow: root.yellow, blue: root.blue,
         paper: root.stickerPaper
     })
-    readonly property var stickerInk: Object.assign({}, root.ink, { accent: root.accent, muted: "#8e8e93" })
+    readonly property var stickerInk: Object.assign({}, root.ink, { accent: root.accent, muted: "#6a6a70" })
 
     readonly property var islandInk: ({
         text: root.text, muted: root.textMuted, accent: root.accent, accentText: root.accentText,

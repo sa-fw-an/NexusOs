@@ -25,9 +25,7 @@ if os.path.exists(C):
 for k, v in {
     "background.wallpaperPath": "@HOME@/Pictures/Wallpapers/nexusos.png",
     "dock.pinnedApps": ["org.gnome.Nautilus", "kitty", "btop"],
-    "launcher.pinnedApps": ["org.gnome.Nautilus", "kitty", "btop"],
     "apps.taskManager": "kitty -1 btop",
-    "apps.update": "kitty -1 --hold=yes fish -i -c '~/.local/bin/nexus-pkg upgrade --gui'",
 }.items(): put(c, k, v)
 with open(C, "w", encoding="utf-8") as h: json.dump(c, h, indent=4, ensure_ascii=False); h.write("\n")
 
@@ -46,7 +44,7 @@ edit(".config/kitty/nexus.conf", ("\nshell zsh\n", "\n# shell zsh   (the login s
 edit(".config/qt6ct/qt6ct.conf", ("style=Darkly", "style=Breeze"))
 edit(".local/share/applications/localsend.desktop",     # installed in the home folder, hidden when it is not
      ("Exec=localsend %U\n", "Exec=@HOME@/.local/bin/localsend %U\nTryExec=@HOME@/.local/bin/localsend\n"))
-for f in ("config.jsonc", "config-light.jsonc"): edit(".config/fastfetch/" + f, ("\U000f08c7", "\U000f033d"))    # Arch sign -> Tux
+edit(".config/fastfetch/config.jsonc", ("\U000f08c7", "\U000f033d"))    # Arch sign -> Tux
 
 edit(Q + "modules/common/widgets/PowerMenu.qml", ("property bool sleepDisabled: true ", "property bool sleepDisabled: false "))    # the lock screen's Sleep button
 

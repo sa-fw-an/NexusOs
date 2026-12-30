@@ -720,6 +720,12 @@ SettingsPage {
                 CAnim { baseDuration: Appearance.animation.motion.fastEffects }
             }
             clip: true
+            Accessible.role: Accessible.RadioButton
+            Accessible.name: card.preset.name
+            Accessible.checkable: true
+            Accessible.checked: card.active
+            Accessible.focusable: true
+            Accessible.onPressAction: card.pg.applyPreset(card.preset.id)
             activeFocusOnTab: true
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
@@ -866,6 +872,12 @@ SettingsPage {
             border.color: sc.active ? Appearance.colors.colPrimary
                 : scMouse.containsMouse ? Qt.alpha(Appearance.colors.colOnLayer1, 0.35) : Qt.alpha(Appearance.colors.colOnLayer1, 0.12)
             clip: true
+            Accessible.role: Accessible.RadioButton
+            Accessible.name: sc.st.name
+            Accessible.checkable: true
+            Accessible.checked: sc.active
+            Accessible.focusable: true
+            Accessible.onPressAction: Appearance.style.setStyleAnimated(sc.st.id)
             activeFocusOnTab: true
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
@@ -1002,7 +1014,13 @@ SettingsPage {
             implicitWidth: 38
             implicitHeight: 38
             activeFocusOnTab: true
-            Keys.onSpacePressed: sw.picked()
+            Accessible.role: Accessible.RadioButton
+            Accessible.name: sw.label
+            Accessible.checkable: true
+            Accessible.checked: sw.active
+            Accessible.focusable: true
+            Accessible.onPressAction: sw.picked()
+            Keys.onPressed: event => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key)) { sw.picked(); event.accepted = true; } }
             MaterialShape {
                 anchors.centerIn: parent
                 implicitSize: 38

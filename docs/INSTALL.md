@@ -43,7 +43,7 @@ If you have no login screen, it offers `greetd`, a small text login screen; the 
 1. **Packages.** It runs `sudo pacman -Syu` with the missing packages, so your whole system is updated: Arch does not support adding packages to an
    outdated system. On a small installation this is about 1 GB to download. All packages are from the official repositories; nothing comes from the AUR.
 2. **Files.** It copies the desktop into your home folder. A file of yours that is in the way is saved in `~/.local/state/nexusos-installer/backup/` first.
-3. **Downloads.** Three fonts and a cursor theme from GitHub and one Python package from PyPI, each checked against a fixed checksum.
+3. **Downloads.** Four fonts and a cursor theme from GitHub and one Python package from PyPI, each checked against a fixed checksum.
 4. **Plugins and colours.** It compiles the Hyprland plugins and makes the first colours from the wallpaper.
 
 At the end it lists what is missing, or says that nothing is.
@@ -91,13 +91,15 @@ Log out first and do this from another desktop or a text console: it stops if Ne
 
 ## Optional programs
 
-NexusOS uses these if they are there. They are only in the [AUR](https://wiki.archlinux.org/title/Arch_User_Repository), so you install them yourself:
+NexusOS uses these if they are there. The first three are only in the [AUR](https://wiki.archlinux.org/title/Arch_User_Repository). You install them yourself:
 
 | Package | For |
 |---|---|
 | `localsend-bin` | sending files to a nearby phone or computer |
 | `mpvpaper` | video wallpapers |
 | `wlogout` | the power menu if the shell itself is not running |
+| `fprintd` | unlocking with a fingerprint, if your computer has a sensor that it supports |
+| `python-google-auth`, `python-requests` | translating the screen with Super+Shift+T, which needs a Google Cloud key of your own |
 
 The remote desktop server in `home/src/nexus-rdp` is not installed either.
 

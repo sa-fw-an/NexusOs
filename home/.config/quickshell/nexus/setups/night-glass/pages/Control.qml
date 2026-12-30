@@ -66,7 +66,7 @@ Item {
                         width: parent.width - x - 10
                         anchors.verticalCenter: parent.verticalCenter
                         Words { width: parent.width; text: tile.control.name; size: 13; font.weight: Font.DemiBold; color: tile.tone }
-                        Words { width: parent.width; text: tile.ready ? tile.control.state : Translation.tr("Unavailable"); size: 12; color: Qt.alpha(tile.tone, 0.7) }
+                        Words { width: parent.width; text: tile.ready ? tile.control.state : Translation.tr("Unavailable"); size: 12; color: Qt.alpha(tile.tone, 0.8) }
                     }
                     MouseArea {
                         id: area

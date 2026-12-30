@@ -21,6 +21,21 @@ Rectangle {
         }
     }
 
+    // The focus stays inside while it is open, and goes back to where it was afterwards
+    property Item before: null
+    readonly property Item focused: root.Window.activeFocusItem
+    function holds(item: Item, box: Item): bool {
+        for (let at = item; at; at = at.parent) if (at === box) return true;
+        return false;
+    }
+    function keepIn(): void { // Tab went on to the panel behind (a menu of the dialog lies in the window's overlay, not there)
+        const now = root.Window.activeFocusItem;
+        if (root.show && now && !root.holds(now, root) && root.holds(now, root.parent?.parent ?? null))
+            root.nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason);
+    }
+    onFocusedChanged: Qt.callLater(root.keepIn)
+    Accessible.role: Accessible.Dialog
+
     color: root.show ? Appearance.colors.colScrim : ColorUtils.transparentize(Appearance.colors.colScrim)
     Behavior on color {
         animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
@@ -28,6 +43,8 @@ Rectangle {
     visible: dialogBackground.implicitHeight > 0
 
     onShowChanged: {
+        if (root.show) root.before = root.focused;
+        else if (root.focused && root.holds(root.focused, root)) root.before?.forceActiveFocus(Qt.PopupFocusReason);
         dialogBackgroundHeightAnimation.easing.bezierCurve = (show ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.emphasizedAccel)
         dialogBackground.implicitHeight = show ? backgroundHeight : 0
     }

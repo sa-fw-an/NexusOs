@@ -1,14 +1,5 @@
 .pragma library
 
-/**
- * @param {number} x
- * @param {number} y
- * @returns {Point}
- */
-function createPoint(x, y) {
-    return new Point(x, y);
-}
-
 class Point {
     /**
      * @param {float} x

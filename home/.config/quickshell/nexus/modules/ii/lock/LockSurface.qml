@@ -55,7 +55,6 @@ MouseArea {
         ? (root.previewState === "success" ? "success" : "scanning")
         : (root.releasing && root.fingerSuccessLatched ? "success" : root.context.fingerState)
     readonly property int textLength: root.preview ? (root.previewState === "typing" ? 7 : 0) : root.context.currentText.length
-    readonly property bool unlockFailed: root.preview ? root.previewState === "fail" : GlobalStates.screenUnlockFailed
     readonly property bool busy: !root.preview && root.context.unlockInProgress
     readonly property bool fakeCharging: root.preview && (root.previewState === "charging" || root.previewState === "all")
     readonly property var fakeMedia: root.preview && (root.previewState === "media" || root.previewState === "all")
@@ -814,7 +813,6 @@ MouseArea {
 
     // ---- Power menu (one button -> popover above it) -----------------------
     property bool powerMenuOpen: false
-    property alias powerMenuCard: powerMenu
     onPowerMenuOpenChanged: {
         if (powerMenuOpen) { powerMenu.reset(); faceHost.locate(); }
         else powerMenu.cancel();

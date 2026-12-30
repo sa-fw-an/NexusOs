@@ -72,6 +72,7 @@ def user_fonts():
         f = json.load(open(os.path.join(CFG, "nexusos/config.json"))).get("appearance", {}).get("fonts", {})
     except Exception:
         f = {}
+    f = {k: re.sub(r"[\x00-\x1f\x7f]", "", str(v or "")) for k, v in f.items()}  # one line in every file
     main = f.get("main") or "Google Sans Flex"
     return {"main": main, "title": f.get("title") or main, "mono": f.get("monospace") or "JetBrainsMono Nerd Font",
             "pixel": PIXEL_FONT}
@@ -288,6 +289,7 @@ def gtk_scaled_base(scale, cap, pill):
 
 def gtk(sid, st, fonts, v):
     path = os.path.join(CFG, "gtk-%d.0/nexus.css" % v)
+    fonts = {k: n.replace("\\", "\\\\").replace('"', '\\"') for k, n in fonts.items()}  # inside a CSS "string"
     g = st.get("gtk", {})
     if not g:
         sid = "nexusos"

@@ -73,7 +73,7 @@ Item {
                 saturation: 0.25
             }
         }
-        Rectangle { anchors.fill: parent; color: Qt.alpha(root.look.surface, root.look.dark ? 0.6 : 0.66) }
+        Rectangle { anchors.fill: parent; color: Qt.alpha(root.look.surface, 0.78) }
     }
     Rectangle { // the lit edge
         anchors.fill: parent

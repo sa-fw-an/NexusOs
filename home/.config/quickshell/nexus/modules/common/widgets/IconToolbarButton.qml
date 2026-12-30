@@ -3,6 +3,7 @@ import qs.modules.common
 
 ToolbarButton {
     id: iconBtn
+    Accessible.name: iconBtn.spokenTip // `text` is the name of the icon
     implicitWidth: height
 
     colBackgroundToggled: Appearance.colors.colSelected

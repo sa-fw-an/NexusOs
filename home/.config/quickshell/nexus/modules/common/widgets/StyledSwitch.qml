@@ -1,4 +1,5 @@
 import qs.modules.common
+import qs.modules.common.functions
 import QtQuick
 import QtQuick.Controls
 import qs.modules.common.motion
@@ -9,6 +10,7 @@ import qs.modules.common.widgets.states
  */
 Switch {
     id: root
+    Accessible.name: root.text || Spoken.row(root)
     property real sizeScale: 0.75 // m3 default is 1 (huge); not `scale`, which would shadow Item.scale
     implicitHeight: 32 * root.sizeScale
     implicitWidth: 52 * root.sizeScale
@@ -16,6 +18,12 @@ Switch {
     property color inactiveColor: Appearance?.colors.colSurfaceContainerHighest ?? "#45464F"
 
     PointingHandInteraction {}
+
+    Keys.onPressed: event => { // Enter as well as Space, like the buttons
+        if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
+        event.accepted = true;
+        if (!event.isAutoRepeat) root.click();
+    }
 
     // Custom track styling
     background: Rectangle {

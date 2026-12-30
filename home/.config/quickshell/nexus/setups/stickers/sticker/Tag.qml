@@ -40,6 +40,7 @@ Cut {
 
             width: parent.width
             text: root.reading
+            textFormat: Text.PlainText
             elide: Text.ElideRight
             fontSizeMode: Text.HorizontalFit
             minimumPixelSize: Theme.fontSizeSmall
@@ -55,6 +56,7 @@ Cut {
             width: parent.width
             visible: root.note !== ""
             text: root.note
+            textFormat: Text.PlainText
             elide: Text.ElideRight
             font.family: Theme.fontFamily
             font.pixelSize: Math.max(Theme.fontSizeLabel, Math.round(Theme.fontSizeSmall * root.size))

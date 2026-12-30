@@ -37,17 +37,7 @@ StyledPopup {
             }
             icon: "schedule"
             label: Battery.isCharging ? Translation.tr("Time to full") : Translation.tr("Time to empty")
-            value: {
-                // whole minutes first and the Settings / Dashboard wording ("2 h 5 min")
-                function formatTime(seconds) {
-                    const tm = Math.max(1, Math.round(seconds / 60)), h = Math.floor(tm / 60), m = tm % 60;
-                    return h > 0 ? (m > 0 ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
-                }
-                if (Battery.isCharging)
-                    return formatTime(Battery.timeToFull);
-                else
-                    return formatTime(Battery.timeToEmpty);
-            }
+            value: DateTime.lengthText(Battery.isCharging ? Battery.timeToFull : Battery.timeToEmpty)
         }
 
         StyledPopupValueRow {

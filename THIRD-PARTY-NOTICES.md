@@ -20,7 +20,6 @@ both GPL-3.0. The parts below come from projects under other licences, all compa
 | Material shapes | `home/.config/quickshell/nexus/modules/common/widgets/shapes/` | Apache 2.0, `LICENSE` in that folder |
 | Wayland protocol files | `home/src/nexus-rdp/protocols/` | notices in the files |
 | Tela circle icons | `home/.local/share/icons/NexusOS*` | GPL-3.0, Vince Liuice; with icons from Papirus (GPL-3.0) |
-| Text editor colour schemes | `home/.config/matugen/templates/ags/sourceviewtheme*.xml` | LGPL 2 or later, Leo Iannacone; notice in the files |
 | Fedora symbol | `home/.config/quickshell/nexus/assets/icons/fedora-symbolic.svg` | Font Awesome Free 6.2.1, CC BY 4.0 |
 | Google Sans Flex | `home/.local/share/fonts/illogical-impulse-google-sans-flex/` | SIL Open Font License 1.1, Google LLC |
 | Silkscreen | `home/.local/share/fonts/silkscreen/` | SIL Open Font License 1.1, The Silkscreen Project Authors |

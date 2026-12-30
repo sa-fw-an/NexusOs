@@ -116,6 +116,7 @@ Card {
                 width: days.width
                 visible: TasksService.pending > 0
                 text: TasksService.open[0]?.text ?? ""
+                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeRegular

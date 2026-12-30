@@ -155,6 +155,9 @@ Rectangle {
 
                 Button { // Not visible to model
                     id: modelVisibilityIndicator
+                    focusPolicy: Qt.NoFocus // a sign, it does nothing
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: Translation.tr("Not visible to model")
                     visible: messageData?.role == 'interface'
                     implicitWidth: 16
                     implicitHeight: 30

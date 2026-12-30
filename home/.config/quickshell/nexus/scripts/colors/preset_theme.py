@@ -121,14 +121,16 @@ def roles(p, mode):
             r[f"on_{name}_fixed_variant"] = mix(f, "#000000", 0.6)
     # contrast pass (text >= 4.5:1 on the surfaces it is used on)
     ink = "#ffffff" if is_dark else "#000000"
-    worst = r["surface_container_high"]
+    worst = r["surface_container_highest"]
     for k in ("on_surface", "on_background", "on_surface_variant", "outline"):
         r[k] = readable(r[k], worst, ink, 4.5)
     for name in ("primary", "secondary", "tertiary", "error"):
-        if contrast(r[f"on_{name}"], r[name]) < 4.5:  # move the accent away from its text colour a little
+        r[name] = readable(r[name], worst, ink, 4.5)  # links, values and error messages are written in the accents
+        r[f"on_{name}"] = on(r[name], dark_ink, light_ink)
+        if contrast(r[f"on_{name}"], r[name]) < 5.4:  # move the accent away from its text colour a little; 5.4 (5.6 on containers) leaves 4.5 under the pointer
             away = "#000000" if lum(r[f"on_{name}"]) > 0.5 else "#ffffff"
-            r[name] = readable(r[name], r[f"on_{name}"], away, 4.5)
-        r[f"on_{name}_container"] = readable(r[f"on_{name}_container"], r[f"{name}_container"], ink, 4.5)
+            r[name] = readable(r[name], r[f"on_{name}"], away, 5.4)
+        r[f"on_{name}_container"] = readable(r[f"on_{name}_container"], r[f"{name}_container"], ink, 5.6)
     return r
 
 

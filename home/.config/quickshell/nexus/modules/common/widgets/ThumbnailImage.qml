@@ -40,7 +40,8 @@ StyledImage {
         command: {
             const maxSize = Images.thumbnailSizes[root.thumbnailSizeName];
             return ["bash", "-c", 
-                `[ -f '${FileUtils.trimFileProtocol(root.thumbnailPath)}' ] && exit 0 || { magick '${root.sourcePath}' -resize ${maxSize}x${maxSize} '${FileUtils.trimFileProtocol(root.thumbnailPath)}' && exit 1; }`
+                '[ -f "$2" ] && exit 0 || { magick "$1" -resize "$3" "$2" && exit 1; }',
+                "thumbnail", root.sourcePath, FileUtils.trimFileProtocol(root.thumbnailPath), `${maxSize}x${maxSize}`
             ]
         }
         onExited: (exitCode, exitStatus) => {

@@ -71,8 +71,6 @@
         "network": "~/.config/quickshell/nexus/scripts/settings/open.sh wifi",
         "networkEthernet": "~/.config/quickshell/nexus/scripts/settings/open.sh network",
         "taskManager": "missioncenter",
-        "terminal": "kitty -1",
-        "update": "kitty -1 --hold=yes fish -i -c 'pkexec pacman -Syu'",
         "volumeMixer": "~/.config/quickshell/nexus/scripts/settings/open.sh sound"
     },
     "audio": {
@@ -84,7 +82,6 @@
         }
     },
     "background": {
-        "hideWhenFullscreen": true,
         "living": {
             "bloom": true,
             "particles": true
@@ -103,7 +100,6 @@
         "widgets": {
             "audioBars": {
                 "enable": false,
-                "placementStrategy": "free",
                 "skin": "",
                 "x": 1268,
                 "y": 60
@@ -153,7 +149,6 @@
             "instancesMigrated": true,
             "network": {
                 "enable": false,
-                "placementStrategy": "free",
                 "skin": "",
                 "tunnelHostname": "",
                 "x": 1588,
@@ -161,7 +156,6 @@
             },
             "serverStatus": {
                 "enable": false,
-                "placementStrategy": "free",
                 "skin": "",
                 "x": 1588,
                 "y": 60
@@ -233,7 +227,6 @@
                 "2"
             ],
             "showAppIcons": true,
-            "showNumberDelay": 409,
             "shown": 10,
             "useNerdFont": false
         }
@@ -249,17 +242,6 @@
     },
     "calendar": {
         "locale": "en-GB"
-    },
-    "cheatsheet": {
-        "fontSize": {
-            "comment": 12,
-            "key": 12
-        },
-        "splitButtons": false,
-        "superKey": "",
-        "useFnSymbol": false,
-        "useMacSymbol": false,
-        "useMouseSymbol": false
     },
     "conflictKiller": {
         "autoKillNotificationDaemons": false,
@@ -315,18 +297,10 @@
     },
     "language": {
         "translator": {
-            "engine": "auto",
             "sourceLanguage": "auto",
             "targetLanguage": "auto"
         },
         "ui": "auto"
-    },
-    "launcher": {
-        "pinnedApps": [
-            "org.gnome.Nautilus",
-            "kitty",
-            "io.missioncenter.MissionCenter"
-        ]
     },
     "light": {
         "antiFlashbang": {

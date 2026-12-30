@@ -572,6 +572,7 @@ ApplicationWindow {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: Appearance.spacing.s
                 StyledSwitch {
+                    Accessible.name: Translation.tr("Show this again at the next login")
                     checked: root.showNextTime
                     onClicked: root.showNextTime = checked
                 }

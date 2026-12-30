@@ -3,6 +3,7 @@ import qs.services
 import qs.services.dashboard
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.widgets.states
 import qs.modules.common.widgets.surface
 import qs.modules.ii.bar.dashboard
 import qs.modules.ii.bar.dashboard.media
@@ -166,6 +167,13 @@ Item {
                             MaterialSymbol { // GNOME Settings › Sound, pavucontrol: mute one app
                                 id: muteBtn
                                 readonly property bool muted: appRow.modelData.audio?.muted ?? false
+                                function flip(): void { if (appRow.modelData.audio) appRow.modelData.audio.muted = !muteBtn.muted; }
+                                Accessible.role: Accessible.Button
+                                Accessible.name: muteBtn.muted ? Translation.tr("Unmute") : Translation.tr("Mute")
+                                Accessible.onPressAction: muteBtn.flip()
+                                activeFocusOnTab: true
+                                Keys.onPressed: event => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key)) { muteBtn.flip(); event.accepted = true; } }
+                                FocusRing { show: muteBtn.activeFocus }
                                 text: muted ? "volume_off" : "volume_up"
                                 iconSize: 16
                                 color: muted ? Appearance.colors.colError : Appearance.colors.colOnSurfaceVariant
@@ -175,9 +183,9 @@ Item {
                                     anchors.margins: -4
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: if (appRow.modelData.audio) appRow.modelData.audio.muted = !muteBtn.muted
+                                    onClicked: muteBtn.flip()
                                 }
-                                PopupToolTip { extraVisibleCondition: muteMouse.containsMouse; text: muteBtn.muted ? Translation.tr("Unmute") : Translation.tr("Mute") }
+                                PopupToolTip { extraVisibleCondition: muteMouse.containsMouse; text: muteBtn.Accessible.name }
                             }
                             StyledText {
                                 text: `${Math.round((appRow.modelData.audio?.volume ?? 0) * 100)}%`

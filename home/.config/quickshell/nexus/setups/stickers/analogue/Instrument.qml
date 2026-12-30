@@ -46,6 +46,7 @@ Card {
         anchors.horizontalCenter: parent.horizontalCenter
         width: root.width - 2 * root.padding
         text: root.line
+        textFormat: Text.PlainText
         elide: Text.ElideRight
         horizontalAlignment: Text.AlignHCenter
         font.family: Theme.fontFamily
@@ -67,6 +68,7 @@ Card {
         Text {
             width: parent.width
             text: root.reading
+            textFormat: Text.PlainText
             elide: Text.ElideRight
             fontSizeMode: Text.HorizontalFit
             minimumPixelSize: Theme.fontSizeRegular
@@ -80,6 +82,7 @@ Card {
             width: parent.width
             visible: root.note !== ""
             text: root.note
+            textFormat: Text.PlainText
             elide: Text.ElideRight
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall

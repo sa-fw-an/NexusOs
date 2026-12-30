@@ -22,7 +22,10 @@ Item {
 
     readonly property bool wanted: (parent?.visible ?? true) && ((extraVisibleCondition && (parent?.hovered === undefined || parent.hovered)) || alternativeVisibleCondition)
     onWantedChanged: Appearance.tooltips.want(root, root.wanted)
-    Component.onCompleted: if (root.wanted) Appearance.tooltips.want(root, true)
+    Component.onCompleted: {
+        if (root.wanted) Appearance.tooltips.want(root, true);
+        if (root.parent?.spokenTip !== undefined) root.parent.spokenTip = Qt.binding(() => root?.text ?? ""); // the button's name for the screen reader
+    }
     Component.onDestruction: Appearance.tooltips.want(root, false)
     readonly property bool internalVisibleCondition: root.wanted && Appearance.tooltips.current === root
     property var anchorEdges: Edges.Top

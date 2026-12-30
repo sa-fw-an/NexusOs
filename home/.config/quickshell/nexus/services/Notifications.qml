@@ -27,7 +27,10 @@ Singleton {
         // runs them (nexusActions / runNexusAction). Saved with the entry, so they still work after a restart.
         property string nexusFile: `${notification?.hints?.["x-nexus-file"] ?? ""}`
         property string nexusPage: `${notification?.hints?.["x-nexus-settings"] ?? ""}`
-        property string nexusRestore: `${notification?.hints?.["x-nexus-restore"] ?? ""}` // an older copy of the settings
+        property string nexusRestore: { // an older copy of the settings, as store/SafeFile.qml keeps them: any program can send the hint
+            const path = `${notification?.hints?.["x-nexus-restore"] ?? ""}`, good = `${Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state"}/nexus/good/`;
+            return path.startsWith(good) && /^config_nexusos_config\.json\.(before|day)-[\d-]+$/.test(path.slice(good.length)) ? path : "";
+        }
         property bool nexusReminder: `${notification?.hints?.["x-nexus-reminder"] ?? ""}` !== "" // nexus-reminder
         property string nexusEvent: `${notification?.hints?.["x-nexus-event"] ?? ""}` // an event with a video call (CalendarEvents)
         property list<var> actions: root.nexusActions(nexusFile, nexusPage, nexusReminder, nexusRestore, nexusEvent).concat((notification?.actions ?? []).map((action) => ({
@@ -579,7 +582,6 @@ Singleton {
     signal initDone();
     signal notify(notification: var);
     signal discard(id: int);
-    signal discardAll();
     signal timeout(id: var);
 
 	NotificationServer {
@@ -675,7 +677,6 @@ Singleton {
         notifServer.trackedNotifications.values.forEach((notif) => {
             notif.dismiss()
         })
-        root.discardAll();
     }
 
     // hover on a popup card pauses its timeout; leaving restarts it
@@ -774,7 +775,7 @@ Singleton {
             root.discardNotification(n.notificationId);
             return true;
         }
-        Quickshell.execDetached(["bash", "-c", `f=$2; say() { notify-send -a Files -i dialog-information -h int:transient:1 "$@"; }
+        Quickshell.execDetached(["bash", "-c", `f=$2; say() { notify-send -a Files -i dialog-information -h int:transient:1 -- "$@"; }
 [ -e "$f" ] || { say "File not found" "\${f##*/} was moved or deleted."; exit 0; }
 case "$1" in
 open) exec "$3" "Couldn't open \${f##*/}" -- xdg-open "$f" ;;

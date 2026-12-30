@@ -119,7 +119,6 @@ the timer stops when the pointer rests, and XCursor themes get a sharp large ima
 | Assistant with local agents | protocol after <https://github.com/agentclientprotocol/agent-client-protocol> (specification, no code); steps and permission cards after Zed's agent panel, chats after Noctalia's Assistant Panel (observed only) | Apache-2.0 | `services/assistant/`, `modules/ii/assistant/` |
 | Material 3 state layers | <https://github.com/material-components/material-web> (`_md-sys-state.scss`, values) | Apache-2.0 | `modules/common/Appearance.qml` |
 | VS Code syntax colours | <https://github.com/microsoft/vscode>, themes Dark Modern and Light Modern | MIT, Copyright (c) Microsoft Corporation | `~/.config/nexusos/theme/vscode/` |
-| Editor colour schemes | Leo Iannacone, through end-4 | LGPL-2.0-or-later | `~/.config/matugen/templates/ags/sourceviewtheme*.xml` |
 | micro "simple" scheme (extended, not copied) | <https://github.com/zyedidia/micro> | MIT | `~/.config/micro/colorschemes/nexusos.micro` |
 | Screen time | <https://github.com/andreumassanet/impasto> (`ScreenTimeService.qml`, `screentime.py`), <https://github.com/snowarch/iNiR> (`ScreenTime.qml`) | GPL-3.0 | `services/ScreenTime.qml`, `services/screenTime/usage.js` |
 | Calendars | <https://github.com/snowarch/iNiR> (`CalendarSync.qml`), <https://github.com/andreumassanet/impasto> (`AgendaService.qml`) | GPL-3.0 | `services/CalendarEvents.qml` |

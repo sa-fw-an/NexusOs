@@ -60,10 +60,8 @@ Item {
 
     Request {
         id: translateProc
-        command: ["bash", "-c", `trans -brief -no-bidi`
-            + ` -source '${StringUtils.shellSingleQuoteEscape(root.sourceLanguage)}'`
-            + ` -target '${StringUtils.shellSingleQuoteEscape(root.targetLanguage)}'`
-            + ` '${StringUtils.shellSingleQuoteEscape(root.inputField.text.trim())}'`]
+        // the space: trans reads the file of a text that starts with file:// and opens the page of one with https://
+        command: ["trans", "-brief", "-no-bidi", "-source", root.sourceLanguage, "-target", root.targetLanguage, "--", " " + root.inputField.text.trim()]
         // With -brief mode, we get output with no metadata
         onAnswered: text => root.translatedText = text.trim()
     }
@@ -147,7 +145,7 @@ Item {
                             color: searchButton.enabled ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext
                         }
                         onClicked: {
-                            let url = Config.options.search.engineBaseUrl + outputCanvas.displayedText;
+                            let url = Config.options.search.engineBaseUrl + encodeURIComponent(outputCanvas.displayedText);
                             for (let site of Config.options.search.excludedSites) {
                                 url += ` -site:${site}`;
                             }

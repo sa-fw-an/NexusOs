@@ -9,14 +9,19 @@ Surfaces:
   View          = surface_container_low (GTK content panel)
   Button        = surface_container_high
   Tooltip       = inverse surface (same as GTK tooltips)
-kde-material-you-colors writes kdeglobals first; this runs right after it (apply-app-theme.sh).
+Called by apply-app-theme.sh. Settings > Theme > Qt apps off (appearance.wallpaperTheming.enableQtApps): the colours stay as
+they are; icons and fonts still follow.
 Running Qt apps: the qt6ct plugin watches only the folder ~/.config/qt6ct itself, not colors/ below it, and applies the
 files 3 s after something in that folder changed (its own fixed delay). notify_apps() makes that change.
 """
-import configparser, io, json, os, shutil, subprocess, tempfile
+import configparser, io, json, os, re, shutil, subprocess, tempfile
 
 HOME = os.path.expanduser("~")
 c = json.load(open(os.path.join(HOME, ".local/state/quickshell/user/generated/colors.json")))
+try:
+    COLOURS = json.load(open(os.path.join(HOME, ".config/nexusos/config.json")))["appearance"]["wallpaperTheming"]["enableQtApps"] is not False
+except (OSError, ValueError, KeyError, TypeError):
+    COLOURS = True
 
 
 def rgb(h):
@@ -42,7 +47,7 @@ def qt6ct():
         disabled[i] = a("outline")
     disabled[12] = a("surface_container_highest")
     scheme = os.path.join(d, "colors/NexusOS.conf")
-    ch = write_if_changed(scheme, "[ColorScheme]\nactive_colors=%s\ndisabled_colors=%s\ninactive_colors=%s\n"
+    ch = (COLOURS or not os.path.exists(scheme)) and write_if_changed(scheme, "[ColorScheme]\nactive_colors=%s\ndisabled_colors=%s\ninactive_colors=%s\n"
                           % (", ".join(active), ", ".join(disabled), ", ".join(active)))
     conf = os.path.join(d, "qt6ct.conf")
     cp = configparser.RawConfigParser()
@@ -53,7 +58,11 @@ def qt6ct():
     cp.set("Appearance", "color_scheme_path", scheme)
     cp.set("Appearance", "custom_palette", "true")
     # the icons of GTK / Settings, under a name per mode and tint so that running apps follow (nexus-icons.py use)
-    light = sum(int(c["background"].lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)) > 382
+    window = c["background"].lstrip("#")
+    if not COLOURS:  # they belong to the colours that stay, not to the new ones
+        kept = re.search(r"^active_colors=((?:#[0-9a-fA-F]{8}, ){10})#[0-9a-fA-F]{2}([0-9a-fA-F]{6})", open(scheme, encoding="utf-8").read(), re.M)
+        window = kept[2] if kept else window
+    light = sum(int(window[i:i + 2], 16) for i in (0, 2, 4)) > 382
     icons = "NexusOS-light" if light else "NexusOS-dark"
     try:
         with open(os.path.join(HOME, ".local/share/icons/NexusOS/.accent")) as f:
@@ -184,7 +193,7 @@ def notify_kconfig():
 
 
 changed = qt6ct()
-if kdeglobals() or changed:
+if (COLOURS and kdeglobals()) or changed:
     notify_kconfig()
     notify_apps()
     # palette-changed broadcast for any KDE-aware Qt app still listening (harmless otherwise)

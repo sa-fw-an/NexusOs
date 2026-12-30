@@ -16,7 +16,6 @@ Scope {
     readonly property int last: 1
     // needs: programs of the old command; one of them installed = keep. Empty = the new command does the same.
     readonly property var steps: [
-        { step: 1, key: "update", old: "kitty -1 --hold=yes fish -i -c 'pkexec pacman -Syu'", needs: [] },
         { step: 1, key: "taskManager", old: "plasma-systemmonitor --page-name Processes", needs: ["plasma-systemmonitor"] },
         { step: 1, key: "taskManager", old: "missioncenter", needs: ["missioncenter"] },
         { step: 1, key: "bluetooth", old: "kcmshell6 kcm_bluetooth", needs: ["kcmshell6"] },

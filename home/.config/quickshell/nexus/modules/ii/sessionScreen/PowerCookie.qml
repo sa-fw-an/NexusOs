@@ -22,6 +22,11 @@ ColumnLayout {
     // shape): the cookie and its icon squeeze while held and spring back on release; disabled ones don't react
     readonly property bool pressed: mouse.containsPress && !pc.disabled
     signal clicked()
+    Accessible.role: Accessible.Button
+    Accessible.name: pc.item.label ?? ""
+    Accessible.description: pc.item.tip ?? ""
+    Accessible.focused: pc.focused
+    Accessible.onPressAction: if (!pc.disabled) pc.clicked()
     spacing: Appearance.spacing.s
 
     Item {

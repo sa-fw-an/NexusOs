@@ -6,6 +6,9 @@ import QtQuick.Controls
 
 RippleButton {
     id: root
+    Accessible.role: Accessible.CheckBox
+    Accessible.checkable: true
+    Accessible.checked: root.checked
     property string buttonIcon
     property alias iconSize: iconWidget.iconSize
 
@@ -33,6 +36,8 @@ RippleButton {
         }
         StyledSwitch {
             id: switchWidget
+            focusPolicy: Qt.NoFocus // the row is the one Tab stop
+            Accessible.ignored: true
             down: root.down
             Layout.fillWidth: false
             checked: root.checked

@@ -18,7 +18,7 @@ RippleButton {
 
     PointingHandInteraction {}
     onClicked: {
-        let url = Config.options.search.engineBaseUrl + root.query;
+        let url = Config.options.search.engineBaseUrl + encodeURIComponent(root.query);
         for (let site of (Config?.options?.search.excludedSites ?? [])) {
             url += ` -site:${site}`;
         }

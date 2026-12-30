@@ -21,8 +21,8 @@ mkdir -p "$cache"
 renice -n 19 $$ >/dev/null 2>&1; ionice -c 3 -p $$ >/dev/null 2>&1
 
 depth=(-maxdepth 1); [ "$recursive" = 1 ] && depth=()
-# List images that need a thumbnail: "<path>\t<thumb>\t<uri>\t<mtime>"
-todo=$(python3 - "$cache" "$recursive" "${targets[@]}" <<'PY'
+# List images that need a thumbnail: path, thumbnail, uri, mtime, each ended by a NUL (a file name may hold tabs and new lines)
+mapfile -d '' -t todo < <(python3 - "$cache" "$recursive" "${targets[@]}" <<'PY'
 import os, sys, hashlib, urllib.parse
 cache, rec, targets = sys.argv[1], sys.argv[2] == "1", sys.argv[3:]
 exts = {"jpg", "jpeg", "png", "webp", "avif", "bmp", "svg"}
@@ -51,21 +51,21 @@ for p in files():
             continue
     except OSError:
         continue
-    print(f"{p}\t{th}\t{uri}\t{mt}")
+    print(p, th, uri, mt, sep="\0", end="\0")
 PY
 )
-total=$(printf '%s' "$todo" | grep -c .)
+total=$(( ${#todo[@]} / 4 ))
 [ "$progress" = 1 ] && echo "PROGRESS 0/$total"
 [ "$total" = 0 ] && exit 0
 
 one() {
-    IFS=$'\t' read -r p th uri mt <<<"$1"
+    local px=$1 p=$2 th=$3 uri=$4 mt=$5 tmp
     tmp="$th.$$.$RANDOM.tmp.png"
-    if vipsthumbnail "$p" --size "${2}x${2}" -o "$tmp" 2>/dev/null \
-        || magick "${p}[0]" -thumbnail "${2}x${2}" "$tmp" 2>/dev/null; then
+    if vipsthumbnail "$p" --size "${px}x${px}" -o "$tmp" 2>/dev/null \
+        || magick "${p}[0]" -thumbnail "${px}x${px}" "$tmp" 2>/dev/null; then
         # Freedesktop metadata (best effort), then publish atomically
         magick "$tmp" -set Thumb::URI "$uri" -set Thumb::MTime "$mt" "$tmp" 2>/dev/null
-        mv -f "$tmp" "$th" && echo "FILE $p"
+        mv -f "$tmp" "$th" && echo "FILE ${p//$'\n'/ }" # one line each: they are counted below
     else
         rm -f "$tmp"
     fi
@@ -74,7 +74,7 @@ export -f one
 # 2 decoders at most: a thumbnail batch must not light up every core
 jobs=$(( $(nproc) / 2 )); [ "$jobs" -gt 2 ] && jobs=2; [ "$jobs" -lt 1 ] && jobs=1
 n=0
-printf '%s\n' "$todo" | xargs -d '\n' -P "$jobs" -I{} bash -c 'one "$1" "$2"' _ {} "$px" | while read -r line; do
+printf '%s\0' "${todo[@]}" | xargs -0 -n 4 -P "$jobs" bash -c 'one "$@"' _ "$px" | while read -r line; do
     n=$((n + 1))
     if [ "$progress" = 1 ]; then echo "$line"; echo "PROGRESS $n/$total"; fi
 done

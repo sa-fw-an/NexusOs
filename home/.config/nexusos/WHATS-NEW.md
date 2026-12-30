@@ -48,9 +48,10 @@ Settings live in **Settings** (Spotlight: type the page name) or, where noted, i
   - Enter opens
   - **Ctrl + 1…9** moves the selected window to that desktop
   - **Del** closes it
-  - **A** toggles **all screens**
+  - **Ctrl + A** toggles **all screens**
+  - any letter searches the open windows
   - Esc goes back
-- **Per screen**: it opens on the screen you're on and shows only that screen. The screen chip at the top right (or **A**) shows every screen. Your choice is remembered.
+- **Per screen**: it opens on the screen you're on and shows only that screen. The screen chip at the top right (or **Ctrl + A**) shows every screen. Your choice is remembered.
 
 ## Dashboard (click the bar clock)
 
@@ -60,7 +61,7 @@ The clock, calendar, media, quick toggles (Wi-Fi, Bluetooth, Night light, Awake)
 
 - **Right-click the desktop → Widgets…** opens the **Widget Store**, a sheet with live previews. Drag a card onto the desktop, or press Add.
 - **Right-click a widget** for its menu:
-  - skin: **Cookie** or **Ink**
+  - skin: **Flat**, **Ink** or **Cookie**
   - size: **Small**, **Medium** or **Large**
   - **Widgets…**
   - **Widget Settings…**
@@ -70,12 +71,12 @@ The clock, calendar, media, quick toggles (Wi-Fi, Bluetooth, Night light, Awake)
 
 ## Focus mode (Super + F12)
 
-Everything except the focused window dims, desktop widgets fold into small cookies at the edge, notifications go quiet (Do Not Disturb) and the island shows a pomodoro ring.
+Everything except the focused window dims, desktop widgets fold into small cookies at the edge, notifications go quiet (*Do not disturb*) and the island shows a pomodoro ring.
 
 To change it, edit `focusMode` in `config.json`:
 
 - `dim` sets how dark the rest of the screen gets
-- `dnd: false` lets notifications through
+- `dnd: false` lets notifications through (also a switch in **Settings → Notifications**)
 - `pomodoro: false` turns off the timer
 
 ## Night server mode
@@ -84,15 +85,13 @@ When the lid is closed and nobody has touched anything for 5 minutes, or between
 
 Any input, sunrise, opening the lid or locking ends it.
 
-It is off in a new installation. **Turn it on or off**: `nightServer.enable` in `config.json`. Change the lid delay with `nightServer.lidIdleSeconds`.
+It is off in a new installation. **Turn it on or off**: *Quiet scene when nobody is there* in **Settings → Desktop**. Change the lid delay with `nightServer.lidIdleSeconds`.
 
 ## Lock screen
 
-- **Chips** under the clock: weather, the number of notifications, and who is connected (Remote Desktop / SSH).
+- **Chips** under the clock: weather, battery, the number of notifications, and who is connected (Remote Desktop / SSH).
 - Notification text stays hidden unless you allow it.
-- To change the chips, edit `lock.widgets` in `config.json`:
-  - `weather`, `notifications` and `remoteSessions` turn each chip on or off
-  - `notificationContent: true` shows the latest 3 notifications (off by default, for privacy)
+- Each chip has a switch in **Settings → Screen lock & privacy**. The ones for notifications, and for their text (the latest 3), are in **Settings → Notifications**.
 - **Hint**: after 5 seconds without typing, a hint appears: "Touch the sensor or type your password" (or "Type your password" without fingerprint).
 
 ## The heartbeat cookie
@@ -131,8 +130,8 @@ The cookie with a number in Mission Control's strip marks the desktop you're on.
   - hovering pauses the timeout
   - urgent ones are tinted and stay until you dismiss them
 - **Stacking**: cards group by app, newest on top, with **+N more** to expand a group. At most 3 groups show, then a **+N** chip.
-- **Quiet**: nothing pops up while the screen is locked, in Do Not Disturb or in Focus mode.
-- To silence an app, or for Do Not Disturb: **Settings → Notifications** (muted apps go to the list only).
+- **Quiet**: nothing pops up while the screen is locked, in *Do not disturb* or in Focus mode.
+- To silence an app, or for *Do not disturb*: **Settings → Notifications** (muted apps go to the list only).
 - To clear everything: the Dashboard's clear button, or `qs -c nexus ipc call notifications clear`.
 
 ## Theme presets
@@ -147,16 +146,16 @@ Light and dark can follow a schedule. The shell, GTK and Qt apps, kitty and Hypr
 
 ## Updates
 
-**Settings → Updates** shows whether updates are available (checked without root) and has an **Update** button.
+**Settings → Updates** shows whether updates are available (checked without root) and has an **Update now** button.
 
-Updating opens a terminal running `nexus-update`, which asks for your password itself. Nothing updates on its own.
+It runs `nexus-update`, which asks for your password in a window; with AUR packages it opens a terminal. Nothing updates on its own.
 
 ## Terminal greeting
 
-`fastfetch` shows the NexusOS pixel cookie and three boxes (System, Desktop, Hardware) in your theme colours.
+Type `fastfetch` in a terminal: it shows the NexusOS pixel cookie and three boxes (System, Desktop, Hardware) in your theme colours.
 
 To regenerate the logo, run `~/.config/fastfetch/nexus-pixel.py`.
 
 ## If something looks wrong
 
-See *Recovery* in `~/.config/nexusos/GUIDE.md`: restarting the shell parts, and where the logs are.
+See *Updates and recovery* in the guide book (**Super + H**): restarting the shell parts, and where the logs are.

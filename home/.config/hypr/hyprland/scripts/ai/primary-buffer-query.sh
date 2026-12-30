@@ -36,8 +36,8 @@ response=$(curl -s http://localhost:11434/api/generate -d "$api_payload" | jq -r
 # Check if content is a single line and no longer than 30 characters
 if [[ ${#content} -le 30 && "$content" != *$'\n'* ]]; then
     notify-send --app-name="Text selection query" --expire-time=10000 \
-        "$content" "$response"
+        -- "$content" "$response"
 else
     notify-send --app-name="Text selection query" --expire-time=10000 \
-        "AI Response" "$response"
+        -- "AI Response" "$response"
 fi

@@ -1,3 +1,4 @@
+import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
@@ -12,7 +13,10 @@ import qs.modules.common.widgets.states
 Button {
     id: root
     // (DMS dux-qml-common DFab / SettingsDropdownRow: every control names itself for AT-SPI / Orca)
-    Accessible.name: root.text !== "" ? root.text : root.buttonText
+    Accessible.name: root.text || root.buttonText || Spoken.words(root.contentItem) || root.spokenTip
+    // "On" in words: Qt writes its own `checked` over ours, and that is always off here
+    Accessible.description: Spoken.join(root.toggled ? Translation.tr("On") : "", root.spokenTip !== Accessible.name ? root.spokenTip : "")
+    property string spokenTip: "" // of the tooltip in it, which tells it here
     property bool toggled
     property string buttonText
     property bool pointingHandCursor: true

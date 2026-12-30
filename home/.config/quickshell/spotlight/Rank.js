@@ -161,7 +161,7 @@ const SETTINGS = {
     "Multitasking": ["multitasking", "snap windows", "virtual desktops", "spaces"],
     "Multitasking>Hot corner": ["hot corner", "hot corners", "screen corners"],
     "Notifications": ["notification", "notifications", "alerts", "action center"],
-    "Notifications>Do Not Disturb": ["do not disturb", "focus", "focus assist", "dnd", "quiet hours", "silent mode"],
+    "Notifications>Do not disturb": ["do not disturb", "focus", "focus assist", "dnd", "quiet hours", "silent mode"],
     "Search": ["search", "spotlight", "search settings"],
     "Screen lock & privacy": ["privacy", "lock screen", "screen lock", "security", "permissions"],
     "Screen lock & privacy>Location services": ["location", "location services", "gps"],

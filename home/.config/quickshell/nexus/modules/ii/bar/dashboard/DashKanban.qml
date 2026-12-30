@@ -302,6 +302,9 @@ Item {
                                     anchors.margins: Appearance.spacing.s
                                     width: 22; height: 22; radius: height / 2
                                     visible: dragArea.containsMouse || delMouse.containsMouse
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: Translation.tr("Delete")
+                                    Accessible.onPressAction: Dashboard.removeCard(cardItem.card.id)
                                     color: delMouse.containsMouse ? Appearance.colors.colErrorContainer : "transparent"
                                     MaterialSymbol { anchors.centerIn: parent; text: "close"; iconSize: 14; color: Appearance.colors.colOnSurfaceVariant }
                                     MouseArea { id: delMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Dashboard.removeCard(cardItem.card.id) }

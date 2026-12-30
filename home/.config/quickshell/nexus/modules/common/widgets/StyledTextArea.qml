@@ -6,10 +6,12 @@ import QtQuick.Controls
  * Does not include visual layout, but includes the easily neglected colors.
  */
 TextArea {
+    id: root
+    Accessible.name: root.placeholderText
     renderType: Text.NativeRendering
     selectedTextColor: Appearance.colors.colOnSelected
     selectionColor: Appearance.colors.colSelected
-    placeholderTextColor: Appearance.m3colors.m3outline
+    placeholderTextColor: Appearance.colors.colSubtext
     color: Appearance.colors.colOnLayer0
     font {
         family: Appearance.font.family.main

@@ -170,10 +170,6 @@ Item {
         });
         return out;
     }
-    // Pages reachable with the arrow keys, top to bottom
-    readonly property var visibleOrder: root.searching ? root.searchResults.map(e => e.index)
-        : root.navGroups.reduce((acc, g) => acc.concat(!g.section || root.isExpanded(g.section.id) ? g.pages.map(e => e.index) : []), [])
-
     // groups opened because their page was opened (search, a link): for this window only, never saved
     property var autoExpanded: ({})
     function isExpanded(id) { return root.autoExpanded[id] ?? root.expanded[id] ?? false; }

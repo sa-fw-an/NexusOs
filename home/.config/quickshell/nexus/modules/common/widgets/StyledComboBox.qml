@@ -9,6 +9,7 @@ import qs.modules.common.widgets.states
 
 ComboBox {
     id: root
+    Accessible.name: Spoken.row(root)
 
     property bool expanded: false // popup.visible stays true while the list fades out
     property string buttonIcon: ""

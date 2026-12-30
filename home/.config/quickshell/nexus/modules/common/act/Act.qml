@@ -15,5 +15,7 @@ Singleton {
     function runLong(cmd: var, fail: string): void { Quickshell.execDetached([root.tool, "--wait-long", fail, "--"].concat(cmd)); }
     // a command line from config.json (apps.*)
     function shell(line: string, fail: string): void { Quickshell.execDetached([root.tool, "--shell", fail, line]); }
+    // a link that came with a text from somewhere else: web pages and mail addresses only, a link can name a file or a program too
+    function web(url: string): void { if (/^(https?|mailto):/i.test(url)) Qt.openUrlExternally(url); }
     function say(title: string, text: string): void { Quickshell.execDetached([root.tool, "--say", title, text]); }
 }

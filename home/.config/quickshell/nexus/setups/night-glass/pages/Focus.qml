@@ -3,12 +3,12 @@
 import QtQuick
 import Quickshell
 import qs.services
+import qs.modules.common.functions
 import ".."
 
 Item {
     id: root
     property bool live: false
-    function clock(s) { const t = Math.max(0, Math.floor(s)); return (t >= 3600 ? `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, "0")}` : `${Math.floor(t / 60)}`) + `:${String(t % 60).padStart(2, "0")}`; }
     SystemClock { enabled: root.visible && TimerService.stopwatchRunning; precision: SystemClock.Seconds; onDateChanged: TimerService.refreshStopwatch() }
     Head { id: head; title: Translation.tr("Focus") }
     Item {
@@ -32,7 +32,7 @@ Item {
         Column {
             anchors.centerIn: parent
             spacing: 2
-            Words { anchors.horizontalCenter: parent.horizontalCenter; text: root.clock(TimerService.pomodoroSecondsLeft); size: 58; figures: true; font.weight: Font.Light }
+            Words { anchors.horizontalCenter: parent.horizontalCenter; text: StringUtils.friendlyTimeForSeconds(TimerService.pomodoroSecondsLeft); size: 58; figures: true; font.weight: Font.Light }
             Words { anchors.horizontalCenter: parent.horizontalCenter; text: TimerService.pomodoroBreak ? Translation.tr("Break") : Translation.tr("Round %1 of %2").arg(TimerService.pomodoroCycle + 1).arg(TimerService.cyclesBeforeLongBreak); size: 13; color: Look.second }
         }
     }
@@ -57,7 +57,7 @@ Item {
             width: parent.width
             spacing: 10
             Words { text: Translation.tr("Stopwatch"); size: 13; color: Look.second }
-            Words { text: root.clock(TimerService.stopwatchTime / 100); size: 34; figures: true; font.weight: Font.Light }
+            Words { text: StringUtils.friendlyTimeForSeconds(TimerService.stopwatchTime / 100); size: 34; figures: true; font.weight: Font.Light }
             Row {
                 spacing: 8
                 Key { icon: TimerService.stopwatchRunning ? "pause" : "play"; iconSize: 14; text: TimerService.stopwatchRunning ? Translation.tr("Pause") : Translation.tr("Start"); onPressed: TimerService.toggleStopwatch() }

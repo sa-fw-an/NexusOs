@@ -1,3 +1,4 @@
+import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
@@ -11,6 +12,10 @@ import QtQuick.Layouts
  */
 Button {
     id: root
+    Accessible.name: root.text || root.buttonText || Spoken.words(root.contentItem) || root.spokenTip
+    // "On" in words: Qt writes its own `checked` over ours, and that is always off here
+    Accessible.description: Spoken.join(root.toggled ? Translation.tr("On") : "", root.spokenTip !== Accessible.name ? root.spokenTip : "")
+    property string spokenTip: "" // of the tooltip in it, which tells it here
     property bool toggled
     property string buttonText
     property real buttonRadius: Appearance?.rounding?.small ?? 8
@@ -150,7 +155,7 @@ Button {
         }
 
         border.width: root.tabbedTo ? 2 : Appearance.highContrast ? 1 : 0
-        border.color: root.tabbedTo ? Appearance.colors.colSecondary : Appearance.colors.colOutline
+        border.color: root.tabbedTo ? Appearance.colors.colFocus : Appearance.colors.colOutline
     }
 
     contentItem: StyledText {

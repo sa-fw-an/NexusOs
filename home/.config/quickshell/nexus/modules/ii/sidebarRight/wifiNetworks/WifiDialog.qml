@@ -36,6 +36,16 @@ WindowDialog {
         clip: true
         spacing: 0
 
+        StyledText { // an empty box did not say why
+            anchors.centerIn: parent
+            width: parent.width - 2 * Appearance.rounding.large
+            visible: parent.count === 0
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            color: Appearance.colors.colSubtext
+            text: !Network.wifiEnabled ? Translation.tr("Wi-Fi is off") : Network.wifiScanning ? Translation.tr("Looking for networks…") : Translation.tr("No networks found")
+        }
+
         model: ScriptModel {
             values: Network.friendlyWifiNetworks
         }

@@ -1,14 +1,5 @@
 .pragma library
 
-/**
- * @param {number} x
- * @param {number} y
- * @returns {Offset}
- */
-function createOffset(x, y) {
-    return new Offset(x, y);
-}
-
 class Offset {
     /**
      * @param {number} x

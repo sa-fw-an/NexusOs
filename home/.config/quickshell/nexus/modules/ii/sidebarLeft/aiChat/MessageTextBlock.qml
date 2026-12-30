@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import qs
 import qs.services
 import qs.modules.common
+import qs.modules.common.act
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -162,7 +163,7 @@ ColumnLayout {
             }
 
             onLinkActivated: (link) => {
-                Qt.openUrlExternally(link)
+                Act.web(link)
                 GlobalStates.sidebarLeftOpen = false
             }
 

@@ -516,6 +516,8 @@ ShellRoot {
         setGridSel(u, true)
     }
 
+    // JSON and Lua write a string the same way but for \u0001, which is \u{0001} in Lua
+    function luaText(s) { return JSON.stringify(s).replace(/\\(?:u([0-9a-f]{4})|.)/gi, (m, code) => code ? `\\u{${code}}` : m) }
     function launchEntry(e) {
         if (!e) return
         recordUse(e.id)
@@ -525,7 +527,7 @@ ShellRoot {
         if (argv.length) {
             const shq = a => "'" + String(a).replace(/'/g, "'\\''") + "'"
             const cmd = (e.workingDirectory ? "cd " + shq(e.workingDirectory) + " && " : "") + "exec " + [nxdo, "Couldn't open " + (e.name || argv[0]), "--"].concat(argv).map(shq).join(" ")
-            Hyprland.dispatch("function() hl.exec_cmd(" + JSON.stringify(cmd) + ") end")
+            Hyprland.dispatch("function() hl.exec_cmd(" + luaText(cmd) + ") end")
         } else e.execute()
         hide()
     }
@@ -882,8 +884,8 @@ ShellRoot {
             // inline toggles: run in place, Spotlight stays open and shows the result (Win 26H2 quick settings in search)
             { id: "bt", name: "Toggle Bluetooth", keys: ["bluetooth", "bt", "bluetooth on", "bluetooth off"], glyph: "bluetooth", sub: "Turns the adapter on or off  ·  stays open",
               sh: 'if bluetoothctl show | grep -q "Powered: yes"; then bluetoothctl power off >/dev/null && echo "Bluetooth off"; else rfkill unblock bluetooth; bluetoothctl power on >/dev/null && echo "Bluetooth on"; fi' },
-            { id: "dnd", name: "Do Not Disturb", keys: ["do not disturb", "dnd", "silence", "notifications off", "focus"], glyph: "do_not_disturb_on", sub: "Toggles notification popups  ·  stays open",
-              sh: 'q="qs -c nexus ipc call notifications"; if [ "$($q dnd)" = true ]; then $q setDnd false && echo "Do Not Disturb off"; else $q setDnd true && echo "Do Not Disturb on"; fi' },
+            { id: "dnd", name: "Do not disturb", keys: ["do not disturb", "dnd", "silence", "notifications off", "focus"], glyph: "do_not_disturb_on", sub: "Toggles notification popups  ·  stays open",
+              sh: 'q="qs -c nexus ipc call notifications"; if [ "$($q dnd)" = true ]; then $q setDnd false && echo "Do not disturb off"; else $q setDnd true && echo "Do not disturb on"; fi' },
             { id: "mute", name: "Mute / Unmute", keys: ["mute", "unmute", "sound off", "sound on"], glyph: "volume_off", sub: "Speakers  ·  stays open",
               sh: 'wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle || exit 1; qs -c nexus ipc call osdVolume trigger >/dev/null 2>&1; wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep -q MUTED && echo "Sound muted" || echo "Sound on"' },
             { id: "micmute", name: "Mute microphone", keys: ["mute mic", "microphone", "mic", "unmute mic"], glyph: "mic_off", sub: "Default input  ·  stays open",
@@ -1592,7 +1594,8 @@ ShellRoot {
             const p = root.trParse(raw)
             if (!p.text) return
             if (!root.trCodes.length) root.run(["trans", "-list-codes"], out => { root.trCodes = out.split("\n").map(x => x.trim()).filter(x => x); if (root.mode === "tr") root.rebuild() })
-            root.runP("tr", ["timeout", "8", "trans", "-b", "-no-ansi", ":" + p.lang, p.text], out => {
+            // the space: trans reads the file of a text that starts with file:// and opens the page of one with https://
+            root.runP("tr", ["timeout", "8", "trans", "-b", "-no-ansi", ":" + p.lang, "--", " " + p.text], out => {
                 root.trFor = raw
                 root.trValue = out.trim()
                 root.rebuild()
@@ -2160,8 +2163,6 @@ ShellRoot {
     function keyLabel(k) {
         return (k ?? "").split("+").map(p => ({ ctrl: "Ctrl", shift: "Shift", enter: "↵", del: "Del" })[p] ?? p.toUpperCase()).join(" ")
     }
-    readonly property var primaryLabels: ({ remind: "Set", pending: "Cancel", app: "Open", calc: "Copy", file: "Open", clip: "Paste", snip: "Paste", snipsave: "Save", emoji: "Type", win: "Switch", svc: "Logs",
-                                            cmd: "Run", tr: "Copy", web: "Search", out: "Copy" })
     function runAction(it, a) {
         if (!it || !a) return
         actionsOpen = false
@@ -2371,6 +2372,7 @@ ShellRoot {
             width: parent.width - 10
             horizontalAlignment: Text.AlignHCenter
             text: root.shortName(cell.name)
+            textFormat: Text.PlainText
             wrapMode: Text.Wrap
             maximumLineCount: 2
             lineHeight: 0.92
@@ -3589,6 +3591,7 @@ ShellRoot {
                                     x: 10
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: mi.modelData.text
+                                    textFormat: Text.PlainText
                                     font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie
                                     color: mi.sel ? root.cSelText : root.cText
                                 }

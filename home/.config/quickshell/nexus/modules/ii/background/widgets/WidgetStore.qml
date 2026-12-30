@@ -443,6 +443,9 @@ Scope {
                     model: [-1, 1]
                     Item {
                         id: chev
+                        Accessible.role: Accessible.Button
+                        Accessible.name: chev.modelData < 0 ? Translation.tr("Previous page") : Translation.tr("Next page")
+                        Accessible.onPressAction: chev.g.page(chev.modelData)
                         required property int modelData
                         readonly property var g: root.galleryRef
                         readonly property bool more: !g ? false : chev.modelData < 0 ? g.contentX > g.originX + 4

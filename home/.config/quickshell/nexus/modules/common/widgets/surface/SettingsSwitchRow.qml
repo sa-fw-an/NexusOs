@@ -18,6 +18,7 @@ SettingsRow {
         checked: root.checked
         enabled: root.enabled
         focusPolicy: Qt.NoFocus
+        Accessible.ignored: true
         // the row's MouseArea handles clicks
         MouseArea {
             anchors.fill: parent

@@ -32,22 +32,17 @@ Rectangle {
     }
     Timer { running: Dashboard.open && !Battery.profilesKnown; interval: 2000; repeat: true; onTriggered: Battery.checkProfiles() } // it may come back
 
-    function duration(s) {
-        if (!s || s <= 0) return "";
-        const tm = Math.max(1, Math.round(s / 60)), h = Math.floor(tm / 60), m = tm % 60; // 59.5 min read "1 h 60 min"
-        return h > 0 ? (m > 0 ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
-    }
     readonly property string batteryLine: {
         if (!Battery.available) return Battery.profilesKnown ? Translation.tr("Power mode") : Translation.tr("Power modes aren't available");
         const pct = `${Math.round(Battery.percentage * 100)}%`;
         let st;
         if (Battery.isCharging) {
-            const t = root.duration(Battery.timeToFull);
+            const t = DateTime.lengthText(Battery.timeToFull);
             st = t ? Translation.tr("Charging · %1 to full").arg(t) : Translation.tr("Charging");
         } else if (Battery.isPluggedIn || !UPower.onBattery) {
             st = root.dev.state === UPowerDeviceState.FullyCharged ? Translation.tr("Fully charged") : Translation.tr("Plugged in, not charging");
         } else {
-            const t = root.duration(Battery.timeToEmpty);
+            const t = DateTime.lengthText(Battery.timeToEmpty);
             st = t ? Translation.tr("%1 left").arg(t) : Translation.tr("On battery");
         }
         return `${pct} · ${st}`;

@@ -330,8 +330,8 @@ Singleton {
         }
         function onQuietSummary(missed) { // KDE 6.5 "missed N" after Do Not Disturb
             if (root.overviewShows) return; // they are in the list right there
-            root.missedLine(missed === 1 ? Translation.tr("1 notification while Do Not Disturb was on")
-                                         : Translation.tr("%1 notifications while Do Not Disturb was on").arg(missed));
+            root.missedLine(missed === 1 ? Translation.tr("1 notification while Do not disturb was on")
+                                         : Translation.tr("%1 notifications while Do not disturb was on").arg(missed));
         }
         function onAwayNowChanged() { // a message in the capsule would be in the shared picture
             if (Notifications.awayNow !== "shared") return;

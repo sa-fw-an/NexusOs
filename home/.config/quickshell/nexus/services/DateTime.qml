@@ -63,6 +63,11 @@ Singleton {
         day.setDate(day.getDate() + 1);
         return `${d.toDateString() === day.toDateString() ? Translation.tr("tomorrow") : Qt.locale().dayName(d.getDay(), Locale.LongFormat)}, ${time}`;
     }
+    function lengthText(seconds) { // "2 h 5 min", to the nearest minute; nothing for 0 or unknown
+        if (!seconds || seconds <= 0) return "";
+        const tm = Math.max(1, Math.round(seconds / 60)), h = Math.floor(tm / 60), m = tm % 60; // 59.5 min read "1 h 60 min"
+        return h > 0 ? (m > 0 ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
+    }
     function formatDuration(s, brief) {
         const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
         if (brief) return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;

@@ -30,15 +30,9 @@ SettingsPage {
     }
     readonly property var dev: UPower.displayDevice
 
-    function duration(seconds) {
-        if (!seconds || seconds <= 0) return "";
-        const tm = Math.max(1, Math.round(seconds / 60)), h = Math.floor(tm / 60), m = tm % 60; // 59.5 min read "1 h 60 min"
-        return h > 0 ? (m > 0 ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
-    }
-
     readonly property string batteryState: {
         if (!Battery.available) return "";
-        const t = Battery.isCharging ? page.duration(Battery.timeToFull) : page.duration(Battery.timeToEmpty);
+        const t = Battery.isCharging ? DateTime.lengthText(Battery.timeToFull) : DateTime.lengthText(Battery.timeToEmpty);
         if (Battery.isCharging) return t ? Translation.tr("Charging · %1 until full").arg(t) : Translation.tr("Charging");
         if (Battery.onAc) return UPower.displayDevice.state === UPowerDeviceState.FullyCharged ? Translation.tr("Fully charged")
             : Translation.tr("Plugged in, not charging"); // held at a limit; same words as the dashboard and the bar
@@ -53,7 +47,7 @@ SettingsPage {
     ]
     function withCurrent(value) {
         const opts = page.timeoutOptions.slice();
-        if (!opts.some(o => o.value === value)) opts.splice(opts.length - 1, 0, { label: page.duration(value), value: value });
+        if (!opts.some(o => o.value === value)) opts.splice(opts.length - 1, 0, { label: DateTime.lengthText(value), value: value });
         return opts;
     }
 
@@ -120,6 +114,7 @@ SettingsPage {
             path: "battery.lowPowerEffects"
         }
         CfgSwitch { // GNOME Settings > Power "Automatic Power Saver" (services/Battery.qml)
+            visible: Battery.available
             title: Translation.tr("Automatic power saver")
             subtitle: Translation.tr("Turns power saver on when the battery is low, and back off when you plug in.")
             path: "battery.autoPowerSaver"
@@ -163,7 +158,7 @@ SettingsPage {
             }
         }
         SettingsRow {
-            visible: page.shutsDownAt > 0
+            visible: Battery.available && page.shutsDownAt > 0
             title: Translation.tr("When the battery is almost empty")
             subtitle: Translation.tr("Shuts down cleanly at %1% to protect the battery.").arg(page.shutsDownAt)
             dimmed: false // says how it is; nothing to switch
@@ -174,7 +169,7 @@ SettingsPage {
             }
         }
         SettingsRow {
-            visible: SessionWarnings.sleepOff // otherwise closing the lid may put the computer to sleep
+            visible: Battery.available && SessionWarnings.sleepOff // a laptop; otherwise closing the lid may put the computer to sleep
             title: Translation.tr("When the lid is closed")
             subtitle: Translation.tr("Everything keeps running. With an external display connected, it is used alone.")
             dimmed: false // says how it is; nothing to switch

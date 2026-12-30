@@ -3,6 +3,7 @@ import qs.modules.common.motion
 import QtQuick
 import QtQuick.Layouts
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 
 // Flat segmented control: options [{ label, value }], highlights currentValue, emits selected(value).
@@ -10,6 +11,7 @@ Rectangle {
     id: root
     // (DMS dux-qml-common DFab / SettingsDropdownRow: every control names itself for AT-SPI / Orca)
     Accessible.role: Accessible.Grouping
+    Accessible.name: Spoken.row(root)
     property var options: []
     property var currentValue
     signal selected(var value)

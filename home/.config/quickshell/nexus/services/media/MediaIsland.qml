@@ -223,14 +223,7 @@ Singleton {
     }
 
     // ---- helpers -----------------------------------------------------------------------------
-    function formatTime(s) {
-        if (!isFinite(s) || s < 0) s = 0;
-        s = Math.floor(s);
-        const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-        const ss = sec < 10 ? `0${sec}` : `${sec}`;
-        if (h > 0) return `${h}:${m < 10 ? "0" + m : m}:${ss}`;
-        return `${m}:${ss}`;
-    }
+    function formatTime(s) { return StringUtils.friendlyTimeForSeconds(isFinite(s) ? s : 0); }
     function playerName(p) {
         if (!p) return "";
         if (p.identity) return p.identity;

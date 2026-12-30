@@ -20,35 +20,23 @@ Singleton {
     readonly property string shellOverridesPath: FileUtils.trimFileProtocol(`${Directories.config}/hypr/hyprland/shellOverrides/main.lua`)
 
     function set(key: string, value: var) {
-        Quickshell.execDetached(["bash", "-c", //
-            `${root.configuratorScriptPath} --file ${root.shellOverridesPath} --set "${key}" "${value}"` //
-        ])
+        root.setMany({ [key]: value })
     }
     
     function setMany(entries: var) {
-        let args = ""
-        for (let key in entries) {
-            args += `--set "${key}" "${entries[key]}" `
-        }
-        Quickshell.execDetached(["bash", "-c", //
-            `${root.configuratorScriptPath} --file ${root.shellOverridesPath} ${args}` //
-        ])
+        let args = []
+        for (let key in entries) args.push("--set", key, `${entries[key]}`)
+        Quickshell.execDetached([root.configuratorScriptPath, "--file", root.shellOverridesPath].concat(args))
     }
     
     function reset(key: string) {
-        Quickshell.execDetached(["bash", "-c", //
-            `${root.configuratorScriptPath} --file ${root.shellOverridesPath} --reset "${key}"` //
-        ])
+        root.resetMany([key])
     }
     
     function resetMany(keys: list<string>) {
-        let args = ""
-        for (let i = 0; i < keys.length; i++) {
-            args += `--reset "${keys[i]}" `
-        }
-        Quickshell.execDetached(["bash", "-c", //
-            `${root.configuratorScriptPath} --file ${root.shellOverridesPath} ${args}` //
-        ])
+        let args = []
+        for (let i = 0; i < keys.length; i++) args.push("--reset", keys[i])
+        Quickshell.execDetached([root.configuratorScriptPath, "--file", root.shellOverridesPath].concat(args))
     }
 
     Connections {

@@ -2,6 +2,7 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 import qs.modules.common
+import qs.modules.common.act
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -92,17 +93,17 @@ Singleton {
         running: false
         command: [
             "timeout", "-s", "INT", "600", "notify-send", // INT: notify-send closes its notification, then exits
-            Translation.tr("Music Recognised"), 
-            root.recognizedTrack.title + " - " + root.recognizedTrack.subtitle, 
             "-A", "Shazam",
             "-A", "YouTube",
-            "-a", "Shell"
+            "-a", "Shell", "--",
+            Translation.tr("Music Recognised"),
+            root.recognizedTrack.title + " - " + root.recognizedTrack.subtitle
         ]
         stdout: StdioCollector {
             onStreamFinished: {
                 if (this.text === "") return
                 if (this.text == 0) {
-                    Qt.openUrlExternally(root.recognizedTrack.url);
+                    Act.web(root.recognizedTrack.url);
                 } else {
                     Qt.openUrlExternally("https://www.youtube.com/results?search_query=" + encodeURIComponent(root.recognizedTrack.title + " - " + root.recognizedTrack.subtitle));
                 }

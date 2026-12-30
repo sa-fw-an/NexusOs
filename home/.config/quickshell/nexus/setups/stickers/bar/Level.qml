@@ -33,6 +33,7 @@ Item {
             width: Math.max(38, implicitWidth)
             horizontalAlignment: Text.AlignRight
             text: root.event?.subtitle ?? ""
+            textFormat: Text.PlainText
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeSmall
             font.weight: Font.DemiBold

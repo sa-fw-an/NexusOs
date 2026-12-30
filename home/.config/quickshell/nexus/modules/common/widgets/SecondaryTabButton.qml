@@ -9,6 +9,12 @@ import QtQuick.Layouts
 
 TabButton {
     id: root
+    Accessible.name: root.buttonText
+    Keys.onPressed: event => { // Enter as well as Space, like the buttons
+        if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
+        event.accepted = true;
+        if (!event.isAutoRepeat) root.click();
+    }
     property string buttonText
     property string buttonIcon
     property int rippleDuration: 1200

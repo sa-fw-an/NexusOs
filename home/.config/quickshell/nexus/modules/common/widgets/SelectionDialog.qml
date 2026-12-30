@@ -9,10 +9,18 @@ Item {
     id: root
     property real dialogPadding: 15
     property real dialogMargin: 30
-    property string titleText: "Selection Dialog"
+    property string titleText: ""
     property alias items: choiceModel.values
     property int selectedId: choiceListView.currentIndex
     property var defaultChoice
+
+    Accessible.role: Accessible.Dialog
+    Accessible.name: root.titleText
+    focus: true
+    property Item before: null
+    Component.onCompleted: { root.before = root.Window.activeFocusItem; root.forceActiveFocus(); }
+    Component.onDestruction: root.before?.forceActiveFocus(Qt.PopupFocusReason)
+    Keys.onEscapePressed: root.canceled()
 
     signal canceled();
     signal selected(var result);

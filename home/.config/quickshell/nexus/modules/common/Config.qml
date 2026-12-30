@@ -160,8 +160,6 @@ Singleton {
                 property string network: "~/.config/quickshell/nexus/scripts/settings/open.sh wifi"
                 property string networkEthernet: "~/.config/quickshell/nexus/scripts/settings/open.sh network"
                 property string taskManager: "~/.config/hypr/hyprland/scripts/launch_first_available.sh missioncenter gnome-system-monitor 'kitty -1 btop'" // as Ctrl+Shift+Esc
-                property string terminal: "kitty -1" // This is only for shell actions
-                property string update: "kitty -1 --hold=yes fish -i -c '~/.local/bin/nexus-pkg upgrade --gui'"
                 property string volumeMixer: "~/.config/quickshell/nexus/scripts/settings/open.sh sound"
             }
 
@@ -223,14 +221,12 @@ Singleton {
                     property JsonObject serverStatus: JsonObject {
                         property bool enable: true
                         property string skin: "" // "" = follow background.widgets.skin
-                        property string placementStrategy: "free" // "free", "leastBusy", "mostBusy"
                         property real x: 1588
                         property real y: 60
                     }
                     property JsonObject network: JsonObject {
                         property bool enable: true
                         property string skin: ""
-                        property string placementStrategy: "free" // "free", "leastBusy", "mostBusy"
                         property real x: 1588
                         property real y: 440
                         property string tunnelHostname: "" // shown only, never contacted
@@ -238,7 +234,6 @@ Singleton {
                     property JsonObject audioBars: JsonObject {
                         property bool enable: false
                         property string skin: ""
-                        property string placementStrategy: "free"
                         property real x: 1268
                         property real y: 60
                     }
@@ -250,7 +245,6 @@ Singleton {
                 }
                 property string wallpaperPath: ""
                 property string thumbnailPath: ""
-                property bool hideWhenFullscreen: true
                 property JsonObject parallax: JsonObject {
                     property bool vertical: false
                     property bool autoVertical: false
@@ -381,14 +375,9 @@ Singleton {
             property JsonObject language: JsonObject {
                 property string ui: "auto" // UI language. "auto" for system locale, or specific language code like "zh_CN", "en_US"
                 property JsonObject translator: JsonObject {
-                    property string engine: "auto" // Run `trans -list-engines` for available engines. auto should use google
                     property string targetLanguage: "auto" // Run `trans -list-all` for available languages
                     property string sourceLanguage: "auto"
                 }
-            }
-
-            property JsonObject launcher: JsonObject {
-                property list<string> pinnedApps: [ "org.gnome.Nautilus", "kitty"]
             }
 
             property JsonObject light: JsonObject {
@@ -445,7 +434,7 @@ Singleton {
 
             // NexusOS Night server mode (modules/ii/nightServer)
             property JsonObject nightServer: JsonObject {
-                property bool enable: true          // calm server scene when the lid is closed / at night with no input
+                property bool enable: false          // calm server scene when the lid is closed / at night with no input
                 property int lidIdleSeconds: 300    // lid closed: quiet time before the scene shows
             }
 

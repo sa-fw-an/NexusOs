@@ -69,9 +69,15 @@ Singleton {
     property bool highContrast: false
     function strongLines(): void { // after a palette is applied
         const all = root.colors.itemSurfaces;
+        for (const n of ["m3onSurface", "m3onBackground"]) root.m3colors[n] = root.readableInk(root.m3colors[n], all, 7.05);
         root.m3colors.m3onSurfaceVariant = root.readableInk(root.m3colors.m3onSurfaceVariant, all, 7.05);
         root.m3colors.m3outline = root.readableInk(root.m3colors.m3onSurfaceVariant, all, 4.55);
         root.m3colors.m3outlineVariant = root.readableInk(root.m3colors.m3onSurface, all, 21); // black or white: used at half strength in many places
+        for (const n of ["primary", "secondary", "tertiary", "error"]) { // values, links and error messages are written in them
+            const on = "m3on" + n[0].toUpperCase() + n.slice(1);
+            root.m3colors["m3" + n] = root.readableInk(root.m3colors["m3" + n], all, 7.05);
+            root.m3colors[on] = root.readableInk(root.m3colors[on], [root.m3colors["m3" + n]], 7.05);
+        }
     }
 
     // WCAG 2 contrast. A translucent surface (Glass) counts as if it lay on mid grey.
@@ -208,12 +214,12 @@ Singleton {
         //   focused   2 px ring: colFocus, or colOnSelected inside a selected item
         //   hover     colStateHover over whatever is there      disabled  content at 38 %, no state layer; the reason stays readable
         // secondaryContainer is a tint for passive things (tracks, badges): against a light surface it has only 1.1 to 1.2:1.
-        property color colSelected: root.readableInk(root.style.ink ? m3colors.m3secondaryContainer : m3colors.m3primary, itemSurfaces, root.highContrast ? 7.05 : 3)
+        property color colSelected: root.readableInk(root.style.ink ? m3colors.m3secondaryContainer : m3colors.m3primary, itemSurfaces, root.highContrast ? 7.05 : root.style.ink ? 4.55 : 3) // ink: a middle grey carries neither black nor white words
         property color colOnSelected: root.readableInk(root.style.ink ? m3colors.m3onSecondaryContainer : m3colors.m3onPrimary, [colSelected, colSelectedHover], root.highContrast ? 7.05 : 4.55)
         property color colSelectedHover: ColorUtils.mix(colSelected, root.highContrast ? m3colors.m3onSurface : m3colors.m3background, 0.9)
         property color colCurrent: root.highContrast ? colSelected : root.style.glass && m3colors.darkmode ? m3colors.m3primaryContainer : root.tint(root.style.glass ? m3colors.m3primaryContainer : m3colors.m3background, m3colors.m3primary, [m3colors.m3background, m3colors.m3surfaceContainerLow, m3colors.m3surfaceContainer].concat(root.style.glass ? [] : [colLayer1, colCard]), 1.5)
         property color colCurrentHover: root.highContrast ? colSelectedHover : ColorUtils.mix(colCurrent, colOnCurrent, 0.94)
-        property color colOnCurrent: root.highContrast ? colOnSelected : root.readableInk(m3colors.m3onSurface, [colCurrent], 4.55)
+        property color colOnCurrent: root.highContrast ? colOnSelected : root.readableInk(m3colors.m3onSurface, [colCurrent], 5.1) // 4.5 under the pointer
         property color colCurrentIcon: root.highContrast ? colOnSelected : root.readableInk(m3colors.m3primary, [colCurrent], 4.55)
         property color colFocus: root.readableInk(m3colors.m3primary, itemSurfaces, root.highContrast ? 4.55 : 3)
         // Layer 0
@@ -276,7 +282,7 @@ Singleton {
         // the empty part of a gauge, slider or progress bar
         property color colTrack: root.style.ink ? ColorUtils.mix(m3colors.m3onSurface, m3colors.m3background, 0.25) : m3colors.m3secondaryContainer
         // words, icons and fills on a track or on the plain ground. In Ink onSecondaryContainer is the paper itself
-        property color colOnTrack: root.style.ink ? colOnLayer1 : colOnSecondaryContainer
+        property color colOnTrack: root.style.ink ? root.readableInk(colOnLayer1, [colTrack, root.m3colors.m3background]) : colOnSecondaryContainer
         property color colOnSecondaryContainer: root.readableInk(m3colors.m3onSecondaryContainer, [m3colors.m3secondaryContainer])
         // Tertiary
         property color colTertiary: m3colors.m3tertiary
@@ -306,7 +312,7 @@ Singleton {
         property color colOutline: m3colors.m3outline
         property color colOutlineVariant: m3colors.m3outlineVariant
         // NexusOS shared status roles: success = tertiary hue moved to green, error = m3error
-        property color colSuccess: Qt.hsla(0.36, Math.max(0.35, m3colors.m3tertiary.hslSaturation), m3colors.m3tertiary.hslLightness, 1)
+        property color colSuccess: root.readableInk(Qt.hsla(0.36, Math.max(0.35, m3colors.m3tertiary.hslSaturation), m3colors.m3tertiary.hslLightness, 1), itemSurfaces, root.highContrast ? 7.05 : 4.55)
         property color colError: m3colors.m3error
         property color colErrorHover: ColorUtils.mix(m3colors.m3error, colLayer1MixHover, 0.85)
         property color colErrorActive: ColorUtils.mix(m3colors.m3error, colLayer1MixActive, 0.7)

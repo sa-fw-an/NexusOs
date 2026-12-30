@@ -84,6 +84,7 @@ Instrument {
             Text {
                 width: parent.width
                 text: MediaService.album !== "" ? MediaService.album : MediaService.identity
+                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter
                 font.family: Theme.fontFamily

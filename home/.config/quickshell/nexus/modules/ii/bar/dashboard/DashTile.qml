@@ -1,3 +1,4 @@
+import qs.services
 import qs.services.shapes
 import qs.modules.common
 import qs.modules.common.widgets
@@ -130,6 +131,9 @@ Rectangle {
     }
     Rectangle { // chevron: opens the picker
         visible: root.moreShown
+        Accessible.role: Accessible.Button
+        Accessible.name: Translation.tr("More") + ", " + root.title
+        Accessible.onPressAction: root.moreClicked()
         anchors.right: parent.right
         anchors.rightMargin: Appearance.spacing.xs
         anchors.verticalCenter: parent.verticalCenter

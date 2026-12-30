@@ -272,7 +272,8 @@ SettingsPage {
             CfgSwitch { visible: Config.options.sidebar.cornerOpen.enable; title: Translation.tr("Use the bottom corners"); path: "sidebar.cornerOpen.bottom" }
             CfgSwitch {
                 visible: Config.options.sidebar.cornerOpen.enable
-                title: Translation.tr("Scroll to change brightness and volume")
+                title: Translation.tr("Scroll to change the volume")
+                subtitle: Translation.tr("In the left corner the brightness, when the left sidebar is on.")
                 path: "sidebar.cornerOpen.valueScroll"
             }
             CfgSwitch { visible: Config.options.sidebar.cornerOpen.enable; title: Translation.tr("Show the corner areas"); path: "sidebar.cornerOpen.visualize" }
@@ -303,7 +304,7 @@ SettingsPage {
         SettingsGroup {
             title: Translation.tr("Screenshots and recording")
             CfgText { title: Translation.tr("Save screenshots to"); path: "screenSnip.savePath"; wide: true; placeholder: Translation.tr("Leave empty for Pictures/Screenshots") }
-            CfgText { title: Translation.tr("Save recordings to"); path: "screenRecord.savePath"; wide: true; placeholder: "Folder" }
+            CfgText { title: Translation.tr("Save recordings to"); path: "screenRecord.savePath"; wide: true; placeholder: Translation.tr("Leave empty for Videos") }
             CfgSwitch { title: Translation.tr("Highlight windows when selecting"); path: "regionSelector.targetRegions.windows" }
             CfgSwitch { title: Translation.tr("Highlight panels when selecting"); path: "regionSelector.targetRegions.layers" }
             CfgSwitch {

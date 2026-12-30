@@ -86,6 +86,7 @@ Item {
         Text {
             width: parent.width
             text: root.title(root.face)
+            textFormat: Text.PlainText
             elide: Text.ElideRight
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeMedium
@@ -96,6 +97,7 @@ Item {
             width: parent.width
             visible: text !== ""
             text: root.line(root.face)
+            textFormat: Text.PlainText
             elide: Text.ElideRight
             font.family: root.face === "timer" ? Theme.fontMono : Theme.fontFamily
             font.pixelSize: Theme.fontSizeRegular
@@ -208,7 +210,7 @@ Item {
                     font.pixelSize: day5.today ? 34 : 22
                     font.weight: day5.today ? Font.Black : Font.DemiBold
                     color: day5.today ? Theme.text : Theme.textMuted
-                    opacity: day5.today ? 1 : 0.55
+                    opacity: day5.today ? 1 : 0.85
                 }
             }
         }
@@ -255,6 +257,7 @@ Item {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.title(chip.modelData)
+                        textFormat: Text.PlainText
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
                         font.weight: Font.DemiBold
@@ -263,6 +266,7 @@ Item {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.line(chip.modelData)
+                        textFormat: Text.PlainText
                         width: Math.min(implicitWidth, 190)
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily

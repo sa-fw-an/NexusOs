@@ -21,6 +21,7 @@ SettingsPage {
 
     property bool loaded: false
     property bool hasDevice: true
+    property bool installed: true // fprintd
     property int stages: 15
     property var fingers: []          // fprintd finger ids, e.g. "right-index-finger"
     property string message: ""
@@ -40,7 +41,8 @@ SettingsPage {
     function refresh() {
         runner.run(["bash", page.helper, "list"], (code, out) => {
             const lines = out.split("\n");
-            page.hasDevice = !lines.includes("device: no");
+            page.hasDevice = lines.includes("device: yes");
+            page.installed = !lines.includes("device: missing");
             const st = lines.find(l => l.startsWith("stages: "));
             if (st) page.stages = Number(st.slice(8)) || 15;
             page.fingers = lines.filter(l => l.startsWith("finger: ")).map(l => l.slice(8));
@@ -72,8 +74,8 @@ SettingsPage {
         }
         SettingsRow {
             visible: page.loaded && !page.hasDevice
-            title: Translation.tr("No fingerprint sensor found")
-            subtitle: Translation.tr("fprintd can't see a supported sensor.")
+            title: page.installed ? Translation.tr("No fingerprint sensor found") : Translation.tr("fprintd isn't installed")
+            subtitle: page.installed ? Translation.tr("fprintd can't see a supported sensor.") : Translation.tr("Fingerprints need the package fprintd.")
         }
         SettingsRow {
             visible: page.loaded && page.hasDevice && page.fingers.length === 0

@@ -317,6 +317,9 @@ Item {
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: chev.act()
                                 }
+                                Accessible.role: Accessible.Button
+                                Accessible.name: chev.modelData.tip
+                                Accessible.onPressAction: chev.act()
                                 activeFocusOnTab: true
                                 Keys.onPressed: event => { if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { chev.act(); event.accepted = true; } }
                                 FocusRing { show: chev.activeFocus }
@@ -731,7 +734,12 @@ Item {
                             visible: npArt.status !== Image.Ready
                             color: Appearance.colors.colOnSecondaryContainer
                         }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.openTab("media") }
+                        MouseArea {
+                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.openTab("media")
+                            Accessible.role: Accessible.Button
+                            Accessible.name: Translation.tr("Media")
+                            Accessible.onPressAction: root.openTab("media")
+                        }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -785,6 +793,9 @@ Item {
                                         cursorShape: ctl.modelData.ok ? Qt.PointingHandCursor : Qt.ArrowCursor
                                         onClicked: if (ctl.modelData.ok) ctl.modelData.act()
                                     }
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: ctl.modelData.tip
+                                    Accessible.onPressAction: if (ctl.modelData.ok) ctl.modelData.act()
                                     activeFocusOnTab: np.has && ctl.modelData.ok
                                     Keys.onPressed: event => { if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { ctl.modelData.act(); event.accepted = true; } }
                                     FocusRing { show: ctl.activeFocus }
@@ -908,8 +919,6 @@ Item {
                     return out;
                 }
                 readonly property var shownEntries: notifCard.entries.slice(0, notifCard.maxCards)
-                readonly property int olderCount: notifCard.entries.slice(notifCard.maxCards)
-                    .reduce((n, e) => n + 1 + parseInt(e.split("|")[1]), 0)
                 function notifById(id) { return Notifications.list.find(n => n?.notificationId === id) ?? null; }
                 // end-4 StyledListView / caelestia ItemList: keyed ScriptModel changes are incremental,
                 // so cards enter, leave and make room with motion; "clear all" slides the list off first
@@ -1158,6 +1167,13 @@ Item {
                         Item {
                             id: pw
                             required property var modelData
+                            function act(): void {
+                                const m = pw.modelData;
+                                Dashboard.hide();
+                                if (!m.confirm) { Session.powerAction(m.id); return; }
+                                GlobalStates.sessionArm = m.id; // SessionScreen arms it on open (countdown + warnings)
+                                GlobalStates.sessionOpen = true;
+                            }
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             MaterialShape {
@@ -1181,24 +1197,17 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    const m = pw.modelData;
-                                    Dashboard.hide();
-                                    if (!m.confirm) { Session.powerAction(m.id); return; }
-                                    GlobalStates.sessionArm = m.id; // SessionScreen arms it on open (countdown + warnings)
-                                    GlobalStates.sessionOpen = true;
-                                }
+                                onClicked: pw.act()
                             }
                             // the power row is reachable with Tab; Space / Enter acts like a click
                             activeFocusOnTab: true
+                            Accessible.role: Accessible.Button
+                            Accessible.name: pw.modelData.name
+                            Accessible.onPressAction: pw.act()
                             Keys.onPressed: event => {
                                 if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
                                 event.accepted = true;
-                                const m = pw.modelData;
-                                Dashboard.hide();
-                                if (!m.confirm) { Session.powerAction(m.id); return; }
-                                GlobalStates.sessionArm = m.id;
-                                GlobalStates.sessionOpen = true;
+                                pw.act();
                             }
                             FocusRing { show: pw.activeFocus; anchors.centerIn: parent; anchors.fill: undefined; width: 52; height: 52; radius: 26 }
                             PopupToolTip {

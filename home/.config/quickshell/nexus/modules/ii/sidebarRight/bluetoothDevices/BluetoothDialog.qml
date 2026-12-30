@@ -19,6 +19,7 @@ WindowDialog {
         visible: !(Bluetooth.defaultAdapter?.discovering ?? false)
     }
     StyledIndeterminateProgressBar {
+        id: scanning
         visible: Bluetooth.defaultAdapter?.discovering ?? false
         Layout.fillWidth: true
         Layout.topMargin: -8
@@ -37,6 +38,17 @@ WindowDialog {
         clip: true
         spacing: 0
         animateAppearance: false
+
+        StyledText { // an empty box did not say why
+            anchors.centerIn: parent
+            width: parent.width - 2 * Appearance.rounding.large
+            visible: parent.count === 0
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            color: Appearance.colors.colSubtext
+            text: !BluetoothStatus.available ? Translation.tr("No Bluetooth adapter found") : !BluetoothStatus.enabled ? Translation.tr("Bluetooth is off")
+                : scanning.visible ? Translation.tr("Looking for devices…") : Translation.tr("No devices found")
+        }
 
         model: ScriptModel {
             values: BluetoothStatus.friendlyDeviceList

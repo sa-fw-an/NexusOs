@@ -24,8 +24,6 @@ qml6-module-org-kde-syntaxhighlighting
 qml6-module-qt-labs-folderlistmodel
 qml6-module-qt-labs-synchronizer
 qml6-module-qtcore
-qml6-module-qtmultimedia
-qml6-module-qtpositioning
 qml6-module-qtqml
 qml6-module-qtqml-models
 qml6-module-qtquick-controls
@@ -99,14 +97,10 @@ xz-utils
 python3
 python3-venv
 python3-gi
-python3-click
-python3-loguru
 python3-numpy
 python3-opencv
 python3-pil
-python3-tqdm
 gir1.2-gtk-3.0
-gir1.2-gnomedesktop-4.0
 gsettings-desktop-schemas
 dconf-gsettings-backend
 

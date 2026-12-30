@@ -94,6 +94,8 @@ Item {
             model: root.tabButtonList.length
             delegate: TabButton {
                 background: null
+                focusPolicy: Qt.NoFocus // the visible tabs take the keys
+                Accessible.ignored: true
             }
         }
     }

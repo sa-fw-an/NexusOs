@@ -323,7 +323,7 @@ The middle of the bar comes alive when something happens. Volume, brightness, ch
 - While music plays, a small pill shows the song. Click it for the card with the picture, the controls and the choice of speaker. A middle click plays or pauses, a right click goes to the next song.
 
 ### Assistant
-<kbd>Super+O</kbd> opens a chat with an AI program that runs on this computer. You need to set one up first; until then the key opens the Dashboard. All AI features can be turned off in **Settings › Advanced**.
+<kbd>Super+O</kbd> opens a chat with an AI program that runs on this computer. You need to set one up first; until then the key opens the Dashboard. **Settings › Advanced** has another chat, with a model on this computer or online ones with your own key: turn on *AI features* and *Left sidebar*.
 
 ---
 
@@ -429,7 +429,7 @@ You can save your own changes as a new setup, share it as a file, or put a setup
 
 ### Notifications <!-- try: notifications, notificationpage -->
 Messages from apps show for a moment, then wait in the Dashboard. Messages of one app are kept together: click the arrow to see them all. While the Dashboard is open, new ones go straight into its list.
-- **Do Not Disturb** keeps them quiet. **Settings › Notifications** turns it on at set hours, holds messages while you share the screen, and lets you choose for each app.
+- **Do not disturb** keeps them quiet. **Settings › Notifications** turns it on at set hours, holds messages while you share the screen, and lets you choose for each app.
 - On the lock screen you see only how many there are, unless you allow more.
 
 ### Focus mode <!-- try: focus -->
@@ -513,7 +513,7 @@ These are the ones it starts with. In **Settings › Gestures** you can give eve
 <kbd>Ctrl+Alt+Del</kbd> opens it. The first press on a button asks, the second does it, so nothing happens by accident. It waits for programs with unsaved work, and warns you about downloads, updates and people connected from outside. If sleep is turned off on your system, *Sleep* is missing here.
 
 ### Battery <!-- try: power-page -->
-**Settings › Power** has the power mode, when the screen turns off, when the computer sleeps, and what closing the lid does. On battery, blur and shadows can turn off to save power; movements stay smooth.
+**Settings › Power** has the power mode, when the screen turns off, and the battery warnings. If sleep is turned off on your system, it says so, and what closing the lid does. On battery, blur and shadows can turn off to save power; movements stay smooth.
 
 ---
 
@@ -526,7 +526,7 @@ In **Settings › Accessibility**:
 - **Reduce motion** takes away movement and leaves short fades.
 - **Cursor size** makes the pointer bigger.
 - **Zoom** enlarges the screen around the pointer. <kbd>Super+=</kbd> and <kbd>Super+-</kbd> do the same at any time.
-- **Screen reader support** lets a program such as Orca read apps aloud. You install Orca yourself.
+- **Screen reader support** lets a program such as Orca read apps aloud. Orca is one of the extra apps of the installer.
 
 ---
 
@@ -543,7 +543,7 @@ Open Settings with <kbd>Super+I</kbd>. Type in its search box to find a single s
 | Top bar <!-- page: Top bar --> | Where the bar sits, when it hides and what it shows. |
 | Desktop <!-- page: Desktop --> | Clock and widgets on the desktop, the Dock, moving wallpaper. |
 | Multitasking <!-- page: Multitasking --> | Tiling, snapping, hot corner, desktops and switching windows. |
-| Notifications <!-- page: Notifications --> | Do Not Disturb, the lock screen, and choices for each app. |
+| Notifications <!-- page: Notifications --> | Do not disturb, the lock screen, and choices for each app. |
 | Search <!-- page: Search --> | What Spotlight searches, and the search engine for the web. |
 | Apps <!-- page: Apps --> | Which app opens what, and what starts when you log in. |
 | Screen time <!-- page: Screen time --> | How long you used your apps, and daily limits. |
@@ -554,7 +554,7 @@ Open Settings with <kbd>Super+I</kbd>. Type in its search box to find a single s
 | Displays <!-- page: Displays --> | Screens, size of everything, brightness and night light. |
 | Sound <!-- page: Sound --> | Speakers, microphone, balance and a highest volume. |
 | Printers <!-- page: Printers --> | Printers, scanning and what waits to be printed. |
-| Power <!-- page: Power --> | Battery, power mode, sleep and the lid. |
+| Power <!-- page: Power --> | Battery, power mode and when the screen turns off. |
 | Mouse & touchpad <!-- page: Mouse & touchpad --> | Speed, tapping, scrolling and the main button. |
 | Keyboard <!-- page: Keyboard --> | Languages, key repeat and what Caps Lock does. |
 | Gestures <!-- page: Gestures --> | What each swipe on the touchpad does. |

@@ -36,14 +36,6 @@ OverlayBackground {
         Qt.callLater(root.updateCopyListEntries);
     }
 
-    function focusAtEnd() {
-        if (!textInput)
-            return;
-        textInput.forceActiveFocus();
-        const endPos = root.content.length;
-        applySelection(endPos, endPos);
-    }
-
     function applySelection(cursorPos, anchorPos) {
         if (!textInput)
             return;

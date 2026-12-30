@@ -7,6 +7,12 @@ import QtQuick.Layouts
 
 RadioButton {
     id: root
+    Accessible.name: root.description
+    Keys.onPressed: event => { // Enter as well as Space, like the buttons
+        if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
+        event.accepted = true;
+        if (!event.isAutoRepeat) root.click();
+    }
     padding: Appearance.spacing.xs
     implicitHeight: contentItem.implicitHeight + padding * 2
     property string description

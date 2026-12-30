@@ -45,9 +45,15 @@ SettingsPage {
         title: Translation.tr("AI")
         CfgSegmented {
             title: Translation.tr("AI features")
-            subtitle: Translation.tr("The assistant chat and other AI helpers.")
+            subtitle: Translation.tr("The chat in the left sidebar, and helpers that use Gemini. An AI agent you set up yourself is separate.")
             path: "policies.ai"
             options: [{ label: Translation.tr("Off"), value: 0 }, { label: Translation.tr("On"), value: 1 }, { label: Translation.tr("Local only"), value: 2 }]
+        }
+        CfgSwitch { // always there: the sidebar stays on when the chat is switched off
+            title: Translation.tr("Left sidebar")
+            subtitle: Translation.tr("Holds the chat and an AI agent of your own. Enter API keys in the chat with /key.")
+                + (Config.options.sidebar.left.replacesDashboard ? " " + Translation.tr("While it is on, Super+A opens it instead of the Dashboard.") : "")
+            path: "sidebar.left.enable"
         }
         CfgText {
             visible: Config.options.policies.ai !== 0
@@ -57,13 +63,13 @@ SettingsPage {
             wide: true
         }
         CfgSwitch {
-            visible: Config.options.policies.ai !== 0
+            visible: Config.options.policies.ai === 1 // sends the picture to Google
             title: Translation.tr("Desktop clock style from the wallpaper")
             subtitle: Translation.tr("Uses Gemini to pick a style that suits the wallpaper. Needs a Gemini API key.")
             path: "background.widgets.clock.cookie.aiStyling"
         }
         SettingsRow {
-            visible: Config.options.policies.ai !== 0
+            visible: Config.options.policies.ai === 1
             title: Translation.tr("Translate the shell")
             subtitle: Translation.tr("Generates a translation with Gemini. Takes about 2 minutes and needs a Gemini API key.")
             belowContent: RowLayout {

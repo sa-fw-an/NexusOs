@@ -10,6 +10,7 @@ import QtQuick.Controls
  */
 TextField {
     id: root
+    Accessible.name: root.placeholderText
     Material.theme: Material.System
     Material.accent: Appearance.m3colors.m3primary
     Material.primary: Appearance.m3colors.m3primary
@@ -20,7 +21,7 @@ TextField {
 
     selectedTextColor: Appearance.colors.colOnSelected
     selectionColor: Appearance.colors.colSelected
-    placeholderTextColor: Appearance.m3colors.m3outline
+    placeholderTextColor: Appearance.colors.colSubtext
     clip: true
 
     font {

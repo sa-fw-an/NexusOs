@@ -5,6 +5,7 @@ import Quickshell
 import qs
 import qs.services
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.ii.overlay
 import qs.modules.common.act
@@ -73,7 +74,7 @@ StyledOverlayWidget {
                 colRipple: Appearance.colors.colLayer3Active
                 onClicked: {
                     GlobalStates.overlayOpen = false;
-                    Qt.openUrlExternally(`file://${Config.options.screenRecord.savePath}`);
+                    Qt.openUrlExternally(FileUtils.fileUrl(FileUtils.expandHome(Config.options.screenRecord.savePath) || Directories.videos)); // as record.sh
                 }
                 contentItem: Row {
                     anchors.centerIn: parent
