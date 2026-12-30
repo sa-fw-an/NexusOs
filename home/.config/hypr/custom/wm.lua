@@ -130,6 +130,38 @@ function NXWM.restore_minimized(w)
     return true
 end
 
+-- 4a. A program that brings itself to the front while you type does not get the rest of the word: it asks for attention
+--     instead (focus stealing prevention of KWin and mutter, which compare the time of the last key, too). Enter, Tab, Esc
+--     and shortcuts end the typing, and so does the pointer: what comes to the front then was called.
+local typing, keys, seen, hand = false, 0, 0, nil
+local QUIET = 600      -- ms without a key after which nobody is typing any more; checked in steps of this, so up to twice
+local typed = {}       -- by the place of the key (evdev + 8): digits, letters and signs, Space, Backspace, the number block
+for _, r in ipairs({ { 10, 22 }, { 24, 35 }, { 38, 49 }, { 51, 61 }, { 65, 65 }, { 79, 91 }, { 94, 94 } }) do
+    for k = r[1], r[2] do typed[k] = true end
+end
+local neutral = { [50] = true, [62] = true, [66] = true, [108] = true }       -- Shift, Caps Lock, AltGr
+local function place() local p = hl.get_cursor_pos(); return p and math.floor(p.x) .. " " .. math.floor(p.y) end
+function NXWM.on_key(code, _, state)
+    if state ~= 1 or neutral[code] then return end
+    if not typed[code] then typing = false return end
+    keys, hand = keys + 1, place()
+    if typing then return end
+    typing = true
+    if NXWM.typing_timer then return NXWM.typing_timer:set_enabled(true) end
+    NXWM.typing_timer = hl.timer(function()
+        if not typing or keys == seen then typing = false; NXWM.typing_timer:set_enabled(false) end
+        seen = keys
+    end, { timeout = QUIET, type = "repeat" })
+end
+function NXWM.typing() return typing and hand == place() end
+-- Hyprland announces the request first and looks at the setting afterwards
+local function hold_back()
+    local on = hl.get_config("misc.focus_on_activate")
+    if on ~= true and on ~= 1 then return end
+    hl.config({ misc = { focus_on_activate = false } })
+    hl.timer(function() hl.config({ misc = { focus_on_activate = true } }) end, { timeout = 1, type = "oneshot" })
+end
+
 function NXWM.on_open(w)
     if not w then return end
     local addr = w.address
@@ -148,7 +180,8 @@ function NXWM.on_urgent(w)
     if not w then return end
     local addr = w.address
     local ws = w.workspace
-    if ws and ws.name == "special:minimized" then pending[addr] = os.time() end
+    if NXWM.typing() then hold_back()
+    elseif ws and ws.name == "special:minimized" then pending[addr] = os.time() end
     hl.timer(function() pcall(NXWM.attention, addr) end, { timeout = 200, type = "oneshot" })
 end
 
@@ -206,7 +239,8 @@ function NXWM.float_tile(w)
     if not w or not w.mapped or (w.fullscreen or 0) ~= 0 then return hl.dispatch(hl.dsp.window.float({ action = "toggle" })) end
     local a, target = w.address, "address:" .. w.address
     if w.floating then
-        local g = { x = w.at.x, y = w.at.y, w = w.size.x, h = w.size.y, m = w.monitor and w.monitor.name }
+        local g = { x = w.at.x, y = w.at.y, w = w.size.x, h = w.size.y, m = w.monitor and w.monitor.name,
+            sx = w.monitor and w.monitor.x or 0, sy = w.monitor and w.monitor.y or 0, free = require("custom.room").known(w.monitor) }
         -- a pixel more or less is the app rounding to its own steps, not the user: without this it grows at every round
         local b = before[a]
         if b and b.m == g.m and math.abs(b.x - g.x) + math.abs(b.y - g.y) < 3 and math.abs(b.w - g.w) < 3 and math.abs(b.h - g.h) < 3 then g = b end
@@ -218,8 +252,12 @@ function NXWM.float_tile(w)
     local g = floated[a]
     floated[a] = nil
     if g and w.monitor and g.m == w.monitor.name then     -- on another screen meanwhile: that place does not exist here
-        hl.dispatch(hl.dsp.window.resize({ x = math.floor(g.w), y = math.floor(g.h), window = target }))
-        hl.dispatch(hl.dsp.window.move({ x = math.floor(g.x), y = math.floor(g.y), window = target }))
+        local room, m = require("custom.room"), w.monitor
+        local x, y, W, H = g.x - g.sx, g.y - g.sy, g.w, g.h
+        local now = room.known(m)
+        if g.free and now then x, y, W, H = room.fitted(room.bar(w), x, y, W, H, g.free, now) end     -- the screen got smaller meanwhile
+        hl.dispatch(hl.dsp.window.resize({ x = math.floor(W), y = math.floor(H), window = target }))
+        hl.dispatch(hl.dsp.window.move({ x = math.floor(x + m.x), y = math.floor(y + m.y), window = target }))
     end
 end
 
@@ -254,6 +292,7 @@ local function over(mine)          -- this round is done
 end
 function NXWM.on_layer_closed(l)
     local a = l and l.address or ""
+    typing = false                      -- typed into the panel: what comes to the front now was chosen there
     local had = took[a] or (l and (l.keyboard_interactivity or 0) ~= 0)
     took[a] = nil
     if not had then return end
@@ -294,6 +333,10 @@ for _, ev in ipairs({ "open", "close", "urgent", "active", "bell", "move_to_work
         local fn = ev == "move_to_workspace" and "on_move" or ("on_" .. ev)
         hl.on("window." .. ev, function(...) return NXWM[fn](...) end)
     end
+end
+if not NXWM.hooks.key then
+    NXWM.hooks.key = true
+    pcall(hl.on, "input.keyboard.key", function(...) NXWM.on_key(...) end)
 end
 if not NXWM.hooks.keyboard then
     NXWM.hooks.keyboard = true

@@ -67,7 +67,7 @@ end
 -- ALT+` does the same among the windows of the app in use, on every desktop and screen.
 function M.switcher()
     -- Releasing Alt commits. Release binds don't fire for a modifier that was pressed before the
-    -- submap was entered, so a 30ms timer polls hl.is_key_down while the switcher is active.
+    -- submap was entered, so a 10 ms timer polls hl.is_key_down while the switcher is active.
     local poll = nil
     local function altDown() return hl.is_key_down("Alt_L") or hl.is_key_down("Alt_R") end
     local function stop()
@@ -85,7 +85,7 @@ function M.switcher()
             if not poll then
                 poll = hl.timer(function()
                     if not altDown() then leave("switch:commit") end
-                end, { timeout = 30, type = "repeat" })
+                end, { timeout = 10, type = "repeat" })
             else
                 poll:set_enabled(true)
             end

@@ -112,7 +112,10 @@ function NXMIN.restore(addr, to)
     local function come(hid)
         if not get(addr) then return end
         if hid then tag(addr, "+nx-still"); tag(addr, "+nx-hid") end
+        local room = require("custom.room")
+        local from = room.known(get(addr).monitor)
         hl.dispatch(hl.dsp.window.move({ workspace = to, follow = false, window = target }))
+        room.settle(get(addr), from)                  -- the screen can be a smaller one now
         if peek then hl.dispatch(hl.dsp.workspace.toggle_special("minimized")) end
         still(function()
             hl.dispatch(hl.dsp.focus({ window = target }))

@@ -59,10 +59,10 @@ const qml = (f, names) => { const t = read(f); return names.map(n => { const at 
 function overlay() {
     const t = read("mission/snap/SnapOverlay.qml"), prop = n => t.match(new RegExp(`readonly property var ${n}: \\((\\{[\\s\\S]*?\\})\\)`))[1];
     const S = { snapped: {}, saved: {}, mode: "", assistWins: [], assistZones: [], assistSel: 0, gapsIn: 4, out: [], edgeFrac: null, keyMap: null, Hyprland: { dispatch: l => S.out.push(l) },
-        workArea: () => ({ x: 5, y: 45, w: 1910, h: 1030 }), monAt: () => ({}), tellSnapped() {}, endAssist() {}, closePick() {}, focusStill() {}, usualBox: () => ({}), fetchThen: f => f() };
+        workArea: () => ({ x: 5, y: 45, w: 1910, h: 1030 }), monAt: () => S.screen, screen: {}, clients: [], titleBar: 48, maxArea: () => S.free, free: { x: 0, y: 40, w: 1920, h: 1040 }, tellSnapped() {}, endAssist() {}, closePick() {}, focusStill() {}, usualBox: () => ({}), fetchThen: f => f() };
     S.edgeFrac = new Function("return " + prop("edgeFrac"))(); S.keyMap = new Function("return " + prop("keyMap"))();
-    new Function("S", `with (S) { ${qml("mission/snap/SnapOverlay.qml", ["fracRect", "zoneKey", "snapTo", "restore", "onKey", "assistPick"])}; S.onKey = onKey; S.snapTo = snapTo; S.assistPick = assistPick; }`)(S);
-    S.press = (dir, fs) => { S.out = []; S.onKey(dir, ["", "0xa", 100, 100, 600, 400, fs ? 1 : 0]); return S.snapped["0xa"]?.key ?? (S.out.join().includes("minimize(") ? "minimized" : "free"); };
+    new Function("S", `with (S) { ${qml("mission/snap/SnapOverlay.qml", ["fracRect", "zoneKey", "keep", "oldBox", "smallLua", "tiled", "snapTo", "restore", "onKey", "assistPick"])}; S.onKey = onKey; S.snapTo = snapTo; S.assistPick = assistPick; }`)(S);
+    S.press = (dir, fs) => { S.out = []; S.onKey(dir, ["", "0xa", ...(S.box ?? [100, 100, 600, 400]), fs ? 1 : 0]); return S.snapped["0xa"]?.key ?? (S.out.join().includes("minimize(") ? "minimized" : "free"); };
     return S;
 }
 for (const [dir, want] of [["up", "tr"], ["left", "free"], ["down", "br"], ["right", "right"]]) {
@@ -73,15 +73,21 @@ for (const [dir, want] of [["up", "tr"], ["left", "free"], ["down", "br"], ["rig
 }
 { const S = overlay(); S.snapTo("0xa", "left", S.edgeFrac.left, -1, false, {}); S.press("down", true);
   eq("left half, maximised, put back: still the left half", S.snapped["0xa"]?.key, "left"); eq("and down once more: the lower quarter", S.press("down"), "bl"); }
+{ const S = overlay(); S.press("left"); eq("left half, moved out of it, left again: back into it", (S.press("left"), S.out.join().includes("place(")), true); }
+{ const S = overlay(); S.clients = [{ address: "0xa", floating: false }]; eq("a tile does not count as snapped", S.press("left"), "free"); eq("and nothing is placed", S.out.join().includes("place("), false); }
+for (const [free, want] of [[{ x: 0, y: 40, w: 1920, h: 1040 }, "1200, 300, 700, 600"], [{ x: 0, y: 40, w: 1280, h: 680 }, "580, 120, 700, 600"], [{ x: 1920, y: 40, w: 1920, h: 1040 }, "3120, 300, 700, 600"]]) {
+    const S = overlay(); S.box = [1200, 300, 700, 600]; S.press("left"); S.free = free; S.press("right");
+    eq(`put back on ${free.w}x${free.h} at ${free.x}`, S.out.join().match(/place\("0xa", ([^)]*), true\)/)?.[1], want);
+}
 
 // ---- Mission: an empty desktop that is kept, dragged onto another one (needs lua)
 const lua = ["lua", "luajit"].find(l => !spawnSync(l, ["-v"]).error);
 if (lua) {
-    const swap = (rules, wins) => {
-        const S = { allClients: wins.map(([address, id]) => ({ address, workspace: { id } })), activeWs: 1, wsMon: { 1: "eDP-1", 2: "eDP-1", 3: "eDP-1" }, mon: { name: "eDP-1" }, pulseTimer: { restart() {} }, refetch: { restart() {} }, hyprLua: l => S.lua = l };
+    const swap = (rules, wins, full) => {
+        const S = { allClients: wins.map(([address, id]) => ({ address, workspace: { id }, fullscreen: full ? 1 : 0 })), activeWs: 1, wsMon: { 1: "eDP-1", 2: "eDP-1", 3: "eDP-1" }, mon: { name: "eDP-1" }, pulseTimer: { restart() {} }, refetch: { restart() {} }, hyprLua: l => S.lua = l };
         new Function("S", `with (S) { ${qml("mission/shell.qml", ["swapDesktops"])}; swapDesktops(3, 1); }`)(S);
         const src = `local rules, wins, at = {}, { ${wins.map(([a, id]) => `["${a}"] = ${id}`).join(", ")} }, 1
-hl = { dsp = { focus = function(o) return function() at = o.workspace end end, window = { move = function(o) return function() wins[o.window:sub(9)] = o.workspace end end } }, dispatch = function(f) f() end,
+hl = { dsp = { focus = function(o) return function() at = o.workspace end end, window = { move = function(o) return function() ${full ? 'for _, i in pairs(wins) do if i == o.workspace then print("two at once") end end; ' : ""}wins[o.window:sub(9)] = o.workspace end end } }, dispatch = function(f) f() end,
   workspace_rule = function(o) local r = { id = tonumber(o.workspace), on = true }; function r:set_enabled(v) self.on = v end; rules[#rules + 1] = r; return r end }
 MC_RULES = {}; for _, i in ipairs({ ${rules.join(", ")} }) do MC_RULES[i] = hl.workspace_rule({ workspace = tostring(i) }) end
 ${S.lua}
@@ -91,6 +97,7 @@ local out = {}; for i = 1, 3 do if there[i] then out[#out + 1] = i end end; prin
     };
     eq("empty desktop 3 dragged onto 1: three desktops stay", swap([3], [["a", 1], ["b", 2]]), "1,2,3");
     eq("both kept", swap([1, 3], [["a", 1], ["b", 2]]), "1,2,3");
+    eq("a maximised window on both: never on the same desktop", swap([], [["a", 1], ["b", 2], ["c", 3]], true), "1,2,3");
     eq("windows on both", swap([], [["a", 1], ["b", 2], ["c", 3]]), "1,2,3");
 }
 

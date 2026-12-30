@@ -11,7 +11,7 @@ const FINE = {
     "* Lua": ["addr", "a", "at", "a.addr", "it.addr", "c.address", "front.addr", "app.modelData",                          // Hyprland's own window addresses (0x...)
         "id", "ws", "it.ws", "wsId", "activeWs", "where", "cell.ws", "r.x", "r.y", "r.w", "r.h", "s.x", "s.y", "s.w", "s.h", "p.x", "p.y"], // numbers
     "mission/shell.qml": ["fn", "when", "body", "mon?.name", "mon.name", "to", "from", "old", "b", "newId(old)", "newId(nb)", "newId(act === id ? nb : act)", "wsMon[id]", "wsMon[to]", // desktops, screens
-        'remaining.map(o => `[${o}] = ${newId(o)}`).join(", ")', 'list.join(", ")', "mv(c.address, newId(nb))", "mv(c.address, nw)", "mv(c.address, a)", "mv(c.address, b)", "keep(a, b)", "keep(b, a)",
+        'remaining.map(o => `[${o}] = ${newId(o)}`).join(", ")', 'list.join(", ")', "mv(c.address, newId(nb))", "mv(c.address, nw)", "mv(c.address, a)", `mv(c.address, '"special:nx-swap"')`, "mv(c.address, b)", "keep(a, b)", "keep(b, a)",
         "kind", "arg", "String(arg)", 'dropLua(addr, kind, arg).replace(/\\n\\s*/g, " ")'],
     "mission/snap/SnapOverlay.qml": ["Object.keys(snapped).join()", "extra", "c.size[0]", "c.size[1]"],
     "nexus/modules/common/models/gCloud/GCloudTranslate.qml": ["GoogleCloud.token", "GoogleCloud.projectId"],              // the user's own key file

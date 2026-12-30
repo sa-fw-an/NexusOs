@@ -1,8 +1,8 @@
 -- cascade new floating windows, like macOS / Windows 11.
 -- Every app opens floating and centred at the same default size (custom/rules.lua), so without this each new
 -- window covered the previous one exactly. A new window that lands on the top-left corner of another window on
--- the same desktop moves +32/+32 until its spot is free; past the work area's right/bottom edge it wraps to the
--- top-left of the work area (below the bar). The first window on a desktop stays centred.
+-- the same desktop moves +32/+32 until its spot is free; past the work area's right edge it starts again at the
+-- left, past the bottom edge at the top (below the bar). The first window on a desktop stays centred.
 -- Skipped: windows with their own placement (PiP, auth prompts, pickers, portals, Settings, NexusOS helpers),
 -- fullscreen windows and special workspaces (minimized).
 -- Reference: macOS/Win11 cascade (about 22-30 px); Hyprland Lua events as used in custom/fullscreen.lua.
@@ -47,7 +47,8 @@ local function place(addr)
     L, R, B = L + MARGIN, R - MARGIN, B - MARGIN
     for _ = 1, 64 do
         x, y = x + STEP, y + STEP
-        if x + w.size.x > R or y + w.size.y > B then x, y = L, T end
+        if x + w.size.x > R then x = L end
+        if y + w.size.y > B then y = T end          -- each for itself: a window as high as the screen still goes sideways
         if not taken(x, y) then break end
     end
     hl.dispatch(hl.dsp.window.move({ x = math.floor(x), y = math.floor(y), window = "address:" .. addr }))

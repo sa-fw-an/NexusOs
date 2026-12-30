@@ -60,8 +60,12 @@ function NXCARRY.send(i)
     local w = hl.get_active_window()
     if not w or not w.mapped then return end
     if held[w.address] then release(w.address) end
-    if w.workspace and w.workspace.id == i then return end
+    if w.pinned or (w.workspace and w.workspace.id == i) then return end   -- on all desktops: it is there already
+    local room = require("custom.room")
+    local from = room.known(w.monitor)
     hl.dispatch(hl.dsp.window.move({ workspace = i, follow = false, window = target(w.address) }))
+    w = hl.get_window(target(w.address))
+    if w then room.settle(w, from) end                 -- the desktop can be on a smaller screen
     local m = hl.get_active_monitor()
     hl.dispatch(hl.dsp.event(table.concat({ "desk:sent", i, m and m.name or "", ((w.class or ""):gsub("[|%c]", "")) }, "|")))
 end

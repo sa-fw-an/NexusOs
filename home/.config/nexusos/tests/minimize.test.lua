@@ -1,4 +1,5 @@
--- lua minimize.test.lua [custom folder] : a window that goes to the Dock and comes back (hypr/custom/minimize.lua), without a compositor
+-- lua minimize.test.lua [custom folder] : windows that go to the Dock, to another desktop or meet a smaller screen, and who gets the keys
+-- (hypr/custom: minimize, room, carry, cascade, wm), without a compositor
 local DIR = arg[1] or os.getenv("HOME") .. "/.config/hypr/custom"
 local bad, n = 0, 0
 local function eq(what, got, want) n = n + 1; if got ~= want then bad = bad + 1; print("FAIL " .. what .. ": " .. tostring(got) .. ", not " .. tostring(want)) end end
@@ -69,6 +70,105 @@ do
     eq("changed your mind", w.workspace.id, 1); eq("changed your mind: seen", unseen(w), false)
     NXMIN.minimize("0xa"); run(1000); NXMIN.restore("0xa"); run(100); NXMIN.minimize("0xa"); run(2000)
     eq("turned round on the way back", w.workspace.name, "special:minimized")
+end
+-- several screens and windows; events and timers run by hand
+local function world(load)
+    local W = { mons = {}, wins = {}, on = {}, timers = {}, sent = {}, conf = { ["plugin.hyprbars.bar_height"] = 48, ["misc.focus_on_activate"] = true, ["animations.enabled"] = true }, p = { x = 5, y = 5 } }
+    local function find(sel) for _, w in ipairs(W.wins) do if "address:" .. w.address == sel then return w end end end
+    function W.mon(name, x, w, h, scale, transform)
+        local m = W.mons[name] or { name = name, y = 0 }
+        m.x, m.width, m.height, m.scale, m.transform, m.reserved = x, w, h, scale or 1, transform or 0, { left = 0, right = 0, top = 40, bottom = 0 }
+        m.active_workspace = m.active_workspace or { id = #W.mons + 1, name = tostring(#W.mons + 1), monitor = m }
+        if not W.mons[name] then W.mons[name] = m; W.mons[#W.mons + 1] = m end
+        return m
+    end
+    function W.win(a, m, x, y, w, h)
+        local v = { address = a, mapped = true, floating = true, fullscreen = 0, class = "app", title = "", tags = {}, pid = 7, at = { x = x, y = y }, size = { x = w, y = h }, monitor = m, workspace = m.active_workspace }
+        W.wins[#W.wins + 1] = v; return v
+    end
+    function W.tell(ev, ...) for _, f in ipairs(W.on[ev] or {}) do f(...) end end
+    function W.run() local l = W.timers; W.timers = {}; for _, t in ipairs(l) do if t.on then t.f() end if t.again then table.insert(W.timers, t) end end end
+    local none = function() return function() end end
+    hl = setmetatable({ plugin = { hyprbars = {} }, version = function() return "0.57.2" end, dispatch = function(f) f() end, on = function(e, f) W.on[e] = W.on[e] or {}; table.insert(W.on[e], f) end,
+        timer = function(f, o) local t = { f = f, on = true, again = o.type == "repeat" }; function t:set_enabled(v) self.on = v end; table.insert(W.timers, t); return t end,
+        get_config = function(k) return W.conf[k] end, config = function(c) if c.misc and c.misc.focus_on_activate ~= nil then W.conf["misc.focus_on_activate"] = c.misc.focus_on_activate end end,
+        get_window = find, get_windows = function() return W.wins end, get_active_window = function() return W.active end, get_monitors = function() return W.mons end, get_cursor_pos = function() return W.p end,
+        get_active_monitor = function() return W.mons[1] end, get_active_workspace = function() return W.mons[1].active_workspace end, get_layers = function() return {} end,
+        get_workspaces = function() local l = {}; for i, m in ipairs(W.mons) do l[i] = m.active_workspace end return l end,
+        get_workspace = function(id) for _, m in ipairs(W.mons) do if m.active_workspace.id == id then return m.active_workspace end end end,
+        get_workspace_windows = function(id) local l = {}; for _, w in ipairs(W.wins) do if w.workspace.id == id then l[#l + 1] = w end end return l end,
+        dsp = { event = function(t) return function() W.sent[#W.sent + 1] = t end end, exec_cmd = none, focus = none, window = { alter_zorder = none, tag = none, pin = none, fullscreen = none,
+            float = function(o) return function() find(o.window).floating = o.action == "enable" end end,
+            resize = function(o) return function() find(o.window).size = { x = o.x, y = o.y } end end,
+            move = function(o) return function()
+                local w = find(o.window)
+                if o.x then w.at = { x = o.x, y = o.y } return end
+                for _, m in ipairs(W.mons) do if m.active_workspace.id == o.workspace then
+                    w.at = { x = w.at.x - w.monitor.x + m.x, y = w.at.y }; w.monitor, w.workspace = m, m.active_workspace
+                end end
+            end end } } }, { __index = function() return function() return { set_enabled = function() end } end end })
+    for k in pairs(package.loaded) do if k:find("^custom") then package.loaded[k] = nil end end
+    package.path = DIR .. "/../?.lua;" .. package.path
+    package.loaded["custom.still"], package.loaded["custom.wheel"] = function(f) return f() end, true
+    NXWM, NXCARRY, NXMIN, NXTILE = nil, nil, nil, nil
+    load(W)
+    return W
+end
+local function box(w) return w.at.x .. "," .. w.at.y .. " " .. w.size.x .. "x" .. w.size.y end
+local function screens(W) W.mon("a", 0, 1920, 1080) end
+
+for _, c in ipairs({ { "scale 1.25", 1920, 1080, 1.25, 0, "100,164 900x700", "836,100 700x500" }, { "1280x800", 1280, 800, 1, 0, "100,100 900x700", "580,100 700x500" },
+    { "upright", 1920, 1080, 1, 1, "100,360 900x700", "380,100 700x500" } }) do
+    local W = world(function(W) screens(W); require("custom.room") end)
+    local a, b, half = W.win("1", W.mons.a, 100, 360, 900, 700), W.win("2", W.mons.a, 1210, 100, 700, 500), W.win("3", W.mons.a, 1500, 900, 700, 500)
+    local big = W.win("4", W.mons.a, 100, 360, 900, 700); big.fullscreen = 1
+    W.mon("a", 0, c[2], c[3], c[4], c[5]); W.tell("monitor.layout_changed"); W.run()
+    eq(c[1] .. ": over the lower edge", box(a), c[6]); eq(c[1] .. ": over the right edge", box(b), c[7])
+    eq(c[1] .. ": put half off the screen by hand", box(half), "1500,900 700x500")
+    eq(c[1] .. ": maximised", box(big), "100,360 900x700"); big.fullscreen = 0; W.tell("window.fullscreen", big); W.run()
+    eq(c[1] .. ": maximised, then small again", box(big), c[6])
+end
+do
+    local W = world(function(W) screens(W); W.mon("b", 1920, 2560, 1440); require("custom.room"); dofile(DIR .. "/carry.lua") end)
+    local w = W.win("1", W.mons.b, 3520, 700, 900, 700)
+    local ws = W.mons.b.active_workspace
+    w.at.x, w.monitor, ws.monitor = 1600, W.mons.a, W.mons.a          -- what Hyprland does when screen b is unplugged
+    W.tell("workspace.move_to_monitor", ws, W.mons.a); W.run()
+    eq("the screen is unplugged", box(w), "1020,380 900x700")
+    W.mon("c", 4480, 1280, 720); W.tell("monitor.layout_changed"); W.run()
+    local v = W.win("2", W.mons.a, 1000, 420, 900, 600); W.active = v
+    NXCARRY.send(W.mons.c.active_workspace.id); eq("sent to a desktop on a smaller screen", box(v), "4860,120 900x600"); eq("the bar is told", #W.sent, 1)
+    local p = W.win("3", W.mons.a, 10, 100, 300, 300); p.pinned = true; W.active = p
+    NXCARRY.send(W.mons.c.active_workspace.id); eq("on all desktops: it stays", p.monitor.name, "a"); eq("and nobody is told it went", #W.sent, 1)
+end
+for _, c in ipairs({ { "as high as the screen", 900, 990 }, { "as wide as the screen", 1860, 600 } }) do
+    local W = world(function(W) screens(W); dofile(DIR .. "/cascade.lua") end)
+    local seen, twice = {}, 0
+    for i = 1, 5 do
+        local w = W.win(tostring(i), W.mons.a, (1920 - c[2]) // 2, 90, c[2], c[3])
+        W.tell("window.open", w); W.run()
+        if seen[box(w)] then twice = twice + 1 end; seen[box(w)] = true
+    end
+    eq("five windows " .. c[1] .. ": exactly on another", twice, 0)
+end
+do  -- tiled, the screen gets a scale, floating again
+    local W = world(function(W) screens(W); require("custom.room"); dofile(DIR .. "/wm.lua") end)
+    local w = W.win("1", W.mons.a, 900, 350, 900, 700)
+    NXWM.float_tile(w); W.mon("a", 0, 1920, 1080, 1.25); W.tell("monitor.layout_changed"); W.run(); NXWM.float_tile(w)
+    eq("tiled and back on a screen that got smaller", box(w), "636,164 900x700")
+end
+do  -- Hyprland tells of the request first and reads the setting afterwards
+    local W = world(function(W) screens(W); dofile(DIR .. "/wm.lua") end)
+    local w = W.win("1", W.mons.a, 0, 88, 500, 500)
+    local function push() W.tell("window.urgent", w); local v = W.conf["misc.focus_on_activate"]; W.conf["misc.focus_on_activate"] = true; return v end
+    local function key(k) W.tell("input.keyboard.key", k, 0, 1); W.tell("input.keyboard.key", k, 0, 0) end
+    eq("nobody types", push(), true)
+    key(38); key(50); eq("in the middle of a word", push(), false)
+    key(36); eq("after Enter", push(), true)
+    key(38); key(37); eq("after a shortcut", push(), true)
+    key(38); W.p = { x = 90, y = 9 }; eq("the pointer was moved", push(), true)
+    key(38); W.run(); W.run(); eq("a while after the last key", push(), true)
+    key(38); W.tell("window.urgent", w); W.run(); eq("the setting is back", W.conf["misc.focus_on_activate"], true)
 end
 print(bad > 0 and (bad .. " of " .. n .. " failed") or ("all " .. n .. " passed"))
 os.exit(bad == 0)

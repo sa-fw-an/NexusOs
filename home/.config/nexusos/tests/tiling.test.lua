@@ -79,6 +79,8 @@ NXTILE.one(); ok("and back in it has none", not a.floating and has(a, "nx-nobar"
 NXTILE.one(); NXTILE.toggle(); ok("it stays floating at the switch", a.floating and not has(a, "nx-nobar"))
 NXTILE.one(); ok("tiled by hand among floating windows it keeps its bar", not a.floating and not has(a, "nx-nobar"))
 NXTILE.toggle(); NXTILE.toggle(); ok("no mark is left behind", not has(a, "nx-tile") and not has(a, "nx-bare") and has(b, "nx-nobar"))
+NXTILE.toggle(); local up = win({ address = "11", class = "kitty", floating = false }); up.monitor.transform = 1; handlers["window.open"](up); NXTILE.toggle()
+ok("on an upright screen it is higher than wide", up.size.x < 1080 and up.size.y > up.size.x)
 rule = start("tiling"); ok("tiles after a restart", NXTILE.on and not rule.on)
 ok("with the layout of its style", layout == "dwindle")
 rule = start("tiling scroll"); ok("the style is kept", layout == "scrolling" and NXTILE.style == "scroll")

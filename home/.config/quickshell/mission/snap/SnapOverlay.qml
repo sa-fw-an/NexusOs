@@ -103,7 +103,7 @@ Scope {
     property string pickAddr: ""
     property int pickFs: 0
     property var pickBox: null
-    property var saved: ({})               // addr -> content box before it was snapped
+    property var saved: ({})               // addr -> content box before it was snapped, and the free area of its screen then
     property var snapped: ({})             // addr -> { key, frac, layout }
     // the plugin moves the shared edge of snapped windows itself (an older one, until the next login, cannot)
     function tellSnapped() { Hyprland.dispatch(`function() if hl.plugin.snapdrag and hl.plugin.snapdrag.snapped then hl.plugin.snapdrag.snapped("${Object.keys(snapped).join()}") end end`); }
@@ -255,11 +255,12 @@ Scope {
         cx = +a[2]; cy = +a[3];
         if (snapped[addr]) {
             // dragged out of a snap: back to the size it had before, under the cursor
-            const m = monAt(cx, cy), s = saved[addr] ?? (m ? usualBox(m) : null);
+            const m = monAt(cx, cy), s = m ? oldBox(addr, m) : saved[addr];
             if (s) Hyprland.dispatch(`function() hl.plugin.snapdrag.regrab(${s.w}, ${s.h}) end`);
             const sn = snapped; delete sn[addr]; snapped = sn; tellSnapped();
         } else {
-            const sv = saved; sv[addr] = box; saved = sv;
+            keep(addr, box);
+            fetchThen(() => keep(addr, box));      // the screens as they are now
         }
         fetchThen(() => {
             if (!dragging) return;
@@ -336,7 +337,8 @@ Scope {
     // ---------------- placing windows ----------------
     // fs: the window is maximized (Hyprland "maximized" fullscreen) right now
     function snapTo(addr, key, frac, layout, fs, m) {
-        const unmax = `hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", window = "address:${addr}" })); `;
+        if (key !== "max" && tiled(addr)) return;
+        const unmax = smallLua(addr);
         if (key === "max") {
             focusStill(addr, `hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "set", window = "address:${addr}" })); `);
             return; // Hyprland itself keeps the size from before
@@ -367,19 +369,36 @@ Scope {
     // the size a window had before it was maximized, when that was not a size at all (it opened maximized): the usual one
     function keepOld(addr, box) {
         const m = monAt(box.x + box.w / 2, box.y + box.h / 2), A = m ? maxArea(m) : null;
-        const sv = saved;
-        if (A && box.w >= A.w - 8 && box.h >= A.h - titleBar - 8) delete sv[addr];
-        else sv[addr] = box;
+        if (A && box.w >= A.w - 8 && box.h >= A.h - titleBar - 8) { const sv = saved; delete sv[addr]; saved = sv; }
+        else keep(addr, box);
+    }
+    function keep(addr, box) {
+        const m = monAt(box.x + box.w / 2, box.y + box.h / 2), sv = saved;
+        sv[addr] = { x: box.x, y: box.y, w: box.w, h: box.h, area: m ? maxArea(m) : null };
         saved = sv;
     }
+    // where it goes back to on screen m: its old place, or, when the screen is another one or has changed, the same place there as far as it fits
+    function oldBox(addr, m) {
+        const s = saved[addr], o = s?.area, A = maxArea(m);
+        if (!s) return usualBox(m);
+        if (!o || o.x === A.x && o.y === A.y && o.w === A.w && o.h === A.h) return s;
+        const top = Math.max(0, Math.min(titleBar, s.y - o.y)), w = Math.min(s.w, A.w), h = Math.min(s.h, A.h - top);
+        return { x: Math.round(A.x + Math.max(0, Math.min(s.x - o.x, A.w - w))), y: Math.round(A.y + Math.max(top, Math.min(s.y - o.y, A.h - h))), w: Math.round(w), h: Math.round(h) };
+    }
+    // back from maximised, or from real full screen
+    function smallLua(addr) {
+        return `local f = hl.get_window("address:${addr}"); hl.dispatch(hl.dsp.window.fullscreen({ mode = f and (f.fullscreen or 0) & 2 ~= 0 and "fullscreen" or "maximized", action = "unset", window = "address:${addr}" })); `;
+    }
+    // a tile stays in its place: only a floating window can go into a zone (the plugin refuses the others)
+    function tiled(addr) { return clients.find(c => c.address === addr)?.floating === false; }
     function restore(addr, fs, box, m) {
         if (fs) {
             // Hyprland puts a maximized window back where it was by itself, also into the zone it was snapped to
-            Hyprland.dispatch(`hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", window = "address:${addr}" })`);
+            Hyprland.dispatch(`function() ${smallLua(addr)}end`);
             return;
         }
         const sn = snapped; delete sn[addr]; snapped = sn; tellSnapped();
-        const s = saved[addr] ?? usualBox(m);
+        const s = oldBox(addr, m);
         Hyprland.dispatch(`function() hl.plugin.snapdrag.place("${addr}", ${s.x}, ${s.y}, ${s.w}, ${s.h}, true) end`);
     }
 
@@ -414,8 +433,8 @@ Scope {
             if (cur === "max" && !fs) cur = "";
             let next = keyMap[dir][cur];
             if (next === undefined) next = dir === "down" ? "restore" : keyMap[dir][""];   // layout zones
-            if (next === cur) return;
-            if (!fs && !snapped[addr]) { const sv = saved; sv[addr] = box; saved = sv; }
+            if (next === cur && (fs || !edgeFrac[cur])) return;       // the same zone again: it may have been moved out of it
+            if (!fs && !snapped[addr] && !tiled(addr)) keep(addr, box);
             if (next === "restore") restore(addr, fs, box, m);
             else if (next === "minimize") Hyprland.dispatch(`function() if NXMIN and NXMIN.minimize then NXMIN.minimize("${addr}") else hl.dispatch(hl.dsp.window.move({ workspace = "special:minimized", follow = false, window = "address:${addr}" })) end end`);
             else if (next === "max") snapTo(addr, "max", null, -1, fs, m);
@@ -428,6 +447,7 @@ Scope {
         const addr = a[1], box = { x: +a[2], y: +a[3], w: +a[4], h: +a[5] }, fs = +a[6] !== 0;
         endAssist(false);
         fetchThen(() => {
+            if (tiled(addr)) return;
             const m = monAt(box.x + box.w / 2, box.y + box.h / 2);
             dragMon = m;
             pickAddr = addr; pickFs = fs ? 1 : 0; pickBox = box;
@@ -505,7 +525,7 @@ Scope {
         if (id === "min") Hyprland.dispatch(`function() if NXMIN and NXMIN.minimize then NXMIN.minimize("${addr}") else hl.dispatch(hl.dsp.window.move({ workspace = "special:minimized", follow = false, window = "address:${addr}" })) end end`);
         else if (id === "max") { if (fs) restore(addr, true, box, m); else snapTo(addr, "max", null, -1, false, m); }
         else if (id === "left" || id === "right") {
-            if (!fs && !snapped[addr]) { const sv = saved; sv[addr] = box; saved = sv; }
+            if (!fs && !snapped[addr]) keep(addr, box);
             snapTo(addr, id, edgeFrac[id], -1, fs, m);
             offerAssist(addr, m, edgeFrac[id], edgeRest[id].map(k => edgeFrac[k]));
         } else if (id === "layouts") openPick(["pick", addr, box.x, box.y, box.w, box.h, c.fullscreen]);
@@ -528,7 +548,7 @@ Scope {
     }
     function pickApply(l, z) {
         const addr = pickAddr, m = dragMon, fs = pickFs !== 0;
-        if (!fs && !snapped[addr] && pickBox) { const sv = saved; sv[addr] = pickBox; saved = sv; }
+        if (!fs && !snapped[addr] && pickBox) keep(addr, pickBox);
         closePick();
         snapTo(addr, "L" + l + ":" + z, layouts[l][z], l, fs, m);
         offerAssist(addr, m, layouts[l][z], layouts[l].filter((f, i) => i !== z));
@@ -626,7 +646,7 @@ Scope {
         const z = assistZones[0];
         if (!z) return endAssist(true);
         const r = z.rect;
-        const sv = saved; if (!snapped[c.address]) sv[c.address] = { x: c.at[0], y: c.at[1], w: c.size[0], h: c.size[1] }; saved = sv;
+        if (!snapped[c.address]) keep(c.address, { x: c.at[0], y: c.at[1], w: c.size[0], h: c.size[1] });
         focusStill(c.address, `hl.plugin.snapdrag.place("${c.address}", ${r.x}, ${r.y}, ${r.w}, ${r.h}); `, r);
         const sn = snapped; sn[c.address] = { key: zoneKey(z.frac, "assist"), frac: z.frac, layout: -1 }; snapped = sn; tellSnapped();
         const rest = assistWins.filter(w => w.address !== c.address);

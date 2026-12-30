@@ -215,13 +215,14 @@ ShellRoot {
         // "null" (valid JSON) made every c(name) lookup throw
         onLoaded: { try { const v = JSON.parse(text()); root.mcol = v && typeof v === "object" ? v : {}; } catch (e) {} }
     }
+    function fileUrl(p) { return "file://" + p.split("/").map(encodeURIComponent).join("/"); } // "#", "?" and "%" are part of a name
     // shell config with the wallpaper path
     function wallFrom(txt) {
         try {
             const d = JSON.parse(txt);
             const w = d?.background?.wallpaperPath ?? "";
-            if (w && !/\.(mp4|webm|mkv|mov|gif)$/i.test(w)) return "file://" + w;
-            if (d?.background?.thumbnailPath) return "file://" + d.background.thumbnailPath;
+            if (w && !/\.(mp4|webm|mkv|mov|gif)$/i.test(w)) return fileUrl(w);
+            if (d?.background?.thumbnailPath) return fileUrl(d.background.thumbnailPath);
         } catch (e) {}
         return "";
     }
@@ -285,11 +286,13 @@ ShellRoot {
             onStreamFinished: {
                 root.hasSwww = text.includes("HAS_SWWW");
                 const sw = text.match(/image: (.*\S)/);
-                root.swwwWall = sw ? "file://" + sw[1] : "";
+                root.swwwWall = sw ? root.fileUrl(sw[1]) : "";
             }
         }
     }
     Timer { id: refetch; interval: 60; onTriggered: if (root.shown) fetch.running = true }
+    // the list of windows did not come: without this the unseen layer would keep the keyboard and the pointer
+    Timer { interval: 1500; running: root.shown && !root.ready; onTriggered: { console.warn("mission: no answer from Hyprland"); root.finish(); } }
 
     function deskOf(ws) { const n = /^nx-desktop-(\d+)/.exec(ws?.name ?? ""); return n ? parseInt(n[1]) : (ws?.id ?? -1); }
     function ingest(txt) {
@@ -477,7 +480,7 @@ ShellRoot {
         if (shown && target === 1 && !fading) return;
         if (!shown) prepare();
         else if (fading) {            // reopened while fading out: turn round from where it is
-            fadeAnim.stop(); fading = false; searching = false; clickedAddr = ""; focusAfter = "";
+            fadeAnim.stop(); fading = false; gone = false; searching = false; clickedAddr = ""; focusAfter = "";
             fadeInAnim.restart();
             refetch.restart();
         }
@@ -525,18 +528,20 @@ ShellRoot {
         refocus.stay = !focusAfter;
         if (!focusAfter && (!fading || was === "switch") && origAddr && byAddr[origAddr] && !isMinimized(origAddr)
             && (was === "switch" || byAddr[origAddr].workspace?.id === activeWs)) focusAfter = origAddr;
-        if (focusAfter) { refocus.addr = focusAfter; refocus.restart(); focusAfter = ""; }
+        if (focusAfter || gone) { refocus.addr = focusAfter; refocus.restart(); focusAfter = ""; gone = false; }
         shown = false; ready = false; warmed = false; springing = false; p = 0; vel = 0; appOnly = false;
         clients = []; grid = {}; fading = false; searching = false; fadeOpacity = 1;
         trimThumbs();
     }
     function activate(addr) {
         clickedAddr = addr; focusAfter = addr;
-        focusRaise(addr);
         close();
+        focusHold(addr);
     }
+    property bool gone: false     // left for another desktop
     function gotoWs(id) {
-        Hyprland.dispatch(`hl.dsp.focus({ workspace = ${id} })`);
+        hyprLua(`${dropHold}hl.dispatch(hl.dsp.focus({ workspace = ${id} }))`);
+        gone = true; focusAfter = "";
         springing = false; tracking = false; target = 0;
         fading = true;
         fadeAnim.restart();
@@ -639,8 +644,9 @@ ShellRoot {
         const a = selAddr, c = byAddr[a];
         if (!c) { finish(); return; }
         focusAfter = a;
-        hyprLua((c.workspace.name === "special:minimized" ? restoreLua(a) : focusLua(a)) + `hl.dispatch(hl.dsp.submap("reset"))`);
+        hyprLua((c.workspace.name === "special:minimized" ? restoreLua(a) : "") + `hl.dispatch(hl.dsp.submap("reset"))`);
         switchLeave();
+        focusHold(a);
     }
     function switchCancel() {
         if (!shown || mode !== "switch" || fading) return;
@@ -778,6 +784,27 @@ ShellRoot {
             + stillLua(`hl.dispatch(hl.dsp.focus({ window = "address:${addr}" })); hl.dispatch(hl.dsp.window.bring_to_top())`, "over") + `end; `;
     }
     function focusRaise(addr, stay) { hyprLua(focusLua(addr, stay)); }
+    // Hyprland refuses the focus as long as this layer holds the keyboard, and gives the keys to the old window when it lets
+    // go: so again until the window has it, else the first letters typed after a choice land in the wrong one
+    // One choice at a time: a newer one ends the asking for the one before.
+    function focusHold(addr) {
+        hyprLua(`local n, t, old = 0, nil, hl.get_active_window(); old = old and old.address; local function go() local a = hl.get_active_window(); a = a and a.address; n = n + 1; `
+            + `if n > 1 and (n > 250 or a == "${addr}" or a ~= old or not hl.get_window("address:${addr}")) then t:set_enabled(false) return end; ${focusLua(addr)} end; `
+            + `${dropHold}go(); t = hl.timer(go, { timeout = 4, type = "repeat" }); MC_HOLD = t`);
+    }
+    readonly property string dropHold: "if MC_HOLD then MC_HOLD:set_enabled(false); MC_HOLD = nil end; "
+    // on its way out it no longer needs the keyboard; what is typed now is for the window (or for Spotlight, when searching)
+    // (not when another desktop was chosen: Hyprland would go back to the desktop of the window that had the focus)
+    readonly property bool letGo: mode === "switch" ? fading : target === 0 && !tracking && !searching && !fading
+    // another desktop was chosen: its last window gets the keys, also when the pointer is over none
+    function focusLast() {
+        hyprLua(`local d, n, t = hl.get_active_workspace(), 0, nil; if not d then return end; `
+            + `local function go() local a, c, w = hl.get_active_window(), hl.get_active_workspace(), nil; n = n + 1; `
+            + `if n > 250 or not c or c.id ~= d.id or a and a.workspace and a.workspace.id == d.id then if t then t:set_enabled(false) end return end; `
+            + `for _, o in ipairs(hl.get_workspace_windows(d.id) or {}) do if o.mapped and (not w or o.focus_history_id < w.focus_history_id) then w = o end end; `
+            + `if w then ${stillLua('hl.dispatch(hl.dsp.focus({ window = "address:" .. w.address }))')}end end; `
+            + `${dropHold}t = hl.timer(go, { timeout = 4, type = "repeat" }); MC_HOLD = t; go()`);
+    }
     // the pointer stays where it is while body runs (custom/still.lua), if the Lua expression `when` is true
     function stillLua(body, when) {
         return `do local nw = hl.get_config("cursor.no_warps"); if ${when ?? "true"} then hl.config({ cursor = { no_warps = true } }) end; pcall(function() ${body} end); hl.config({ cursor = { no_warps = nw == true or nw == 1 } }) end; `;
@@ -831,11 +858,15 @@ ShellRoot {
     }
     // "reorder": Hyprland workspaces are numbered, so dragging desktop A onto B swaps their windows
     function swapDesktops(a, b) {
-        const wa = allClients.filter(c => c.workspace.id === a), wb = allClients.filter(c => c.workspace.id === b);
+        // a window on all desktops belongs to neither
+        const wa = allClients.filter(c => c.workspace.id === a && !c.pinned), wb = allClients.filter(c => c.workspace.id === b && !c.pinned);
         const mv = (addr, to) => `hl.dispatch(hl.dsp.window.move({ workspace = ${to}, follow = false, window = "address:${addr}" })); `;
         // a desktop that is kept while empty (addDesktop): its rule goes along, or the empty one would be gone after the swap
         const keep = (from, to) => `if MC_RULES[${from}] and not old[${to}] then MC_RULES[${to}] = hl.workspace_rule({ workspace = "${to}", persistent = true, monitor = "${wsMon[to] ?? mon?.name ?? ""}" }); MC_RULES[${from}] = nil end; `;
         let lua = `MC_RULES = MC_RULES or {}; local old = { [${a}] = MC_RULES[${a}], [${b}] = MC_RULES[${b}] }; ` + `if not (old[${a}] and old[${b}]) then ${keep(a, b)}${keep(b, a)}end; `;
+        // a desktop holds one maximised or full-screen window: when both have one, theirs must never be on the same desktop
+        const full = wa.some(c => c.fullscreen) && wb.some(c => c.fullscreen);
+        if (full) for (const c of wb) lua += mv(c.address, '"special:nx-swap"');
         for (const c of wa) lua += mv(c.address, b);
         for (const c of wb) lua += mv(c.address, a);
         lua += `for id, rule in pairs(old) do if MC_RULES[id] ~= rule then rule:set_enabled(false) end end; `;
@@ -997,6 +1028,9 @@ local function area(m)
 end
 local sx, sy, sW, sH = area(src)
 local tx, ty, tW, tH = area(n.monitor)
+local ok, room = pcall(require, "custom.room")
+local B = ok and room.bar(n) or 0
+sy, sH, ty, tH = sy + B, sH - B, ty + B, tH - B
 local nw = (sw >= 0.45 * sW) and sw * tW / sW or sw
 local nh = (sh >= 0.45 * sH) and sh * tH / sH or sh
 nw, nh = math.floor(math.min(nw, tW)), math.floor(math.min(nh, tH))
@@ -1345,7 +1379,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         trackTarget = p;
         tracking = true;
         trackSamples = [];
-        updates = 0;
+        lastDy = 0; updates = 0;
     }
     function gestureUpdate(dy) {
         if (!tracking) return;
@@ -1387,7 +1421,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             const a = closeTo; closeTo = "";
             if (goOpen) { clickedAddr = ""; }                      // cancelled: nothing changes
             else if (a && isMinimized(a)) { springing = false; target = 1; restore(a); return; }
-            else if (a) { focusAfter = a; focusRaise(a); }
+            else if (a) { focusAfter = a; focusHold(a); }
         }
         if (!goOpen && p <= 0.003) { finish(); return; }
         springing = true;
@@ -1557,7 +1591,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             WallHold { id: wallHold; wallpaper: root.wallpaper; zoom: root.parallaxZoom }
             WlrLayershell.layer: root.shown || flying ? WlrLayer.Overlay : WlrLayer.Background
             WlrLayershell.namespace: "mission"
-            WlrLayershell.keyboardFocus: root.shown && win.primary && !(root.mode === "switch" && root.fading) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: root.shown && win.primary && !root.letGo ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             Connections {
                 target: content.Window.window
@@ -2096,7 +2130,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
     property var lastPtr: null
     property var kbdPtr: null         // pointer position when the keyboard took the highlight (see the card's onPositionChanged)
     property string focusAfter: ""
-    Timer { id: refocus; interval: 40; property string addr: ""; property bool stay: false; onTriggered: root.focusRaise(addr, stay) }
+    Timer { id: refocus; interval: 40; property string addr: ""; property bool stay: false; onTriggered: addr ? root.focusRaise(addr, stay) : root.focusLast() }
 
     function toplevelFor(addr) {
         const vals = ToplevelManager.toplevels.values;

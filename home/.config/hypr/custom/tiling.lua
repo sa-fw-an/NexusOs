@@ -87,6 +87,7 @@ function NXTILE.roomy(a)
     NXTILE.sized[a] = true
     local s = (m.scale and m.scale > 0) and m.scale or 1
     local mw, mh = m.width / s, m.height / s
+    if (m.transform or 0) % 2 == 1 then mw, mh = mh, mw end     -- a rotated screen
     local ww, wh = math.floor(mw * 0.62), math.floor(mh * 0.68)
     hl.dispatch(hl.dsp.window.resize({ x = ww, y = wh, window = "address:" .. a }))
     NXTILE.step = ((NXTILE.step or -1) + 1) % 5
