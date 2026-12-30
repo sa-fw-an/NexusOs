@@ -4,7 +4,7 @@
 
 ## 1.0.0 (30 December 2026)
 
-The first numbered version: eight desktop setups, Spotlight, Mission Control, dashboard, Settings, lock screen, guide book, floating and tiled windows,
+The first numbered version: nine desktop setups, Spotlight, Mission Control, dashboard, Settings, lock screen, guide book, floating and tiled windows,
 installers for Arch Linux and Ubuntu. New compared with the last weeks:
 
 **Safety**

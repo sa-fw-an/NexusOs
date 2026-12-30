@@ -7,7 +7,6 @@ What the installer installs is in `ubuntu.txt`. Only names that differ are liste
 | hyprland | hyprland; 26.04: from ppa:cppiber/hyprland |
 | quickshell | quickshell; 26.04: built from the pinned source |
 | hyprland headers (in the same package) | hyprland-dev and the -dev packages in `[plugins]`; 26.04: in the PPA's hyprland |
-| hyprpolkitagent | not needed, the shell has its own password dialog |
 | qt6-imageformats, qt6-svg | qt6-image-formats-plugins, qt6-svg-plugins |
 | kirigami, syntax-highlighting | qml6-module-org-kde-kirigami, qml6-module-org-kde-syntaxhighlighting |
 | pipewire, pipewire-pulse, pipewire-alsa | pipewire-audio, pipewire-pulse, pipewire-bin |
@@ -29,7 +28,7 @@ What the installer installs is in `ubuntu.txt`. Only names that differ are liste
 
 ## Not in Ubuntu, downloaded by the installer (version and sha256 in `downloads.tsv` and `python.txt`)
 
-matugen, LocalSend, adw-gtk3, JetBrains Mono Nerd Font, Material Symbols, Readex Pro, Space Grotesk, materialyoucolor (Python).
+matugen, LocalSend, adw-gtk3, JetBrains Mono Nerd Font, Material Symbols, Readex Pro, Rubik, Space Grotesk, materialyoucolor (Python).
 
 ## Not in Ubuntu and left out
 
@@ -40,7 +39,6 @@ matugen, LocalSend, adw-gtk3, JetBrains Mono Nerd Font, Material Symbols, Readex
 | translate-shell | translating in the sidebar and of selected screen text |
 | mpvpaper | video wallpapers |
 | mission-center | the task manager button opens btop |
-| darkly, breeze-plus | KDE apps use the Breeze style with NexusOS colours, breeze icons |
 | Settings > Recovery | its steps are for one btrfs layout and start menu on Arch. "Previous versions" in Files shows only where snapper keeps snapshots you may read |
 | coredumpctl (systemd-coredump) | when the shell freezes and is restarted, the saved evidence has no thread stacks; Ubuntu uses apport instead |
 

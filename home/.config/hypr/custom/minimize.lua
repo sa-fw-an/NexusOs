@@ -1,12 +1,12 @@
 -- the minimize button of apps that draw their own header (GTK/libadwaita, Chromium CSD) works like
--- SUPER+H and the termbar's minimize: the window goes to special:minimized.
+-- SUPER+CTRL+H and the termbar's minimize: the window goes to special:minimized.
 -- Hyprland itself neither offers minimize to xdg apps nor handles their request; the xdgminimize plugin
 -- (~/src/nexus-hyprplugins/xdgminimize, rebuilt by nexus-update) advertises the capability and forwards
 -- xdg_toplevel.set_minimized to the `window.minimize` event handled here.
 local so = os.getenv("HOME") .. "/.local/lib/hypr/libxdgminimize.so"
 pcall(hl.plugin.load, so)
 
--- One way in and out for every minimize button, key and list (bar button, SUPER+H, app header, Dock, Alt+Tab, Mission):
+-- One way in and out for every minimize button, key and list (bar button, SUPER+CTRL+H, app header, Dock, Alt+Tab, Mission):
 --   NXMIN.minimize(address)   the window flies into its Dock icon
 --   NXMIN.restore(address)    it comes back from there onto the desktop you are on, already focused
 -- The picture that flies is drawn by Mission's overlay (quickshell/mission/shell.qml, "flights"), which asks for the

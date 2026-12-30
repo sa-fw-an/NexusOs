@@ -68,7 +68,8 @@ Read this together with `DESIGN.md` (look) and `CREDITS.md` (provenance).
 13. **Never build a shell command from untrusted text.** Wrong: `["bash","-c", \`curl '${url}'\`]`.
     Right: pass values as positional arguments, `["bash","-c",'curl -sSL "$1" -o "$2"',"nexus",url,file]` (as
     `services/media/MediaIsland.qml` does), or use an argv array with no shell at all. `StringUtils.shellSingleQuoteEscape`
-    is the last resort. URLs, titles, file names, clipboard text and MPRIS metadata are all untrusted.
+    is the last resort. URLs, titles, file names, font names, clipboard text and MPRIS metadata are all untrusted.
+    Links from outside open only as `http`, `https` or `mailto`; a linked file is shown in its folder, never opened.
 14. **Parse defensively**: put `JSON.parse` in `try/catch`, use `?.` and `??` on data from processes, files and D-Bus, and
     give `FileView` a `printErrors: false` + `onLoadFailed` path when the file may not exist yet.
 15. **Names**: don't shadow base properties (`scale`, `state`, `palette`, `data`, `resources`, `spacing`) with new
@@ -100,7 +101,7 @@ Sources: [Google Shell Style Guide](https://google.github.io/styleguide/shellgui
    false, the whole script exits 1.
 5. Temporary files: `mktemp` + `trap 'rm -f "$f"' EXIT`. Shared state: write `file.tmp` then `mv` (atomic), and guard
    concurrent writers with `flock`.
-6. Never `eval` untrusted input. Passwords never appear in argv (pipe them in on stdin).
+6. Never `eval` untrusted input. Passwords, keys and chat text never appear in argv (pipe them in on stdin).
 7. Keep it light: poll every 5 s or slower, start login work with `nexus-late-start`, and
    run heavy jobs under `nice`/`ionice`.
 8. shellcheck must be clean apart from the DMS exclusions (SC2164 SC2001 SC2012 SC2317) and an unfollowable `source`
@@ -164,6 +165,7 @@ nexus-lint --update-baseline    # accept the present counts after a cleanup
    related files together. While the screen is locked the shell does not watch its files (a reload would
    take the lock screen away): what is saved then runs after the next save or restart.
 3. Check: `qs -c <cfg> log -t 120` (no new WARN or ERROR), `nexus-smoke` (no new FAIL), `~/.config/nexusos/tests/run.sh` (about a minute), a look at each touched surface.
+   In the repository, `tests/checks.sh` runs these tests and more; GitHub runs the same.
 
 ## 8. Before you call it finished
 

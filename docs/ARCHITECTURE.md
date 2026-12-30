@@ -47,7 +47,7 @@ Spotlight and Mission Control cannot import these files. They read the same sett
 
 1. `matugen` makes a palette from the picture or accent and fills the templates in `.config/matugen/templates/`: shell, Hyprland, GTK, fuzzel.
 2. `generate_colors_material.py` makes the terminal colours; `applycolor.sh` hands them to the terminals.
-3. `nexus-qt.py` and the other theme scripts update Qt apps and icons.
+3. `nexus-gtk3.py`, `nexus-qt.py` and the other theme scripts update GTK 3 apps, Qt apps and icons.
 
 The shell watches `~/.local/state/quickshell/user/generated/colors.json` and changes without a restart.
 
@@ -60,6 +60,7 @@ The shell watches `~/.local/state/quickshell/user/generated/colors.json` and cha
 | `~/.config/nexusos/commands/` | your own Spotlight commands; see the README there |
 | `~/.config/hypr/custom/settings-ui.lua`, `displays-ui.lua` | written by Settings; do not edit |
 | `~/.local/state/quickshell/user/` | to-do list, notes, chats, generated colours |
+| `~/.local/state/nexus/good/` | the last good copies of settings, notes, tasks and pins; a damaged file is repaired from them |
 | `~/.local/state/nexusos-installer/` | what the installer did, your backed-up files, new versions of files you changed |
 | `~/.cache/nexus/` | logs and temporary data |
 
@@ -75,5 +76,11 @@ API keys you enter in the shell are stored in the system keyring, not in these f
    is left, the installer stops.
 3. `ubuntu/lib/files.py` (used by both) compares them with the home folder, backs up, copies, and writes a list of what it wrote with checksums. That list is how an
    update knows which files you changed, and how uninstall puts everything back.
+
+`back` puts the files of the version before the last update in place again. `doctor` lists what is missing, `lib/report.py` writes the file for a bug report.
+
+## Checks
+
+`tests/checks.sh` runs all quick tests. GitHub runs it for every push and pull request and once a week (`.github/workflows/checks.yml`).
 
 More detail: [ENGINEERING.md](../home/.config/nexusos/ENGINEERING.md) (code conventions) and [DESIGN.md](../home/.config/nexusos/DESIGN.md) (look and motion).

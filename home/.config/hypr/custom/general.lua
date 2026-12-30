@@ -45,7 +45,7 @@ hl.config({ misc = { disable_autoreload = true } })
 hl.config({ decoration = { dim_inactive = false } })
 -- cascade new floating windows instead of stacking them exactly on top of each other
 require("custom.cascade")
--- client-side minimize buttons (GTK/libadwaita) work like SUPER+H (xdgminimize plugin + window.minimize handler)
+-- client-side minimize buttons (GTK/libadwaita) work like SUPER+CTRL+H (xdgminimize plugin + window.minimize handler)
 require("custom.minimize")
 pcall(require, "custom.shakecursor")  -- shake the pointer to find it
 pcall(require, "custom.session")  -- the list for "Reopen windows after a restart" (off by default)

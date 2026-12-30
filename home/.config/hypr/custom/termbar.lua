@@ -56,7 +56,7 @@ function NEXUS_BAR_APPLY(c)
     end
     btn("\u{e5cd}", c.danger or c.hover, [[hyprctl dispatch 'hl.dsp.window.close()']]) -- Material Symbols "close"
     btn("\u{f1ce}", c.hover, MAXIMIZE)                                                   -- Material Symbols "open_in_full"
-    btn("\u{e15b}", c.hover, "hyprctl eval 'NXMIN.minimize()'") -- Material Symbols "remove": same as SUPER+H (custom/minimize.lua)
+    btn("\u{e15b}", c.hover, "hyprctl eval 'NXMIN.minimize()'") -- Material Symbols "remove": same as SUPER+CTRL+H (custom/minimize.lua)
     NEXUS_BAR = c
 end
 

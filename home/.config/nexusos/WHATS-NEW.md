@@ -1,7 +1,26 @@
 # What's new in NexusOS
 
-A quick tour of the main features. Open this any time from Spotlight: type **what's new**.
+The newest changes first, then a quick tour of the main features. Open this any time from Spotlight: type **what's new**.
 Settings live in **Settings** (Spotlight: type the page name) or, where noted, in `~/.config/nexusos/config.json`.
+
+## New in 1.0.0 (30 December 2026)
+
+- **Safer**: names, titles and links from outside cannot start commands. The AI chat asks before it changes a setting, and runs exactly the command it showed.
+- **Private**: *AI features* on *Off* or *Local only* stops every request to online AI services, also for wallpapers.
+- **A way back**: `./install.sh back` returns to the version before the last update. `./install.sh report` writes a file for a bug report, without personal data.
+- **Repairs itself**: a damaged file with settings, setups, reminders or shortcuts is replaced by its last good copy.
+- **Easier to use**: buttons and switches answer Tab, Space and Enter, text is easier to read, and Reduce motion also stops the waves.
+- **Colours**: GTK 3 apps follow light, dark and new colours while they are open.
+- **Dashboard**: opens a little sooner and shows the network speed at once.
+
+## Added in December
+
+- **Nine setups**: Super + Shift + W changes the whole desktop. Save your own and share it as a file.
+- **Tiling**: Super + Y lets windows share the screen, Super + Shift + Y goes through four styles.
+- **Guide book**: Super + H, with a search box.
+- **Calendars**: Google, Outlook, iCloud and others in the Dashboard, the clock and the widgets (**Settings → Calendars**).
+- **Screen time**: how long you used each app, kept on this computer only (**Settings → Screen time**).
+- **Find the pointer**: shake it and it grows for a moment.
 
 ## Shortcuts at a glance
 

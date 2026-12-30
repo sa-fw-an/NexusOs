@@ -325,7 +325,7 @@ The middle of the bar comes alive when something happens. Volume, brightness, ch
 ### Assistant
 <kbd>Super+O</kbd> opens a chat with an AI program that runs on this computer. You need to set one up first; until then the key opens the Dashboard. **Settings › Advanced** has another chat, with a model on this computer or online ones with your own key: turn on *AI features* and *Left sidebar*.
 
-The AI chat in the left sidebar (if you turned that sidebar on) shows you exactly which command it wants to run or which setting it wants to change, and waits for your yes.
+The AI chat in the left sidebar (if you turned that sidebar on) shows you exactly which command it wants to run or which setting it wants to change, and waits for your yes. With *AI features* on *Local only*, nothing goes to an online service; *Off* turns all of it off.
 
 ---
 
@@ -432,6 +432,7 @@ You can save your own changes as a new setup, share it as a file, or put a setup
 ### Notifications <!-- try: notifications, notificationpage -->
 Messages from apps show for a moment, then wait in the Dashboard. Messages of one app are kept together: click the arrow to see them all. While the Dashboard is open, new ones go straight into its list.
 - **Do not disturb** keeps them quiet. **Settings › Notifications** turns it on at set hours, holds messages while you share the screen, and lets you choose for each app.
+- A link in a message opens a web page or a mail. A linked file is shown in its folder, not opened.
 - On the lock screen you see only how many there are, unless you allow more.
 
 ### Focus mode <!-- try: focus -->
@@ -528,6 +529,7 @@ In **Settings › Accessibility**:
 - **Reduce motion** takes away movement and leaves short fades.
 - **Cursor size** makes the pointer bigger.
 - **Zoom** enlarges the screen around the pointer. <kbd>Super+=</kbd> and <kbd>Super+-</kbd> do the same at any time.
+- **Without a mouse:** <kbd>Tab</kbd> goes from button to button, <kbd>Space</kbd> or <kbd>Enter</kbd> presses it, <kbd>Esc</kbd> closes.
 - **Screen reader support** lets a program such as Orca read apps aloud. Orca is one of the extra apps of the installer.
 
 ---
