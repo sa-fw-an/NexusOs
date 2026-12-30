@@ -12,8 +12,9 @@ SettingsPage {
 
     property string hostname: ""
     property bool sshActive: false
-    property string sshUnit: "sshd" // Debian and Ubuntu call it ssh
+    property string sshUnit: "sshd" // Debian and Ubuntu call it ssh; the other name is a link there, and the socket has only this one
     property bool sshInstalled: true
+    property bool sshSocket: false // Ubuntu: a socket unit waits for the first login and starts the service then
     property string ip: ""
     property string message: ""
     // kept terminals (nexus-keep: tmux for interactive SSH logins)
@@ -34,14 +35,17 @@ SettingsPage {
     property bool sendInstalled: false
     Runner { id: runner }
     function refresh() {
-        runner.run(["bash", "-c", "hostnamectl --static; u=sshd; [ \"$(systemctl show -p LoadState --value sshd)\" = loaded ] || u=ssh; echo \"$u $(systemctl show -p LoadState --value $u)\"; systemctl is-active $u; ip -4 -o addr show scope global | awk '{print $4}' | cut -d/ -f1 | head -1"], (c, out) => {
+        runner.run(["bash", "-c", "hostnamectl --static; u=sshd; [ \"$(systemctl show -p LoadState --value sshd)\" = loaded ] || u=ssh; u=$(systemctl show -p Id --value $u); u=${u%.service}; echo \"$u $(systemctl show -p LoadState --value $u)\"; [ \"$(systemctl show -p LoadState --value $u.socket)\" = loaded ] && s=$u.socket || s=; systemctl is-active $u $s | grep -qx active && echo active || echo off; echo \"$s\"; "
+            // the address of a network card, not the one of Docker's bridge; without one, where the way out begins (a bridge, a bond)
+            + "a=$(ip -4 -o addr show scope global | while read -r _ i _ a _; do [ ! -e \"/sys/class/net/$i/device\" ] || echo \"${a%/*}\"; done | head -1); [ -n \"$a\" ] || a=$(ip -4 -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \\([0-9.]*\\).*/\\1/p'); echo \"$a\""], (c, out) => {
             const l = out.split("\n");
             page.hostname = l[0].trim();
             const [unit, load] = (l[1] ?? "").trim().split(" ");
             page.sshInstalled = load === "loaded";
             if (page.sshInstalled) page.sshUnit = unit;
             page.sshActive = (l[2] ?? "").trim() === "active";
-            page.ip = (l[3] ?? "").trim();
+            page.sshSocket = (l[3] ?? "").trim().length > 0;
+            page.ip = (l[4] ?? "").trim();
         });
     }
     readonly property Timer sendCheck: Timer {
@@ -64,7 +68,9 @@ SettingsPage {
     }
     function saveRdpPassword() {
         const pw = rdpPw.text;
-        if (pw.length < 4) { page.rdpMessage = Translation.tr("The password needs at least 4 characters."); return; }
+        // the same limits as in nexus-rdp-passwd; a password that is set already keeps working
+        if (Array.from(pw).length < 8) { page.rdpMessage = Translation.tr("The new password needs at least 8 characters."); return; }
+        if (encodeURIComponent(pw).replace(/%../g, "x").length > 254) { page.rdpMessage = Translation.tr("The new password is too long."); return; }
         runner.run([page.rdpBin + "nexus-rdp-passwd", "--env"], code => {
             page.rdpMessage = code === 0 ? Translation.tr("Remote desktop password saved.") : Translation.tr("The password couldn't be saved.");
             page.refreshRdp();
@@ -86,12 +92,18 @@ SettingsPage {
             title: Translation.tr("Device name")
             subtitle: Translation.tr("How this computer appears to other devices. Needs your password.")
             SettingsTextField {
+                id: nameField
+                property string asked: ""
                 implicitWidth: 220
                 text: page.hostname
                 validator: RegularExpressionValidator { regularExpression: /^[A-Za-z0-9][A-Za-z0-9-]{0,62}$/ }
                 onEditingFinished: {
-                    if (text === page.hostname || text.length === 0) return;
+                    if (nameField.asked) return; // Enter and then leaving the field: one question for the password
+                    if (text === page.hostname || text.length === 0) { nameField.text = Qt.binding(() => page.hostname); return; }
+                    nameField.asked = text;
                     runner.run(["hostnamectl", "set-hostname", text], code => {
+                        nameField.asked = "";
+                        if (code !== 0) nameField.text = Qt.binding(() => page.hostname); // else it asks again when the field is left
                         page.nameMessage = code === 0 ? "" : Translation.tr("The device name couldn't be changed.");
                         page.refresh();
                     });
@@ -168,8 +180,8 @@ SettingsPage {
         }
         SettingsRow {
             title: Translation.tr("Remote desktop password")
-            subtitle: page.rdpHasPassword ? Translation.tr("Set. Use a different password from your login password.")
-                                          : Translation.tr("Used by remote desktop apps to sign in (at least 4 characters).")
+            subtitle: page.rdpHasPassword ? Translation.tr("Set. Use a different password from your login password. A new one needs at least 8 characters.")
+                                          : Translation.tr("Used by remote desktop apps to sign in (at least 8 characters).")
             SettingsTextField {
                 id: rdpPw
                 password: true
@@ -243,15 +255,15 @@ SettingsPage {
     SettingsDialog {
         id: confirmOff
         title: Translation.tr("Turn off remote login?")
-        description: Translation.tr("Anyone connected over SSH will be disconnected and can't log in again until you turn it back on here.")
+        description: Translation.tr("Nobody can log in over SSH until you turn it back on here. Connections that are open now stay open until they are closed.")
         buttons: [
             Item { Layout.fillWidth: true },
             SettingsButton { label: Translation.tr("Cancel"); onClicked: confirmOff.close() },
             SettingsButton {
                 label: Translation.tr("Turn off")
-                destructive: true // cuts off SSH sessions, so red like GNOME's destructive actions
+                destructive: true // nobody gets in any more, so red like GNOME's destructive actions
                 onClicked: {
-                    runner.run(["systemctl", "disable", "--now", page.sshUnit], code => {
+                    runner.run(["systemctl", "disable", "--now"].concat(page.sshSocket ? [`${page.sshUnit}.socket`] : [], [page.sshUnit]), code => {
                         page.message = code === 0 ? "" : Translation.tr("Remote login couldn't be turned off.");
                         page.refresh();
                     });

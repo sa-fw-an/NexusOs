@@ -35,7 +35,7 @@ if [ "$gui" = 1 ]; then
     why="The updates could not be installed."
 fi
 
-QUIRKS=/usr/share/libinput/99-nexus-touchpad.quirks; LI_AGAIN="$LOGS/libinput-again" # the driver is ours; its last build failed
+QUIRKS=${NEXUS_QUIRKS:-/usr/share/libinput/99-nexus-touchpad.quirks}; LI_AGAIN="$LOGS/libinput-again" # the driver is ours; its last build failed
 libinput_ours=0; if [ -e "$QUIRKS" ] || [ -e "$LI_AGAIN" ]; then libinput_ours=1; fi
 kern_before=$("$PKG" version kernel)
 hypr_before=$("$PKG" version hyprland)
@@ -87,21 +87,29 @@ else
     ok "The plugins match Hyprland $hypr_after"
 fi
 
+# The result is installed as root, so only a source with a known checksum is built. 3: PKGBUILD does not know this version
 build_libinput() { # the installed version with our patch, as a package
     local v d="$LOGS/libinput" f; v=$(pacman -Q libinput | sed -E 's/^libinput ([^-]+)-.*/\1/'); [ -n "$v" ] || return 1
     rm -rf "$d"; mkdir -p "$d" && cp "$HOME"/src/nexus-libinput/{PKGBUILD,*.patch,*.quirks} "$d/" && cd "$d" || return 1
-    if [ "$(sed -n 's/^pkgver=//p' PKGBUILD)" != "$v" ]; then
-        sed -i -e "s/^pkgver=.*/pkgver=$v/" -e "s/^sha256sums=.*/sha256sums=(SKIP SKIP SKIP)/" PKGBUILD # over https, from the project itself
-    fi
-    PKGDEST="$d" nice makepkg -f --noconfirm || return 1
+    [ "$(sed -n 's/^pkgver=//p' PKGBUILD)" = "$v" ] || { echo "PKGBUILD has no checksum for libinput $v"; return 3; }
+    LC_ALL=C PKGDEST="$d" SRCDEST="$d" nice makepkg -f --noconfirm || return 1
     f=$(ls "$d"/libinput-"$v"-*.pkg.tar.* | head -1); [ -s "$f" ] || return 1
     if [ "$gui" = 1 ]; then pkexec pacman -U --noconfirm "$f"; else sudo pacman -U --noconfirm "$f"; fi
 }
-libinput_new=0
+libinput_new=0 li_why="" li_v=""
 if [ "$libinput_ours" = 1 ] && [ ! -e "$QUIRKS" ] && [ -d "$HOME/src/nexus-libinput" ]; then
     say "Rebuilding the touchpad driver"
-    if (build_libinput) >"$LOGS/update-libinput.log" 2>&1 </dev/null && [ -e "$QUIRKS" ]; then ok "The touchpad driver is rebuilt"; libinput_new=1; rm -rf "$LI_AGAIN" "$LOGS/libinput"
-    else : > "$LI_AGAIN"; warn "The touchpad driver could not be rebuilt (log: $LOGS/update-libinput.log). The standard one is in use; the next update tries again"; fi
+    (build_libinput) >"$LOGS/update-libinput.log" 2>&1 </dev/null; rc=$?
+    if [ $rc = 0 ] && [ -e "$QUIRKS" ]; then ok "The touchpad driver is rebuilt"; libinput_new=1; rm -rf "$LI_AGAIN" "$LOGS/libinput"
+    elif [ $rc = 3 ]; then
+        li_v=$(pacman -Q libinput | cut -d' ' -f2); [ "$(cat "$LI_AGAIN" 2>/dev/null)" = "$li_v" ] || li_why=unknown # in the window it is said once for each version
+        echo "$li_v" > "$LI_AGAIN"
+        warn "The touchpad driver was not rebuilt: NexusOS has no checksum for libinput ${li_v%-*} yet, and does not build a source it cannot check. The standard one is in use until a newer NexusOS brings it"
+    else
+        li_why=failed; : > "$LI_AGAIN"
+        if grep -q "did not pass the validity check" "$LOGS/update-libinput.log"; then li_why=refused; warn "The touchpad driver was not rebuilt: the downloaded source has a wrong checksum and was refused. The standard one is in use; the next update tries again"
+        else warn "The touchpad driver could not be rebuilt (log: $LOGS/update-libinput.log). The standard one is in use; the next update tries again"; fi
+    fi
 fi
 
 qs_failed=0 qs_how="run nexus-build-quickshell in a terminal first"
@@ -129,11 +137,14 @@ fi
 if [ "$rebuilt" = 1 ]; then ok "Plugins load at the next Hyprland start"; fi
 if [ "$gui" = 1 ]; then
     restart=""; { [ "$kern_before" != "$kern_after" ] || [ "$hypr_before" != "$hypr_after" ] || "$PKG" reboot-needed; } && restart="Restart the computer when it suits you, to use everything that is new."
-    broken=(); [ "$failed" = 0 ] || broken+=("title bars and window snapping"); if [ "$libinput_ours" = 1 ] && [ -e "$LI_AGAIN" ]; then broken+=("the touchpad driver"); fi
+    broken=(); [ "$failed" = 0 ] || broken+=("title bars and window snapping"); [ -z "$li_why" ] || broken+=("the touchpad driver")
+    later=""; if [ "$failed" = 1 ] || [ "$li_why" = failed ]; then later=" The next update tries again."; fi
+    [ "$li_why" != refused ] || later+=" The downloaded source of the touchpad driver has a wrong checksum and was refused; the next update tries again."
+    [ "$li_why" != unknown ] || later+=" NexusOS has no checksum for libinput ${li_v%-*} yet; the standard touchpad driver is in use until a newer NexusOS brings it."
     if [ "$qs_failed" = 1 ]; then state "partial Do not log out or restart yet: $qs_how"; note dialog-warning "Do not log out or restart yet" "The update is installed, but Quickshell, which draws the desktop, does not work with it. ${qs_how^}."
     elif [ ${#broken[@]} -gt 0 ]; then
         list=${broken[0]}; [ ${#broken[@]} = 1 ] || list+=" and ${broken[1]}"
-        state "partial Not rebuilt: $list. The next update tries again."
-        note dialog-warning "The update is installed, but not everything was rebuilt" "Not rebuilt: $list. The next update tries again. Details: ~/.cache/nexus/update.log${restart:+. $restart}"
+        state "partial Not rebuilt: $list.$later"
+        note dialog-warning "The update is installed, but not everything was rebuilt" "Not rebuilt: $list.$later Details: ~/.cache/nexus/update.log${restart:+. $restart}"
     else state done; note system-software-update "Your system is up to date" "$restart"; fi
 fi

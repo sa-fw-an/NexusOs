@@ -4,6 +4,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.services
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.themeicons
 
 // Pinned and running apps, for a dock.
@@ -25,7 +26,7 @@ QtObject {
     function name(app) { return root.entry(app)?.name ?? app.id; }
     function icon(app) {
         const own = root.entry(app)?.icon ?? "";
-        if (own.startsWith("/")) return "file://" + own;
+        if (own.startsWith("/")) return FileUtils.fileUrl(own); // "#", "?" and "%" are part of a name
         return (own !== "" ? ThemeIcons.path(own, true) : "") || ThemeIcons.path(AppSearch.guessIcon(app.id), true) || ThemeIcons.path("application-x-executable", true);
     }
     function address(t) { const a = t?.HyprlandToplevel?.address; return a ? `0x${a}` : ""; }

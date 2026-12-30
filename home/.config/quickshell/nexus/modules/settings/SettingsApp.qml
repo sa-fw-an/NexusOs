@@ -412,8 +412,9 @@ Item {
                         if (pc.picking) return;
                         pc.picking = true;
                         pcRunner.run(["bash", "-c", 'p=$("$HOME/.local/bin/nexus-pick-image" "Choose a profile picture" "$HOME/Pictures") || exit 1; [ -f "$p" ] || exit 1; '
-                            + 'cp -f "$p" "$HOME/.face.tmp" && mv -f "$HOME/.face.tmp" "$HOME/.face" && '
-                            + 'busctl call org.freedesktop.Accounts "/org/freedesktop/Accounts/User$(id -u)" org.freedesktop.Accounts.User SetIconFile s "$HOME/.face" >/dev/null 2>&1; exit 0'],
+                            // as in UsersConfig.qml: AccountsService takes 1 MB at most
+                            + 't=$(mktemp "$HOME/.face.XXXXXX") || exit 1; trap \'rm -f "$t"\' EXIT; magick "-[0]" -auto-orient -thumbnail "500x500^" -gravity center -extent 500x500 -depth 8 "png:$t" < "$p" || cp -f -- "$p" "$t" || exit 1; chmod 644 "$t"; '
+                            + 'busctl call org.freedesktop.Accounts "/org/freedesktop/Accounts/User$(id -u)" org.freedesktop.Accounts.User SetIconFile s "$t" >/dev/null 2>&1; mv -f "$t" "$HOME/.face"; exit 0'],
                             () => {
                                 pc.picking = false;
                                 pc.refresh();

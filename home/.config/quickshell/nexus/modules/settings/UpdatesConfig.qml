@@ -144,7 +144,7 @@ SettingsPage {
             Quickshell.execDetached([`${FileUtils.trimFileProtocol(Directories.home)}/.local/bin/nexus-update`, "--gui"]);
             return;
         }
-        const cmd = `nexus-update${page.aur ? " --aur" : ""}; rc=$?; echo; [ $rc = 0 ] && m=Done. || m="The update did not finish: see above."; read -rp "$m Press Enter to close. "`;
+        const cmd = `"$HOME/.local/bin/nexus-update" --aur; rc=$?; echo; [ $rc = 0 ] && m=Done. || m="The update did not finish: see above."; read -rp "$m Press Enter to close. "`;
         Act.launch(["kitty", "--title", "NexusOS update", "-e", "bash", "-lc", cmd], Translation.tr("Couldn't open the update window"));
     }
 

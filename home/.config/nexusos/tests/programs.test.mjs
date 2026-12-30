@@ -86,4 +86,9 @@ if (there) {
     const told = readFileSync(`${repo}/docs/INSTALL.md`, "utf8");
     none("program: optional, but not named in docs/INSTALL.md", Object.keys(OPTIONAL).filter(k => OPTIONAL[k].includes("INSTALL.md") && !told.includes(k.split(/[ -]/)[0])));
 }
+// ---- the touchpad driver is built from the source that its checksum names, and from no other
+const read = f => existsSync(`${HOME}/${f}`) ? readFileSync(`${HOME}/${f}`, "utf8") : "";
+const pkgbuild = read("src/nexus-libinput/PKGBUILD"), update = read(".local/bin/nexus-update");
+if (pkgbuild) ok("libinput: the checksum of the download is given", /^sha256sums=\(\s*'?[0-9a-f]{64}\b/m.test(pkgbuild));
+if (update) ok("libinput: nexus-update leaves the checksum alone", !/sha256sums=[^\n]*SKIP/.test(update));
 end(there ? "" : " (programs, services and the package lists left out)");

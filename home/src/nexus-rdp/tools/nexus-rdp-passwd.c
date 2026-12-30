@@ -4,7 +4,8 @@
  * Usage: nexus-rdp-passwd            (prompts twice on the tty)
  *        nexus-rdp-passwd --stdin    (reads one line)
  *        nexus-rdp-passwd --env      (from $NX_RDP_PASS; Settings -> Sharing, not visible in ps)
- *        nexus-rdp-passwd --status   (exit 0 if a password is set) */
+ *        nexus-rdp-passwd --status   (exit 0 if a password is set)
+ * A new password needs MIN_CHARS characters; one that is set already keeps working, whatever its length. */
 #include <fcntl.h>
 #include <pwd.h>
 #include <stdio.h>
@@ -15,6 +16,23 @@
 #include <unistd.h>
 #include <winpr/ntlm.h>
 #include <winpr/ssl.h>
+
+#define MIN_CHARS 8
+
+/* 0: fine; else says what is wrong with a new password. buf had room for size bytes */
+static int refused(const char *pw, size_t size)
+{
+	size_t chars = 0;
+	for (const char *p = pw; *p; p++)
+		chars += ((unsigned char)*p & 0xC0) != 0x80; /* UTF-8: count characters, not bytes */
+	if (strlen(pw) + 1 >= size) /* the rest would be cut off, and the password typed later would not fit */
+		fprintf(stderr, "password too long: use at most %zu bytes\n", size - 2);
+	else if (chars < MIN_CHARS)
+		fprintf(stderr, "password too short: use at least %d characters\n", MIN_CHARS);
+	else
+		return 0;
+	return 1;
+}
 
 static int read_line(FILE *f, char *buf, size_t n, bool noecho)
 {
@@ -66,6 +84,8 @@ int main(int argc, char **argv)
 		fprintf(stderr, "New remote desktop password for %s: ", u->pw_name);
 		if (read_line(stdin, pw, sizeof(pw), true) < 0)
 			return 1;
+		if (refused(pw, sizeof(pw)))
+			return 1;
 		fprintf(stderr, "Repeat: ");
 		if (read_line(stdin, pw2, sizeof(pw2), true) < 0 || strcmp(pw, pw2) != 0) {
 			fprintf(stderr, "passwords do not match\n");
@@ -73,8 +93,8 @@ int main(int argc, char **argv)
 		}
 		memset(pw2, 0, sizeof(pw2));
 	}
-	if (strlen(pw) < 4) {
-		fprintf(stderr, "password too short\n");
+	if (refused(pw, sizeof(pw))) {
+		memset(pw, 0, sizeof(pw));
 		return 1;
 	}
 	winpr_InitializeSSL(WINPR_SSL_INIT_DEFAULT);

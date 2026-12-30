@@ -50,6 +50,11 @@ eject_drive() { # dev  drive-object  label
         err=$(udisksctl unmount --no-user-interaction -b "$part" 2>&1) || break
         err=""
     done
+    # an encrypted one is locked again; an unlocked one can't be switched off
+    [[ -n $err ]] || for part in $(lsblk -rnpo TYPE,PKNAME "${disk:-$dev}" 2>/dev/null | awk '$1 == "crypt" { print $2 }'); do
+        err=$(udisksctl lock --no-user-interaction -b "$part" 2>&1) || break
+        err=""
+    done
     if [[ -n $err ]]; then
         if [[ $err == *"target is busy"* || $err == *DeviceBusy* ]]; then
             notify-send -a Files -i drive-removable-media -- "$label is in use" "Close the files and apps using it, then eject again."

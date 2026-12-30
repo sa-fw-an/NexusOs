@@ -3,6 +3,7 @@
 # faster-start.patch holds it for 0.25 mm; taps keep their own limits. It also makes a swipe of 3 or 4
 # fingers count the way of the hand (10 units per mm), whatever the pointer speed is.
 # Undo: sudo pacman -S libinput   (then log out and in)
+# nexus-update builds this version only. For a newer one change pkgver and the first checksum together.
 pkgname=libinput
 pkgver=1.33.1
 pkgrel=1.3

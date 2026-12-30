@@ -9,5 +9,10 @@ n=$(gio list trash:/// 2>/dev/null | wc -l)
 gdbus call --session --dest org.gnome.Nautilus --object-path /org/gnome/Nautilus/FileOperations2 \
     --method org.gnome.Nautilus.FileOperations2.EmptyTrash true "{}" >/dev/null 2>&1 \
     || { echo "Couldn't reach Files to empty the trash"; exit 1; }
-sleep 1
-[ "$(gio list trash:/// 2>/dev/null | wc -l)" -eq 0 ] && echo "Trash emptied" || echo "The trash was kept"
+# Files answers this call before you answer its question, so wait for the trash itself (Spotlight waits 30 s at most)
+i=0
+while [ $i -lt 25 ]; do
+    sleep 1; i=$((i + 1))
+    [ "$(gio list trash:/// 2>/dev/null | wc -l)" -gt 0 ] || { echo "Trash emptied"; exit 0; }
+done
+echo "The trash is not empty"

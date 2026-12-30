@@ -100,13 +100,18 @@ SettingsPage {
         SettingsRow {
             title: Translation.tr("Name")
             SettingsTextField {
+                id: nameField
+                property bool asked: false
                 implicitWidth: 260
                 text: page.realName
                 placeholderText: page.user
                 onEditingFinished: {
-                    if (text === page.realName) return;
+                    if (text === page.realName || nameField.asked) return;
+                    nameField.asked = true;
                     runner.run(["busctl", "call", "org.freedesktop.Accounts", page.objPath, "org.freedesktop.Accounts.User", "SetRealName", "s", text],
                         code => {
+                            nameField.asked = false;
+                            if (code !== 0) nameField.text = Qt.binding(() => page.realName); // else it asks again when the field is left
                             page.message = code === 0 ? "" : Translation.tr("The name couldn't be changed.");
                             page.refresh();
                         });
@@ -148,8 +153,10 @@ SettingsPage {
         images: true
         folder: Directories.pictures.toString().replace(/^file:\/\//, "")
         onAccepted: path => {
-            // AccountsService keeps its own copy; ~/.face is read by some apps directly
-            runner.run(["bash", "-c", 'cp -f "$1" "$HOME/.face" && busctl call org.freedesktop.Accounts "$2" org.freedesktop.Accounts.User SetIconFile s "$HOME/.face"', "x", path, page.objPath],
+            // AccountsService keeps its own copy, of 1 MB at most (GNOME Settings also makes it 512 px); ~/.face is read by some apps directly
+            runner.run(["bash", "-c", 't=$(mktemp "$HOME/.face.XXXXXX") || exit 1; trap \'rm -f "$t"\' EXIT; '
+                + 'magick "-[0]" -auto-orient -thumbnail "500x500^" -gravity center -extent 500x500 -depth 8 "png:$t" < "$1" || cp -f -- "$1" "$t" || exit 1; '
+                + 'chmod 644 "$t"; busctl call org.freedesktop.Accounts "$2" org.freedesktop.Accounts.User SetIconFile s "$t" && mv -f "$t" "$HOME/.face"', "x", path, page.objPath],
                 code => {
                     page.message = code === 0 ? "" : Translation.tr("The picture couldn't be changed.");
                     page.refresh();
