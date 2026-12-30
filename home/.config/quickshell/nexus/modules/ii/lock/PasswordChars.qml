@@ -22,7 +22,7 @@ StyledFlickable {
     property int charSize: 20
 
     contentWidth: dotsRow.implicitWidth
-    contentX: (Math.max(contentWidth - width, 0))
+    contentX: Math.max(0, Math.min(contentWidth - width, charSize * cursorPosition - width / 2)) // the cursor stays in view
     Behavior on contentX {
         animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
     }

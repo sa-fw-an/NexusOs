@@ -134,11 +134,13 @@ Singleton {
                     property int start: 0
                     property bool isBreak: false
                     property int cycle: 0
+                    property int left: 0 // seconds of a paused lap, 0 = the whole lap
                 }
                 property JsonObject stopwatch: JsonObject {
                     property bool running: false
                     property real start: 0
                     property list<var> laps: []
+                    property real time: 0 // of a paused stopwatch, in 10 ms
                 }
             }
         }

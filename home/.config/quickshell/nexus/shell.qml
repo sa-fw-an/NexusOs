@@ -21,6 +21,11 @@ import Quickshell.Io
 import qs.modules.common.store
 
 ShellRoot {
+    // for the update runner: Quickshell follows its QML files, but a changed .js file goes unnoticed
+    IpcHandler {
+        target: "shell"
+        function reload(): void { Quickshell.reload(false); }
+    }
     id: root
 
     StoreFlush { early: [".local/share/nexus/notes.md", ".local/share/nexus/kanban.json", ".local/share/nexus/pins.json"] }

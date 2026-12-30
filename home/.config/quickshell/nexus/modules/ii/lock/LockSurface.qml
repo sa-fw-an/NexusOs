@@ -150,7 +150,7 @@ MouseArea {
         id: hintTimer
         interval: 5000
         running: true
-        onTriggered: if (root.interactive && root.textLength === 0 && !root.releasing) { root.hintShown = true; hintHide.restart(); }
+        onTriggered: if (root.interactive && root.textLength === 0 && !root.releasing && !passwordBox.lockedOut) { root.hintShown = true; hintHide.restart(); }
     }
     Timer {
         id: hintHide
@@ -355,7 +355,7 @@ MouseArea {
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.clockCenterY + 115 + 16
         spacing: Appearance.spacing.s
-        opacity: (root.hintShown && root.plain && root.interactive && root.textLength === 0 && !root.releasing ? 0.85 : 0) * root.enterOf(1)
+        opacity: (root.hintShown && root.plain && root.interactive && root.textLength === 0 && !root.releasing && !passwordBox.lockedOut ? 0.85 : 0) * root.enterOf(1)
         visible: opacity > 0
         Behavior on opacity { Anim { type: Anim.EmphasizedDecel; baseDuration: 300 } }
         MaterialSymbol {
@@ -584,7 +584,7 @@ MouseArea {
 
             onClicked: {
                 if (root.preview || root.releasing) return;
-                root.context.tryUnlock();
+                root.context.tryUnlock(root.ctrlHeld); // as Enter: the icon says so
             }
 
             contentItem: MaterialSymbol {
@@ -775,7 +775,7 @@ MouseArea {
         IconAndTextPair {
             readonly property bool charging: root.fakeCharging || Battery.isCharging
             visible: (Config.options.lock.widgets?.battery ?? true) && (Battery.available || root.fakeCharging)
-            icon: charging ? "bolt" : Battery.onAc ? "power" : "battery_android_full" // plugged in and full = plug
+            icon: charging ? "bolt" : Battery.onAc ? "power" : Icons.getBatteryIcon(Math.round(Battery.percentage * 100)) // plugged in and full = plug
             text: (root.fakeCharging ? 76 : Math.round(Battery.percentage * 100)) + "%"
             color: charging ? Appearance.colors.colPrimary
                 : (Battery.isLow && !Battery.onAc ? Appearance.colors.colError : Appearance.colors.colOnSurfaceVariant)

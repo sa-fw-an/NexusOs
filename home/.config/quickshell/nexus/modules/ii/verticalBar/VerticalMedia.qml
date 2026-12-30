@@ -29,13 +29,14 @@ MouseArea {
 
     acceptedButtons: Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton | Qt.RightButton | Qt.LeftButton
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
+    cursorShape: Qt.PointingHandCursor
     onPressed: (event) => {
         if (event.button === Qt.MiddleButton) {
-            activePlayer.togglePlaying();
+            activePlayer?.togglePlaying();
         } else if (event.button === Qt.BackButton) {
-            activePlayer.previous();
+            activePlayer?.previous();
         } else if (event.button === Qt.ForwardButton || event.button === Qt.RightButton) {
-            activePlayer.next();
+            activePlayer?.next();
         } else if (event.button === Qt.LeftButton) {
             GlobalStates.mediaControlsOpen = !GlobalStates.mediaControlsOpen
         }

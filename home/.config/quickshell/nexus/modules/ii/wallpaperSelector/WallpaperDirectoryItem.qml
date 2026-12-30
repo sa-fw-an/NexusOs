@@ -1,6 +1,7 @@
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.widgets.states
 import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
@@ -22,6 +23,7 @@ MouseArea {
     signal activated()
 
     hoverEnabled: true
+    cursorShape: Qt.PointingHandCursor
     onClicked: root.activated()
 
     Rectangle {
@@ -31,6 +33,8 @@ MouseArea {
         Behavior on color {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
         }
+
+        HoverLayer { hovered: root.pressed; pressed: root.pressed } // the hover has its own colour
 
         ColumnLayout {
             id: wallpaperItemColumnLayout

@@ -62,7 +62,10 @@ Scope {
 
     function toggleWallpaperSelector() {
         if (Config.options.wallpaperSelector.useSystemFileDialog) {
-            Wallpapers.openFallbackPicker(Appearance.m3colors.darkmode);
+            // the same key closes it again; behind another window it comes to the front first
+            const picker = ToplevelManager.toplevels.values.find(t => t.title === "Choose wallpaper");
+            if (picker?.activated) picker.close();
+            else Wallpapers.openFallbackPicker(Appearance.m3colors.darkmode);
             return;
         }
         GlobalStates.wallpaperSelectorOpen = !GlobalStates.wallpaperSelectorOpen

@@ -62,7 +62,7 @@ ColumnLayout {
                             id: row
                             required property var modelData
                             readonly property var d: row.modelData
-                            readonly property string error: root.errors[row.d.address] ?? ""
+                            readonly property string error: row.d.connected ? "" : root.errors[row.d.address] ?? ""
                             readonly property bool armedHere: root.armed === row.d.address
                             readonly property bool busy: row.d.pairing || row.d.state === BluetoothDeviceState.Connecting || row.d.state === BluetoothDeviceState.Disconnecting
                             property bool wasPairing: false
@@ -87,7 +87,7 @@ ColumnLayout {
                                 root.fail(row.d, "");
                                 if (row.d.connected) row.d.disconnect();
                                 else if (row.d.paired) row.d.connect();
-                                else { row.d.trusted = true; row.d.pair(); }
+                                else BluetoothStatus.pair(row.d);
                             }
                             Connections {
                                 target: row.d

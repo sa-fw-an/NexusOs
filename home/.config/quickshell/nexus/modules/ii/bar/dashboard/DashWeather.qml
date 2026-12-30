@@ -119,6 +119,7 @@ Item {
                             Accessible.name: Translation.tr("Change the city")
                             Accessible.onPressAction: Weather.openPlaceSetting()
                             Keys.onReturnPressed: Weather.openPlaceSetting()
+                            Keys.onEnterPressed: Weather.openPlaceSetting()
                             Keys.onSpacePressed: Weather.openPlaceSetting()
                             MouseArea {
                                 id: changeMouse

@@ -17,6 +17,7 @@ MouseArea {
     Accessible.role: Weather.hasData ? Accessible.StaticText : Accessible.Button
     Accessible.name: Weather.hasData ? Translation.tr("Weather in %1: %2").arg(Weather.city).arg(Weather.data.temp) : Weather.stateText
     Accessible.onPressAction: if (!Weather.hasData) Weather.stateAction()
+    cursorShape: Weather.hasData ? Qt.ArrowCursor : Qt.PointingHandCursor
     hoverEnabled: !Config.options.bar.tooltips.clickToShow
 
     // right click refreshes quietly (it posted a "Refreshing (manually triggered)" notification each

@@ -14,6 +14,12 @@ OverlayBackground {
 
     property real padding: Appearance.spacing.l
     property var currentState: FpsLimiterContent.State.Normal
+    property string problem: ""
+    function fail(why) {
+        root.problem = why;
+        root.currentState = FpsLimiterContent.State.Error;
+        iconResetTimer.restart();
+    }
     implicitWidth: content.implicitWidth + (padding * 2)
     implicitHeight: content.implicitHeight + (padding * 2)
 
@@ -28,36 +34,27 @@ OverlayBackground {
     function applyLimit() {
         var fpsValue = parseInt(fpsField.text);
         if (isNaN(fpsValue) || fpsValue < 0) {
-            root.currentState = FpsLimiterContent.State.Error;
-            iconResetTimer.restart();
+            root.fail(Translation.tr("Enter a valid number"));
             fpsField.text = "";
             return;
         }
 
-        var cfgPaths = [
-            "~/.config/MangoHud/MangoHud.conf",
-        ]; // MangoHud config files
-
-        var updateCommands = cfgPaths.map(path => {
-            return "if grep -q '^fps_limit=' " + path + "; " +
-            "then sed -i 's/^fps_limit=.*/fps_limit=" + fpsValue + "/' " + path + "; " +
-            "else echo 'fps_limit=" + fpsValue + "' >> " + path + "; fi";
-        }).join("; ");
-
-        var cmd = updateCommands + "; pkill -SIGUSR2 mangohud";
-
-        fpsSetter.command = ["bash", "-c", cmd];
-        fpsSetter.startDetached();
-
-        root.currentState = FpsLimiterContent.State.Success;
-        iconResetTimer.restart();
-
-        // Clear the field after applying
-        fpsField.text = "";
+        if (fpsSetter.running) return;
+        fpsSetter.command = ["bash", "-c", `f="$HOME/.config/MangoHud/MangoHud.conf"
+            mkdir -p "\${f%/*}" || exit 1
+            if grep -q '^fps_limit=' "$f" 2>/dev/null; then sed -i "s/^fps_limit=.*/fps_limit=$1/" "$f"; else echo "fps_limit=$1" >> "$f"; fi || exit 1
+            pkill -SIGUSR2 mangohud; true`, "nexus", String(fpsValue)];
+        fpsSetter.running = true;
     }
 
     Process {
         id: fpsSetter
+        onExited: code => { // the check mark only for a limit that is written
+            if (code !== 0) return root.fail(Translation.tr("The limit was not saved"));
+            root.currentState = FpsLimiterContent.State.Success;
+            iconResetTimer.restart();
+            fpsField.text = "";
+        }
     }
 
     RowLayout {
@@ -69,7 +66,7 @@ OverlayBackground {
             id: fpsField
             Layout.fillWidth: true
             Layout.preferredWidth: 200
-            placeholderText: root.currentState === FpsLimiterContent.State.Error ? Translation.tr("Enter a valid number") : Translation.tr("Set FPS limit")
+            placeholderText: root.currentState === FpsLimiterContent.State.Error ? root.problem : Translation.tr("Set FPS limit")
             inputMethodHints: Qt.ImhDigitsOnly
             focus: true
 

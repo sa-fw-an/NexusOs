@@ -11,7 +11,7 @@ Item {
     property string description: switch (root.action) {
     case RegionSelection.SnipAction.Copy:
     case RegionSelection.SnipAction.Edit:
-        return Translation.tr("Copy region (LMB) or annotate (RMB)");
+        return Translation.tr("Screenshot");
     case RegionSelection.SnipAction.Search:
         return Translation.tr("Search with Google Lens");
     case RegionSelection.SnipAction.CharRecognition:

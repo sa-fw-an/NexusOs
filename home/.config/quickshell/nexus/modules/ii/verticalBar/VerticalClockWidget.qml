@@ -14,12 +14,17 @@ Item {
     implicitWidth: Appearance.sizes.verticalBarWidth
 
     readonly property string dateTimeString: DateTime.time
-    readonly property bool hasAmPm: dateTimeString.toLowerCase().includes("am") || dateTimeString.toLowerCase().includes("pm")
+    readonly property string half: { // am or pm in the user's language, "" on a 24-hour clock
+        const all = root.dateTimeString.toLowerCase(), l = Qt.locale();
+        const at = [l.amText, l.pmText].map(t => t.toLowerCase()).filter(t => t !== "").map(t => [all.indexOf(t), t.length]).find(x => x[0] >= 0);
+        return at ? root.dateTimeString.substr(at[0], at[1]) : "";
+    }
+    readonly property var parts: root.dateTimeString.split(root.half || "\n").reduce((all, part, i) => all.concat(i > 0 ? [root.half] : [], part.split(/[:\s]+/)), []).filter(x => x !== "")
 
     Column {
         id: column
         anchors.centerIn: parent
-        spacing: root.hasAmPm ? 6 : 0
+        spacing: root.half !== "" ? 6 : 0
 
         Column {
             id: timeColumn
@@ -27,17 +32,15 @@ Item {
             spacing: -4
 
             Repeater {
-                model: root.dateTimeString.split(/[: ]/)
+                model: root.parts
                 delegate: StyledText {
                     required property string modelData
                     anchors.horizontalCenter: parent.horizontalCenter
-                    font.pixelSize: {
-                        if (modelData.match(/am|pm/i))
-                            return Appearance.font.pixelSize.smaller;
-                        else
-                            // Smaller "am"/"pm" text
-                            return Appearance.font.pixelSize.large;
-                    }
+                    width: Math.min(implicitWidth, Appearance.sizes.baseVerticalBarWidth - 2 * Appearance.spacing.xxs)
+                    horizontalAlignment: Text.AlignHCenter
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 9
+                    font.pixelSize: modelData === root.half ? Appearance.font.pixelSize.smaller : Appearance.font.pixelSize.large
                     color: Appearance.colors.colOnLayer1
                     text: modelData.padStart(2, "0")
                 }

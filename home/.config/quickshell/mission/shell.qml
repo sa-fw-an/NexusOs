@@ -22,6 +22,11 @@ import qs.wall
 import qs.themeicons
 
 ShellRoot {
+    // for the update runner: Quickshell follows its QML files, but a changed .js file goes unnoticed
+    IpcHandler {
+        target: "shell"
+        function reload(): void { Quickshell.reload(false); }
+    }
     id: root
     // Snap runs in this process
     SnapOverlay {}
@@ -472,7 +477,7 @@ ShellRoot {
         if (shown && target === 1 && !fading) return;
         if (!shown) prepare();
         else if (fading) {            // reopened while fading out: turn round from where it is
-            fadeAnim.stop(); fading = false; clickedAddr = ""; focusAfter = "";
+            fadeAnim.stop(); fading = false; searching = false; clickedAddr = ""; focusAfter = "";
             fadeInAnim.restart();
             refetch.restart();
         }
@@ -522,7 +527,7 @@ ShellRoot {
             && (was === "switch" || byAddr[origAddr].workspace?.id === activeWs)) focusAfter = origAddr;
         if (focusAfter) { refocus.addr = focusAfter; refocus.restart(); focusAfter = ""; }
         shown = false; ready = false; warmed = false; springing = false; p = 0; vel = 0; appOnly = false;
-        clients = []; grid = {}; fading = false; fadeOpacity = 1;
+        clients = []; grid = {}; fading = false; searching = false; fadeOpacity = 1;
         trimThumbs();
     }
     function activate(addr) {
@@ -1261,6 +1266,10 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         const k = ev.key, ctrl = !!(ev.modifiers & Qt.ControlModifier), shift = !!(ev.modifiers & Qt.ShiftModifier);
         const digit = digitOf(ev);
         ev.accepted = true;
+        if (searching) {     // Enter and the arrows are not for the windows any more
+            if (!ctrl && !(ev.modifiers & (Qt.AltModifier | Qt.MetaModifier)) && /^[^\x00-\x1f\x7f]$/.test(ev.text ?? "")) typeToSearch(ev.text);
+            return;
+        }
         if (k === Qt.Key_Return || k === Qt.Key_Enter) {
             const h = highlighted() || (clients.length ? clients[clients.length - 1].address : "");
             closeInto(h);
@@ -1287,12 +1296,26 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         else ev.accepted = false;
     }
     function typeToSearch(t) {
-        lastSearch = t;
+        // the keys come here until Spotlight has the keyboard: all of them belong to the search
+        lastSearch = searching ? lastSearch + t : t;
+        if (!searchCall.running) searchCall.send();
+        if (searching) return;
+        searching = true;
         springing = false; tracking = false; target = 0;
         fading = true; fadeAnim.restart();                   // fade out (no fly-back), Spotlight takes over
-        Quickshell.execDetached(["qs", "-c", "spotlight", "ipc", "call", "spotlight", "type", "w " + t]);
     }
     property string lastSearch: ""
+    property bool searching: false
+    Process { // one after the other, each with everything typed so far
+        id: searchCall
+        property string sent: ""
+        function send() {
+            sent = root.lastSearch;
+            command = ["qs", "-c", "spotlight", "ipc", "call", "spotlight", "type", "w " + sent];
+            running = true;
+        }
+        onExited: if (sent !== root.lastSearch) send()
+    }
     function kbdStep(dir) {
         if (mode !== "mc") return;
         // reading order of the tiles: rows top to bottom, left to right
@@ -1794,6 +1817,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                                             text: root.deskName(desk.modelData)
                                                   + (topCl ? "  ·  " + root.appNameFor(topCl) : "")
                                                   + (root.allScreens && Object.keys(root.monsById).length > 1 ? "  ·  " + root.screenLabel(root.monByName(root.wsMon[desk.modelData] ?? "")) : "")
+                                            textFormat: Text.PlainText
                                             opacity: topCl ? 1 : 0.75
                                             elide: Text.ElideRight
                                             width: Math.min(implicitWidth, 160)
@@ -1927,6 +1951,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: root.screenLabel(root.mon)
+                                textFormat: Text.PlainText
                                 font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smaller; font.weight: Font.Medium
                                 color: root.colOnSurface
                             }
@@ -2014,7 +2039,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: root.allClients.some(c => c.workspace.id !== root.activeWs && root.workspaces.includes(c.workspace.id))
-                                  ? "Drag one here from another desktop above" : "Open an app, or click + above to add a desktop"
+                                  ? "Click a desktop above to see its windows" : "Open an app, or click + above to add a desktop"
                             font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie
                             color: Tokens.colSubtext
                         }
@@ -2127,6 +2152,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             anchors.right: fbButtons.left; anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
             text: fb.title
+            textFormat: Text.PlainText
             elide: Text.ElideRight
             color: root.colBarText
             font.family: Tokens.font.title; font.pixelSize: Tokens.pixelSize.large; font.weight: Font.Medium
@@ -2194,6 +2220,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.dragAddr !== "" ? "Move to " + root.screenLabel(sv.m) : root.screenLabel(sv.m)
+                    textFormat: Text.PlainText
                     font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie; font.weight: Font.Medium
                     color: sv.hot ? root.colOnPrimaryContainer : root.colOnSurface
                 }
@@ -2257,6 +2284,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                 anchors.centerIn: parent; width: parent.width - 20
                 horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
                 text: root.labelFor(sc.cl, sc.hasBar)
+                textFormat: Text.PlainText
                 color: root.colOnSurface
                 font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smaller; font.weight: Font.Medium
             }
@@ -2519,6 +2547,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.screenLabel(scr.m)
+                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 width: Math.min(implicitWidth, 140)
                 color: root.colOnSurface
@@ -2748,6 +2777,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
                 text: (card.isMin ? "Minimised  ·  " : (card.foreign ? root.deskName(card.cl.workspace?.id) + "  ·  " : "")) + root.labelFor(card.cl, card.hasBar)
+                textFormat: Text.PlainText
                 color: root.colOnSurface
                 font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smaller; font.weight: Font.Medium
             }
@@ -2948,6 +2978,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                     width: Math.min(implicitWidth, parent.width - 14)
                     elide: Text.ElideRight
                     text: cell.where
+                    textFormat: Text.PlainText
                     color: root.colOnSurface
                     font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallest
                 }
@@ -3048,6 +3079,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                 anchors.centerIn: parent; width: parent.width - 16
                 horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
                 text: root.labelFor(mc.cl, false)
+                textFormat: Text.PlainText
                 color: root.colOnSurface; font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smaller
             }
         }

@@ -1,5 +1,6 @@
 import QtQuick
 import qs.services
+import qs.modules.common
 import qs.modules.ii.background.widgets.kit
 import qs.modules.ii.background.widgets.tile
 import qs.modules.ii.background.widgets.desk.shapes
@@ -8,7 +9,7 @@ import qs.modules.ii.background.widgets.desk.shapes
 DeskWidget {
     id: root
     type: "charge"
-    icon: Battery.isCharging ? "battery_android_bolt" : low ? "battery_android_alert" : "battery_android_full"
+    icon: Battery.isCharging ? "battery_android_bolt" : low ? "battery_android_alert" : Icons.getBatteryIcon(Math.round(Battery.percentage * 100))
     title: Translation.tr("Battery")
 
     readonly property bool have: Battery.available

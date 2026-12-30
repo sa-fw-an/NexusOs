@@ -61,7 +61,7 @@ Card {
                 readonly property bool enterprise: (row.net?.security ?? "").includes("802.1X")
                 readonly property bool open: root.asking === row.modelData
                 readonly property bool busy: joiner.busySsid === row.modelData
-                readonly property bool failed: joiner.failedSsid === row.modelData
+                readonly property bool failed: !row.current && joiner.failedSsid === row.modelData
                 readonly property bool armedHere: root.armed === row.modelData
                 readonly property int s: row.net?.strength ?? 0
                 readonly property int minPassword: (row.net?.security ?? "").includes("WEP") ? 5 : 8

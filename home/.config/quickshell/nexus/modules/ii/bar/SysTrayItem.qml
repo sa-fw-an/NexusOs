@@ -18,6 +18,7 @@ MouseArea {
     signal menuClosed()
 
     hoverEnabled: true
+    cursorShape: Qt.PointingHandCursor
     // StatusNotifierItem spec; Waybar / DMS tray: middle click = SecondaryActivate, the wheel
     // scrolls the item, and a menu-only item (ItemIsMenu) opens its menu on a left click instead of a no-op
     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton

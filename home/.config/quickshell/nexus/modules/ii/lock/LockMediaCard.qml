@@ -102,6 +102,7 @@ Item {
                 StyledText {
                     Layout.fillWidth: true
                     text: root.title || Translation.tr("Unknown title")
+                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     font.pixelSize: Appearance.font.pixelSize.normal
                     font.weight: Font.Medium
@@ -111,6 +112,7 @@ Item {
                     Layout.fillWidth: true
                     visible: root.artist.length > 0
                     text: root.artist
+                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     font.pixelSize: Appearance.font.pixelSize.smallie
                     color: Appearance.colors.colOnSurfaceVariant

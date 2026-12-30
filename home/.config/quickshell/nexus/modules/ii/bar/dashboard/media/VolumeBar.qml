@@ -1,5 +1,6 @@
 import QtQuick
 import qs.modules.common
+import qs.services
 import qs.modules.common.functions
 import qs.modules.ii.background.widgets.place
 
@@ -23,15 +24,16 @@ Rectangle {
         anchors.topMargin: -6
         anchors.bottomMargin: -6
         cursorShape: Qt.PointingHandCursor
-        function setAt(x) { if (bar.audio) bar.audio.volume = Math.max(0, Math.min(1, x / bar.width)); }
+        function setAt(x) { Audio.setLevel(bar.audio, Math.max(0, Math.min(1, x / bar.width))); }
         property real before: 0
-        onPressed: ev => { if (pressedButtons !== Qt.LeftButton) return; before = bar.audio?.volume ?? 0; setAt(ev.x); }
+        property bool wasMuted: false
+        onPressed: ev => { if (pressedButtons !== Qt.LeftButton) return; before = bar.audio?.volume ?? 0; wasMuted = bar.audio?.muted ?? false; setAt(ev.x); }
         Grab {
             area: mouse
             space: bar
             threshold: 1
             onMoved: mouse.setAt(px)
-            onCancelled: if (bar.audio) bar.audio.volume = mouse.before
+            onCancelled: if (bar.audio) { bar.audio.volume = mouse.before; bar.audio.muted = mouse.wasMuted; }
         }
         // the wheel nudges it 5 % a notch, like the bar's volume
         property real wheelAcc: 0 // per 120 notch, so a touchpad doesn't jump (DashVSlider)
@@ -43,7 +45,8 @@ Rectangle {
             const steps = Math.trunc(wheelAcc / 120);
             if (steps === 0) return;
             wheelAcc -= steps * 120;
-            a.volume = Math.max(0, Math.min(1, a.volume + 0.05 * steps));
+            const to = Math.max(0, Math.min(1, a.volume + 0.05 * steps));
+            if (steps > 0) Audio.setLevel(a, to); else a.volume = to;
         }
     }
 }

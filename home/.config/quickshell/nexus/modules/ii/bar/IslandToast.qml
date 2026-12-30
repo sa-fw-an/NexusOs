@@ -330,7 +330,7 @@ PanelWindow {
                     handleColor: "transparent" // cookie thumb below (clock family), as SettingsSliderRow
                     onMoved: {
                         const k = DynamicIsland.current?.kind;
-                        if (k === "volume" && Audio.sink?.audio) Audio.sink.audio.volume = capSlider.value;
+                        if (k === "volume" && Audio.sink?.audio) Audio.setLevel(Audio.sink.audio, capSlider.value);
                         else if (k === "brightness") {
                             const m = Brightness.getMonitorForScreen(win.screen);
                             const mon = m?.available ? m : Brightness.monitors.find(x => x.internal);

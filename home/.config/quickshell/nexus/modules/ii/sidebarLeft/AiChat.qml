@@ -689,14 +689,12 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     enabled: messageInputField.text.length > 0
                     toggled: enabled
 
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: sendButton.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: {
-                            const inputText = messageInputField.text;
-                            root.handleInput(inputText);
-                            messageInputField.clear();
-                        }
+                    pointingHandCursor: enabled
+                    onClicked: {
+                        const inputText = messageInputField.text;
+                        root.handleInput(inputText);
+                        messageInputField.clear();
+                        messageInputField.forceActiveFocus(); // the empty field switches this button off
                     }
 
                     contentItem: MaterialSymbol {

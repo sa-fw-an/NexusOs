@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell.Services.UPower
 import qs.services
 import qs.services.server
+import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.ii.background.widgets
 import qs.modules.ii.background.widgets.kit
@@ -74,7 +75,7 @@ Item {
     OrbitPlace { cx: core.x + 100; cy: core.y + 100; radius: 106; angle: 150
         visible: !WidgetRegistry.hasType("charge") && Battery.available
         RimBubble { id: b4; clickable: false; shape: MaterialShape.Shape.Pill; size: 46
-            glyph: Battery.isCharging ? "bolt" : !UPower.onBattery ? "power" : "battery_android_full"
+            glyph: Battery.isCharging ? "bolt" : !UPower.onBattery ? "power" : Icons.getBatteryIcon(s.batteryPct)
             fill: Kit.c.colTertiaryContainer; inkColor: Kit.c.colOnTertiaryContainer
             tip: `battery ${s.batteryPct} % · ${Battery.isCharging ? "charging" : !UPower.onBattery ? "plugged in" : "on battery"}` } }
     OrbitPlace { cx: core.x + 100; cy: core.y + 100; radius: 110; angle: 90

@@ -45,7 +45,7 @@ Item {
     }
 
     function reattemptAsNeeded() {
-        if (root.visionParagraphs == [] && GoogleCloud.tokenReady && !GoogleCloud.tokenError) {
+        if (root.visionParagraphs.length === 0 && GoogleCloud.tokenReady && !GoogleCloud.tokenError) {
             root.error = false;
             cloudVision.annotateImage(root.screenshotPath);
         }
@@ -147,6 +147,10 @@ Item {
             root.handleError(msg);
         }
         onFinished: {
+            if (!outputData?.responses?.[0]?.fullTextAnnotation) { // a picture without any text has no annotation
+                root.handleError(outputData?.responses?.[0]?.error?.message ?? Translation.tr("No text found on the screen"));
+                return;
+            }
             gcr.initializeWithData(outputData);
             root.visionParagraphs = gcr.coherentParagraphs;
             root.translationKeys = gcr.coherentParagraphs.map(p => p.text);

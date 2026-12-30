@@ -69,6 +69,7 @@ Item {
                 shown: (root.w?.remoteSessions ?? true) && root.remoteText.length > 0
                 icon: root.rdp > 0 ? "connected_tv" : "terminal"
                 label: root.remoteText
+                maxWidth: 460 // who is connected is read in full
                 tone: "tertiary"
             }
         }
@@ -104,6 +105,7 @@ Item {
                             width: Math.min(implicitWidth, 120)
                             elide: Text.ElideRight
                             text: modelData?.appName || Translation.tr("Notification")
+                            textFormat: Text.PlainText
                             font.pixelSize: Appearance.font.pixelSize.smallie
                             font.weight: Font.Medium
                             color: Appearance.colors.colOnSurface
@@ -111,6 +113,7 @@ Item {
                         StyledText {
                             width: Math.max(0, parent.width - app.width - 8)
                             text: modelData?.summary ?? ""
+                            textFormat: Text.PlainText
                             elide: Text.ElideRight
                             font.pixelSize: Appearance.font.pixelSize.smallie
                             color: Appearance.colors.colOnSurfaceVariant
@@ -128,11 +131,12 @@ Item {
         property string icon
         property string label
         property string tone: "neutral" // neutral | secondary | tertiary
+        property real maxWidth: 260 // the label elides past it
         readonly property color fg: tone === "secondary" ? Appearance.colors.colOnSecondaryContainer
             : tone === "tertiary" ? Appearance.colors.colOnTertiaryContainer : Appearance.colors.colOnSurface
         visible: shown
         implicitHeight: 32
-        implicitWidth: Math.min(chipRow.implicitWidth + 24, 260) // the label elides past 260 px
+        implicitWidth: Math.min(chipRow.implicitWidth + 24, maxWidth)
         radius: Appearance.rounding.small
         color: tone === "secondary" ? Appearance.colors.colSecondaryContainer
             : tone === "tertiary" ? Appearance.colors.colTertiaryContainer : Appearance.m3colors.m3surfaceContainer
@@ -149,7 +153,7 @@ Item {
             }
             StyledText {
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, 260 - 24 - 26)
+                width: Math.min(implicitWidth, chip.maxWidth - 24 - 28)
                 elide: Text.ElideRight
                 text: chip.label
                 font.pixelSize: Appearance.font.pixelSize.normal

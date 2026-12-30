@@ -2,26 +2,64 @@
 """NexusOS image picker: themed GTK file chooser with a live preview. Prints the chosen path."""
 import sys, os, gi
 gi.require_version("Gtk", "3.0"); gi.require_version("GdkPixbuf", "2.0")
-from gi.repository import Gtk, GdkPixbuf
+from gi.repository import Gtk, Gio, GLib, GObject, GdkPixbuf
 title = sys.argv[1] if len(sys.argv) > 1 else "Choose wallpaper"
 start = sys.argv[2] if len(sys.argv) > 2 else os.getcwd()
-d = Gtk.FileChooserDialog(title=title, action=Gtk.FileChooserAction.OPEN)
+d = Gtk.Dialog(title=title, use_header_bar=1)
 d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Set wallpaper" if "wallpaper" in title.lower() else "Open", Gtk.ResponseType.ACCEPT)
 d.set_default_response(Gtk.ResponseType.ACCEPT)
-d.set_default_size(1000, 640)
-d.set_current_folder(start)
-f = Gtk.FileFilter(); f.set_name("Images")
-for m in ("image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp", "image/avif"): f.add_mime_type(m)
-d.add_filter(f)
-prev = Gtk.Image(); prev.set_size_request(320, -1)
-d.set_preview_widget(prev); d.set_use_preview_label(False)
-def upd(chooser):
-    p = chooser.get_preview_filename()
-    try:
-        prev.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(p, 320, 240, True)); ok = True
-    except Exception: ok = False
-    chooser.set_preview_widget_active(ok)
-d.connect("update-preview", upd)
-r = d.run()
-if r == Gtk.ResponseType.ACCEPT and d.get_filename(): print(d.get_filename())
+w, h = 1000, 640
+known = Gio.SettingsSchemaSource.get_default().lookup("org.gtk.Settings.FileChooser", True)
+if known and known.has_key("window-size"): # as large as it was left; the title bar is not counted there
+    kept = Gio.Settings.new("org.gtk.Settings.FileChooser").get_value("window-size").unpack()
+    if min(kept) > 0: w, h = kept[0], kept[1]
+d.set_default_size(w, h)
+search = Gtk.ToggleButton(image=Gtk.Image.new_from_icon_name("edit-find-symbolic", Gtk.IconSize.MENU), valign=Gtk.Align.CENTER, visible=True)
+search.get_style_context().add_class("image-button")
+search.get_accessible().set_name("Search")
+d.get_header_bar().pack_end(search)
+chooser = None
+
+
+def fill():
+    """The file list takes a third of a second to build, so the window is on the screen before it."""
+    global chooser
+    c = Gtk.FileChooserWidget(action=Gtk.FileChooserAction.OPEN)
+    c.set_current_folder(start)
+    f = Gtk.FileFilter(); f.set_name("Images")
+    for m in ("image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp", "image/avif"): f.add_mime_type(m)
+    c.add_filter(f)
+    prev = Gtk.Image(); prev.set_size_request(320, -1)
+    c.set_preview_widget(prev); c.set_use_preview_label(False)
+
+    def upd(chooser):
+        p = chooser.get_preview_filename()
+        try:
+            prev.set_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(p, 320, 240, True)); ok = True
+        except Exception: ok = False
+        chooser.set_preview_widget_active(ok)
+    c.connect("update-preview", upd)
+    c.connect("file-activated", lambda c: d.response(Gtk.ResponseType.ACCEPT))
+    c.bind_property("search-mode", search, "active", GObject.BindingFlags.BIDIRECTIONAL)
+    chooser = c
+    d.get_content_area().pack_start(c, True, True, 0)
+    d.get_content_area().set_border_width(0)
+    c.show()
+    c.grab_focus()
+    return False
+
+
+def drawn(*_):
+    d.disconnect(seen)
+    GLib.idle_add(fill)
+    return False
+
+
+seen = d.connect_after("draw", drawn)
+while True:
+    r = d.run()
+    name = chooser.get_filename() if chooser else None
+    if r != Gtk.ResponseType.ACCEPT or (name and not os.path.isdir(name)): break
+    if name: chooser.set_current_folder(name) # a folder: go into it; nothing chosen yet: stay open
+if r == Gtk.ResponseType.ACCEPT: print(name)
 d.destroy()

@@ -321,7 +321,7 @@ PanelWindow {
         const then = kind === "edit"
             ? `swappy -f ${outQ}`
             // image + file hint -> a popup card with the thumbnail and Open / Edit / Show in Files / Delete (Notifications.nexusActions)
-            : `wl-copy < ${outQ}; notify-send -a ${root.q(Translation.tr("Screenshot"))} -i ${outQ} -h string:image-path:${outQ} -h string:x-nexus-file:${outQ} ${root.q(title)} ${root.q(sub)}`;
+            : `t=${root.q(title)}; wl-copy < ${outQ} || ${kind === "save" ? "true" : `t=${root.q(Translation.tr("The screenshot was not copied"))}`}; notify-send -a ${root.q(Translation.tr("Screenshot"))} -i ${outQ} -h string:image-path:${outQ} -h string:x-nexus-file:${outQ} "$t" ${root.q(sub)}`;
         CaptureFlow.start(wait, root.screen.name, ["bash", "-c", `if mkdir -p "$(dirname ${outQ})" && ${grab}; then rm -f ${root.q(root.screenshotPath)}; ${then}; `
             + `else notify-send -a ${root.q(Translation.tr("Screenshot"))} ${root.q(Translation.tr("Screenshot failed"))} ${root.q(Translation.tr("The picture could not be written."))}; fi`]);
         root.dismiss();
@@ -448,6 +448,7 @@ PanelWindow {
             if (!root.dragging) return;
             root.dragging = false;
             root.points = [];
+            root.dragDiffX = root.dragDiffY = 0; // the windows light up again under the pointer
             const r = before;
             root.setRegion(r.x, r.y, r.w, r.h);
             if (r.review) root.phase = RegionSelection.Phase.Review;
@@ -829,7 +830,8 @@ PanelWindow {
                             visible: !btn.sep
                             anchors.fill: parent
                             radius: Appearance.rounding.verysmall
-                            color: btn.primary ? (btnMouse.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary)
+                            color: btnMouse.pressed && btnMouse.containsMouse ? (btn.primary ? Appearance.colors.colPrimaryActive : Appearance.colors.colSecondaryContainerActive)
+                                : btn.primary ? (btnMouse.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary)
                                                : (btnMouse.containsMouse ? Appearance.colors.colSecondaryContainer : "transparent")
                             Behavior on color { CAnim { baseDuration: Appearance.animation.motion.fastEffects } }
                         }

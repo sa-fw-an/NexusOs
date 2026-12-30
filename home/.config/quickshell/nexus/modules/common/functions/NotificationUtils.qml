@@ -106,7 +106,11 @@ Singleton {
             }
         }
 
-        processedBody = processedBody.replace(/<img/gi, '\n\n<img');
+        // a picture in the text only from this computer: one from the internet would tell its server that the message was seen
+        processedBody = processedBody.replace(/<img\b[^>]*>?/gi, tag => {
+            const local = (tag.match(/src\s*=/gi) ?? []).length === 1 && /\ssrc\s*=\s*["']?(file:\/\/\/|\/(?!\/))/i.test(tag);
+            return local ? "\n\n" + tag : "";
+        });
         
         return processedBody
     }

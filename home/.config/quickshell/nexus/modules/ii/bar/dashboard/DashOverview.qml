@@ -223,7 +223,7 @@ Item {
                         mutable: true
                         muted: Audio.sink?.audio?.muted ?? false
                         value: Math.min(1, Audio.sink?.audio?.volume ?? 0)
-                        onMoved: v => { if (Audio.sink?.audio) Audio.sink.audio.volume = v; }
+                        onMoved: v => { Audio.setLevel(Audio.sink?.audio, v); }
                         onIconClicked: Audio.toggleMute()
                     }
                     Item { Layout.fillWidth: true }

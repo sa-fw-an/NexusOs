@@ -17,16 +17,16 @@ Item {
     readonly property real pct: Battery.percentage
     readonly property bool onAc: !UPower.onBattery
     readonly property bool charging: Battery.isCharging
-    readonly property bool low: !onAc && pct <= 0.2
+    readonly property bool low: Battery.isLowAndNotCharging
     readonly property color liquidColor: low ? Kit.c.colError : charging ? Kit.c.colPrimary : Kit.c.colSecondaryContainer
     function hm(sec) {
         if (!(sec > 0)) return "";
         const tm = Math.max(1, Math.round(sec / 60)), h = Math.floor(tm / 60), m = tm % 60; // 59.5 min read "1 h 60 min"
         return h > 0 ? (m > 0 ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
     }
-    readonly property string status: !Battery.available ? "No battery"
-        : charging ? (hm(Battery.timeToFull) ? `Charging · full in ${hm(Battery.timeToFull)}` : "Charging")
-        : onAc ? (UPower.displayDevice.state === UPowerDeviceState.FullyCharged ? "Fully charged" : "Plugged in, not charging") : (hm(Battery.timeToEmpty) ? `${hm(Battery.timeToEmpty)} left` : "On battery")
+    readonly property string status: !Battery.available ? Translation.tr("No battery")
+        : charging ? (hm(Battery.timeToFull) ? Translation.tr("Charging · %1 to full").arg(hm(Battery.timeToFull)) : Translation.tr("Charging"))
+        : onAc ? (UPower.displayDevice.state === UPowerDeviceState.FullyCharged ? Translation.tr("Fully charged") : Translation.tr("Plugged in, not charging")) : (hm(Battery.timeToEmpty) ? Translation.tr("%1 left").arg(hm(Battery.timeToEmpty)) : Translation.tr("On battery"))
     implicitWidth: 220
     implicitHeight: 236
 
@@ -108,7 +108,7 @@ Item {
             RimBubble { clickable: false; size: 46; shape: MaterialShape.Shape.Pentagon
                 glyph: c.charging ? "bolt" : "power"
                 fill: Kit.c.colTertiaryContainer; inkColor: Kit.c.colOnTertiaryContainer
-                tip: Battery.health > 0 ? `health ${Math.round(Battery.health)} %` : "" } }
+                tip: Battery.health > 0 ? `${Translation.tr("Health")} ${Math.round(Battery.health)}%` : "" } }
     }
     Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter

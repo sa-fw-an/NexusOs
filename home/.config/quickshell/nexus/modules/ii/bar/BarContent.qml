@@ -276,6 +276,7 @@ Item { // Bar content region
             implicitWidth: root.rightGroupWidth
             implicitHeight: rightCenterGroupContent.implicitHeight
 
+            cursorShape: Qt.PointingHandCursor
             onPressed: root.togglePanel() // on this bar's screen
             // the busiest click target gets the shared hover / press layer (caelestia StateLayer).
             // A passive HoverHandler: it never takes hover from the clock's own popup MouseArea.

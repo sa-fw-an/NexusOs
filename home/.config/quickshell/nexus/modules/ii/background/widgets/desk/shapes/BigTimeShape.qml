@@ -44,10 +44,10 @@ Item {
         RimBubble { id: dayB; clickable: false; size: 58; shape: MaterialShape.Shape.Pentagon
             label: Qt.formatDate(t.now, "d")
             fill: Kit.c.colTertiaryContainer; inkColor: Kit.c.colOnTertiaryContainer
-            tip: Qt.formatDate(t.now, "MMMM d") } }
+            tip: Qt.locale().toString(t.now, "d MMMM") } }
     OrbitPlace { cx: core.x + 112; cy: core.y + 112; radius: 104; angle: 45
         visible: t.showDate
         RimBubble { id: wdB; clickable: false; size: 58; shape: MaterialShape.Shape.Pill
-            label: Qt.formatDate(t.now, "ddd")
+            label: Qt.locale().toString(t.now, "ddd")
             fill: Kit.c.colSecondaryContainer; inkColor: Kit.c.colOnSecondaryContainer } }
 }

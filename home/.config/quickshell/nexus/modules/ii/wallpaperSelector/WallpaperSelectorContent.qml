@@ -26,6 +26,7 @@ MouseArea {
     Connections {
         target: Wallpapers
         function onDirectoryChanged() {
+            grid.currentIndex = 0;
             root.updateThumbnails();
         }
     }
@@ -329,6 +330,15 @@ MouseArea {
                         }
                     }
 
+                    StyledText { // empty folder, or nothing with that name
+                        anchors.centerIn: parent
+                        readonly property bool none: !root.online && grid.count === 0
+                        visible: none && !reading.running
+                        Timer { id: reading; interval: 300; running: parent.none } // not while the folder is only being read
+                        text: Wallpapers.searchQuery.trim() ? Translation.tr("No wallpaper with this name") : Translation.tr("No pictures here yet")
+                        color: Appearance.colors.colSubtext
+                    }
+
                     GridView {
                         id: grid
                         visible: !root.online && Wallpapers.folderModel.count > 0
@@ -450,7 +460,10 @@ MouseArea {
                                 // Search
                                 onTextChanged: {
                                     if (root.online) WallpaperCollection.query = text;
-                                    else Wallpapers.searchQuery = text;
+                                    else {
+                                        Wallpapers.searchQuery = text;
+                                        grid.currentIndex = 0; // Enter takes the first match
+                                    }
                                 }
 
                                 Keys.onPressed: event => {

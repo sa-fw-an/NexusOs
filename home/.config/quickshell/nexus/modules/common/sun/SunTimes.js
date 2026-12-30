@@ -1,11 +1,12 @@
 .pragma library
 // sunrise / sunset for the night light and the automatic light / dark theme. sunTimes() is the NOAA General Solar
 // Position approximation (https://gml.noaa.gov/grad/solcalc/solareqns.PDF). Location = the time zone's
-// reference city from /usr/share/zoneinfo/zone1970.tab (no GPS / geoclue needed).
+// reference city from /usr/share/zoneinfo/zone.tab (no GPS / geoclue needed).
 
 // The /etc/localtime link first: timedatectl starts systemd-timedated over D-Bus.
-// prints the time zone on line 1 and its zone1970.tab coordinates (±DDMM±DDDMM[SS]) on line 2
-var tzCommand = "tz=$(readlink /etc/localtime 2>/dev/null | sed -n 's|.*/zoneinfo/||p'); [ -n \"$tz\" ] || tz=$(timedatectl show -p Timezone --value 2>/dev/null); echo \"$tz\"; awk -F'\\t' -v tz=\"$tz\" '$3 == tz { print $2; exit }' /usr/share/zoneinfo/zone1970.tab";
+// prints the time zone on line 1 and its coordinates (±DDMM±DDDMM[SS]) on line 2. zone.tab names every country's own
+// zone (zone1970.tab leaves out Amsterdam, Oslo, Stockholm); an old name (Asia/Calcutta) is looked up in tzdata.zi
+var tzCommand = "tz=$(readlink /etc/localtime 2>/dev/null | sed -n 's|.*/zoneinfo/||p'); [ -n \"$tz\" ] || tz=$(timedatectl show -p Timezone --value 2>/dev/null); echo \"$tz\"; cd /usr/share/zoneinfo || exit; at() { cat zone.tab zone1970.tab 2>/dev/null | awk -F'\\t' -v tz=\"$1\" '$3 == tz { print $2; exit }'; }; c=$(at \"$tz\"); [ -n \"$c\" ] || c=$(at \"$(awk -v tz=\"$tz\" '$1 == \"L\" && $3 == tz { print $2; exit }' tzdata.zi 2>/dev/null)\"); echo \"$c\"";
 
 function parseCoord(s, degDigits) { // ±DDMM[SS] / ±DDDMM[SS]
     var sign = s[0] === "-" ? -1 : 1;

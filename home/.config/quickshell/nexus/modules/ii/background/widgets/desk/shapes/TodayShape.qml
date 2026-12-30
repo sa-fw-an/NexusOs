@@ -76,7 +76,7 @@ Item {
         width: 236
         spacing: 6
         KitText {
-            text: Qt.formatDate(td.now, "MMMM")
+            text: Qt.locale().standaloneMonthName(td.month)
             font.family: Appearance.font.family.expressive
             font.pixelSize: 22
             font.weight: Font.Black

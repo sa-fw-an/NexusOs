@@ -671,7 +671,7 @@ Scope {
                 const addr = "0x" + ev.data;
                 if (root.snapped[addr]) { const sn = root.snapped; delete sn[addr]; root.snapped = sn; root.tellSnapped(); }
                 if (root.saved[addr]) { const sv = root.saved; delete sv[addr]; root.saved = sv; }
-                if (root.mode === "menu" && root.menuWin?.address === addr) root.closePick();
+                if (root.mode === "menu" && root.menuWin?.address === addr || root.mode === "pick" && root.pickAddr === addr) root.closePick();
                 if (root.mode === "assist") {
                     root.assistWins = root.assistWins.filter(w => w.address !== addr);
                     if (!root.assistWins.length) root.endAssist(true);
@@ -943,6 +943,7 @@ Scope {
                                         width: parent.width - (card.icon !== "" ? 22 : 0)
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: card.modelData.title || (DesktopEntries.heuristicLookup(card.modelData.class ?? "")?.name ?? card.modelData.class)
+                                        textFormat: Text.PlainText
                                         elide: Text.ElideRight
                                         color: card.hot ? root.cText : root.cTextDim
                                         Behavior on color { CAnim { baseDuration: Tokens.motion.fastEffects } }
