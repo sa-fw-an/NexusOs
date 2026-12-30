@@ -179,6 +179,7 @@ Singleton {
             // still capturing: just retarget the pending switch
             root.pendingDark = dark
             root.pendingColors = root.readCache(dark)
+            root.wipeOnly = false // also over a style or palette that is still captured: the apps follow
             return
         }
         const cached = root.readCache(dark)
@@ -273,6 +274,11 @@ Singleton {
     property var pendingApply: null
     function wipeRun(fn) {
         if (typeof fn !== "function") return
+        if (root.transitionActive && root.pendingApply) { // the one before still waits for its picture: after it, else the older choice wins
+            const before = root.pendingApply
+            root.pendingApply = () => { before(); fn() }
+            return
+        }
         if (root.transitionActive) { fn(); return }      // a wipe is already running: just apply
         root.clickTime = Date.now()
         root.pendingApply = fn

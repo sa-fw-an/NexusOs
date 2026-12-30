@@ -488,11 +488,17 @@ def export(ident, to, plain, with_wallpaper):
     while True:
         path = os.path.join(to, stem + (f" ({n})" if n > 1 else "") + SUFFIX)
         try:
-            with open(path, "xb") as f:
-                f.write(out.getvalue())
-            return path
+            f = open(path, "xb")
         except FileExistsError:
             n += 1
+            continue
+        try:
+            with f:
+                f.write(out.getvalue())
+            return path
+        except BaseException:  # a full disk: no half file stays
+            os.unlink(path)
+            raise
 
 
 def unpack(data):

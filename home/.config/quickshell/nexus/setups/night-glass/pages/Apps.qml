@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import qs.services
 import qs.services.dashboard
+import qs.modules.common.act
 import qs.modules.common.themeicons
 import ".."
 
@@ -17,7 +18,13 @@ Item {
         const rank = a => { const n = a.name.toLowerCase(); return n.startsWith(q) ? 0 : n.includes(" " + q) ? 1 : n.includes(q) ? 2 : (a.genericName ?? "").toLowerCase().includes(q) ? 3 : 9; };
         return all.map(a => ({ a: a, r: rank(a) })).filter(x => x.r < 9).sort((x, y) => x.r - y.r).map(x => x.a);
     }
-    function launch(app) { if (!app) return; app.execute(); Dashboard.hide(); }
+    function launch(app) {
+        if (!app) return;
+        // execute() leaves out "Terminal=true": an app for the terminal (btop, micro) ended at once, unseen
+        if (app.runInTerminal) Act.launch(["xdg-terminal-exec"].concat(app.command), Translation.tr("Couldn't open %1").arg(app.name));
+        else app.execute();
+        Dashboard.hide();
+    }
     Field { id: search; width: parent.width; hint: Translation.tr("Search apps"); onAccepted: root.launch(root.found[0]); onDown: if (grid.count > 0) { grid.currentIndex = 0; grid.forceActiveFocus(); } }
     GridView {
         id: grid

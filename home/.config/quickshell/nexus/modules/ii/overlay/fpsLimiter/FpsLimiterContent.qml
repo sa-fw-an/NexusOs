@@ -42,7 +42,7 @@ OverlayBackground {
         if (fpsSetter.running) return;
         fpsSetter.command = ["bash", "-c", `f="$HOME/.config/MangoHud/MangoHud.conf"
             mkdir -p "\${f%/*}" || exit 1
-            if grep -q '^fps_limit=' "$f" 2>/dev/null; then sed -i "s/^fps_limit=.*/fps_limit=$1/" "$f"; else echo "fps_limit=$1" >> "$f"; fi || exit 1
+            if grep -q '^fps_limit=' "$f" 2>/dev/null; then sed -i "s/^fps_limit=.*/fps_limit=$1/" "$f"; else { [ ! -s "$f" ] || [ -z "$(tail -c 1 "$f")" ] || echo; echo "fps_limit=$1"; } >> "$f"; fi || exit 1
             pkill -SIGUSR2 mangohud; true`, "nexus", String(fpsValue)];
         fpsSetter.running = true;
     }

@@ -107,6 +107,10 @@ thumb="$RUNTIME/nexus-recording-preview.png"
 rm -f "$thumb"
 ffmpeg -y -loglevel quiet -ss 0.2 -i "$file" -vframes 1 -vf "scale='min(320,iw)':-2" "$thumb" 2>/dev/null
 secs=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$file" 2>/dev/null | awk '{ s = int($1); if ($1 > s) s++; print s }')
+if [[ -z "$secs" ]] && command -v ffprobe >/dev/null; then # it has no end: the recorder was killed, or the disk was full
+    notify-send -u critical -a "Screen recording" "Recording failed" "The file is not complete and can't be played: ${file/#$HOME\//}$why"
+    exit 1
+fi
 len=""
 [[ -n "$secs" ]] && len=$(printf ' · %d:%02d' $((secs / 60)) $((secs % 60)))
 img=()

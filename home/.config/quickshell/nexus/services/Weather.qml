@@ -56,9 +56,10 @@ Singleton {
         if (ap === "AM" && h === 12) h = 0;
         return h * 60 + parseInt(m[2]);
     }
-    readonly property bool isNight: {
-        const now = DateTime.hours * 60 + DateTime.minutes; // reload-safe copy of the clock, see DateTime.now
-        return (now < root.minutesOf(root.data?.sunrise, 390) || now >= root.minutesOf(root.data?.sunset, 1080)) ?? false;
+    readonly property bool isNight: root.nightAt(DateTime.hours * 60 + DateTime.minutes) // reload-safe copy of the clock, see DateTime.now
+    function nightAt(minute) { // of the day. In the far north the summer sun sets after midnight: then sunset is the smaller number
+        const rise = root.minutesOf(root.data?.sunrise, 390), set = root.minutesOf(root.data?.sunset, 1080);
+        return set < rise ? minute >= set && minute < rise : minute < rise || minute >= set;
     }
     function conditionFor(kind, night) {
         switch (kind) {

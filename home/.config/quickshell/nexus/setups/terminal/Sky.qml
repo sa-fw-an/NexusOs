@@ -10,7 +10,7 @@ QtObject {
     readonly property string feels: String(Weather.data?.tempFeelsLike ?? "").replace(/°[CF]$/, "°")
     readonly property string words: Weather.conditionText
     readonly property real now: DateTime.now.getTime()
-    function night(ts) { const d = new Date(ts), m = d.getHours() * 60 + d.getMinutes(); return m < Weather.minutesOf(Weather.data?.sunrise, 390) || m >= Weather.minutesOf(Weather.data?.sunset, 1080); }
+    function night(ts) { const d = new Date(ts), m = d.getHours() * 60 + d.getMinutes(); return Weather.nightAt(m); }
     readonly property var hours: (Weather.data?.hours ?? []).filter(h => h.ts > now - 1800e3).map(h => ({ ts: h.ts, t: parseFloat(h.temp), temp: h.temp, rain: h.rain ?? 0,
         when: Qt.locale().toString(new Date(h.ts), /a/i.test(Config.options?.time.format ?? "") ? "hAP" : "HH") }))
     readonly property var days: (Weather.data?.days ?? []).map(d => ({ name: Qt.locale().toString(new Date(d.ts), "ddd"), min: d.min, max: d.max, lo: parseFloat(d.min), hi: parseFloat(d.max),

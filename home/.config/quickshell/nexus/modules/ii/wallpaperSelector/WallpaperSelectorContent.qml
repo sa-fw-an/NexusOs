@@ -31,7 +31,15 @@ MouseArea {
         }
     }
 
-    onOnlineChanged: filterField.text = ""
+    // the empty field and both lists belong together: by now the field writes to the other list, and the service outlives this window
+    function clearSearch() {
+        filterField.text = "";
+        Wallpapers.searchQuery = "";
+        WallpaperCollection.query = "";
+    }
+    onOnlineChanged: root.clearSearch()
+    Component.onCompleted: root.clearSearch()
+    Component.onDestruction: Wallpapers.searchQuery = ""
 
     function handleFilePasting(event) {
         const currentClipboardEntry = Cliphist.entries[0];
@@ -102,13 +110,13 @@ MouseArea {
         } else if (event.key === Qt.Key_Slash) {
             filterField.forceActiveFocus();
             event.accepted = true;
-        } else {
-            if (event.text.length > 0) {
-                filterField.text += event.text;
-                filterField.cursorPosition = filterField.text.length;
-                filterField.forceActiveFocus();
-            }
+        } else if (/^[^\x00-\x1f\x7f]/.test(event.text) && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) { // Ctrl+F has a text too: an invisible sign
+            filterField.text += event.text;
+            filterField.cursorPosition = filterField.text.length;
+            filterField.forceActiveFocus();
             event.accepted = true;
+        } else {
+            event.accepted = false;
         }
     }
 
@@ -216,7 +224,7 @@ MouseArea {
                             }
                             onClicked: {
                                 root.online = quickDirButton.modelData.online ?? false;
-                                if (!root.online) Wallpapers.setDirectory(quickDirButton.modelData.path);
+                                if (!root.online) Wallpapers.setDirectory(quickDirButton.modelData.path, true);
                             }
                             enabled: modelData.icon.length > 0
                             toggled: root.online ? (modelData.online ?? false) : !modelData.online && Wallpapers.directory === Qt.resolvedUrl(modelData.path)
@@ -290,7 +298,7 @@ MouseArea {
                     Layout.fillHeight: false
                     directory: Wallpapers.effectiveDirectory
                     onNavigateToDirectory: path => {
-                        Wallpapers.setDirectory(path.length == 0 ? "/" : path);
+                        Wallpapers.setDirectory(path.length == 0 ? "/" : path, true);
                     }
                     radius: wallpaperGridBackground.radius - Layout.margins
                 }
@@ -432,7 +440,7 @@ MouseArea {
                                 implicitWidth: height
                                 visible: !root.online
                                 onClicked: {
-                                    Wallpapers.randomFromCurrentFolder();
+                                    Wallpapers.randomFromCurrentFolder(root.useDarkMode);
                                 }
                                 text: "ifl"
                                 StyledToolTip {

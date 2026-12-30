@@ -52,7 +52,7 @@ Variants {
         property int workspaceChunkSize: Config?.options.bar.workspaces.shown ?? 10
         property int totalWorkspaces: Math.ceil(lastWorkspaceId / workspaceChunkSize) * workspaceChunkSize
         // Wallpaper
-        property bool wallpaperIsVideo: Config.options.background.wallpaperPath.endsWith(".mp4") || Config.options.background.wallpaperPath.endsWith(".webm") || Config.options.background.wallpaperPath.endsWith(".mkv") || Config.options.background.wallpaperPath.endsWith(".avi") || Config.options.background.wallpaperPath.endsWith(".mov")
+        property bool wallpaperIsVideo: /\.(mp4|webm|mkv|avi|mov)$/i.test(Config.options.background.wallpaperPath)
         property string wallpaperPath: wallpaperIsVideo ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath
         property bool wallpaperSafetyTriggered: {
             const enabled = Config.options.workSafety.enable.wallpaper;
@@ -61,7 +61,9 @@ Variants {
             return enabled && sensitiveWallpaper && sensitiveNetwork;
         }
         readonly property real parallaxRatio: bgRoot.remoteLite ? 1 : Config.options.background.parallax.workspaceZoom
-        property real minSuitableScale: 1 // initial value, updated below
+        // The picture always covers the screen: the larger of both ratios. Follows the screen, whose size changes while the picture
+        // stays (a remote desktop window moved to another monitor, another scale or resolution).
+        readonly property real minSuitableScale: Math.max(screen.width / wallpaperWidth, screen.height / wallpaperHeight) || 1
         property real effectiveWallpaperScale: minSuitableScale * parallaxRatio
         property int wallpaperWidth: modelData.width // initial value, updated below
         property int wallpaperHeight: modelData.height // initial value, updated below
@@ -149,17 +151,10 @@ Variants {
                         console.warn(`[Background] could not read the size of ${getWallpaperSizeProc.path || "(no wallpaper)"}; using the screen size`);
                         bgRoot.wallpaperWidth = screenWidth;
                         bgRoot.wallpaperHeight = screenHeight;
-                        bgRoot.minSuitableScale = 1;
                         return;
                     }
                     bgRoot.wallpaperWidth = width;
                     bgRoot.wallpaperHeight = height;
-
-                    // Perfect image; scale = 1
-                    // Small picture; scale > 1; will zoom in the picture
-                    // Big picture; scale < 1; will zoom out the picture
-                    // Choose max number so every side will fit
-                    bgRoot.minSuitableScale = Math.max(screenWidth / width, screenHeight / height);
                 }
             }
         }

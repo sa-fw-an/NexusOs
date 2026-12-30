@@ -30,7 +30,9 @@ Rectangle {
     // { color, opacity } for a minute of the day
     function gradeAt(now) {
         const rise = Weather.minutesOf(Weather.data?.sunrise, 390);
-        const set = Weather.minutesOf(Weather.data?.sunset, 1080);
+        let set = Weather.minutesOf(Weather.data?.sunset, 1080);
+        if (set < rise) set += 1440; // it sets after midnight (far north, summer)
+        if (now < rise - 45) now += 1440; // still the evening before
         const maxA = 0.08 * root.strength;
         // phases (minutes): golden ramps in from set-75 to set, turns to night by set+90;
         // night holds until rise-45, then fades out by rise+60

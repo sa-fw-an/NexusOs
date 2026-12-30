@@ -13,7 +13,7 @@ QtObject {
     readonly property string words: Weather.conditionText
     readonly property string icon: Weather.condition.icon
     readonly property real now: DateTime.now.getTime()
-    function night(ts) { const d = new Date(ts), m = d.getHours() * 60 + d.getMinutes(); return m < Weather.minutesOf(Weather.data?.sunrise, 390) || m >= Weather.minutesOf(Weather.data?.sunset, 1080); }
+    function night(ts) { const d = new Date(ts), m = d.getHours() * 60 + d.getMinutes(); return Weather.nightAt(m); }
     function iconOf(code, night) { return Weather.conditionFor(Weather.kindOf(code), night).icon; }
     readonly property var hours: (Weather.data?.hours ?? []).filter(h => h.ts > now - 1800e3).map(h => ({ ts: h.ts, t: parseFloat(h.temp), temp: h.temp, rain: h.rain ?? 0,
         when: Qt.locale().toString(new Date(h.ts), /a/i.test(Config.options?.time.format ?? "") ? "h AP" : "HH:mm"), icon: iconOf(h.code, night(h.ts)) }))

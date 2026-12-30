@@ -21,10 +21,10 @@ DeskWidget {
     // whole hours, written as in the Dashboard's Weather tab
     readonly property string hourFormat: /a/i.test(Config.options?.time.format ?? "") ? "h AP" : "HH:mm"
     readonly property var hours: (w?.hours ?? []).filter(h => h.ts > DateTime.clock.date.getTime()).slice(0, 4)
-    readonly property var days: (w?.days ?? []).slice(0, 3)
+    readonly property var days: (w?.days ?? []).filter(d => d.ts >= new Date(DateTime.clock.date).setHours(0, 0, 0, 0)).slice(0, 3) // an old reading starts with a day that is over
     function iconAt(code, ts) {
-        const h = ts ? new Date(ts).getHours() : 12;
-        return Weather.conditionFor(Weather.kindOf(code), h < 6 || h >= 18).icon;
+        const t = new Date(ts); // 0: a whole day
+        return Weather.conditionFor(Weather.kindOf(code), ts > 0 && Weather.nightAt(t.getHours() * 60 + t.getMinutes())).icon;
     }
 
     // GPS may have no fix: with no reading after 20 s and no city, let wttr.in locate by address.

@@ -14,7 +14,7 @@ ShaderEffect {
     property color rim: Qt.alpha(Appearance.colors.colOnLayer1, 0.1)
     property bool ready: false
     property real shape: 16 / 9 // of the picture
-    readonly property string file: /\.(mp4|webm|mkv|avi|mov)$/.test(Config.options.background.wallpaperPath) ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath
+    readonly property string file: /\.(mp4|webm|mkv|avi|mov)$/i.test(Config.options.background.wallpaperPath) ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath
     readonly property var origin: { // every parent's place is read here, so a move of any of them counts
         let x = 0, y = 0;
         for (let i = root; i; i = i.parent) { x += i.x; y += i.y; }

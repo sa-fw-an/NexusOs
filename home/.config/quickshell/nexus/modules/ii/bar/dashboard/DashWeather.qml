@@ -49,7 +49,7 @@ Item {
     readonly property real warmest: Math.max(...root.hourTemps)
     function slotNight(ts) {
         const d = new Date(ts), m = d.getHours() * 60 + d.getMinutes();
-        return m < Weather.minutesOf(Weather.data?.sunrise, 390) || m >= Weather.minutesOf(Weather.data?.sunset, 1080);
+        return Weather.nightAt(m);
     }
     function dayName(ts) {
         const d = new Date(ts), t = new Date(root.now);

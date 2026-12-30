@@ -21,7 +21,7 @@ QtObject {
         const now = Nexus.DateTime.now, today = now.toDateString(), twelve = /a/i.test(SettingsService.clockFormat)
         return (root.source.hours ?? []).filter(h => h.ts > now.getTime()).slice(0, 6).map(h => {
             const at = new Date(h.ts), minutes = at.getHours() * 60 + at.getMinutes()
-            const night = minutes < Nexus.Weather.minutesOf(root.source.sunrise, 390) || minutes >= Nexus.Weather.minutesOf(root.source.sunset, 1080)
+            const night = Nexus.Weather.nightAt(minutes)
             return { hour: twelve ? Qt.locale().toString(at, "h AP") : String(at.getHours()).padStart(2, "0"), unit: twelve ? "" : "h", clock: Qt.locale().toString(at, twelve ? "h AP" : "HH:mm"), tomorrow: at.toDateString() !== today, temperature: root.number(h.temp), glyph: root.glyphOf(h.code, night), rain: h.rain ?? 0 }
         })
     }

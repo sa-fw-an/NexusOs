@@ -4,6 +4,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.services
 import qs.modules.common
+import qs.modules.common.act
 import qs.modules.common.functions
 import qs.modules.common.themeicons
 
@@ -30,10 +31,21 @@ QtObject {
         return (own !== "" ? ThemeIcons.path(own, true) : "") || ThemeIcons.path(AppSearch.guessIcon(app.id), true) || ThemeIcons.path("application-x-executable", true);
     }
     function address(t) { const a = t?.HyprlandToplevel?.address; return a ? `0x${a}` : ""; }
-    function launch(app) { root.entry(app)?.execute(); }
+    // execute() leaves out "Terminal=true": an app for the terminal (btop, micro) ended at once, unseen
+    function start(entry, action) {
+        if (!entry) return;
+        if (entry.runInTerminal) Act.launch(["xdg-terminal-exec"].concat(action.command), Translation.tr("Couldn't open %1").arg(entry.name));
+        else action.execute();
+    }
+    function launch(app) {
+        const e = root.entry(app);
+        if (e) root.start(e, e);
+        else if (DesktopEntries.applications.values.length > 0) // the list is read: pinned, and removed since
+            Act.say(Translation.tr("Couldn't open %1").arg(app.id), Translation.tr("The app isn't installed any more."));
+    }
     function newWindow(app) { // the app's own "New window" where it has one
         const e = root.entry(app);
-        ((e?.actions ?? []).find(a => /^new[-_]?window$/i.test(a.id ?? "")) ?? e)?.execute();
+        root.start(e, (e?.actions ?? []).find(a => /^new[-_]?window$/i.test(a.id ?? "")) ?? e);
     }
     // the window used last; the one before it when that one is in front already
     function activate(app) {

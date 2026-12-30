@@ -71,6 +71,8 @@ PanelWindow {
     readonly property real monitorOffsetX: hyprlandMonitor.x
     readonly property real monitorOffsetY: hyprlandMonitor.y
     property int activeWorkspaceId: hyprlandMonitor.activeWorkspace?.id ?? 0
+    // shown on top of the desktop: the minimized windows (Super+Shift+H) and other special workspaces. 0 = none
+    readonly property int specialWorkspaceId: HyprlandData.monitors.find(m => m.name === root.hyprlandMonitor?.name)?.specialWorkspace?.id ?? 0
     property string screenshotPath: `${root.screenshotDir}/image-${screen.name}`
     property real dragStartX: 0
     property real dragStartY: 0
@@ -97,7 +99,8 @@ PanelWindow {
         return w.fullscreen === 2 || tags.some(t => /^nx-(nobar|csd)\*?$/.test(t)) ? 0 : root.barHeight;
     }
     readonly property list<var> windowRegions: RegionFunctions.filterWindowRegionsByLayers(
-        root.windows.filter(w => w.workspace.id === root.activeWorkspaceId),
+        root.windows.filter(w => w.workspace.id === root.activeWorkspaceId || (root.specialWorkspaceId !== 0 && w.workspace.id === root.specialWorkspaceId))
+            .sort((a, b) => (b.workspace.id === root.specialWorkspaceId) - (a.workspace.id === root.specialWorkspaceId)),
         root.layerRegions
     ).map(window => {
         // the compositor draws the title bar above the window's own area: it belongs to the picture
@@ -108,6 +111,7 @@ PanelWindow {
             size: [window.size[0], window.size[1] + bar],
             class: window.class,
             title: window.title,
+            square: window.fullscreen > 0, // maximized: no round corners
         }
     })
     readonly property list<var> layerRegions: {
@@ -578,7 +582,7 @@ PanelWindow {
                 borderColor: root.windowBorderColor
                 fillColor: targeted ? root.windowFillColor : "transparent"
                 text: `${modelData.class}`
-                radius: Appearance.rounding.windowRounding
+                radius: modelData.square ? 0 : Appearance.rounding.windowRounding
             }
         }
 

@@ -13,7 +13,7 @@ Item {
     property real share: 0.735 // of the screen's height
     property real dim: 0
     property real lift: 0 // px above the middle
-    readonly property string file: /\.(mp4|webm|mkv|avi|mov)$/.test(Config.options.background.wallpaperPath) ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath
+    readonly property string file: /\.(mp4|webm|mkv|avi|mov)$/i.test(Config.options.background.wallpaperPath) ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath
     readonly property real side: Math.round(height * root.share)
 
     function clicked(x: real, y: real): void { if (Math.hypot(x - whole.x - whole.width / 2, y - whole.y - whole.height / 2) < root.side / 2) whole.thump(); }

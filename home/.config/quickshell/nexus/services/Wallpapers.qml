@@ -149,7 +149,9 @@ Singleton {
 
     // of the folder that is open and the folders in it; while a search is typed, of what it shows
     function randomFromCurrentFolder(darkMode = Appearance.m3colors.darkmode) {
-        const shown = root.searchQuery.trim() === "" ? [] : Array.from({ length: folderModel.count }, (_, i) => i).filter(i => !folderModel.isFolder(i)).map(i => folderModel.get(i, "filePath"));
+        const searching = root.searchQuery.trim() !== "";
+        const shown = !searching ? [] : Array.from({ length: folderModel.count }, (_, i) => i).filter(i => !folderModel.isFolder(i)).map(i => folderModel.get(i, "filePath"));
+        if (searching && shown.length === 0) return Act.say(Translation.tr("No wallpaper with this name"), root.searchQuery);
         randomProc.darkMode = darkMode;
         randomProc.exec(["bash", "-c", 'now=$1 dir=$2 exts=$3; shift 3; { if [ $# -gt 0 ]; then printf "%s\\0" "$@"; else find -L "$dir" -maxdepth 4 -regextype posix-extended -type f -iregex ".*\\.($exts)" -not -path "$dir/*/.*" -not -path "$dir/.*" -print0 2>/dev/null; fi; } | grep -zvxF -e "$now" | sort -zR | head -zn 1',
             "nexus", root.now || "-", root.effectiveDirectory, root.extensions.join("|"), ...shown]);
@@ -169,26 +171,30 @@ Singleton {
     Process {
         id: validateDirProc
         property string nicePath: ""
-        function setDirectoryIfValid(path) {
-            validateDirProc.nicePath = FileUtils.trimFileProtocol(path).replace(/\/+$/, "")
+        property bool tell: false
+        function setDirectoryIfValid(path, tell) {
+            validateDirProc.tell = tell
+            validateDirProc.nicePath = FileUtils.trimFileProtocol(path).replace(/^~(?=\/|$)/, Quickshell.env("HOME")).replace(/\/+$/, "")
             if (/^\/*$/.test(validateDirProc.nicePath)) validateDirProc.nicePath = "/";
             validateDirProc.exec([
-                "sh", "-c", 'if [ -d "$1" ]; then echo dir; elif [ -f "$1" ]; then echo file; fi', "nexus", validateDirProc.nicePath
+                "sh", "-c", 'if [ -d "$1" ]; then echo dir; elif [ -f "$1" ]; then echo file; else echo gone; fi', "nexus", validateDirProc.nicePath
             ])
         }
         stdout: StdioCollector {
             onStreamFinished: {
-                const result = text.trim() // "" = no such folder: stay
+                const result = text.trim()
                 if (result === "dir") {
                     root.directory = root.folderUrl(validateDirProc.nicePath)
                 } else if (result === "file") {
                     root.directory = root.folderUrl(FileUtils.parentDirectory(validateDirProc.nicePath))
+                } else if (result === "gone" && validateDirProc.tell) { // "" = stopped: another folder was asked for
+                    Act.say(Translation.tr("This folder is not there"), validateDirProc.nicePath)
                 }
             }
         }
     }
-    function setDirectory(path) {
-        validateDirProc.setDirectoryIfValid(path)
+    function setDirectory(path, tell = false) { // tell: the user asked for it, so say when it is not there
+        validateDirProc.setDirectoryIfValid(path, tell)
     }
     function navigateUp() {
         root.setDirectory(FileUtils.parentDirectory(root.effectiveDirectory))
@@ -205,8 +211,9 @@ Singleton {
         id: folderModel
         folder: Qt.resolvedUrl(root.defaultFolder)
         caseSensitive: false
-        nameFilters: root.extensions.map(ext => `*${searchQuery.split(" ").filter(s => s.length > 0).join("*")}*.${ext}`)
-        showDirs: true
+        // [ ? * in the search are letters of a name, not a pattern
+        nameFilters: root.extensions.map(ext => `*${searchQuery.replace(/[[?*]/g, "[$&]").split(" ").filter(s => s.length > 0).join("*")}*.${ext}`)
+        showDirs: root.searchQuery.trim() === "" // the model filters pictures only: every folder stood between the finds
         showDotAndDotDot: false
         showOnlyReadable: true
         sortField: FolderListModel.Time

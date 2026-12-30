@@ -18,6 +18,7 @@ Item {
         "d": "centerDot",
         "a": "centerDotOpacity",
         "z": "centerDotSize",
+        "0b": "innerLines",
         "0a": "innerLineOpacity",
         "0l": "innerLineLength",
         "0v": "innerLineVerticalLength",
@@ -66,7 +67,7 @@ Item {
     property bool outerLineUnbindAxesLengths: false
     property int outerLineThickness: 2
     property int outerLineOffset: 10
-    property string defaultCode: "c;0;u;FFFFFF;h;1;o;0.5;t;1;d;0;a;1;z;2;0a;0.8;0l;6;0v;6;0g;0;0t;2;0o;3;1b;1;1a;0.35;1l;2;1v;2;1g;0;1t;2;1o;10"
+    property string defaultCode: "c;0;u;FFFFFF;h;1;o;0.5;t;1;d;0;a;1;z;2;0b;1;0a;0.8;0l;6;0v;6;0g;0;0t;2;0o;3;1b;1;1a;0.35;1l;2;1v;2;1g;0;1t;2;1o;10"
 
     function loadFromCode(code: string): void {
         let args = code.split(";");

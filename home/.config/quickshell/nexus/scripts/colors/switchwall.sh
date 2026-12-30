@@ -228,7 +228,10 @@ fast_mode_switch() { # mode-only change with a valid cache: copy cached files, n
     [[ "$CFG_APPS" == "false" ]] && return 1
     # a -dark/-light wallpaper variant means the wallpaper itself changes: full path
     [[ "$(resolve_mode_image "$CFG_WALL" "$mode")" == "$CFG_WALL" ]] || return 1
-    [[ "$(<"$C/key")" == "$(cache_key "$mode")" ]] || return 1
+    local key now; key="$(<"$C/key")"; now="$(cache_key "$mode")"
+    # the picture is gone (deleted, its disk is not there): its colours are still these, only the line with its time and size is empty
+    [[ -e "$(colour_source "$CFG_WALL")" ]] || now="$(sed "3s/.*/$(sed -n 3p <<<"$key")/" <<<"$now")"
+    [[ "$key" == "$now" ]] || return 1
     while IFS=$'\t' read -r name out; do
         [[ -f "$C/tpl/$name" ]] || continue
         [[ -f "$out" && "$(<"$C/tpl/$name")" == "$(<"$out")" ]] && continue # unchanged: don't trigger reloads
@@ -252,7 +255,7 @@ THUMBNAIL_DIR="$RESTORE_SCRIPT_DIR/mpvpaper_thumbnails"
 VIDEO_OPTS="no-audio loop hwdec=auto scale=bilinear interpolation=no video-sync=display-resample panscan=1.0 video-scale-x=1.0 video-scale-y=1.0 video-align-x=0.5 video-align-y=0.5 load-scripts=no"
 
 is_video() {
-    local extension="${1##*.}"
+    local extension="${1##*.}"; extension="${extension,,}" # a camera writes IMG_1.MOV
     [[ "$extension" == "mp4" || "$extension" == "webm" || "$extension" == "mkv" || "$extension" == "avi" || "$extension" == "mov" ]] && return 0 || return 1
 }
 
@@ -380,7 +383,7 @@ switch() {
         if [[ -n "$same_wall" ]]; then
             local src; src="$(colour_source "$imgpath")"
             if is_video "$imgpath" && [[ ! -f "$src" ]]; then
-                mkdir -p "$THUMBNAIL_DIR"; ffmpeg -y -i "$imgpath" -vframes 1 "$src" 2>/dev/null
+                mkdir -p "$THUMBNAIL_DIR"; ffmpeg -y -i "$imgpath" -vframes 1 -update 1 "$src" 2>/dev/null
             fi
             matugen_args+=(image "$src")
             generate_colors_material_args=(--path "$src")
@@ -440,7 +443,7 @@ switch() {
 
             # Extract first frame for color generation
             thumbnail="$THUMBNAIL_DIR/$(basename "$imgpath").jpg"
-            ffmpeg -y -i "$imgpath" -vframes 1 "$thumbnail" 2>/dev/null
+            ffmpeg -y -i "$imgpath" -vframes 1 -update 1 "$thumbnail" 2>/dev/null # -update: "%20d" in the name is no number to fill in
 
             # Set thumbnail path
             set_thumbnail_path "$thumbnail"

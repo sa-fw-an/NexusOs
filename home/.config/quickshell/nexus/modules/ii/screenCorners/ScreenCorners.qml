@@ -37,18 +37,22 @@ Scope {
             property list<HyprlandWorkspace> workspacesForMonitor: Hyprland.workspaces.values.filter(workspace => workspace.monitor && workspace.monitor.name == monitor?.name)
             property var activeWorkspaceWithFullscreen: workspacesForMonitor.filter(workspace => ((workspace.toplevels.values.filter(window => window.wayland?.fullscreen)[0] != undefined) && workspace.active))[0]
             property bool fullscreen: activeWorkspaceWithFullscreen != undefined
+            // a maximized window reaches into the corners: round ones look like a bite taken out of it
+            readonly property bool maximized: workspacesForMonitor.some(ws => ws.active && ws.toplevels.values.some(w => w.wayland?.maximized && !w.wayland.minimized))
 
             CornerStrip {
                 actionForCorner: screenCorners.actionForCorner
                 screen: monitorScope.modelData
                 bottomEdge: false
                 fullscreen: monitorScope.fullscreen
+                maximized: monitorScope.maximized
             }
             CornerStrip {
                 actionForCorner: screenCorners.actionForCorner
                 screen: monitorScope.modelData
                 bottomEdge: true
                 fullscreen: monitorScope.fullscreen
+                maximized: monitorScope.maximized
             }
         }
     }

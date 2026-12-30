@@ -50,7 +50,7 @@
   "hypr": {
     "rounding": 12,
     "rounding_power": 4,
-    "border_size": 1,
+    "border_size": 2,
     "gaps_in": 4,
     "gaps_out": 6,
     "blur_layers": false,

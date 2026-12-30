@@ -18,6 +18,8 @@ RoundCorner {
     bottomVisualMargin: (win.deadPixel && cornerWidget.isBottom) * 1
 
     implicitSize: Appearance.rounding.screenRounding
+    color: Qt.rgba(0, 0, 0, win.square || !win.round ? 0 : 1)
+    Behavior on color { ColorAnimation { duration: 200; easing.type: Easing.OutCubic } }
     implicitHeight: Math.max(implicitSize, sidebarCornerOpenInteractionLoader.implicitHeight)
     implicitWidth: Math.max(implicitSize, sidebarCornerOpenInteractionLoader.implicitWidth)
 

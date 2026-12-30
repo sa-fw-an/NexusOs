@@ -15,7 +15,7 @@ Item {
     property bool preview: false
     property var shape: root.size === "s" ? MaterialShape.Shape.Slanted : root.size === "m" ? MaterialShape.Shape.Square : MaterialShape.Shape.Cookie9Sided
     readonly property string own: kept.text().trim()
-    readonly property string wallpaper: /\.(mp4|webm|mkv|avi|mov)$/.test(Config.options.background.wallpaperPath) ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath
+    readonly property string wallpaper: /\.(mp4|webm|mkv|avi|mov)$/i.test(Config.options.background.wallpaperPath) ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath
     readonly property real side: Math.min(width, height)
 
     FileView {

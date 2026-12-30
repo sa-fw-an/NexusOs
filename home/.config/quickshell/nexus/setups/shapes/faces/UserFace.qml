@@ -70,7 +70,7 @@ Item {
                     onStatusChanged: if (status === Image.Ready) seen = true
                     visible: false
                     anchors.fill: parent
-                    source: FileUtils.fileUrl(/\.(mp4|webm|mkv|avi|mov)$/.test(Config.options.background.wallpaperPath) ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath)
+                    source: FileUtils.fileUrl(/\.(mp4|webm|mkv|avi|mov)$/i.test(Config.options.background.wallpaperPath) ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath)
                     sourceSize: Qt.size(root.width / 2, root.height / 2)
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true

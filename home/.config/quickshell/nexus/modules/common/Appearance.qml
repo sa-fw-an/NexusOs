@@ -47,7 +47,7 @@ Singleton {
     ColorQuantizer {
         id: wallColorQuant
         property string wallpaperPath: Config.options.background.wallpaperPath
-        property bool wallpaperIsVideo: wallpaperPath.endsWith(".mp4") || wallpaperPath.endsWith(".webm") || wallpaperPath.endsWith(".mkv") || wallpaperPath.endsWith(".avi") || wallpaperPath.endsWith(".mov")
+        property bool wallpaperIsVideo: /\.(mp4|webm|mkv|avi|mov)$/i.test(wallpaperPath)
         source: Qt.resolvedUrl(wallpaperIsVideo ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath)
         depth: 0 // 2^0 = 1 color
         rescaleSize: 10
@@ -666,7 +666,7 @@ Singleton {
             density: "comfy",
             decor: { boxFrames: false, titleStrips: false, dottedGraphs: false, scanlines: false, glow: false },
             widgets: { skin: "" },
-            hypr: { rounding: 18, rounding_power: 2.5, border_size: 1, gaps_in: 4, gaps_out: 5, blur_layers: false, shadow: "soft" },
+            hypr: { rounding: 18, rounding_power: 2.5, border_size: 2, gaps_in: 4, gaps_out: 5, blur_layers: false, shadow: "soft" },
             apps: { kitty: { font: "", padding: 16, opacity: 1, cursor: "beam" }, btop: { rounded: true, graph: "braille" }, gtkSharp: false }
         })
 

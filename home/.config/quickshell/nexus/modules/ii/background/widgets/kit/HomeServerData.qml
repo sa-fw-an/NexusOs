@@ -125,7 +125,10 @@ Singleton {
                 try {
                     const d = JSON.parse(text);
                     root.hostname = d.host;
-                    if (d.iface !== root.iface) { root._prevNet = null; root.rateReady = false; }
+                    if (d.iface !== root.iface) {
+                        root._prevNet = null; root.rateReady = false;
+                        root.httpCode = -1; root.lastCheck = 0; // the answer belongs to the connection before: ask again
+                    }
                     root.iface = d.iface;
                     root.ip = d.ip;
                     root.cloudflared = d.cloudflared;

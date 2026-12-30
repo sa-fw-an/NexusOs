@@ -12,6 +12,7 @@ import qs.services.core
 import qs.services.dashboard
 import qs.services.media
 import qs.modules.common
+import qs.modules.common.act
 import qs.modules.common.functions
 import qs.modules.common.models
 import qs.modules.common.motion
@@ -264,7 +265,10 @@ Item {
                     }
                     function newWindow(): void { // the app's own "New window" where it has one
                         const e = DesktopEntries.heuristicLookup(modelData.id);
-                        ((e?.actions ?? []).find(a => /^new[-_]?window$/i.test(a.id ?? "")) ?? e)?.execute();
+                        const action = (e?.actions ?? []).find(a => /^new[-_]?window$/i.test(a.id ?? "")) ?? e;
+                        if (!e) return;
+                        if (e.runInTerminal) Act.launch(["xdg-terminal-exec"].concat(action.command), Translation.tr("Couldn't open %1").arg(e.name)); // execute() leaves out "Terminal=true"
+                        else action.execute();
                     }
                     function focusNext(): void {
                         const all = modelData.windows.map(t => {

@@ -13,10 +13,13 @@ PanelWindow {
     id: cornerStrip
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
     property bool fullscreen
+    property bool maximized
+    readonly property bool square: maximized && Config.options.appearance.fakeScreenRounding === 2 // the hot corners stay
     required property bool bottomEdge
     required property var actionForCorner // corner -> function(screen)
     readonly property bool deadPixel: Config.options.interactions.deadPixelWorkaround.enable
-    visible: (Config.options.appearance.fakeScreenRounding === 1 || (Config.options.appearance.fakeScreenRounding === 2 && !fullscreen))
+    readonly property bool round: Config.options.appearance.fakeScreenRounding === 1 || (Config.options.appearance.fakeScreenRounding === 2 && !fullscreen)
+    visible: round || leftCorner.openArea !== null || rightCorner.openArea !== null // the corner areas have a switch of their own
 
     exclusionMode: ExclusionMode.Ignore
     mask: Region {
