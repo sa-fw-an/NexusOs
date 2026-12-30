@@ -104,6 +104,7 @@ mkdir -p .local/state/quickshell/user; echo '["buy milk"]' > .local/state/quicks
 snap > /tmp/b1; "$I" uninstall --dry-run > /tmp/ud.log 2>&1; rc=$?; snap > /tmp/b2; m="uninstall --dry-run changes nothing"; ok test $rc = 0 -a -z "$(diff /tmp/b1 /tmp/b2)"
 "$I" uninstall > /tmp/u.log 2>&1; rc=$?
 [ ! -d Downloads ] || rmdir Downloads      # the shell makes it for the download display; it stays, as people keep files there
+[ ! -d .local/share/Trash ] || rmdir .local/share/Trash/files .local/share/Trash/info .local/share/Trash .local/share     # the Dock makes the empty trash, to see the first file that lands in it
 snap > /tmp/after; m="uninstall: exit 0"; ok test "$rc" = 0
 m="home folder identical to before"; ok test -z "$(diff /tmp/before /tmp/after)"; diff /tmp/before /tmp/after | head -20
 m="to-do list saved aside"; ok grep -rq "buy milk" ~/nexusos-removed-*
