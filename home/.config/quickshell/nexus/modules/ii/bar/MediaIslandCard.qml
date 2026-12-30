@@ -67,7 +67,10 @@ PanelWindow {
         interval: 120
         onTriggered: if (MediaIsland.open) GlobalFocusGrab.addDismissable(win)
     }
-    Component.onDestruction: GlobalFocusGrab.removeDismissable(win)
+    Component.onDestruction: {
+        GlobalFocusGrab.removeDismissable(win);
+        MediaIsland.closed(); // gone in the middle of its closing motion
+    }
     Connections {
         target: GlobalFocusGrab
         function onDismissed() { MediaIsland.hide(); }

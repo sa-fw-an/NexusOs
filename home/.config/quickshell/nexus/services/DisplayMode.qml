@@ -45,7 +45,7 @@ Singleton {
         { id: "external", label: "Second screen only", icon: "tv" }
     ]
     function modeLabel(id) {
-        return root.modes.find(m => m.id === id)?.label ?? "";
+        return Translation.tr(root.modes.find(m => m.id === id)?.label ?? "");
     }
 
     // ------------------------------------------------------------ state
@@ -123,10 +123,10 @@ Singleton {
     function disabledReason(id, c) {
         c = c ?? root.ctx;
         const p = root.phys(c);
-        if (!p.some(o => o.internal)) return id === "extend" ? "" : "No built-in display";
-        if (id === "internal") return c.lid && p.some(o => !o.internal) ? "Lid is closed" : "";
-        if (!p.some(o => !o.internal)) return "Connect a display";
-        if (id === "duplicate" && c.lid) return "Lid is closed";
+        if (!p.some(o => o.internal)) return id === "extend" ? "" : Translation.tr("No built-in display");
+        if (id === "internal") return c.lid && p.some(o => !o.internal) ? Translation.tr("Lid is closed") : "";
+        if (!p.some(o => !o.internal)) return Translation.tr("Connect a display");
+        if (id === "duplicate" && c.lid) return Translation.tr("Lid is closed");
         return "";
     }
 
@@ -312,6 +312,7 @@ Singleton {
                     root.log("connected displays changed during the countdown: dropped");
                     root.pending = null;
                     root.previous = null;
+                    countdownTimer.stop(); // at its end it would also drop a change that waits
                 }
                 root.changed();
             } catch (e) {

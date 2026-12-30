@@ -81,13 +81,10 @@ Scope {
 
     // Running apps keyed by lower-case app id, in first-seen order
     readonly property var running: {
-        const ignored = (Config.options?.dock.ignoredAppRegexes ?? []).map(p => {
-            try { return new RegExp(p, "i"); } catch (e) { console.warn("[Dock] ignoredAppRegexes:", e); return null; } // one bad line must not empty the dock
-        }).filter(r => r !== null);
         const map = {};
         const order = [];
         for (const t of ToplevelManager.toplevels.values) {
-            if (!t.appId || ignored.some(re => re.test(t.appId)))
+            if (!t.appId || AppSearch.ignored(t.appId))
                 continue;
             const k = root.keyFor(t.appId);
             if (!map[k]) {
@@ -527,6 +524,7 @@ Scope {
     function newWindow(appId) {
         const action = root.newWindowAction(appId);
         if (action) root.start(DesktopEntries.heuristicLookup(appId), action);
+        else Act.say(Translation.tr("Couldn't open %1").arg(appId), Translation.tr("It isn't in the list of apps."));
     }
 
     function isPinned(appKey) {

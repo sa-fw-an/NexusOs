@@ -9,6 +9,7 @@ import "../components"
 Item {
     id: root
 
+    property string name: ""
     property real value: 0
     property color fill: Theme.accent
     property real thickness: 6
@@ -47,6 +48,8 @@ Item {
     }
     function set(value: real): void { root.moved(value); root.released(value) }
     activeFocusOnTab: root.live
+    Accessible.role: Accessible.Slider
+    Accessible.name: root.name
     Keys.onLeftPressed: root.set(Math.max(0, root.value - 0.05))
     Keys.onRightPressed: root.set(Math.max(root.value, Math.min(1, root.value + 0.05)))
     FocusRing { show: root.activeFocus }

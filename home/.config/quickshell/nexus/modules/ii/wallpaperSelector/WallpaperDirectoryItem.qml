@@ -84,12 +84,12 @@ MouseArea {
                                 if (thumbnailImage.status !== Image.Error) return;
                                 if (FileUtils.parentDirectory(thumbnailImage.sourcePath) !== FileUtils.trimFileProtocol(directory)) return;
                                 thumbnailImage.source = "";
-                                thumbnailImage.source = thumbnailImage.thumbnailPath;
+                                thumbnailImage.source = Qt.binding(() => thumbnailImage.thumbnailPath);
                             }
                             function onThumbnailGeneratedFile(filePath) {
-                                if (Qt.resolvedUrl(thumbnailImage.sourcePath) !== Qt.resolvedUrl(filePath)) return;
+                                if (FileUtils.trimFileProtocol(thumbnailImage.sourcePath) !== filePath) return; // plain paths: "#" and "%" belong to a name
                                 thumbnailImage.source = "";
-                                thumbnailImage.source = thumbnailImage.thumbnailPath;
+                                thumbnailImage.source = Qt.binding(() => thumbnailImage.thumbnailPath);
                             }
                         }
 

@@ -66,8 +66,8 @@ launch() { # $1 = config
         log "ACTION relaunched $1 via Hyprland"
     else
         log "ACTION hyprctl failed; launching $1 directly"
-        # a unit of its own: started from here it would run as slowly as this service
-        systemd-run --user --quiet --collect -E HYPRLAND_INSTANCE_SIGNATURE="$HYPRLAND_INSTANCE_SIGNATURE" -E WAYLAND_DISPLAY="$WAYLAND_DISPLAY" \
+        # a unit of its own: started from here it would run as slowly as this service; the apps it opened outlive it
+        systemd-run --user --quiet --collect -p KillMode=process -E PATH="$PATH" -E HYPRLAND_INSTANCE_SIGNATURE="$HYPRLAND_INSTANCE_SIGNATURE" -E WAYLAND_DISPLAY="$WAYLAND_DISPLAY" \
             sh -c "$cmd" >/dev/null 2>&1 || setsid -f sh -c "$cmd" >/dev/null 2>&1 < /dev/null
     fi
 }

@@ -20,10 +20,11 @@ Singleton {
     readonly property bool allowAutomaticSuspend: Config.options.battery.automaticSuspend
     readonly property bool soundEnabled: Config.options.sounds.battery
 
-    property bool isLow: available && (percentage <= Config.options.battery.low / 100)
-    property bool isCritical: available && (percentage <= Config.options.battery.critical / 100)
-    property bool isSuspending: available && (percentage <= Config.options.battery.suspend / 100)
-    property bool isFull: available && (percentage >= Config.options.battery.full / 100)
+    // not before the settings are read: automatic sleep may be off in them, and is on by default
+    property bool isLow: Config.ready && available && (percentage <= Config.options.battery.low / 100)
+    property bool isCritical: Config.ready && available && (percentage <= Config.options.battery.critical / 100)
+    property bool isSuspending: Config.ready && available && (percentage <= Config.options.battery.suspend / 100)
+    property bool isFull: Config.ready && available && (percentage >= Config.options.battery.full / 100)
 
     // "not charging" means running on the battery. Plugged in but held (charge limit, pending charge,
     // a weak charger) is not a reason to warn (GNOME gsd-power warns on discharge only).
@@ -149,6 +150,7 @@ Singleton {
 
     onIsLowAndNotChargingChanged: {
         if (!root.available || !isLowAndNotCharging) return;
+        if (root.percentage <= Config.options.battery.critical / 100) return; // that one says it
         Quickshell.execDetached([
             "notify-send", 
             Translation.tr("Battery low"),

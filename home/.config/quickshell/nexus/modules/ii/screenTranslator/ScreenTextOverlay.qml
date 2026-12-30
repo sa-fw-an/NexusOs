@@ -197,6 +197,7 @@ Item {
         width: root.windowWidth
         height: root.windowHeight
         source: Qt.resolvedUrl(root.screenshotPath)
+        cache: false // the name is the same each time
         visible: false
     }
 
@@ -300,7 +301,7 @@ Item {
                     runSequence([ //
                         [ //
                             "bash", "-c", //
-                            `exec 9>'${StringUtils.shellSingleQuoteEscape(lock)}'; flock 9; magick '${StringUtils.shellSingleQuoteEscape(root.screenshotPath)}' +repage -crop ${Math.max(...xs) - left}x${Math.max(...ys) - top}+${left}+${top} png:- | '${StringUtils.shellSingleQuoteEscape(root.textColorDetectionScriptPath)}'`
+                            `exec 9>'${StringUtils.shellSingleQuoteEscape(lock)}'; flock 9; magick '${StringUtils.shellSingleQuoteEscape(root.screenshotPath)}' +repage -crop ${Math.round(Math.max(...xs) - left)}x${Math.round(Math.max(...ys) - top)}+${Math.round(left)}+${Math.round(top)} png:- | '${StringUtils.shellSingleQuoteEscape(root.textColorDetectionScriptPath)}'`
                         ],
                         (out => {
                             // keep the default colours when the detector fails (no JSON on stdout)

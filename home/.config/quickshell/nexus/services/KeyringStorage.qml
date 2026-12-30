@@ -14,6 +14,7 @@ Singleton {
     id: root
 
     signal dataChanged()
+    signal unread() // asked, and there was no answer: locked, or it could not be read
 
     property bool loaded: false
     property var keyringData: ({})
@@ -22,11 +23,6 @@ Singleton {
         "application": "nexusos",
         "explanation": Translation.tr("For storing API keys and other sensitive information"),
     }
-    property var propertiesAsArgs: Object.keys(root.properties).reduce(
-        function(arr, key) {
-            return arr.concat([key, root.properties[key]]);
-        }, []
-    )
     property string keyringLabel: Translation.tr("%1 Safe Storage").arg("NexusOS")
 
     // Changes that are not in the keyring yet: [path, value]. Each one goes into what the keyring holds at that moment,
@@ -83,8 +79,10 @@ Singleton {
         if (!data) {
             console.error("[KeyringStorage] The entry could not be read, code " + code + ". Nothing is written.");
             if (changes.length > 0 && root.loaded) root.keyringData = root.queued.reduce((d, c) => root.withField(d, c[0], c[1]), root.stored);
+            if (changes.length > 0) root.dataChanged(); // the refused value is gone again
             if (changes.length > 0) root.refused(code === 2 ? Translation.tr("The keyring is locked. Unlock it, then enter the key again.")
                                                             : Translation.tr("The keyring could not be read. The keys in it were not changed."));
+            root.unread();
             root.next();
             return;
         }
@@ -104,10 +102,9 @@ Singleton {
     Process {
         id: saveData
         property var sent: ({})
-        command: [
-            "secret-tool", "store", "--label=" + keyringLabel,
-            ...propertiesAsArgs,
-        ]
+        // Another "explanation" (the language was changed) would make a second entry beside the old one: the one that is there keeps its own
+        command: ["bash", "-c", `was=$(secret-tool search application "$2" 2>&1 </dev/null | sed -n 's/^attribute\\.explanation = //p' | head -n 1)
+exec secret-tool store --label="$1" application "$2" explanation "\${was:-$3}"`, "store", root.keyringLabel, root.properties.application, root.properties.explanation]
         onRunningChanged: {
             if (saveData.running) {
                 saveData.sent = root.keyringData;
@@ -119,6 +116,7 @@ Singleton {
         onExited: exitCode => {
             if (exitCode === 0) root.stored = saveData.sent;
             else root.keyringData = root.queued.reduce((d, c) => root.withField(d, c[0], c[1]), root.stored);
+            if (exitCode !== 0) root.dataChanged();
             if (exitCode !== 0) root.refused(Translation.tr("The keyring did not accept it. Enter the key again."));
             root.next();
         }

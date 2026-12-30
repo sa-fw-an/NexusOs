@@ -33,7 +33,7 @@ Singleton {
     */
     function requestRender(expression) {
         // 1. Hash it and initialize necessary variables
-        const hash = Qt.md5(expression)
+        const hash = Qt.md5(`${expression}\n${Appearance.colors.colOnLayer1}\n${Appearance.font.pixelSize.normal}`) // both are in the picture: another theme needs another one
         const imagePath = `${latexOutputPath}/${hash}.svg`
         
         // 2. Check if the hash is already processed
@@ -59,7 +59,7 @@ Singleton {
             required property string output
             required property string expression
             running: true
-            command: ["bash", "-c", 'cd "$1" 2>/dev/null && exec "./$2" "${@:3}"', "latex", root.microtexBinaryDir, root.microtexBinaryName,
+            command: ["timeout", "-k", "2", "20", "bash", "-c", 'cd "$1" 2>/dev/null && exec "./$2" "${@:3}"', "latex", root.microtexBinaryDir, root.microtexBinaryName,
                 "-headless", `-input=${proc.expression}`, `-output=${proc.output}`, `-textsize=${Appearance.font.pixelSize.normal}`,
                 `-padding=${root.renderPadding}`, `-foreground=${Appearance.colors.colOnLayer1}`, "-maxwidth=0.85"]
             onExited: exitCode => {

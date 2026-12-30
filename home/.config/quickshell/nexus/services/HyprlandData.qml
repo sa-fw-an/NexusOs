@@ -117,13 +117,16 @@ Singleton {
         for (const k in parts) d[k] = true;
         if (kind !== 1) root.titleOnly = false;
         if (!flushTimer.running) {
-            flushTimer.interval = root.titleOnly ? 250 : 50;
+            // a title that changes all the time (a terminal at work) is not worth four questions a second to a dark screen
+            flushTimer.interval = root.titleOnly ? (root.screensOn ? 250 : 10000) : 50;
             flushTimer.start();
         } else if (kind !== 1 && flushTimer.interval > 50) {
             flushTimer.interval = 50;
             flushTimer.restart();
         }
     }
+
+    onScreensOnChanged: if (root.screensOn && flushTimer.running) { flushTimer.interval = 50; flushTimer.restart(); }
 
     function route(n, data) {
         if (n.endsWith("v2")) n = n.slice(0, -2);
@@ -367,11 +370,16 @@ Singleton {
             root.socketFailed("timeout", fetch.parts);
         }
     }
+    Timer { // three failures in a row can be one busy moment: not a reason to start five programs per change for the rest of the session
+        running: !root.useSocket && root.socketPath !== ""
+        interval: 300000
+        onTriggered: { root.socketFailures = 2; root.useSocket = true; }
+    }
     function socketFailed(why, parts) {
         root.socketFailures++;
         console.warn("[HyprlandData] socket query failed:", why, `(${root.socketFailures})`);
         if (root.socketFailures >= 3) {
-            console.warn("[HyprlandData] using hyprctl processes from now on");
+            console.warn("[HyprlandData] using hyprctl processes for five minutes");
             root.useSocket = false;
         }
         root.fallbackRequest(parts);
@@ -393,7 +401,7 @@ Singleton {
 
     Process {
         id: getClients
-        command: ["hyprctl", "clients", "-j"]
+        command: ["timeout", "5", "hyprctl", "clients", "-j"]
         stdout: StdioCollector {
             id: clientsCollector
             onStreamFinished: root.ingest("clients", clientsCollector.text)
@@ -402,7 +410,7 @@ Singleton {
 
     Process {
         id: getMonitors
-        command: ["hyprctl", "monitors", "-j"]
+        command: ["timeout", "5", "hyprctl", "monitors", "-j"]
         stdout: StdioCollector {
             id: monitorsCollector
             onStreamFinished: root.ingest("monitors", monitorsCollector.text)
@@ -411,7 +419,7 @@ Singleton {
 
     Process {
         id: getLayers
-        command: ["hyprctl", "layers", "-j"]
+        command: ["timeout", "5", "hyprctl", "layers", "-j"]
         stdout: StdioCollector {
             id: layersCollector
             onStreamFinished: root.ingest("layers", layersCollector.text)
@@ -420,7 +428,7 @@ Singleton {
 
     Process {
         id: getWorkspaces
-        command: ["hyprctl", "workspaces", "-j"]
+        command: ["timeout", "5", "hyprctl", "workspaces", "-j"]
         stdout: StdioCollector {
             id: workspacesCollector
             onStreamFinished: root.ingest("workspaces", workspacesCollector.text)
@@ -429,7 +437,7 @@ Singleton {
 
     Process {
         id: getActiveWorkspace
-        command: ["hyprctl", "activeworkspace", "-j"]
+        command: ["timeout", "5", "hyprctl", "activeworkspace", "-j"]
         stdout: StdioCollector {
             id: activeWorkspaceCollector
             onStreamFinished: root.ingest("activeworkspace", activeWorkspaceCollector.text)

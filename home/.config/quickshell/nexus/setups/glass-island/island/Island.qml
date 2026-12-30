@@ -51,6 +51,7 @@ PanelWindow {
         function onAsked(name, p) { if (name === win.screen?.name) win.show(p); }
         function onFlipped(name, p) { if (name === win.screen?.name) win.flip(p); }
     }
+    Connections { target: MediaIsland; function onPageClosed() { if (win.page === "media") win.show(""); } }
     Connections { target: GlobalFocusGrab; function onDismissed() { win.page = ""; } }
     Connections { target: Dashboard; function onOpenChanged() { if (Dashboard.open) win.show(""); } }
     Component.onCompleted: GlobalFocusGrab.addPersistent(win)

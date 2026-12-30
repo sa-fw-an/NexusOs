@@ -22,7 +22,8 @@ const FINE = {
     "nexus/modules/ii/guide/Guide.qml": ["a.shortcut", "a.event"],                                                       // the list of the guide itself
     "nexus/modules/ii/openWith/OpenWithWindow.qml": ['root.title.replace(/[^A-Za-z0-9 ]/g, ".")'],
     "nexus/modules/ii/regionSelector/RegionSelection.qml": ['Qt.formatDateTime(new Date(Date.now() + wait * 1000), "yyyy-MM-dd_HH.mm.ss")'],
-    "nexus/modules/ii/screenTranslator/ScreenTextOverlay.qml": ["root.screenshotPath", "ti.unscaledWidth", "ti.unscaledHeight", "ti.unscaledX", "ti.unscaledY"].map(v => `StringUtils.shellSingleQuoteEscape(${v})`), // our own picture, numbers
+    "nexus/modules/ii/screenTranslator/ScreenTextOverlay.qml": ["root.screenshotPath", "ti.unscaledWidth", "ti.unscaledHeight", "ti.unscaledX", "ti.unscaledY", "lock", "root.textColorDetectionScriptPath"].map(v => `StringUtils.shellSingleQuoteEscape(${v})`) // our own picture and files
+        .concat(["Math.max(...xs) - left", "Math.max(...ys) - top", "left", "top"].map(v => `Math.round(${v})`)), // numbers
     "nexus/modules/ii/sidebarLeft/AiChat.qml": ["Cliphist.cliphistBinary"],
     "nexus/modules/settings/ThemeConfig.qml": ["args"],                                                                  // names of the palettes, a colour
     "nexus/services/Ai.qml": ['`${Directories.scriptPath}/ai/show-installed-ollama-models.sh`.replace(/file:\\/\\//, "")'],

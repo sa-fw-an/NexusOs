@@ -200,7 +200,7 @@ Singleton {
 
     property bool keyringAsked: false
     function askKeyring(byUser: bool): void {
-        if (KeyringStorage.loaded || unlocked.running) return;
+        if (KeyringStorage.loaded || unlocked.running && !byUser) return;
         // the first time as everybody does; later only when it is open, so that no password window comes up by itself
         if (byUser || !root.keyringAsked) KeyringStorage.fetchKeyringData();
         else if (Date.now() - root.keyringLooked > root.again) { root.keyringLooked = Date.now(); unlocked.running = true; }
@@ -313,8 +313,10 @@ Singleton {
     Timer { id: waitEnd; interval: 60000; onTriggered: { const w = root.waiting; root.waiting = null; w?.no(); } }
     function withKeyring(go: var, no: var): void {
         if (KeyringStorage.loaded) { go(); return; }
+        const before = root.waiting;
         root.waiting = { go: go, no: no };
         waitEnd.restart();
+        before?.no(); // there is room for one: the page of the one before must not wait for ever
         root.askKeyring(true);
     }
     function freeTint(): string { return root.tints.find(t => !root.sources.some(s => s.color === t.id))?.id ?? "accent"; }
@@ -380,6 +382,8 @@ Singleton {
         root.told = t;
         toldFile.setText(JSON.stringify(t));
         for (const e of news.slice(0, 5)) root.tell(e, now);
+        const rest = news.slice(5).map(e => `${root.clock(e.start)} ${e.title}`.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"));
+        if (rest.length > 0) Quickshell.execDetached(["notify-send", "-a", Translation.tr("Calendar"), "-i", "x-office-calendar", "--", Translation.tr("More events: %1").arg(rest.length), rest.join("\n")]);
     }
     function tell(e: var, now: real): void {
         const min = Math.round((e.start - now) / 60000);

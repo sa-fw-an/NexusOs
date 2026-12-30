@@ -61,15 +61,16 @@ GCloudApi {
 
         seq.push([
             "bash", "-c",
-            `curl -s --connect-timeout 10 --max-time 90 -X POST \
+            `exec curl -s --connect-timeout 10 --max-time 90 -X POST \
 -H @<(printf 'Authorization: Bearer %s\\n' "$GCLOUD_TOKEN") \
 -H "x-goog-user-project: ${GoogleCloud.projectId}" \
 -H "Content-Type: application/json" \
 https://vision.googleapis.com/v1/images:annotate \
--d @'${payloadFilePath}'; rm -f -- '${imageBase64FilePath}' '${payloadFilePath}'` // the picture shows the screen
+-d @'${payloadFilePath}'`
         ]);
 
         seq.push((out) => {
+            root.removeFiles();
             root.handleApiOutput(out);
         });
 

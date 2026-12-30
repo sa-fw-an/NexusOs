@@ -44,6 +44,7 @@ Page {
         Time { text: root.clock(seek.held >= 0 ? seek.held * MediaService.length : MediaService.position) }
         Track {
             id: seek
+            name: Tr.t("Position")
             Layout.fillWidth: true
             thickness: 4
             fill: Theme.indicator

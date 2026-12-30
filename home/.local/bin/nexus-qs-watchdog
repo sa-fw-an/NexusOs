@@ -139,8 +139,8 @@ restart_qs() {
         log "ACTION relaunched via hyprctl dispatch exec_cmd"
     else
         log "ACTION hyprctl dispatch failed; launching directly"
-        # a unit of its own: started from here it would live under the limits of this service (64 MB, half a processor)
-        systemd-run --user --quiet --collect -E HYPRLAND_INSTANCE_SIGNATURE="$HYPRLAND_INSTANCE_SIGNATURE" -E WAYLAND_DISPLAY="$WAYLAND_DISPLAY" \
+        # a unit of its own: started from here it would live under the limits of this service (64 MB, half a processor); the apps it opened outlive it
+        systemd-run --user --quiet --collect -p KillMode=process -E PATH="$PATH" -E HYPRLAND_INSTANCE_SIGNATURE="$HYPRLAND_INSTANCE_SIGNATURE" -E WAYLAND_DISPLAY="$WAYLAND_DISPLAY" \
             bash -c "exec $RUN" >/dev/null 2>&1 7>&- || setsid -f bash -c "exec $RUN" >/dev/null 2>&1 < /dev/null 7>&-
     fi
     [ -n "$dir" ] && [ -d "$dir" ] && systemd-run --user --quiet --collect --no-block -p RuntimeMaxSec=60 -p Nice=19 \

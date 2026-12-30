@@ -26,8 +26,13 @@ Singleton {
     property string sunTo: ""   // sunrise, "HH:mm"
     property string from: (root.schedule === "sun" && root.sunFrom !== "") ? root.sunFrom : (Config.options?.light?.night?.from ?? "19:00")
     property string to: (root.schedule === "sun" && root.sunTo !== "") ? root.sunTo : (Config.options?.light?.night?.to ?? "06:30")
+    property int sunOffset: 0   // of the time zone the place was read for
     function updateSun() {
         if (root.schedule !== "sun" || isNaN(root.sunLat)) return;
+        if (new Date().getTimezoneOffset() !== root.sunOffset) { // on a journey: another place, then again
+            root.sunOffset = new Date().getTimezoneOffset(); // before the answer: UTC has no place, the last one stays
+            sunTzProc.running = true;
+        }
         const s = Sun.sunTimes(new Date(), root.sunLat, root.sunLon);
         root.sunFrom = s ? Sun.hhmm(s.sunset) : "";
         root.sunTo = s ? Sun.hhmm(s.sunrise) : "";
@@ -49,6 +54,7 @@ Singleton {
                 if (!c) return;
                 root.sunLat = c.lat;
                 root.sunLon = c.lon;
+                root.sunOffset = new Date().getTimezoneOffset();
                 root.updateSun();
             }
         }
@@ -198,12 +204,9 @@ hyprctl hyprsunset temperature 2>/dev/null`, "nightlight"].concat(values);
     }
 
     function toggleTemperature(active = undefined) {
-        if (root.manualActive === undefined) {
-            root.manualActive = root.temperatureActive;
-        }
         root.manualActiveAt = Date.now();
-
-        root.manualActive = active !== undefined ? active : !root.manualActive;
+        // from what the switch shows: after a failed "on" the next click tries "on" again
+        root.manualActive = active !== undefined ? active : !root.temperatureActive;
         root.asked = true;
         if (root.manualActive) {
             root.enableTemperature();

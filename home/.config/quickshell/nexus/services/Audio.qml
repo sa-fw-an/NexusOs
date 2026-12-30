@@ -114,7 +114,7 @@ Singleton {
 
     // Internals
     PwObjectTracker {
-        objects: [sink, source]
+        objects: [root.sink, root.source]
     }
 
     // another device has a volume of its own: not a jump from the one before
@@ -124,12 +124,16 @@ Singleton {
     }
     Connections { // Protection against sudden volume changes
         id: protection
-        target: sink?.audio ?? null
+        target: root.sink?.audio ?? null
         property bool lastReady: false
         property real lastVolume: 0
         function onVolumeChanged() {
-            if (!Config.options.audio.protection.enable) return;
-            const newVolume = sink.audio.volume;
+            const newVolume = root.sink.audio.volume;
+            if (!Config.options.audio.protection.enable) { // followed all the same: switched on later, it must not go back to a volume of long ago
+                lastReady = !isNaN(newVolume);
+                lastVolume = lastReady ? newVolume : 0;
+                return;
+            }
             // when resuming from suspend, we should not write volume to avoid pipewire volume reset issues
             if (isNaN(newVolume) || newVolume === undefined || newVolume === null) {
                 lastReady = false;
@@ -145,36 +149,20 @@ Singleton {
             const maxAllowed = Config.options.audio.protection.maxAllowed / 100;
 
             if (newVolume - lastVolume > maxAllowedIncrease) {
-                sink.audio.volume = lastVolume;
+                root.sink.audio.volume = lastVolume;
                 root.sinkProtectionTriggered(Translation.tr("Illegal increment"));
             } else if (newVolume > maxAllowed || newVolume > root.hardMaxValue) {
                 root.sinkProtectionTriggered(Translation.tr("Exceeded max allowed"));
-                sink.audio.volume = Math.min(lastVolume, maxAllowed);
+                root.sink.audio.volume = Math.min(lastVolume, maxAllowed);
             }
-            lastVolume = sink.audio.volume;
+            lastVolume = root.sink.audio.volume;
         }
     }
 
     function playSystemSound(soundName) {
-        const ogaPath = `/usr/share/sounds/${root.audioTheme}/stereo/${soundName}.oga`;
-        const oggPath = `/usr/share/sounds/${root.audioTheme}/stereo/${soundName}.ogg`;
-
-        // Try playing .oga first
-        let command = [
-            "ffplay",
-            "-nodisp",
-            "-autoexit",
-            ogaPath
-        ];
-        Quickshell.execDetached(command);
-
-        // Also try playing .ogg (ffplay will just fail silently if file doesn't exist)
-        command = [
-            "ffplay",
-            "-nodisp",
-            "-autoexit",
-            oggPath
-        ];
-        Quickshell.execDetached(command);
+        // one file: a theme may have both kinds. What the theme lacks comes from the standard one, as the sound theme specification says
+        Quickshell.execDetached(["bash", "-c", `for t in "$1" freedesktop; do for e in oga ogg wav; do
+f="/usr/share/sounds/$t/stereo/$2.$e"; [ -f "$f" ] && exec ffplay -nodisp -autoexit -loglevel error "$f"
+done; done`, "sound", root.audioTheme, soundName]);
     }
 }

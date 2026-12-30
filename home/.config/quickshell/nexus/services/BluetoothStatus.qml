@@ -82,6 +82,7 @@ Singleton {
     property var pairTarget: null
     function pair(d) {
         root.pairTarget = d;
+        distrust.wasTrusted = d.trusted;
         d.trusted = true;
         d.pair();
     }
@@ -92,9 +93,18 @@ Singleton {
     }
     function pairEnd() {
         const d = root.pairTarget;
-        if (d.pairing) return;
+        if (!d || d.pairing) return;
         root.pairTarget = null;
+        if (!d.paired && !distrust.wasTrusted) { distrust.device = d; distrust.restart(); }
         if (d.paired && !d.connected) d.connect();
+    }
+    // The pairing failed or was refused: such a device must not be allowed to connect without asking from now on
+    Timer {
+        id: distrust
+        property BluetoothDevice device: null
+        property bool wasTrusted: false
+        interval: 2000 // "paired" may arrive a little later than the end of the pairing
+        onTriggered: if (distrust.device && !distrust.device.paired && root.pairTarget !== distrust.device) distrust.device.trusted = false
     }
     property list<var> friendlyDeviceList: [
         ...connectedDevices,

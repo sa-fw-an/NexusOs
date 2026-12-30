@@ -26,14 +26,13 @@ Column {
 
     Repeater {
         model: ScriptModel {
-            values: TasksService.open.slice(0, root.most)
-            objectProp: "id"
+            values: TasksService.open.slice(0, root.most).map(card => card.id) // ids: with new objects ScriptModel gives rows each other's card
         }
 
         Item {
             id: row
 
-            required property var modelData
+            required property string modelData
 
             width: root.width
             height: 18
@@ -63,7 +62,7 @@ Column {
                     anchors.margins: -4
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: TasksService.finish(row.modelData.id)
+                    onClicked: TasksService.finish(row.modelData)
                 }
             }
 
@@ -73,7 +72,7 @@ Column {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
-                text: row.modelData.text
+                text: TasksService.open.find(card => card.id === row.modelData)?.text ?? ""
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeSmall

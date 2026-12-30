@@ -55,6 +55,7 @@ Item {
         }
     }
     Connections { target: Wallpapers.folderModel; function onCountChanged() { Qt.callLater(root.locateCurrent); } }
+    Connections { target: Wallpapers; function onDirectoryChanged() { if (root.visited) Wallpapers.generateThumbnail("large"); } }
     // the page is built ahead and kept: each visit starts here, and its end puts the search and the preview away
     readonly property bool visited: Dashboard.open && Dashboard.tab === "wallpapers"
     onVisitedChanged: root.visited ? root.begin() : root.end()
@@ -284,13 +285,22 @@ Item {
                     border.width: 1
                     border.color: Appearance.colors.colCardBorder
                     ThumbnailImage {
+                        id: thumb
                         anchors.fill: parent
+                        cache: false // a picture that was replaced keeps its thumbnail's name
                         visible: !cell.fileIsDir
                         generateThumbnail: false
                         sourcePath: cell.fileIsDir ? "" : cell.filePath
                         sourceSize.width: 256
                         sourceSize.height: 256
                         fillMode: Image.PreserveAspectCrop
+                        function look() { thumb.source = ""; thumb.source = Qt.binding(() => thumb.thumbnailPath); }
+                        Connections { // made while the page is open
+                            target: Wallpapers
+                            enabled: !cell.fileIsDir
+                            function onThumbnailGenerated(directory) { if (thumb.status === Image.Error && FileUtils.parentDirectory(thumb.sourcePath) === FileUtils.trimFileProtocol(directory)) thumb.look(); }
+                            function onThumbnailGeneratedFile(filePath) { if (FileUtils.trimFileProtocol(thumb.sourcePath) === filePath) thumb.look(); }
+                        }
                     }
                     ColumnLayout { // folder tile
                         anchors.centerIn: parent

@@ -29,11 +29,13 @@ Singleton {
 
     signal responseFinished()
 
-    property string systemPrompt: {
+    // made when a question is sent: as a binding it was worked out again every minute and with every window that got the focus
+    function systemPrompt(): string {
         let prompt = Config.options?.ai?.systemPrompt ?? "";
-        for (let key in root.promptSubstitutions) {
+        const words = root.promptSubstitutions();
+        for (let key in words) {
             // QML/JS doesn't support replaceAll, so use split/join
-            prompt = prompt.split(key).join(root.promptSubstitutions[key]);
+            prompt = prompt.split(key).join(words[key]);
         }
         return prompt;
     }
@@ -70,11 +72,13 @@ Singleton {
     property list<var> promptFiles: [...defaultPrompts, ...userPrompts]
     property list<var> savedChats: []
 
-    property var promptSubstitutions: {
-        "{DISTRO}": SystemInfo.distroName,
-        "{DATETIME}": `${DateTime.time}, ${DateTime.collapsedCalendarFormat}`,
-        "{WINDOWCLASS}": ToplevelManager.activeToplevel?.appId ?? "Unknown",
-        "{DE}": `${SystemInfo.desktopEnvironment} (${SystemInfo.windowingSystem})` 
+    function promptSubstitutions(): var {
+        return {
+            "{DISTRO}": SystemInfo.distroName,
+            "{DATETIME}": `${DateTime.time}, ${DateTime.collapsedCalendarFormat}`,
+            "{WINDOWCLASS}": ToplevelManager.activeToplevel?.appId ?? "Unknown",
+            "{DE}": `${SystemInfo.desktopEnvironment} (${SystemInfo.windowingSystem})`
+        };
     }
 
     // Gemini: https://ai.google.dev/gemini-api/docs/function-calling
@@ -309,6 +313,7 @@ Singleton {
 
     function addUserModels() {
         (Config?.options.ai?.extraModels ?? []).forEach(model => {
+            if (typeof model?.model !== "string") { console.warn("[AI] an entry of ai.extraModels has no `model`"); return; } // the others still count
             const safeModelName = root.safeModelName(model["model"]);
             root.addModel(safeModelName, model)
         });
@@ -352,9 +357,11 @@ Singleton {
     }
 
     function addModel(modelName, data) {
+        const before = root.addedModels[modelName];
         root.addedModels = Object.assign({}, root.addedModels, {
             [modelName]: aiModelComponent.createObject(this, data)
         });
+        before?.destroy(1000);
     }
 
     Process {
@@ -431,8 +438,15 @@ Singleton {
     FileView {
         id: promptLoader
         watchChanges: false;
+        property bool asked: false
+        onLoadFailed: {
+            if (!promptLoader.asked) return;
+            promptLoader.asked = false;
+            root.addMessage(Translation.tr("The prompt file %1 can't be read.").arg(`\`${CF.FileUtils.trimFileProtocol(promptLoader.path)}\``), root.interfaceRole);
+        }
         onLoadedChanged: {
             if (!promptLoader.loaded) return;
+            promptLoader.asked = false;
             Config.options.ai.systemPrompt = promptLoader.text();
             root.addMessage(Translation.tr("Loaded the following system prompt\n\n---\n\n%1").arg(Config.options.ai.systemPrompt), root.interfaceRole);
         }
@@ -444,7 +458,8 @@ Singleton {
 
     function loadPrompt(filePath) {
         promptLoader.path = "" // Unload
-        promptLoader.path = filePath; // Load
+        promptLoader.asked = true;
+        promptLoader.path = CF.FileUtils.expandHome(filePath); // Load
         promptLoader.reload();
     }
 
@@ -458,17 +473,30 @@ Singleton {
             "done": true,
             "saved": saved,
         });
-        const id = idForMessage(aiMessage);
+        root.append(aiMessage);
+    }
+    function append(message) { // the message first: the list on screen looks it up as soon as its id is there
+        const id = idForMessage(message);
+        root.messageByID[id] = message;
         root.messageIDs = [...root.messageIDs, id];
-        root.messageByID[id] = aiMessage;
+    }
+    function inChat(message): bool { return root.messageIDs.some(id => root.messageByID[id] === message); }
+    // A message that left the chat is let go. One that a program still writes into goes when that has ended.
+    function release(message) {
+        if (!message || message === requester.message && requester.running || message === commandExecutionProc.message && commandExecutionProc.running) return;
+        message.destroy(2000); // its row is still going away
     }
 
     function removeMessage(index) {
         if (index < 0 || index >= messageIDs.length) return;
-        const id = root.messageIDs[index];
+        const id = root.messageIDs[index], message = root.messageByID[id];
         root.messageIDs.splice(index, 1);
         root.messageIDs = [...root.messageIDs];
         delete root.messageByID[id];
+        // the question that waits for the key was taken back
+        if (message?.role === "user" && !root.messageIDs.slice(index).some(i => root.messageByID[i]?.role === "user")) requester.waitsForKey = false;
+        if (message && message === requester.message && requester.running && !message.done) requester.running = false; // nobody waits for the rest
+        root.release(message);
     }
 
     function addApiKeyAdvice(model) {
@@ -534,6 +562,7 @@ Singleton {
 
     // The chosen model can go away: removed from Ollama or from the config, or online models were switched off
     function sayModelMissing() {
+        getOllamaModels.running = true; // it may only have been started after the desktop: then the next try finds it
         root.addMessage(root.modelList.length === 0 ? Translation.tr("There is no model to ask. Add one in Ollama, or allow online models in Settings.")
             : Translation.tr("The model %1 is not available any more. Choose another one with the %2 command.").arg(`\`${root.currentModelId}\``).arg("/model"), Ai.interfaceRole);
     }
@@ -574,9 +603,14 @@ Singleton {
     }
 
     function clearMessages() {
-        requester.again = false; // the question that waits is gone too
+        requester.again = requester.waitsForKey = false; // the question that waits is gone too
+        root.toolForNow = "";
+        root.postResponseHook = null;
+        const gone = root.messageIDs.map(id => root.messageByID[id]);
         root.messageIDs = [];
         root.messageByID = ({});
+        if (requester.running) requester.running = false; // nobody waits for this answer any more
+        gone.forEach(root.release);
         root.tokenCount.input = -1;
         root.tokenCount.output = -1;
         root.tokenCount.total = -1;
@@ -593,6 +627,7 @@ Singleton {
         property AiMessageData message
         property ApiStrategy currentStrategy
         property bool again: false // a question that came while this answer was still arriving
+        property bool waitsForKey: false // a question that came before the keyring was read
 
         function markDone() {
             requester.message.done = true;
@@ -612,26 +647,42 @@ Singleton {
             const model = models[currentModelId];
             if (!model) { root.sayModelMissing(); return; }
             if (root.onlineRefused(model)) return; // also a model that was chosen earlier
+            if (!root.tools[model.api_format]) {
+                root.addMessage(Translation.tr("The model %1 has an unknown API format: %2").arg(model.name).arg(`\`${model.api_format}\``), root.interfaceRole);
+                return;
+            }
 
-            // Fetch API keys if needed
-            if (model?.requires_key && !KeyringStorage.loaded) KeyringStorage.fetchKeyringData();
-            
+            // Without the key the question would only be refused: it is sent when the keyring has answered
+            if (model.requires_key && !KeyringStorage.loaded) {
+                if (!requester.waitsForKey) {
+                    requester.waitsForKey = true;
+                    KeyringStorage.fetchKeyringData();
+                }
+                return;
+            }
+            requester.waitsForKey = false;
+
             requester.currentStrategy = root.currentApiStrategy;
             requester.currentStrategy.reset(); // Reset strategy state
 
             /* Put API key in environment variable */
-            if (model.requires_key) requester.environment[`${root.apiKeyEnvVarName}`] = root.apiKeys ? (root.apiKeys[model.key_id] ?? "") : ""
+            requester.environment[`${root.apiKeyEnvVarName}`] = model.requires_key ? root.apiKeys?.[model.key_id] ?? "" : "" // a model without one must not get the key of the last service
 
             /* Build endpoint, request data */
             const endpoint = root.currentApiStrategy.buildEndpoint(model);
             const messageArray = root.messageIDs.map(id => root.messageByID[id]);
             const filteredMessageArray = messageArray.filter(message => message.role !== Ai.interfaceRole);
-            const data = root.currentApiStrategy.buildRequestData(model, filteredMessageArray, root.systemPrompt, root.temperature, root.tools[model.api_format][root.currentTool], root.pendingFilePath);
+            const data = root.currentApiStrategy.buildRequestData(model, filteredMessageArray, root.systemPrompt(), root.temperature, root.tools[model.api_format][root.currentTool], root.pendingFilePath);
 
             let requestHeaders = {
                 "Content-Type": "application/json",
             }
             
+            if (root.pendingFilePath !== "" && !requester.currentStrategy.takesFiles) {
+                root.pendingFilePath = "";
+                root.addMessage(Translation.tr("The file was not sent: that only works with Gemini."), root.interfaceRole);
+            }
+
             /* Create local message object */
             requester.message = root.aiMessageComponent.createObject(root, {
                 "role": "assistant",
@@ -641,9 +692,7 @@ Singleton {
                 "thinking": true,
                 "done": false,
             });
-            const id = idForMessage(requester.message);
-            root.messageIDs = [...root.messageIDs, id];
-            root.messageByID[id] = requester.message;
+            root.append(requester.message);
 
             /* Build header string for curl */ 
             let headerString = Object.entries(requestHeaders)
@@ -668,7 +717,7 @@ Singleton {
 
             /* Create command string */
             let scriptRequestContent = ""
-            scriptRequestContent += `curl --no-buffer --connect-timeout 15 --speed-limit 1 --speed-time 600 "${endpoint}"` // a model may think for minutes before the first word
+            scriptRequestContent += `exec curl --no-buffer --connect-timeout 15 --speed-limit 1 --speed-time 600 "${endpoint}"` // a model may think for minutes before the first word. exec: stopping the script stops it too
                 + ` ${headerString}`
                 + (authHeader ? ` ${authHeader}` : "")
                 + ` --data-binary @<(printf %s '${CF.StringUtils.shellSingleQuoteEscape(JSON.stringify(data))}')` // not as an argument: every user can read those, and 128 KB is their limit
@@ -685,7 +734,7 @@ Singleton {
 
         stdout: SplitParser {
             onRead: data => {
-                if (data.length === 0) return;
+                if (data.length === 0 || !root.inChat(requester.message)) return;
                 if (requester.message.thinking) requester.message.thinking = false;
 
                 // Handle response line
@@ -718,7 +767,13 @@ Singleton {
         }
 
         onExited: (exitCode, exitStatus) => {
-            const result = requester.currentStrategy.onRequestFinished(requester.message);
+            const message = requester.message;
+            if (!root.inChat(message)) { // removed or cleared meanwhile
+                message.destroy(2000);
+                if (requester.again) Qt.callLater(() => { if (requester.again) requester.makeRequest(); });
+                return;
+            }
+            const result = requester.currentStrategy.onRequestFinished(message);
             if (exitCode !== 0 && requester.message.content === "") {
                 requester.message.content = requester.message.rawContent = Translation.tr("%1 could not be reached. Check the connection and try again.")
                     .arg(root.models[requester.message.model]?.name ?? requester.message.model);
@@ -734,6 +789,16 @@ Singleton {
                 root.addApiKeyAdvice(models[requester.message.model]);
             }
             if (requester.again) Qt.callLater(() => { if (requester.again) requester.makeRequest(); });
+        }
+    }
+
+    Connections {
+        target: KeyringStorage
+        function onLoadedChanged() { if (KeyringStorage.loaded && requester.waitsForKey) Qt.callLater(() => { if (requester.waitsForKey) requester.makeRequest(); }); }
+        function onUnread() {
+            if (!requester.waitsForKey || KeyringStorage.loaded) return;
+            requester.waitsForKey = false;
+            root.addMessage(Translation.tr("The API key can't be read: the keyring is locked or does not answer. Unlock it and ask again."), root.interfaceRole);
         }
     }
 
@@ -774,10 +839,7 @@ Singleton {
     }
 
     function addFunctionOutputMessage(name, output) {
-        const aiMessage = createFunctionOutputMessage(name, output);
-        const id = idForMessage(aiMessage);
-        root.messageIDs = [...root.messageIDs, id];
-        root.messageByID[id] = aiMessage;
+        root.append(createFunctionOutputMessage(name, output));
     }
 
     // Nothing the model asks for is done before the user allowed it. The request is kept apart from the text of the answer:
@@ -796,8 +858,12 @@ Singleton {
     }
 
     function approveCommand(message: AiMessageData) {
-        if (!message.functionPending || commandExecutionProc.running) return; // one at a time: its output goes to its own message
+        if (!message.functionPending) return;
         const request = message.request;
+        if (request.name === "run_shell_command" && commandExecutionProc.running) { // one at a time: its output goes to its own message
+            root.addMessage(Translation.tr("Another command is still running. Approve this one when it has ended."), root.interfaceRole);
+            return;
+        }
         message.functionPending = false; // User decided, no more "thinking"
         message.requestState = "allowed";
 
@@ -815,11 +881,12 @@ Singleton {
         }
 
         const responseMessage = createFunctionOutputMessage(request.name, "", false);
-        const id = idForMessage(responseMessage);
-        root.messageIDs = [...root.messageIDs, id];
-        root.messageByID[id] = responseMessage;
+        root.append(responseMessage);
 
         commandExecutionProc.message = responseMessage;
+        commandExecutionProc.lines = [];
+        commandExecutionProc.size = 0;
+        commandExecutionProc.cut = false;
         commandExecutionProc.baseMessageContent = responseMessage.content;
         commandExecutionProc.shellCommand = request.command;
         commandExecutionProc.running = true; // Start the command execution
@@ -831,25 +898,50 @@ Singleton {
         property AiMessageData message
         property string baseMessageContent: ""
         command: ["bash", "-c", `exec 2>&1\n${shellCommand}`] // what went wrong is said on stderr
+        // A command that never stops talking (yes, journalctl -f) is ended: its output would fill the memory of the desktop
+        readonly property int most: 200000
+        property var lines: []
+        property int size: 0
+        property bool cut: false
+        function showOutput() {
+            message.functionResponse = lines.map(line => line + "\n\n").join("");
+            const updatedContent = baseMessageContent + `\n\n<think>\n<tt>${message.functionResponse}</tt>\n</think>`;
+            message.rawContent = updatedContent;
+            message.content = updatedContent;
+        }
         stdout: SplitParser {
             onRead: (output) => {
-                commandExecutionProc.message.functionResponse += output + "\n\n";
-                const updatedContent = commandExecutionProc.baseMessageContent + `\n\n<think>\n<tt>${commandExecutionProc.message.functionResponse}</tt>\n</think>`;
-                commandExecutionProc.message.rawContent = updatedContent;
-                commandExecutionProc.message.content = updatedContent;
+                if (commandExecutionProc.cut) return;
+                commandExecutionProc.lines.push(output);
+                commandExecutionProc.size += output.length;
+                if (commandExecutionProc.size > commandExecutionProc.most) {
+                    commandExecutionProc.cut = true;
+                    commandExecutionProc.running = false;
+                }
+                if (!outputSoon.running) outputSoon.start(); // not for each line: the whole text is put together again
             }
         }
         onExited: (exitCode, exitStatus) => {
+            outputSoon.stop();
+            if (commandExecutionProc.lines.length > 0) commandExecutionProc.showOutput();
+            if (commandExecutionProc.cut) {
+                const much = Translation.tr("The command was stopped: it printed more than %1 characters.").arg(commandExecutionProc.most);
+                commandExecutionProc.message.functionResponse += `[[ ${much} ]]\n`;
+                commandExecutionProc.message.content += `\n\n${much}`;
+                commandExecutionProc.message.rawContent += `\n\n${much}`;
+            }
             commandExecutionProc.message.functionResponse += `[[ Command exited with code ${exitCode} (${exitStatus}) ]]\n`;
-            if (exitCode !== 0) {
+            if (exitCode !== 0 && !commandExecutionProc.cut) {
                 const failed = Translation.tr("The command failed (exit code %1).").arg(exitCode);
                 commandExecutionProc.message.content += `\n\n${failed}`;
                 commandExecutionProc.message.rawContent += `\n\n${failed}`;
             }
             // the chat may have been cleared meanwhile: then nobody waits for an answer
-            if (root.messageIDs.some(id => root.messageByID[id] === commandExecutionProc.message)) requester.makeRequest();
+            if (root.inChat(commandExecutionProc.message)) requester.makeRequest();
+            else commandExecutionProc.message.destroy(2000);
         }
     }
+    Timer { id: outputSoon; interval: 100; onTriggered: commandExecutionProc.showOutput() }
 
     function handleFunctionCall(name, args: var, message: AiMessageData) {
         if (name === "switch_to_search_mode") {
@@ -976,10 +1068,14 @@ Singleton {
             const saveData = JSON.parse(saveContent)
             if (!Array.isArray(saveData)) throw new Error("not a list of messages")
             root.clearMessages()
-            root.messageIDs = saveData.map((_, i) => {
-                return i
-            })
-            for (let i = 0; i < saveData.length; i++) root.messageByID[i] = root.messageFromJson(saveData[i]);
+            const all = {}, ids = []
+            for (const saved of saveData) { // ids of their own: with 0, 1, 2 the rows of the chat before stayed
+                const message = root.messageFromJson(saved), id = root.idForMessage(message)
+                all[id] = message
+                ids.push(id)
+            }
+            root.messageByID = all
+            root.messageIDs = ids
         } catch (e) {
             console.log("[AI] Could not load chat: ", e);
             root.addMessage(Translation.tr("There is no saved chat with the name %1, or it cannot be read.").arg(`\`${chatName.trim()}\``), root.interfaceRole);

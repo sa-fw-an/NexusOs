@@ -23,7 +23,8 @@ Item {
         if (!app) return;
         // execute() leaves out "Terminal=true": an app for the terminal (btop, micro) ended at once, unseen
         if (app.runInTerminal) Act.launch(["xdg-terminal-exec"].concat(app.command), Translation.tr("Couldn't open %1").arg(app.name));
-        else app.execute();
+        else if (app.workingDirectory || app.command.length === 0) app.execute();
+        else Act.launch(app.command, Translation.tr("Couldn't open %1").arg(app.name)); // execute() says nothing when the program is not there
         Dashboard.hide();
     }
     Field { id: search; width: parent.width; hint: Translation.tr("Search apps"); onAccepted: root.launch(root.found[0]); onDown: if (grid.count > 0) { grid.currentIndex = 0; grid.forceActiveFocus(); } }

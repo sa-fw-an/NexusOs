@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Recent files and places as JSON, for the Dashboard's Pins tab: files opened lately (recently-used.xbel, which GTK and
 Qt apps write) and files changed lately in the home folders. Hidden files and build folders are left out."""
-import json, os, re, time, urllib.parse
+import collections, json, os, re, time, urllib.parse
 import xml.etree.ElementTree as ET
 from datetime import datetime
 
@@ -32,7 +32,11 @@ def note(path, at):
         found[path] = at
 
 
-def walk(folder, depth):
+# all folders level by level: one after the other, a big Documents folder used up the time and Downloads was never looked at
+waiting = collections.deque([(HOME, 0)] + [(f, 3) for f in FOLDERS.values()])
+
+
+def look(folder, depth):
     try:
         entries = list(os.scandir(folder))
     except OSError:
@@ -44,14 +48,13 @@ def walk(folder, depth):
             if e.is_file():
                 note(e.path, e.stat().st_mtime)
             elif depth > 0 and e.is_dir(follow_symlinks=False) and e.name not in SKIP:
-                walk(e.path, depth - 1)
+                waiting.append((e.path, depth - 1))
         except OSError:
             pass
 
 
-walk(HOME, 0)
-for f in FOLDERS.values():
-    walk(f, 3)
+while waiting and time.monotonic() <= stop:
+    look(*waiting.popleft())
 try:
     marks = list(ET.parse(os.path.join(HOME, ".local/share/recently-used.xbel")).getroot().iter("bookmark"))
 except (OSError, ET.ParseError):

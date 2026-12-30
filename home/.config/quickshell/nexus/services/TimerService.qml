@@ -122,6 +122,8 @@ Singleton {
     // Stopwatch
     function refreshStopwatch() {  // Stopwatch stores time in 10ms
         // The clock was set back: go on from the time shown last, not below zero
+        // Nothing shown since the start of the shell: the clock may only be late (no network yet), the start stays
+        if (Persistent.states.timer.stopwatch.start > getCurrentTimeIn10ms() && stopwatchTime <= 0) return;
         if (Persistent.states.timer.stopwatch.start > getCurrentTimeIn10ms()) Persistent.states.timer.stopwatch.start = getCurrentTimeIn10ms() - stopwatchTime;
         stopwatchTime = getCurrentTimeIn10ms() - stopwatchStart;
     }

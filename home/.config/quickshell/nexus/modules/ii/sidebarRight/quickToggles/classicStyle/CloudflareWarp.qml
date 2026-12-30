@@ -99,7 +99,7 @@ QuickToggleButton {
                 if (warpStatusCollector.text.length > 0) {
                     root.visible = true
                 }
-                root.unregistered = warpStatusCollector.text.includes("Unable")
+                root.unregistered = /registration missing|missing registration/i.test(warpStatusCollector.text) // not "Unable" alone: it says that without a network too
                 if (root.unregistered) {
                     root.toggled = false
                 } else if (warpStatusCollector.text.includes("Connected")) {

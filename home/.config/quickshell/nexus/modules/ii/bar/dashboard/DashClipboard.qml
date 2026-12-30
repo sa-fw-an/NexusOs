@@ -38,21 +38,23 @@ Item {
     readonly property var words: root.all.filter(e => !e.picture && (root.query === "" || e.text.toLowerCase().includes(root.query)))
     readonly property var pictures: root.all.filter(e => e.picture)
     readonly property string thumbs: `${Quickshell.env("HOME")}/.cache/nexus/clip-thumbs-288`
-    property var made: ({}) // id -> true: made while the page was here, so its Image has to look again
+    property var made: ({}) // id -> true: its small picture is there
+    readonly property string thumbScript: 'd="$1"; shift; mkdir -p "$d" || exit 1; for i; do [ -s "$d/$i.png" ] && { echo "$i"; continue; }; '
+        + 'cliphist decode "$i" 2>/dev/null | nice -n 19 magick "-[0]" -thumbnail "288x288>" "png:$d/$i.new" 2>/dev/null && mv -f "$d/$i.new" "$d/$i.png" && echo "$i"; rm -f "$d/$i.new"; done; '
+        + 'for f in "$d"/*.png; do n=${f##*/}; n=${n%.png}; case $n in ""|*[!0-9]*) continue;; esac; [ "$n" -lt "$1" ] || continue; case " $* " in *" $n "*) ;; *) rm -f "$f";; esac; done'
     function makeThumbs() {
         if (root.pictures.length === 0) return;
         if (thumbProc.running) { thumbProc.again = true; return; }
-        thumbProc.command = ["sh", "-c", thumbProc.script, "sh", root.thumbs].concat(root.pictures.map(p => p.id));
+        thumbProc.command = ["sh", "-c", root.thumbScript, "sh", root.thumbs].concat(root.pictures.map(p => p.id));
         thumbProc.running = true;
     }
 
     Process { // small pictures, as Spotlight makes them; one that is there is kept, one whose entry is gone goes too (a higher number is a newer copy)
         id: thumbProc
         property bool again: false
-        readonly property string script: 'd="$1"; shift; mkdir -p "$d" || exit 1; for i; do [ -s "$d/$i.png" ] && continue; '
-            + 'cliphist decode "$i" 2>/dev/null | nice -n 19 magick "-[0]" -thumbnail "288x288>" "png:$d/$i.new" 2>/dev/null && mv -f "$d/$i.new" "$d/$i.png" && echo "$i"; rm -f "$d/$i.new"; done; '
-            + 'for f in "$d"/*.png; do n=${f##*/}; n=${n%.png}; case $n in ""|*[!0-9]*) continue;; esac; [ "$n" -lt "$1" ] || continue; case " $* " in *" $n "*) ;; *) rm -f "$f";; esac; done'
-        stdout: SplitParser { onRead: id => root.made = Object.assign({}, root.made, { [id]: true }) }
+        property var fresh: ({}) // together: a history can hold hundreds of pictures, and each change of `made` copies it and asks every picture again
+        function show() { root.made = Object.assign({}, root.made, thumbProc.fresh); thumbProc.fresh = {}; }
+        stdout: SplitParser { onRead: id => { if (!root.made[id]) { thumbProc.fresh[id] = true; Qt.callLater(thumbProc.show); } }}
         onExited: if (thumbProc.again) { thumbProc.again = false; Qt.callLater(root.makeThumbs); }
     }
     // read first, copy then: an entry that is gone from the history must not empty the clipboard
@@ -163,7 +165,7 @@ Item {
                             color: Appearance.colors.colLayer2
                             Image {
                                 anchors.fill: parent
-                                source: `${FileUtils.fileUrl(`${root.thumbs}/${pic.modelData}.png`)}${root.made[pic.modelData] ? "?1" : ""}`
+                                source: root.made[pic.modelData] ? FileUtils.fileUrl(`${root.thumbs}/${pic.modelData}.png`) : ""
                                 asynchronous: true
                                 cache: false
                                 sourceSize: Qt.size(288, 288)

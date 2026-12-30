@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import qs
 import qs.services
 import qs.services.media
+import qs.services.dashboard
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
@@ -206,6 +207,12 @@ Scope {
         }
     }
 
+    function closeMusic() {
+        MediaIsland.hide();
+        if (!Setups.has("bar") && !Setups.has("dashboard")) return; // its bar may have put the music on a page
+        MediaIsland.pageClosed();
+        if (Dashboard.open && Dashboard.tab === "media") Dashboard.hide();
+    }
     IpcHandler {
         target: "mediaControls"
 
@@ -217,7 +224,7 @@ Scope {
         }
 
         function close(): void {
-            if (root.retired) { MediaIsland.hide(); return; }
+            if (root.retired) { root.closeMusic(); return; }
             GlobalStates.mediaControlsOpen = false;
         }
 
@@ -249,6 +256,7 @@ Scope {
         description: "Closes media controls on press"
 
         onPressed: {
+            if (root.retired) root.closeMusic();
             GlobalStates.mediaControlsOpen = false;
         }
     }

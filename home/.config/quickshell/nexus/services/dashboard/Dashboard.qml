@@ -118,7 +118,7 @@ Singleton {
     // re-created half-styled when the bar comes back after unlock; it only opens on request
     Connections {
         target: GlobalStates
-        function onScreenLockedChanged() { if (GlobalStates.screenLocked) { root.open = false; root.release(); } }
+        function onScreenLockedChanged() { if (GlobalStates.screenLocked) { root.hide(); root.release(); } }
         // the old ii sidebars are off by default (sidebar.right.enable / sidebar.left.enable);
         // everything that still opens them (bar icons, screen corners, island, timer pill) opens the
         // Dashboard instead. The flag is put straight back, so the next toggle works the same way.
@@ -133,7 +133,7 @@ Singleton {
             root.toggle(ActiveScreen.name);
         }
         // Night server's full-screen scene takes over: never two full-screen layers stacked
-        function onNightServerChanged() { if (GlobalStates.nightServer) { root.open = false; root.release(); root.wallPreview = ""; } }
+        function onNightServerChanged() { if (GlobalStates.nightServer) { root.hide(); root.release(); } }
     }
     function toggle(name) {
         if (root.open && (!name || name === root.screenName)) root.hide();
@@ -262,7 +262,10 @@ Singleton {
     function addPin(url, asKind) {
         root.loadData();
         let p = `${url}`; // only a URL is percent-encoded; a plain path may hold a "%" of its own
-        if (p.startsWith("file://")) p = decodeURIComponent(p.slice(7));
+        if (p.startsWith("file://")) {
+            p = p.slice(7);
+            try { p = decodeURIComponent(p); } catch (e) {} // "100%.txt", from a program that does not encode
+        }
         if (!p || root.pins.some(x => x.path === p)) return true;
         if (root.pins.length >= root.maxPins) return false;
         const name = p.split("/").filter(s => s.length > 0).pop() ?? p;

@@ -18,7 +18,7 @@ const BASE = `awk base64 basename bash cat chmod cmp cp cut date df dirname env 
 const IN = {
     brightnessctl: "", cava: "", cliphist: "", curl: "", ddcutil: "", fuzzel: "", fzf: "", grim: "", jq: "", kitty: "", make: "", nautilus: "", playerctl: "", qrencode: "", slurp: "", tmux: "", "wf-recorder": "", wtype: "", ydotool: "",
     hyprctl: "hyprland", hypridle: "", hyprlock: "", hyprpicker: "", hyprsunset: "", "hyprland-dialog": "hyprland-guiutils", qs: "quickshell", matugen: "matugen|=matugen",
-    ffmpeg: "", ffplay: "ffmpeg", ffprobe: "ffmpeg", magick: "imagemagick", identify: "imagemagick", tesseract: "tesseract|tesseract-ocr", python3: "python|python3",
+    ffmpeg: "", ffplay: "ffmpeg", ffprobe: "ffmpeg", magick: "imagemagick", tesseract: "tesseract|tesseract-ocr", python3: "python|python3",
     pactl: "libpulse|pulseaudio-utils", paplay: "libpulse|pulseaudio-utils", "pw-play": "pipewire|pipewire-bin", "pw-cli": "pipewire|pipewire-bin", wpctl: "wireplumber",
     inotifywait: "inotify-tools", bluetoothctl: "bluez-utils|bluez", qalc: "libqalculate|qalc", orca: "", swappy: "", bc: "",
     "notify-send": "libnotify|libnotify-bin", "secret-tool": "libsecret|libsecret-tools", "gnome-keyring-daemon": "gnome-keyring", "wl-copy": "wl-clipboard", "wl-paste": "wl-clipboard",

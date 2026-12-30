@@ -77,14 +77,17 @@ Singleton {
             onStreamFinished: {
                 if (worker.running || root.jobs.length > 0) return; // read before the change; it is read again after it
                 let l = [];
-                try { l = JSON.parse(text); } catch (e) {}
+                try { l = JSON.parse(text); } catch (e) { return; } // no answer is not "no reminders"
                 root.reminders = l;
             }
         }
     }
     Timer { // one that is due leaves the list
         running: root.reminders.length > 0
-        interval: Math.max(1000, Math.min(2000000000, (root.reminders[0]?.at ?? 0) * 1000 - Date.now() + 3000))
+        interval: { // an overdue one (its notification waits for the desktop) is looked at once a minute
+            const left = (root.reminders[0]?.at ?? 0) * 1000 - Date.now() + 3000;
+            return left > 0 ? Math.max(1000, Math.min(2000000000, left)) : 60000;
+        }
         onTriggered: root.refresh()
     }
 }

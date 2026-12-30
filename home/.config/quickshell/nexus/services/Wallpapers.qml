@@ -223,15 +223,16 @@ Singleton {
     // Thumbnail generation
     function generateThumbnail(size: string) {
         if (!["normal", "large", "x-large", "xx-large"].includes(size)) throw new Error("Invalid thumbnail size");
-        thumbgenProc.directory = root.folderPath(root.directory)
+        root.shownSize = size
         thumbgenProc.running = false
-        thumbgenProc.command = [root.wallthumbsScriptPath, "--size", size, "--progress", thumbgenProc.directory]
+        thumbgenProc.command = [root.wallthumbsScriptPath, "--size", size, "--progress", root.folderPath(root.directory)]
         root.thumbnailGenerationProgress = 0
         thumbgenProc.running = true
     }
     Process {
         id: thumbgenProc
-        property string directory
+        property string directory // of the run that goes on: the next one may be set already
+        onStarted: directory = command[command.length - 1]
         stdout: SplitParser {
             onRead: data => {
                 let match = data.match(/PROGRESS (\d+)\/(\d+)/)
@@ -255,6 +256,7 @@ Singleton {
     // Pre-warm thumbnails for the whole wallpaper folder (recursive, niced) after login, and again when files
     // appear in the folder being browsed, so the selector grid shows thumbnails at once.
     property string prewarmSize: "large"
+    property string shownSize: prewarmSize // what the page asked for last; it depends on the scale of the screen
     // only when something in the folder is newer than the last finished prewarm (stamp file in
     // ~/.cache/nexus), so a shell start with every thumbnail already made runs no python at all
     readonly property string prewarmStamp: `${FileUtils.trimFileProtocol(Directories.home)}/.cache/nexus/wallthumbs-prewarm.stamp`
@@ -278,7 +280,7 @@ Singleton {
     Timer {
         id: newFilesDebounce
         interval: 3000
-        onTriggered: if (thumbgenProc.running) restart(); else root.generateThumbnail(root.prewarmSize) // the running one may have passed them by
+        onTriggered: if (thumbgenProc.running) restart(); else root.generateThumbnail(root.shownSize) // the running one may have passed them by
     }
     // files appearing in a folder that is already listed (not the model's own first fill at
     // startup or after navigating, which counted up from 0 and re-ran the generator on every start)

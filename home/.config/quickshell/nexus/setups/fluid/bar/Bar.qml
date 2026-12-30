@@ -211,27 +211,32 @@ Item {
                     visible: HyprlandXkb.layoutCodes.length > 1
                     symbol: ""
                     label: HyprlandXkb.currentLayoutCode
+                    name: HyprlandXkb.currentLayoutName
                 }
                 StatusIcon {
                     popout: "audio"
                     readonly property bool muted: Audio.sink?.audio?.muted ?? false
                     symbol: muted ? "volume_off" : Audio.value <= 0 ? "volume_mute" : Audio.value < 0.5 ? "volume_down" : "volume_up"
+                    name: Translation.tr("Volume")
                     onClicked: Audio.toggleMute()
                 }
                 StatusIcon {
                     popout: "audio"
                     visible: Audio.mic?.muted ?? false
                     symbol: "mic_off"
+                    name: Translation.tr("Microphone")
                     onClicked: Audio.toggleMicMute()
                 }
-                StatusIcon { popout: "wifi"; symbol: Network.materialSymbol }
+                StatusIcon { popout: "wifi"; symbol: Network.materialSymbol; name: Translation.tr("Wi-Fi") }
                 StatusIcon {
                     popout: "bt"
+                    name: Translation.tr("Bluetooth")
                     visible: BluetoothStatus.available
                     symbol: BluetoothStatus.connected ? "bluetooth_connected" : BluetoothStatus.enabled ? "bluetooth" : "bluetooth_disabled"
                 }
                 StatusIcon {
                     popout: "battery"
+                    name: Translation.tr("Battery")
                     symbol: !Battery.available ? "balance" : Battery.isCharging ? "battery_android_bolt" : Icons.getBatteryIcon(Math.round(Battery.percentage * 100))
                     color: Battery.isLowAndNotCharging ? Appearance.m3colors.m3error : Appearance.m3colors.m3secondary
                 }
@@ -239,6 +244,7 @@ Item {
                     popout: ""
                     visible: Notifications.silent
                     symbol: "notifications_off"
+                    name: Translation.tr("Do not disturb")
                     onClicked: Notifications.silent = false
                 }
             }
@@ -266,12 +272,16 @@ Item {
     component StatusIcon: MouseArea {
         id: icon
         property string popout: ""
+        property string name: ""
         property string symbol: ""
         property string label: ""
         property color color: Appearance.m3colors.m3secondary
         width: 40; height: 30
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
+        Accessible.role: Accessible.Button
+        Accessible.name: icon.name
+        Accessible.onPressAction: icon.clicked(null)
         MaterialSymbol { anchors.centerIn: parent; text: icon.symbol; iconSize: 20; fill: 1; color: icon.color; animateChange: true }
         StyledText { anchors.centerIn: parent; text: icon.label; font.family: Appearance.font.family.monospace; font.pixelSize: Math.min(18, Appearance.px(14)); color: icon.color }
     }

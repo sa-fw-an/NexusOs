@@ -69,7 +69,7 @@ Item {
         readonly property var monitor: Brightness.getMonitorForScreen(root.screen)
         onScrollDown: Brightness.decreaseBrightness(monitor)
         onScrollUp: Brightness.increaseBrightness(monitor)
-        onMovedAway: GlobalStates.osdBrightnessOpen = false
+        onMovedAway: GlobalStates.osdVolumeOpen = false // one switch for both
     }
     FocusedScrollMouseArea {
         x: parent.width / 2
@@ -216,29 +216,30 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 4
             readonly property var groups: {
-                const hidden = (Config.options.dock.ignoredAppRegexes ?? []).map(p => new RegExp(p, "i")), by = {}, out = [];
+                const by = {}, out = [];
                 for (const t of ToplevelManager.toplevels.values) {
-                    if (!t.appId || hidden.some(r => r.test(t.appId))) continue;
+                    if (!t.appId || AppSearch.ignored(t.appId)) continue;
                     const k = t.appId.toLowerCase();
-                    if (!by[k]) out.push(by[k] = { id: t.appId, windows: [] });
+                    if (!by[k]) out.push(by[k] = { key: k, id: t.appId, windows: [] });
                     by[k].windows.push(t);
                 }
                 return out;
             }
             Repeater {
                 id: running
-                model: ScriptModel { values: apps.groups; objectProp: "id" }
+                model: ScriptModel { values: apps.groups.map(g => g.key) } // keys: with new objects ScriptModel gives icons each other's app
                 Item {
                     id: app
-                    required property var modelData
-                    readonly property bool front: modelData.windows.some(w => w.activated)
-                    readonly property string label: DesktopEntries.heuristicLookup(modelData.id)?.name ?? modelData.id
+                    required property string modelData
+                    readonly property var group: apps.groups.find(g => g.key === app.modelData) ?? { id: app.modelData, windows: [] }
+                    readonly property bool front: group.windows.some(w => w.activated)
+                    readonly property string label: DesktopEntries.heuristicLookup(group.id)?.name ?? group.id
                     width: 30
                     height: 38
                     IconImage {
                         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 4 }
                         implicitSize: 24
-                        source: ThemeIcons.path(AppSearch.guessIcon(app.modelData.id), "application-x-executable")
+                        source: ThemeIcons.path(AppSearch.guessIcon(app.group.id), "application-x-executable")
                         scale: appArea.pressed ? 0.9 : appArea.containsMouse ? 1.12 : 1
                         Behavior on scale { Anim { type: Anim.FastSpatial } }
                     }
@@ -246,7 +247,7 @@ Item {
                         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 2 }
                         spacing: 3
                         Repeater {
-                            model: Math.min(3, app.modelData.windows.length)
+                            model: Math.min(3, app.group.windows.length)
                             Rectangle { required property int index; width: app.front && index === 0 ? 10 : 4; height: 4; radius: 2; color: app.front ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1 }
                         }
                     }
@@ -263,15 +264,16 @@ Item {
                         Accessible.role: Accessible.Button
                         Accessible.name: app.label
                     }
-                    function newWindow(): void { // the app's own "New window" where it has one
-                        const e = DesktopEntries.heuristicLookup(modelData.id);
+                    function newWindow() { // the app's own "New window" where it has one
+                        const e = DesktopEntries.heuristicLookup(app.group.id);
                         const action = (e?.actions ?? []).find(a => /^new[-_]?window$/i.test(a.id ?? "")) ?? e;
-                        if (!e) return;
+                        if (!e) return Act.say(Translation.tr("Couldn't open %1").arg(app.label), Translation.tr("It isn't in the list of apps."));
                         if (e.runInTerminal) Act.launch(["xdg-terminal-exec"].concat(action.command), Translation.tr("Couldn't open %1").arg(e.name)); // execute() leaves out "Terminal=true"
-                        else action.execute();
+                        else if (e.workingDirectory || action.command.length === 0) action.execute();
+                        else Act.launch(action.command, Translation.tr("Couldn't open %1").arg(e.name)); // execute() says nothing when the program is not there
                     }
                     function focusNext(): void {
-                        const all = modelData.windows.map(t => {
+                        const all = app.group.windows.map(t => {
                             const a = `0x${t.HyprlandToplevel?.address ?? ""}`, w = HyprlandData.windowByAddress[a];
                             return { addr: a, hist: w?.focusHistoryID ?? 999, min: w?.workspace?.name === "special:minimized", active: t.activated };
                         });
@@ -280,7 +282,7 @@ Item {
                         const back = `if NXMIN then NXMIN.restore("${a}") else hl.dispatch(hl.dsp.window.move({ workspace = ${model.activeWorkspace}, follow = false, window = "address:${a}" })) end; `;
                         Hyprland.dispatch(`function() ${min ? back : ActiveScreen.bringLua(a)}hl.dispatch(hl.dsp.focus({ window = "address:${a}" })); hl.dispatch(hl.dsp.window.bring_to_top()) end`);
                     }
-                    PopupToolTip { extraVisibleCondition: appArea.containsMouse; anchorEdges: root.tipSide; text: app.modelData.windows.length > 1 ? `${app.label} · ${app.modelData.windows.length}` : app.label }
+                    PopupToolTip { extraVisibleCondition: appArea.containsMouse; anchorEdges: root.tipSide; text: app.group.windows.length > 1 ? `${app.label} · ${app.group.windows.length}` : app.label }
                 }
             }
         }

@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import qs.services.core
 
 /**
  * "the screen the user is on" — one place for every popup, OSD and menu that is not tied
@@ -21,7 +22,7 @@ Singleton {
     onFocusedNameChanged: if (focusedName !== "") lastName = focusedName
 
     readonly property ShellScreen screen: {
-        const screens = Quickshell.screens;
+        const screens = Screens.screens; // never Qt's stand-in for "no screen"
         const want = root.focusedName || root.lastName;
         return screens.find(s => s.name === want)
             ?? screens.find(s => root.isRemote(s.name))

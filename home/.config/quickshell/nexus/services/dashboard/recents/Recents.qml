@@ -23,7 +23,7 @@ Singleton {
     Timer { id: settle; interval: 450; onTriggered: if (!proc.running) root.apply() }
     Process {
         id: proc
-        command: ["python3", "-I", Quickshell.shellPath("services/dashboard/recents/recent-files.py")]
+        command: ["timeout", "-k", "2", "10", "python3", "-I", Quickshell.shellPath("services/dashboard/recents/recent-files.py")]
         stdout: StdioCollector {
             onStreamFinished: {
                 try { root.fresh = JSON.parse(text); } catch (e) {}

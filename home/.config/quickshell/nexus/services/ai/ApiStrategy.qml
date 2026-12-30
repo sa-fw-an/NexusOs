@@ -56,6 +56,7 @@ QtObject {
         return data.usage ? { input: data.usage.prompt_tokens ?? -1, output: data.usage.completion_tokens ?? -1, total: data.usage.total_tokens ?? -1 } : undefined;
     }
 
+    property bool takesFiles: false
     function buildScriptFileSetup(filePath) { return "" } // Default: no setup
     function finalizeScriptContent(scriptContent: string): string { return scriptContent } // Optionally modify/finalize script
 }

@@ -17,7 +17,7 @@ Rectangle {
     implicitHeight: 32
     radius: height / 2
     opacity: enabled ? 1 : 0.35
-    color: on ? look.accent : area.pressed ? look.fillDown : area.containsMouse ? look.fillHover : bare ? "transparent" : look.fill
+    color: !look ? "transparent" /* the island is going */ : on ? look.accent : area.pressed ? look.fillDown : area.containsMouse ? look.fillHover : bare ? "transparent" : look.fill
     scale: area.pressed ? 0.95 : 1
     Behavior on color { ColorAnimation { duration: Appearance.animation.motion.effect(100) } }
     Behavior on scale { Anim { type: Anim.FastSpatial } }

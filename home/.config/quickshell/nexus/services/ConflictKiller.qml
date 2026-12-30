@@ -41,7 +41,8 @@ Singleton {
                     else Quickshell.execDetached(["killall", "mako", "dunst"])
                 }
                 if (openDialog) {
-                    Quickshell.execDetached(["qs", "-p", root.killDialogQmlPath])
+                    // one dialog: after a reload the first may still wait for its answer
+                    Quickshell.execDetached(["bash", "-c", 'exec 9>"${XDG_RUNTIME_DIR:-/tmp}/nexus-killdialog.lock"; flock -n 9 || exit 0; exec qs -p "$1"', "killdialog", root.killDialogQmlPath])
                 }
             }
         }

@@ -4,6 +4,7 @@ import qs.modules.common
 import qs.modules.common.functions as CF
 
 ApiStrategy {
+    takesFiles: true
     readonly property string apiKeyEnvVarName: "API_KEY"
     readonly property string fileUriVarName: "file_uri"
     readonly property string fileMimeTypeVarName: "MIME_TYPE"
@@ -205,7 +206,8 @@ ApiStrategy {
         const trimmedFilePath = CF.FileUtils.trimFileProtocol(filePath);
         let content = ""
 
-
+        // bash alone would end and leave the upload running when the question is stopped
+        content += `trap 'kill "$upload" 2>/dev/null; exit 143' TERM\n`;
         content += `IMAGE_PATH='${CF.StringUtils.shellSingleQuoteEscape(trimmedFilePath)}'\n`;
         content += `${fileMimeTypeVarName}=$(file -b --mime-type "$IMAGE_PATH")\n`;
         content += 'NUM_BYTES=$(wc -c < "${IMAGE_PATH}")\n';
@@ -222,8 +224,8 @@ ApiStrategy {
             + ' -H "X-Goog-Upload-Header-Content-Length: ${NUM_BYTES}"'
             + ` -H "X-Goog-Upload-Header-Content-Type: \${${fileMimeTypeVarName}}"`
             + ' -H "Content-Type: application/json"'
-            + ` -d "{'file': {'display_name': 'Image'}}" 2> /dev/null`
-            + '\n';
+            + ` -d "{'file': {'display_name': 'Image'}}" 2> /dev/null &`
+            + '\nupload=$!; wait "$upload"; upload=\n';
 
         // Get file upload header
         content += 'upload_url=$(grep -i "x-goog-upload-url: " "${tmp_header_file}" | cut -d" " -f2 | tr -d "\r")\n';
@@ -235,8 +237,8 @@ ApiStrategy {
             + ' -H "Content-Length: ${NUM_BYTES}"'
             + ' -H "X-Goog-Upload-Offset: 0"'
             + ' -H "X-Goog-Upload-Command: upload, finalize"'
-            + ' --data-binary "@${IMAGE_PATH}" 2> /dev/null > "${tmp_file_info_file}"'
-            + '\n';
+            + ' --data-binary "@${IMAGE_PATH}" 2> /dev/null > "${tmp_file_info_file}" &'
+            + '\nupload=$!; wait "$upload"; upload=\n';
 
         content += `${fileUriVarName}=$(jq -r ".file.uri" "$tmp_file_info_file")\n`
         content += `printf "{\\"uploadedFile\\": {\\"uri\\": \\"$${fileUriVarName}\\", \\"mimeType\\": \\"$${fileMimeTypeVarName}\\"}}\\n,\\n"\n`

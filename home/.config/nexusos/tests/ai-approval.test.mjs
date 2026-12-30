@@ -14,7 +14,7 @@ function world(model, policy = 1) {
     const options = { lock: { launchOnStartup: true }, policies: { ai: policy }, apps: { network: "nm" } };
     const Config = { options, setNestedValue: (k, v) => w.set.push([k, v]) };
     const Translation = { tr: s => ({ arg(v) { return Translation.tr(s.replace(/%\d/, () => String(v))); }, toString: () => s, valueOf: () => s, trim: () => s.trim() }) };
-    const root = { models: { m: model }, messageIDs: [], messageByID: {}, interfaceRole: "interface", addMessage: t => w.shown.push(String(t)) };
+    const root = { models: { m: model }, messageIDs: [], messageByID: {}, interfaceRole: "interface", addMessage: t => w.shown.push(String(t)), append: m => { root.messageByID[1] = m; root.messageIDs.push(1); } };
     const body = ["isLocal", "onlineRefused", "askUser", "rejectCommand", "approveCommand", "handleFunctionCall"].map(n => fn(ai, n)).join("\n");
     const proc = { running: false };
     Object.assign(w, { proc, root, options }, new Function("root", "Config", "Translation", "requester", "commandExecutionProc", "CF", "addFunctionOutputMessage", "createFunctionOutputMessage", "idForMessage", "Persistent",

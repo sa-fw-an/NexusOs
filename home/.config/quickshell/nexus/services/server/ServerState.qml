@@ -81,6 +81,7 @@ Singleton {
         root.load1 = parseFloat(l[0]); root.load5 = parseFloat(l[1]); root.load15 = parseFloat(l[2]);
         const t = parseInt((tempFile.text() ?? "").trim());
         if (t > 0) root.cpuTemp = t / 1000;
+        else if (tempFile.path) { root.cpuTemp = 0; tempFile.path = ""; } // the sensor has another number now: looked for again with the units
         if (!root.slowDone && !slowProc.running) slowProc.running = true;
         root.ready = true;
         root.tick++;
@@ -88,7 +89,9 @@ Singleton {
 
     // ---- slow facts: units + disk (+ the temperature file, found once) every 60 s while referenced
     property bool slowDone: false
-    function refreshUnits() { if (root.active && !slowProc.running) slowProc.running = true; }
+    property double slowAt: 0
+    function refreshUnits() { if (root.active) Qt.callLater(root.readUnits); }
+    function readUnits() { slowProc.running = true; } // while it runs: once more afterwards
     Timer {
         interval: 60000
         repeat: true
@@ -112,6 +115,7 @@ Singleton {
                     else if (p[0] === "T" && p[1] && !tempFile.path) { tempFile.path = p[1]; tempFile.reload(); }
                 }
                 root.slowDone = true;
+                root.slowAt = Date.now();
                 // publish at once; the desktop Server widget showed disk "…" and no CPU temperature
                 // until the next fast tick after every start / reload
                 if (root.ready) root.tick++;
@@ -123,34 +127,39 @@ Singleton {
     PersistentProperties {
         id: kept
         reloadableId: "nexusServerState"
-        property var events: []
-        property var sshSeen: ({}) // "user@addr" -> ms of the last toast
+        // as text: a list or a map does not survive the change of engine
+        property string eventList: "[]"
+        property string sshTold: "{}" // "user@addr" -> ms of the last toast
         property bool seeded: false
     }
-    readonly property var events: kept.events
+    readonly property var events: JSON.parse(kept.eventList)
     function recordEvent(kind, text, tSec) {
         const t = tSec ?? Math.floor(Date.now() / 1000);
-        const ev = kept.events.slice();
+        const ev = root.events.slice();
         const first = ev[0];
         if (first && first.kind === kind && first.text === text) { ev[0] = Object.assign({}, first, { t: t, count: first.count + 1 }); }
         else ev.unshift({ t: t, kind: kind, text: text, count: 1 });
-        kept.events = ev.slice(0, 3);
+        kept.eventList = JSON.stringify(ev.slice(0, 3));
     }
     // the island's SSH toast: once per user@address per 30 min (replaces a journal scan per login)
     function sshToastWanted(user, addr) {
         const k = `${user}@${addr}`, now = Date.now();
-        const seen = Object.assign({}, kept.sshSeen);
+        const seen = JSON.parse(kept.sshTold);
         for (const x in seen) if (now - seen[x] > 1800000) delete seen[x];
         const want = !(k in seen);
         seen[k] = now;
-        kept.sshSeen = seen;
+        kept.sshTold = JSON.stringify(seen);
         return want;
     }
     function seedEvents() {
         if (kept.seeded || seedProc.running) return;
         seedProc.running = true;
     }
-    onActiveChanged: if (active) { hostFile.reload(); root.seedEvents(); }
+    onActiveChanged: if (active) {
+        hostFile.reload();
+        root.seedEvents();
+        if (root.slowDone && Date.now() - root.slowAt > 60000) root.refreshUnits(); // nobody looked for a while
+    }
     Process {
         id: seedProc
         command: ["bash", "-c", "{ journalctl -q -u sshd -u ssh -o short-unix --no-pager -n 300 2>/dev/null | grep -F 'Accepted ' | tail -3 "
@@ -168,8 +177,9 @@ Singleton {
                     if (last && last.kind === m[2] && last.text === m[3]) { last.count += 1; last.t = parseInt(m[1]); continue; }
                     ev.push({ t: parseInt(m[1]), kind: m[2], text: m[3], count: 1 });
                 }
-                // keep live events recorded meanwhile, newest first
-                kept.events = kept.events.concat(ev.reverse()).sort((a, b) => b.t - a.t).slice(0, 3);
+                // keep live events recorded meanwhile, newest first; the journal has those too
+                const live = root.events, old = ev.filter(e => !live.some(l => l.kind === e.kind && l.text === e.text && Math.abs(l.t - e.t) <= 5));
+                kept.eventList = JSON.stringify(live.concat(old.reverse()).sort((a, b) => b.t - a.t).slice(0, 3));
             }
         }
     }

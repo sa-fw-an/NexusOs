@@ -13,16 +13,19 @@ QtObject {
     id: root
     readonly property var pinned: Config.options.dock.pinnedApps ?? []
     readonly property var list: {
-        const ignored = (Config.options.dock.ignoredAppRegexes ?? []).map(p => new RegExp(p, "i")), out = [], byKey = {};
+        const out = [], byKey = {};
         const add = (id, pinned) => {
             const key = id.toLowerCase();
             if (!byKey[key]) { byKey[key] = { key: key, id: id, pinned: pinned, windows: [] }; out.push(byKey[key]); }
             return byKey[key];
         };
         for (const id of root.pinned) add(id, true);
-        for (const t of ToplevelManager.toplevels.values) if (t.appId && !ignored.some(r => r.test(t.appId))) add(t.appId, false).windows.push(t);
+        for (const t of ToplevelManager.toplevels.values) if (t.appId && !AppSearch.ignored(t.appId)) add(t.appId, false).windows.push(t);
         return out;
     }
+    // the docks go by the key: with new objects ScriptModel gives icons each other's app
+    readonly property var keys: root.list.map(a => a.key)
+    function byKey(key) { return root.list.find(a => a.key === key) ?? { key: key, id: key, pinned: false, windows: [] }; }
     function entry(app) { return DesktopEntries.heuristicLookup(app.id); }
     function name(app) { return root.entry(app)?.name ?? app.id; }
     function icon(app) {
@@ -35,7 +38,8 @@ QtObject {
     function start(entry, action) {
         if (!entry) return;
         if (entry.runInTerminal) Act.launch(["xdg-terminal-exec"].concat(action.command), Translation.tr("Couldn't open %1").arg(entry.name));
-        else action.execute();
+        else if (entry.workingDirectory || action.command.length === 0) action.execute();
+        else Act.launch(action.command, Translation.tr("Couldn't open %1").arg(entry.name)); // execute() says nothing when the program is not there
     }
     function launch(app) {
         const e = root.entry(app);
@@ -45,7 +49,8 @@ QtObject {
     }
     function newWindow(app) { // the app's own "New window" where it has one
         const e = root.entry(app);
-        root.start(e, (e?.actions ?? []).find(a => /^new[-_]?window$/i.test(a.id ?? "")) ?? e);
+        if (!e) return Act.say(Translation.tr("Couldn't open %1").arg(app.id), Translation.tr("It isn't in the list of apps."));
+        root.start(e, (e.actions ?? []).find(a => /^new[-_]?window$/i.test(a.id ?? "")) ?? e);
     }
     // a double click is one wish, and an app that is still coming up is not started again (as in the usual dock)
     property var lastClick: ({ key: "", at: 0 })

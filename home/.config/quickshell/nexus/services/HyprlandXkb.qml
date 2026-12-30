@@ -64,6 +64,8 @@ Singleton {
                     
                     return false;
                 });
+                // a layout of one's own is not in the list: better its name than the code of the layout before
+                if (!foundLine) root.currentLayoutCode = targetDescription.slice(0, 2).toLowerCase();
             }
         }
     }
@@ -75,9 +77,11 @@ Singleton {
         interval: 150
         onTriggered: fetchLayoutsProc.running = true
     }
+    property string mainKeyboard: ""
     Process {
         id: fetchLayoutsProc
         running: true
+        property bool switched: false // Hyprland named a layout: the on-screen keyboard follows
         command: ["hyprctl", "-j", "devices"]
 
         stdout: StdioCollector {
@@ -91,8 +95,12 @@ Singleton {
                 const kbs = parsedOutput?.keyboards ?? [];
                 const hyprlandKeyboard = kbs.find(kb => kb.main === true) ?? kbs[0];
                 if (!hyprlandKeyboard) return;
+                root.mainKeyboard = hyprlandKeyboard.name ?? "";
                 root.layoutCodes = `${hyprlandKeyboard.layout ?? ""}`.split(",").filter(c => c.length > 0);
                 root.currentLayoutName = hyprlandKeyboard.active_keymap ?? "";
+                if (fetchLayoutsProc.switched && root.layoutCodes.length > 1 && root.currentLayoutName !== "")
+                    Config.options.osk.layout = root.currentLayoutName.split(" (")[0];
+                fetchLayoutsProc.switched = false;
             }
         }
     }
@@ -102,17 +110,15 @@ Singleton {
         target: Hyprland
         function onRawEvent(event) {
             if (event.name === "activelayout") {
+                fetchLayoutsProc.switched = true;
                 fetchTimer.restart();
 
                 // If there's only one layout, the updated layout is always the same
                 if (root.layoutCodes.length <= 1) return;
 
-                // Update when layout might have changed
-                const dataString = event.data;
-                root.currentLayoutName = dataString.substring(dataString.indexOf(",") + 1);
-
-                // Update layout for on-screen keyboard (osk)
-                Config.options.osk.layout = root.currentLayoutName.split(" (")[0];
+                // At once for the keyboard in use. Programs that type have one of their own with another layout: those wait for the answer
+                if (root.mainKeyboard !== "" && event.data.startsWith(`${root.mainKeyboard},`))
+                    root.currentLayoutName = event.data.slice(root.mainKeyboard.length + 1);
             }
         }
     }

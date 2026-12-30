@@ -39,7 +39,8 @@ def lua_str(s):
 
 def clients():
     try:
-        return json.loads(hypr("clients", "-j"))
+        # a window that is just being moved or closed has no desktop for a moment
+        return [c for c in json.loads(hypr("clients", "-j")) if c.get("workspace", {}).get("id") is not None]
     except ValueError:
         return []
 

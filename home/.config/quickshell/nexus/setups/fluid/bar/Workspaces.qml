@@ -143,6 +143,9 @@ Rectangle {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: Hyprland.dispatch(`function() hl.dispatch(hl.dsp.focus({ window = "address:${app.modelData}" })); hl.dispatch(hl.dsp.window.bring_to_top()) end`)
+                                Accessible.role: Accessible.Button
+                                Accessible.name: app.window?.title || app.window?.class || ""
+                                Accessible.onPressAction: clicked(null)
                             }
                             PopupToolTip {
                                 extraVisibleCondition: appMouse.containsMouse

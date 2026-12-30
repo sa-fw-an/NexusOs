@@ -1,5 +1,6 @@
 pragma Singleton
 
+import qs.modules.common
 import qs.modules.common.functions
 import Quickshell
 
@@ -36,6 +37,12 @@ Singleton {
             "replace": "system-lock-screen"
         }
     ]
+
+    // Apps that the docks leave out. One bad line must not empty them
+    readonly property var _ignoredApps: Array.from(Config.options?.dock.ignoredAppRegexes ?? []).map(p => {
+        try { return new RegExp(p, "i"); } catch (e) { console.warn("[AppSearch] ignoredAppRegexes:", e); return null; }
+    }).filter(r => r !== null)
+    function ignored(appId): bool { return root._ignoredApps.some(r => r.test(appId)); }
 
     // Deduped list to fix double icons.
     // end-4/dots-hyprland#3508, see CREDITS.md: O(n) dedup with a Set,
@@ -99,11 +106,11 @@ Singleton {
 
         // Quickshell's desktop entry lookup
         const entry = DesktopEntries.byId(str);
-        if (entry) return entry.icon;
+        if (entry?.icon) return entry.icon; // one without an icon may still have one by its name
 
         // Normal substitutions
-        if (substitutions[str]) return substitutions[str];
-        if (substitutions[str.toLowerCase()]) return substitutions[str.toLowerCase()];
+        for (const s of [substitutions[str], substitutions[str.toLowerCase()]])
+            if (iconExists(s)) return s; // not every icon theme has it
 
         // Regex substitutions
         for (let i = 0; i < regexSubstitutions.length; i++) {
@@ -156,7 +163,7 @@ Singleton {
 
         // Quickshell's desktop entry lookup
         const heuristicEntry = DesktopEntries.heuristicLookup(str);
-        if (heuristicEntry) return heuristicEntry.icon;
+        if (heuristicEntry?.icon) return heuristicEntry.icon;
 
         // Give up
         return "application-x-executable";

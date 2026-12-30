@@ -33,7 +33,7 @@ Rectangle {
 
     activeFocusOnTab: true
     Keys.onPressed: event => { if (root.activeFocus && [Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key) && !event.modifiers) { root.clicked(); event.accepted = true } }
-    FocusRing { show: root.activeFocus }
+    FocusRing { offset: 0; show: root.activeFocus } // inside: the row is clipped
     Accessible.role: Accessible.Button
     Accessible.name: [root.name, root.note].filter(t => t).join(", ")
     Accessible.onPressAction: root.clicked()

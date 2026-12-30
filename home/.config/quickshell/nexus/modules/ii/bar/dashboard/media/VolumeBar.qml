@@ -16,7 +16,11 @@ Rectangle {
     Accessible.onIncreaseAction: bar.step(0.05)
     Accessible.onDecreaseAction: bar.step(-0.05)
     FocusRing { show: bar.activeFocus }
-    function step(by) { if (bar.audio) Audio.slide(bar.audio, Math.max(0, Math.min(1, bar.audio.volume + by))); }
+    function step(by) {
+        if (!bar.audio) return;
+        if (by > 0) Audio.slide(bar.audio, Math.min(1, bar.audio.volume + by));
+        else Audio.setLevel(bar.audio, Math.max(0, bar.audio.volume + by)); // slide() would leave one over 100 % where it is
+    }
     Keys.onPressed: event => {
         const by = { [Qt.Key_Up]: 0.05, [Qt.Key_Right]: 0.05, [Qt.Key_Down]: -0.05, [Qt.Key_Left]: -0.05, [Qt.Key_PageUp]: 0.1, [Qt.Key_PageDown]: -0.1, [Qt.Key_Home]: -2, [Qt.Key_End]: 2 }[event.key];
         if (!by || (event.modifiers & Qt.ControlModifier)) return; // Ctrl+Page Up / Down turn the pages of the Dashboard

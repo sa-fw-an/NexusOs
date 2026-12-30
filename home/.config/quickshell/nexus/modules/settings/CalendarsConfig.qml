@@ -63,26 +63,27 @@ SettingsPage {
             subtitle: Translation.tr("Add one with its link or from a file.")
         }
         Repeater {
-            model: ScriptModel { values: CalendarEvents.sources; objectProp: "id" }
+            model: ScriptModel { values: CalendarEvents.sources.map(s => s.id) } // ids: with new objects ScriptModel gives rows each other's calendar
             delegate: SettingsRow {
                 id: row
-                required property var modelData
-                readonly property bool on: row.modelData.enabled !== false
-                readonly property bool failed: CalendarEvents.errorOf(row.modelData) !== ""
-                icon: row.failed ? "error" : row.modelData.file ? "draft" : "calendar_month"
-                iconColor: row.failed ? Appearance.colors.colError : row.on ? CalendarEvents.tint(row.modelData.color) : Appearance.colors.colSubtext
-                title: row.modelData.name
-                subtitle: page.stateOf(row.modelData)
+                required property string modelData
+                readonly property var calendar: CalendarEvents.sources.find(s => s.id === row.modelData) ?? { id: row.modelData, name: "", color: "" }
+                readonly property bool on: row.calendar.enabled !== false
+                readonly property bool failed: CalendarEvents.errorOf(row.calendar) !== ""
+                icon: row.failed ? "error" : row.calendar.file ? "draft" : "calendar_month"
+                iconColor: row.failed ? Appearance.colors.colError : row.on ? CalendarEvents.tint(row.calendar.color) : Appearance.colors.colSubtext
+                title: row.calendar.name
+                subtitle: page.stateOf(row.calendar)
                 HeaderIconButton {
                     icon: "edit"
                     iconSize: 18
                     tooltip: Translation.tr("Change or remove")
-                    onClicked: { page.edited = row.modelData; editor.open(); }
+                    onClicked: { page.edited = row.calendar; editor.open(); }
                 }
                 StyledSwitch {
                     checked: row.on
-                    Accessible.name: row.modelData.name
-                    onClicked: CalendarEvents.change(row.modelData.id, { enabled: !row.on })
+                    Accessible.name: row.calendar.name
+                    onClicked: CalendarEvents.change(row.modelData, { enabled: !row.on })
                 }
             }
         }

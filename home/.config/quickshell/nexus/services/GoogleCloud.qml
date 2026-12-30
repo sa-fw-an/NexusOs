@@ -8,7 +8,7 @@ Singleton {
     id: root
 
     property var keyContent: ({})
-    property string keyProjectId: keyContent?.project_id
+    property string keyProjectId: keyContent?.project_id ?? ""
     property bool keyError: false
     property bool keyReady: false
     property string token: ""
@@ -23,7 +23,10 @@ Singleton {
 
     function load() {
         // Init load will be handled by Component.onCompleted
-        if (!tokenReady) return;
+        if (!tokenReady) {
+            if (!root.keyReady) root.loadKeyIfPossible(); // the keyring was locked until now
+            return;
+        }
         // Again when it expired, or when it did not come (no connection at that time)
         if (root.tokenError || new Date() >= root.tokenExpiry) {
             root.tokenReady = false;
@@ -42,6 +45,7 @@ Singleton {
     function setKeyJson(str: string): bool {
         try {
             var keyData = JSON.parse(str)
+            if (!keyData?.project_id || !keyData.private_key || !keyData.client_email) return false; // JSON, but no key: it would replace the one that works
             root.unready();
             KeyringStorage.setNestedField(["googleCloud", "serviceAccountKey"], keyData);
             return true;
@@ -102,8 +106,15 @@ Singleton {
         function onLoadedChanged() {
             root.loadKeyIfPossible();
         }
-        function onDataChanged() {
+        function onDataChanged() { // also when another key was saved: this one still has its token
+            const key = KeyringStorage.keyringData?.googleCloud?.serviceAccountKey;
+            if (root.keyReady && JSON.stringify(key) === JSON.stringify(root.keyContent)) return;
             root.loadKeyIfPossible();
+        }
+        function onUnread() { // locked: whoever waits is told, and the next load() asks again
+            if (root.keyReady) return;
+            root.keyError = root.tokenError = true;
+            root.tokenReady = true;
         }
     }
 

@@ -89,21 +89,22 @@ Scope {
                         Slot { name: Translation.tr("Apps"); onUsed: Hyprland.dispatch('hl.dsp.global("spotlight:apps")'); Symbol { look: look; anchors.centerIn: parent; text: "apps"; size: dock.icon * 0.62 } }
                         Rectangle { width: 1; height: dock.icon * 0.55; anchors.verticalCenter: parent.verticalCenter; color: look.fillHover }
                         Repeater {
-                            model: ScriptModel { values: apps.list; objectProp: "key" }
+                            model: ScriptModel { values: apps.keys }
                             Slot {
                                 id: slotItem
-                                required property var modelData
-                                name: apps.name(modelData)
-                                running: modelData.windows.length
-                                focused: modelData.windows.some(w => w.activated)
-                                onUsed: apps.activate(modelData)
+                                required property string modelData
+                                readonly property var app: apps.byKey(slotItem.modelData)
+                                name: apps.name(app)
+                                running: app.windows.length
+                                focused: app.windows.some(w => w.activated)
+                                onUsed: apps.activate(app)
                                 onMore: menu.show([
-                                    { text: Translation.tr("New window"), icon: "add", action: () => apps.newWindow(slotItem.modelData) },
-                                    { text: slotItem.modelData.pinned ? Translation.tr("Unpin") : Translation.tr("Pin"), icon: "keep", action: () => apps.togglePin(slotItem.modelData) },
+                                    { text: Translation.tr("New window"), icon: "add", action: () => apps.newWindow(slotItem.app) },
+                                    { text: slotItem.app.pinned ? Translation.tr("Unpin") : Translation.tr("Pin"), icon: "keep", action: () => apps.togglePin(slotItem.app) },
                                     { separator: true },
-                                    { text: Translation.tr("Close"), icon: "close", enabled: slotItem.running > 0, action: () => apps.closeAll(slotItem.modelData) }
+                                    { text: Translation.tr("Close"), icon: "close", enabled: slotItem.running > 0, action: () => apps.closeAll(slotItem.app) }
                                 ], slotItem.mapToItem(all, slotItem.width / 2, 0).x, all.height - dock.full - 6)
-                                DockIcon { width: dock.icon; height: width; anchors.centerIn: parent; restSize: width; maxSize: width; source: apps.icon(slotItem.modelData); dark: look.dark }
+                                DockIcon { width: dock.icon; height: width; anchors.centerIn: parent; restSize: width; maxSize: width; source: apps.icon(slotItem.app); dark: look.dark }
                             }
                         }
                     }

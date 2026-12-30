@@ -34,7 +34,7 @@ GCloudApi {
         var seq = [];
         seq.push([ //
             "bash", "-c", //
-            `curl -sL --connect-timeout 10 --max-time 60 -X POST \
+            `exec curl -sL --connect-timeout 10 --max-time 60 -X POST \
 -H @<(printf 'Authorization: Bearer %s\\n' "$GCLOUD_TOKEN") \
 -H "x-goog-user-project: ${GoogleCloud.projectId}" \
 -H "Content-Type: application/json" \

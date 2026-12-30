@@ -122,7 +122,7 @@ Singleton {
     function locate(networkChanged) {
         if (!root.gpsActive || !root.wanted || locateProc.running) return;
         // without a network it finds nothing, and the place found before would be given up for the saved city
-        if (!Network.ethernet && ["disconnected", "disabled", "connecting"].includes(Network.wifiStatus)) return;
+        if (!Network.ethernet && ["disconnected", "disabled", "connecting"].includes(Network.wifiStatus) && Network.routeDevice() === "") return;
         const now = Date.now();
         const recent = root.lookups.filter(t => t <= now && now - t < 24 * 3600 * 1000);
         const last = recent.length > 0 ? recent[recent.length - 1] : 0;

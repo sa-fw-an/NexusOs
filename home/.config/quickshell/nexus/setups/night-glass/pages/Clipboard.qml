@@ -31,7 +31,7 @@ Item {
         clip: true
         spacing: 4
         boundsBehavior: Flickable.StopAtBounds
-        model: ScriptModel { values: root.found; objectProp: "id" }
+        model: ScriptModel { values: root.found.map(e => e.id) } // ids: with new objects ScriptModel gives rows each other's entry
         keyNavigationEnabled: true
         Keys.onReturnPressed: root.copy(root.found[currentIndex])
         Keys.onEnterPressed: root.copy(root.found[currentIndex])
@@ -39,18 +39,19 @@ Item {
         Keys.onPressed: event => search.type(event)
         delegate: Item {
             id: row
-            required property var modelData
+            required property string modelData
+            readonly property var entry: root.found.find(e => e.id === row.modelData) ?? { id: row.modelData, text: "" }
             required property int index
-            readonly property bool picture: /^\[\[ binary data .*(png|jpe?g|bmp|webp|gif)/i.test(modelData.text)
-            readonly property bool link: /^https?:\/\//.test(modelData.text)
+            readonly property bool picture: /^\[\[ binary data .*(png|jpe?g|bmp|webp|gif)/i.test(entry.text)
+            readonly property bool link: /^https?:\/\//.test(entry.text)
             width: list.width; height: 44
             Rectangle { anchors.fill: parent; radius: Look.small; color: area.containsMouse || (list.activeFocus && list.currentIndex === row.index) ? Look.fillHover : Look.fill }
             Icon { x: 14; anchors.verticalCenter: parent.verticalCenter; size: 16; color: Look.second; text: row.picture ? "image" : row.link ? "link" : "notes" }
-            Words { x: 42; width: parent.width - x - 16; anchors.verticalCenter: parent.verticalCenter; size: 13; text: row.picture ? row.modelData.text.replace(/^\[\[ binary data |\]\]$/g, "").trim() : row.modelData.text.replace(/\s+/g, " ") }
-            MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.copy(row.modelData) }
+            Words { x: 42; width: parent.width - x - 16; anchors.verticalCenter: parent.verticalCenter; size: 13; text: row.picture ? row.entry.text.replace(/^\[\[ binary data |\]\]$/g, "").trim() : row.entry.text.replace(/\s+/g, " ") }
+            MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.copy(row.entry) }
             Accessible.role: Accessible.Button
-            Accessible.name: modelData.text
-            Accessible.onPressAction: root.copy(row.modelData)
+            Accessible.name: entry.text
+            Accessible.onPressAction: root.copy(row.entry)
         }
     }
     Empty { anchors.centerIn: parent; width: 300; visible: root.found.length === 0; icon: "clipboard"; title: search.text === "" ? Translation.tr("Nothing copied yet") : Translation.tr("Nothing found") }

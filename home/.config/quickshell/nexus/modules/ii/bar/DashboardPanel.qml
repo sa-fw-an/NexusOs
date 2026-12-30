@@ -153,7 +153,7 @@ PanelWindow {
         width: parent.width
         height: parent.height - inputArea.barRoom
         color: Appearance.m3colors.m3scrim
-        opacity: 0.38 * motion.fade
+        opacity: (Appearance.style.glass ? 0.24 : 0.38) * motion.fade // glass: from 0.25 on Hyprland blurs this window, and the whole screen with it
         MouseArea { anchors.fill: parent; onClicked: Dashboard.hide() }
     }
 

@@ -72,7 +72,7 @@ Singleton {
 			}
 
 			function onPlaybackStateChanged() {
-				if (root.trackedPlayer !== modelData && root.isRealPlayer(modelData) && (modelData.isPlaying || !root.trackedPlayer?.isPlaying)) root.trackedPlayer = modelData;
+				if (root.trackedPlayer !== modelData && root.isRealPlayer(modelData) && (modelData.isPlaying || !root.trackedPlayer)) root.trackedPlayer = modelData;
 			}
 		}
 	}

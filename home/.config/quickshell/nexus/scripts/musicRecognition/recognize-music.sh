@@ -19,7 +19,8 @@ if ! command -v songrec >/dev/null 2>&1; then
 fi
 
 if [ "$SOURCE_TYPE" = "monitor" ]; then
-    AUDIO_DEVICE=$(pactl get-default-sink).monitor
+    sink=$(pactl get-default-sink)
+    AUDIO_DEVICE=${sink:+$sink.monitor}
 elif [ "$SOURCE_TYPE" = "input" ]; then
     AUDIO_DEVICE=$(pactl get-default-source) # "pactl info" says it in the language of the system
 else
@@ -27,7 +28,7 @@ else
     exit 1
 fi
 
-if [ -z "$AUDIO_DEVICE" ] || ! pactl list short sources | grep -qF -- "$AUDIO_DEVICE"; then
+if [ -z "$AUDIO_DEVICE" ] || ! pactl list short sources | cut -f2 | grep -xF -- "$AUDIO_DEVICE" >/dev/null; then
     exit 2 # nothing to listen to
 fi
 

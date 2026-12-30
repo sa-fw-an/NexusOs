@@ -16,6 +16,7 @@ import Quickshell.Hyprland
 Scope {
     id: root
     property string protectionMessage: ""
+    readonly property bool low: Config.options.bar.bottom && !Config.options.bar.vertical // at a side "bottom" means right
     property var focusedScreen: ActiveScreen.screen // the screen the user is on (incl. Remote Desktop), null-safe
 
     property string currentIndicator: "volume"
@@ -170,8 +171,8 @@ Scope {
             WlrLayershell.namespace: "quickshell:onScreenDisplay"
             WlrLayershell.layer: WlrLayer.Overlay
             anchors {
-                top: !Config.options.bar.bottom
-                bottom: Config.options.bar.bottom
+                top: !root.low
+                bottom: root.low
             }
             mask: Region {
                 item: osdValuesWrapper
@@ -228,7 +229,7 @@ Scope {
                             left: parent.left
                             right: parent.right
                         }
-                        y: (Config.options.bar.bottom ? 1 : -1) * (1 - osdValuesWrapper.reveal) * (height + 8)
+                        y: (root.low ? 1 : -1) * (1 - osdValuesWrapper.reveal) * (height + 8)
                         opacity: Math.min(1, osdValuesWrapper.reveal * 1.6)
                         spacing: 0
 

@@ -121,9 +121,19 @@ Singleton {
         l.options = Object.assign({}, l.options ?? {});
         l.options[key] = val;
         root.live = l;
-        const flat = {};
-        flat[key] = val;
-        Quickshell.execDetached(["hyprctl", "eval", `hl.config(${root.luaValue(root.nest(flat))})`]);
+        liveProc.waiting = Object.assign({}, liveProc.waiting, { [key]: val });
+        liveProc.next();
+    }
+    Process { // one after the other: a slider sends many, and side by side an older value could arrive last
+        id: liveProc
+        property var waiting: ({})
+        function next() {
+            if (liveProc.running || Object.keys(liveProc.waiting).length === 0) return;
+            liveProc.command = ["timeout", "5", "hyprctl", "eval", `hl.config(${root.luaValue(root.nest(liveProc.waiting))})`];
+            liveProc.waiting = ({});
+            liveProc.running = true;
+        }
+        onRunningChanged: if (!liveProc.running) liveProc.next()
     }
 
     function setMany(entries) {
@@ -324,8 +334,10 @@ for p in glob.glob("/sys/class/input/event*/device/name"):
         id: idleFile
         path: root.idlePath
         blockLoading: true // setIdle writes every time from these, so they are read before the first change
+        // hypridle does not run without its file, so nothing locks: the page must not say "after 5 minutes"
+        onLoadFailed: error => { if (error === FileViewError.FileNotFound) root.idle = { lock: 0, blank: 0, suspend: 0, lockOnSuspend: false }; }
         onLoaded: {
-            const t = idleFile.text();
+            const t = idleFile.text().replace(/^\s*#.*$/gm, ""); // a listener that is switched off with # is off
             const out = { lock: 0, blank: 0, suspend: 0, lockOnSuspend: /before_sleep_cmd\s*=\s*(loginctl lock-session|\S*nexus-lock\b)/.test(t) };
             const re = /listener\s*\{([^}]*)\}/g;
             let m;

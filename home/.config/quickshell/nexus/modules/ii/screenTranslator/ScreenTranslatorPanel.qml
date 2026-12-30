@@ -60,6 +60,8 @@ PanelWindow {
         }
     }
 
+    Component.onDestruction: Quickshell.execDetached(["rm", "-f", "--", root.screenshotPath]) // it shows the whole screen
+
     // Actual content
     property real scale: 1.0
     property real contentX: 0

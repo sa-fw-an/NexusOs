@@ -675,6 +675,7 @@ Item {
         ColumnLayout {
             id: colC
             enabled: pickerLoader.reveal < 1 // covered by the picker: Tab and Space must not reach what lies under it
+            onEnabledChanged: if (enabled && root.picker === "") root.giveKeysBack()
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: root.gap
@@ -904,6 +905,7 @@ Item {
                     Behavior on opacity { Anim { type: Anim.DefaultEffects } }
                     spacing: Appearance.spacing.s
                     Item {
+                        visible: notifCard.height >= 160 // a low card has room for the words only
                         anchors.horizontalCenter: parent.horizontalCenter
                         implicitWidth: 52; implicitHeight: 52
                         MaterialShape { anchors.fill: parent; implicitSize: 52; shape: Shapes.of("good"); color: Appearance.colors.colSecondaryContainer }
@@ -1257,6 +1259,18 @@ Item {
 
     // Wi-Fi / Bluetooth picker over column C (tile chevron or right-click); Back or Esc closes it
     property string picker: ""
+    // the tile that opened it loses the keys while it is covered: they go back to it afterwards
+    property Item before: null
+    onPickerChanged: if (root.picker !== "" && colC.enabled) root.before = root.Window.activeFocusItem
+    function within(item: Item, box: Item): bool {
+        for (let at = item; at; at = at.parent) if (at === box) return true;
+        return false;
+    }
+    function giveKeysBack() {
+        const to = root.before;
+        root.before = null;
+        if (root.visible && root.within(to, colC) && !root.within(root.Window.activeFocusItem, root)) to.forceActiveFocus(Qt.TabFocusReason);
+    }
     function takePicker() {
         const k = Dashboard.pickerRequest;
         if (k === "") return;

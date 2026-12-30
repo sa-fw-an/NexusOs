@@ -96,16 +96,15 @@ Singleton {
 
         property bool again: false
         // through sh: a program that isn't installed never sends onExited, and the panel's brightness is read after it
-        command: ["sh", "-c", "exec ddcutil detect --brief"]
+        command: ["sh", "-c", "exec timeout -k 2 30 ddcutil detect --brief"]
         stdout: SplitParser {
             splitMarker: "\n\n"
             onRead: data => {
                 if (data.startsWith("Display ")) {
                     const lines = data.split("\n").map(l => l.trim());
-                    root.ddcMonitors.push({
-                        name: lines.find(l => l.startsWith("DRM connector:")).split("-").slice(1).join('-'),
-                        busNum: lines.find(l => l.startsWith("I2C bus:")).split("/dev/i2c-")[1]
-                    });
+                    const name = lines.find(l => l.startsWith("DRM connector:"))?.split("-").slice(1).join('-');
+                    const busNum = lines.find(l => l.startsWith("I2C bus:"))?.split("/dev/i2c-")[1];
+                    if (name && busNum) root.ddcMonitors.push({ name, busNum }); // some drivers name no connector: no screen to match it with
                 }
             }
         }
@@ -131,7 +130,7 @@ Singleton {
         property int rawMaxBrightness: 100
         property real brightness
         property real brightnessMultiplier: 1.0
-        property real multipliedBrightness: Math.max(0, Math.min(1, brightness * (Config.options.light.antiFlashbang.enable ? brightnessMultiplier : 1)))
+        property real multipliedBrightness: Math.max(0, Math.min(1, brightness * (root.antiFlashbangPipeline ? brightnessMultiplier : 1)))
         property bool ready: false
         property bool animateChanges: !monitor.isDdc
 
@@ -155,7 +154,7 @@ Singleton {
                 interval = 100;
                 monitor.watch.reload();
                 const raw = parseInt(monitor.watch.text());
-                if (!monitor.ready || isNaN(raw) || Config.options.light.antiFlashbang.enable) return;
+                if (!monitor.ready || isNaN(raw) || root.antiFlashbangPipeline) return;
                 const value = raw / monitor.rawMaxBrightness, percent = Math.floor(value * 100);
                 if (Math.abs(percent - Math.floor(monitor.brightness * 100)) <= 1) return; // rounding
                 monitor.lastWritten = percent;
@@ -183,7 +182,7 @@ Singleton {
         // the hardware gets the TARGET value once per change, deduplicated by the rounded %
         // (caelestia services/Brightness.qml setBrightness). The 200 ms Behavior above only animates the shown value;
         // following it would run brightnessctl on every frame.
-        readonly property real targetBrightness: Math.max(0, Math.min(1, brightness * (Config.options.light.antiFlashbang.enable ? brightnessMultiplier : 1)))
+        readonly property real targetBrightness: Math.max(0, Math.min(1, brightness * (root.antiFlashbangPipeline ? brightnessMultiplier : 1))) // in the light theme nothing measures, so nothing may stay dimmed
         property int lastWritten: -1
         onTargetBrightnessChanged: setTimer.restart()
 
@@ -198,7 +197,7 @@ Singleton {
                 root.initializeMonitor(root.monitors.indexOf(monitor) + 1);
                 return;
             }
-            initProc.command = isDdc ? ["ddcutil", "-b", busNum, "getvcp", "10", "--brief"] : ["sh", "-c", `brightnessctl --class backlight -m | { IFS=, read -r d _ g _ m; echo "a b c $g $m $d"; }`];
+            initProc.command = isDdc ? ["timeout", "-k", "2", "15", "ddcutil", "-b", busNum, "getvcp", "10", "--brief"] : ["sh", "-c", `brightnessctl --class backlight -m | { IFS=, read -r d _ g _ m; echo "a b c $g $m $d"; }`];
             initProc.running = true;
         }
 
@@ -272,7 +271,6 @@ Singleton {
     // Anti-flashbang
     property int workspaceAnimationDelay: 500
     property int contentSwitchDelay: 30
-    property string screenshotDir: `${Directories.temp}/brightness/antiflashbang`
     function brightnessMultiplierForLightness(x: real): real {
         // an exponential curve through values chosen by eye
         // 6.600135 + 216.360356 * e^(-0.0811129189x)
@@ -289,7 +287,6 @@ Singleton {
             id: screenScope
             required property var modelData
             property string screenName: modelData?.name ?? ""
-            property string screenshotPath: `${root.screenshotDir}/screenshot-${screenName}.png`
             Connections {
                 enabled: Config.options.light.antiFlashbang.enable && Appearance.m3colors.darkmode
                 target: Hyprland
@@ -309,7 +306,8 @@ Singleton {
                 interval: 700 // as long as the desktop change takes
                 property double lastRun: 0
                 onTriggered: {
-                    if (!root.antiFlashbangPipeline || screenshotProc.running) return;
+                    if (!root.antiFlashbangPipeline || !HyprlandData.screensOn) return; // nothing to see, and titles go on changing all night
+                    if (screenshotProc.running) { interval = 200; restart(); return; } // it looks at the window before this one
                     if (Date.now() - lastRun < 1000) { interval = 1000 - (Date.now() - lastRun); restart(); return; }
                     lastRun = Date.now();
                     screenshotProc.running = true;
@@ -318,18 +316,16 @@ Singleton {
 
             Process {
                 id: screenshotProc
-                command: ["bash", "-c",
-                    `mkdir -p '${StringUtils.shellSingleQuoteEscape(root.screenshotDir)}'`
-                    + ` && grim -o '${StringUtils.shellSingleQuoteEscape(screenScope.screenName)}' -`
+                command: ["timeout", "-k", "1", "5", "bash", "-c", // a screen that goes off can leave grim waiting
+                    `grim -o '${StringUtils.shellSingleQuoteEscape(screenScope.screenName)}' -`
                     + ` | magick png:- -colorspace Gray -format "%[fx:mean*100]" info:`
                 ]
                 stdout: StdioCollector {
                     id: lightnessCollector
                     onStreamFinished: {
-                        Quickshell.execDetached(["rm", screenScope.screenshotPath]); // Cleanup
-                        const lightness = lightnessCollector.text
-                        const newMultiplier = root.brightnessMultiplierForLightness(parseFloat(lightness))
-                        Brightness.getMonitorForScreen(screenScope.modelData).setBrightnessMultiplier(newMultiplier)
+                        const lightness = parseFloat(lightnessCollector.text)
+                        if (isNaN(lightness)) return; // no picture (the screen went away): the brightness became "NaN%"
+                        Brightness.getMonitorForScreen(screenScope.modelData)?.setBrightnessMultiplier(root.brightnessMultiplierForLightness(lightness))
                     }
                 }
             }

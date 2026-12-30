@@ -307,7 +307,12 @@ Singleton {
     property real sunLat: NaN
     property real sunLon: NaN
     property string timeZone: ""
-    property var lastAutoDark: null
+    property int sunOffset: 0   // of the time zone the place was read for
+    PersistentProperties { // a reload is no boundary: a manual toggle holds
+        id: kept
+        reloadableId: "nexusAutoDark"
+        property string mode: "" // what the schedule asked for last: "dark" | "light"
+    }
     property string autoDarkStatus: ""
 
     function minutesOf(hhmm) {
@@ -335,10 +340,15 @@ Singleton {
     }
     function autoCheck() {
         if (!root.autoEnabled) return
+        if (!isNaN(root.sunLat) && new Date().getTimezoneOffset() !== root.sunOffset) { // on a journey: another place, then again
+            root.sunOffset = new Date().getTimezoneOffset()
+            tzProc.running = true
+            return
+        }
         const want = root.scheduledDark(new Date())
         if (want === null) return
-        if (root.lastAutoDark === null || want !== root.lastAutoDark) {
-            root.lastAutoDark = want
+        if (kept.mode !== (want ? "dark" : "light")) {
+            kept.mode = want ? "dark" : "light"
             if (want !== root.effectiveDark) {
                 console.log(`[ThemeSwitch] automatic ${want ? "dark" : "light"} (${root.autoCfg.schedule})`)
                 root.setDarkMode(want)
@@ -346,19 +356,24 @@ Singleton {
         }
     }
     onAutoEnabledChanged: {
-        root.lastAutoDark = null
         if (root.autoEnabled) {
             if (isNaN(root.sunLat)) tzProc.running = true
             autoStartDelay.restart()
         } else {
+            kept.mode = ""
             root.autoDarkStatus = ""
         }
     }
+    function scheduleChanged() {
+        if (!Config.ready) return // it is only being read
+        kept.mode = ""
+        root.autoCheck()
+    }
     Connections {
         target: root.autoCfg
-        function onScheduleChanged() { root.lastAutoDark = null; root.autoCheck() }
-        function onLightTimeChanged() { root.lastAutoDark = null; root.autoCheck() }
-        function onDarkTimeChanged() { root.lastAutoDark = null; root.autoCheck() }
+        function onScheduleChanged() { root.scheduleChanged() }
+        function onLightTimeChanged() { root.scheduleChanged() }
+        function onDarkTimeChanged() { root.scheduleChanged() }
     }
     Timer { id: autoStartDelay; interval: 4000; onTriggered: root.autoCheck() }
     // time zone + its reference city, read once (also the weather fallback hint in Settings > Desktop)
@@ -378,6 +393,7 @@ Singleton {
                 if (place) {
                     root.sunLat = place.lat
                     root.sunLon = place.lon
+                    root.sunOffset = new Date().getTimezoneOffset()
                 }
                 root.autoCheck()
             }

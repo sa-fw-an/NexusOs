@@ -92,7 +92,7 @@ Scope {
                     color: "transparent"
                     exclusionMode: ExclusionMode.Ignore
                     anchors { top: true; left: true; right: true }
-                    implicitHeight: Math.max(1, (dash.item?.margins.top ?? 0) + Appearance.sizes.barHeight)
+                    implicitHeight: Math.max(1, dash.item?.margins.top ?? 0)
                     WlrLayershell.layer: WlrLayer.Overlay
                     WlrLayershell.namespace: "noanim"
                     mask: Region { width: Dashboard.open ? win.width : 0; height: Dashboard.open ? 4000 : 0 }

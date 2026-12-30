@@ -98,7 +98,7 @@ Item { // Bar content region
 
         onScrollDown: Brightness.decreaseBrightness(root.brightnessMonitor) // this bar's screen
         onScrollUp: Brightness.increaseBrightness(root.brightnessMonitor)
-        onMovedAway: GlobalStates.osdBrightnessOpen = false
+        onMovedAway: GlobalStates.osdVolumeOpen = false // one switch for both
         Bar.SidebarPress { id: leftPress; left: true; screenName: root.screen?.name ?? "" }
         onPressed: leftPress.press()
         onClicked: leftPress.click()

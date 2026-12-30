@@ -155,7 +155,7 @@ Item { // Bar content region
 
         onScrollDown: Brightness.decreaseBrightness(root.brightnessMonitor) // this bar's screen
         onScrollUp: Brightness.increaseBrightness(root.brightnessMonitor)
-        onMovedAway: GlobalStates.osdBrightnessOpen = false
+        onMovedAway: GlobalStates.osdVolumeOpen = false // one switch for both
         // clicking the top-left title does nothing
 
         // Visual content
@@ -643,6 +643,7 @@ Item { // Bar content region
         component: DashboardPanel {
             screen: root.screen ?? null
             anchorRect: {
+                Dashboard.open; // the place is taken anew at each opening: mapToItem does not say when the clock moves
                 const p = clockWidget.mapToItem(null, 0, 0);
                 if (!clockWidget.visible || clockWidget.width < 20 || p.x < 1) // not laid out yet: the corner
                     return Qt.rect(Translation.rightToLeft ? 0 : (root.screen?.width ?? 1920) - 160, 6, 160, 28);

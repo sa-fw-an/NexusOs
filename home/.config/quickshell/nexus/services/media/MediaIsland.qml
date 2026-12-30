@@ -34,7 +34,7 @@ Singleton {
     property int viewers: 0 // MediaCardContent instances on screen (island card, Dashboard media tab)
     onViewersChanged: if (viewers > 0) {
         root.resolveArt();
-        if (!appsProc.done && !appsProc.running) appsProc.running = true;
+        if (!appsProc.running) appsProc.running = true;
     }
     property string screenName: ""
 
@@ -74,9 +74,10 @@ Singleton {
         root.screenName = Screens.has(name) ? name : ActiveScreen.name;
         root.mapped = true;
         root.open = true;
-        if (!appsProc.done && !appsProc.running) appsProc.running = true;
+        if (!appsProc.running) appsProc.running = true;
     }
     function hide() { root.open = false; }
+    signal pageClosed() // a setup that shows the music on a page of its own closes that page
     function toggle(name) {
         if (root.open && (!name || name === root.screenName)) root.hide();
         else root.show(name);
@@ -210,13 +211,12 @@ Singleton {
     property var apps: []
     Process {
         id: appsProc
-        property bool done: false
         command: ["bash", "-c", "for b in " + root.appCandidates.map(a => a.bin).join(" ") + "; do command -v $b >/dev/null && echo $b; done"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const found = text.split("\n").filter(s => s.length > 0);
-                root.apps = root.appCandidates.filter(a => found.includes(a.bin)).slice(0, 3);
-                appsProc.done = true;
+                const now = root.appCandidates.filter(a => found.includes(a.bin)).slice(0, 3); // looked at each time: one may be installed meanwhile
+                if (now.map(a => a.bin).join() !== root.apps.map(a => a.bin).join()) root.apps = now;
             }
         }
     }

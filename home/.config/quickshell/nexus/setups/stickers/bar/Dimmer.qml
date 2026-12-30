@@ -69,6 +69,7 @@ RowLayout {
             }
         }
         Track {
+            name: root.name
             Layout.fillWidth: true
             value: root.value
             live: root.live

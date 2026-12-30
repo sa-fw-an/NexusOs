@@ -30,7 +30,7 @@ for CODE_SETTINGS_PATH in "${settings_paths[@]}"; do
                 "$CODE_SETTINGS_PATH"
         else # If the key is not already there, add it
             # at the start: the end can be "{}", have a comma already or a comment after it
-            sed -i --follow-symlinks -z -E 's/^(\s*\{)\s*\}/\1\n  "material-code.primaryColor": "'"$new_color"'"\n}/; t; s/^(([ \t]*\/\/[^\n]*\n|\s)*\{)/\1\n  "material-code.primaryColor": "'"$new_color"'",/' "$CODE_SETTINGS_PATH"
+            sed -i --follow-symlinks -z -E 's/^(\s*\{)\s*\}/\1\n  "material-code.primaryColor": "'"$new_color"'"\n}/; t; s/^(([ \t]*\/\/[^\n]*\n|\/\*([^*]|\*+[^*\/])*\*+\/|\s)*\{)/\1\n  "material-code.primaryColor": "'"$new_color"'",/' "$CODE_SETTINGS_PATH"
         fi
     fi
 done

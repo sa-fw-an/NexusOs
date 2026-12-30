@@ -34,7 +34,9 @@ Singleton {
     function open(e) {
         if (/^(https?|file):\/\//.test(e.url)) { Act.launch(["xdg-open", e.url], Translation.tr("Couldn't open %1").arg(e.title || e.url)); return; }
         const d = DesktopEntries.byId(e.entry) ?? DesktopEntries.heuristicLookup(e.entry || e.app);
-        if (d) d.execute();
+        if (d?.runInTerminal) Act.launch(["xdg-terminal-exec"].concat(d.command), Translation.tr("Couldn't open %1").arg(d.name)); // execute() leaves out "Terminal=true"
+        else if (d && (d.workingDirectory || d.command.length === 0)) d.execute();
+        else if (d) Act.launch(d.command, Translation.tr("Couldn't open %1").arg(d.name)); // execute() says nothing when the program is not there
         else Act.say(Translation.tr("Couldn't open %1").arg(e.title), Translation.tr("The app it was played in isn't installed any more."));
     }
     function save() { file.setText(JSON.stringify(root.list, null, 1)); }
