@@ -113,7 +113,7 @@ undo_ppa() {
     else echo "Taking the PPA out again."; remove_ppa || echo "That was refused. An administrator can do it with: sudo rm -f $PPA_LIST $PPA_KEY $PPA_PIN"; rm -f "$before"; fi
 }
 one_only() { # see ../lib/install.sh
-    exec 9< "$HOME"; flock -n -E 75 9 || [ $? != 75 ] || die "the installer is already running, maybe in another window. Nothing was changed."
+    exec 9< "$HOME"; flock -w 5 -E 75 9 || [ $? != 75 ] || die "the installer is already running, maybe in another window. Nothing was changed."
 }
 need_sudo() { # once, before the first change: a wrong password must not stop the work halfway
     command -v sudo >/dev/null || die "sudo is not installed. Nothing was changed."
@@ -439,6 +439,7 @@ if [ $dry = 0 ]; then save_choices; fi
 
 # ------------------------------------------------------------------ tools that apt does not have
 fetch() { # name [installed] -> prints the path of the verified file; that is "installed" when it is this version already
+    exec 9<&-      # always called as $(fetch ...): a download that outlives a killed installer must not hold the lock
     local n v s u f; IFS=$'\t' read -r n v s u < <(grep -P "^\Q$1\E\t" "$D/packages/downloads.tsv"); f="$DL/$n-$v"
     if [ -n "${2:-}" ] && echo "$s  $2" | sha256sum -c --status >/dev/null 2>&1; then echo "$2"; return 0; fi
     if ! echo "$s  $f" | sha256sum -c --status >/dev/null 2>&1; then

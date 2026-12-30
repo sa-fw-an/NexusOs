@@ -12,7 +12,7 @@ say()  { printf '\n==> %s\n' "$*"; }
 die()  { printf '\nStopped: %s\n' "$*" >&2; exit 1; }
 run()  { if [ "$dry" = 1 ]; then printf '  would run: %s\n' "$*"; else "$@"; fi; }
 one_only() { # two at a time would take each other's files for yours. The lock ends with the program; a second "exec" (update) takes it again
-    exec 9< "$HOME"; flock -n -E 75 9 || [ $? != 75 ] || die "the installer is already running, maybe in another window. Nothing was changed."      # some network drives know no locks
+    exec 9< "$HOME"; flock -w 5 -E 75 9 || [ $? != 75 ] || die "the installer is already running, maybe in another window. Nothing was changed."      # some network drives know no locks
 }
 need_sudo() { # once, before the first change: a wrong password must not stop the work halfway
     command -v sudo >/dev/null || die "sudo is not installed. Nothing was changed."
@@ -75,7 +75,7 @@ fetch() { # NAME [INSTALLED]: download it if needed, print the path of the verif
     f="$DL/$n-$v"
     if [ -n "${2:-}" ] && echo "$s  $2" | sha256sum -c --status >/dev/null 2>&1; then echo "$2"; return 0; fi
     if ! echo "$s  $f" | sha256sum -c --status >/dev/null 2>&1; then
-        mkdir -p "$DL"; curl -fsSL --proto '=https' --connect-timeout 15 --speed-limit 1000 --speed-time 60 --max-filesize 500M --retry 6 --retry-delay 3 --retry-all-errors -o "$f.part" "$u" >&2 || return 1
+        mkdir -p "$DL"; curl 9<&- -fsSL --proto '=https' --connect-timeout 15 --speed-limit 1000 --speed-time 60 --max-filesize 500M --retry 6 --retry-delay 3 --retry-all-errors -o "$f.part" "$u" >&2 || return 1
         echo "$s  $f.part" | sha256sum -c --status >/dev/null 2>&1 || { rm -f "$f.part"; echo "  $n: wrong sha256, refused" >&2; return 1; }
         mv "$f.part" "$f"
     fi
@@ -151,7 +151,7 @@ setup_wallpapers() { # the picture of each desktop setup; without internet the s
             continue; fi
         newdir "$dir" 2>/dev/null || { lost=$((lost + 1)); continue; }
         own "$to"; own "$to.part"
-        if curl -fsL --proto '=https' --connect-timeout 10 --speed-limit 1000 --speed-time 60 --max-filesize 100M --retry 2 -o "$to.part" "$COLLECTION/$f" && echo "$sum  $to.part" | sha256sum -c --status >/dev/null 2>&1
+        if curl 9<&- -fsL --proto '=https' --connect-timeout 10 --speed-limit 1000 --speed-time 60 --max-filesize 100M --retry 2 -o "$to.part" "$COLLECTION/$f" && echo "$sum  $to.part" | sha256sum -c --status >/dev/null 2>&1
         then mv "$to.part" "$to"; made "$to"; n=$((n + 1)); else rm -f "$to.part"; lost=$((lost + 1)); fi
     done < <(python3 -I - "$HOME/.config/quickshell/nexus/setups" <<'PY'
 import json, pathlib, sys

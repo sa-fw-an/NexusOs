@@ -7,6 +7,7 @@ set -euo pipefail
 D=$(dirname "$(readlink -f "$0")"); SRC=$(realpath -e -- "${1:-$D/../home}"); OUT=${2:-$D/tree}
 # OUTPUT is replaced as a whole: only a new or empty folder, or one that this script made before (it leaves a note next to it)
 OUT=$(realpath -m -- "$OUT"); NOTE="$OUT.by-make-tree"
+cd "$D"      # find fails in a folder it may not read
 if [ -L "$OUT" ] || { [ -e "$OUT" ] && [ "$OUT" != "$D/tree" ] && [ ! -e "$NOTE" ] && [ -n "$(ls -A -- "$OUT" 2>&1)" ]; }; then echo "make-tree: $OUT is there already and was not made by this script. Nothing was changed." >&2; exit 1; fi
 case "$(realpath -m -- "$HOME")/" in "$OUT"/*) echo "make-tree: $OUT is or holds your home folder. Nothing was changed." >&2; exit 1 ;; esac
 mkdir -p "${OUT%/*}"; NEW=$(mktemp -d "$OUT.XXXXXX"); trap 'rm -rf "$NEW"' EXIT

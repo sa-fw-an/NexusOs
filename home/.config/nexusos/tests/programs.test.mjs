@@ -27,7 +27,7 @@ const IN = {
 };
 // started only when it is there, or its place says what is missing
 const OPTIONAL = {
-    "apt-cache apt-get dpkg-query": "nexus-pkg on Ubuntu", "pacman yay makepkg": "nexus-pkg and nexus-update on Arch",
+    "apt-cache apt-get dpkg-query": "nexus-pkg on Ubuntu", "pacman yay makepkg checkupdates": "nexus-pkg and nexus-update on Arch",
     "fprintd-delete fprintd-enroll fprintd-list fprintd-verify": "the Fingerprint page says that fprintd is not installed (docs/INSTALL.md)",
     localsend: "only when it is installed (docs/INSTALL.md)", mpvpaper: "only for a video wallpaper, with a message (docs/INSTALL.md)", wlogout: "only when the shell does not answer (docs/INSTALL.md)",
     trans: "the translator says that it needs translate-shell", easyeffects: "the tile looks for it first", flatpak: "looked for after easyeffects", "warp-cli": "the tile looks for it first",
