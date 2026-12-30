@@ -29,6 +29,7 @@ declare -A TXT=(
     [cjk_fonts]="Chinese, Japanese and Korean fonts"
     [gtk_look]="Use the NexusOS theme, icons and font in GTK apps (changes GNOME too)"
     [wallpapers]="A wallpaper for each desktop setup (more later in Settings > Wallpaper > Get more)")
+[ -n "${HOME:-}" ] && [ -d "$HOME" ] || { printf '\nStopped: HOME is not set.\n' >&2; exit 1; }
 . "$D/lib/install.sh"
 trap '[ -z "$work" ] || rm -rf "$work"' EXIT
 trap 'exit 130' INT TERM
@@ -43,7 +44,6 @@ esac; shift; done
 
 # ------------------------------------------------------------------ which system is this?
 [ "$(id -u)" != 0 ] || die "run this as your normal user; it asks for sudo when it needs it."
-[ -n "${HOME:-}" ] && [ -d "$HOME" ] || die "HOME is not set."
 if [ "$action" != uninstall ]; then
     case " $(os ID) $(os ID_LIKE) " in *" arch "*) ;; *) false ;; esac && command -v pacman >/dev/null && [ "$(uname -m)" = x86_64 ] \
         || die "NexusOS supports Arch Linux and Ubuntu 26.04, 26.10 and 27.04 on 64-bit PCs only. Nothing was changed."
@@ -56,26 +56,28 @@ at_least() { [ -n "$1" ] && [ "$(vercmp "$1" "$2")" -ge 0 ]; }
 if [ "$action" = uninstall ]; then
     [ -d "$STATE" ] || die "NexusOS is not installed here ($STATE is missing)."
     [ $dry = 1 ] || [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || die "you are using NexusOS now, and it would write its files again. Log out, choose another desktop or a text console (Ctrl+Alt+F3), and run this there."
+    # a damaged list of files stops it: known before anything is taken out
+    python3 -I "$FILES" uninstall "$HOME" "$STATE" --dry-run >/dev/null || exit 1
     say "Removing NexusOS files and restoring yours"
-    if [ -e /etc/udev/rules.d/70-nexusos-uinput.rules ]; then run sudo rm -f /etc/udev/rules.d/70-nexusos-uinput.rules || true; fi
+    left=(); root() { run sudo "$@" || left+=("sudo $*"); }      # refused: goes on with your files, and says at the end what is left
+    if [ -e /etc/udev/rules.d/70-nexusos-uinput.rules ]; then root rm -f /etc/udev/rules.d/70-nexusos-uinput.rules; fi
     if [ -e /etc/udev/rules.d/71-nexusos-touchpad.rules ] || [ -e /usr/local/lib/nexusos/touchpad-res ]; then
-        run sudo rm -f /etc/udev/rules.d/71-nexusos-touchpad.rules /usr/local/lib/nexusos/touchpad-res || true
-        if [ -d /usr/local/lib/nexusos ]; then run sudo rmdir --ignore-fail-on-non-empty /usr/local/lib/nexusos || true; fi
+        root rm -f /etc/udev/rules.d/71-nexusos-touchpad.rules /usr/local/lib/nexusos/touchpad-res
+        if [ -d /usr/local/lib/nexusos ]; then root rmdir --ignore-fail-on-non-empty /usr/local/lib/nexusos; fi
     fi
-    left=()
     if [ -e "$STATE/greetd-enabled" ]; then
         echo "  The login screen greetd was set up by this installer."
-        run sudo systemctl disable greetd || true
-        if [ -e /etc/systemd/system.conf.d/nexusos-quiet.conf ]; then run sudo rm /etc/systemd/system.conf.d/nexusos-quiet.conf || left+=("sudo rm /etc/systemd/system.conf.d/nexusos-quiet.conf"); fi
-        if [ -e /usr/local/bin/nexus-start-desktop ]; then run sudo rm /usr/local/bin/nexus-start-desktop || left+=("sudo rm /usr/local/bin/nexus-start-desktop"); fi
-        if [ -e /etc/greetd/config.toml.before-nexusos ]; then run sudo mv /etc/greetd/config.toml.before-nexusos /etc/greetd/config.toml || left+=("sudo mv /etc/greetd/config.toml.before-nexusos /etc/greetd/config.toml"); fi
-        if [ -e /etc/pam.d/greetd.before-nexusos ]; then run sudo mv /etc/pam.d/greetd.before-nexusos /etc/pam.d/greetd || left+=("sudo mv /etc/pam.d/greetd.before-nexusos /etc/pam.d/greetd"); fi
-        if [ -s "$STATE/default-target" ]; then run sudo systemctl set-default "$(cat "$STATE/default-target")" || true; fi
+        if systemctl -q is-enabled greetd 2>/dev/null; then root systemctl disable greetd; fi
+        if [ -e /etc/systemd/system.conf.d/nexusos-quiet.conf ]; then root rm /etc/systemd/system.conf.d/nexusos-quiet.conf; fi
+        if [ -e /usr/local/bin/nexus-start-desktop ]; then root rm /usr/local/bin/nexus-start-desktop; fi
+        if [ -e /etc/greetd/config.toml.before-nexusos ]; then root mv /etc/greetd/config.toml.before-nexusos /etc/greetd/config.toml; fi
+        if [ -e /etc/pam.d/greetd.before-nexusos ]; then root mv /etc/pam.d/greetd.before-nexusos /etc/pam.d/greetd; fi
+        if [ -s "$STATE/default-target" ]; then root systemctl set-default "$(cat "$STATE/default-target")"; fi
     fi
     pk=""; [ ! -s "$STATE/packages-added" ] || pk=$(pacman -Qq $(cat "$STATE/packages-added") 2>/dev/null | tr '\n' ' ') || true
     remove_files
     [ -z "$pk" ] || printf '\nThe packages stay. To remove the ones this installer added:\n  sudo pacman -Rns %s\n' "$pk"
-    [ ${#left[@]} = 0 ] || { printf '\nThe settings of the login screen could not be put back. An administrator can do it with:\n'; printf '  %s\n' "${left[@]}"; }
+    [ ${#left[@]} = 0 ] || { printf '\nThese parts of the system could not be put back. An administrator can do it with:\n'; printf '  %s\n' "${left[@]}"; }
     exit 0
 fi
 
@@ -108,6 +110,7 @@ if [ "$action" = back ]; then go_back; exit 0; fi
 if [ "$action" = report ]; then f=$({ doctor || true; } 2>&1 | python3 -I "$D/lib/report.py" "$D") || exit 1; echo "The report is in $f"; echo "It is meant to hold no personal data. Read it before you send it."; exit 0; fi
 
 if [ "$action" = update ]; then
+    [ ! -e "$D/.git" ] || git --version >/dev/null 2>&1 || die "git is missing: sudo pacman -S git. Nothing was changed."
     git -C "$D" ls-files --error-unmatch install.sh >/dev/null 2>&1 || die "$D is not a git clone. Get the new version yourself, then run ./install.sh in it."
     run git -C "$D" pull --ff-only || die "git pull failed; nothing was changed."
     # the new version of this script does the rest
@@ -166,19 +169,31 @@ while read -r l; do
     fi
     missing+=("$l")
 done < "$D/packages/desktop.txt"
-greetd=0 have_login=0
-if systemctl -q is-enabled display-manager 2>/dev/null; then have_login=1
+# installed, but too old: the system update brings the newer one
+for p in hyprland:0.57 quickshell:0.3; do
+    [ "$(pacman -Qq "${p%:*}" 2>/dev/null)" = "${p%:*}" ] && ! at_least "$(version "${p%:*}")" "${p#*:}" || continue
+    missing+=("${p%:*}")
+done
+greetd=0 have_login=0 ours=0      # ours: the login screen in use is the one this installer set up
+if systemctl -q is-enabled display-manager 2>/dev/null; then have_login=1; fi
+if [ -e "$STATE/greetd-enabled" ] && systemctl -q is-enabled greetd 2>/dev/null; then ours=1; fi
+if [ -e "$STATE/greetd-unfinished" ] && [ $have_login = $ours ]; then greetd=1      # an earlier run could not finish it
+elif [ $have_login = 1 ]; then :
 elif [ "${C[login_manager]}" = yes ]; then greetd=1
 elif [ $dry = 0 ] && [ $yes = 0 ]; then say "This computer has no login screen"; ! ask "  Install greetd, a small text login screen, and enable it?" || greetd=1; fi
 if [ $greetd = 1 ]; then for p in greetd greetd-tuigreet; do [ -z "$(pacman -T "$p" || true)" ] || missing+=("$p"); done; fi
 FONT_FILES=(MaterialSymbolsRounded.ttf ReadexPro.ttf Rubik.ttf SpaceGrotesk.ttf)
 say "Plan"
 if [ ${#missing[@]} = 0 ]; then echo "  packages: nothing to add"
-else echo "  packages: a system update (pacman -Syu) with ${#missing[@]} to add: ${missing[*]}" | fold -s -w 110; fi
+else echo "  packages: a system update (pacman -Syu) with ${#missing[@]} to add or bring up to date: ${missing[*]}" | fold -s -w 110; fi
 echo "  downloads: ${#FONT_FILES[@]} fonts and the cursor theme from GitHub (sha256 checked), 1 Python package from PyPI"
+[ "${C[wallpapers]}" = no ] || echo "  downloads: a wallpaper for each desktop setup, where it is not there yet"
 echo "  files: into $HOME (yours are backed up in $STATE)"
 printf '%s\n' "$filesplan" | sed 's/^/  /'
-if [ $dry = 0 ] && [ $yes = 0 ]; then ask "Go on?" || die "nothing was changed."; fi
+if [ $dry = 0 ] && [ $yes = 0 ]; then
+    [ -t 0 ] || die "there is no terminal to ask on. To install without questions: --yes. Nothing was changed."
+    ask "Go on?" || die "nothing was changed."
+fi
 if [ ${#missing[@]} -gt 0 ]; then
     say "Installing packages"
     noconfirm=(); [ $yes = 0 ] || noconfirm=(--noconfirm)
@@ -226,7 +241,7 @@ else
     cur="$HOME/.local/share/icons/Bibata-Modern-Classic"
     if [ ! -d /usr/share/icons/Bibata-Modern-Classic ] && mine "$cur"; then
         f=$(fetch Bibata-Modern-Classic) || die "the cursor theme could not be downloaded; run the installer again."
-        rm -rf "$cur"; tar -xJf "$f" -C "${cur%/*}" --no-same-owner; own "$cur"
+        own "$cur"; rm -rf "$cur"; tar -xJf "$f" -C "${cur%/*}" --no-same-owner      # own first: half unpacked it is then replaced, not taken for yours
     fi
     python_colours "$D/ubuntu/packages/python.txt" || die "the Python colour library could not be installed; run the installer again."
 fi
@@ -249,8 +264,8 @@ login_keyring() { # greetd does not open the password store (gnome-keyring) by i
     sudo cp -a $f $f.before-nexusos && printf 'auth       optional     pam_gnome_keyring.so\nsession    optional     pam_gnome_keyring.so auto_start\n' | sudo tee -a $f >/dev/null
 }
 # What the desktop writes while it starts goes to the journal, not over the screen. When it ends at once, the reason is shown.
-session_starter() {
-    sudo tee /usr/local/bin/nexus-start-desktop >/dev/null <<'END'
+starter_text() {
+    cat <<'END'
 #!/bin/sh
 # NexusOS: starts the desktop from the text sign-in. Its messages: journalctl -b -t hyprland
 begin=$(date +%s)
@@ -264,8 +279,8 @@ journalctl -q -b -t hyprland -o cat --since "@$begin" -n 12 --no-pager 2>/dev/nu
 printf '\nMore: Ctrl+Alt+F3, sign in there and type   journalctl -b -t hyprland\nPress Enter to go back to the sign-in. '
 read -r _
 END
-    sudo chmod 755 /usr/local/bin/nexus-start-desktop
 }
+session_starter() { starter_text | sudo tee /usr/local/bin/nexus-start-desktop >/dev/null && sudo chmod 755 /usr/local/bin/nexus-start-desktop; }
 # Starting or stopping the computer lists what it does only when something fails or takes long (systemd-system.conf: ShowStatus=auto)
 quiet_status() {
     [ -e /etc/systemd/system.conf.d/nexusos-quiet.conf ] && return 0
@@ -274,13 +289,15 @@ quiet_status() {
 login_screen() {
     if [ -e /etc/greetd/config.toml ] && [ ! -e /etc/greetd/config.toml.before-nexusos ]; then sudo cp -a /etc/greetd/config.toml /etc/greetd/config.toml.before-nexusos || return 1; fi
     [ -e "$STATE/greetd-enabled" ] || systemctl get-default > "$STATE/default-target" 2>/dev/null || true
-    touch "$STATE/greetd-enabled"
+    touch "$STATE/greetd-enabled" "$STATE/greetd-unfinished"
     session_starter || return 1
     printf '[terminal]\nvt = 1\n\n[default_session]\ncommand = "tuigreet --time --remember --asterisks --greeting '\''Welcome. Type your name, press Enter, then your password.'\'' --cmd /usr/local/bin/nexus-start-desktop"\nuser = "greeter"\n' | sudo tee /etc/greetd/config.toml >/dev/null \
-        && sudo systemctl enable greetd && sudo systemctl set-default graphical.target && quiet_status
+        && sudo systemctl enable greetd && sudo systemctl set-default graphical.target && quiet_status && rm -f "$STATE/greetd-unfinished"
 }
 if [ $dry = 0 ] && [ -e "$STATE/greetd-enabled" ]; then login_keyring || echo "  greetd could not be told to open the password store"; fi
-if [ $have_login = 1 ]; then echo "  You already have a login screen: choose \"Hyprland\" there (not the uwsm-managed entry)."
+if [ $greetd = 0 ] && [ $ours = 1 ]; then echo "  The login screen greetd is set up: after you sign in, the desktop starts."
+    [ $dry = 1 ] || starter_text | cmp -s - /usr/local/bin/nexus-start-desktop || session_starter || echo "  its start program could not be brought up to date; run the installer again"
+elif [ $have_login = 1 ] && [ $greetd = 0 ]; then echo "  You already have a login screen: choose \"Hyprland\" there (not the uwsm-managed entry)."
 elif [ $greetd = 0 ]; then echo "  There is no login screen. You can log in on a text console and run: start-hyprland"
 elif [ $dry = 1 ]; then echo "  would set up the login screen greetd"
 elif login_screen && login_keyring; then echo "  The login screen greetd starts at the next boot."

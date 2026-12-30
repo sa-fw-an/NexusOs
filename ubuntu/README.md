@@ -77,7 +77,7 @@ moved to `~/nexusos-removed-DATE`. `~/.config/nexusos/my` keeps your files. Inst
 
 ## Not included on Ubuntu
 
-- Music recognition, translation, video wallpapers, AUR packages.
+- Music recognition, video wallpapers, AUR packages.
 - The Recovery page of Settings: its steps are for the Arch disk layout.
 - "Previous versions" in Files shows up only with btrfs and snapper, when you may read the snapshots.
 - The Wi-Fi and network panels need NetworkManager (standard on Ubuntu Desktop, not on Server).

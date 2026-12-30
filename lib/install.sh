@@ -51,10 +51,11 @@ mkstate() {
 }
 own()    { grep -qxF "$1" "$STATE/downloads" 2>/dev/null || echo "$1" >> "$STATE/downloads"; }
 mine()   { { [ ! -e "$1" ] && [ ! -L "$1" ]; } || grep -qxF "$1" "$STATE/downloads" 2>/dev/null; }   # never replace yours
+made()   { local s; s=$(sha256sum "$1" 2>/dev/null) || return 0; grep -qxF -- "$s" "$STATE/made" 2>/dev/null || echo "$s" >> "$STATE/made"; }      # a picture as it was put there: uninstall takes out only that one
 newdir() { local d=$1; while [ ! -e "$d" ]; do echo "$d" >> "$STATE/dirs"; d=$(dirname "$d"); done; mkdir -p "$1"; }
 note_runtime() { # what the desktop writes while it runs: uninstall moves it to nexusos-removed-DATE
     local f; [ ! -e "$STATE/runtime" ] || return 0
-    [ ! -e "$HOME/.config/kdeglobals" ] || cp -a "$HOME/.config/kdeglobals" "$STATE/kdeglobals"      # KDE colours: ours are written into it
+    [ ! -e "$HOME/.config/kdeglobals" ] || cp -pL "$HOME/.config/kdeglobals" "$STATE/kdeglobals"      # KDE colours: ours are written into it
     for f in .local/share/nexus .local/state/{quickshell,nexus,nexus-perf,nexusos,spotlight} .config/kdeglobals .config/nexusos/{capture.json,spotlight.json,desktop-names,a11y-off,actions,ai} \
              .config/hypr/custom/displays-ui.lua; do [ -e "$HOME/$f" ] || echo "$f"; done > "$STATE/runtime"
 }
@@ -81,12 +82,15 @@ python_colours() { # REQUIREMENTS: the library that makes colours from the wallp
 PL="$HOME/.local/lib/hypr"
 build_plugins() { # the Hyprland plugins, for the installed Hyprland
     local p s built=0
-    [ "$dry" = 1 ] || { newdir "$PL"; own "$PL/.built-for"; own "$PL/.shakecursor-loading"; rm -f "$PL"/.{built-for,shakecursor-loading}; }
+    [ "$dry" = 1 ] || { newdir "$PL"; own "$PL/.built-for"
+        [ ! -s "$PL/.built-for" ] || for p in hyprbars snapdrag xdgminimize shakecursor; do own "$PL/lib$p.so"; done      # nexus-update writes it after it built all four
+        own "$PL/.shakecursor-loading"; rm -f "$PL"/.{built-for,shakecursor-loading}; }
     for p in hyprbars snapdrag xdgminimize shakecursor; do
         if [ "$dry" = 1 ]; then echo "  would build $p"; continue; fi
         s="$HOME/src/nexus-hyprplugins/$p"; own "$s/$p.so"; rm -f "$s/$p.so"
-        if ! mine "$PL/lib$p.so"; then echo "  ~/.local/lib/hypr/lib$p.so is yours: using that one"
-        elif make -C "$s" -s >"$DL/$p.log" 2>&1; then own "$PL/lib$p.so"; install -m755 "$s/$p.so" "$PL/lib$p.so"; echo "  $p built"; built=$((built + 1))
+        if ! mine "$PL/lib$p.so"; then echo "  ~/.local/lib/hypr/lib$p.so is yours: using that one"; continue; fi
+        own "$PL/lib$p.so"      # also when it does not build now: nexus-update tries again
+        if make -C "$s" -s >"$DL/$p.log" 2>&1; then install -m755 "$s/$p.so" "$PL/lib$p.so"; echo "  $p built"; built=$((built + 1))
         else echo "  $p did not build (log: $DL/$p.log): the desktop works without it"; fi
     done
     [ $built != 4 ] || "$HOME/.local/bin/nexus-pkg" version hyprland > "$PL/.built-for"      # nexus-update builds them again when this changes
@@ -94,15 +98,25 @@ build_plugins() { # the Hyprland plugins, for the installed Hyprland
 drop_plugins() { # switched off: those of an earlier install must not be loaded
     local f; for f in "$PL"/{libhyprbars.so,libsnapdrag.so,libxdgminimize.so,libshakecursor.so,.built-for}; do if [ -e "$f" ] && mine "$f"; then rm -f "$f"; fi; done
 }
+chosen_wallpaper() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["background"]["wallpaperPath"])' "$HOME/.config/nexusos/config.json" 2>/dev/null || true; }
 first_colours() { # wallpaper and colour files, only if there are none
     local g="$HOME/.local/state/quickshell/user/generated" s="$HOME/.config/quickshell/nexus"
-    if [ ! -e "$WALLPAPER" ]; then newdir "${WALLPAPER%/*}"; own "$WALLPAPER"; install -m644 "$s/assets/images/default_wallpaper.png" "$WALLPAPER"; fi
-    [ ! -s "$g/material_colors.scss" ] || return 0
+    local w=$WALLPAPER chosen
+    if [ ! -e "$w" ]; then
+        w="$s/assets/images/default_wallpaper.png"
+        if newdir "${WALLPAPER%/*}" 2>/dev/null; then own "$WALLPAPER"; install -m644 "$w" "$WALLPAPER"; made "$WALLPAPER"
+        else echo "  no pictures could be put in ${WALLPAPER%/*} (a link to a drive that is not there?); run the installer again when it can be used"; fi
+    elif mine "$w" && cmp -s "$w" "$s/assets/images/default_wallpaper.png"; then made "$w"; fi
+    if [ -s "$g/material_colors.scss" ] && [ -s "$g/colors.json" ]; then return 0; fi
     own "$g"; mkdir -p "$g/wallpaper"
+    if [ -s "$g/material_colors.scss" ]; then      # only a part is missing: from the picture that is in use, not the first one
+        chosen=$(chosen_wallpaper); [ ! -f "$chosen" ] || w=$chosen
+        echo "  the colours are made again, dark. Something else before? Choose it again in Settings > Wallpaper"
+    fi
     # runs without a session: what talks to Hyprland or D-Bus is skipped and happens at the first theme change
     if ( export PATH="$HOME/.local/bin:$PATH"
-         matugen -q --source-color-index 0 image "$WALLPAPER" --mode dark --type scheme-tonal-spot &&
-         "$VENV/bin/python3" "$s/scripts/colors/generate_colors_material.py" --path "$WALLPAPER" --mode dark --scheme scheme-tonal-spot \
+         matugen -q --source-color-index 0 image "$w" --mode dark --type scheme-tonal-spot &&
+         "$VENV/bin/python3" "$s/scripts/colors/generate_colors_material.py" --path "$w" --mode dark --scheme scheme-tonal-spot \
              --termscheme "$s/scripts/colors/terminal/scheme-base.json" --blend_bg_fg > "$g/material_colors.scss" &&
          "$s/scripts/colors/applycolor.sh" >/dev/null 2>&1 &&
          python3 "$HOME/.config/nexusos/theme/nexus-qt.py" >/dev/null 2>&1 ); then echo "  done"
@@ -112,10 +126,13 @@ setup_wallpapers() { # the picture of each desktop setup; without internet the s
     local f sum to n=0 had=0 lost=0 dir="${WALLPAPER%/*}/nexusos"
     while IFS=$'\t' read -r f sum; do
         to="$dir/${f##*/}"
-        if [ -e "$to" ] || [ -L "$to" ]; then had=$((had + 1)); continue; fi
-        newdir "$dir"; own "$to"
+        if [ -e "$to" ] || [ -L "$to" ]; then had=$((had + 1))
+            ! grep -qxF "$to" "$STATE/downloads" 2>/dev/null || [ "$(sha256sum < "$to")" != "$sum  -" ] || made "$to"      # of an earlier version, which did not write it down
+            continue; fi
+        newdir "$dir" 2>/dev/null || { lost=$((lost + 1)); continue; }
+        own "$to"; own "$to.part"
         if curl -fsL --proto '=https' --connect-timeout 10 --speed-limit 1000 --speed-time 60 --max-filesize 100M --retry 2 -o "$to.part" "$COLLECTION/$f" && echo "$sum  $to.part" | sha256sum -c --status >/dev/null 2>&1
-        then mv "$to.part" "$to"; n=$((n + 1)); else rm -f "$to.part"; lost=$((lost + 1)); fi
+        then mv "$to.part" "$to"; made "$to"; n=$((n + 1)); else rm -f "$to.part"; lost=$((lost + 1)); fi
     done < <(python3 -I - "$HOME/.config/quickshell/nexus/setups" <<'PY'
 import json, pathlib, sys
 for p in sorted(pathlib.Path(sys.argv[1]).glob("*/setup.json")):
@@ -137,7 +154,16 @@ gtk_look() { # keep the old theme, icons, cursor and fonts of GTK apps for unins
             printf '%s\t%s\n' "$k" "$old" >> "$STATE/gsettings"
         done
     fi
-    if [ "${C[gtk_look]}" = no ]; then [ $first = 0 ] || : > "$STATE/gtk-look-off"; return 0; fi
+    if [ "${C[gtk_look]}" = no ]; then
+        if [ $first = 0 ] && [ ! -e "$STATE/gtk-look-off" ]; then      # switched off now: the old ones again, where ours are still set
+            while IFS=$'\t' read -r k old; do case "$k=$(gsettings get org.gnome.desktop.interface "$k" 2>/dev/null)" in
+                "gtk-theme='adw-gtk3"*|"gtk-theme='NexusOS"*|"icon-theme='NexusOS"*|"cursor-theme='Bibata-Modern-Classic'"|"font-name='Google Sans Flex"*|"color-scheme='prefer-dark'")
+                    gsettings set org.gnome.desktop.interface "$k" "$old" || true ;; esac
+            done < "$STATE/gsettings"
+            echo "  GTK theme, icons and font are the ones from before NexusOS again"
+        fi
+        : > "$STATE/gtk-look-off"; return 0
+    fi
     [ $first = 1 ] || [ -e "$STATE/gtk-look-off" ] || return 0
     rm -f "$STATE/gtk-look-off"
     for kv in "gtk-theme='adw-gtk3-dark'" "icon-theme='NexusOS'" "cursor-theme='Bibata-Modern-Classic'" "font-name='Google Sans Flex Medium 11'" "color-scheme='prefer-dark'"; do
@@ -159,6 +185,10 @@ problems() { # what doctor finds besides missing parts; prints it, true = someth
     v=$("$HOME/.local/bin/nexus-pkg" version hyprland 2>/dev/null) || v=""
     if [ -n "$v" ] && [ -s "$PL/.built-for" ] && [ "$(cat "$PL/.built-for")" != "$v" ]; then
         out+="${out:+$'\n'}the plugins (title bars, snapping) were built for Hyprland $(cat "$PL/.built-for"), $v is installed: run nexus-update"; fi
+    if [ ! -e "$PL/.built-for" ]; then      # no mark: the last build was not complete, and what it could not replace is old
+        for v in hyprbars snapdrag xdgminimize shakecursor ''; do [ -n "$v" ] && [ -e "$PL/lib$v.so" ] && mine "$PL/lib$v.so" || break; done
+        [ -n "$v" ] || out+="${out:+$'\n'}not all plugins (title bars, snapping) could be built for this Hyprland: run nexus-update"
+    fi
     [ -n "$out" ] || return 1
     printf '%s\n' "$out" | sed 's/^/  problem: /'
 }
@@ -179,7 +209,8 @@ remove_files() { # everything in the home folder; NEXUS_SAVED is where your own 
     local s k v f moved=0 flag=()
     [ "$dry" = 0 ] || flag=(--dry-run)
     run systemctl --user stop nexus-qs-watchdog.service nexus-qs-keeper.service nexus-drive-automount.service nexus-qs-logclean.timer 2>/dev/null || true
-    run systemctl --user disable --now nexus-icons.path 2>/dev/null || true
+    run systemctl --user disable --now nexus-icons.path nexus-app-bars.path nexus-app-bars.service 2>/dev/null || true
+    [ ! -x "$HOME/.local/bin/nexus-app-bars" ] || run "$HOME/.local/bin/nexus-app-bars" --undo || true     # the title bar switches of your apps
     [ ! -x "$HOME/.local/bin/nexus-keep" ] || run "$HOME/.local/bin/nexus-keep" --off || true
     if [ -s "$STATE/gsettings" ]; then while IFS=$'\t' read -r k v; do
         s=org.gnome.desktop.interface; [ "$k" = "${k#*/}" ] || s=${k%/*}
@@ -187,21 +218,33 @@ remove_files() { # everything in the home folder; NEXUS_SAVED is where your own 
         else echo "  no desktop session here; to put this setting back, run in one: gsettings set $s ${k#*/} \"$v\""; fi
     done < "$STATE/gsettings"; fi
     if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ "$(gsettings get org.gnome.desktop.wm.preferences button-layout 2>/dev/null)" = "':minimize,maximize,close'" ]; then run gsettings reset org.gnome.desktop.wm.preferences button-layout || true; fi
-    if [ -s "$STATE/downloads" ]; then while read -r f; do case "$f" in "$HOME"/*) run rm -rf -- "$f" ;; esac; done < "$STATE/downloads"; fi
+    NEXUS_SAVED="$HOME/nexusos-removed-$(date +%Y%m%d-%H%M%S)"; export NEXUS_SAVED
+    if [ -s "$STATE/downloads" ]; then while read -r f; do case "$f" in
+        "$HOME"/Pictures/*) # a picture of yours with the same name is not taken out
+            if [ ! -f "$f" ] || [ "$f" != "${f%.part}" ] || sha256sum "$f" | grep -qxFf - "$STATE/made" 2>/dev/null; then run rm -rf -- "$f"
+            elif [ "$dry" = 1 ]; then echo "  would move ~/${f#"$HOME"/} to $NEXUS_SAVED"
+            else mkdir -p "$NEXUS_SAVED/Pictures"; mv -- "$f" "$NEXUS_SAVED/Pictures/"; moved=1; fi ;;
+        "$HOME"/*) run rm -rf -- "$f" ;; esac; done < "$STATE/downloads"; fi
     for f in "$HOME"/.local/share/icons/NexusOS/.{accent,build} "$HOME"/.local/share/icons/.nexus-icons.lock "$HOME"/.local/share/icons/NexusOS-{More,More2,Own,Qt}-{dark,light} \
              "$HOME"/.local/share/icons/NexusOS-{dark,light}-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f] \
              "$HOME"/.local/share/themes/.nexus-gtk3.lock "$HOME"/.local/share/themes/.nexus-gtk3-* "$HOME"/.local/share/themes/NexusOS-{dark,light}-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]; do      # made by nexus-icons.py and nexus-gtk3.py, some for each wallpaper
         { [ ! -e "$f" ] && [ ! -L "$f" ]; } || run rm -rf -- "$f"; done
     for f in "$HOME"/.config/{quickshell/{nexus,spotlight,mission},nexusos} "$HOME"/.local/share/nautilus-python/extensions; do [ ! -d "$f" ] || run find "$f" -type d -name __pycache__ -prune -exec rm -rf {} +; done
-    NEXUS_SAVED="$HOME/nexusos-removed-$(date +%Y%m%d-%H%M%S)"; export NEXUS_SAVED
-    if [ -s "$STATE/runtime" ]; then while read -r f; do
+    while read -r f; do
         [ -n "$f" ] && [ -e "$HOME/$f" ] || continue
         if [ "$dry" = 1 ]; then echo "  would move ~/$f to $NEXUS_SAVED"; continue; fi
         if [ -d "$HOME/$f" ]; then find "$HOME/$f" -depth -type d -empty -delete; [ -d "$HOME/$f" ] || continue; fi
         mkdir -p "$NEXUS_SAVED/${f%/*}"; mv -- "$HOME/$f" "$NEXUS_SAVED/$f"; moved=1
-    done < "$STATE/runtime"; fi
+    done < <({ cat "$STATE/runtime" 2>/dev/null || true; echo .config/nexusos/setups; } | sort -u)      # setups: your own desktop setups
     [ $moved = 0 ] || echo "  what you made while using it (settings, notes, to-do list, chats) is now in $NEXUS_SAVED"
-    [ ! -e "$STATE/kdeglobals" ] || run cp -a "$STATE/kdeglobals" "$HOME/.config/kdeglobals"
+    if [ -L "$STATE/kdeglobals" ]; then run cp -a "$STATE/kdeglobals" "$HOME/.config/kdeglobals"      # of an earlier version
+    elif [ -e "$STATE/kdeglobals" ]; then
+        if [ "$dry" = 0 ] && [ -e "$HOME/.config/kdeglobals" ] && ! cmp -s "$STATE/kdeglobals" "$HOME/.config/kdeglobals"; then      # NexusOS writes into it, but so do you
+            mkdir -p "$NEXUS_SAVED/.config"; cp -pL "$HOME/.config/kdeglobals" "$NEXUS_SAVED/.config/kdeglobals"
+            echo "  the KDE colours and settings of now are in $NEXUS_SAVED/.config/kdeglobals"; fi
+        [ -e "$HOME/.config/kdeglobals" ] || run rm -f "$HOME/.config/kdeglobals"      # a link to nothing
+        run cp -p "$STATE/kdeglobals" "$HOME/.config/kdeglobals"
+    fi
     python3 -I "$FILES" uninstall "$HOME" "$STATE" "${flag[@]}"
     run rm -rf -- "$DL"
     if [ "$dry" = 0 ]; then

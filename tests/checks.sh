@@ -3,6 +3,8 @@
 # Needs bash, python3, node, lua (luac), git and qt6-declarative. About a minute.
 set -u
 cd "$(dirname "$0")/.." || exit 1
+# the files come from git: without it every check would pass over an empty list
+git ls-files --error-unmatch install.sh >/dev/null 2>&1 || { echo "checks failed: this folder is not a git clone (or git is missing), nothing was checked" >&2; exit 1; }
 bad=0; fail() { echo "FAIL  $1"; [ -z "${2:-}" ] || printf '%s\n' "$2" | head -20 | sed 's/^/        /'; bad=1; }
 check() { local n=$1 out; shift; out=$("$@" 2>&1) && echo "ok    $n" || fail "$n" "$out"; }
 list() { git ls-files -z -- . ':!home/.local/share/icons'; }

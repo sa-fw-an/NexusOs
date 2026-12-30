@@ -14,6 +14,8 @@ leaves it alone, so "back" also undoes half an update.
 import hashlib, json, os, shutil, sys, time
 
 TMP = ".nexusos-tmp"
+# without these there is no desktop, and "doctor" says to install again: they come back when they are missing. Other files you deleted stay away
+NEEDED = {".config/hypr/hyprland.lua", ".config/quickshell/nexus/shell.qml", ".config/nexusos/config.json", ".local/bin/nexus-pkg"}
 dry = "--dry-run" in sys.argv
 args = [a for a in sys.argv[1:] if a != "--dry-run"]
 
@@ -40,6 +42,7 @@ def walk(root):
     for d, dirs, files in os.walk(root):
         for f in sorted(files) + [x for x in dirs if os.path.islink(os.path.join(d, x))]:
             yield os.path.relpath(os.path.join(d, f), root)
+def runs(p): return not os.path.islink(p) and bool(os.stat(p).st_mode & 0o100)
 def waiting(m): return {r: h if isinstance(h, list) else [h] for r, h in (m.get("pending") or {}).items()}     # what may be on the disk since an install that was stopped
 def notes(p):
     try:
@@ -82,7 +85,7 @@ def keep_previous(home, state, m):
             shutil.copy2(os.path.join(home, r), os.path.join(new, r), follow_symlinks=False)
     shutil.rmtree(p, ignore_errors=True); os.replace(new, p)
 
-def install(tree, home, state):
+def install(tree, home, state, going_back=False):
     m = load(state); rels = list(walk(tree))
     if m is None: m = rebuilt(tree, home, state); print("files: the installer's list of files was damaged; it is made again from what is there")
     # a linked folder usually belongs to a dotfiles repository: writing through it would change that repository
@@ -102,28 +105,33 @@ def install(tree, home, state):
         if os.path.isdir(p) and not os.path.islink(p):
             if r in m["dirs"] and all((f := os.path.join(r, x)) not in here and (ours(f) or rest(f)) for x in walk(p)): swapped.add(r)
             else: sys.exit(f"~/{r} is a folder where NexusOS has a file; nothing was changed.")
-    n = dict(new=0, updated=0, backed_up=0, same=0, yours=0, gone=0); kept = []; plan = []
+    n = dict(new=0, updated=0, backed_up=0, same=0, yours=0, gone=0); kept = []; plan = []; made_to_run = []; again = set()
     for r in rels:
         src, dst = os.path.join(tree, r), os.path.join(home, r)
         data = filled(src, home)
         h = hashlib.sha256(data).hexdigest() if data is not None else digest(src)
         exists = os.path.lexists(dst) and r not in swapped and not swapped.intersection(parents(r)); cur = digest(dst) if exists else None
         if r in m["files"]:
-            if cur == h: n["same"] += 1; m["files"][r] = h; continue
-            if cur not in (m["files"][r], *pending.get(r, ())) and not (r in pending and not exists):   # changed or deleted by you
+            if cur == h:
+                n["same"] += 1; m["files"][r] = h
+                if runs(src) and not runs(dst) and r not in m.get("programs", ()): made_to_run.append(dst)     # a program only since this version
+                continue
+            if cur not in (m["files"][r], *pending.get(r, ())) and not ((r in pending or r in NEEDED) and not exists):   # changed or deleted by you
                 if h == m["files"][r]: n["yours"] += 1      # and there is no newer version of it
                 else: kept.append(r); plan.append(("keep", r, src, dst, data, h))
                 continue
+            if r in NEEDED and not exists and h == m["files"][r]: again.add(r)      # only put back: no new version
             n["updated"] += 1; plan.append(("write", r, src, dst, data, h))
         elif exists: n["backed_up"] += 1; plan.append(("backup", r, src, dst, data, h))
         else: n["new"] += 1; plan.append(("write", r, src, dst, data, h))
     drop = []
     for r in [r for r in m["files"] if r not in here]:      # not in this version any more
         exists = os.path.lexists(os.path.join(home, r))
+        if going_back and r in NEEDED: continue       # it was missing when that version was kept: the newer one stays
         if exists and not ours(r): n["yours"] += 1
         elif exists or r not in m["backup"]: n["gone"] += exists; drop.append(r)
     size = lambda p: os.lstat(p).st_size if os.path.lexists(p) else 0
-    update = bool(m["files"]) and not pending and (bool(drop) or any(k != "keep" for k, *_ in plan))
+    update = bool(m["files"]) and not pending and (bool(drop) or any(k != "keep" and r not in again for k, r, *_ in plan))
     need = sum(size(src) + (size(dst) if k == "backup" else 0) for k, r, src, dst, _, _ in plan) + (sum(size(os.path.join(home, r)) for r in m["files"]) if update else 0)
     room = home
     while not os.path.exists(room): room = os.path.dirname(room)
@@ -159,6 +167,8 @@ def install(tree, home, state):
         for kind, r, src, dst, data, h in plan:
             if kind == "keep": put(src, os.path.join(state, "new", r), data)
             else: put(src, dst, data); m["files"][r] = h
+        for p in made_to_run: os.chmod(p, os.stat(p).st_mode | 0o111)
+        m["programs"] = [r for r in rels if runs(os.path.join(tree, r))]
         m["pending"] = {}; save(state, m)
     print(f"files: {n['new']} new, {n['updated']} updated, {n['same'] + n['yours']} left as they are, {n['gone']} no longer needed, {n['backed_up']} of yours backed up and replaced")
     if kept:
@@ -174,9 +184,9 @@ def back(home, state):
     prev, going = os.path.join(state, "previous"), os.path.join(state, "going-back")
     if not os.path.isdir(going):    # still there: this was stopped before
         if not os.path.isdir(prev): sys.exit("There is no version to go back to: it is kept from the next update on. Nothing was changed.")
-        if dry: return install(prev, home, state)
+        if dry: return install(prev, home, state, True)
         os.replace(prev, going)
-    install(going, home, state)     # keeps the version you leave as "previous"
+    install(going, home, state, True)     # keeps the version you leave as "previous"
     if not dry: shutil.rmtree(going)
 
 def check(home, state):

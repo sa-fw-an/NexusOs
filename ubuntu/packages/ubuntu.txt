@@ -119,6 +119,7 @@ tmux
 ? python3-nautilus
 ? ffmpegthumbnailer
 ? power-profiles-daemon
+? translate-shell
 ? geoclue-2.0
 ? geoclue-2-demo
 

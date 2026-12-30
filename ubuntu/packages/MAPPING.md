@@ -36,7 +36,6 @@ matugen, LocalSend, adw-gtk3, JetBrains Mono Nerd Font, Material Symbols, Readex
 |---|---|
 | hyprshot | nothing the shell needs: screenshots use grim and slurp |
 | songrec | recognising music |
-| translate-shell | translating in the sidebar and of selected screen text |
 | mpvpaper | video wallpapers |
 | mission-center | the task manager button opens btop |
 | Settings > Recovery | its steps are for one btrfs layout and start menu on Arch. "Previous versions" in Files shows only where snapper keeps snapshots you may read |

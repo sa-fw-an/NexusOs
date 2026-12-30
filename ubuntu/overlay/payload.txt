@@ -30,6 +30,9 @@
 .config/quickshell/nexus
 .config/quickshell/spotlight
 .config/starship.toml
+.config/systemd/user/nexus-app-bars-wait.service
+.config/systemd/user/nexus-app-bars.path
+.config/systemd/user/nexus-app-bars.service
 .config/systemd/user/nexus-drive-automount.service
 .config/systemd/user/nexus-icons.path
 .config/systemd/user/nexus-icons.service
@@ -41,6 +44,7 @@
 .config/wlogout
 .config/xdg-desktop-portal
 .config/xdg-terminals.list
+.local/bin/nexus-app-bars
 .local/bin/nexus-atomic-write
 .local/bin/nexus-cliphist-image
 .local/bin/nexus-config-set

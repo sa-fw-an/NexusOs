@@ -48,7 +48,8 @@ end
 # ---- services: started by links in the tree, so no running user manager is needed while installing
 for target, unit in (("default.target", "nexus-qs-watchdog.service"), ("graphical-session.target", "nexus-qs-keeper.service"),
                      ("graphical-session.target", "nexus-drive-automount.service"),
-                     ("graphical-session.target", "nexus-reminders-restore.service"), ("timers.target", "nexus-qs-logclean.timer")):
+                     ("graphical-session.target", "nexus-reminders-restore.service"), ("timers.target", "nexus-qs-logclean.timer"),
+                     ("default.target", "nexus-app-bars.path"), ("graphical-session.target", "nexus-app-bars.service")):
     os.makedirs(path(U + target + ".wants"), exist_ok=True)
     link = path(U + target + ".wants/" + unit)
     if not os.path.lexists(link): os.symlink("../" + unit, link)

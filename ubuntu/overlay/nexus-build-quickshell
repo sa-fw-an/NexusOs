@@ -4,6 +4,9 @@
 # to be built again whenever Qt changes: nexus-update runs this with --if-needed after every system upgrade.
 # Method (options, packages) after LinuxBeginnings/Ubuntu-Hyprland install-scripts/quickshell.sh, GPL-3.0.
 set -euo pipefail
+case "${1:-}" in ""|--if-needed|--jobs) ;;
+    -h|--help) sed -n '2,5s/^# \{0,1\}//p' "$0"; exit 0 ;;
+    *) echo "nexus-build-quickshell [--if-needed | --jobs]" >&2; exit 64 ;; esac
 VERSION=0.3.2
 # the commit of the v0.3.2 tag, the same on git.outfoxxed.me and on this mirror
 COMMIT=4f508be500dea6e5732cc3d50382a0048b17e7b1

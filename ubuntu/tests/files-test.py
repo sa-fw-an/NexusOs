@@ -128,6 +128,23 @@ def says(name, word): p = run("check", H, S); ok(f"check: {name}", (word in p.st
 says("nothing", ""); bad_list("{"); says("damaged list", "list of files is damaged"); fresh(); install(V1); install(V2, stop=6); says("half an update", "stopped half way")
 write(H, {".config/nexusos/config.json": '{"a"'}); says("damaged settings", "settings are damaged")
 
+# a file without which there is no desktop comes back; another one that you deleted does not
+N = tree({".config/quickshell/nexus/shell.qml": "s", ".config/b.conf": "b", ".local/bin/tool": "t"})
+b = fresh(); install(N)
+for f in ("quickshell/nexus/shell.qml", "b.conf"): os.remove(f"{H}/.config/{f}")
+p = install(N); ok("a needed file that is missing comes back, one you deleted does not", p.returncode == 0 and os.path.exists(H + "/.config/quickshell/nexus/shell.qml") and not os.path.exists(H + "/.config/b.conf"), p.stdout + p.stderr)
+# ... and the way back stays
+def nx(n): return tree({".config/quickshell/nexus/shell.qml": "s" + n, ".config/v": n})
+def got(f): return open(f"{H}/.config/{f}").read() if os.path.exists(f"{H}/.config/{f}") else None
+N1, N2 = nx("1"), nx("2"); Q = "quickshell/nexus/shell.qml"
+fresh(); install(N1); install(N2); os.remove(f"{H}/.config/{Q}"); install(N2); p = run("back", H, S); ok("a needed file put back, then back: the version before", (got(Q), got("v")) == ("s1", "1"), p.stdout + p.stderr + str(got(Q)))
+fresh(); install(N1); os.remove(f"{H}/.config/{Q}"); install(N2); p = run("back", H, S); ok("a needed file was missing before the update, then back: it is not taken away", (got(Q), got("v")) == ("s2", "1"), p.stdout + p.stderr)
+# the same text, but a program only since the new version; a program that you switched off stays off
+runs = lambda: bool(os.stat(H + "/.local/bin/tool").st_mode & 0o100)
+b = fresh(); install(N); os.chmod(N + "/.local/bin/tool", 0o755); p = install(N); ok("a file that became a program can be started", runs(), p.stdout + p.stderr)
+os.chmod(H + "/.local/bin/tool", 0o644); p = install(N); ok("a program that you switched off stays off", not runs(), p.stdout + p.stderr)
+uninstall_gives(b, "... and uninstall: as before")
+
 b = fresh(); os.rename(H + "/.config", H + "/dots"); os.symlink("dots", H + "/.config"); b = snap(H)
 p = install(V1); ok("a linked folder is refused, nothing changed", p.returncode == 1 and snap(H) == b, p.stderr)
 shutil.rmtree(W); sys.exit(bad)
