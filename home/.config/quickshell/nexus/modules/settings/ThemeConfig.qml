@@ -474,7 +474,9 @@ SettingsPage {
                 SettingsTextField {
                     id: customHex
                     implicitWidth: 120
-                    text: page.accent || page.hueHex(220)
+                    readonly property string chosen: page.accent || page.hueHex(220)
+                    text: chosen
+                    onChosenChanged: text = chosen // typing and the slider take the binding away
                     onAccepted: page.applyAccent(text.trim())
                 }
                 SettingsButton {

@@ -8,6 +8,7 @@ import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.menu
 import qs.modules.common.widgets
+import "cfg.js" as Cfg
 
 // The user's own setups in Settings > Theme & colours: save, import, and the menu of a card with its questions
 SettingsRow {
@@ -178,7 +179,7 @@ SettingsRow {
         }
         SettingsRow {
             title: Translation.tr("Save in")
-            subtitle: shareDialog.folder.replace(Quickshell.env("HOME"), "~")
+            subtitle: Cfg.tilde(shareDialog.folder, Quickshell.env("HOME"))
             SettingsButton { label: Translation.tr("Change…"); onClicked: folderPicker.open() }
         }
         buttons: [

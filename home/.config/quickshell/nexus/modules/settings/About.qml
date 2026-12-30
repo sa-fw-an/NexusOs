@@ -22,7 +22,7 @@ SettingsPage {
             "echo \"cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/(R)//g; s/(TM)//g; s/ CPU//; s/  */ /g; s/^ //')\"",
             "echo \"cores=$(nproc)\"",
             "echo \"mem=$(awk '/MemTotal/ {printf \"%.1f\", $2/1048576}' /proc/meminfo)\"",
-            "echo \"gpu=$(lspci 2>/dev/null | grep -m1 -iE 'vga|3d' | sed -E 's/.*\\[(.*)\\].*/\\1/')\"",
+            "echo \"gpu=$(lspci 2>/dev/null | grep -m1 -i -e ' vga[^:]* controller: ' -e ' 3d controller: ' -e ' display controller: ' | sed -E 's/^[^ ]+ [^:]*: //; s/ \\(rev [^)]*\\)$//; s/.*\\[([^]]*)\\]$/\\1/')\"",
             "echo \"disk=$(df -B1 --output=size,used / | tail -1)\"",
             "echo \"kernel=$(uname -r)\"",
             "echo \"hyprland=$(hyprctl version -j 2>/dev/null | sed -n 's/.*\"tag\": *\"\\([^\"]*\\)\".*/\\1/p' | head -1)\"",

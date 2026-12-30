@@ -83,12 +83,13 @@ Singleton {
 
     // ------------------------------------------------------------------ devices
     readonly property var devices: live.devices ?? []
-    readonly property string touchpadName: devices.find(d => d.type === "pointer" && /touchpad|trackpad/i.test(d.name))?.name ?? ""
+    readonly property var padName: /touchpad|trackpad|glidepoint|bcm5974/i // the last two: ALPS and older MacBooks
+    readonly property string touchpadName: devices.find(d => d.type === "pointer" && root.padName.test(d.name))?.name ?? ""
     readonly property bool hasTouchpad: touchpadName.length > 0
     // External mice: pointers that are not part of the built-in touchpad
     readonly property var externalMice: {
-        const tp = touchpadName.replace(/-(touch|track)pad$/i, "");
-        return devices.filter(d => d.type === "pointer" && !/touchpad|trackpad/i.test(d.name)
+        const tp = touchpadName.replace(/-(touchpad|trackpad|glidepoint)$/i, "");
+        return devices.filter(d => d.type === "pointer" && !root.padName.test(d.name)
             && !(tp.length > 0 && d.name.startsWith(tp)));
     }
     readonly property bool hasMouse: externalMice.length > 0

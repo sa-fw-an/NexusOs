@@ -29,7 +29,7 @@ SettingsPage {
         CalendarEvents.add("", where, CalendarEvents.freeTint(), error => {
             page.adding = false;
             page.message = CalendarEvents.errorText(error);
-            if (!error) link.text = "";
+            if (!error && where.link) link.text = ""; // a file leaves a half typed link alone
         });
     }
     function stateOf(s: var): string {
@@ -192,6 +192,8 @@ SettingsPage {
         property bool checking: false
         property bool removing: false
         property string color: ""
+        property int visit: 0
+        onClosed: editor.visit++
         readonly property bool byLink: !page.edited?.file
         title: editor.removing ? Translation.tr("Remove this calendar?") : Translation.tr("Calendar")
         description: editor.removing ? Translation.tr("Its events and its link are deleted here. The calendar itself stays as it is.") : ""
@@ -208,7 +210,9 @@ SettingsPage {
             if (newLink.text.trim() === "") { CalendarEvents.change(id, look); editor.close(); return; }
             editor.checking = true;
             editor.error = "";
+            const visit = editor.visit;
             CalendarEvents.relink(id, newLink.text, error => {
+                if (visit !== editor.visit) return; // closed meanwhile, maybe open for another calendar
                 editor.checking = false;
                 editor.error = CalendarEvents.errorText(error);
                 if (error) return;

@@ -128,7 +128,7 @@ Scope {
                 function onFrameSwapped() { win.frames++; }
             }
             // Closed from the title bar / compositor
-            onVisibleChanged: if (visible) { frames = 0; settingsApp.maximized = false; } else { settingsApp.clearSearch(); root.close(); }
+            onVisibleChanged: if (visible) frames = 0; else { settingsApp.clearSearch(); root.close(); }
 
             SettingsApp {
                 id: settingsApp

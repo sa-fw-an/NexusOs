@@ -60,7 +60,7 @@ SettingsPage {
             belowContent: StyledProgressBar {
                 Layout.fillWidth: true
                 value: Battery.percentage
-                highlightColor: Battery.isLow && !Battery.isCharging ? Appearance.m3colors.m3error : Appearance.colors.colPrimary
+                highlightColor: Battery.isLowAndNotCharging ? Appearance.m3colors.m3error : Appearance.colors.colPrimary
             }
         }
         SettingsRow {

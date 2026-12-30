@@ -9,6 +9,7 @@ import qs.modules.common.request
 import qs.modules.settings.components
 import qs.modules.ii.bar.dashboard.pickers
 import qs.modules.settings.wifiShare
+import "../../services/network/NetworkState.js" as State
 
 SettingsPage {
     id: page
@@ -16,6 +17,7 @@ SettingsPage {
 
     readonly property var net: Network
     property var saved: []            // [{ name, uuid, active }]
+    property var savedSsids: []       // the networks of these profiles: a profile can be called anything
     property bool airplane: false
     property string wifiDevice: ""
     property string errorText: ""
@@ -52,13 +54,10 @@ SettingsPage {
     }
 
     function isSaved(ssid) {
-        return page.saved.some(s => s.name === ssid);
+        return page.savedSsids.includes(ssid);
     }
 
-    function signalIcon(strength) {
-        return strength > 80 ? "signal_wifi_4_bar" : strength > 60 ? "network_wifi_3_bar"
-            : strength > 40 ? "network_wifi_2_bar" : strength > 20 ? "network_wifi_1_bar" : "signal_wifi_0_bar";
-    }
+    function signalIcon(strength) { return State.signalIcon(strength); } // the same bars as the sign in the bar
 
     function run(cmd, env, onDone) {
         // nmcli errors are matched as English text ("Secrets were required"): force untranslated output
@@ -119,10 +118,14 @@ SettingsPage {
 
     Request {
         id: savedProc
-        command: ["nmcli", "-t", "-f", "NAME,UUID,TYPE,ACTIVE,DEVICE", "connection", "show"]
+        command: ["bash", "-c", `nmcli -t -f NAME,UUID,TYPE,ACTIVE,DEVICE connection show; echo ---
+mapfile -t ids < <(nmcli -t -f UUID,TYPE connection show | sed -n 's/:802-11-wireless$//p')
+[ \${#ids[@]} -eq 0 ] || nmcli -e no -g 802-11-wireless.ssid connection show "\${ids[@]}"`]
         environment: ({ LC_ALL: "C.UTF-8" }) // ACTIVE is compared with "yes"
         onAnswered: text => {
-            page.saved = text.trim().split("\n").filter(l => l.includes(":802-11-wireless:")).map(l => {
+            const at = text.indexOf("---\n");
+            page.savedSsids = at < 0 ? [] : text.slice(at + 4).split("\n").filter(l => l !== "");
+            page.saved = text.slice(0, at < 0 ? undefined : at).trim().split("\n").filter(l => l.includes(":802-11-wireless:")).map(l => {
                 const p = l.replace(/\\:/g, "\u0001").split(":").map(x => x.replace(/\u0001/g, ":"));
                 return { name: p[0], uuid: p[1], active: p[3] === "yes" };
             });
@@ -160,7 +163,7 @@ SettingsPage {
         SettingsSwitchRow {
             title: Translation.tr("Wi-Fi")
             subtitle: page.airplane ? Translation.tr("Airplane mode is on.") : page.net.active ? Translation.tr("Connected to %1").arg(page.net.active.ssid) : (!page.net.known ? Translation.tr("Checking the network…") : page.net.wifiEnabled ? Translation.tr("Not connected") : page.net.available ? Translation.tr("Off") : Translation.tr("NetworkManager isn't running"))
-            enabled: !page.airplane
+            // also in airplane mode: with no other radio on, turning Wi-Fi off is airplane mode, and this switch is the way back
             checked: page.net.wifiEnabled
             onToggled: v => page.guarded(!v, Translation.tr("Turn Wi-Fi off?"), Translation.tr("Turn off"), () => Network.enableWifi(v, true))
         }

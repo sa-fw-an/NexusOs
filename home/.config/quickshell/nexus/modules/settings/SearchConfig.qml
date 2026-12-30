@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Io
 import qs.modules.settings.components
 import qs.modules.common.store
+import "components/cfg.js" as Cfg
 
 SettingsPage {
     id: page
@@ -92,7 +93,7 @@ SettingsPage {
                 required property string modelData
                 required property int index
                 title: modelData === "~" ? Translation.tr("Home") : modelData.split("/").pop()
-                subtitle: modelData === "~" ? "" : modelData.replace(page.home, "~")
+                subtitle: modelData === "~" ? "" : Cfg.tilde(modelData, page.home)
                 SettingsButton {
                     label: Translation.tr("Remove")
                     enabled: (page.prefs.folders ?? []).length > 1
@@ -110,7 +111,7 @@ SettingsPage {
         id: folderDialog
         title: Translation.tr("Add a search location")
         onAccepted: {
-            const path = decodeURIComponent(String(selectedFolder).replace(/^file:\/\//, "")).replace(page.home, "~");
+            const path = Cfg.tilde(decodeURIComponent(String(selectedFolder).replace(/^file:\/\//, "")), page.home);
             if (!(page.prefs.folders ?? []).includes(path)) page.setPref("folders", (page.prefs.folders ?? []).concat([path]));
         }
     }

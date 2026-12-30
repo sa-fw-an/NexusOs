@@ -291,6 +291,25 @@ SettingsPage {
         return lay;
     }
 
+    // A display gets another size: its neighbours move along, or a gap no pointer can cross (or an overlap) stays
+    function resized(lay, key, w, h) {
+        const rs = page.rects(lay), me = rs.find(r => r.key === key);
+        if (lay.mode !== "join" || !me || (me.w === w && me.h === h)) return lay;
+        const far = r => Math.abs(r.x - me.x) + Math.abs(r.y - me.y);
+        const others = rs.filter(r => r !== me && !r.virtual).sort((a, b) => far(a) - far(b));
+        const placed = [Object.assign({}, me, { w: w, h: h })], solid = rs.filter(r => r.virtual);
+        for (const r of others) {
+            const to = Object.assign({}, r, { x: r.x + (r.x >= me.x + me.w ? w - me.w : 0), y: r.y + (r.y >= me.y + me.h ? h - me.h : 0) });
+            if (placed.concat(solid).some(o => page.overlaps(to, o)) || !placed.some(o => page.touches(to, o)))
+                Object.assign(to, page.snap(to.x, to.y, to.w, to.h, placed.concat(solid), 0));
+            placed.push(to);
+        }
+        const minX = Math.min(...placed.map(r => r.x)), minY = Math.min(...placed.map(r => r.y));
+        const out = page.copy(lay);
+        for (const r of placed) out.pos[r.key] = { x: r.x - minX, y: r.y - minY };
+        return out;
+    }
+
     // ---------------------------------------------------------------- editing the draft
     function editDraft(fn) {
         const d = page.copy(page.draft);
@@ -461,7 +480,11 @@ SettingsPage {
         if (!o || o.virtual) return;
         const mons = page.monitorsFromActual();
         mons[o.key] = Object.assign({}, mons[o.key] ?? {}, changes);
-        page.tryApply(page.draft, mons);
+        const now = Object.assign({ scale: o.scale || 1, transform: o.transform }, changes);
+        const [, mw, mh] = /^(\d+)x(\d+)/.exec(changes.mode ?? "") ?? ["", o.width, o.height];
+        const size = [mw, mh].map(v => Math.round(Number(v) / now.scale));
+        if (now.transform % 2 === 1) size.reverse();
+        page.tryApply(page.resized(page.draft, o.key, size[0], size[1]), mons);
     }
     function applyDraft() {
         const draft = page.copy(page.draft); // reading the displays again resets it

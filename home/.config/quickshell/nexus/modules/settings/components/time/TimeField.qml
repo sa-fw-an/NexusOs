@@ -18,11 +18,16 @@ SettingsTextField {
         const d = new Date(2000, 0, 1, Number(m[1]), Number(m[2])); // a fixed day: today may be the one that skips an hour
         return Qt.locale().toString(d, root.format);
     }
+    // also the digits and the words for morning and evening of the user's language, as shown() writes them
     function parse(s) {
-        const m = /^\s*(\d{1,2})(?:[:.\s]?(\d{2}))?\s*([ap])?\.?m?\.?\s*$/i.exec(s);
-        if (!m) return "";
+        const own = Qt.locale(), zero = own.zeroDigit.charCodeAt(0);
+        const t = Array.from(s, c => c.charCodeAt(0) >= zero && c.charCodeAt(0) < zero + 10 ? c.charCodeAt(0) - zero : c).join("");
+        const word = w => w.replace(/[\d:.\s\u200e\u200f]/g, "").toLowerCase(), said = word(t);
+        const half = said === "" ? "" : ["a", "am", word(own.amText)].includes(said) ? "a" : ["p", "pm", word(own.pmText)].includes(said) ? "p" : "?";
+        const m = /^(\d{1,2})(?:[:.\s]?(\d{2}))?$/.exec(t.replace(/[^\d:.\s]/g, "").replace(/^[.\s]+|[.\s]+$/g, ""));
+        if (!m || half === "?") return "";
         let h = Number(m[1]);
-        const min = Number(m[2] ?? 0), half = (m[3] ?? "").toLowerCase();
+        const min = Number(m[2] ?? 0);
         if (half !== "") {
             if (h < 1 || h > 12) return "";
             h = h % 12 + (half === "p" ? 12 : 0);

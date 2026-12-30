@@ -112,6 +112,12 @@ SettingsPage {
             });
     }
 
+    // updated in a terminal (with AUR packages also from here): the bar counts again by itself, this page follows
+    Connections {
+        target: Updates
+        function onCountChanged() { if (page.lastCheck > 0 && !page.updating && Updates.count !== page.pending.length) page.check(); }
+    }
+
     // what nexus-update --gui is doing: update.state holds one line
     readonly property string cacheDir: `${FileUtils.trimFileProtocol(Directories.home)}/.cache/nexus`
     property string updateState: ""     // "" | running | cancelled | failed | partial

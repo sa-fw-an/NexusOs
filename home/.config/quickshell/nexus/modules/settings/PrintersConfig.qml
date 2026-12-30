@@ -20,14 +20,19 @@ SettingsPage {
     property string message: ""
     property var found: []
     property bool searched: false
+    property bool searchFailed: false
+    property bool asking: false     // the list of printers is being read
     property bool searching: false
 
     Runner { id: runner }
 
     function refresh() {
+        page.asking = true;
         runner.run([page.helper, "status"], (code, out) => {
+            page.asking = false;
             try {
                 page.state = JSON.parse(out);
+                if (!page.loaded) page.message = "";
                 page.loaded = true;
             } catch (e) {
                 page.message = Translation.tr("The printers could not be read.");
@@ -65,7 +70,10 @@ SettingsPage {
         runner.run([page.helper, "find"], (code, out) => {
             page.searching = false;
             page.searched = true;
-            try { page.found = JSON.parse(out).found; } catch (e) { page.found = []; }
+            let answer = { ok: false, found: [] };
+            try { answer = JSON.parse(out); } catch (e) {}
+            page.found = answer.found;
+            page.searchFailed = !answer.ok && page.found.length === 0;
         });
     }
     Component.onCompleted: page.refresh()
@@ -84,7 +92,17 @@ SettingsPage {
             iconColor: page.busy ? Appearance.colors.colPrimary : Appearance.colors.colError
             title: page.busy || page.message
             wrapTitle: true
+            SettingsButton {
+                visible: !page.loaded && !page.busy
+                enabled: !page.asking
+                label: page.asking ? Translation.tr("Checking…") : Translation.tr("Try again")
+                onClicked: page.refresh()
+            }
         }
+    }
+    SettingsGroup {
+        visible: !page.loaded && page.message.length === 0
+        SettingsRow { title: Translation.tr("Checking…") }
     }
 
     SettingsGroup {
@@ -188,7 +206,7 @@ SettingsPage {
         }
         SettingsRow {
             visible: page.searched && !page.searching && page.found.length === 0
-            title: Translation.tr("No new printer found")
+            title: page.searchFailed ? Translation.tr("That didn't work.") : Translation.tr("No new printer found")
             subtitle: Translation.tr("Switch the printer on and connect it to the same network, or plug in its USB cable. Older printers may need the address below.")
         }
         Repeater {

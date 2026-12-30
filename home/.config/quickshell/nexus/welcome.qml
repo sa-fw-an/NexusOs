@@ -56,6 +56,9 @@ ApplicationWindow {
     }
     readonly property var steps: [welcomeStep, styleStep, hs.hasTouchpad ? touchpadStep : null, hasWifi ? wifiStep : null, placeStep, needsBrowser ? browserStep : null, keysStep, doneStep].filter(s => s)
     readonly property int stepCount: steps.length
+    property var shown: null // the step on screen stays when another one is put in before it (the browser list comes late)
+    onStepChanged: shown = steps[step]
+    onStepsChanged: { const at = steps.indexOf(shown); if (at >= 0) step = at; shown = steps[step]; }
     readonly property var hs: HyprSettings
 
     visible: true
@@ -105,7 +108,7 @@ ApplicationWindow {
             Loader {
                 id: stepLoader
                 anchors.fill: parent
-                sourceComponent: root.steps[root.step]
+                sourceComponent: root.shown
                 opacity: 1
                 onSourceComponentChanged: fadeIn.restart()
                 NumberAnimation {

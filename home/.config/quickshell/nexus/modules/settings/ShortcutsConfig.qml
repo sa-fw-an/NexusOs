@@ -118,6 +118,10 @@ SettingsPage {
                 else if (k.state === "changed") map[KeyUtil.norm(k.current)] = { row: r, key: k };
             }
         }
+        // the keypad's zoom and desktop keys have no row of their own, but they are taken too
+        for (const b of page.binds)
+            if (!b.transparent && b.norm.includes("code:") && !map[b.norm] && page.keyState(b.norm).state === "default")
+                map[b.norm] = { row: { title: KeyUtil.describe(b) }, key: { orig: b.key, norm: b.norm, state: "default" } };
         // shortcuts made by other config without a row (transparent helpers) are ignored on purpose
         return map;
     }
@@ -561,6 +565,13 @@ SettingsPage {
                 radius: Appearance.rounding.verysmall
                 color: Appearance.m3colors.m3surfaceContainer
                 clip: true
+                StyledText {
+                    anchors.centerIn: parent
+                    visible: addDialog.apps.length === 0
+                    text: Translation.tr("No apps match “%1”").arg(appSearch.text.trim())
+                    font.pixelSize: Appearance.font.pixelSize.small
+                    color: Appearance.colors.colSubtext
+                }
                 ListView {
                     anchors.fill: parent
                     anchors.margins: Appearance.spacing.xs
@@ -627,6 +638,7 @@ SettingsPage {
             Layout.fillWidth: true
             visible: addDialog.mode === "command"
             placeholderText: Translation.tr("Command, for example: kitty -e btop")
+            onAccepted: if (saveShortcut.enabled) saveShortcut.clicked()
             wrapMode: TextEdit.NoWrap
         }
 
@@ -634,6 +646,7 @@ SettingsPage {
             id: nameField
             Layout.fillWidth: true
             placeholderText: Translation.tr("Name")
+            onAccepted: if (saveShortcut.enabled) saveShortcut.clicked()
             wrapMode: TextEdit.NoWrap
         }
 
@@ -672,6 +685,7 @@ SettingsPage {
                 onClicked: addDialog.close()
             },
             SettingsButton {
+                id: saveShortcut
                 label: addDialog.editIndex >= 0 ? Translation.tr("Save") : Translation.tr("Add")
                 suggested: true
                 enabled: addDialog.command.length > 0 && addDialog.key.length > 0 && nameField.text.trim().length > 0

@@ -1,7 +1,7 @@
 // node panels.test.mjs [quickshell folder] : rules of the island, the volume and the list of played music, run from the QML source
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { eq, end } from "./lib.mjs";
+import { eq, end, load } from "./lib.mjs";
 const Q = path.resolve(process.argv[2] ?? new URL("../../quickshell", import.meta.url).pathname);
 function take(file, names, scope) { // the functions of a QML file, with these things around them
     const s = readFileSync(path.join(Q, "nexus/services", file), "utf8");
@@ -35,5 +35,13 @@ function take(file, names, scope) { // the functions of a QML file, with these t
     const root = { list: [{ title: "a", artist: "x" }, { title: "b", artist: "x" }], save() {} };
     take("media/history/MediaHistory.qml", ["remove"], { root }).remove({ title: "a", artist: "x" });
     eq("a removed one is gone", root.list.map(e => e.title), ["b"]);
+}
+{ // ---- Settings: shortcuts from the keypad, Shift with a letter, folders that only begin like the home folder
+    const K = load("nexus/modules/settings/components/keyutil.js", ["fromEvent", "needsModifier", "split"]), Qt = { MetaModifier: 1, Key_A: 65, Key_Z: 90, Key_F1: 1000, Key_F35: 1034 };
+    const plus = K.fromEvent({ key: 43, nativeScanCode: 86, text: "+", modifiers: 1 }, Qt);
+    eq("keypad + is a key", [plus, K.split(plus).rest], ["SUPER + code:86", ["code:86"]]);
+    eq("Shift alone still types", ["SHIFT + A", "SHIFT + Minus", "SHIFT + F5", "SUPER + SHIFT + A"].map(k => K.needsModifier(k)), [true, true, false, false]);
+    const tilde = load("nexus/modules/settings/components/cfg.js", ["get", "tilde: typeof tilde === 'function' ? tilde : (p, h) => p.replace(h, '~')"]).tilde;
+    eq("only the home folder is ~", ["/data/me", "/data/me/a", "/data/me2/a", "/mnt/data/me/a"].map(p => tilde(p, "/data/me")), ["~", "~/a", "/data/me2/a", "/mnt/data/me/a"]);
 }
 end();

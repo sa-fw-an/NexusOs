@@ -66,16 +66,20 @@ SettingsPage {
             page.refreshRdp();
         });
     }
+    property bool rdpSaving: false
     function saveRdpPassword() {
+        if (page.rdpSaving) return;
         const pw = rdpPw.text;
         // the same limits as in nexus-rdp-passwd; a password that is set already keeps working
         if (Array.from(pw).length < 8) { page.rdpMessage = Translation.tr("The new password needs at least 8 characters."); return; }
         if (encodeURIComponent(pw).replace(/%../g, "x").length > 254) { page.rdpMessage = Translation.tr("The new password is too long."); return; }
+        page.rdpSaving = true;
         runner.run([page.rdpBin + "nexus-rdp-passwd", "--env"], code => {
+            page.rdpSaving = false;
             page.rdpMessage = code === 0 ? Translation.tr("Remote desktop password saved.") : Translation.tr("The password couldn't be saved.");
+            if (code === 0 && rdpPw.text === pw) rdpPw.text = "";
             page.refreshRdp();
         }, { "NX_RDP_PASS": pw });
-        rdpPw.text = "";
     }
     function refreshRdp() {
         runner.run(["bash", "-c", "test -x \"$1nexus-rdpd\" && echo yes || echo no; systemctl --user is-active nexus-rdp; \"$1nexus-rdp-passwd\" --status && echo yes || echo no", "x", page.rdpBin], (c, out) => {
@@ -96,7 +100,7 @@ SettingsPage {
                 property string asked: ""
                 implicitWidth: 220
                 text: page.hostname
-                validator: RegularExpressionValidator { regularExpression: /^[A-Za-z0-9][A-Za-z0-9-]{0,62}$/ }
+                validator: RegularExpressionValidator { regularExpression: /^([A-Za-z0-9][A-Za-z0-9-]{0,62})?$/ } // empty counts, or leaving the empty field does nothing
                 onEditingFinished: {
                     if (nameField.asked) return; // Enter and then leaving the field: one question for the password
                     if (text === page.hostname || text.length === 0) { nameField.text = Qt.binding(() => page.hostname); return; }

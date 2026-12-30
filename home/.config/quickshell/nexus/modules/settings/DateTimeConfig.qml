@@ -95,9 +95,12 @@ SettingsPage {
         width: 480
         onOpened: {
             tzSearch.text = "";
-            tzList.currentIndex = tzList.model.indexOf(page.timezone); // Enter without a search keeps the zone that is set
-            tzList.positionViewAtIndex(Math.max(0, tzList.currentIndex), ListView.Center);
+            tzDialog.mark();
             tzSearch.forceActiveFocus();
+        }
+        function mark(): void { // Enter without a search keeps the zone that is set
+            tzList.currentIndex = tzSearch.text.trim() === "" ? tzList.model.indexOf(page.timezone) : 0;
+            tzList.positionViewAtIndex(Math.max(0, tzList.currentIndex), ListView.Center);
         }
         SettingsTextField {
             id: tzSearch
@@ -105,7 +108,7 @@ SettingsPage {
             placeholderText: Translation.tr("Search cities and regions")
             wrapMode: TextEdit.NoWrap
             // keyboard picking (GNOME's time zone search): arrows move, Enter sets the highlighted zone
-            onTextChanged: tzList.currentIndex = 0
+            onTextChanged: Qt.callLater(tzDialog.mark) // the list follows the text a moment later
             Keys.onDownPressed: tzList.currentIndex = Math.min(tzList.count - 1, tzList.currentIndex + 1)
             Keys.onUpPressed: tzList.currentIndex = Math.max(0, tzList.currentIndex - 1)
             onAccepted: page.pickZone(tzList.model[tzList.currentIndex])
@@ -124,6 +127,13 @@ SettingsPage {
                 model: {
                     const q = tzSearch.text.trim().toLowerCase().replace(/ /g, "_");
                     return page.zones.filter(z => !q || z.toLowerCase().includes(q));
+                }
+                StyledText {
+                    anchors.centerIn: parent
+                    visible: tzSearch.text.trim() !== "" && tzList.count === 0
+                    text: Translation.tr("No results")
+                    font.pixelSize: Appearance.font.pixelSize.small
+                    color: Appearance.colors.colSubtext
                 }
                 delegate: Rectangle {
                     id: tzItem

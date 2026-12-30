@@ -62,7 +62,7 @@ SettingsPage {
     }
 
     function split(line) {
-        return line.replace(/\\:/g, "\u0001").split(":").map(x => x.replace(/\u0001/g, ":"));
+        return line.replace(/\\\\/g, "\u0002").replace(/\\:/g, "\u0001").split(":").map(x => x.replace(/\u0001/g, ":").replace(/\u0002/g, "\\"));
     }
 
     Process {
@@ -106,9 +106,11 @@ SettingsPage {
             delegate: SettingsSwitchRow {
                 required property var modelData
                 title: modelData.connection || modelData.device
-                subtitle: modelData.state === "connected" ? Translation.tr("Connected") : modelData.state === "unavailable" ? Translation.tr("Cable unplugged") : Translation.tr("Disconnected")
+                // nmcli also says "connected (externally)" and "connecting (getting IP configuration)"
+                readonly property bool connecting: modelData.state.startsWith("connecting")
+                subtitle: connecting ? Translation.tr("Connecting…") : modelData.state.startsWith("connected") ? Translation.tr("Connected") : modelData.state === "unavailable" ? Translation.tr("Cable unplugged") : Translation.tr("Disconnected")
                 enabled: modelData.state !== "unavailable"
-                checked: modelData.state === "connected"
+                checked: connecting || modelData.state.startsWith("connected")
                 onToggled: v => {
                     if (!v && !Network.active) confirmWired.ask(modelData);
                     else page.run(["nmcli", "device", v ? "connect" : "disconnect", modelData.device], code => page.wiredDone(code, v, modelData));
@@ -195,6 +197,7 @@ SettingsPage {
                 spacing: Appearance.spacing.s
                 SettingsTextField {
                     id: hostField
+                    onAccepted: applyProxy.clicked()
                     Layout.fillWidth: true
                     placeholderText: Translation.tr("Host")
                     text: page.proxyHost
@@ -202,6 +205,7 @@ SettingsPage {
                 }
                 SettingsTextField {
                     id: portField
+                    onAccepted: applyProxy.clicked()
                     Layout.preferredWidth: 110
                     placeholderText: Translation.tr("Port")
                     text: page.proxyPort > 0 ? `${page.proxyPort}` : ""
@@ -210,6 +214,7 @@ SettingsPage {
                     wrapMode: TextEdit.NoWrap
                 }
                 SettingsButton {
+                    id: applyProxy
                     label: Translation.tr("Apply")
                     onClicked: {
                         const port = Number(portField.text) || 0;
@@ -287,12 +292,13 @@ SettingsPage {
         id: vpnFile
         title: Translation.tr("Import VPN configuration")
         filters: ["VPN files:*.ovpn;*.conf", "All files:*"]
-        onAccepted: path => {
-            const type = path.endsWith(".conf") ? "wireguard" : "openvpn";
+        // many providers name their OpenVPN files .conf too, so the file itself says what it is
+        onAccepted: path => page.run(["grep", "-qi", "^[[:space:]]*\\[Interface\\]", "--", path], found => {
+            const type = found === 0 ? "wireguard" : "openvpn";
             page.run(["nmcli", "connection", "import", "type", type, "file", path], (code, err) => {
                 page.message = code === 0 ? Translation.tr("VPN imported.") : (type === "openvpn" ? Translation.tr("Couldn't import the file. The OpenVPN plugin may be missing.") : Translation.tr("Couldn't import the file."));
                 page.refresh();
             });
-        }
+        })
     }
 }

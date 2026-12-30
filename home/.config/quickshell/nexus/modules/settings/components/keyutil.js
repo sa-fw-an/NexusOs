@@ -27,7 +27,7 @@ function norm(key) {
 
 const CODE_LABEL = { 10: "1", 11: "2", 12: "3", 13: "4", 14: "5", 15: "6", 16: "7", 17: "8", 18: "9", 19: "0",
     79: "Num 7", 80: "Num 8", 81: "Num 9", 83: "Num 4", 84: "Num 5", 85: "Num 6", 87: "Num 1", 88: "Num 2",
-    89: "Num 3", 90: "Num 0", 82: "Num −", 86: "Num +" };
+    89: "Num 3", 90: "Num 0", 82: "Num −", 86: "Num +", 63: "Num *", 91: "Num .", 104: "Num Enter", 106: "Num /", 94: "<" };
 
 const NAME_LABEL = {
     return: "Enter", backspace: "Backspace", page_up: "Page Up", page_down: "Page Down", prior: "Page Up", next: "Page Down",
@@ -72,6 +72,8 @@ function readOnly(key) {
 const SCAN = { 10: "1", 11: "2", 12: "3", 13: "4", 14: "5", 15: "6", 16: "7", 17: "8", 18: "9", 19: "0", 20: "Minus",
     21: "Equal", 34: "BracketLeft", 35: "BracketRight", 47: "Semicolon", 48: "Apostrophe", 49: "Grave", 51: "Backslash",
     59: "Comma", 60: "Period", 61: "Slash" };
+// the keypad and the key beside the left Shift go by their number: the name depends on Num Lock and the layout
+for (const c of [63, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 94, 104, 106]) SCAN[c] = `code:${c}`;
 
 function fromEvent(event, Qt) {
     const k = event.key;
@@ -110,11 +112,13 @@ function fromEvent(event, Qt) {
     return mods.concat([name]).join(" + ");
 }
 
-// Plain keys (no modifier) are only allowed for keys that don't type text.
+// Plain keys (no modifier) are only allowed for keys that don't type text; Shift alone still types text.
 function needsModifier(key) {
     const s = split(key);
-    if (s.mods.length > 0) return false;
     const k = (s.rest[0] ?? "").toLowerCase();
+    if (s.mods.join() === "SHIFT")
+        return k.length === 1 || k === "space" || k.startsWith("code:") || Object.values(SCAN).some(n => n.toLowerCase() === k);
+    if (s.mods.length > 0) return false;
     return !(/^f\d+$/.test(k) || k.startsWith("xf86") || ["print", "pause", "insert", "menu"].includes(k));
 }
 

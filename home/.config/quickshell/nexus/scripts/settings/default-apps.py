@@ -37,6 +37,11 @@ def desktop_dirs():
     dirs += ["/var/lib/flatpak/exports/share/applications", os.path.expanduser("~/.local/share/flatpak/exports/share/applications")]
     return dirs
 
+def local_name(e, did):
+    """The app's name in the user's language, as everywhere else in the shell: Name[pt_BR], Name[pt], Name."""
+    lang = next((v for v in map(os.environ.get, ("LC_ALL", "LC_MESSAGES", "LANG")) if v), "").split(".")[0].split("@")[0]
+    return e.get(f"Name[{lang}]") or e.get(f"Name[{lang.split('_')[0]}]") or e.get("Name", did)
+
 def entries():
     out, seen = {}, set()
     for d in desktop_dirs():
@@ -53,7 +58,7 @@ def entries():
                 continue
             if e.get("NoDisplay", "false").lower() == "true" or e.get("Hidden", "false").lower() == "true":
                 continue
-            out[did] = {"name": e.get("Name", did), "mimes": [m for m in e.get("MimeType", "").split(";") if m],
+            out[did] = {"name": local_name(e, did), "mimes": [m for m in e.get("MimeType", "").split(";") if m],
                         "categories": e.get("Categories", "")}
     return out
 
@@ -79,7 +84,7 @@ def terminals(ents):
     if os.path.exists(path):
         for line in open(path):
             line = line.strip()
-            if line and not line.startswith("#"):
+            if line.split(":")[0] in ents:  # the first one that is installed opens
                 current = line.split(":")[0]
                 break
     apps = [{"id": k, "name": v["name"]} for k, v in ents.items() if "TerminalEmulator" in v["categories"]]
