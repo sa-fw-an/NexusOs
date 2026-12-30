@@ -36,6 +36,11 @@ import "preview"
 import qs.themeicons
 
 ShellRoot {
+    // for the update runner: Quickshell follows its QML files, but a changed .js file goes unnoticed
+    IpcHandler {
+        target: "shell"
+        function reload(): void { Quickshell.reload(false); }
+    }
     id: root
 
     readonly property string home: Quickshell.env("HOME")
@@ -60,7 +65,8 @@ ShellRoot {
             else { input.text = ""; onQueryEdited("") }
             return
         }
-        if (mode !== m) enterMode(m, false)
+        // what is typed goes along: the same words in another list
+        if (mode !== m) enterMode(m, false, (mode === "" || railModes.includes(mode)) && !snipDraft ? input.text.trim() : "")
     }
     // home: empty query, no provider, not the all-apps grid
     readonly property bool homeMode: shown && mode === "" && query.length === 0 && !appsMode
@@ -577,6 +583,7 @@ ShellRoot {
         menuEntry = null
         actionsOpen = false; confirmKey = ""; toast = ""
         mode = m ?? ""
+        userPicked = false
         modeDirect = !!m
         if (mode) modeEntered()
         if (appsDirty) buildApps()
@@ -850,6 +857,7 @@ ShellRoot {
     readonly property var builtinCommands: {
         const c = [
             { id: "remind", name: "Set a reminder", keys: ["reminder", "reminders", "remind", "remind me", "timer", "alarm"], glyph: "alarm", sub: "remind 20 check the oven" },
+            { id: "guide", name: "Guide book", keys: ["guide", "help", "manual", "how to", "tutorial"], glyph: "menu_book", sub: "What everything does, and every shortcut  ·  Super H", ipc: ["guide", "open"] },
             { id: "mode:clip", name: "Clipboard history", keys: ["cb", "clipboard", "paste", "history"], glyph: "content_paste", sub: "Super V  ·  or type cb" },
             { id: "clipclear", name: "Clear clipboard history", keys: ["clear clipboard", "clipboard clear", "wipe clipboard", "clear history"], glyph: "delete_sweep", sub: "Removes every entry and the current clipboard  ·  pins are kept", confirm: true },
             { id: "mode:emoji", name: "Emoji & symbols", keys: ["emoji", "emojis", "symbols", "smiley"], glyph: "mood", sub: "Or type : and a word" },
@@ -862,9 +870,9 @@ ShellRoot {
             { id: "screenrec", name: "Record the screen", keys: ["record", "record screen", "screen recording", "recording", "screen recorder"], glyph: "screen_record", sub: "Select an area  ·  run again to stop", ipc: ["region", "record"] },
             { id: "ocr", name: "Copy text from the screen", keys: ["ocr", "copy text", "text recognition", "grab text", "read text"], glyph: "text_fields", sub: "Select an area", ipc: ["region", "ocr"] },
             { id: "lock", name: "Lock screen", keys: ["lock", "lock screen"], glyph: "lock", sub: "" },
-            { id: "restart", name: "Restart", keys: ["restart", "reboot"], glyph: "restart_alt", sub: "Opens the power menu (countdown)" },
-            { id: "shutdown", name: "Shut down", keys: ["shut down", "shutdown", "power off", "poweroff", "turn off"], glyph: "power_settings_new", sub: "Opens the power menu (countdown)" },
-            { id: "logout", name: "Log out", keys: ["log out", "logout", "sign out"], glyph: "logout", sub: "Opens the power menu (countdown)" },
+            { id: "restart", name: "Restart", keys: ["restart", "reboot"], glyph: "restart_alt", sub: "Opens the power menu" },
+            { id: "shutdown", name: "Shut down", keys: ["shut down", "shutdown", "power off", "poweroff", "turn off"], glyph: "power_settings_new", sub: "Opens the power menu" },
+            { id: "logout", name: "Log out", keys: ["log out", "logout", "sign out"], glyph: "logout", sub: "Opens the power menu" },
             { id: "display", name: "Display mode", keys: ["display mode", "project", "projector", "mirror", "duplicate", "extend", "second screen", "second monitor"], glyph: "monitor", sub: "Super P" },
             { id: "darklight", name: "Toggle dark / light", keys: ["dark", "light", "dark mode", "light mode", "night"], glyph: "contrast", sub: "" },
             { id: "themes", name: "Theme presets", keys: ["theme presets", "presets"], glyph: "palette", sub: "Settings  ›  Theme" },
@@ -991,7 +999,7 @@ ShellRoot {
             launch(["kitty", "--hold", c.script], "Couldn't open a terminal")
         } else if (c.smode === "silent") {
             hide()
-            Quickshell.execDetached(["sh", "-c", scriptRunner + 'o=$(run 30 400 "$1"); notify-send -a Spotlight "$2" "${o:-Done}"', "sh", c.script, c.name])
+            Quickshell.execDetached(["sh", "-c", scriptRunner + 'o=$(run 30 400 "$1"); notify-send -a Spotlight -- "$2" "${o:-Done}"', "sh", c.script, c.name])
         } else {
             outTitle = c.name
             outText = ""
@@ -1114,6 +1122,7 @@ ShellRoot {
     function enterMode(m, direct, rest) {
         mode = m
         snipDraft = null
+        userPicked = false
         modeDirect = !!direct
         actionsOpen = false; confirmKey = ""
         input.text = rest ?? ""
@@ -1270,10 +1279,8 @@ ShellRoot {
                           thumb: p.image ? "file://" + p.image : "", tall: !!p.image, kind: "clip", pin: i, text: p.text ?? "", image: p.image ?? "" }))
         })
         for (const x of snipItems(q, 40, "Snippets")) out.push(x)
-        let n = 0
         for (const c of clips) {
             if (q && !lower(c.text).includes(q)) continue
-            if (n++ >= 120) break
             out.push(clipRow(c, "Recent"))
         }
         if (!out.length) out.push(!clipsLoaded ? info("Loading clipboard…", "", "hourglass_empty")
@@ -1310,6 +1317,7 @@ ShellRoot {
             if (at < 0) return
             clipPins = clipPins.filter((p, i) => i !== at)
             savePins(); rebuild(); flash("Unpinned")
+            if (it.image && it.image.startsWith(root.home + "/.local/share/nexus/clip-pins/")) Quickshell.execDetached(["rm", "-f", "--", it.image])
         } else if (it.isImage) {
             const path = root.home + "/.local/share/nexus/clip-pins/" + it.id + "-" + Date.now() + ".png"
             act(["sh", "-c", 'mkdir -p "${2%/*}" && cliphist decode "$1" > "$2" && [ -s "$2" ] || { rm -f "$2"; exit 1; }', "sh", it.id, path], "Couldn't pin the picture", () => {
@@ -1331,14 +1339,17 @@ ShellRoot {
             homeClips = []
             clips = []; clipsLoaded = true; clipDetail = ""; clipDetailId = ""
             if (root.open) rebuild()
-            flash("Clipboard history cleared")
+            if (root.open) flash("Clipboard history cleared")
+            else Quickshell.execDetached(["notify-send", "-a", "Spotlight", "-h", "int:transient:1", "--", "Clipboard history cleared"])
         })
     }
     function clipDelete(it) {
         if (it.pin !== undefined) { clipTogglePin(it); return }
         act(["sh", "-c", 'printf "%s\\t\\n" "$1" | cliphist delete', "sh", it.id], "Couldn't delete it", () => {
             clips = clips.filter(c => c.id !== it.id)
+            homeClips = homeClips.filter(c => c.id !== it.id)
             rebuild(); flash("Deleted")
+            if (homeMode) loadClipHead()
         })
     }
     Timer {
@@ -1438,7 +1449,7 @@ ShellRoot {
             hits.sort((a, b) => (b.s - a.s) || (b.u - a.u) || (a.cp - b.cp) || (a.len - b.len) || (a.i - b.i))
             arr = hits.map(h => h.x)
         }
-        return arr.slice(0, 300).map(x => mk({ key: "emoji:" + x.e, section: "", title: x.n, emoji: x.e, kind: "emoji", value: x.e }))
+        return (q ? arr.slice(0, 300) : arr).map(x => mk({ key: "emoji:" + x.e, section: "", title: x.n, emoji: x.e, kind: "emoji", value: x.e }))
     }
     function useEmoji(it, typeIt) {
         const u = usage
@@ -1681,7 +1692,7 @@ ShellRoot {
             break
         case "out":
             out = outText === "" ? [info("Running " + outTitle + "…")]
-                : outText.split("\n").filter(l => l.trim()).slice(0, 200).map((l, i) => mk({ key: "out:" + i, section: outTitle, title: l, kind: "out", value: l }))
+                : outItems(q)
             break
         case "emoji": {
             emojiShown = emojiItems(q)
@@ -1697,13 +1708,22 @@ ShellRoot {
             return
         }
         default:
-            if (q.length === 0) { setItems(appsMode ? [] : homeItems(), "", true); return }
+            if (q.length === 0) { setItems(appsMode ? [] : homeItems(), prevKey, prevWasTop); return }
             out = mixedItems(raw, q)
         }
         setItems(out, prevKey, prevWasTop)
     }
 
-    // home: recent apps, pinned commands (Ctrl+Shift+P on any command), the last clipboard items
+    // the output of a script, line by line; what is typed filters it
+    function outItems(q) {
+        const lines = outText.split("\n").filter(l => l.trim() && (!q || outMarkdown || lower(l).includes(q)))
+        if (!lines.length) return [info("No matching lines", "", "search_off")]
+        const out = lines.slice(0, 200).map((l, i) => mk({ key: "out:" + i, section: outTitle, title: l, kind: "out", value: l }))
+        if (lines.length > 200) out.push(Object.assign(info((lines.length - 200) + " more lines", "", "more_horiz"), { subtitle: "Type to filter them" }))
+        return out
+    }
+
+    // home: frequently used apps, pinned commands (Ctrl+Shift+P on any command), the last clipboard items
     readonly property var defaultHomePins: ["mode:clip", "darklight", "mode:svc"]
     function homePins() { return usage.homePins ?? defaultHomePins }
     function setHomePin(id, pin) {
@@ -1718,7 +1738,7 @@ ShellRoot {
     function homeItems() {
         const out = []
         for (const e of freqApps.slice(0, 3))
-            out.push(mk({ key: "app:" + e.id, section: "Recent", title: e.name, icon: iconUrl(e.icon, "application-x-executable"), kind: "app", entry: e }))
+            out.push(mk({ key: "app:" + e.id, section: "Frequently used", title: e.name, icon: iconUrl(e.icon, "application-x-executable"), kind: "app", entry: e }))
         const all = allCommands()
         for (const id of homePins()) {
             const c = all.find(x => x.id === id)
@@ -1857,6 +1877,7 @@ ShellRoot {
 
     property bool filling: false        // rows are being created for a new result list
     function setItems(out, prevKey, prevWasTop) {
+        const prevIndex = list.currentIndex
         selAnim = false
         items = out
         // update rows in place (delegates are reused, not recreated); only changed rows are written
@@ -1882,7 +1903,10 @@ ShellRoot {
         if (mode === "clip" && !query && out[idx]?.kind === "snip") idx = Math.max(0, out.findIndex(it => it.kind === "clip"))
         if (!prevWasTop && prevKey) {
             const j = out.findIndex(it => it.key === prevKey)
+            // the chosen row is gone (deleted, closed): the one that took its place, not the top of the list
+            const k = Math.min(prevIndex, out.length - 1)
             if (j >= 0) idx = j
+            else if (k >= 0 && !out[k].danger && !out[k].typo) idx = k
         }
         list.currentIndex = out.length ? idx : -1
         if (idx === 0) list.positionViewAtBeginning()
@@ -2081,9 +2105,11 @@ ShellRoot {
             return [A("Paste", ["enter"], "content_paste", () => clipCopy(it, true)),
                     A("Copy", ["ctrl+enter", "ctrl+c"], "content_copy", () => clipCopy(it, false))]
                 .concat(it.isImage || it.image ? [] : [A("Paste as plain text", ["shift+enter"], "match_case", () => pastePlain(it)),
-                                                    A("Save as snippet", ["ctrl+s"], "short_text", () => snipFromClip(it))]).concat([
-                    A(it.pin !== undefined ? "Unpin" : "Pin", ["ctrl+p"], "push_pin", () => clipTogglePin(it)),
-                    A(it.pin !== undefined ? "Unpin and remove" : "Delete", ["del"], "delete", () => clipDelete(it)),
+                                                    A("Save as snippet", ["ctrl+s"], "short_text", () => snipFromClip(it))]).concat(it.pin !== undefined ? [
+                    // the pin may be the only copy left: ask, as for a snippet
+                    A("Unpin", ["ctrl+p", "del"], "push_pin", () => clipTogglePin(it), { confirm: true })] : [
+                    A("Pin", ["ctrl+p"], "push_pin", () => clipTogglePin(it)),
+                    A("Delete", ["del"], "delete", () => clipDelete(it))]).concat([
                     A("Clear all history", ["ctrl+shift+del"], "delete_sweep", () => clipClearAll(), { confirm: true })])
         case "snip":
             return [A("Paste", ["enter", "shift+enter"], "content_paste", () => pastePlain({ pin: true, text: it.text })),
@@ -2662,7 +2688,7 @@ ShellRoot {
                             verticalAlignment: Text.AlignVCenter
                             text: ({ "": "Search apps, files and commands  ·  = math  ·  : emoji", cmds: "Search commands", clip: "Search clipboard", emoji: "Search emoji", win: "Search open windows",
                                      tr: "Text to translate  (:de for German)", calc: "5 km to mi, 10 usd to eur, time in tokyo", files: "File or folder name",
-                                     svc: "Filter services", out: "Filter" })[root.mode] ?? ""
+                                     svc: "Filter services", out: root.outMarkdown ? "" : "Filter the lines" })[root.mode] ?? ""
                             font: input.font
                             elide: Text.ElideRight
                             color: Tokens.colSubtext
@@ -2816,6 +2842,7 @@ ShellRoot {
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
                             text: emptyCol.it?.title ?? ""
+                            textFormat: Text.PlainText
                             font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.small; font.weight: Font.Medium
                             color: Tokens.colOnLayer1
                         }
@@ -2825,6 +2852,7 @@ ShellRoot {
                             wrapMode: Text.Wrap
                             visible: text.length > 0
                             text: emptyCol.it?.hint ?? ""
+                            textFormat: Text.PlainText
                             font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie
                             color: Tokens.colSubtext
                         }
@@ -2879,6 +2907,7 @@ ShellRoot {
                                 anchors.bottom: parent.bottom
                                 anchors.bottomMargin: 5
                                 text: parent.section === "Top Hit" ? "Top hit" : parent.section // sentence case (the id stays "Top Hit")
+                                textFormat: Text.PlainText
                                 font.family: Tokens.font.main        // SettingsGroup title
                                 font.pixelSize: Tokens.pixelSize.small
                                 font.weight: Font.DemiBold
@@ -2974,6 +3003,7 @@ ShellRoot {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: Math.min(implicitWidth, parent.width - lead.width - 40 - (row.dot ? 18 : 0) - (sub.text ? 110 : 0))
                                 text: row.title
+                                textFormat: Text.PlainText
                                 elide: Text.ElideRight
                                 maximumLineCount: 1
                                 font.family: row.kind === "out" ? Tokens.font.mono : Tokens.font.main
@@ -2990,6 +3020,7 @@ ShellRoot {
                                 anchors.rightMargin: 12
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: row.confirming ? "Press ↵ again to confirm" : row.subtitle
+                                textFormat: Text.PlainText
                                 visible: text.length > 0
                                 elide: Text.ElideMiddle
                                 font.family: Tokens.font.main
@@ -3288,6 +3319,7 @@ ShellRoot {
                         anchors.rightMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
                         elide: Text.ElideRight
+                        textFormat: Text.PlainText
                         text: root.toast ? root.toast
                             : root.mode === "emoji" ? (root.cur ? root.emojiName(root.cur) : "Emoji & symbols")
                             : root.mode === "clip" ? "Clipboard history  ·  " + root.clips.length + (root.clips.length === 1 ? " entry" : " entries") + (root.clipPins.length ? ", " + root.clipPins.length + " pinned" : "") + (root.snippets.list.length ? ", " + root.snippets.list.length + (root.snippets.list.length === 1 ? " snippet" : " snippets") : "")
@@ -3366,6 +3398,7 @@ ShellRoot {
                             width: parent.width
                             leftPadding: 8; topPadding: 4; bottomPadding: 6
                             text: root.cur?.title ?? ""
+                            textFormat: Text.PlainText
                             elide: Text.ElideRight
                             font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie; font.weight: Font.DemiBold
                             color: root.cDim

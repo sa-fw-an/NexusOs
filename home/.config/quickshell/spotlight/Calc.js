@@ -222,8 +222,8 @@ function commonLog(s) {
 
 // What was typed, in the way qalc reads it
 function qalcExpr(q, decimalComma) {
-    // "1,000 usd": qalc reads a comma as the end of a list item
-    q = q.replace(/[\d.,]*\d,\d[\d.,]*/g, t => plainNumber(t, decimalComma) ?? t).replace(/−/g, "-")
+    // "1,000 usd": qalc reads a comma as the end of a list item; "1.500 g" is 1500 g where people write 7,5
+    q = q.replace(/[\d.,]*\d[.,]\d[\d.,]*/g, t => plainNumber(t, decimalComma) ?? t).replace(/−/g, "-")
     q = commonLog(q)
     // "15% of 200" -> 30 (qalc reads "of" as a unit: "rem(15, 1 B)")
     q = q.replace(/^(\s*[\d.,]+\s*)(?:%|per ?cent)\s+of\s+/i, "$1% * ")

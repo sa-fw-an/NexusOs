@@ -40,7 +40,9 @@ Item {
     property int entries: -1          // folder: number of items
     property string thumb: ""
     property bool thumbFailed: false
+    property bool gone: false         // moved or deleted since the list of files was made
 
+    function uri(p) { return "file://" + p.split("/").map(encodeURIComponent).join("/") }   // # ? % in a name
     // freedesktop thumbnail spec: md5 of the file URI (DMS asks its FilesService; we look in the cache directly)
     function thumbFor(p) {
         const uri = "file://" + encodeURI(p).replace(/#/g, "%23").replace(/\?/g, "%3F")
@@ -50,14 +52,15 @@ Item {
     function load() {
         root.shownPath = root.path
         root.mime = ""; root.size = -1; root.mtime = 0; root.body = ""; root.entries = -1
-        root.thumbFailed = false
+        root.thumbFailed = false; root.gone = false
         root.thumb = ""        // set once the reader knows whether the cached thumbnail exists (no "Cannot open" per row)
         if (!root.path) return
         if (reader.running) reader.dropped = true // it still delivers what it had read, after the new target is set
         reader.running = false
         reader.target = root.path
         reader.command = ["bash", "-c", `p="$1"
-[ -f "$2" ] && echo 1 || echo 0
+[ -f "$2" ] && ! [ "$p" -nt "$2" ] && echo 1 || echo 0
+[ -e "$p" ] || [ -L "$p" ] || { echo gone; exit 0; }
 stat -Lc '%s %Y' -- "$p" 2>/dev/null || echo "-1 0"
 if [ -d "$p" ]; then echo "inode/directory"; ls -A -- "$p" 2>/dev/null | wc -l; echo; ls -Ap --group-directories-first -- "$p" 2>/dev/null | head -n 40; exit 0; fi
 m=$(file -Lb --mime-type -- "$p" 2>/dev/null); echo "$m"; echo; echo
@@ -77,8 +80,9 @@ esac`, "sh", root.path, root.isDir ? "" : root.thumbFor(root.path)]
                 const all = text.split("\n")
                 const cached = all[0] === "1"
                 const lines = all.slice(1)
+                if (lines[0] === "gone") { root.gone = true; return }
                 // cached freedesktop thumbnail first, the image itself as the fallback (DMS order)
-                root.thumb = root.isDir ? "" : cached ? "file://" + root.thumbFor(root.shownPath) : root.isImage ? "file://" + root.shownPath : ""
+                root.thumb = root.isDir ? "" : cached ? root.uri(root.thumbFor(root.shownPath)) : root.isImage ? root.uri(root.shownPath) : ""
                 const sm = (lines[0] ?? "").split(" ")
                 root.size = Number(sm[0] ?? -1)
                 root.mtime = Number(sm[1] ?? 0)
@@ -96,7 +100,7 @@ esac`, "sh", root.path, root.isDir ? "" : root.thumbFor(root.path)]
         while (b >= 1000 && i < u.length - 1) { b /= 1000; i++ }
         return i === 0 ? `${b} bytes` : `${b.toFixed(b < 10 ? 1 : 0)} ${u[i]}`
     }
-    readonly property string kindText: root.isDir || root.mime === "inode/directory" ? "Folder"
+    readonly property string kindText: root.gone ? "It is not there any more" : root.isDir || root.mime === "inode/directory" ? "Folder"
         : root.ext ? `${root.ext.toUpperCase()} file${root.mime ? " · " + root.mime : ""}` : (root.mime || "File")
     readonly property bool hasText: !root.isImage && root.body.length > 0
     readonly property bool showThumb: !root.hasText && !root.thumbFailed && root.thumb !== ""
@@ -120,7 +124,7 @@ esac`, "sh", root.path, root.isDir ? "" : root.thumbFor(root.path)]
             smooth: true
             onStatusChanged: {
                 if (status !== Image.Error) return
-                const own = "file://" + root.shownPath
+                const own = root.uri(root.shownPath)
                 if (root.isImage && root.thumb !== own) root.thumb = own
                 else root.thumbFailed = true
             }
@@ -155,6 +159,7 @@ esac`, "sh", root.path, root.isDir ? "" : root.thumbFor(root.path)]
         Text {
             width: parent.width
             text: root.shownPath.split("/").pop()
+            textFormat: Text.PlainText
             wrapMode: Text.WrapAnywhere
             maximumLineCount: 2
             elide: Text.ElideRight
@@ -174,6 +179,7 @@ esac`, "sh", root.path, root.isDir ? "" : root.thumbFor(root.path)]
                 required property string modelData
                 width: meta.width
                 text: modelData
+                textFormat: Text.PlainText
                 elide: Text.ElideMiddle
                 font.family: root.tk.font.main
                 font.pixelSize: root.tk.pixelSize.smaller

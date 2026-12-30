@@ -55,6 +55,8 @@ def add(when, text):
     now = time.time()
     if m := re.fullmatch(r"@(\d{1,12})", when):
         at = int(m[1])
+        if now - 60 < at <= now:  # a moment late, as when a cancelled one is taken back
+            at = int(now) + 2
     elif re.fullmatch(r"\d{1,6}", when):
         at = int(now + int(when) * 60)
     elif (m := re.fullmatch(r"(\d{1,2}):(\d\d)", when)) and int(m[1]) < 24 and int(m[2]) < 60:
@@ -63,6 +65,7 @@ def add(when, text):
     else:
         sys.exit(__doc__)
     if at <= now:
+        notify("Couldn't set the reminder", f"{' '.join(text.split())}: that time has passed")
         sys.exit("nexus-reminder: that time has passed")
     r = {"id": f"{at}-{time.time_ns() % 10**9}", "at": at, "text": " ".join(text.split()) or "Reminder"}
     tmp = DIR / f".{r['id']}"

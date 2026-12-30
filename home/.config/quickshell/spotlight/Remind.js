@@ -130,10 +130,13 @@ function when(t, now, h12) {
     if (part && !ap && !word) {
         if (part === "night" ? h > 4 && h < 12 : part !== "morning" && h < 12) h += 12
         else if (h === 12 && (part === "night" || part === "morning")) h = 0
+        else if (h === 12 && part === "evening") { h = 0; next = 1 } // the midnight that ends it
     }
-    if (part === "night" && on && h < 5 && new Date(now).getHours() > 4) next = 1 // "tonight at 1" is after midnight
+    const early = on && on.day === new Date(now).setHours(0, 0, 0, 0) && new Date(now).getHours() < 5 // the night that began yesterday
+    if (part === "night" && on && h < 5 && !early) next = 1 // "tonight at 1" is after midnight
     const at = (day, hour) => { const d = new Date(on ? on.day : now); d.setDate(d.getDate() + day); d.setHours(hour, min, 0, 0); return d.getTime() }
     if (at(next, h) > now) return at(next, h)
+    if (part === "night" && early && h < 5) return at(1, h)
     // "at 3:30" after half past three in the morning: this afternoon, on a 12-hour clock
     if (h12 && !ap && !word && !part && h > 0 && h < 12 && at(0, h + 12) > now) return at(0, h + 12)
     if (on && on.month) { on = dayOf(rest, on.day + 36 * UNIT.h); return on ? at(next, h) : 0 } // "the 5th at 9" on the 5th at noon
