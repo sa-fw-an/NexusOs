@@ -100,38 +100,35 @@ ContentPage {
         onTriggered: { root.keepRow(); if (++ticks > 12 || !root.heldRow) running = false; }
     }
     property Item stickyBar: null
-    function makeSticky() {
-        root.stickyBar = Qt.createQmlObject(`import QtQuick
-            import qs.modules.common
-            import qs.modules.common.motion
-            import qs.modules.common.widgets
+    // a Component, not Qt.createQmlObject: that compiles the text again for every page and the engine keeps each result
+    readonly property Component stickyMaker: Component {
+        Rectangle {
+            z: 50
+            x: 0; y: 0
+            width: root.width
+            height: 40
+            color: Appearance.m3colors.m3surfaceContainerLow
+            opacity: root.stickyTitle.length > 0 ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { Anim { type: Anim.FastEffects } }
+            StyledText {
+                x: Math.round((parent.width - root.baseWidth) / 2) + 4
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.stickyTitle
+                font.pixelSize: Appearance.font.pixelSize.small
+                font.weight: Font.DemiBold
+                color: Appearance.colors.colOnLayer1
+            }
             Rectangle {
-                z: 50
-                x: 0; y: 0
+                anchors.bottom: parent.bottom
                 width: parent.width
-                height: 40
-                color: Appearance.m3colors.m3surfaceContainerLow
-                opacity: parent.stickyTitle.length > 0 ? 1 : 0
-                visible: opacity > 0
-                Behavior on opacity { Anim { type: Anim.FastEffects } }
-                StyledText {
-                    x: Math.round((parent.width - parent.parent.baseWidth) / 2) + 4
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: parent.parent.stickyTitle
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    font.weight: Font.DemiBold
-                    color: Appearance.colors.colOnLayer1
-                }
-                Rectangle {
-                    anchors.bottom: parent.bottom
-                    width: parent.width
-                    height: 1
-                    color: Qt.alpha(Appearance.colors.colOnLayer1, 0.08)
-                }
-            }`, root, "settingsSticky");
+                height: 1
+                color: Qt.alpha(Appearance.colors.colOnLayer1, 0.08)
+            }
+        }
     }
 
-    Component.onCompleted: root.makeSticky()
+    Component.onCompleted: root.stickyBar = root.stickyMaker.createObject(root)
 
     ColumnLayout {
         Layout.fillWidth: true

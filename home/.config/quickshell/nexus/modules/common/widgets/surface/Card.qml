@@ -33,16 +33,19 @@ Rectangle {
         border.color: Qt.alpha(Appearance.colors.colPrimary, 0.22)
     }
     // style signature decor (Appearance.style): Pastel soft drop shadow, Pixel notched 2 px corners
-    RectangularShadow {
+    // only when the style has it: Qt (6.12) never frees a RectangularShadow, and there is a card in every settings group
+    Loader {
         z: -2
         anchors.fill: parent
-        visible: Appearance.style.softShadow
-        radius: parent.radius
-        blur: 22
-        offset.y: 6
-        spread: 0
-        color: Qt.alpha(Appearance.m3colors.m3shadow, Appearance.m3colors.darkmode ? 0.5 : 0.2)
-        cached: true
+        active: Appearance.style.softShadow
+        sourceComponent: RectangularShadow {
+            radius: parent?.parent?.radius ?? 0
+            blur: 22
+            offset.y: 6
+            spread: 0
+            color: Qt.alpha(Appearance.m3colors.m3shadow, Appearance.m3colors.darkmode ? 0.5 : 0.2)
+            cached: true
+        }
     }
     Item {
         z: -1
