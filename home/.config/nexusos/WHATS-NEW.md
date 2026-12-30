@@ -3,6 +3,19 @@
 The newest changes first, then a quick tour of the main features. Open this any time from Spotlight: type **what's new**.
 Settings live in **Settings** (Spotlight: type the page name) or, where noted, in `~/.config/nexusos/config.json`.
 
+## New in 1.0.1 (30 December 2026)
+
+- **Previous wallpaper**: right-click the desktop to take back the last change, up to 20 times.
+- **Overlay**: pull a corner to change the size of a panel. Screenshots from there no longer show the overlay.
+- **On-screen keyboard**: stands above the Dock, and Caps leaves the shortcuts of the real keyboard alone.
+- **Bar**: its buttons act when you let go, so you can change your mind.
+- **Typing**: an app that jumps to the front no longer takes the rest of your word, and after Alt+Tab your letters go to the new window.
+- **Windows** stay on the screen when its scale, resolution or rotation changes.
+- **Reminders**: "2 pills in 2 hours" rings in two hours. Where a time is not clear, it asks.
+- **Calculator**: megabits and megabytes, more currency signs, and right results with a decimal comma.
+- **Terminal editor**: says which text is not saved before it closes.
+- **Safer**: the touchpad driver is built from a checked source only, and new remote desktop passwords have at least 8 characters.
+
 ## New in 1.0.0 (30 December 2026)
 
 - **Safer**: names, titles and links from outside cannot start commands. The AI chat asks before it changes a setting, and runs exactly the command it showed.

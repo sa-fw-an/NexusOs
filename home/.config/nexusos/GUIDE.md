@@ -151,7 +151,7 @@ Hold the first keys and press the last one. You can change every shortcut that h
 | Keys | What it does |
 |---|---|
 | <kbd>Super+Ctrl+T</kbd> <!-- bind: Shell: Change wallpaper --> | Opens your wallpapers, to choose another one. Again closes them. |
-| <kbd>Super+Ctrl+Alt+T</kbd> <!-- bind: Shell: Random wallpaper --> | Takes any wallpaper, when you want a surprise. |
+| <kbd>Super+Ctrl+Alt+T</kbd> <!-- bind: Shell: Random wallpaper --> | Takes another picture from your wallpaper folder, when you want a surprise. |
 | <kbd>Super+Ctrl+Shift+D</kbd> <!-- bind: Shell: Toggle light/dark mode --> | Switches between light and dark. |
 
 ### Lock, power and repair <!-- try: power -->
@@ -178,6 +178,7 @@ Two more appear only if the program behind them is installed: one that opens you
 - A minimised window waits in the Dock. Click it there, or press <kbd>Super+Shift+H</kbd> to see them all.
 - Each new window opens a little lower and further right than the last, so it never covers it completely.
 - Right-click a title bar, or press <kbd>Alt+Space</kbd>, for the window menu.
+- An app that wants to come to the front while you type does not interrupt you: you get a message with *Show*.
 - Hold **Super** and drag a window with the left button to move it, with the right button to change its size.
 
 ### Snap: windows side by side <!-- try: multitasking -->
@@ -185,6 +186,7 @@ Two more appear only if the program behind them is installed: one that opens you
 - Drag it to the middle of the top edge to choose from ready-made layouts, and drop it on a part.
 - When one half is filled, your other windows are offered for the free space. Click one, or press <kbd>Esc</kbd>.
 - With the keys: <kbd>Super+arrows</kbd>. Or press <kbd>Super+Z</kbd>, choose a layout with a number or the arrows, then press <kbd>Enter</kbd>.
+- <kbd>Super+Down</kbd> makes a window smaller again, also one in full screen.
 - Two snapped windows share an edge: pull it, and both change.
 - Drag a snapped window away and it gets its old size back.
 
@@ -259,7 +261,7 @@ Press <kbd>Super+Space</kbd> and type. Small typing mistakes are forgiven. It fi
 - apps, also some that are not installed yet, with an offer to install them;
 - files and folders, open windows, and pages and single switches of Settings;
 - commands, such as *lock*, *restart*, *do not disturb* or *take a screenshot*;
-- answers: `12*7`, `$20 to eur`, `5 km in miles`, `time in tokyo`;
+- answers: `12*7`, `$20 to eur`, `₹500 to usd`, `5 km in miles`, `100 Mb to MB` (megabits to megabytes), `time in tokyo`;
 - reminders, snippets of text you saved, and a web search if nothing else fits.
 
 <kbd>Enter</kbd> opens the first result. The arrow keys choose another one, and <kbd>Tab</kbd> jumps to the next group.
@@ -310,6 +312,8 @@ From left to right:
 - **Small buttons:** screenshot, colour picker, microphone and others. You choose which ones.
 - **Battery:** click it for the power settings.
 - **Weather, signs of apps, waiting updates, network, Bluetooth and messages** at the right. Scroll here to change the volume.
+
+Buttons act when you let go: press, move off the button and let go, and nothing opens.
 
 If the bar gets too narrow, the less important parts hide first.
 
@@ -421,6 +425,7 @@ You can save your own changes as a new setup, share it as a file, or put a setup
 
 ### Wallpaper <!-- try: wallpaper -->
 <kbd>Super+Ctrl+T</kbd> opens your pictures. **Settings › Wallpaper** can tint the picture in the evening and at night.
+Do you want the old one back? Right-click the desktop and choose **Previous wallpaper**, up to 20 times. It is in **Settings › Wallpaper** too.
 
 ### Text and movement
 **Settings › Typography & motion** has the fonts and the speed of all animations. *Reduce motion* there leaves only short fades.
@@ -461,10 +466,10 @@ Start it from the toolbar, or with <kbd>Super+Shift+R</kbd> for a part of the sc
 - <kbd>Super+Shift+T</kbd> translates the whole screen. It needs a key for Google Cloud and asks for it the first time. The picture of your screen is sent to Google.
 
 ### Tools over the screen <!-- try: overlay -->
-<kbd>Super+G</kbd> opens a layer with a crosshair, a frame rate limit, a floating picture, a recorder, system load, notes and a volume mixer. Drag them where you like. A pinned one stays when the layer closes. <kbd>Esc</kbd> closes it.
+<kbd>Super+G</kbd> opens a layer with a crosshair, a frame rate limit, a floating picture, a recorder, system load, notes and a volume mixer. Drag them where you like. Pull an edge or a corner to change the size. A pinned one stays when the layer closes. <kbd>Esc</kbd> closes it.
 
 ### On-screen keyboard <!-- try: keyboard -->
-<kbd>Super+K</kbd> shows it. The pin keeps it in its place, so windows do not lie under it.
+<kbd>Super+K</kbd> shows it. The pin keeps it in its place, so windows do not lie under it. It stands above the Dock, and its capitals count only for its own keys.
 
 ---
 
@@ -495,7 +500,9 @@ These are the ones it starts with. In **Settings › Gestures** you can give eve
 - Press <kbd>Space</kbd> on a file for a quick look without opening it.
 - Right-click a file or folder and choose **Previous versions** to see how it was before. *Restore a copy* puts the old one next to the present one and replaces nothing. For a deleted file, do it on the folder it was in. This needs a disk of the type btrfs, with hourly copies set up.
 - Right-click files to send them to a phone or computer nearby. The other one needs the free app LocalSend and must be in the same network.
-- A USB stick opens a message with *Open* and *Eject*. Eject it before you pull it out.
+- A USB stick opens a message with *Open* and *Eject*. Eject it before you pull it out. An encrypted one is locked again as well.
+- Click a phone number on a web page: with KDE Connect your phone calls it, with LocalSend the number is sent to your phone.
+- The terminal editor says in its title, and before it closes, which text is not saved.
 
 ### Apps <!-- try: apps, appspage -->
 - **Settings › Apps** decides which app opens web pages, pictures, music and other files, and which apps start when you log in.
@@ -585,7 +592,7 @@ Open Settings with <kbd>Super+I</kbd>. Type in its search box to find a single s
 
 ### Remote Desktop <!-- try: sharing -->
 See and use this desktop from another computer. The program for it, `nexus-rdp`, is not part of the normal installation.
-1. Turn it on in **Settings › Sharing** and set a password. Do not take your login password.
+1. Turn it on in **Settings › Sharing** and set a password of at least 8 characters. Do not take your login password.
 2. On your own network, connect with a Remote Desktop app to this computer's address, port 3389. Never open that port to the internet; use a VPN or a tunnel.
 
 - After a start of the computer, wait two minutes before you connect.

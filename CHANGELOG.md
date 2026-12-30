@@ -2,6 +2,32 @@
 
 `./install.sh update` installs the newest version, `./install.sh back` returns to the one before.
 
+## 1.0.1 (30 December 2026)
+
+**New**
+- Previous wallpaper: in the menu of the desktop and in Settings, up to 20 steps
+- A phone number can be sent to the phone with LocalSend, or called with KDE Connect
+
+**Safety**
+- The touchpad driver is built only from the source whose checksum is known; after a new libinput the standard driver is in use until NexusOS has its checksum
+- New remote desktop passwords have at least 8 characters; one that is set keeps working
+- Ejecting an encrypted drive locks it again
+
+**Repaired**
+- Letters typed right after Alt+Tab or a choice in Mission Control go to the chosen window
+- An app that activates itself while you type asks for attention instead of taking the keyboard
+- Windows stay on the screen after a change of scale, resolution, rotation or screen
+- Mission Control: swapped desktops keep their maximised windows, and it lets go when Hyprland does not answer
+- Tall and wide windows no longer open exactly on each other
+- Windows of the overlay change their size at the corners and stay on the screen
+- Buttons of the bar open on release, sliders glide, and Reduce motion stops the last moving parts
+- Volume: raising it above 100 % no longer lowers it, and it is heard again when it was muted
+- A microphone made by a program shows its real state
+- Reminders, unit sums, repeating events in opened calendar files, and names of files from a Mac
+- Area screenshots choose a window with a click, and show no overlay
+- A picture of more than 1 MB can be the profile picture
+- Settings keeps much less memory after each page
+
 ## 1.0.0 (30 December 2026)
 
 The first numbered version: nine desktop setups, Spotlight, Mission Control, dashboard, Settings, lock screen, guide book, floating and tiled windows,
