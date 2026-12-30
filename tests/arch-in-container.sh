@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run INSIDE a throwaway Arch container as a normal user with passwordless sudo; /src is the repository (tests/arch-container.sh does this).
 # Clone, refusals, check, dry run, install, install again, update, doctor, uninstall: the home folder must end up as it began.
-. "$(cd "$(dirname "$0")" && pwd)/sandbox.sh" || exit 99      # this script changes the home folder: only in its own container
+. "$(dirname "$(readlink -f "$0")")/sandbox.sh" || exit 99      # this script changes the home folder: only in its own container
 set -u; cd ~ || exit 1; T=/tmp/nx; mkdir -p $T; bad=0
 ok() { if "$@"; then echo "PASS: $m"; else echo "FAIL: $m"; bad=1; fi; }
 snap() { find . -mindepth 1 \( -path ./.cache -o -path ./nexusos -o -name 'nexusos-removed-*' \) -prune -o -printf '%y %m %p %l\n' | sort
@@ -16,6 +16,7 @@ mkdir -p .config/hypr/custom .config/kitty .config/fish .local/bin .config/nexus
 echo '-- mine' > .config/hypr/hyprland.lua; echo 'font_size 9' > .config/kitty/kitty.conf; ln -s /etc/hostname .config/starship.toml
 echo hi > .config/hypr/custom/mine.lua; printf '#!/bin/sh\n' > .local/bin/mytool; chmod 700 .local/bin/mytool; echo '-- my key' > .config/nexusos/my/hyprland.lua
 snap > $T/before; etc > $T/etc0; pacman -Qq > $T/pk0
+m="the lists to compare with are not empty"; ok test -s $T/before -a -s $T/etc0 -a -s $T/pk0 -a "$(grep -c "^[0-9a-f]\{64\} " $T/before)" -gt 0
 same() { snap > $T/a; etc > $T/e; pacman -Qq > $T/p; ok test -z "$(diff $T/before $T/a; diff $T/etc0 $T/e; diff $T/pk0 $T/p)"; }
 
 for x in 'debian ' 'fedora rhel' 'nixos '; do

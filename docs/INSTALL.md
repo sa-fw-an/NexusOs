@@ -44,11 +44,12 @@ If you have no login screen, it offers `greetd`, a small text login screen; the 
    outdated system. On a small installation this is about 1 GB to download. All packages are from the official repositories; nothing comes from the AUR.
 2. **Files.** It copies the desktop into your home folder. A file of yours that is in the way is saved in `~/.local/state/nexusos-installer/backup/` first.
 3. **Downloads.** Four fonts and a cursor theme from GitHub and one Python package from PyPI, each checked against a fixed checksum.
-4. **Plugins and colours.** It compiles the Hyprland plugins and makes the first colours from the wallpaper.
+4. **Outside your home folder** it adds only two rules for devices, for the on-screen keyboard and the speed of the touchpad (`/etc/udev/rules.d/7?-nexusos-*.rules`, `/usr/local/lib/nexusos`), and with `greetd` its settings. Uninstalling takes them out.
+5. **Plugins and colours.** It compiles the Hyprland plugins and makes the first colours from the wallpaper.
 
 At the end it lists what is missing, or says that nothing is.
 
-**Without questions:** `./install.sh --yes`. To change the defaults, write a file with lines like `bluetooth=no` or `wallpapers=no` and add `--preset FILE`.
+**Without questions:** `./install.sh --yes`. To change the defaults (after the first install: your last choices), write a file with lines like `bluetooth=no` or `wallpapers=no` and add `--preset FILE`.
 `--yes` alone never enables a login screen; `--login-manager` does.
 
 ## 4. First login
@@ -134,6 +135,8 @@ It leaves out names, network names, paths in your home folder and keys. It sends
 | Black screen, only a cursor | Press Super+Return for a terminal and read `~/.cache/nexus/qs-nexus.log`. Ctrl+Super+R restarts the shell |
 | No window title bars after an update | `FORCE_PLUGINS=1 nexus-update`, then log out and in |
 | The desktop is broken after `./install.sh update` | `./install.sh back`, then log out and in |
+| "You may not write in ..." | A folder in your home belongs to root, mostly after a program was started with `sudo`. The message has the command that makes it yours |
+| "The installer is already running" | It is open in another window, or waits there for your answer |
 | "The disk is too full" | Nothing was changed. Make room (`sudo pacman -Sc` empties the package cache), then run it again |
 | A file ends in `.broken-DATE` | It was damaged and the last good copy took its place. Older copies are in `~/.local/state/nexus/good` |
 | Wrong or no colours | Settings › Wallpaper: choose a picture again. After a new Python version, run the installer again |

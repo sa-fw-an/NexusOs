@@ -16,6 +16,7 @@ mkdir -p .config/hypr/custom .config/kitty .config/fish .local/bin .config/nexus
 echo 'font_size 9' > .config/kitty/kitty.conf; ln -s /etc/hostname .config/starship.toml; echo hi > .config/hypr/custom/mine.lua; printf '#!/bin/sh\n' > .local/bin/mytool; chmod 700 .local/bin/mytool
 echo '-- my key' > .config/nexusos/my/hyprland.lua
 snap > /tmp/before; sys > /tmp/sys0
+m="the lists to compare with are not empty"; ok test -s /tmp/sys0 -a "$(grep -c "^[0-9a-f]\{64\} " /tmp/before)" -gt 0
 ppa=(); [ "$VERSION_ID" = 26.04 ] && ppa=(--use-ppa)
 TEST=${TEST:-full}; if [ "$TEST" != quick ]; then
 # other systems
@@ -97,6 +98,7 @@ s=$SECONDS; "$I" update --yes < /dev/null > /tmp/i2.log 2>&1; rc=$?; m="update: 
 m="update brought the new version: a file changed, a file gone"; ok test "$(tail -1 .config/hypr/hypridle.conf)" = "# new" -a ! -e .config/nexusos/commands/whats-new.sh
 m="update did not replace the backup"; ok test "$(cat ~/.local/state/nexusos-installer/backup/.config/hypr/hyprland.lua)" = "-- mine"
 rm .local/bin/matugen; "$I" doctor > /tmp/doc.log 2>&1; rc=$?; m="doctor names a missing part"; ok test $rc = 1 -a "$(grep -c 'missing: the command matugen' /tmp/doc.log)" = 1
+"$I" back > /tmp/bk.log 2>&1; rc=$?; m="back: the version before, my change kept"; ok test $rc = 0 -a "$(tail -1 .config/hypr/hypridle.conf)" != "# new" -a -e .config/nexusos/commands/whats-new.sh -a "$(tail -1 .config/hypr/custom/general.lua)" = "-- my change"; [ $rc = 0 ] || tail /tmp/bk.log
 [ "${KEEP:-0}" = 1 ] && exit $bad
 mkdir -p .local/state/quickshell/user; echo '["buy milk"]' > .local/state/quickshell/user/todo.json
 snap > /tmp/b1; "$I" uninstall --dry-run > /tmp/ud.log 2>&1; rc=$?; snap > /tmp/b2; m="uninstall --dry-run changes nothing"; ok test $rc = 0 -a -z "$(diff /tmp/b1 /tmp/b2)"

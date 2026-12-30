@@ -54,7 +54,7 @@ cmake -S "$S" -B "$W/b" -G Ninja -Wno-dev -DCMAKE_BUILD_TYPE=Release -DCMAKE_INS
     -DINSTALL_QML_PREFIX=share/nexusos/quickshell-qml -DDISTRIBUTOR="NexusOS installer" -DGIT_REVISION="$COMMIT" \
     -DCRASH_HANDLER=OFF > "$W/log" 2>&1 || { tail -25 "$W/log" >&2; exit 1; }
 cmake --build "$W/b" -j "$jobs" >> "$W/log" 2>&1 || { tail -25 "$W/log" >&2; exit 1; }
-NEW="$W/new"; DESTDIR="$NEW" cmake --install "$W/b" >> "$W/log" 2>&1
+NEW="$W/new"; DESTDIR="$NEW" cmake --install "$W/b" >> "$W/log" 2>&1 || { tail -25 "$W/log" >&2; exit 1; }
 "$NEW$PREFIX/bin/quickshell" --version
 echo "$want" > "$NEW$MARK"
 # the build folder can be on another disk: copy next to the old one first, then only rename

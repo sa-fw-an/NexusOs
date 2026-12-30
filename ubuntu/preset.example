@@ -1,5 +1,5 @@
 # Choices for an unattended install:  ./install-ubuntu.sh --yes --preset preset.example
-# Copy this file and change yes/no. A line you leave out keeps its default (the value shown here).
+# Copy this file and change yes/no. A line you leave out keeps your last choice, at the first install the value shown here.
 plugins=yes          # window title bars, drag-to-edge snapping (not possible on Ubuntu 26.10)
 bluetooth=yes
 extra_apps=yes       # text editor, video player, file previews, LocalSend, screen reader

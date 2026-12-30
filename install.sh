@@ -15,7 +15,8 @@
 # Missing packages are installed with "pacman -Syu", which also updates the system: Arch does not support anything less.
 # Never touched: disks, boot loader, kernel, drivers, SSH, network settings, package sources.
 set -euo pipefail
-D=$(cd "$(dirname "$0")" && pwd)
+D=$(dirname "$(readlink -f "$0")")
+export PATH="/usr/bin:$PATH"          # the Python and compiler of the system, not those of conda, pyenv or Homebrew
 if ( . "${NEXUS_OS_RELEASE:-/etc/os-release}"; [ "${ID:-}" = ubuntu ] ); then exec "$D/ubuntu/install-ubuntu.sh" "$@"; fi
 FILES="$D/ubuntu/lib/files.py"        # copies with a backup, never over a file you changed
 DOWNLOADS=("$D/packages/downloads.tsv" "$D/ubuntu/packages/downloads.tsv")
@@ -52,10 +53,12 @@ version() { pacman -Q "$1" 2>/dev/null | sed 's/^[^ ]* //;s/^[0-9]*://;s/-[^-]*$
 offered() { { LC_ALL=C pacman -Si "$1" 2>/dev/null | sed -n 's/^Version *: *//p' | head -1 | sed 's/^[0-9]*://;s/-[^-]*$//'; } || true; }
 at_least() { [ -n "$1" ] && [ "$(vercmp "$1" "$2")" -ge 0 ]; }
 
+case "$action" in install|update|back|uninstall) [ $dry = 1 ] || one_only ;; esac
+
 # ------------------------------------------------------------------ uninstall
 if [ "$action" = uninstall ]; then
     [ -d "$STATE" ] || die "NexusOS is not installed here ($STATE is missing)."
-    [ $dry = 1 ] || [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || die "you are using NexusOS now, and it would write its files again. Log out, choose another desktop or a text console (Ctrl+Alt+F3), and run this there."
+    [ $dry = 1 ] || { [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && ! pgrep -u "$(id -u)" -x Hyprland >/dev/null 2>&1; } || die "you are using NexusOS now, or it still runs on another screen (Ctrl+Alt+F1 to F7), and it would write its files again. Log out, choose another desktop or a text console (Ctrl+Alt+F3), and run this there."
     # a damaged list of files stops it: known before anything is taken out
     python3 -I "$FILES" uninstall "$HOME" "$STATE" --dry-run >/dev/null || exit 1
     say "Removing NexusOS files and restoring yours"
@@ -67,12 +70,13 @@ if [ "$action" = uninstall ]; then
     fi
     if [ -e "$STATE/greetd-enabled" ]; then
         echo "  The login screen greetd was set up by this installer."
-        if systemctl -q is-enabled greetd 2>/dev/null; then root systemctl disable greetd; fi
+        other=0; if systemctl -q is-enabled greetd 2>/dev/null; then root systemctl disable greetd
+        elif systemctl -q is-enabled display-manager 2>/dev/null; then other=1; fi      # you chose another login screen since: it needs the graphical start
         if [ -e /etc/systemd/system.conf.d/nexusos-quiet.conf ]; then root rm /etc/systemd/system.conf.d/nexusos-quiet.conf; fi
         if [ -e /usr/local/bin/nexus-start-desktop ]; then root rm /usr/local/bin/nexus-start-desktop; fi
         if [ -e /etc/greetd/config.toml.before-nexusos ]; then root mv /etc/greetd/config.toml.before-nexusos /etc/greetd/config.toml; fi
         if [ -e /etc/pam.d/greetd.before-nexusos ]; then root mv /etc/pam.d/greetd.before-nexusos /etc/pam.d/greetd; fi
-        if [ -s "$STATE/default-target" ]; then root systemctl set-default "$(cat "$STATE/default-target")"; fi
+        if [ $other = 0 ] && [ -s "$STATE/default-target" ]; then root systemctl set-default "$(cat "$STATE/default-target")"; fi
     fi
     pk=""; [ ! -s "$STATE/packages-added" ] || pk=$(pacman -Qq $(cat "$STATE/packages-added") 2>/dev/null | tr '\n' ' ') || true
     remove_files
@@ -94,12 +98,14 @@ doctor() {
     for f in "Material Symbols Rounded" "JetBrains Mono NF" "Google Sans Flex" "Readex Pro" "Rubik" "Space Grotesk"; do [ -n "$(fc-list "$f")" ] || miss "the font $f"; done
     for f in .config/hypr/hyprland.lua .config/quickshell/nexus/shell.qml .config/nexusos/config.json \
              .local/state/quickshell/user/generated/material_colors.scss .local/state/quickshell/user/generated/colors.json; do [ -s "$HOME/$f" ] || miss "$HOME/$f"; done
+    for f in /etc/udev/rules.d/70-nexusos-uinput.rules /etc/udev/rules.d/71-nexusos-touchpad.rules; do [ -e $f ] || miss "$f (on-screen keyboard, pointer speed of the touchpad)"; done
     "$VENV/bin/python3" -c 'import materialyoucolor' 2>/dev/null || miss "the Python library materialyoucolor (colours from the wallpaper)"
     if [ "${C[plugins]}" = yes ]; then
         for p in hyprbars snapdrag xdgminimize shakecursor; do [ -e "$HOME/.local/lib/hypr/lib$p.so" ] || miss "the Hyprland plugin $p (the desktop works without it)"; done
     fi
     if ! command -v nmcli >/dev/null; then echo "  note: NetworkManager is not installed, so the Wi-Fi and network panels stay empty. This installer does not change networking."; fi
     if [ "${C[bluetooth]}" = yes ] && ! systemctl -q is-enabled bluetooth 2>/dev/null; then echo "  note: Bluetooth is off. To turn it on: sudo systemctl enable --now bluetooth"; fi
+    other_folders
     if problems; then bad=1; fi
     [ $bad = 1 ] || echo "  nothing is missing"
     return $bad
@@ -111,8 +117,9 @@ if [ "$action" = report ]; then f=$({ doctor || true; } 2>&1 | python3 -I "$D/li
 
 if [ "$action" = update ]; then
     [ ! -e "$D/.git" ] || git --version >/dev/null 2>&1 || die "git is missing: sudo pacman -S git. Nothing was changed."
+    [ ! -e "$D/.git" ] || git -C "$D" rev-parse >/dev/null || die "git does not work in $D (see above). Nothing was changed."
     git -C "$D" ls-files --error-unmatch install.sh >/dev/null 2>&1 || die "$D is not a git clone. Get the new version yourself, then run ./install.sh in it."
-    run git -C "$D" pull --ff-only || die "git pull failed; nothing was changed."
+    run git -C "$D" pull --ff-only 9<&- || die "git pull failed; nothing was changed."
     # the new version of this script does the rest
     args=(install); [ $dry = 0 ] || args+=(--dry-run); [ $yes = 0 ] || args+=(--yes); [ -z "$preset" ] || args+=(--preset "$preset"); [ $o_lm = 0 ] || args+=(--login-manager)
     exec "$D/install.sh" "${args[@]}"
@@ -123,6 +130,7 @@ fi
 # ------------------------------------------------------------------ can it run here?
 say "Checking $(os PRETTY_NAME)"
 [ "$(os ID)" = arch ] || echo "  Arch-based system: installing as on Arch."
+other_folders
 for p in hyprland:0.57 quickshell:0.3; do
     have=$(version "${p%:*}") offer=$(offered "${p%:*}")
     if at_least "$have" "${p#*:}"; then echo "  ${p%:*} $have is installed"
@@ -143,7 +151,7 @@ mapfile -t payload < <(grep -hvE '^(#|$)' "$D/ubuntu/overlay/payload.txt" "$D/pa
 gone=(); for p in "${payload[@]}"; do [ -e "$D/home/$p" ] || gone+=("$p"); done
 [ ${#gone[@]} = 0 ] || die "this copy of NexusOS is not complete, missing: ${gone[*]}. Nothing was changed."
 tar -C "$D/home" -c --exclude='*.bak*' --exclude='*.so' --exclude='*.o' --exclude=__pycache__ --exclude=hyprbars-csd \
-    --exclude=bookmarks --exclude=fish_variables -- "${payload[@]}" | tar -C "$TREE" -x --no-same-owner
+    --exclude=bookmarks --exclude=fish_variables -- "${payload[@]}" | tar -C "$TREE" -x --no-same-owner || die "the files to install could not be prepared in ${work%/*} (see above; is the disk full?). Nothing was changed."
 install -Dm644 "$D/ubuntu/overlay/my-README.txt" "$TREE/.config/nexusos/my/README.txt"
 # default apps for folders, pictures and text; in this place the ones you choose yourself come first
 install -Dm644 "$D/packages/neutral/.config/mimeapps.list" "$TREE/.local/share/applications/hyprland-mimeapps.list"
@@ -154,9 +162,12 @@ filesplan=$(python3 -I "$FILES" install "$TREE" "$HOME" "$STATE" --dry-run) || d
 
 # ------------------------------------------------------------------ choices and packages
 if [ $dry = 0 ] && [ $yes = 0 ] && [ -z "$preset" ] && [ -t 0 ]; then choose "${CHOICES[@]}"; fi
-conflicts() { # is something installed that this package conflicts with?
-    local c; for c in $(LC_ALL=C pacman -Si "$1" | sed -n 's/^Conflicts With *: *//p' | head -1); do
-        [ "$c" = None ] || [ -n "$(pacman -T "$c")" ] || return 0; done; return 1; }
+refused=$(LC_ALL=C pacman -Qi 2>/dev/null | sed -n 's/^Conflicts With *: *//p' | tr -s ' ' '\n' | grep -vx None | sort -u) || true
+conflicts() { # is something installed that this package conflicts with, or that conflicts with this package (tlp with power-profiles-daemon)?
+    local c i; i=$(LC_ALL=C pacman -Si "$1")
+    for c in $(sed -n 's/^Conflicts With *: *//p' <<< "$i" | head -1); do [ "$c" = None ] || [ -n "$(pacman -T "$c")" ] || return 0; done
+    for c in "$1" $(sed -n 's/^Provides *: *//p' <<< "$i" | head -1 | sed 's/=[^ ]*//g'); do ! grep -qxF -- "$c" <<< "$refused" || return 0; done
+    return 1; }
 missing=() group=""
 while read -r l; do
     case "$l" in ""|\#*) continue ;; "["*) group=${l//[\[\]]/}; continue ;; esac
@@ -198,7 +209,7 @@ if [ ${#missing[@]} -gt 0 ]; then
     say "Installing packages"
     noconfirm=(); [ $yes = 0 ] || noconfirm=(--noconfirm)
     if [ $dry = 0 ]; then
-        need_sudo; mkstate      # written down first, so that a stopped install is complete here too; uninstall names only what is installed
+        need_sudo; mkstate; save_choices      # written down first, so that a stopped install is complete here too; uninstall names only what is installed
         for p in "${missing[@]}"; do pacman -Qq "$p" >/dev/null 2>&1 || echo "$p"; done >> "$STATE/packages-added"
         sort -u -o "$STATE/packages-added" "$STATE/packages-added"
     fi
@@ -212,15 +223,15 @@ fi
 # the on-screen keyboard: see the comment in the file
 if ! cmp -s "$D/packages/70-nexusos-uinput.rules" /etc/udev/rules.d/70-nexusos-uinput.rules; then
     if [ $dry = 1 ]; then echo "  would add /etc/udev/rules.d/70-nexusos-uinput.rules (on-screen keyboard)"
-    else need_sudo; mkstate; sudo install -Dm644 "$D/packages/70-nexusos-uinput.rules" /etc/udev/rules.d/70-nexusos-uinput.rules
-        sudo udevadm control --reload 2>/dev/null && sudo udevadm trigger /dev/uinput 2>/dev/null || true; fi
+    elif mkstate && sudo install -Dm644 "$D/packages/70-nexusos-uinput.rules" /etc/udev/rules.d/70-nexusos-uinput.rules; then sudo udevadm control --reload 2>/dev/null && sudo udevadm trigger /dev/uinput 2>/dev/null || true
+    else echo "  the rule for the on-screen keyboard could not be added; run the installer again"; fi      # sudo asks again after a long download, and nobody may be there: the rest goes on
 fi
 # how fine the touchpad measures, for the pointer speed: see the comment in the file
 if ! cmp -s "$D/packages/71-nexusos-touchpad.rules" /etc/udev/rules.d/71-nexusos-touchpad.rules || ! cmp -s "$D/packages/touchpad-res" /usr/local/lib/nexusos/touchpad-res; then
     if [ $dry = 1 ]; then echo "  would add /etc/udev/rules.d/71-nexusos-touchpad.rules and /usr/local/lib/nexusos/touchpad-res (pointer speed of the touchpad)"
-    else need_sudo; mkstate; sudo install -Dm755 "$D/packages/touchpad-res" /usr/local/lib/nexusos/touchpad-res
-        sudo install -Dm644 "$D/packages/71-nexusos-touchpad.rules" /etc/udev/rules.d/71-nexusos-touchpad.rules
-        sudo udevadm control --reload 2>/dev/null && sudo udevadm trigger --subsystem-match=input --property-match=ID_INPUT_TOUCHPAD=1 2>/dev/null || true; fi
+    elif mkstate && sudo install -Dm755 "$D/packages/touchpad-res" /usr/local/lib/nexusos/touchpad-res && sudo install -Dm644 "$D/packages/71-nexusos-touchpad.rules" /etc/udev/rules.d/71-nexusos-touchpad.rules; then
+        sudo udevadm control --reload 2>/dev/null && sudo udevadm trigger --subsystem-match=input --property-match=ID_INPUT_TOUCHPAD=1 2>/dev/null || true
+    else echo "  the rule for the touchpad could not be added; run the installer again"; fi
 fi
 
 # ------------------------------------------------------------------ files (checked and backed up before anything is written)
@@ -229,28 +240,24 @@ if [ $dry = 1 ]; then echo "  would do what the plan says"
 else
     mkstate; python3 -I "$FILES" install "$TREE" "$HOME" "$STATE"
     note_runtime
-    for k in "${CHOICES[@]}"; do echo "$k=${C[$k]}"; done > "$STATE/choices"
+    save_choices
 fi
 
 say "Downloading what the repositories do not have"
 if [ $dry = 1 ]; then echo "  would fetch ${FONT_FILES[*]} Bibata-Modern-Classic materialyoucolor"
 else
     mkdir -p "$DL"; newdir "$FONTS"; newdir "$HOME/.local/share/themes"; own "$FONTS"
-    for n in "${FONT_FILES[@]}"; do f=$(fetch "$n") || die "$n could not be downloaded; run the installer again."; install -m644 "$f" "$FONTS/$n"; done
+    for n in "${FONT_FILES[@]}"; do f=$(fetch "$n" "$FONTS/$n") || die "$n could not be downloaded; run the installer again."; [ "$f" = "$FONTS/$n" ] || install -m644 "$f" "$FONTS/$n"; done
     fc-cache -f "$HOME/.local/share/fonts"
-    cur="$HOME/.local/share/icons/Bibata-Modern-Classic"
-    if [ ! -d /usr/share/icons/Bibata-Modern-Classic ] && mine "$cur"; then
-        f=$(fetch Bibata-Modern-Classic) || die "the cursor theme could not be downloaded; run the installer again."
-        own "$cur"; rm -rf "$cur"; tar -xJf "$f" -C "${cur%/*}" --no-same-owner      # own first: half unpacked it is then replaced, not taken for yours
-    fi
+    cursor_theme
     python_colours "$D/ubuntu/packages/python.txt" || die "the Python colour library could not be installed; run the installer again."
 fi
 if [ "${C[plugins]}" = yes ]; then say "Building the Hyprland plugins"; build_plugins; elif [ $dry = 0 ]; then drop_plugins; fi
 if [ $dry = 0 ]; then
-    say "Wallpaper and colours"; first_colours
+    say "Wallpaper and colours"; first_colours 9<&-      # what goes on in the background must not hold the lock
     [ "${C[wallpapers]}" = no ] || setup_wallpapers
-    gtk_look
-    gtk3_colours
+    gtk_look 9<&-
+    gtk3_colours 9<&-
     for f in mimeinfo intent; do f="$HOME/.local/share/applications/$f.cache"; [ -e "$f" ] || own "$f"; done
     update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null || true    # else a sandboxed program finds no app for Word files, phone numbers ...
     systemctl --user daemon-reload 2>/dev/null || true
@@ -261,7 +268,7 @@ say "Logging in"
 login_keyring() { # greetd does not open the password store (gnome-keyring) by itself: without this, apps ask for the password again after every login
     local f=/etc/pam.d/greetd
     [ -e $f ] && ! grep -q pam_gnome_keyring $f || return 0
-    sudo cp -a $f $f.before-nexusos && printf 'auth       optional     pam_gnome_keyring.so\nsession    optional     pam_gnome_keyring.so auto_start\n' | sudo tee -a $f >/dev/null
+    sudo cp -a $f $f.before-nexusos && printf 'auth       optional     pam_gnome_keyring.so\nsession    optional     pam_gnome_keyring.so auto_start\n' | (umask 022; sudo tee -a $f >/dev/null)
 }
 # What the desktop writes while it starts goes to the journal, not over the screen. When it ends at once, the reason is shown.
 starter_text() {
@@ -280,18 +287,18 @@ printf '\nMore: Ctrl+Alt+F3, sign in there and type   journalctl -b -t hyprland\
 read -r _
 END
 }
-session_starter() { starter_text | sudo tee /usr/local/bin/nexus-start-desktop >/dev/null && sudo chmod 755 /usr/local/bin/nexus-start-desktop; }
+session_starter() { starter_text | (umask 022; sudo tee /usr/local/bin/nexus-start-desktop >/dev/null) && sudo chmod 755 /usr/local/bin/nexus-start-desktop; }
 # Starting or stopping the computer lists what it does only when something fails or takes long (systemd-system.conf: ShowStatus=auto)
 quiet_status() {
     [ -e /etc/systemd/system.conf.d/nexusos-quiet.conf ] && return 0
-    sudo mkdir -p /etc/systemd/system.conf.d && printf '[Manager]\nShowStatus=auto\n' | sudo tee /etc/systemd/system.conf.d/nexusos-quiet.conf >/dev/null
+    (umask 022; sudo mkdir -p /etc/systemd/system.conf.d && printf '[Manager]\nShowStatus=auto\n' | sudo tee /etc/systemd/system.conf.d/nexusos-quiet.conf >/dev/null)      # with a strict umask you could not see it, and uninstall would leave it
 }
 login_screen() {
     if [ -e /etc/greetd/config.toml ] && [ ! -e /etc/greetd/config.toml.before-nexusos ]; then sudo cp -a /etc/greetd/config.toml /etc/greetd/config.toml.before-nexusos || return 1; fi
     [ -e "$STATE/greetd-enabled" ] || systemctl get-default > "$STATE/default-target" 2>/dev/null || true
     touch "$STATE/greetd-enabled" "$STATE/greetd-unfinished"
     session_starter || return 1
-    printf '[terminal]\nvt = 1\n\n[default_session]\ncommand = "tuigreet --time --remember --asterisks --greeting '\''Welcome. Type your name, press Enter, then your password.'\'' --cmd /usr/local/bin/nexus-start-desktop"\nuser = "greeter"\n' | sudo tee /etc/greetd/config.toml >/dev/null \
+    printf '[terminal]\nvt = 1\n\n[default_session]\ncommand = "tuigreet --time --remember --asterisks --greeting '\''Welcome. Type your name, press Enter, then your password.'\'' --cmd /usr/local/bin/nexus-start-desktop"\nuser = "greeter"\n' | (umask 022; sudo tee /etc/greetd/config.toml >/dev/null) \
         && sudo systemctl enable greetd && sudo systemctl set-default graphical.target && quiet_status && rm -f "$STATE/greetd-unfinished"
 }
 if [ $dry = 0 ] && [ -e "$STATE/greetd-enabled" ]; then login_keyring || echo "  greetd could not be told to open the password store"; fi

@@ -1,4 +1,5 @@
 # In the public repository but not copied by the installers (relative to the home folder)
+.config/mimeapps.list
 .config/nexusos/DESIGN.md
 .config/nexusos/ENGINEERING.md
 .config/nexusos/lint-baseline.tsv

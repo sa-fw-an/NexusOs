@@ -36,7 +36,8 @@ update can break something here until NexusOS is adapted. If you say no, nothing
 
 **NVIDIA:** install the driver first (`sudo ubuntu-drivers install`) and restart. The installer does not touch drivers.
 
-The installer never touches disks, the boot loader, the kernel, drivers, SSH or network settings.
+The installer never touches disks, the boot loader, the kernel, drivers, SSH or network settings. Outside your home folder it adds packages and two rules for
+devices (on-screen keyboard, touchpad speed); with your yes also the PPA and the settings of `greetd`.
 
 ## Update and repair
 
@@ -72,7 +73,7 @@ Log out of NexusOS first, and choose another desktop or a text console (Ctrl+Alt
 
     ./install-ubuntu.sh uninstall
 
-Puts your old files back, removes what it added to your home folder and removes the PPA. Files you changed, and your to-do list, notes and chats, are
+Puts your old files back, removes what it added to your home folder, its rules for devices and the PPA. Files you changed, and your to-do list, notes and chats, are
 moved to `~/nexusos-removed-DATE`. `~/.config/nexusos/my` keeps your files. Installed packages stay; it prints the commands to remove them, and which ones came from the PPA.
 
 ## Not included on Ubuntu
@@ -90,7 +91,7 @@ The full list is in `packages/MAPPING.md`.
 The files come from `../home`, the same ones the Arch version uses; nothing is stored twice. `make-tree.sh` builds `tree/` from them (the installer does
 this itself): `overlay/payload.txt` says what is copied, `overlay/ubuntu_overlay.py` changes it for Ubuntu. What is right on Arch too belongs in `home/`.
 Run `./make-tree.sh` before you commit a change in `home/`: it stops when an edit no longer fits, and then the installer would stop too.
-Tests: `tests/files-test.py` (copying, updating, stopping halfway; takes a second), `tests/run-containers.sh` (needs docker; one container at a time, 3 GB), `tests/arch-parity.sh OLD_HOME NEW_HOME`.
+Tests: `tests/files-test.py` (copying, updating, stopping halfway, going back; takes ten seconds), `tests/run-containers.sh` (needs docker; one container at a time, 3 GB), `tests/arch-parity.sh OLD_HOME NEW_HOME`.
 
 ## Credits
 

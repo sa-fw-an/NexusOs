@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""tests/files-test.py: lib/files.py on small made-up trees in a temporary folder (needs nothing, takes a second).
-Install, update, stop in the middle, uninstall: a home folder with your own files must come back exactly."""
+"""tests/files-test.py: lib/files.py on small made-up trees in a temporary folder (needs nothing, takes about ten seconds).
+Install, update, stop in the middle, go back, uninstall: a home folder with your own files must come back exactly."""
 import os, shutil, subprocess, sys, tempfile
 
 F = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../lib/files.py")
@@ -147,4 +147,29 @@ uninstall_gives(b, "... and uninstall: as before")
 
 b = fresh(); os.rename(H + "/.config", H + "/dots"); os.symlink("dots", H + "/.config"); b = snap(H)
 p = install(V1); ok("a linked folder is refused, nothing changed", p.returncode == 1 and snap(H) == b, p.stderr)
+
+# a "back" that was refused does not stay the version to go back to
+fresh(); install(N1); install(N2); os.rename(H + "/.config/quickshell", H + "/q"); os.symlink("../q", H + "/.config/quickshell"); p = run("back", H, S)
+os.remove(H + "/.config/quickshell"); os.rename(H + "/q", H + "/.config/quickshell"); install(nx("3")); q = run("back", H, S)
+ok("back refused, then an update, then back: the version before that update", p.returncode == 1 and (got(Q), got("v")) == ("s2", "2"), p.stderr + q.stderr + str(got("v")))
+# stopped while an old version is deleted: what is left of it is not taken for a whole one
+code = "import os,shutil,sys;f=shutil.rmtree\ndef g(p,*a,**k):\n if 'previous' in str(p) and '.new' not in str(p) and os.path.exists(p+'/.config/v'): os.remove(p+'/.config/v'); os._exit(9)\n f(p,*a,**k)\nshutil.rmtree=g;sys.argv=sys.argv[1:];exec(open(sys.argv[0]).read())"
+fresh(); install(N1); install(N2); p = subprocess.run([sys.executable, "-c", code, F, "install", nx("3"), H, S]); run("back", H, S); ok("stopped while the version before the last is deleted, then back: no file is lost", p.returncode == 9 and got("v") is not None and got(Q) is not None, str((p.returncode, got("v"), got(Q))))
+# a folder that you linked to somewhere else after the install: nothing in there is deleted
+b = fresh(); install(V1); os.rename(H + "/icons", H + "/dots"); os.symlink("dots", H + "/icons"); p = run("uninstall", H, S); ok("uninstall does not reach through a link", p.returncode == 0 and os.path.exists(H + "/dots/small/i.svg") and not os.path.exists(H + "/flip/f"), p.stdout + p.stderr)
+b = fresh(); install(V1); os.rename(H + "/.config", H + "/dots"); os.symlink("dots", H + "/.config"); os.remove(H + "/dots/a.conf"); p = run("uninstall", H, S); d = [x for x in os.listdir(H) if x.startswith("nexusos-removed")]
+ok("... and does not write through it: the file you had before is put aside", p.returncode == 0 and not os.path.exists(H + "/dots/a.conf") and len(d) == 1 and open(f"{H}/{d[0]}/.config/a.conf").read() == "mine", p.stdout + p.stderr)
+# uninstall that was stopped, run again: your old files are not taken for changes of yours
+b = fresh(); install(V1); p = run("uninstall", H, S, stop=2); uninstall_gives(b, "uninstall stopped, run again: as before"); ok("... and nothing of yours is called changed", p.returncode == 9 and not any(d.startswith("nexusos-removed") for d in os.listdir(H)), str(os.listdir(H)))
+# files that a power cut left empty are written again
+fresh(); install(V1, stop=8); empty = [f for f in (".config/b.conf", ".config/old/gone.conf", ".config/old/edited.conf", "flip/f", "icons/small/i.svg") if os.path.exists(f"{H}/{f}")]
+for f in empty: open(f"{H}/{f}", "w").close()
+p = install(V1); ok("files that a power cut left empty are written again", empty and all(open(f"{H}/{f}").read() for f in empty), str(empty) + p.stdout + p.stderr)
+# a folder that belongs to someone else: said before anything is written
+if os.getuid():
+    fresh(); os.makedirs(H + "/icons/small"); os.chmod(H + "/icons/small", 0o555); one = snap(H); p = install(V1, "--dry-run"); q = install(V1); now = snap(H); os.chmod(H + "/icons/small", 0o755)
+    ok("a folder you may not write in: refused, nothing changed", p.returncode == q.returncode == 1 and "may not write" in q.stderr and now == one, p.stderr + q.stderr)
+# many small files take whole blocks
+code = "import shutil,sys;u=shutil.disk_usage\nshutil.disk_usage=lambda p:type(u(p))(1,1,18 << 20)\nsys.argv=sys.argv[1:];exec(open(sys.argv[0]).read())"
+fresh(); p = subprocess.run([sys.executable, "-c", code, F, "install", tree({f"many/{n}": "x" for n in range(1500)}), H, S, "--dry-run"], capture_output=True, text=True); ok("full disk: small files count as whole blocks", p.returncode == 1 and "too full" in p.stderr, p.stdout + p.stderr)
 shutil.rmtree(W); sys.exit(bad)

@@ -46,7 +46,7 @@ def computer():
     for s in mons if isinstance(mons, list) else []: yield "screen", f"{s.get('name')} {s.get('make')} {s.get('model')} {s.get('width')}x{s.get('height')}@{round(s.get('refreshRate', 0))} scale {s.get('scale')}"
 
 def services(repo):
-    ours = sorted({os.path.basename(p) for p in glob.glob(repo + "/home/.config/systemd/user/nexus-*.*")})
+    ours = sorted({os.path.basename(p) for p in glob.glob(glob.escape(repo) + "/home/.config/systemd/user/nexus-*.*")})
     for scope, units in (("--user", ours + ["pipewire.service", "wireplumber.service", "xdg-desktop-portal-hyprland.service"]), ("--system", ["bluetooth.service", "upower.service", "NetworkManager.service"])):
         for u in units:
             a = dict(l.split("=", 1) for l in run("systemctl", scope, "show", u, "-p", "LoadState,ActiveState,Result,NRestarts").splitlines() if "=" in l)

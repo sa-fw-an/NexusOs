@@ -43,7 +43,7 @@ edit(Q + "services/Updates.qml", ('"/var/log/pacman.log"', '"/var/log/dpkg.log"'
 edit(".config/kitty/nexus.conf", ("\nshell zsh\n", "\n# shell zsh   (the login shell is used; set another one here)\n"))
 edit(".config/qt6ct/qt6ct.conf", ("style=Darkly", "style=Breeze"))
 edit(".local/share/applications/localsend.desktop",     # installed in the home folder, hidden when it is not
-     ("Exec=localsend %U\n", "Exec=@HOME@/.local/bin/localsend %U\nTryExec=@HOME@/.local/bin/localsend\n"))
+     ("Exec=localsend %U\n", "Exec=\"@HOME@/.local/bin/localsend\" %U\nTryExec=@HOME@/.local/bin/localsend\n"))
 edit(".config/fastfetch/config.jsonc", ("\U000f08c7", "\U000f033d"))    # Arch sign -> Tux
 
 edit(Q + "modules/common/widgets/PowerMenu.qml", ("property bool sleepDisabled: true ", "property bool sleepDisabled: false "))    # the lock screen's Sleep button

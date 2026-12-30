@@ -2,7 +2,7 @@
 # tests/arch-container.sh: run arch-in-container.sh in a fresh Arch container (needs docker), as a user called "ada".
 # It tests the files as they are in this folder, committed or not. KEEP=1 keeps the container (nexus-test-arch). LOGS=DIR keeps the logs.
 set -u
-D=$(cd "$(dirname "$0")/.." && pwd); n=nexus-test-arch; LOGS=${LOGS:-$(mktemp -d)}; mkdir -p "$LOGS"
+D=$(dirname "$(dirname "$(readlink -f "$0")")"); n=nexus-test-arch; LOGS=${LOGS:-$(mktemp -d)}; mkdir -p "$LOGS"
 exec 9> "${XDG_CACHE_HOME:-$HOME/.cache}/nexus-container.lock"; echo "waiting for the container lock"; flock 9
 trap 'docker stop -t 2 $n >/dev/null 2>&1; [ "${KEEP:-0}" = 1 ] || docker rm -f $n >/dev/null 2>&1' EXIT; trap 'exit 130' INT TERM HUP
 docker rm -f $n >/dev/null 2>&1

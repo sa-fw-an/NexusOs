@@ -7,7 +7,7 @@
 # Downloaded apt packages are kept in ~/.cache/nexus-ubuntu-tests/apt-RELEASE for the next run.
 # KEEP=1 keeps the last container (nexus-test-RELEASE), stopped, to look around in it. LOGS=DIR keeps the logs.
 set -u
-D=$(cd "$(dirname "$0")/.." && pwd); rc=0; [ $# -gt 0 ] || set -- 26.04 26.10 27.04
+D=$(dirname "$(dirname "$(readlink -f "$0")")"); rc=0; [ $# -gt 0 ] || set -- 26.04 26.10 27.04
 SRC=${SRC:-$D/../home}; [ -d "$SRC/.config/hypr" ] || { echo "no NexusOS home folder at $SRC (set SRC=)" >&2; exit 1; }
 LOGS=${LOGS:-$(mktemp -d)}; mkdir -p "$LOGS"
 avail() { awk '/^MemAvailable/{print int($2/1024)}' /proc/meminfo; }
@@ -24,8 +24,8 @@ for v in "$@"; do
     docker run -d --name "$n" -v "$cache:/var/cache/apt/archives" --cap-add SYS_NICE --cpus 3 --cpu-shares 256 --memory 3g --memory-swap 4g "ubuntu:$v" sleep infinity >/dev/null || { rc=1; n=""; continue; }
     ( while sleep 3; do a=$(avail); if [ "$a" -lt 2000 ]; then echo "STOPPED: only $a MB available on this computer"; docker kill "$n"; exit; fi; done ) 9>&- &
     w=$!
-    # the layout of the repository: home/, packages/ and ubuntu/ side by side
-    docker exec "$n" sh -c "mkdir -p /n/home; touch /run/nexus-test-container"; tar -C "$D/.." --transform "s#^$(basename "$D")#ubuntu#" --exclude="$(basename "$D")/tree" --owner=0 --group=0 -cf - "$(basename "$D")" packages | docker exec -i "$n" tar -C /n -xf -
+    # the layout of the repository: home/, lib/, packages/ and ubuntu/ side by side
+    docker exec "$n" sh -c "mkdir -p /n/home; touch /run/nexus-test-container"; tar -C "$D/.." --transform "s#^$(basename "$D")#ubuntu#" --exclude="$(basename "$D")/tree" --owner=0 --group=0 -cf - "$(basename "$D")" packages lib | docker exec -i "$n" tar -C /n -xf -
     grep -vE '^(#|$)' "$D/overlay/payload.txt" | tar -C "$SRC" --owner=0 --group=0 --mode='u+rwX,go+rX' -T - -cf - | docker exec -i "$n" tar -C /n/home -xf -
     docker exec -e DEBIAN_FRONTEND=noninteractive "$n" nice -n 19 bash -c 'rm -f /etc/apt/apt.conf.d/docker-clean; apt-get update -qq; apt-get install -qqy --no-install-recommends sudo ca-certificates python3 xvfb git locales; locale-gen de_DE.UTF-8; useradd -m -s /bin/bash ada; useradd -m bob
         echo "ada ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/ada; echo "Defaults env_keep += \"DEBIAN_FRONTEND\"" >> /etc/sudoers.d/ada

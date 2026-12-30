@@ -14,6 +14,7 @@ leaves it alone, so "back" also undoes half an update.
 import hashlib, json, os, shutil, sys, time
 
 TMP = ".nexusos-tmp"
+EMPTY = hashlib.sha256(b"").hexdigest()
 # without these there is no desktop, and "doctor" says to install again: they come back when they are missing. Other files you deleted stay away
 NEEDED = {".config/hypr/hyprland.lua", ".config/quickshell/nexus/shell.qml", ".config/nexusos/config.json", ".local/bin/nexus-pkg"}
 dry = "--dry-run" in sys.argv
@@ -43,7 +44,8 @@ def walk(root):
         for f in sorted(files) + [x for x in dirs if os.path.islink(os.path.join(d, x))]:
             yield os.path.relpath(os.path.join(d, f), root)
 def runs(p): return not os.path.islink(p) and bool(os.stat(p).st_mode & 0o100)
-def waiting(m): return {r: h if isinstance(h, list) else [h] for r, h in (m.get("pending") or {}).items()}     # what may be on the disk since an install that was stopped
+def waiting(m): return {r: (h if isinstance(h, list) else [h]) + [EMPTY] for r, h in (m.get("pending") or {}).items()}     # what may be on the disk since an install that was stopped; a power cut leaves empty files
+def linked(home, r): return any(os.path.islink(os.path.join(home, d)) for d in parents(r))      # you moved the folder somewhere else: what is in it is yours now
 def notes(p):
     try:
         with open(p) as h: m = json.load(h)
@@ -83,7 +85,11 @@ def keep_previous(home, state, m):
         if digest(os.path.join(home, r)) == h:
             os.makedirs(os.path.dirname(os.path.join(new, r)), exist_ok=True)
             shutil.copy2(os.path.join(home, r), os.path.join(new, r), follow_symlinks=False)
-    shutil.rmtree(p, ignore_errors=True); os.replace(new, p)
+    away(p); os.replace(new, p)
+def away(p):
+    """Delete a folder: renamed first, so that a half deleted one is never taken for a whole version."""
+    old = p + ".old"; shutil.rmtree(old, ignore_errors=True)
+    if os.path.lexists(p): os.replace(p, old); shutil.rmtree(old, ignore_errors=True)
 
 def install(tree, home, state, going_back=False):
     m = load(state); rels = list(walk(tree))
@@ -92,7 +98,7 @@ def install(tree, home, state, going_back=False):
     dirs = sorted({d for r in rels for d in parents(r)})
     # an install that was stopped: what it was going to write, so that those files are not taken for changes of yours
     pending = waiting(m); here = set(rels); swapped = set()
-    def ours(r): return r in m["files"] and digest(os.path.join(home, r)) in (m["files"][r], *pending.get(r, ()))
+    def ours(r): return r in m["files"] and not linked(home, r) and digest(os.path.join(home, r)) in (m["files"][r], *pending.get(r, ()))
     def rest(r): return r.endswith(TMP) and r[:-len(TMP)] in pending      # half written when it was stopped
     for d in dirs:      # swapped: a file or link of the last version that is a folder in this one, or the other way round
         p = os.path.join(home, d)
@@ -130,7 +136,12 @@ def install(tree, home, state, going_back=False):
         if going_back and r in NEEDED: continue       # it was missing when that version was kept: the newer one stays
         if exists and not ours(r): n["yours"] += 1
         elif exists or r not in m["backup"]: n["gone"] += exists; drop.append(r)
-    size = lambda p: os.lstat(p).st_size if os.path.lexists(p) else 0
+    for p in sorted({os.path.dirname(dst) for k, _, _, dst, _, _ in plan if k != "keep"} | {os.path.dirname(os.path.join(home, r)) for r in drop if os.path.lexists(os.path.join(home, r))}):
+        while not os.path.lexists(p): p = os.path.dirname(p)
+        if os.path.isdir(p) and not os.access(p, os.W_OK | os.X_OK): sys.exit(f"You may not write in {p} (made by a program that ran as root?). Make it yours first: sudo chown -R \"$USER\" '{p}'. Nothing was changed.")
+    def size(p):        # what it takes on the disk: whole blocks, and most of the files are small
+        if not os.path.lexists(p): return 0
+        return os.lstat(p).st_size if os.path.islink(p) else -(-os.lstat(p).st_size // 4096) * 4096
     update = bool(m["files"]) and not pending and (bool(drop) or any(k != "keep" and r not in again for k, r, *_ in plan))
     need = sum(size(src) + (size(dst) if k == "backup" else 0) for k, r, src, dst, _, _ in plan) + (sum(size(os.path.join(home, r)) for r in m["files"]) if update else 0)
     room = home
@@ -139,6 +150,8 @@ def install(tree, home, state, going_back=False):
     if need + (1 << 24) > free: sys.exit(f"The disk is too full: {need // 1000000 + 17} MB are needed in {home}, {free // 1000000} MB are free. Nothing was changed.")
     if not dry:
         os.makedirs(state, exist_ok=True)
+        going = os.path.join(state, "going-back")
+        if not going_back and os.path.isdir(going): away(os.path.join(state, "previous")); os.replace(going, os.path.join(state, "previous"))      # a "back" that was refused or stopped: that version is still the one to go back to
         for r in pending:
             if os.path.lexists(os.path.join(home, r + TMP)): os.remove(os.path.join(home, r + TMP))
         if update: keep_previous(home, state, m)
@@ -153,6 +166,7 @@ def install(tree, home, state, going_back=False):
         for kind, r, _, _, _, h in plan:
             if kind != "keep": pending.setdefault(r, []).append(h)
         for r in drop: pending.setdefault(r, [])        # missing from now on, and not because of you
+        if plan or drop: os.sync()      # the backup is on the disk before anything of yours is replaced
         m["pending"] = pending; save(state, m)
         for r in drop:
             dst = os.path.join(home, r)
@@ -169,6 +183,7 @@ def install(tree, home, state, going_back=False):
             else: put(src, dst, data); m["files"][r] = h
         for p in made_to_run: os.chmod(p, os.stat(p).st_mode | 0o111)
         m["programs"] = [r for r in rels if runs(os.path.join(tree, r))]
+        if plan or drop: os.sync()
         m["pending"] = {}; save(state, m)
     print(f"files: {n['new']} new, {n['updated']} updated, {n['same'] + n['yours']} left as they are, {n['gone']} no longer needed, {n['backed_up']} of yours backed up and replaced")
     if kept:
@@ -187,7 +202,7 @@ def back(home, state):
         if dry: return install(prev, home, state, True)
         os.replace(prev, going)
     install(going, home, state, True)     # keeps the version you leave as "previous"
-    if not dry: shutil.rmtree(going)
+    if not dry: away(going)
 
 def check(home, state):
     p = os.path.join(state, "manifest.json"); m = notes(p)
@@ -216,14 +231,16 @@ def uninstall(home, state):
     old = set(m["backup"]); saved = os.environ.get("NEXUS_SAVED") or os.path.join(home, "nexusos-removed-" + time.strftime("%Y%m%d-%H%M%S")); ch = rest = gone = 0
     for r, h in m["files"].items():
         dst = os.path.join(home, r); there = os.path.lexists(dst)
-        if there and digest(dst) == "not a file":
-            print(f"  ~/{r} is not the file that was installed: left alone" + (f"; the one you had before is in {saved}" if r in old else ""))
+        away_from_here = linked(home, r)
+        if there and digest(dst) == "not a file" or away_from_here and (there or r in old):
+            print(f"  ~/{r} is {'in a folder that is a link now' if away_from_here else 'not the file that was installed'}: left alone" + (f"; the one you had before is in {saved}" if r in old else ""))
             if r in old and not dry: put(os.path.join(state, "backup", r), os.path.join(saved, r))
             continue
+        if not dry and os.path.lexists(dst + TMP): os.remove(dst + TMP)      # of an install that was stopped
+        if r in old and there and digest(dst) == digest(os.path.join(b, r)): rest += 1; continue        # put back already, before this was stopped
         if there and digest(dst) not in (h, *pending.get(r, ())):
             ch += 1
             if not dry: s = os.path.join(saved, r); os.makedirs(os.path.dirname(s), exist_ok=True); shutil.copy2(dst, s, follow_symlinks=False)
-        if not dry and os.path.lexists(dst + TMP): os.remove(dst + TMP)      # of an install that was stopped
         if r in old:
             rest += 1
             if not dry: put(os.path.join(state, "backup", r), dst)
@@ -234,7 +251,7 @@ def uninstall(home, state):
         dirs = {os.path.join(home, d) for d in m["dirs"]}   # and those the installer script made (one full path per line)
         if os.path.exists(os.path.join(state, "dirs")):
             with open(os.path.join(state, "dirs")) as f: dirs |= {d for d in f.read().splitlines() if d.startswith(home + "/")}
-        shutil.rmtree(state, ignore_errors=True)
+        away(state)
         for d in sorted(dirs, key=len, reverse=True):
             try: os.rmdir(d)
             except OSError: pass  # not empty: something of yours, or already gone
