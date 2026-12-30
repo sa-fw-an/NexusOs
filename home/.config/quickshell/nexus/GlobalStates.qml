@@ -7,6 +7,7 @@ pragma ComponentBehavior: Bound
 
 Singleton {
     id: root
+    signal settingsShown() // the Settings window was opened or asked to the front
     signal settingsRequested(string page) // open the Settings window (modules/settings/SettingsWindow.qml), "" = last page
     property bool barOpen: true
     // who hid the whole bar ("ipc" = a script via `qs ipc call bar close|toggle`, "user" = a

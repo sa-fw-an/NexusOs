@@ -30,6 +30,7 @@ Scope {
 
     function open(page: string): void {
         unloadTimer.stop();
+        GlobalStates.settingsShown();
         if (loader.item) {
             if (page) loader.item.app.showPage(page);
             if (loader.item.visible) root.focusWindow();

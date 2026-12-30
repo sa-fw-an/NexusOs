@@ -37,6 +37,7 @@ Scope {
     function close() { root.wanted = false; }
     onWantedChanged: GlobalStates.cheatsheetOpen = root.wanted
     property string screenName: ""
+    GivesWay { active: root.wanted; onAsked: root.close() }
 
     // ---------- bind data -> categories ----------
     readonly property var categories: [
@@ -80,6 +81,9 @@ Scope {
         "Escape": "Esc", "Delete": "Del", "Print": "PrtSc", "Tab": "Tab", "BackSpace": "⌫",
         "mouse:272": "Left drag", "mouse:273": "Right drag", "SUPER_L": "", "mouse_down": "Scroll ↓", "mouse_up": "Scroll ↑"
     })
+    // a bind on a key's place has no name: only its code, as on the key above Tab
+    readonly property var codeNames: ({ 49: "`", 82: "Num −", 86: "Num +" })
+    function keyOf(b) { return b.key || (codeNames[b.keycode] ?? (b.keycode ? `Key ${b.keycode}` : "")); }
     function keyName(k) {
         if (k in keyNames) return keyNames[k];
         if (/^XF86/.test(k)) return k.replace(/^XF86/, "").replace(/([a-z])([A-Z])/g, "$1 $2");
@@ -100,10 +104,10 @@ Scope {
             // a direction is only a variant when the key really is that arrow ("Shut down" on Del is not)
             if (m && !/^\d+$/.test(m[2]) && !["Left", "Right", "Up", "Down"].includes(b.key)) m = null;
             const base = m ? m[1] : d;
-            const gk = base + "|" + b.modmask + "|" + (m ? "v" : b.key);
+            const gk = base + "|" + b.modmask + "|" + (m ? "v" : keyOf(b));
             if (!groups[gk]) { groups[gk] = { desc: base, mask: b.modmask, keys: [], variants: [], cat: categoryOf(d) }; order.push(gk); }
             const g = groups[gk];
-            if (m) g.variants.push(m[2]); else g.keys.push(b.key);
+            if (m) g.variants.push(m[2]); else g.keys.push(keyOf(b));
         }
         // 2) one combo per group, then merge rows with the same title ("or")
         const rows = {};
@@ -176,8 +180,9 @@ Scope {
             readonly property var shown: {
                 const q = filter.trim().toLowerCase();
                 if (!q) return rows;
+                const keys = q.replace(/\s*\+\s*(?=\S)/g, " "); // "Super+Q" is how shortcuts are written; the caps are joined with spaces
                 return rows.filter(r => r.title.toLowerCase().includes(q)
-                    || r.combos.some(c => c.join(" ").toLowerCase().includes(q)));
+                    || r.combos.some(c => c.join(" ").toLowerCase().includes(keys)));
             }
 
             // dim + click outside closes
@@ -243,6 +248,11 @@ Scope {
                             event.accepted = true;
                         }
                         Component.onCompleted: forceActiveFocus()
+                    }
+                    HeaderIconButton {
+                        icon: "menu_book"
+                        tooltip: Translation.tr("Guide book: what everything does")
+                        onClicked: { root.close(); Hyprland.dispatch('hl.dsp.global("quickshell:guideToggle")'); }
                     }
                     HeaderIconButton {
                         icon: "close"

@@ -34,6 +34,7 @@ Scope {
         function onCheatsheetOpenChanged() { if (GlobalStates.cheatsheetOpen) GlobalStates.setupSwitcherOpen = false; }
         function onWallpaperSelectorOpenChanged() { if (GlobalStates.wallpaperSelectorOpen) GlobalStates.setupSwitcherOpen = false; }
     }
+    GivesWay { active: GlobalStates.setupSwitcherOpen; onAsked: GlobalStates.setupSwitcherOpen = false }
     Connections {
         target: Dashboard
         function onOpenChanged() { if (Dashboard.open) GlobalStates.setupSwitcherOpen = false; }
