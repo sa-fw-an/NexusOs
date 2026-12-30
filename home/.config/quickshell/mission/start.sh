@@ -8,7 +8,7 @@ flock -n 8 || exit 0
 # Start Mission Control once. Both desktop profiles call this on (live) startup, so it must be
 # idempotent: do nothing if a `qs -c mission` daemon is already running. Client invocations
 # (`qs -c mission ipc ...`, `qs -c mission log`) are not the daemon and must not count.
-for p in $(pgrep -x qs); do
+for p in $(pgrep -u "$(id -u)" -x qs); do
     args=$(tr "\0" " " < "/proc/$p/cmdline" 2>/dev/null)
     case "$args" in
         *"-c mission ipc "*|*"-c mission log"*|*"-c mission kill"*|*"-c mission list"*) ;;

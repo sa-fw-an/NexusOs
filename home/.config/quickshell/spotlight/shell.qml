@@ -110,7 +110,10 @@ ShellRoot {
     FrameAnimation { property int n: 0; running: root.warm; onRunningChanged: n = 0; onTriggered: if (++n >= 3) root.appearNow() }
     Timer { interval: 120; running: root.warm; onTriggered: root.appearNow() }     // no frame ticks: panel off
     function appearNow() { if (!warm) return; warm = false; appear.restart() }
-    Timer { id: grabT; interval: 60; onTriggered: root.grabOn = root.open }
+    // only when the panel has the keyboard: Hyprland ends every grab when a layer takes it, and that looks like a click outside
+    readonly property bool hasKeys: panel.Window.active
+    onHasKeysChanged: if (hasKeys && open && !grabOn) grabT.restart()
+    Timer { id: grabT; interval: 60; onTriggered: root.grabOn = root.open && root.hasKeys }
     function screenOff(name) {
         const m = Hyprland.monitors.values.find(x => x.name === name)
         return m?.lastIpcObject?.dpmsStatus === false
@@ -643,6 +646,29 @@ ShellRoot {
         mode = ""
         query = ""
     }
+    // Typing in Mission Control searches here. The first letters go to Mission, the next ones come here directly, and Mission's can
+    // arrive last although they are older: so what was typed here (typedHere) is done again behind all of Mission's.
+    property string typedHere: ""
+    property bool moreComing: false
+    Timer { id: moreLimit; interval: 1500; onTriggered: root.moreComing = false }
+    function searchFrom(text, enter, last) {
+        if (!open) { show("win", text); modeDirect = false; typedHere = ""; moreComing = true; moreLimit.restart() }
+        else if (moreComing && mode === "win") {
+            let t = text
+            for (const c of typedHere) t = c === "\b" ? t.replace(/[\s\S]$/u, "") : t + c
+            if (t !== input.text) { input.text = t; onQueryEdited(t) }
+        }
+        if (last) moreComing = false
+        if (enter) enterSoon.restart()
+    }
+    function noteTyped(event) {
+        if (event.key === Qt.Key_Backspace) typedHere += "\b"
+        else if (!(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) && /^[^\x00-\x1f\x7f]+$/.test(event.text ?? "")) typedHere += event.text
+    }
+    // Enter that comes before the list of windows, or before the last letters
+    Timer { id: enterSoon; property int n: 0; interval: 15; repeat: true
+        onRunningChanged: n = 0
+        onTriggered: if (!root.open || root.mode !== "win" || ++n > 100) stop(); else if (root.windowsLoaded && !root.moreComing) { stop(); root.testKey("enter") } }
     function toggle() { open ? hide() : show() }
     function toggleMode(m) { open && mode === m ? hide() : show(m) }
     // all-apps grid; acts as a toggle. A click on the dock first clears our focus grab (closing us), so a
@@ -678,6 +704,8 @@ ShellRoot {
             if (root.mode && /^((cb|w|tr|f|svc)\s|[:=>])/.test(text)) root.leaveMode()
             input.text = text; root.onQueryEdited(text)
         }
+        // from Mission Control: everything typed there so far, and whether Enter followed
+        function search(text: string, enter: bool, last: bool): void { root.searchFrom(text, enter, last) }
         function actions(): void { root.openActions() }
         // testing aid: the search field's right-click menu, as a right-click at the field's left end opens it
         function fieldMenu(): void { if (!root.open) root.show(); root.menuEntry = null; root.menuX = 12; root.menuY = 40; root.fieldMenu = true }
@@ -1514,6 +1542,14 @@ ShellRoot {
         const fm = Hyprland.focusedMonitor
         const a = `"address:${it.addr}"`
         let lua = "if NXDESK then NXDESK.leave() end; "      // "show desktop" is on: back to the real one first
+        // refused as long as a panel has the keyboard (this one still has it now): again until none has and the window is in front
+        const again = `local n, t = 0; t = hl.timer(function() n = n + 1
+            local w, held = hl.get_active_window(), NXMIN and NXMIN.coming and NXMIN.coming["${it.addr}"]
+            for _, l in ipairs(hl.get_layers() or {}) do held = held or l.mapped and l.keyboard_interactivity == 1 end
+            if n > 100 or not hl.get_window(${a}) or not held and w and w.address == "${it.addr}" then t:set_enabled(false) return end
+            if not held then hl.dispatch(hl.dsp.focus({ window = ${a} })); hl.dispatch(hl.dsp.window.bring_to_top()) end
+        end, { timeout = 10, type = "repeat" }); `
+        lua += again
         if (bring && it.ws < 0) lua += `if NXMIN and NXMIN.restore("${it.addr}") then return end; hl.dispatch(hl.dsp.window.move({ workspace = hl.get_active_workspace().id, follow = false, window = ${a} })); `
         else if (bring && it.ws > 0 && it.mon && it.mon !== fm?.name) lua += `hl.dispatch(hl.dsp.focus({ workspace = ${it.ws}, on_current_monitor = true })); `
         lua += `hl.dispatch(hl.dsp.focus({ window = ${a} })); hl.dispatch(hl.dsp.window.bring_to_top()); `
@@ -2205,6 +2241,7 @@ ShellRoot {
     }
 
     function handleKey(event) {
+        if (moreComing) noteTyped(event)
         flushRebuild()
         const k = event.key
         const ctrl = !!(event.modifiers & Qt.ControlModifier)
@@ -2263,9 +2300,10 @@ ShellRoot {
         event.accepted = true
         if (k === Qt.Key_Escape && snipDraft) { snipCancel(); return }
         if (k === Qt.Key_Escape) { if (mode && !modeDirect) leaveMode(); else hide(); return }
-        if (k === Qt.Key_Backspace && input.text.length === 0 && mode) { leaveMode(); return }
+        if (k === Qt.Key_Backspace && input.text.length === 0 && mode && !moreComing) { leaveMode(); return }
         if (ctrl && k === Qt.Key_K) { openActions(); return }
         const id = keyId(k, ctrl, shift)
+        if (id === "enter" && mode === "win" && (!windowsLoaded || moreComing)) { if (!event.isAutoRepeat) enterSoon.restart(); return }
         // a key held down repeats: it must not answer its own question ("Clear all history" twice) or delete row after row
         if (event.isAutoRepeat && id && (id === "enter" || confirmKey !== "" || (id.endsWith("del") && input.cursorPosition >= input.text.length))) return
         const textOwns = (id === "del" && input.cursorPosition < input.text.length) || (id === "ctrl+c" && input.selectedText.length > 0)

@@ -170,5 +170,45 @@ do  -- Hyprland tells of the request first and reads the setting afterwards
     key(38); W.run(); W.run(); eq("a while after the last key", push(), true)
     key(38); W.tell("window.urgent", w); W.run(); eq("the setting is back", W.conf["misc.focus_on_activate"], true)
 end
+do  -- ALT+Tab (quickshell/mission/hypr.lua): Hyprland tells of a key before it hands it on
+    local mons, wins, on, timers, down, focus, sent, submap, binds, layer = {}, {}, {}, {}, {}, nil, {}, "", {}, false
+    local here = { id = 1, name = "1" }
+    local function win(a, hist, class, ws) wins[#wins + 1] = { address = a, focus_history_id = hist, class = class, mapped = true, workspace = ws or here, at = { x = 0, y = 0 }, size = { x = 9, y = 9 } } end
+    local function find(sel) for _, w in ipairs(wins) do if "address:" .. w.address == sel then return w end end end
+    local none = function() return function() end end
+    hl = { get_window = find, get_windows = function() return wins end, get_active_window = function() return find("address:" .. tostring(focus)) end, get_active_workspace = function() return here end,
+        get_layers = function() return { { namespace = "bar", mapped = true, keyboard_interactivity = 0 }, { namespace = "quickshell:overlay", mapped = true, keyboard_interactivity = 2 }, { namespace = "spotlight", mapped = layer, keyboard_interactivity = 1 } } end, get_current_submap = function() return submap end,
+        get_cursor_pos = function() return { x = 1, y = 1 } end, get_config = function() end, config = function() end, on = function(e, f) on[e] = f end, dispatch = function(f) f() end,
+        is_key_down = function(k) return down[k] == true end, define_submap = function(n, f) submap = n; f(); submap = "" end,
+        bind = function(k, f) binds[submap .. "/" .. k] = f end,
+        timer = function(f) local t = { f = f, on = true }; function t:set_enabled(v) self.on = v end; timers[#timers + 1] = t; return t end,
+        dsp = { event = function(t) return function() sent[#sent + 1] = t:gsub("^mc:switch:", "") end end, submap = function(n) return function() submap = n == "reset" and "" or n end end,
+            focus = function(o) return function() if not layer then focus = o.window:sub(9) end end end,        -- refused while a panel has the keyboard
+            window = { bring_to_top = none, tag = none, move = function(o) return function() find(o.window).workspace = here end end } } }
+    NXDESK, MC_SWITCH = nil, nil
+    NXMIN = { coming = {}, restore = function(a) NXMIN.coming[a] = "hidden" end }        -- the focus follows 30 ms later
+    dofile(DIR .. "/../../quickshell/mission/hypr.lua").switcher()
+    local dock = { name = "special:minimized" }        -- Hyprland gives a special workspace no number here
+    win("a", 0, "x"); win("b", 1, "y"); win("c", 2, "x", { id = 2, name = "2" }); win("d", 3, "y", dock)
+    local function press(k) binds[submap .. "/" .. k]() end
+    local function key(code, state) on["input.keyboard.key"](code, 0, state) end
+    local function run() for _, t in ipairs(timers) do if t.on then t.f() end end end
+    local function choose(f) focus, submap, down = "a", "", { Alt_L = true }; f(); key(64, 0); down = {} end
+    choose(function() press("ALT + Tab") end); eq("quick tap: the focus is there before the next key", focus, "b"); eq("and the keys are free", submap, "")
+    choose(function() press("ALT + Tab"); press("ALT + Tab") end); eq("one further, on another desktop", focus, "c")
+    choose(function() press("ALT + SHIFT + Tab"); press("Right") end); eq("back from the first, then on: round", focus, "a")
+    choose(function() press("ALT + code:49") end); eq("the same app", focus, "c")
+    choose(function() press("ALT + Tab"); MC_SWITCH.at("c") end); eq("chosen with the pointer", focus, "c")
+    choose(function() press("ALT + Tab"); press("Escape") end); eq("given up", focus, "a"); eq("the picture goes", sent[#sent], "cancel")
+    choose(function() press("ALT + SHIFT + Tab") end); eq("from the Dock: it takes a moment", focus, "a"); key(38, 1); eq("a letter does not wait for it", focus, "d")
+    wins[4].workspace, NXMIN.coming = dock, {}
+    focus, down = "a", { Alt_L = true, Alt_R = true }; press("ALT + Tab"); key(108, 0); eq("the other Alt is still held", focus, "a"); down = {}; run(); eq("an Alt on another key", focus, "b"); run()
+    layer = true; choose(function() press("ALT + Tab") end); eq("a panel has the keyboard", focus, "a"); eq("it is asked to close", sent[#sent - 2], "close"); layer = false; run(); eq("as soon as it is gone", focus, "b")
+    sent = {}; choose(function() press("ALT + Tab") end); eq("pinned widgets are no open panel", sent[1]:sub(1, 4), "open")
+    choose(function() press("ALT + Tab"); submap = "nexus-lock" end); eq("locked meanwhile: the lock keeps the keys", submap, "nexus-lock")
+    submap = "mcswitch"; MC_SWITCH.cancel(); eq("loaded again meanwhile: the keys are free", submap, "")
+    choose(function() press("ALT + Tab"); wins[2].address = "gone" end); eq("closed meanwhile: its neighbour", focus, "c")
+    wins = {}; choose(function() press("ALT + Tab") end); eq("no window", sent[#sent], "none"); eq("no window: the keys are free", submap, "")
+end
 print(bad > 0 and (bad .. " of " .. n .. " failed") or ("all " .. n .. " passed"))
 os.exit(bad == 0)

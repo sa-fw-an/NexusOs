@@ -176,7 +176,7 @@ ShellRoot {
         if (!noBarRules.length) return noBarClass.test(c.class ?? "") || noBarTitle(c);
         return noBarRules.some(r => (!r.cls || r.cls.test(c.class ?? "")) && (!r.title || r.title.test(c.title ?? "")));
     }
-    function hasBarFor(c) { return barH > 0 && !c.fullscreen && !noBar(c); }
+    function hasBarFor(c) { return barH > 0 && !(c.fullscreen & 2) && !noBar(c); }
     property real t0: 0
     property int frames: 0
     property real springT0: 0
@@ -344,9 +344,9 @@ ShellRoot {
         if (root.mode === "switch") {
             if (root.switchApp && !root.switchClass)
                 root.switchClass = root.allClients.filter(x => x.workspace.id === root.activeWs).sort((a, b) => a.focusHistoryID - b.focusHistoryID)[0]?.class ?? "";
-            const all = root.switchApp ? root.allClients.concat(mini).filter(x => x.class === root.switchClass)
+            const all = root.switchOwn ? root.switchList.map(a => ba[a]).filter(x => x) : root.switchApp ? root.allClients.concat(mini).filter(x => x.class === root.switchClass)
                 : root.allClients.filter(x => !root.switchHere || x.workspace.id === root.activeWs).concat(root.switchHere ? [] : mini);
-            all.sort((a, b) => a.focusHistoryID - b.focusHistoryID);   // most recent first
+            if (!root.switchOwn) all.sort((a, b) => a.focusHistoryID - b.focusHistoryID);   // most recent first
             const at = root.mru.indexOf(root.selAddr);                 // the chosen window closed: its neighbour is next
             root.mru = all.map(x => x.address);
             root.clients = []; root.grid = {}; root.minGrid = {};
@@ -355,6 +355,7 @@ ShellRoot {
                 // the previous window; when nothing on this desktop has the focus, the most recent one
                 const second = root.mru.length > 1 && all[0].focusHistoryID === 0;
                 root.selAddr = at >= 0 ? (root.mru[Math.min(at, root.mru.length - 1)] ?? "") : (root.mru[second ? (root.switchBack ? root.mru.length - 1 : 1) : 0] ?? "");
+                if (root.switchOwn && root.selAddr) root.switchPick(root.selAddr);
             }
         } else {
             let mine = root.allClients.filter(x => root.allScreens ? x.workspace.id === actOf[x.monitor]
@@ -519,7 +520,7 @@ ShellRoot {
     function finish() {
         if (debug) console.log("mission: finish mode", mode, "sel", selAddr, new Error().stack.split("\n").slice(1, 3).join(" | "));
         if (hasSwww) swwwQuery.running = true;   // NexusOS sets the wallpaper in config.json: no spawn per close
-        if (mode === "switch") Hyprland.dispatch(`hl.dsp.submap("reset")`);
+        if (mode === "switch" && !switchOwn) Hyprland.dispatch(`hl.dsp.submap("reset")`);
         const was = mode;
         mode = "mc"; selAddr = ""; mru = []; pendingSwitch = ""; restoreAddr = ""; switchShown = false; switchHold.stop(); switchNote.stop(); switchGone.stop();
         // the layer had keyboard focus; when it unmaps Hyprland refocuses on its own (e.g. the
@@ -528,6 +529,8 @@ ShellRoot {
         refocus.stay = !focusAfter;
         if (!focusAfter && (!fading || was === "switch") && origAddr && byAddr[origAddr] && !isMinimized(origAddr)
             && (was === "switch" || byAddr[origAddr].workspace?.id === activeWs)) focusAfter = origAddr;
+        if (was === "switch" && switchOwn) focusAfter = "";      // the focus never left the windows
+        switchOwn = false; switchKeys = false;
         if (focusAfter || gone) { refocus.addr = focusAfter; refocus.restart(); focusAfter = ""; gone = false; }
         shown = false; ready = false; warmed = false; springing = false; p = 0; vel = 0; appOnly = false;
         clients = []; grid = {}; fading = false; searching = false; fadeOpacity = 1;
@@ -556,8 +559,9 @@ ShellRoot {
     Timer { id: restoreFly; interval: 220; onTriggered: { root.focusAfter = root.restoreAddr; root.focusRaise(root.restoreAddr); root.clickedAddr = root.restoreAddr; root.restoreAddr = ""; restoreTimeout.stop(); root.close(); } }
     Timer { id: restoreTimeout; interval: 900; onTriggered: if (root.restoreAddr) { root.restoreAddr = ""; root.close(); } }
 
-    // ---- ALT+Tab switcher. Hyprland side (hypr.lua): ALT+Tab sends mc:switch:next and enters
-    // submap "mcswitch", where Tab / Shift+Tab step, Escape cancels, releasing Alt commits.
+    // ---- ALT+Tab switcher. Hyprland side (hypr.lua): it keeps the list and the choice and switches itself; this
+    // draws it (switchOwn) and has no keyboard. The version before (until the next login) sends mc:switch:next | prev |
+    // commit | cancel and leaves list, choice and focus to this side.
     //
     // A panel over the desktop, nothing else moves: after a hold of 100 ms (a quick tap switches without a flash; GNOME
     // waits 150), at its final size, in order of use. Idea: Windows 11 and KWin's thumbnail grid (no code copied).
@@ -567,6 +571,33 @@ ShellRoot {
     property string switchClass: ""
     property var switchGrid: ({ cells: {}, w: 0, h: 0, th: 0 })
     Timer { id: switchHold; interval: 100; onTriggered: if (root.shown && root.mode === "switch" && root.haveData) root.switchShown = true }
+    property bool switchOwn: false
+    property var switchList: []
+    property bool switchKeys: false      // a panel has the keyboard: taken for a moment, which closes it
+    function switchOpen(d) {
+        const v = d.split(":");
+        const keys = switchKeys;
+        switchStep(1, v[0] === "1");
+        switchKeys = keys;
+        switchOwn = true; selAddr = v[1]; switchList = v[2] ? v[2].split(",") : [];
+    }
+    function switchPick(a) {
+        selAddr = a;
+        if (switchOwn) hyprLua(`if MC_SWITCH then MC_SWITCH.at("${a}") end`);
+    }
+    function switchTake(a) {
+        switchPick(a);
+        if (switchOwn) hyprLua(`if MC_SWITCH then MC_SWITCH.commit() end`);
+        else switchCommit();
+    }
+    function switchDrop() {
+        if (switchOwn) hyprLua(`if MC_SWITCH then MC_SWITCH.cancel() end`);
+        else switchCancel();
+    }
+    function switchEnd(what) {
+        if (!shown || mode !== "switch" || fading) return;
+        if (what === "none") switchNothing(); else switchLeave();
+    }
     function switchStep(dir, app) {
         if (debug) console.log("mission: switchStep", dir, "shown", shown, "mode", mode, "sel", selAddr);
         if (!shown || mode !== "switch" || fading) {
@@ -610,7 +641,7 @@ ShellRoot {
     }
     // arrows, Home / End, Delete closes the chosen window (KWin); Tab and Escape come through the submap
     function switchKey(ev) {
-        const n = mru.length;
+        const n = mru.length, was = selAddr;
         if (!n || fading) return;
         const cells = switchGrid.cells, r = cells[selAddr];
         switch (ev.key) {
@@ -634,6 +665,7 @@ ShellRoot {
         case Qt.Key_Return: case Qt.Key_Enter: switchCommit(); break;
         default: return;
         }
+        if (switchOwn && selAddr !== was) switchPick(selAddr);
         ev.accepted = true;
     }
     function switchCommit() {
@@ -655,7 +687,7 @@ ShellRoot {
     }
     // nothing to switch to: say so for a moment, without the keyboard or the mouse
     function switchNothing() {
-        Hyprland.dispatch(`hl.dsp.submap("reset")`);
+        if (!switchOwn) Hyprland.dispatch(`hl.dsp.submap("reset")`);
         switchHold.stop();
         springing = false; tracking = false; target = 0;
         fading = true; switchShown = true;
@@ -720,7 +752,7 @@ ShellRoot {
         // the last frames move the picture by less than two pixels: the real window takes over there, not after a rest
         onTChanged: if (going && dir !== "min" && t < 0.003) showReal()
         function showReal() { if (!shownReal) { shownReal = true; root.flightLua("reveal", f.addr); } }
-        readonly property real bar: f.barH > 0 && !f.full && !root.noBar({ tags: f.tags, class: f.cls, title: f.title }) ? f.barH : 0
+        readonly property real bar: f.barH > 0 && !(f.full & 2) && !root.noBar({ tags: f.tags, class: f.cls, title: f.title }) ? f.barH : 0
         readonly property real fullH: f.h + bar
         readonly property var spot: root.dockSpot(f, parent.width, parent.height)
         property real tx: spot[0] + spot[2] / 2
@@ -763,7 +795,7 @@ ShellRoot {
             anchors.fill: parent
             radius: fl.f.full ? 0 : fl.f.radius
             color: root.colBar
-            FakeBar { visible: fl.bar > 0; height: fl.bar; width: parent.width; title: fl.f.title }
+            FakeBar { visible: fl.bar > 0; height: fl.bar; width: parent.width; title: fl.f.title; big: (fl.f.full & 1) === 1 }
             WindowShot {
                 id: still
                 y: fl.bar; width: fl.f.w; height: fl.f.h
@@ -795,7 +827,7 @@ ShellRoot {
     readonly property string dropHold: "if MC_HOLD then MC_HOLD:set_enabled(false); MC_HOLD = nil end; "
     // on its way out it no longer needs the keyboard; what is typed now is for the window (or for Spotlight, when searching)
     // (not when another desktop was chosen: Hyprland would go back to the desktop of the window that had the focus)
-    readonly property bool letGo: mode === "switch" ? fading : target === 0 && !tracking && !searching && !fading
+    readonly property bool letGo: mode === "switch" ? (switchOwn ? !switchKeys : fading) : searching ? searchOver : target === 0 && !tracking && !fading
     // another desktop was chosen: its last window gets the keys, also when the pointer is over none
     function focusLast() {
         hyprLua(`local d, n, t = hl.get_active_workspace(), 0, nil; if not d then return end; `
@@ -1168,7 +1200,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         onStarted: fadeInAnim.stop()
         duration: Tokens.reduceMotion ? Tokens.reducedFade : Tokens.ms(220)
         easing.type: Easing.BezierSpline; easing.bezierCurve: Tokens.curves.emphasizedAccel
-        onFinished: root.finish()
+        onFinished: if (root.searching) root.searchDone(); else root.finish()
     }
     // open by crossfade under Reduce motion (the windows are already at their spread positions)
     NumberAnimation {
@@ -1297,11 +1329,16 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
     function handleKey(ev) {
         if (mode === "switch") { switchKey(ev); return; }
         if (mode !== "mc") return;
+        // closed or on its way out: a late letter is for the window that was chosen, it must not open a search
+        if (!searching && (!shown || target === 0 && !tracking)) { ev.accepted = true; return; }
         const k = ev.key, ctrl = !!(ev.modifiers & Qt.ControlModifier), shift = !!(ev.modifiers & Qt.ShiftModifier);
         const digit = digitOf(ev);
         ev.accepted = true;
-        if (searching) {     // Enter and the arrows are not for the windows any more
-            if (!ctrl && !(ev.modifiers & (Qt.AltModifier | Qt.MetaModifier)) && /^[^\x00-\x1f\x7f]$/.test(ev.text ?? "")) typeToSearch(ev.text);
+        if (searching) {     // all of it is for the search, not for the windows any more
+            if (ev.isAutoRepeat && k !== Qt.Key_Backspace) return;      // after a short stall Qt repeats a letter that is long up
+            if (k === Qt.Key_Return || k === Qt.Key_Enter) searchKey("\n");
+            else if (k === Qt.Key_Backspace) searchKey("\b");
+            else if (!ctrl && !(ev.modifiers & (Qt.AltModifier | Qt.MetaModifier)) && /^[^\x00-\x1f\x7f]+$/.test(ev.text ?? "")) searchKey(ev.text);
             return;
         }
         if (k === Qt.Key_Return || k === Qt.Key_Enter) {
@@ -1330,25 +1367,40 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         else ev.accepted = false;
     }
     function typeToSearch(t) {
-        // the keys come here until Spotlight has the keyboard: all of them belong to the search
-        lastSearch = searching ? lastSearch + t : t;
-        if (!searchCall.running) searchCall.send();
-        if (searching) return;
-        searching = true;
+        lastSearch = ""; searchEnter = false; searchOver = false; searching = true;
+        searchKey(t);
         springing = false; tracking = false; target = 0;
         fading = true; fadeAnim.restart();                   // fade out (no fly-back), Spotlight takes over
+        searchLimit.restart();
+    }
+    // the keys come here until Spotlight has the keyboard: this layer stays that long, unseen after its fade
+    function searchKey(t) {
+        if (searchEnter) return;
+        if (t === "\n") searchEnter = true;
+        else lastSearch = t === "\b" ? lastSearch.replace(/[\s\S]$/u, "") : lastSearch + t;
+        if (!searchCall.running) searchCall.send();
+    }
+    // Spotlight has it (every key before that is here already) and knows all of it
+    function searchDone() {
+        if (searching && fadeOpacity === 0 && searchOver && !searchCall.running) finish();
     }
     property string lastSearch: ""
+    property bool searchEnter: false
     property bool searching: false
+    property bool searchKeys: false      // this layer has the keyboard
+    property bool searchOver: false      // and Spotlight took it: it must not come back here with the pointer
+    onSearchKeysChanged: if (searchKeys) switchKeys = false; else if (searching) { searchOver = true; if (!searchCall.running) searchCall.send(); }
+    Timer { id: searchLimit; interval: 1500; onTriggered: if (root.searching) root.finish() }
     Process { // one after the other, each with everything typed so far
         id: searchCall
         property string sent: ""
+        readonly property string all: root.lastSearch + (root.searchEnter ? "\n" : "") + (root.searchOver ? "\t" : "")
         function send() {
-            sent = root.lastSearch;
-            command = ["qs", "-c", "spotlight", "ipc", "call", "spotlight", "type", "w " + sent];
+            sent = all;
+            command = ["qs", "-c", "spotlight", "ipc", "call", "spotlight", "search", root.lastSearch, root.searchEnter, root.searchOver];
             running = true;
         }
-        onExited: if (sent !== root.lastSearch) send()
+        onExited: if (sent !== all) send(); else root.searchDone()
     }
     function kbdStep(dir) {
         if (mode !== "mc") return;
@@ -1438,6 +1490,11 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                 else if (d === "mc:app") root.toggleApp();
                 else if (d === "mc:open") root.open();
                 else if (d === "mc:close") root.close();
+                else if (d === "mc:switch:close") root.switchKeys = true;
+            else if (d.startsWith("mc:switch:open:")) root.switchOpen(d.slice(15));
+                else if (d.startsWith("mc:switch:at:")) { if (root.mode === "switch") root.selAddr = d.slice(13); }
+                else if (d.startsWith("mc:switch:key:")) root.switchKey({ key: { up: Qt.Key_Up, down: Qt.Key_Down, close: Qt.Key_Delete }[d.slice(14)] });
+                else if (d === "mc:switch:done" || d === "mc:switch:none" || d === "mc:switch:cancel" && root.switchOwn) root.switchEnd(d.slice(10));
                 else if (d === "mc:switch:next") root.switchStep(1);
                 else if (d === "mc:switch:prev") root.switchStep(-1);
                 else if (d === "mc:switch:app:next") root.switchStep(1, true);
@@ -1586,13 +1643,14 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             color: "transparent"
             anchors { top: true; left: true; bottom: true; right: true }
             exclusionMode: ExclusionMode.Ignore
-            mask: root.shown && !(root.mode === "switch" && root.fading) ? null : noInput
+            mask: root.shown && !root.searching && !(root.mode === "switch" && root.fading) ? null : noInput
             Region { id: noInput }
             WallHold { id: wallHold; wallpaper: root.wallpaper; zoom: root.parallaxZoom }
             WlrLayershell.layer: root.shown || flying ? WlrLayer.Overlay : WlrLayer.Background
             WlrLayershell.namespace: "mission"
             WlrLayershell.keyboardFocus: root.shown && win.primary && !root.letGo ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+            Binding { target: root; property: "searchKeys"; when: win.primary; value: content.Window.active }
             Connections {
                 target: content.Window.window
                 function onFrameSwapped() {
@@ -2174,11 +2232,12 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
 
     // the hyprbars title bar as drawn by Hyprland (the real bar is a decoration, not part of the capture).
     // Same spec as ~/.config/hypr/custom/termbar.lua: bar_height (read live), Google Sans Flex 17 px medium
-    // title on the left after bar_padding 12, Material Symbols "open_in_full" + "close" in 34 px slots on
+    // title on the left after bar_padding 12, Material Symbols "open_in_full" ("close_fullscreen" while maximised) + "close" in 34 px slots on
     // the right (bar_button_padding 8), NEXUS_BAR colours.
     component FakeBar: Rectangle {
         id: fb
         property string title: ""
+        property bool big: false       // maximised
         height: root.barH
         color: root.colBar
         Text {
@@ -2197,7 +2256,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             anchors.verticalCenter: parent.verticalCenter
             spacing: 8
             Repeater {
-                model: ["remove", "open_in_full", "close"]   // termbar.lua: minimize, maximize, close
+                model: ["remove", fb.big ? "close_fullscreen" : "open_in_full", "close"]   // termbar.lua: minimize, maximize, close
                 Item {
                     required property string modelData
                     width: 34; height: 34
@@ -2294,13 +2353,14 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         readonly property var g: gridMap[modelData]
         readonly property real pp: Math.max(0, root.p)
         readonly property real s: (rw + ((g?.w ?? rw) - rw) * pp) / rw
+        readonly property real corner: root.winRadius * (cl.fullscreen ? Math.min(1, pp) : 1)
         x: rx + ((g?.x ?? rx) - rx) * pp
         y: ry + ((g?.y ?? ry) - ry) * pp
         width: rw * s
         height: rh * s
         Rectangle {
             anchors.fill: parent; anchors.margins: -5
-            radius: root.winRadius * sc.s + 5
+            radius: sc.corner * sc.s + 5
             color: "transparent"
             border.width: 3; border.color: root.colPrimary
             opacity: scMouse.containsMouse ? 1 : 0
@@ -2329,9 +2389,9 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             scale: sc.s
             ClippingRectangle {
                 anchors.fill: parent
-                radius: root.winRadius
+                radius: sc.corner
                 color: root.colCardBg
-                FakeBar { visible: sc.hasBar; width: parent.width; title: sc.cl.title }
+                FakeBar { visible: sc.hasBar; width: parent.width; title: sc.cl.title; big: (sc.cl.fullscreen & 1) === 1 }
                 Item {
                     y: sc.hasBar ? root.barH : 0
                     width: sc.rw; height: sc.cl.size[1]
@@ -2606,7 +2666,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         Accessible.selectable: true
         Accessible.selected: selected || root.kbdSel === addr
         Accessible.onPressAction: {
-            if (root.mode === "switch") { root.selAddr = addr; root.switchCommit(); }
+            if (root.mode === "switch") root.switchTake(addr);
             else root.activate(addr);
         }
         // staggered: cards arrive one after another in reading order (spring-driven p, so it stays physical)
@@ -2626,6 +2686,8 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         Behavior on gw { enabled: root.ready && !root.tracking; Anim { type: Anim.StandardSmall; baseDuration: 280 } }
 
         readonly property real s: (rw + (gw - rw) * pp) / rw
+        // a maximized window has square corners: they get round on the way to the card and square again on the way back
+        readonly property real corner: root.winRadius * (cl.fullscreen ? Math.min(1, pp) : 1)
         readonly property bool hovered: cardMouse.containsMouse && root.p > 0.9 && !(root.springing && root.target === 1) && !dragging && !flying   // not for a card sliding past the pointer
         property bool dragging: false
         property real dragDX: 0
@@ -2714,7 +2776,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         Rectangle {
             anchors.fill: parent
             anchors.margins: -5
-            radius: root.winRadius * card.s + 5
+            radius: card.corner * card.s + 5
             color: "transparent"
             border.width: 3
             border.color: root.colPrimary
@@ -2730,10 +2792,10 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             scale: card.s
             ClippingRectangle {
                 anchors.fill: parent
-                radius: root.winRadius
+                radius: card.corner
                 color: root.colCardBg
                 // fake hyprbars title bar (real bar is a decoration, not in the capture)
-                FakeBar { visible: card.hasBar; width: parent.width; title: card.cl.title }
+                FakeBar { visible: card.hasBar; width: parent.width; title: card.cl.title; big: (card.cl.fullscreen & 1) === 1 }
                 // fallback until the live capture arrives: cached thumbnail, else app icon on a tint
                 Rectangle {
                     y: card.hasBar ? root.barH : 0
@@ -2844,7 +2906,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                 if (root.mode === "switch") {
                     // select on real pointer motion only (cards sliding under a still cursor don't count)
                     const q = mapToItem(null, ev.x, ev.y);
-                    if (root.lastPtr && (Math.abs(q.x - root.lastPtr.x) > 2 || Math.abs(q.y - root.lastPtr.y) > 2)) root.selAddr = card.addr;
+                    if (root.lastPtr && (Math.abs(q.x - root.lastPtr.x) > 2 || Math.abs(q.y - root.lastPtr.y) > 2) && root.selAddr !== card.addr) root.switchPick(card.addr);
                     root.lastPtr = q;
                     return;
                 }
@@ -2871,7 +2933,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             onClicked: ev => {
                 if (card.dragging || justDragged || card.flying || ev.button === Qt.RightButton) return; // the right button only gives a drag up
                 if (ev.button === Qt.MiddleButton) { root.closeCard(card.addr); return; }
-                if (root.mode === "switch") { root.selAddr = card.addr; root.switchCommit(); return; }
+                if (root.mode === "switch") { root.switchTake(card.addr); return; }
                 root.activate(card.addr);
             }
         }
@@ -2883,7 +2945,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
     FocusScope {
         id: sw
         focus: true
-        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: root.switchCancel() }
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: root.switchDrop() }
         Rectangle {
             id: box
             readonly property var g: root.switchGrid
@@ -2911,7 +2973,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             Accessible.name: "Windows"
             readonly property string a11yCur: root.switchShown && root.byAddr[root.selAddr] ? root.a11yWindow(root.byAddr[root.selAddr]) : ""
             onA11yCurChanged: if (a11yCur.length > 0) Accessible.announce(a11yCur)
-            Keys.onEscapePressed: root.switchCancel()
+            Keys.onEscapePressed: root.switchDrop()
             Keys.onPressed: ev => root.handleKey(ev)
             MouseArea { anchors.fill: parent }              // the space between cells does nothing
             Flickable {
@@ -2948,7 +3010,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         Accessible.name: cl ? root.a11yWindow(cl) : ""
         Accessible.selectable: true
         Accessible.selected: selected
-        Accessible.onPressAction: { root.selAddr = modelData; root.switchCommit(); }
+        Accessible.onPressAction: root.switchTake(modelData)
         Rectangle {
             anchors.fill: parent
             radius: 8
@@ -2986,7 +3048,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                 width: rw; height: rh
                 anchors.centerIn: parent
                 scale: Math.min(pic.width / rw, pic.height / rh)
-                FakeBar { visible: cell.hasBar; width: parent.width; title: cell.cl?.title ?? "" }
+                FakeBar { visible: cell.hasBar; width: parent.width; title: cell.cl?.title ?? ""; big: (cell.cl?.fullscreen & 1) === 1 }
                 WindowShot {
                     id: shot
                     y: cell.hasBar ? root.barH : 0
@@ -3025,12 +3087,12 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             onPositionChanged: ev => {
                 // real pointer motion only (a panel opening under a still pointer does not choose)
                 const q = mapToItem(null, ev.x, ev.y);
-                if (root.lastPtr && (Math.abs(q.x - root.lastPtr.x) > 2 || Math.abs(q.y - root.lastPtr.y) > 2)) root.selAddr = cell.modelData;
+                if (root.lastPtr && (Math.abs(q.x - root.lastPtr.x) > 2 || Math.abs(q.y - root.lastPtr.y) > 2) && root.selAddr !== cell.modelData) root.switchPick(cell.modelData);
                 root.lastPtr = q;
             }
             onClicked: ev => {
                 if (ev.button === Qt.MiddleButton) { root.closeNow(cell.modelData); return; }
-                root.selAddr = cell.modelData; root.switchCommit();
+                root.switchTake(cell.modelData);
             }
         }
     }
