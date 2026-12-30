@@ -30,7 +30,7 @@ Column {
         enabled: Audio.ready
         configuration: StyledSlider.Configuration.M
         value: Audio.value
-        onMoved: if (Audio.sink?.audio) Audio.sink.audio.volume = value
+        onMoved: Audio.setLevel(Audio.sink?.audio, value)
     }
 
     component Heading: StyledText { font.pixelSize: Appearance.px(15); font.weight: Font.Medium; color: Appearance.m3colors.m3onSurface; bottomPadding: 4 }

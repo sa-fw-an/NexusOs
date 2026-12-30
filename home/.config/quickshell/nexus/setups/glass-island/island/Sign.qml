@@ -1,4 +1,5 @@
 import QtQuick
+import qs.modules.common
 import ".."
 
 // A sign that is only there while it matters: a recording, a shared screen, messages, updates.
@@ -11,7 +12,8 @@ Rectangle {
     property color tone: look.danger
     signal pressed()
     width: Math.max(30, line.width + 18); height: 30; radius: 15
-    color: area.containsMouse ? Qt.tint(look.surface, look.fill) : look.surface
+    color: area.containsMouse ? Qt.tint(look.surface, area.pressed ? look.fillDown : look.fill) : look.surface
+    Behavior on color { ColorAnimation { duration: Appearance.animation.motion.effect(100) } }
     Row {
         id: line
         anchors.centerIn: parent

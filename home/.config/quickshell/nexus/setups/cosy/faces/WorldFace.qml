@@ -136,6 +136,7 @@ Item {
                     Word { anchors.fill: field; verticalAlignment: Text.AlignVCenter; visible: field.text === ""; text: Translation.tr("Search a city"); color: Appearance.colors.colOnLayer1; opacity: 0.6; font.pixelSize: Appearance.cardPx(14) }
                 }
                 function pick(zone: string): void { Zones.put(page.slot, zone); field.text = ""; page.slot = (page.slot + 1) % 4; }
+                Word { visible: page.found.length === 0 && field.text.trim() !== ""; anchors { top: search.bottom; topMargin: 18; horizontalCenter: parent.horizontalCenter } text: Translation.tr("Nothing found"); font.pixelSize: Appearance.cardPx(14); opacity: 0.7 }
                 StyledListView {
                     anchors { left: parent.left; right: parent.right; top: search.bottom; bottom: parent.bottom; topMargin: 6 }
                     clip: true

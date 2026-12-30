@@ -12,7 +12,7 @@ Pane {
     Column {
         anchors.centerIn: parent
         spacing: Math.round(Tui.ch / 2)
-        Big { anchors.horizontalCenter: parent.horizontalCenter; text: Math.round(Battery.percentage * 100) + "%"; tone: Battery.isLowAndNotCharging ? Tui.red : Tui.accent }
+        Big { anchors.horizontalCenter: parent.horizontalCenter; text: Math.round(Battery.percentage * 100) + "%"; scale: Math.min(1, root.cols * Tui.cw / width); tone: Battery.isLowAndNotCharging ? Tui.red : Tui.accent }
         Gauge { anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(root.cols, 30) * Tui.cw; value: Battery.percentage; tone: Battery.isLowAndNotCharging ? Tui.red : Tui.green }
     }
 }

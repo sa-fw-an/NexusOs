@@ -38,6 +38,7 @@ WidgetFace {
                     required property var modelData
 
                     width: parent.width
+                    textFormat: Text.PlainText
                     text: modelData.name
                     horizontalAlignment: Text.AlignRight
                     elide: Text.ElideRight

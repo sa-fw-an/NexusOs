@@ -15,7 +15,7 @@ Item {
         return Array.from(Cliphist.entries).map(e => ({ raw: e, id: e.split("\t")[0], text: e.slice(e.indexOf("\t") + 1) })).filter(e => q === "" || e.text.toLowerCase().includes(q));
     }
     function copy(e) { if (!e) return; Quickshell.execDetached(["sh", "-c", 'printf %s "$1" | cliphist decode | wl-copy', "sh", e.raw]); Dashboard.hide(); }
-    Field { id: search; width: parent.width; hint: Translation.tr("Search what you copied"); onAccepted: root.copy(root.found[0]); onDown: list.forceActiveFocus() }
+    Field { id: search; width: parent.width; hint: Translation.tr("Search what you copied"); onAccepted: root.copy(root.found[0]); onDown: if (list.count > 0) { list.currentIndex = 0; list.forceActiveFocus(); } }
     ListView {
         id: list
         y: 54
@@ -27,6 +27,9 @@ Item {
         model: ScriptModel { values: root.found; objectProp: "id" }
         keyNavigationEnabled: true
         Keys.onReturnPressed: root.copy(root.found[currentIndex])
+        Keys.onEnterPressed: root.copy(root.found[currentIndex])
+        Keys.onUpPressed: event => { if (currentIndex <= 0) search.take(); else event.accepted = false; }
+        Keys.onPressed: event => search.type(event)
         delegate: Item {
             id: row
             required property var modelData

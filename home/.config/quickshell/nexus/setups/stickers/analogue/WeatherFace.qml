@@ -68,7 +68,7 @@ Instrument {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: {
                                 const hour = block.modelData.hour
-                                return block.modelData.tomorrow ? `${hour}⁺` : `${hour}h`
+                                return hour + (block.modelData.tomorrow ? "⁺" : block.modelData.unit)
                             }
                             font.family: Theme.fontMono
                             font.pixelSize: Theme.fontSizeLabel
@@ -182,7 +182,7 @@ Instrument {
                         y: chart.plotBottom + 8
                         text: {
                             const hour = point.modelData.hour
-                            return point.modelData.tomorrow ? `${hour}⁺` : `${hour}h`
+                            return hour + (point.modelData.tomorrow ? "⁺" : point.modelData.unit)
                         }
                         font.family: Theme.fontMono
                         font.pixelSize: Theme.fontSizeLabel

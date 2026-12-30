@@ -11,7 +11,7 @@ ListCard {
     function replace(index: int, text: var): void {
         const l = root.lines[index], all = Notes.text.split("\n");
         if (!l || all[l.at] !== l.line) return;
-        if (text === null) all.splice(l.at, 1); else all[l.at] = l.line.replace(l.text, () => text);
+        if (text === null) all.splice(l.at, 1); else all[l.at] = l.line.slice(0, l.line.trimEnd().length - l.text.length) + text;
         Notes.edit(all.join("\n"));
     }
     title: Translation.tr("Notes")

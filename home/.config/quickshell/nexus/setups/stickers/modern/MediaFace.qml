@@ -81,6 +81,7 @@ Card {
 
                 Text {
                     width: parent.width
+                    textFormat: Text.PlainText
                     text: face.title
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily
@@ -91,6 +92,7 @@ Card {
 
                 Text {
                     width: parent.width
+                    textFormat: Text.PlainText
                     text: MediaService.available ? MediaService.artist : Tr.t("play something")
                     elide: Text.ElideRight
                     font.family: Theme.fontFamily

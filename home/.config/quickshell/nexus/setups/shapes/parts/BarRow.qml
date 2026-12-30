@@ -253,11 +253,15 @@ Item {
                         cursorShape: Qt.PointingHandCursor
                         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
                         onClicked: event => {
-                            if (event.button === Qt.MiddleButton) DesktopEntries.heuristicLookup(app.modelData.id)?.execute();
+                            if (event.button === Qt.MiddleButton) app.newWindow();
                             else app.focusNext();
                         }
                         Accessible.role: Accessible.Button
                         Accessible.name: app.label
+                    }
+                    function newWindow(): void { // the app's own "New window" where it has one
+                        const e = DesktopEntries.heuristicLookup(modelData.id);
+                        ((e?.actions ?? []).find(a => /^new[-_]?window$/i.test(a.id ?? "")) ?? e)?.execute();
                     }
                     function focusNext(): void {
                         const all = modelData.windows.map(t => {
@@ -356,9 +360,9 @@ Item {
                 Ring { icon: "memory"; value: ResourceUsage.memoryUsedPercentage; known: ResourceUsage.ready; tip: `${Translation.tr("RAM")} ${ResourceUsage.memoryText}` }
                 Ring {
                     visible: Battery.available
-                    icon: Battery.isCharging ? "bolt" : Battery.onAc ? "power" : "battery_android_full"
+                    icon: Battery.isCharging ? "bolt" : Battery.onAc ? "power" : Icons.getBatteryIcon(Math.round(Battery.percentage * 100))
                     value: Battery.percentage
-                    alarm: !Battery.isCharging && Battery.percentage <= Config.options.battery.low / 100
+                    alarm: Battery.isLowAndNotCharging
                     tip: Translation.tr("Battery %1%").arg(Math.round(Battery.percentage * 100)) + (Battery.isCharging ? ` · ${Translation.tr("charging")}` : Battery.onAc ? ` · ${Translation.tr("plugged in")}` : "")
                     page: "Power"
                 }

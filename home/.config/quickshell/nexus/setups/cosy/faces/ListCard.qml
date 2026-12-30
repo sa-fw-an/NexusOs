@@ -14,6 +14,7 @@ Item {
     property string emptyText: ""
     property string emptyIcon: "check"
     property var rows: [] // [{ text, done }]
+    onRowsChanged: list.fit()
     property bool ticks: false
     property int firstColor: 0
     property bool preview: false
@@ -23,6 +24,7 @@ Item {
     signal removed(index: int)
     readonly property color ink: Appearance.colors.colOnPrimaryContainer
     property int editing: -1
+    property var draft: null // { index, from, text }: typed and not saved yet
     function write(index: int): void { if (root.preview) return; root.editing = index; sheet.show(); }
 
     component Round: RippleButton {
@@ -65,12 +67,24 @@ Item {
             clip: true
             spacing: 6
             interactive: false // a drag moves the card
-            model: root.rows.length
-            Behavior on contentY { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            property real goal: 0 // where the wheel is going: notches add up while the list still glides
+            NumberAnimation { id: glide; target: list; property: "contentY"; to: list.goal; duration: Appearance.animation.motion.scaled(160); easing.type: Easing.OutCubic }
+            Component.onCompleted: fit()
+            function fit(): void { // another number of rows starts the list at the top: back to where it was
+                if (list.count === root.rows.length) return;
+                const was = list.contentY;
+                glide.stop();
+                list.model = root.rows.length;
+                list.forceLayout();
+                list.contentY = Math.max(0, Math.min(was, list.contentHeight - list.height));
+            }
             WheelHandler {
                 enabled: list.contentHeight > list.height
                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                onWheel: e => list.contentY = Math.max(0, Math.min(list.contentHeight - list.height, list.contentY - (e.pixelDelta.y || e.angleDelta.y / 2)))
+                onWheel: e => {
+                    list.goal = Math.max(0, Math.min(list.contentHeight - list.height, (glide.running ? list.goal : list.contentY) - (e.pixelDelta.y || e.angleDelta.y / 2)));
+                    glide.restart();
+                }
             }
             delegate: Rectangle {
                 id: row
@@ -126,9 +140,12 @@ Item {
         content: Component {
             Item {
                 id: page
+                readonly property string from: root.editing >= 0 ? root.rows[root.editing]?.text ?? "" : ""
+                function keep(): void { root.draft = area.text.trim() !== "" && area.text !== page.from ? { index: root.editing, from: page.from, text: area.text } : null; }
                 function save(): void {
                     const t = area.text.replace(/\s*\n\s*/g, " ").trim();
                     if (t !== "") { if (root.editing < 0) root.added(t); else root.edited(root.editing, t); }
+                    root.draft = null;
                     sheet.close();
                 }
                 Round { y: 5; glyph: "arrow_back"; Accessible.name: Translation.tr("Back"); onClicked: sheet.close() }
@@ -142,14 +159,19 @@ Item {
                         StyledTextArea {
                             id: area
                             focus: true
-                            text: root.editing >= 0 ? root.rows[root.editing]?.text ?? "" : ""
                             textFormat: TextEdit.PlainText
                             wrapMode: TextEdit.Wrap
                             placeholderText: root.hint
                             background: null
                             Keys.onReturnPressed: page.save()
                             Keys.onEnterPressed: page.save()
-                            Component.onCompleted: { cursorPosition = length; forceActiveFocus(); }
+                            Component.onCompleted: {
+                                const d = root.draft;
+                                text = d?.index === root.editing && d.from === page.from ? d.text : page.from;
+                                cursorPosition = length;
+                                forceActiveFocus();
+                            }
+                            onTextChanged: if (activeFocus) page.keep()
                         }
                     }
                 }

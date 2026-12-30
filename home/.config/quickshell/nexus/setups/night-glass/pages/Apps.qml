@@ -18,7 +18,7 @@ Item {
         return all.map(a => ({ a: a, r: rank(a) })).filter(x => x.r < 9).sort((x, y) => x.r - y.r).map(x => x.a);
     }
     function launch(app) { if (!app) return; app.execute(); Dashboard.hide(); }
-    Field { id: search; width: parent.width; hint: Translation.tr("Search apps"); onAccepted: root.launch(root.found[0]); onDown: grid.forceActiveFocus() }
+    Field { id: search; width: parent.width; hint: Translation.tr("Search apps"); onAccepted: root.launch(root.found[0]); onDown: if (grid.count > 0) { grid.currentIndex = 0; grid.forceActiveFocus(); } }
     GridView {
         id: grid
         y: 54
@@ -33,6 +33,9 @@ Item {
         model: ScriptModel { values: root.found; objectProp: "id" }
         keyNavigationEnabled: true
         Keys.onReturnPressed: root.launch(root.found[currentIndex])
+        Keys.onEnterPressed: root.launch(root.found[currentIndex])
+        Keys.onUpPressed: event => { if (currentIndex < columns) search.take(); else event.accepted = false; }
+        Keys.onPressed: event => search.type(event)
         delegate: Item {
             id: cell
             required property var modelData

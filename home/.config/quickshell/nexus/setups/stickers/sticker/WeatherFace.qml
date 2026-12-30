@@ -96,7 +96,7 @@ Spread {
 
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: hour.modelData.hour + (hour.modelData.tomorrow ? "⁺" : "h")
+                            text: hour.modelData.hour + (hour.modelData.tomorrow ? "⁺" : hour.modelData.unit)
                             font.family: Theme.fontMono
                             font.pixelSize: Math.max(10, Math.round(hour.side * 0.18))
                             color: hourTone.deep

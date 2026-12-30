@@ -204,7 +204,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 7
                     readonly property color tone: root.lock.battery?.low ? Look.danger : Look.ink
-                    Icon { anchors.verticalCenter: parent.verticalCenter; text: root.lock.battery?.charging ? "bolt" : "battery_full"; size: 19; color: parent.tone }
+                    Icon { anchors.verticalCenter: parent.verticalCenter; text: root.lock.battery?.charging ? "bolt" : root.lock.battery?.plugged ? "power" : Icons.getBatteryIcon(root.lock.battery?.percent ?? 0); size: 19; color: parent.tone }
                     Words { anchors.verticalCenter: parent.verticalCenter; text: `${root.lock.battery?.percent ?? 0}%`; figures: true; size: 14 / Look.k; color: parent.tone }
                 }
                 Key { id: powerKey; anchors.verticalCenter: parent.verticalCenter; implicitWidth: 40; implicitHeight: 40; icon: "power_settings_new"; name: Translation.tr("Power"); on: root.lock.powerOpen || root.lock.powerFocus || root.lock.action !== ""; onPressed: root.lock.openPower() }

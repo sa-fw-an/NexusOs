@@ -6,6 +6,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.ii.background.widgets.kit
 import QtQuick
+import Quickshell.Io
 import "."
 
 Item {
@@ -22,6 +23,8 @@ Item {
     onVisibleChanged: root.count()
     Component.onCompleted: root.count()
     Component.onDestruction: if (root.counted) HomeServerData.addUser("server", -1)
+    property int cores: 0
+    FileView { path: "/proc/cpuinfo"; printErrors: false; onLoaded: root.cores = (text().match(/^processor/gm) ?? []).length }
     function gb(kb: real): string { return `${(kb / 1048576).toFixed(1)} GB`; }
     readonly property bool swap: ResourceUsage.ready && ResourceUsage.swapTotal > 1
 
@@ -31,7 +34,7 @@ Item {
         Gauge {
             anchors.verticalCenter: parent.verticalCenter
             value1: root.swap ? ResourceUsage.swapUsedPercentage : 0
-            value2: HomeServerData.load1 >= 0 ? Math.min(1, HomeServerData.load1 / 8) : 0
+            value2: HomeServerData.load1 >= 0 ? Math.min(1, HomeServerData.load1 / Math.max(1, root.cores)) : 0
             text1: root.swap ? root.gb(ResourceUsage.swapUsed) : "--"
             label1: Translation.tr("Swap")
             text2: HomeServerData.load1 >= 0 ? HomeServerData.load1.toFixed(1) : "--"

@@ -12,6 +12,14 @@ Rectangle {
     radius: 20
     color: input.activeFocus ? Look.fillHover : Look.fill
     function take() { input.forceActiveFocus(); }
+    // a key the results below had no use for: typing goes on here
+    function type(event) {
+        const back = event.key === Qt.Key_Backspace;
+        if (!back && (event.text < " " || event.text === "\x7f" || event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) return;
+        root.take();
+        if (back) input.remove(input.length - 1, input.length); else input.insert(input.length, event.text);
+        event.accepted = true;
+    }
     Icon { x: 14; anchors.verticalCenter: parent.verticalCenter; text: "search"; size: 16; color: Look.second }
     Words { x: 40; anchors.verticalCenter: parent.verticalCenter; visible: input.text === ""; text: root.hint; color: Look.third }
     TextInput {

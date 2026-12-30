@@ -37,15 +37,16 @@ Face {
                 Item {
                     id: cell
                     required property int index
-                    readonly property bool today: index === (root.now.getDay() + 6) % 7
+                    readonly property int day: (index + DateTime.calendarLocale.firstDayOfWeek) % 7
+                    readonly property bool today: day === root.now.getDay()
                     width: parent.width / 7; height: 22
                     Rectangle { anchors.centerIn: parent; width: 22; height: 22; radius: 11; color: root.look.accent; visible: cell.today }
                     Label {
                         look: root.look
                         anchors.centerIn: parent
-                        text: Qt.locale().dayName((cell.index + 1) % 7, Locale.ShortFormat).slice(0, 2)
+                        text: Qt.locale().dayName(cell.day, Locale.ShortFormat).slice(0, 2)
                         size: 11
-                        color: cell.today ? root.look.overAccent : cell.index > 4 ? root.look.third : root.look.second
+                        color: cell.today ? root.look.overAccent : cell.day % 6 === 0 ? root.look.third : root.look.second
                         font.weight: cell.today ? Font.Bold : Font.Medium
                     }
                 }

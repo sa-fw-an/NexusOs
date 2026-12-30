@@ -18,11 +18,11 @@ QtObject {
     // sun | night | cloud: the shape a sticker takes
     readonly property string sky: ["󰖨", "󰖕"].includes(root.glyph) ? "sun" : ["󰖔", "󰼱"].includes(root.glyph) ? "night" : "cloud"
     readonly property var ahead: {
-        const now = Nexus.DateTime.now, today = now.toDateString()
+        const now = Nexus.DateTime.now, today = now.toDateString(), twelve = /a/i.test(SettingsService.clockFormat)
         return (root.source.hours ?? []).filter(h => h.ts > now.getTime()).slice(0, 6).map(h => {
             const at = new Date(h.ts), minutes = at.getHours() * 60 + at.getMinutes()
             const night = minutes < Nexus.Weather.minutesOf(root.source.sunrise, 390) || minutes >= Nexus.Weather.minutesOf(root.source.sunset, 1080)
-            return { hour: String(at.getHours()).padStart(2, "0"), tomorrow: at.toDateString() !== today, temperature: root.number(h.temp), glyph: root.glyphOf(h.code, night), rain: h.rain ?? 0 }
+            return { hour: twelve ? Qt.locale().toString(at, "h AP") : String(at.getHours()).padStart(2, "0"), unit: twelve ? "" : "h", clock: Qt.locale().toString(at, twelve ? "h AP" : "HH:mm"), tomorrow: at.toDateString() !== today, temperature: root.number(h.temp), glyph: root.glyphOf(h.code, night), rain: h.rain ?? 0 }
         })
     }
     function number(text: var): int { return Math.round(parseFloat(text)) || 0 }

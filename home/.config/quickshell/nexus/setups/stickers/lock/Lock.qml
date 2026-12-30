@@ -2,6 +2,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import qs.services
+import qs.modules.common as Common
 import qs.modules.common.motion
 import qs.modules.common.widgets
 import qs.modules.common.widgets.shake
@@ -289,7 +290,7 @@ Item {
                 progress: (root.lock.battery?.percent ?? 0) / 100
                 trackColor: Theme.indicatorDim
                 fillColor: root.lock.battery?.low ? Theme.indicatorBad : Theme.indicatorGood
-                MaterialSymbol { anchors.centerIn: parent; text: root.lock.battery?.charging ? "bolt" : root.lock.battery?.plugged ? "power" : "battery_android_full"; fill: 1; iconSize: root.u(15); color: Theme.text }
+                MaterialSymbol { anchors.centerIn: parent; text: root.lock.battery?.charging ? "bolt" : root.lock.battery?.plugged ? "power" : Common.Icons.getBatteryIcon(root.lock.battery?.percent ?? 0); fill: 1; iconSize: root.u(15); color: Theme.text }
             }
             Word { visible: root.lock.battery !== null; anchors.verticalCenter: parent.verticalCenter; text: `${root.lock.battery?.percent ?? 0}%`; rightPadding: root.u(4) }
         }

@@ -19,8 +19,8 @@ Rectangle {
     radius: root.round ? height / 2 : Theme.radiusSmall
     opacity: root.enabled ? 1 : 0.3
 
-    color: root.active ? Theme.accent
-        : (mouse.containsMouse ? Qt.alpha(root.iconColor, 0.1) : "transparent")
+    color: root.active ? (mouse.containsMouse ? (mouse.pressed ? Qt.darker(Theme.accentHover, 1.15) : Theme.accentHover) : Theme.accent)
+        : (mouse.containsMouse ? Qt.alpha(root.iconColor, mouse.pressed ? 0.2 : 0.1) : "transparent")
 
     Behavior on color { ColorAnimation { duration: Theme.durationFast } }
 

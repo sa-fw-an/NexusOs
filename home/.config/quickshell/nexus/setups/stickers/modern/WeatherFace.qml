@@ -49,7 +49,7 @@ WidgetFace {
 
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: block.modelData.hour + (block.modelData.tomorrow ? "⁺" : "h")
+                                text: block.modelData.hour + (block.modelData.tomorrow ? "⁺" : block.modelData.unit)
                                 font.family: Theme.fontMono
                                 font.pixelSize: Theme.fontSizeLabel
                                 color: face.ink.muted
@@ -101,7 +101,7 @@ WidgetFace {
 
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: block.modelData.hour + (block.modelData.tomorrow ? "⁺" : "h")
+                                text: block.modelData.hour + (block.modelData.tomorrow ? "⁺" : block.modelData.unit)
                                 font.family: Theme.fontMono
                                 font.pixelSize: Theme.fontSizeLabel
                                 color: face.ink.muted

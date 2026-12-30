@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import qs.services
 import qs.services.media
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.motion
 import qs.modules.common.widgets
 import QtQuick
@@ -18,7 +19,7 @@ Item {
     readonly property real length: root.player?.length ?? 0
     readonly property bool live: root.visible && MprisController.isPlaying
     Timer { running: root.live; interval: 1000; repeat: true; triggeredOnStart: true; onTriggered: root.player?.positionChanged() }
-    function clock(s: real): string { return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`; }
+    function clock(s: real): string { return StringUtils.friendlyTimeForSeconds(s); }
 
     Item { // the cover in a ring of the sound's bars; at rest the ring is dots
         id: ring

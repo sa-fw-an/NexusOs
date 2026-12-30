@@ -366,7 +366,7 @@ Item {
                             readonly property var charge: root.lock.battery
                             visible: charge !== null
                             shape: MaterialShape.Shape.Gem
-                            symbol: charge?.charging ? "bolt" : charge?.plugged ? "power" : "battery_android_full"
+                            symbol: charge?.charging ? "bolt" : charge?.plugged ? "power" : Icons.getBatteryIcon(charge?.percent ?? 0)
                             value: (charge?.percent ?? 0) / 100
                             text: `${charge?.percent ?? 0}%`
                             ground: charge?.low ? root.m3.m3errorContainer : root.m3.m3secondaryContainer

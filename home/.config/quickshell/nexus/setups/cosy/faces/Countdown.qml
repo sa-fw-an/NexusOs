@@ -25,7 +25,7 @@ Singleton {
         root.left = Math.max(0, Math.ceil((Kept.end - Date.now()) / 1000));
         if (root.left > 0) return;
         root.reset();
-        Quickshell.execDetached(["notify-send", "-a", Translation.tr("Timer"), "-i", "material:timer", Translation.tr("Time is up"), Translation.tr("The countdown has ended")]);
+        Quickshell.execDetached(["notify-send", "-a", Translation.tr("Timer"), "-i", "material:timer", "-u", "critical", "-t", "0", "-h", "string:x-nexus-reminder:1", Translation.tr("Time is up"), Translation.tr("The countdown has ended")]);
         if (Config.options.sounds.pomodoro) Audio.playSystemSound("alarm-clock-elapsed");
     }
     SystemClock { enabled: root.running; precision: SystemClock.Seconds; onDateChanged: root.look() }

@@ -204,7 +204,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: root.u(5)
                 readonly property color tone: root.lock.battery?.low ? Appearance.colors.colError : Appearance.colors.colOnLayer1
-                MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: root.lock.battery?.charging ? "bolt" : root.lock.battery?.plugged ? "power" : "battery_android_full"; fill: 1; iconSize: root.u(21); color: parent.tone }
+                MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: root.lock.battery?.charging ? "bolt" : root.lock.battery?.plugged ? "power" : Icons.getBatteryIcon(root.lock.battery?.percent ?? 0); fill: 1; iconSize: root.u(21); color: parent.tone }
                 Say { anchors.verticalCenter: parent.verticalCenter; text: `${root.lock.battery?.percent ?? 0}%`; color: parent.tone }
             }
             Tap { id: powerKey; side: root.u(46); shape: MaterialShape.Shape.Cookie4Sided; symbol: "power_settings_new"; name: Translation.tr("Power"); on: root.lock.powerOpen || root.lock.powerFocus || root.lock.action !== ""; onPressed: root.lock.openPower() }

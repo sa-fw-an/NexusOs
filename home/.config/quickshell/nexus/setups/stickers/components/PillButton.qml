@@ -24,8 +24,8 @@ Rectangle {
     opacity: root.enabled ? 1 : 0.4
 
     color: root.filled
-        ? (mouse.containsMouse ? Theme.accentHover : Theme.accent)
-        : (mouse.containsMouse ? Qt.tint(root.ink.raised, "#14808080") : root.ink.raised)
+        ? (mouse.containsMouse ? (mouse.pressed ? Qt.darker(Theme.accentHover, 1.15) : Theme.accentHover) : Theme.accent)
+        : (mouse.containsMouse ? Qt.tint(root.ink.raised, mouse.pressed ? "#30808080" : "#14808080") : root.ink.raised)
     border.color: root.filled ? Theme.accent
         : (mouse.containsMouse ? Theme.accent : root.ink.border)
     border.width: 1

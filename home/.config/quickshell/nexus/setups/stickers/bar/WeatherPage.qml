@@ -49,7 +49,7 @@ Page {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: `${hour.modelData.hour}:00`
+                    text: hour.modelData.clock
                     font.family: Theme.fontMono
                     font.pixelSize: Theme.fontSizeLabel
                     color: Theme.textMuted

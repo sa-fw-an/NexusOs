@@ -1,6 +1,7 @@
 import QtQuick
 import qs.services
 import qs.services.media
+import qs.modules.common.functions
 
 // Where the song is. Asked for once a second, only while somebody looks.
 QtObject {
@@ -16,7 +17,7 @@ QtObject {
     property real position: 0
     readonly property real share: length > 0 ? Math.max(0, Math.min(1, position / length)) : 0
     function read() { position = player?.position ?? 0; }
-    function clock(s) { const t = Math.max(0, Math.floor(s)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; }
+    function clock(s) { return StringUtils.friendlyTimeForSeconds(s); }
     property Timer ticker: Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: root.live && root.playing; onTriggered: root.read() }
     property Connections track: Connections { target: root.player; function onPostTrackChanged() { root.read(); } function onPositionChanged() { root.read(); } }
     onLiveChanged: if (live) read()

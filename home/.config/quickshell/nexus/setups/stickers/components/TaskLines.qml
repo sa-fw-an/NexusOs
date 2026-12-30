@@ -72,6 +72,7 @@ Column {
                 anchors.leftMargin: 8
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: row.modelData.text
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily

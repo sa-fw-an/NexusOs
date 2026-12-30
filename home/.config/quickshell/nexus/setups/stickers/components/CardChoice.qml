@@ -20,7 +20,7 @@ Item {
         anchors.leftMargin: -8
         anchors.rightMargin: -8
         radius: Theme.radiusSmall
-        color: Theme.surfaceHover
+        color: mouse.pressed ? Qt.tint(Theme.surfaceHover, "#18808080") : Theme.surfaceHover
         opacity: mouse.containsMouse && !root.chosen ? 1 : 0
 
         Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }

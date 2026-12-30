@@ -9,7 +9,7 @@ import "../Skies.js" as Skies
 Pane {
     id: root
     Sky { id: sky }
-    readonly property var art: Skies.of(sky.kind, sky.night(sky.now))
+    readonly property var art: Skies.of(Weather.condition.kind, sky.night(sky.now))
     readonly property bool wide: cols >= 30
     readonly property int spare: rows - 6
     readonly property var days: spare >= 2 ? sky.days.slice(0, spare - (spare > sky.days.length ? 1 : 0)) : []
@@ -31,7 +31,7 @@ Pane {
         Column {
             readonly property int room: (root.cols - (root.wide ? 15 : 0)) * Tui.cw
             Item { width: 1; height: Math.round(Tui.ch / 4) }
-            Big { text: sky.temp }
+            Big { text: sky.temp; scale: Math.min(1, parent.room / width); transformOrigin: Item.TopLeft }
             Item { width: 1; height: Math.round(Tui.ch / 4) }
             T { width: parent.room; text: Tui.say(sky.words) }
             T { width: parent.room; text: Tui.say(Translation.tr("Feels %1").arg(sky.feels)) + (root.wide ? "  " + Tui.say(Translation.tr("Rain %1").arg(sky.rain)) : ""); color: Tui.dim }

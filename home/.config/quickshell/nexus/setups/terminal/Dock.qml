@@ -97,7 +97,7 @@ Scope {
                                         focused: modelData.windows.some(w => w.activated)
                                         onUsed: apps.activate(modelData)
                                         onMore: menu.show([
-                                            { text: Translation.tr("New window"), icon: "add", action: () => apps.launch(slotItem.modelData) },
+                                            { text: Translation.tr("New window"), icon: "add", action: () => apps.newWindow(slotItem.modelData) },
                                             { text: slotItem.modelData.pinned ? Translation.tr("Unpin") : Translation.tr("Pin"), icon: "keep", action: () => apps.togglePin(slotItem.modelData) },
                                             { separator: true },
                                             { text: Translation.tr("Close"), icon: "close", enabled: slotItem.running > 0, action: () => apps.closeAll(slotItem.modelData) }

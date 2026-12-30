@@ -31,6 +31,6 @@ Listing {
         chosen: entry.modelData.connected
         note: entry.busy ? Tr.t("Working…") : entry.modelData.connected ? [Tr.t("Connected"), entry.charge >= 0 ? Tr.t("battery %1%").arg(entry.charge) : ""].filter(part => part !== "").join(" · ")
             : entry.modelData.paired ? Tr.t("Paired") : Tr.t("New")
-        onClicked: entry.modelData.paired ? BluetoothService.press(entry.modelData) : entry.modelData.pair()
+        onClicked: entry.modelData.paired ? BluetoothService.press(entry.modelData) : Nexus.BluetoothStatus.pair(entry.modelData)
     }
 }

@@ -30,6 +30,10 @@ QtObject {
     }
     function address(t) { const a = t?.HyprlandToplevel?.address; return a ? `0x${a}` : ""; }
     function launch(app) { root.entry(app)?.execute(); }
+    function newWindow(app) { // the app's own "New window" where it has one
+        const e = root.entry(app);
+        ((e?.actions ?? []).find(a => /^new[-_]?window$/i.test(a.id ?? "")) ?? e)?.execute();
+    }
     // the window used last; the one before it when that one is in front already
     function activate(app) {
         if (app.windows.length === 0) { root.launch(app); return; }

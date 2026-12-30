@@ -61,7 +61,7 @@ Item {
         visible: !root.small
         x: root.size === "m" ? 2 * (width + 16) : 0
         y: root.size === "m" ? 0 : 2 * (height + 16)
-        icon: Battery.available ? (Battery.isCharging ? "battery_charging_full" : "battery_full") : "swap_horiz"
+        icon: Battery.available ? (Battery.isCharging ? "bolt" : Battery.onAc ? "power" : Icons.getBatteryIcon(Math.round(Battery.percentage * 100))) : "swap_horiz"
         value: Battery.available ? `${Math.round(Battery.percentage * 100)}%` : ResourceUsage.percentText(ResourceUsage.swapUsedPercentage, ResourceUsage.ready)
         label: Battery.available ? Translation.tr("Battery") : Translation.tr("Swap")
         shape: MaterialShape.Shape.Cookie12Sided

@@ -251,7 +251,7 @@ Item {
                 visible: root.lock.battery !== null
                 spacing: root.u(7)
                 readonly property color tone: root.lock.battery?.low ? root.m3.m3error : root.m3.m3onSurface
-                MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: root.lock.battery?.charging ? "bolt" : root.lock.battery?.plugged ? "power" : "battery_android_full"; fill: 1; iconSize: root.u(21); color: parent.tone }
+                MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: root.lock.battery?.charging ? "bolt" : root.lock.battery?.plugged ? "power" : Icons.getBatteryIcon(root.lock.battery?.percent ?? 0); fill: 1; iconSize: root.u(21); color: parent.tone }
                 Words { anchors.verticalCenter: parent.verticalCenter; text: `${root.lock.battery?.percent ?? 0}%`; color: parent.tone; font { pixelSize: root.u(18); weight: Font.Bold } }
             }
             Row {
