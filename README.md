@@ -27,6 +27,8 @@ a shell written in QML for [Quickshell](https://quickshell.org), and an installe
 - Mission Control, Alt+Tab, snap layouts and window title bars (small Hyprland plugins)
 - Touchpad gestures that follow the fingers: four up for Mission Control, four down for the desktop, sideways to change desktops
 - A pointer that grows when you shake it
+- Floating or tiled windows, switched with one key; four tiling styles
+- A guide book with a search box for every feature and shortcut
 - A Settings app for displays, sound, Wi-Fi, Bluetooth, printers, power, touchpad gestures, shortcuts, theme and accessibility
 - Colours from the wallpaper or from a preset, in the shell and in GTK, Qt and terminal apps, light and dark
 - Desktop widgets, screenshots, screen recording and text recognition
@@ -66,6 +68,8 @@ The installer never touches disks, the boot loader, the kernel, drivers, SSH or 
 | Super+I | Settings |
 | Super+Shift+W | Switch the desktop setup |
 | Super+/ | All shortcuts |
+| Super+H | Guide book |
+| Super+Y | Switch between floating and tiled windows |
 
 The full guide is [GUIDE.md](home/.config/nexusos/GUIDE.md). Your own additions go in `~/.config/nexusos/my/`; updates never change files there.
 
