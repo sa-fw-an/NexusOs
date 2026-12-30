@@ -75,6 +75,7 @@ m="uninstall refuses inside a session"; HYPRLAND_INSTANCE_SIGNATURE=x $I uninsta
 $I uninstall > $T/u.log 2>&1; rc=$?; m="uninstall: exit 0"; ok test $rc = 0; tail -3 $T/u.log | cut -c1-300
 m="folders I made stay, and are empty again"; ok rmdir Pictures/Wallpapers/mine Pictures/Wallpapers Pictures
 [ ! -d Downloads ] || rmdir Downloads      # the shell makes it for the download display; it stays, as people keep files there
+[ ! -d .local/share/Trash ] || rmdir .local/share/Trash/files .local/share/Trash/info .local/share/Trash .local/share     # the Dock makes the empty trash, to see the first file that lands in it
 snap > $T/after; m="home folder as before"; ok test -z "$(diff $T/before $T/after)"; diff $T/before $T/after | head -20
 m="to-do list and my change saved aside"; ok test -n "$(grep -rl 'buy milk' nexusos-removed-*)" -a -n "$(grep -rl 'my change' nexusos-removed-*)"
 exit $bad
