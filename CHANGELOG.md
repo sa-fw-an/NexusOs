@@ -2,6 +2,32 @@
 
 `./install.sh update` installs the newest version, `./install.sh back` returns to the one before.
 
+## 1.0.3 (31 December 2026)
+
+**New**
+- Top bar: only the desktops in the middle; network, battery, date and time at the right; the rest shows only when it matters. The Dashboard opens in the corner below
+- Dashboard: a Clipboard page and a System page (load, heat, remote access, own services, what uses the most memory). Settings › Top bar chooses the pages
+- "Reopen windows after a restart" also brings back full screen, minimised windows, the normal size of maximised ones, and the place of a terminal that opens by itself
+- Slow movements on the touchpad: the pointer follows from the first millimetre and at an even speed
+
+**Memory and work for nobody**
+- Closing windows and panels while the screens are off no longer holds graphics memory in Hyprland (it was 4 to 8 MB each time)
+- Lists, pictures and chat messages that are not needed any more are let go; timers, scenes and scans rest while the screens are off
+- Programs started by a panel end with it; downloads that were given up, failed screenshots and changed folders leave nothing running
+
+**Repaired**, more than 700 faults, among them
+- Restart or shut down: Cancel really cancels, and holding Enter no longer skips the countdown
+- An update that loads the desktop again waits until the lock screen is open
+- Settings: installs, password questions and VPN files go on when you leave the page
+- Clipboard: Super+V shows the list before its pictures, long texts can be copied, a row always acts on its own entry
+- Wi-Fi networks with accents in their name can be joined
+- Bars at the bottom and the sides, right-to-left languages, several and scaled screens: panels, tips and pictures in the right place
+- Setups: nothing stays open or running after a change to another one
+- Assistant and chat: messages are not mixed up, an answer that was cleared stops
+- Drives: "safe to unplug" only when every part of the drive is free
+- Desktop: a dead shell is started again without the memory limit of its watchdog
+- Installers: only one at a time; one that was stopped in the middle can go on or go back; space and permissions are checked before anything is installed
+
 ## 1.0.2 (30 December 2026)
 
 **New**
