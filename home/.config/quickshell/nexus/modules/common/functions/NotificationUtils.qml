@@ -1,5 +1,6 @@
 pragma Singleton
 import Quickshell
+import qs.services
 
 Singleton {
     id: root
@@ -63,7 +64,7 @@ Singleton {
 
         // Less than 1 minute
         if (diffMs < 60000)
-            return 'Now';
+            return Translation.tr("Now");
 
         // Same day - show relative time
         if (messageTime.toDateString() === now.toDateString()) {
@@ -81,10 +82,10 @@ Singleton {
         const yesterday = new Date(now); // the calendar day, not 24 h: a day has 25 when the clock goes back
         yesterday.setDate(yesterday.getDate() - 1);
         if (messageTime.toDateString() === yesterday.toDateString())
-            return 'Yesterday';
+            return Translation.tr("Yesterday");
 
         // Older dates
-        return Qt.formatDateTime(messageTime, "MMMM dd");
+        return Qt.locale().toString(messageTime, "d MMMM");
     }
 
     function processNotificationBody(body, appName) {

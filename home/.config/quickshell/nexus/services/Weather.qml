@@ -191,7 +191,8 @@ Singleton {
     function fetchIfDue() {
         if (!root.cacheChecked) { cacheWait.restart(); return; } // the cache file answers within a moment
         root.locate(Network.networkName !== "" && Network.networkName !== root.lookupNetwork);
-        if (!root.hasData || Date.now() - root.lastFetch > root.fetchInterval - 5000) root.getData();
+        // after a failed try whose own retry was dropped, because nobody looked any more, it is due as well
+        if (!root.hasData || root.lastError !== "" && !retryTimer.running || Date.now() - root.lastFetch > root.fetchInterval - 5000) root.getData();
     }
     Timer { id: cacheWait; interval: 1500; onTriggered: { root.cacheChecked = true; if (root.wanted) root.fetchIfDue(); } }
     property double lastFetch: 0

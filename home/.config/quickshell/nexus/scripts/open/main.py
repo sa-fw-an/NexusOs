@@ -143,17 +143,19 @@ def load(i):
 
 def save(r):
     os.makedirs(RUN, mode=0o700, exist_ok=True)
-    p = rpath(r["id"])
-    with open(p + ".new", "w", encoding="utf-8") as f:
-        json.dump(r, f, ensure_ascii=False)
-    os.replace(p + ".new", p)
+    replace(rpath(r["id"]), r)
+
+
+def replace(path, value, **how):
+    """Writes the file in one step, under a name of its own: the same link may be opened twice at the same moment."""
+    new = f"{path}.{os.getpid()}.new"
+    with open(new, "w", encoding="utf-8") as f:
+        json.dump(value, f, ensure_ascii=False, **how)
+    os.replace(new, path)
 
 
 def fill(t):
-    s = t[0]
-    for n, a in enumerate(t[1:], 1):
-        s = s.replace(f"%{n}", a)
-    return s
+    return re.sub(r"%([1-9])", lambda m: t[int(m[1])] if int(m[1]) < len(t) else m[0], t[0])  # in one go: a file may be called "%2"
 
 
 def show(r):
@@ -193,9 +195,7 @@ def remember(**kv):
     os.makedirs(os.path.dirname(CONF), exist_ok=True)
     if not conf() and os.path.exists(CONF):  # damaged: keep what is in it
         shutil.copyfile(CONF, CONF + ".broken")
-    with open(CONF + ".new", "w", encoding="utf-8") as f:
-        json.dump(c, f, indent=2, ensure_ascii=False)
-    os.replace(CONF + ".new", CONF)
+    replace(CONF, c, indent=2)
 
 
 # ------------------------------------------------------------------ offers
@@ -391,14 +391,15 @@ def to_pdf(kind, path, uri):
     s = os.stat(path)
     out = os.path.join(d, hashlib.sha1(f"{path}{s.st_mtime_ns}{s.st_size}".encode()).hexdigest()[:8] + "-" + os.path.basename(path)[-80:] + ".pdf")
     if not os.path.exists(out):
+        part = f"{out}.{os.getpid()}.new"
         try:  # 512 MB of memory and one minute: a broken or hostile file must not take the computer with it
-            r = subprocess.run(["prlimit", "--as=1000000000", "gs", "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-dEPSCrop", "-sDEVICE=pdfwrite", "-sOutputFile=" + out.replace("%", "%%") + ".new", "-f", path], capture_output=True, timeout=60)
-            if r.returncode or not os.path.getsize(out + ".new"):
+            r = subprocess.run(["prlimit", "--as=1000000000", "gs", "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-dEPSCrop", "-sDEVICE=pdfwrite", "-sOutputFile=" + part.replace("%", "%%"), "-f", path], capture_output=True, timeout=60)
+            if r.returncode or not os.path.getsize(part):
                 raise OSError
-            os.replace(out + ".new", out)
+            os.replace(part, out)
         except (OSError, subprocess.TimeoutExpired):
-            if os.path.exists(out + ".new"):
-                os.unlink(out + ".new")
+            if os.path.exists(part):
+                os.unlink(part)
             return show(new(kind, "broken_image", T("“%1” cannot be shown", short(os.path.basename(path))), T("The file is damaged or much too large."), uris=[uri], buttons=[button("text", "Open as text"), button("close", "Close", main=True)]))
     launch(a, [gio().File.new_for_path(out).get_uri()])
 
@@ -665,7 +666,15 @@ def open_link(url):
     phone = scheme in ("tel", "sms", "callto", "sip", "facetime")
     if phone:
         n = up.unquote(rest).lstrip("/").split("?")[0].split(";")[0]
-        r = new(kind, "call", T("%1", short(n)), T("This computer cannot call or write to phone numbers. Copy the number and use your phone."), copy=n)
+        number = re.fullmatch(r"[+\d][\d\s().\-/]*", n)
+        if number and scheme != "sms" and (a := handler("x-scheme-handler/tel")):  # KDE Connect calls with the phone, but names tel: and sms: only
+            return launch(a, ["tel:" + re.sub(r"[^+\d]", "", n)])
+        t = T("This computer cannot call or write to phone numbers. Copy the number and use your phone.") if not number \
+            else T("LocalSend can send the number to your phone. To call or write from here, KDE Connect is missing.") if localsend() \
+            else T("No program here can pass the number to your phone. KDE Connect calls and writes with it, LocalSend sends the number there: neither is installed. Copy the number and use your phone.")
+        r = new(kind, "call", T("%1", short(n)), t, copy=n)
+        if number and localsend():
+            r["buttons"] = [button("close", "Close"), button("copy", "Copy"), button("phone", "Send to your phone", main=True)]
     elif scheme in ("webcal", "webcals"):
         r = new(kind, "event", T("This is a calendar you can follow"), T("NexusOS has no calendar that keeps events. Add the address to your calendar on the web."), copy=url,
                 rows=[[T("Address"), T("%1", short(url, 200))]])
@@ -675,6 +684,10 @@ def open_link(url):
     r["uris"] = [url]
     r["buttons"] = r["buttons"] or [button("close", "Close"), button("copy", "Copy", main=True)]
     show(r)
+
+
+def localsend():
+    return shutil.which("localsend", path=HOME + "/.local/bin:" + os.environ.get("PATH", os.defpath))
 
 
 def web_version(scheme, url, rest):
@@ -783,6 +796,12 @@ def act(i, b):
     elif b == "copy":
         subprocess.run(["wl-copy", "--", r.get("copy") or uris[0]], timeout=5, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         done()
+    elif b == "phone":
+        done()
+        try:
+            subprocess.Popen([localsend() or "localsend", "--text", r["copy"]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError as e:
+            show(new("error", "error", T("%1 could not start", "LocalSend"), T("Install it again or choose another program in Settings, Apps."), detail=str(e)))
     elif b.startswith("mail:"):
         remember(mail=b[5:]); done(); browse(mail_url(uris[0], b[5:]))
     elif b.startswith("offer:"):

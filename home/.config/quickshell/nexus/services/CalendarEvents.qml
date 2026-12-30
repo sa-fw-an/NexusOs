@@ -98,10 +98,10 @@ Singleton {
     function timeText(e: var, date: var): string {
         const from = date ? new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() : root.dayStart(e.start);
         const until = root.dayStart(from + 36 * 3600000);
-        const before = e.start < from, after = e.end > until;
-        if (e.allday || before && after || before && e.end === until) return Translation.tr("All day");
-        if (before) return Translation.tr("Until %1").arg(root.clock(e.end));
-        if (after) return Translation.tr("From %1").arg(root.clock(e.start));
+        const before = e.start <= from, after = e.end >= until; // to the minute: 00:00 to 24:00 is a whole day
+        if (e.allday || before && after) return Translation.tr("All day");
+        if (e.start < from) return Translation.tr("Until %1").arg(root.clock(e.end));
+        if (e.end > until) return Translation.tr("From %1").arg(root.clock(e.start));
         return e.end > e.start ? `${root.clock(e.start)} – ${root.clock(e.end)}` : root.clock(e.start);
     }
     // the day of the list an event is under: what began earlier counts for today

@@ -788,7 +788,7 @@ ShellRoot {
 
     function iconUrl(name, fallback) {
         if (!name) return ThemeIcons.path(fallback)
-        if (name.startsWith("/")) return "file://" + name
+        if (name.startsWith("/")) return fileUri(name)
         return ThemeIcons.path(name, fallback)
     }
 
@@ -1085,24 +1085,26 @@ ShellRoot {
             if (code !== 0) console.warn("spotlight: the list of files was not renewed, files/filelist.py ended with code " + code)
         })
     }
-    // ranks index entries whose name contains the query
+    // ranks index entries whose name contains the query. "ü" is one letter or, in names from a Mac, a u and its dots
     function fileMatch(path, base, ql) {
+        ql = ql.normalize("NFC"); base = base.normalize("NFC")
         if (!ql.includes("/")) return base.includes(ql)
-        const p = lower(path), t = lower(path.replace(root.home, "~"))
+        const p = lower(path.normalize("NFC")), t = lower(path.replace(root.home, "~").normalize("NFC"))
         return /^[~/]/.test(ql) ? t.startsWith(ql) || p.startsWith(ql) : t.includes(ql)
     }
     function searchFiles() {
-        const q = query, deep = mode === "files"
-        const pathQ = q.includes("/"), ql = pathQ ? q.toLowerCase().split("/").pop() : q.toLowerCase(), qp = q.toLowerCase()
+        const q = query, deep = mode === "files", qp = q.toLowerCase().normalize("NFC")
+        const pathQ = q.includes("/"), ql = pathQ ? qp.split("/").pop() : qp
         const list = [], all = fileIndex, want = pathQ && qp.startsWith("~") ? root.home + qp.slice(1) : qp
         // the rest of a line from the query on; without a "/" in the query only inside the name (no "/" may follow).
         // İ and ẞ by hand: "ignore case" does not pair them with their small letters
         const hits = new RegExp(want.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/i\u0307/g, "(?:i\u0307|\u0130)").replace(/ß/g, "[ß\u1e9e]")
+                                .replace(/[^\x00-\x7f]/g, c => c.normalize("NFD") === c ? c : "(?:" + c + "|" + c.normalize("NFD") + ")")
                                 + (pathQ ? ".*$" : "[^/\\n]*$"), "gim")
         while (hits.test(all)) {
             const end = hits.lastIndex, p = all.slice(all.lastIndexOf("\n", end - 1) + 1, end).split("\t")
             if (p.length < 3) continue
-            const f = { path: p[2], base: p[2].slice(p[2].lastIndexOf("/") + 1).toLowerCase(), dir: p[0] === "d", depth: parseInt(p[1]) }
+            const f = { path: p[2], base: p[2].slice(p[2].lastIndexOf("/") + 1).toLowerCase().normalize("NFC"), dir: p[0] === "d", depth: parseInt(p[1]) }
             if (pathQ && !fileMatch(f.path, f.base, qp)) continue
             let s = 100 - f.depth * 6
             // prefer the user's own folders; deep source trees rank last
@@ -1995,7 +1997,7 @@ ShellRoot {
                 const junk = /[·²³⁴⁵⁶⁷⁸⁹]/.test(v) && !/[*^·×]|[a-z]\d/i.test(q)
                 if (!v || v === q || v.replace(/\s+/g, "") === q.replace(/\s+/g, "") || junk || /error|warning/i.test(v)) return fail()
                 if (/[()]/.test(v) && !/[()]/.test(q)) return fail()       // "1 usd to xyz" -> "$(xyz) / (xyz)"
-                const set = val => { val = root.prettyDate(val); root.calcFor = q; root.calcValue = val; root.calcFailFor = ""; root.rebuild() }
+                const set = val => { const day = root.prettyDate(val); val = day !== val ? day : Calc.local(val, root.decimalComma); root.calcFor = q; root.calcValue = val; root.calcFailFor = ""; root.rebuild() }
                 // "6 mi + 376 yd + 4.79 in" (below zero with minus signs): ask again for one decimal number in the target unit
                 const mm = /^(.*)\s+to\s+(.+)$/.exec(ex)
                 if (mm && /^\S+ \S+ [+−-] /.test(v)) {
@@ -2034,7 +2036,8 @@ ShellRoot {
             }
         }
     }
-    function run(cmd, cb) { return runner.createObject(root, { command: cmd, done: cb }) }
+    // qalc reads and writes numbers the way Calc.js does, whatever the language: see Calc.local
+    function run(cmd, cb) { return runner.createObject(root, { command: cmd, done: cb, environment: cmd[0] === "qalc" ? { LC_ALL: "C.UTF-8" } : {} }) }
 
     // ---------- actions (Enter, Ctrl+Enter, shortcuts, Ctrl+K panel) ----------
     readonly property var cur: mode === "emoji" ? (emojiShown[emojiSel] ?? null) : (items[list.currentIndex] ?? null)

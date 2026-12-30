@@ -25,10 +25,11 @@ function looksArithmetic(s) {
     return /\d/.test(s) && /^[\d\s.,+\-*/^%()×÷]+$/.test(s) && /[+\-*/^%×÷]/.test(s.replace(/^\s*-/, ""))
 }
 
-// The sum with every number read as above ("12*7,5" -> "12*7.5"); null = a number that cannot be read
+// The sum with every number read as above ("12*7,5" -> "12*7.5"); null = a number that cannot be read.
+// "5 000" is one number, "10 20+5" and the phone number "+49 30 1234567" are none.
 function read(src, decimalComma) {
     let clear = true
-    const s = norm(src).replace(/[\d.,]*[.,][\d.,]*/g, t => { const n = plainNumber(t, decimalComma); if (n === null) clear = false; return n ?? t })
+    const s = norm(src).replace(/\d[\d.,\s]*\d/g, t => { if (/\s/.test(t) && !/^\d{1,3}(\s\d{3})+([.,]\d+)?$/.test(t)) clear = false; return t.replace(/\s/g, "") }).replace(/[\d.,]*[.,][\d.,]*/g, t => { const n = plainNumber(t, decimalComma); if (n === null) clear = false; return n ?? t })
     return clear ? s : null
 }
 
@@ -185,19 +186,28 @@ function format(v) {
 
 // "6.213711922 mi" -> "6.2137 mi" (macOS / Raycast show a short answer); trailing zeros go. Very small numbers keep four digits.
 function short(v) {
-    return (v ?? "").replace(/\d+\.\d{5,}/g, m => {
-        const n = Number(m)
-        return n > 0 && n < 0.001 ? String(Number(n.toPrecision(4))) : n.toFixed(4).replace(/\.?0+$/, "")
+    return (v ?? "").replace(/\d+([.,])\d{5,}/g, (m, sign) => {
+        const n = Number(m.replace(",", "."))
+        return (n > 0 && n < 0.001 ? String(Number(n.toPrecision(4))) : n.toFixed(4).replace(/\.?0+$/, "")).replace(".", sign)
     })
 }
+
+// qalc always runs with LC_ALL=C.UTF-8: in a language with a decimal comma it reads "7.5 km" as 75 km. Its answer, as the language writes it.
+function local(v, decimalComma) { return decimalComma ? v.replace(/(\d)\.(?=\d)/g, "$1,") : v }
+
+const MONEY = "$£¥৳฿\\u20a0-\\u20cf" // the last ones: € ₹ ₩ ₽ ₺ ₪ ...
+const PURE = "[" + MONEY + "a-zA-Z°łč]+[23]?(?:/[a-zA-Z]+[23]?)?" // a unit or a currency, also zł and Kč
+const SIGNED = new RegExp("^\\s*[" + MONEY + "]\\s*[\\d.,]+\\s+(to|in)\\s+[" + MONEY + "a-zA-Złč]+\\s*$")
+const PARTS = new RegExp("^(\\s*(?:-\\s*)?[" + MONEY + "]?\\s*[\\d.,]+\\s*[" + MONEY + "a-zA-Z°łč]*(?:[23]?/[a-zA-Z]+[23]?)?)\\s+(in|to)\\s+([" + MONEY + "a-zA-Z°łč][" + MONEY + "a-zA-Z°łč ]*?(?:[23]?/[a-zA-Z]+[23]?)?)\\s*$", "i")
+const CONVERT = new RegExp("^\\s*[−-]?\\s*[\\d.,]+\\s*" + PURE + "\\s+(to|in)\\s+" + PURE + "\\s*$")
 
 // Things qalc is good at: functions, constants, unit/base conversions.
 function looksQalc(s) {
     if (/^\s*now\s+(to|in)\s+\S/i.test(s)) return true                                          // now to UTC+9
-    if (/^\s*[$€£¥৳]\s*[\d.,]+\s+(to|in)\s+[a-zA-Z$€£¥৳]+\s*$/.test(s)) return true           // $20 to eur
+    if (SIGNED.test(s)) return true           // $20 to eur
     if (!/\d|\bpi\b/.test(s)) return false
     if (/^\s*(sqrt|cbrt|sin|cos|tan|asin|acos|atan|log|ln|log10|log2|abs|exp|round|floor|ceil|factorial)\s*\(/i.test(s)) return true
-    if (/^\s*[−-]?\s*[\d.,]+\s*[a-zA-Z°$€£]+[23]?(\/[a-zA-Z]+[23]?)?\s+(to|in)\s+[a-zA-Z°$€£]+[23]?(\/[a-zA-Z]+[23]?)?\s*$/.test(s)) return true      // 5 km to mi, -5 c to f, 100 km/h to mph
+    if (CONVERT.test(s)) return true      // 5 km to mi, -5 c to f, 100 km/h to mph
     if (/^\s*[\d.,]+\s*(%|per ?cent)\s+of\s+[\d.,]+\s*$/i.test(s)) return true           // 15% of 80
     if (/^\s*\d+\s*!\s*$/.test(s) || /^\s*[\d.]+\s+mod\s+[\d.]+\s*$/i.test(s)) return true           // 10!, 7 mod 3
     if (/^[\d\s.,+\-*/^%()×÷!]*(pi|e|sqrt|ln|log)[\d\s.,+\-*/^%()×÷!a-z]*$/i.test(s) && /[+\-*/^()]/.test(s)) return true
@@ -227,7 +237,7 @@ function qalcExpr(q, decimalComma) {
     q = commonLog(q)
     // "15% of 200" -> 30 (qalc reads "of" as a unit: "rem(15, 1 B)")
     q = q.replace(/^(\s*[\d.,]+\s*)(?:%|per ?cent)\s+of\s+/i, "$1% * ")
-    const m = /^(\s*(?:-\s*)?[$€£¥৳]?\s*[\d.,]+\s*[a-zA-Z°$€£¥৳]*(?:[23]?\/[a-zA-Z]+[23]?)?)\s+(in|to)\s+([a-zA-Z°$€£¥৳][a-zA-Z°$€£¥৳ ]*?(?:[23]?\/[a-zA-Z]+[23]?)?)\s*$/i.exec(q)
+    const m = PARTS.exec(q)
     if (!m) return q
     // data sizes: qalc reads lower-case "kb" / "mb" as kilobarn / millibarn ("500 kb to mb" -> "500000000 mb")
     const T = { f: "°F", c: "°C", k: "K", fahrenheit: "°F", celsius: "°C", kelvin: "K", kmh: "km/h",
@@ -235,7 +245,10 @@ function qalcExpr(q, decimalComma) {
     // in capitals: qalc reads KM as kelvin and KG as gauss
     const CAPS = { M: "m", KM: "km", CM: "cm", MM: "mm", MI: "mi", FT: "ft", IN: "in", YD: "yd", G: "g", KG: "kg", MG: "mg", LB: "lb", LBS: "lb", OZ: "oz", ML: "ml", CL: "cl", GAL: "gal",
                    TSP: "tsp", TBSP: "tbsp", KW: "kW", KWH: "kWh", HP: "hp", MPH: "mph", KMH: "km/h", "KM/H": "km/h", "M/S": "m/s" }
-    const unit = u => CAPS[u] ?? T[u.toLowerCase()] ?? u
+    // a small b after a capital is a bit, as in Mb and Gb; mbps is megabits, too, but plain "mb" is meant as megabytes
+    const data = u => /^[KMGT]b$/.test(u) ? u[0].replace("K", "k") + "bit" : T[u.toLowerCase()]
+    const speed = u => { const m = /^([kmgt]b)(ps|\/s)$/i.exec(u); return !m ? undefined : (m[2] === "ps" && /b$/.test(m[1]) ? data(m[1][0].toUpperCase() + "b") : data(m[1])) + "/s" }
+    const unit = u => CAPS[u] ?? speed(u) ?? data(u) ?? u
     const lhs = m[1].replace(/^(\s*(?:-\s*)?[\d.,]+)\s*([a-zA-Z°]+(?:\/[a-zA-Z]+)?)$/, (a, n, u) => unit(u) === u ? a : n + " " + unit(u))
     return lhs + " to " + unit(m[3])
 }

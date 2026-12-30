@@ -49,17 +49,22 @@ Singleton {
         }
     }
 
-    onLanguageCodeChanged: {
-        translationFileView.languageCode = root.languageCode;
-        generatedTranslationFileView.languageCode = root.languageCode;
-        translationFileView.reread();
-        generatedTranslationFileView.reread();
+    // the file for a language: its own, else one of the same language ("es_ES" and "es_AR" read es_MX). Not for Chinese,
+    // which has two scripts, and not for English, the language of the texts themselves.
+    function nearest(code: string, there: var): string {
+        const lang = code.replace(/[_.@-].*$/, "");
+        return there.includes(code) || lang === "zh" || lang === "en" ? code : there.find(l => l === lang || l.startsWith(lang + "_")) ?? code;
     }
+    readonly property string ownFile: root.nearest(root.languageCode, root.availableGeneratedLanguages)
+    // a file of the user for exactly this language comes before a shipped one for its neighbour
+    readonly property string shippedFile: root.availableGeneratedLanguages.includes(root.languageCode) ? root.languageCode : root.nearest(root.languageCode, root.availableLanguages)
+    onShippedFileChanged: { translationFileView.languageCode = root.shippedFile; translationFileView.reread(); }
+    onOwnFileChanged: { generatedTranslationFileView.languageCode = root.ownFile; generatedTranslationFileView.reread(); }
 
     TranslationReader {
         id: translationFileView
         translationsDir: root.translationsDir
-        languageCode: root.languageCode
+        languageCode: root.shippedFile
         onContentLoaded: (data) => {
             root.translations = data;
             root.isLoading = false;
@@ -69,7 +74,7 @@ Singleton {
     TranslationReader {
         id: generatedTranslationFileView
         translationsDir: root.generatedTranslationsDir
-        languageCode: root.languageCode
+        languageCode: root.ownFile
         onContentLoaded: (data) => {
             root.generatedTranslations = data;
             root.isLoading = false;

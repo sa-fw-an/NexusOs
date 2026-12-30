@@ -12,6 +12,7 @@
 .config/kitty
 .config/matugen
 .config/micro/colorschemes
+.config/micro/init.lua
 .config/micro/settings.json
 .config/nexusos/CREDITS.md
 .config/nexusos/GUIDE.md

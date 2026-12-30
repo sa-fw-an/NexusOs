@@ -47,7 +47,13 @@ const CASES = [
     ["tonight at 12 party", "2026-12-31 00:00", "party"], ["in the evening at 7 gym", "2026-12-30 19:00", "gym"], ["in an hour and a half tea", "2026-12-30 15:30", "tea"], ["on 29 february at 9am leap", "2028-02-29 09:00", "leap"],
     // asks rather than guess
     ["call on friday", "", null], ["tomorrow bins", "", null], ["call on 5/1 at 9am", "", null], ["every day at 9 take a pill", "", null], ["take a pill every day at 9am", "", null], ["in 2 business days call", "", null], ["pizza every friday at 5pm", "", null], ["call 05/01 at 9am", "", null], ["call on 5.1. at 9am", "", null], ["in 2 mon tea", "", null], ["call second week of january at 9am", "", null], ["call on friday tomorrow at 5pm", "", null], ["me", "", ""],
+    ["10 minutes before 5pm to go", "", null], ["20 minutes after lunch call", "", null], ["at 5pm until 6pm guard", "", null], ["on monday at 9 am and 5 pm pill", "", null], ["in 5 and 10 min tea", "", null],
+    ["weekdays at 9 pill", "", null], ["me weekdays at 9", "", null], ["me to take a pill daily at 9", "", null], ["at 9 take a pill on weekdays", "", null],
+    // a number of things in front, the time at the end
+    ["2 pills in 2 hours", "2026-12-30 16:00", "2 pills"], ["3 eggs at 5pm", "2026-12-30 17:00", "3 eggs"], ["20 check flight at gate 5", "2026-12-30 14:20", "check flight at gate 5"],
     // stays text
+    ["at 8pm after dinner take a pill", "2026-12-30 20:00", "after dinner take a pill"], ["at 5pm before dinner call", "2026-12-30 17:00", "before dinner call"], ["at 9 read the daily", "2026-12-31 09:00", "read the daily"],
+    ["at 5pm and then home", "2026-12-30 17:00", "and then home"], ["at 5pm read the daily news", "2026-12-30 17:00", "read the daily news"],
     ["buy 20 eggs", "", "buy 20 eggs"], ["at 5pm prepare for tomorrow", "2026-12-30 17:00", "prepare for tomorrow"], ["at 5pm sun cream", "2026-12-30 17:00", "sun cream"], ["sun cream at 5pm", "2026-12-30 17:00", "sun cream"], ["20 watch the weeks report", "2026-12-30 14:20", "watch the weeks report"], ["buy 2 and a half hours of tape at 5pm", "2026-12-30 17:00", "buy 2 and a half hours of tape"], ["talk about twenty minutes of yoga at 5pm", "2026-12-30 17:00", "talk about twenty minutes of yoga"], ["watch dune 2 at 9pm", "2026-12-30 21:00", "watch dune 2"], ["buy 2 weeks of food at 5pm", "2026-12-30 17:00", "buy 2 weeks of food"], ["at 9pm daily backup", "2026-12-30 21:00", "daily backup"], ["at 5pm buy sunday roast", "2026-12-30 17:00", "buy sunday roast"],
 ]
 for (const [q, at, text] of CASES) {

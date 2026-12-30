@@ -1,7 +1,10 @@
 """Reads calendar (.ics) and contact (.vcf) files: enough to show them. No program behind it."""
-import datetime as dt, json, os, quopri, re, zoneinfo
+import datetime as dt, os, quopri, re, sys, zoneinfo
 
-ZONES = json.load(open(os.path.join(os.path.dirname(os.path.realpath(__file__)), "zones.json")))  # Outlook's names -> tz database (Unicode CLDR)
+sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../calendar"))
+import ical  # the calendar's own reader: the letters of a file, its time zone names and its repeating rules
+
+ZONES = ical.WINDOWS
 UTC, DAY = dt.timezone.utc, dt.timedelta(days=1)
 
 
@@ -16,13 +19,7 @@ def local(t):
         return t.astimezone()
 
 
-def decode(raw):
-    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
-        return raw.decode("utf-16", "replace")
-    try:
-        return raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        return raw.decode("cp1252", "replace")
+decode = ical.decode
 
 
 def lines(text):
@@ -100,7 +97,7 @@ def events(text):
         if n == "BEGIN":
             stack.append(v.strip().upper())
             if stack[-1] == "VEVENT":
-                e = {"title": "", "place": "", "who": "", "text": "", "url": "", "start": None, "end": None, "rule": "", "zone": "", "cancelled": False, "except": set(), "uid": "", "instead": None}
+                e = {"title": "", "place": "", "who": "", "text": "", "url": "", "start": None, "end": None, "rule": "", "zone": "", "cancelled": False, "except": set(), "dates": set(), "whole": False, "uid": "", "instead": None}
         elif n == "END":
             if v.strip().upper() == "VEVENT" and e:
                 if e["start"]:
@@ -125,6 +122,8 @@ def events(text):
                 elif n == "RECURRENCE-ID": e["instead"], _ = when(v, p)
                 elif n == "RRULE": e["rule"] = v.strip().upper()
                 elif n == "EXDATE": e["except"] |= {when(x, p)[0] for x in v.split(",")}
+                elif n == "RDATE": e["dates"] |= {when(x.split("/")[0], p)[0] for x in v.split(",")}
+                elif n == "X-MICROSOFT-CDO-ALLDAYEVENT": e["whole"] = v.strip().upper() == "TRUE"
             except (ValueError, OverflowError):
                 pass
     for x in out:  # one date of a series that was moved or cancelled: the series does not have it any more
@@ -138,6 +137,8 @@ def events(text):
 
 def finish(e):
     s = e["start"]
+    if e["whole"] and isinstance(s, dt.datetime) and isinstance(e["end"], dt.datetime) and s.time() == e["end"].time() == dt.time() and s.date() < e["end"].date():
+        e["start"], e["end"] = s, _ = s.date(), e["end"].date()  # Outlook writes a whole day from midnight to midnight
     e["allday"] = not isinstance(s, dt.datetime)
     if e["end"] is None or type(e["end"]) is not type(s):
         try:
@@ -158,59 +159,38 @@ def upcoming(e, now, running=False):
         over = lambda s: s < today and not (running and s + length > today)
     else:
         over = lambda s: s < now and not (running and s + length > now)
-    if not e["rule"]:
-        return None if over(e["start"]) else e["start"]
-    r = dict(x.split("=", 1) for x in e["rule"].split(";") if "=" in x)
-    freq, step = r.get("FREQ", ""), max(1, int(i) if (i := r.get("INTERVAL", "1")).isdecimal() and len(i) < 5 else 1)
-    days = [d for d in r.get("BYDAY", "").split(",") if d]
-    names = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
-    simple = set(r) <= {"FREQ", "INTERVAL", "COUNT", "UNTIL", "WKST", "BYDAY", "BYMONTHDAY", "BYMONTH"} and all(d in names for d in days)
-    start = e["start"]
-    if freq in ("MONTHLY", "YEARLY"):
-        simple = simple and not days and r.get("BYMONTHDAY", str(start.day)) == str(start.day) and r.get("BYMONTH", str(start.month)) == str(start.month) and not (freq == "MONTHLY" and "BYMONTH" in r)
-    elif freq not in ("DAILY", "WEEKLY") or "BYMONTHDAY" in r or "BYMONTH" in r or (freq == "DAILY" and days):
-        simple = False
-    if not simple:
-        return "?" if over(start) else start
-    until = None
-    if "UNTIL" in r:
-        try:
-            until, _ = when(r["UNTIL"], {})
-        except ValueError:
-            pass
-    left = int(r["COUNT"]) if r.get("COUNT", "").isdecimal() else None
-    wd = sorted(names.index(d) for d in days) or [start.weekday()]
-    monday = start - DAY * start.weekday()
-    i = 0
-    while i < 40000:
-        if freq == "DAILY":
-            c = [start + DAY * step * i]
-        elif freq == "WEEKLY":
-            c = [monday + DAY * (7 * step * i + d) for d in wd]
-        else:
-            m = start.month - 1 + (step * i if freq == "MONTHLY" else 0)
-            y = start.year + (step * i if freq == "YEARLY" else 0) + m // 12
+    start, first = e["start"], e["start"] if e["allday"] else e["start"].date()
+    like = lambda d: d if isinstance(d, dt.datetime) != e["allday"] else d.date() if e["allday"] else dt.datetime.combine(d, start.timetz())
+    out = {like(d) for d in e["except"]} if e["allday"] else e["except"]
+    gone = lambda s: s in out or not e["allday"] and s.date() in out
+    coming = [s for s in map(like, e["dates"] | (set() if e["rule"] else {start})) if not over(s) and not gone(s)]
+    if e["rule"]:
+        rule, budget = ical.parse_rule(e["rule"]), ical.Budget(40000)
+        if rule is None:
+            return min(coming, default="?" if over(start) else start)
+        past = None
+        if rule["until"]:
             try:
-                c = [start.replace(year=y, month=m % 12 + 1)]
+                last, _ = when(rule["until"], {})
+                if e["allday"] or not isinstance(last, dt.datetime):
+                    past = lambda d: d > (last.date() if isinstance(last, dt.datetime) else last)
+                else:
+                    last = last if rule["until"].endswith("Z") else last.replace(tzinfo=start.tzinfo)
+                    past = lambda d: like(d) > last
             except ValueError:
-                c = []
-                if y > 9998:
-                    return None
-        i += 1
-        for s in c:
-            if s < start:
-                continue
-            if left is not None:
-                if left <= 0:
-                    return None
-                left -= 1
-            if until is not None:
-                a, b = (s.date() if isinstance(s, dt.datetime) else s, until.date() if isinstance(until, dt.datetime) else until) if e["allday"] or not isinstance(until, dt.datetime) else (s, until)
-                if a > b:
-                    return None
-            if not over(s) and s not in e["except"]:
-                return s
-    return "?"
+                pass
+        try:
+            low = today - length - DAY * 2
+            for s in map(like, ical.repeat(first, rule, max(first, low), min(dt.date.max - DAY, today + DAY * 73050), budget, past)):
+                if not over(s) and not gone(s):
+                    coming.append(s)
+                    break
+            else:
+                if budget.left < 0:
+                    return min(coming, default="?")
+        except OverflowError:
+            return min(coming, default="?")
+    return min(coming, default=None)
 
 
 def contacts(text):

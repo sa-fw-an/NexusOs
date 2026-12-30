@@ -20,9 +20,13 @@ def _words():
     if lang == "auto":
         lang = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "en_US").split(".")[0]
     out = {}
+    lang = os.path.basename(lang)
     for d in ("/.config/nexusos/translations/", "/.config/quickshell/nexus/translations/"):
         try:
-            with open(HOME + d + os.path.basename(lang) + ".json", encoding="utf-8") as f:
+            there, name = sorted(n[:-5] for n in os.listdir(HOME + d) if n.endswith(".json")), lang
+            if lang not in there and lang[:2] not in ("zh", "en"):  # es_ES reads es_MX, as the shell does
+                name = next((n for n in there if n.split("_")[0] == lang.split("_")[0]), lang)
+            with open(HOME + d + name + ".json", encoding="utf-8") as f:
                 out.update(json.load(f))
         except (OSError, ValueError):
             pass

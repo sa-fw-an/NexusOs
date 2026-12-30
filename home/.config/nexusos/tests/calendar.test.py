@@ -189,6 +189,37 @@ class Repeating(unittest.TestCase):
         self.assertEqual(run(cal("UID:a\nDTSTART:20260105T080000Z\nSUMMARY:One\nBEGIN:VALARM\nSUMMARY:Two\nTRIGGER:-PT5M\nEND:VALARM"))[0]["title"], "One")
 
 
+class OpenedFile(unittest.TestCase):
+    """The window for a calendar file (scripts/open/ics.py) names the same next time as the calendar."""
+    NOW = dt.datetime(2026, 12, 30, 12, tzinfo=dt.timezone.utc)
+
+    def next(self, *lines):
+        sys.path.append(str(Q / "nexus/scripts/open"))
+        import ics
+        n = ics.upcoming(ics.events(cal("\n".join(lines)))[0], self.NOW)
+        return n.isoformat() if type(n) is dt.date else n.strftime("%Y-%m-%d %H:%M") if n and n != "?" else n
+
+    def test_rules(self):
+        for want, *lines in (
+            ("2027-01-12 09:00", "DTSTART:20261208T090000", "RRULE:FREQ=MONTHLY;BYDAY=2TU"),
+            ("2026-12-31 09:00", "DTSTART:20261031T090000", "RRULE:FREQ=MONTHLY;BYMONTHDAY=-1"),
+            ("2026-12-31 09:00", "DTSTART:20261201T090000", "RRULE:FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR"),
+            ("2027-01-03 09:00", "DTSTART:20261221T090000", "RRULE:FREQ=WEEKLY;INTERVAL=2;WKST=SU;BYDAY=SU,MO"),
+            ("2027-01-07 09:00", "DTSTART:20261224T090000", "RRULE:FREQ=WEEKLY", "EXDATE;VALUE=DATE:20261231"),
+            ("2027-01-05 09:00", "DTSTART:20261201T090000", "RDATE:20261205T090000,20270105T090000"),
+            ("2026-12-31", "DTSTART:20261231T000000", "DTEND:20270101T000000", "X-MICROSOFT-CDO-ALLDAYEVENT:TRUE"),
+            ("2028-02-29", "DTSTART;VALUE=DATE:20240229", "RRULE:FREQ=YEARLY"),
+            (None, "DTSTART:20261201T090000", "RRULE:FREQ=MONTHLY;COUNT=2", "EXDATE:20270101T090000"),
+            (None, "DTSTART:20261201T090000"), ("?", "DTSTART:20261201T090000", "RRULE:FREQ=YEARLY;BYWEEKNO=1")):
+            self.assertEqual(self.next(*lines), want, lines)
+
+    def test_line_folded_inside_a_letter(self):
+        sys.path.append(str(Q / "nexus/scripts/open"))
+        import ics
+        raw = cal("DTSTART:20261231T090000\nSUMMARY:Müller größer").encode().replace("ü".encode(), b"\xc3\r\n \xbc")
+        self.assertEqual(ics.events(ics.decode(raw))[0]["title"], "Müller größer")
+
+
 class Broken(unittest.TestCase):
     def quick(self, text, most=20):
         t = time.monotonic()

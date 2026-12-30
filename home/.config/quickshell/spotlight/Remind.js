@@ -149,6 +149,8 @@ function parse(raw, now, h12) {
     let m = re("^(" + START + ")(?:[\\s,]+([\\s\\S]*))?$").exec(rest), t = "", text = rest
     if (m) { t = m[1]; text = m[2] ?? "" }
     else if ((m = re("^([\\s\\S]+?)[\\s,]+(" + TAIL + ")$").exec(rest))) { text = m[1]; t = m[2] }
+    // "2 pills in 2 hours": a figure alone in front is a number of things when a time stands at the end
+    if (/^\d+$/.test(t) && (m = re("^([\\s\\S]+?)[\\s,]+(" + TAIL + ")$").exec(text)) && when(m[2], now, h12)) { text = t + " " + m[1]; t = m[2] }
     // the day at the other end: "friday call mum at 5pm", "9am bins tomorrow"; not "at 5pm prepare for tomorrow"
     if (re(TIME).test(t) && dayOf(t.toLowerCase().replace(re(TIME), " "), now) === null) {
         if ((m = re("^(" + DAY + ")[\\s,]+([\\s\\S]+)$").exec(text))) { t = m[1] + " " + t; text = m[2] }
@@ -156,7 +158,8 @@ function parse(raw, now, h12) {
     }
     let at = t ? when(t, now, h12) : 0
     // what a one-time reminder cannot say, or a time that is only half understood: ask, never guess
-    if (re("^(?:every|each)\\s|\\b(?:every|each)(?:\\s+(?:\\w+\\s+)?(?:" + LONG + "|" + PART + "|weekday|" + FULL + "|" + SHORT + "))?$|\\b" + MON + "$").test(text)
+    if (re("^(?:every|each)\\s|^(?:and|or)\\s+(?:\\d|" + TIME + ")|^(?:before|after|until|till)\\s+(?:" + TIME + ")|^(?:daily|weekly|monthly|yearly|hourly|weekdays|weekends)$|(?<!\\b(?:the|a|an|my))\\s(?:daily|weekly|monthly|yearly|hourly|(?:on\\s+)?(?:weekdays|weekends))$|\\b(?:every|each)(?:\\s+(?:\\w+\\s+)?(?:" + LONG + "|" + PART + "|weekday|" + FULL + "|" + SHORT + "))?$|\\b" + MON + "$").test(text)
+        || (!re(TIME).test(t) && /^(?:before|after|until|till)\s/i.test(text)) // "10 minutes before 5pm"; not "at 8pm after dinner"
         || /^(?:on\s+)?\d{1,2}([\/.-])\d{1,2}\1(?:\d{4}|\d{2})(?=\s|$)/i.test(text) // 3/4/2027: which is the month?
         || /(?:^|\s)(?:\d{1,2}[\/.]\d{1,2}(?:[\/.](?:\d{2,4})?)?|on\s+\d{1,2}-\d{1,2}(?:-\d{2,4})?)$/i.test(text)
         || (/^(?:in\s+)?\d+$/i.test(t) && re("^(?:(?:\\w+\\s+)?" + LONG + "|mon|yr|y)\\b").test(text))) at = 0
