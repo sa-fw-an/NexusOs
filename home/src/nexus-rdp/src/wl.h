@@ -24,6 +24,10 @@ struct nx_wl {
 	struct zwp_virtual_keyboard_manager_v1 *vkbd_mgr;
 	struct ext_data_control_manager_v1 *dc_mgr;
 	struct zwp_linux_dmabuf_v1 *dmabuf;
+	struct hyprland_lock_notifier_v1 *lock_mgr;
+	struct hyprland_lock_notification_v1 *lock_note;
+	bool locked;            /* false when the compositor does not tell */
+	void (*on_lock)(bool);  /* set by the owner; called from nx_wl_dispatch */
 	struct wl_list outputs; /* nx_output.link */
 	struct wl_list dead;    /* removed outputs, freed in nx_wl_free (no dangling m->out) */
 };

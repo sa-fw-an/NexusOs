@@ -1,0 +1,5 @@
+# nexus-rdp: /etc/udev/rules.d/59-nexus-rdp-camera.rules
+# A loopback device calls itself a camera only once its format is fixed. PipeWire asks once, when the device appears, so
+# this happens here and not in the server. Before 60-persistent-v4l.rules. First the format, then keep_format: it locks it.
+ACTION=="add", SUBSYSTEM=="video4linux", KERNEL=="video42", ATTR{name}=="Remote Desktop Camera", PROGRAM=="/usr/bin/v4l2-ctl -d /dev/video42 --set-fmt-video-out=width=1280,height=720,pixelformat=YUYV"
+ACTION=="add", SUBSYSTEM=="video4linux", KERNEL=="video42", ATTR{name}=="Remote Desktop Camera", PROGRAM=="/usr/bin/v4l2-ctl -d /dev/video42 --set-ctrl=keep_format=1"

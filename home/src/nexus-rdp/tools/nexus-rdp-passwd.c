@@ -6,6 +6,7 @@
  *        nexus-rdp-passwd --env      (from $NX_RDP_PASS; Settings -> Sharing, not visible in ps)
  *        nexus-rdp-passwd --status   (exit 0 if a password is set)
  * A new password needs MIN_CHARS characters; one that is set already keeps working, whatever its length. */
+#include <errno.h>
 #include <fcntl.h>
 #include <pwd.h>
 #include <stdio.h>
@@ -52,6 +53,12 @@ static int read_line(FILE *f, char *buf, size_t n, bool noecho)
 		return -1;
 	buf[strcspn(buf, "\r\n")] = 0;
 	return 0;
+}
+
+static int not_saved(const char *path)
+{
+	fprintf(stderr, "the password was not saved: %s: %s\n", path, strerror(errno));
+	return 1;
 }
 
 int main(int argc, char **argv)
@@ -111,19 +118,24 @@ int main(int argc, char **argv)
 		snprintf(dir, sizeof(dir), "%s/nexus-rdp", xdg);
 	else
 		snprintf(dir, sizeof(dir), "%s/.config/nexus-rdp", u->pw_dir);
+	char *name = strrchr(dir, '/'); /* a new account may not have ~/.config yet */
+	*name = 0;
 	mkdir(dir, 0700);
+	*name = '/';
+	if (mkdir(dir, 0700) != 0 && errno != EEXIST)
+		return not_saved(dir);
 	snprintf(path, sizeof(path), "%s/sam", dir);
 	snprintf(tmp, sizeof(tmp), "%s/.sam.tmp", dir);
 	int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
 	if (fd < 0)
-		return 1;
+		return not_saved(tmp);
 	FILE *f = fdopen(fd, "w");
 	fprintf(f, "%s:::", u->pw_name);
 	for (int i = 0; i < 16; i++)
 		fprintf(f, "%02x", hash[i]);
 	fprintf(f, ":::\n");
 	if (fclose(f) != 0 || rename(tmp, path) != 0)
-		return 1;
+		return not_saved(path);
 	fprintf(stderr, "saved NLA credential for '%s' in %s\n", u->pw_name, path);
 	return 0;
 }

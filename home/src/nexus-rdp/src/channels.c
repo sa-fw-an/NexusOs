@@ -1,9 +1,10 @@
-/* nexus-rdp: channel dispatcher (clipboard, audio, mic, touch) */
+/* nexus-rdp: channel dispatcher (clipboard, audio, mic, camera, touch) */
 #include <freerdp/channels/cliprdr.h>
 #include <freerdp/channels/rdpsnd.h>
 #include <winpr/wtsapi.h>
 #include <freerdp/channels/wtsvc.h>
 #include "audio.h"
+#include "camera.h"
 #include "channels.h"
 #include "clip.h"
 #include "peer.h"
@@ -29,6 +30,10 @@ void nx_channels_dynvc_ready(struct nx_peer *p)
 	    freerdp_settings_get_bool(p->ctx.settings, FreeRDP_AudioCapture)) {
 		p->mic_tried = true;
 		p->mic = nx_mic_open(p);
+	}
+	if (!p->cam && !p->cam_tried && p->srv->cfg.camera) {
+		p->cam_tried = true;
+		p->cam = nx_cam_open(p);
 	}
 	if (!p->touch && !p->touch_tried) {
 		p->touch_tried = true;
@@ -76,9 +81,11 @@ void nx_channels_close(struct nx_peer *p)
 	nx_clip_close(p->clip);
 	nx_audio_close(p->audio);
 	nx_mic_close(p->mic);
+	nx_cam_close(p->cam);
 	nx_touch_close(p->touch);
 	p->clip = NULL;
 	p->audio = NULL;
 	p->mic = NULL;
+	p->cam = NULL;
 	p->touch = NULL;
 }

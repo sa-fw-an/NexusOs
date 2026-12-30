@@ -18,6 +18,7 @@ struct nx_clip;
 struct nx_audio;
 struct nx_touch;
 struct nx_mic;
+struct nx_cam;
 
 struct nx_config {
 	const char *bind;
@@ -32,7 +33,7 @@ struct nx_config {
 	bool focus_output; /* move focus to RDP-1 on connect */
 	bool lid_mode;     /* when the internal panel is off, move its workspaces to RDP-1 */
 	int grace_sec;     /* keep outputs after the last disconnect */
-	bool clipboard, audio, mic;
+	bool clipboard, audio, mic, camera;
 	bool refine;   /* 4:4:4 progressive refinement of still areas */
 	int max_mbps;  /* 0 = constant quality (CQP) */
 	int codec;     /* NX_CODEC_* in use */
@@ -123,9 +124,10 @@ struct nx_peer {
 	bool large_ptr;
 	/* channels */
 	struct nx_clip *clip;
-	bool clip_tried, audio_tried, mic_tried, touch_tried;
+	bool clip_tried, audio_tried, mic_tried, cam_tried, touch_tried;
 	struct nx_audio *audio;
 	struct nx_mic *mic;
+	struct nx_cam *cam;
 	struct nx_touch *touch;
 };
 

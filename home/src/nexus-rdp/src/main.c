@@ -11,6 +11,7 @@
 #include <winpr/wtsapi.h>
 #include <freerdp/channels/channels.h>
 #include "audio.h"
+#include "camera.h"
 #include "clip.h"
 #include "encoder.h"
 #include "input.h"
@@ -61,7 +62,7 @@ static void usage(void)
 	        "         avc_range=limited|full) and send SIGHUP\n"
 	        "      --shm            disable zero-copy dmabuf capture\n"
 	        "      --allow-wan      accept clients outside the LAN\n"
-	        "      --no-clipboard / --no-audio / --no-mic\n"
+	        "      --no-clipboard / --no-audio / --no-mic / --no-camera\n"
 	        "config dir: $XDG_CONFIG_HOME/nexus-rdp (tls.crt, tls.key, sam)\n"
 	        "virtual monitors are Hyprland headless outputs named RDP-1 and RDP-2\n");
 }
@@ -128,14 +129,14 @@ int main(int argc, char **argv)
 	struct nx_server srv = { .cfg = { .bind = "0.0.0.0", .port = 3389, .fps = 60, .qp = 22,
 		                          .allow_tls_pam = true, .dmabuf = true, .lid_mode = true,
 		                          .grace_sec = 900, .clipboard = true, .audio = true,
-		                          .mic = true, .refine = true, .paint_cursor = true, .codec = NX_CODEC_PROGRESSIVE, .codec_auto = true, .avc_full_range = true,
+		                          .mic = true, .camera = true, .refine = true, .paint_cursor = true, .codec = NX_CODEC_PROGRESSIVE, .codec_auto = true, .avc_full_range = true,
 		                          .settle_sec = 120, .settle_load = 0, .busy_max_sec = 45, .output_cooldown_sec = 60, .preauth_sec = 30 } };
 	static const struct option opts[] = {
 		{ "bind", 1, 0, 'b' },       { "port", 1, 0, 'p' },        { "fps", 1, 0, 'f' },
 		{ "qp", 1, 0, 'q' },         { "grace", 1, 0, 'g' },       { "no-tls-pam", 0, 0, 1 },
 		{ "native-cursor", 0, 0, 2 }, { "codec", 1, 0, 11 }, { "avc-full-range", 0, 0, 12 }, { "focus", 0, 0, 3 },         { "shm", 0, 0, 4 },
 		{ "allow-wan", 0, 0, 5 },    { "no-lid-mode", 0, 0, 6 },   { "no-clipboard", 0, 0, 7 },
-		{ "no-audio", 0, 0, 8 },     { "no-mic", 0, 0, 9 }, { "no-refine", 0, 0, 10 }, { "max-mbps", 1, 0, 'm' },        { "help", 0, 0, 'h' },
+		{ "no-audio", 0, 0, 8 },     { "no-mic", 0, 0, 9 }, { "no-camera", 0, 0, 18 }, { "no-refine", 0, 0, 10 }, { "max-mbps", 1, 0, 'm' },        { "help", 0, 0, 'h' },
 		{ "settle", 1, 0, 13 }, { "settle-load", 1, 0, 14 }, { "output-cooldown", 1, 0, 15 }, { "preauth", 1, 0, 16 }, { "busy-max", 1, 0, 17 },
 		{ 0 },
 	};
@@ -161,6 +162,7 @@ int main(int argc, char **argv)
 		case 7: srv.cfg.clipboard = false; break;
 		case 8: srv.cfg.audio = false; break;
 		case 9: srv.cfg.mic = false; break;
+		case 18: srv.cfg.camera = false; break;
 		case 10: srv.cfg.refine = false; break;
 		case 'm': srv.cfg.max_mbps = atoi(optarg); break;
 		case 13: srv.cfg.settle_sec = atoi(optarg); break;
@@ -205,6 +207,11 @@ int main(int argc, char **argv)
 
 	srv.wake = CreateEvent(NULL, TRUE, FALSE, NULL); /* winpr has no auto-reset events: reset below */
 	wake_fd = GetEventFileDescriptor(srv.wake);
+	if (srv.cfg.camera) {
+		srv.wl->on_lock = nx_cam_set_locked;
+		nx_cam_set_locked(srv.wl->locked);
+		nx_cam_init();
+	}
 	nx_audio_cleanup(); /* a crashed run may have left its sink as the default output */
 
 	srv.listener = freerdp_listener_new();
@@ -337,6 +344,7 @@ int main(int argc, char **argv)
 	NX_LOG("shutting down (virtual monitors are left for the next run; the unit's ExecStopPost removes them when the service is disabled)");
 	while (srv.npeers)
 		nx_peer_close(srv.peers[0]);
+	nx_cam_exit();
 	nx_session_destroy(&srv, false);
 	srv.listener->Close(srv.listener);
 	freerdp_listener_free(srv.listener);

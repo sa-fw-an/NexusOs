@@ -10,6 +10,7 @@
 #include "wlr-virtual-pointer-unstable-v1-client-protocol.h"
 #include "virtual-keyboard-unstable-v1-client-protocol.h"
 #include "linux-dmabuf-v1-client-protocol.h"
+#include "hyprland-lock-notify-v1-client-protocol.h"
 
 static void out_geometry(void *d, struct wl_output *o, int32_t x, int32_t y, int32_t pw, int32_t ph,
                          int32_t sub, const char *make, const char *model, int32_t tr) {}
@@ -34,6 +35,16 @@ static const struct wl_output_listener out_listener = {
 	.scale = out_scale, .name = out_name, .description = out_desc,
 };
 
+static void lock_change(struct nx_wl *wl, bool locked)
+{
+	wl->locked = locked;
+	if (wl->on_lock)
+		wl->on_lock(locked);
+}
+static void on_locked(void *d, struct hyprland_lock_notification_v1 *n) { lock_change(d, true); }
+static void on_unlocked(void *d, struct hyprland_lock_notification_v1 *n) { lock_change(d, false); }
+static const struct hyprland_lock_notification_v1_listener lock_listener = { on_locked, on_unlocked };
+
 static void reg_global(void *data, struct wl_registry *reg, uint32_t name, const char *iface,
                        uint32_t ver)
 {
@@ -56,7 +67,11 @@ static void reg_global(void *data, struct wl_registry *reg, uint32_t name, const
 		BIND(wl->dmabuf, zwp_linux_dmabuf_v1_interface, 4);
 	else if (!strcmp(iface, ext_data_control_manager_v1_interface.name))
 		BIND(wl->dc_mgr, ext_data_control_manager_v1_interface, 1);
-	else if (!strcmp(iface, wl_output_interface.name)) {
+	else if (!strcmp(iface, hyprland_lock_notifier_v1_interface.name) && !wl->lock_mgr) {
+		BIND(wl->lock_mgr, hyprland_lock_notifier_v1_interface, 1);
+		wl->lock_note = hyprland_lock_notifier_v1_get_lock_notification(wl->lock_mgr); /* tells at once if locked */
+		hyprland_lock_notification_v1_add_listener(wl->lock_note, &lock_listener, wl);
+	} else if (!strcmp(iface, wl_output_interface.name)) {
 		if (ver < 4)
 			return; /* need wl_output.name */
 		struct nx_output *no = calloc(1, sizeof(*no));
@@ -105,9 +120,10 @@ struct nx_wl *nx_wl_connect(void)
 	wl_registry_add_listener(wl->reg, &reg_listener, wl);
 	wl_display_roundtrip(wl->dpy);
 	wl_display_roundtrip(wl->dpy);
-	NX_LOG("wayland: copy_capture=%s vptr=%s(v%u) vkbd=%s data_control=%s dmabuf=%s",
+	NX_LOG("wayland: copy_capture=%s vptr=%s(v%u) vkbd=%s data_control=%s dmabuf=%s lock=%s",
 	       wl->copy_mgr && wl->src_mgr ? "yes" : "NO", wl->vptr_mgr ? "yes" : "NO", wl->vptr_ver,
-	       wl->vkbd_mgr ? "yes" : "NO", wl->dc_mgr ? "yes" : "no", wl->dmabuf ? "yes" : "no");
+	       wl->vkbd_mgr ? "yes" : "NO", wl->dc_mgr ? "yes" : "no", wl->dmabuf ? "yes" : "no",
+	       wl->lock_note ? "yes" : "no");
 	if (!wl->copy_mgr || !wl->src_mgr || !wl->vptr_mgr || !wl->vkbd_mgr || !wl->shm || !wl->seat) {
 		NX_ERR("compositor lacks required protocols");
 		nx_wl_free(wl);

@@ -57,6 +57,7 @@ Take Hyprland-specific tricks from hypr-rdp and wayvnc.
                     |   ├─ disp.c       DISP monitor layout -> outputs.c resize/create                             |
                     |   ├─ clip.c       CLIPRDR <-> clipboard_wl.c (text, image/PNG<->DIB, files via FileContents)  |
                     |   ├─ audio.c      RDPSND (PCM/Opus) <- pipewire sink-monitor; AUDIN -> pipewire source        |
+                    |   ├─ camera.c     RDPECAM -> v4l2loopback device, own thread                                  |
                     |   ├─ touch.c      RDPEI -> zwp/wlr touch (Hyprland has no virtual-touch: fall back to ptr)    |
                     |   ├─ cursor.c     pointer channel (cached color/large pointers) <- ext cursor session         |
                     |   └─ drive.c      RDPDR drive redirection -> FUSE mount ~/RDP-Drives (later)                 |
@@ -105,6 +106,10 @@ A part is replaced by another implementation behind the same header. For example
 ### 4.5 Audio
 - Out: a PipeWire stream recording the default sink's monitor (`stream.capture.sink=true`), 48 kHz s16 stereo, sent as RDPSND with Opus if the client supports it (Windows 10+ does), else PCM. 10–20 ms packets. Optional: create a dedicated null sink "RDP" and make it the default while a client is connected, so the speakers stay silent.
 - Mic: AUDIN (PCM 48k/44.1k) → a PipeWire `Audio/Source` virtual node "RDP Microphone", made the default source while connected.
+
+### 4.5b Camera
+- MS-RDPECAM (`camera.c`), like gnome-remote-desktop's camera devices, but written to a v4l2loopback device, because browsers read only those. `camera_proto.c`: checks, choice of the format, order
+  of the requests; `camera_pic.c`: decoding (libavcodec) and scaling. On only while an app reads and the screen is unlocked. Details: NOTES.md, "Camera".
 
 ### 4.6 Monitors and lid
 - On connect, read the client monitor layout (`MonitorDefArray` / DISP) and create `RDP-1` (and `RDP-2`) with `hyprctl output create headless`. Set the mode, position and scale with `hyprctl eval 'hl.monitor{...}'`; scale comes from the client's DesktopScaleFactor.

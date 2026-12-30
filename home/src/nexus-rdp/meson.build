@@ -15,6 +15,7 @@ protos = {
   'ext-data-control-v1': wp_dir / 'staging/ext-data-control/ext-data-control-v1.xml',
   'wlr-virtual-pointer-unstable-v1': 'protocols/wlr-virtual-pointer-unstable-v1.xml',
   'virtual-keyboard-unstable-v1': 'protocols/virtual-keyboard-unstable-v1.xml',
+  'hyprland-lock-notify-v1': 'protocols/hyprland-lock-notify-v1.xml',
 }
 proto_src = []
 foreach name, xml : protos
@@ -37,7 +38,7 @@ executable('nexus-rdpd',
   'src/main.c', 'src/peer.c', 'src/gfx.c', 'src/wl.c', 'src/capture_ext.c',
   'src/input_wl.c', 'src/encoder.c', 'src/outputs_hypr.c', 'src/auth.c',
   'src/gate.c', 'src/session.c', 'src/disp.c', 'src/pointer.c', 'src/channels.c',
-  'src/clip.c', 'src/clipboard_wl.c', 'src/audio.c', 'src/touch.c', 'src/mt_uinput.c', 'src/link.c', 'src/cursor_theme.c',
+  'src/clip.c', 'src/clipboard_wl.c', 'src/audio.c', 'src/camera.c', 'src/camera_proto.c', 'src/camera_pic.c', 'src/touch.c', 'src/mt_uinput.c', 'src/link.c', 'src/cursor_theme.c',
   proto_src,
   dependencies: deps, install: true)
 
@@ -48,9 +49,13 @@ executable('nexus-rdp-passwd', 'tools/nexus-rdp-passwd.c',
 test('clipboard', executable('test-clip-conv', 'tests/test_clip_conv.c', 'src/clipboard_wl.c', 'src/session.c',
   'src/gfx.c', 'src/disp.c', 'src/pointer.c', 'src/peer.c', 'src/channels.c', 'src/wl.c',
   'src/capture_ext.c', 'src/input_wl.c', 'src/encoder.c', 'src/outputs_hypr.c', 'src/auth.c',
-  'src/audio.c', 'src/touch.c', 'src/mt_uinput.c', 'src/gate.c', 'src/link.c', 'src/cursor_theme.c', proto_src,
+  'src/audio.c', 'src/camera.c', 'src/camera_proto.c', 'src/camera_pic.c', 'src/touch.c', 'src/mt_uinput.c', 'src/gate.c', 'src/link.c', 'src/cursor_theme.c', proto_src,
   dependencies: deps, include_directories: include_directories('src'), build_by_default: false))
 test('cursor shapes', executable('test-cursor-theme', 'tests/test_cursor_theme.c', 'src/cursor_theme.c', dependencies: deps,
+  include_directories: include_directories('src'), build_by_default: false))
+test('camera', executable('test-camera', 'tests/test_camera.c', 'src/camera_proto.c', 'src/camera_pic.c', dependencies: deps,
+  include_directories: include_directories('src'), build_by_default: false))
+test('screen lock', executable('test-lock', 'tests/test_lock.c', 'src/wl.c', proto_src, dependencies: deps + [dependency('wayland-server')],
   include_directories: include_directories('src'), build_by_default: false))
 # tools for measuring and trying out, built by name (ninja -C build send-wheel)
 executable('bench-refine', 'tools/bench_refine.c', dependencies: deps, build_by_default: false)
