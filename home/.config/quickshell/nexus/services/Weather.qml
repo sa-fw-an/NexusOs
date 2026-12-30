@@ -111,7 +111,7 @@ Singleton {
     readonly property string placeText: root.placeFound ? Translation.tr("Found automatically") : Translation.tr("Saved city")
     readonly property string placeName: root.hasData ? String(root.data.city) : root.city
     // what wttr.in is asked for
-    readonly property string query: root.byCoordinates ? `${root.fix.lat.toFixed(3)},${root.fix.lon.toFixed(3)}` : root.city ? root.formatCityName(root.city) : ""
+    readonly property string query: root.byCoordinates ? `${root.fix.lat.toFixed(2)},${root.fix.lon.toFixed(2)}` : root.city ? root.formatCityName(root.city) : ""
     onQueryChanged: if (root.wanted && root.cacheChecked) root.getData(); // at start-up fetchIfDue decides
     function kmBetween(a, b) {
         const r = Math.PI / 180;

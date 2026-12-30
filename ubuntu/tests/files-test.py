@@ -74,6 +74,60 @@ for v1, v2, name in ((None, V1, "first install"), (V1, V2, "update")):
         if now != b or any(d.startswith("nexusos-removed") for d in os.listdir(H)): ok(f"{name} stopped at step {stop}, then uninstall", False, r.stderr + str(set(now.items()) ^ set(b.items())) + str(os.listdir(H)))
     ok(f"{name} stopped at each of {stop - 1} steps: running again or uninstalling is clean", not bad)
 
+V3 = tree({".config/a.conf": "two", ".config/b.conf": "b @HOME@/x", ".config/star": "star"})
+# the installer's list of files: cut off, empty or gone
+def bad_list(*texts): # manifest.json, manifest.json.old: a text, None = as it is, "" = empty, False = gone
+    for f, text in zip(("manifest.json", "manifest.json.old"), texts):
+        if text is False: os.path.exists(f"{S}/{f}") and os.remove(f"{S}/{f}")
+        elif text is not None: open(f"{S}/{f}", "w").write(text)
+def mine(): return open(S + "/backup/.config/a.conf").read()
+for name, texts in (("cut off", ('{"files": {"a',)), ("empty", ("",)), ("of the wrong kind", ("[]",)), ("gone", (False,)), ("and the one before it damaged", ("", "")), ("and the one before it gone", ("{", False)), ("both gone", (False, False))):
+    b = fresh(); install(V1); open(H + "/.config/b.conf", "a").write(" my change"); bad_list(*texts)
+    p = install(V1); q = install(V3)
+    ok(f"list {name}: update works, your old files and your change stay", p.returncode == q.returncode == 0 and mine() == "mine" and open(H + "/.config/a.conf").read() == "two" and
+       ("my change" in open(H + "/.config/b.conf").read() or "my change" in open(S + "/backup/.config/b.conf").read()), p.stdout + p.stderr + q.stderr)
+    b = fresh(); install(V1); bad_list(*texts); p = run("uninstall", H, S)
+    if p.returncode: ok(f"list {name}: uninstall says what to do and changes nothing", "Run the installer once more" in p.stderr and mine() == "mine" and open(H + "/.config/a.conf").read() == "one", p.stderr); install(V1)
+    p = run("uninstall", H, S)
+    ok(f"list {name}: your old file comes back", open(H + "/.config/a.conf").read() == "mine", p.stderr)
+
+# the way back
+def same_as(one, name, p): now = {k: v for k, v in snap(H, (S,)).items() if v != "dir"}; ok(name, p.returncode == 0 and now == one, p.stdout + p.stderr + str(set(now.items()) ^ set(one.items())))
+def version(v, change=False):
+    fresh(); install(v)
+    if change: open(H + "/.config/b.conf", "a").write(" my change"); open(H + "/mine.txt", "w").write("x")
+    return {k: v for k, v in snap(H, (S,)).items() if v != "dir"}
+p = (fresh(), install(V1), run("back", H, S))[2]; ok("back without an earlier version: says so", p.returncode == 1 and "Nothing was changed" in p.stderr, p.stdout + p.stderr)
+for change in (False, True):
+    two = version(V2, change); one = version(V1, change); install(V2); install(V2)
+    p = run("back", H, S, "--dry-run"); ok("back, dry run: nothing changed", p.returncode == 0 and open(H + "/.config/a.conf").read() == "two", p.stderr)
+    same_as(one, f"back after an update (own changes: {change})", run("back", H, S)); same_as(two, "and forward again", run("back", H, S))
+    install(V1); same_as(one, "an update after that", install(V1))
+stop = 0
+while True: # half an update is undone as well, also when "back" itself is stopped
+    stop += 1; one = version(V1, True)
+    if install(V2, stop=stop).returncode != 9: break
+    if not os.path.isdir(S + "/previous"): continue      # stopped before anything was changed
+    same_as(one, f"update stopped at step {stop}, then back", run("back", H, S))
+    n = 0
+    while True:
+        n += 1; version(V1, True); install(V2, stop=stop)
+        if run("back", H, S, stop=n).returncode != 9: break
+        p = run("back", H, S)
+        if p.returncode and not os.path.isdir(S + "/going-back"): install(V1)
+        same_as(one, f"update stopped at step {stop}, back stopped at step {n}, back again", p) if n % 3 == 0 else None
+ok("half an update was undone at several steps", stop > 5)
+
+# no room: said before anything is written
+code = "import shutil,sys;u=shutil.disk_usage\nshutil.disk_usage=lambda p:type(u(p))(1,1,1000)\nsys.argv=sys.argv[1:];exec(open(sys.argv[0]).read())"
+fresh(); install(V1); one = snap(H); p = subprocess.run([sys.executable, "-c", code, F, "install", V2, H, S], capture_output=True, text=True)
+ok("full disk: refused, nothing changed", p.returncode == 1 and "too full" in p.stderr and snap(H) == one, p.stderr)
+
+# check: what is wrong
+def says(name, word): p = run("check", H, S); ok(f"check: {name}", (word in p.stdout) if word else p.stdout == "", p.stdout + p.stderr)
+says("nothing", ""); bad_list("{"); says("damaged list", "list of files is damaged"); fresh(); install(V1); install(V2, stop=6); says("half an update", "stopped half way")
+write(H, {".config/nexusos/config.json": '{"a"'}); says("damaged settings", "settings are damaged")
+
 b = fresh(); os.rename(H + "/.config", H + "/dots"); os.symlink("dots", H + "/.config"); b = snap(H)
 p = install(V1); ok("a linked folder is refused, nothing changed", p.returncode == 1 and snap(H) == b, p.stderr)
 shutil.rmtree(W); sys.exit(bad)

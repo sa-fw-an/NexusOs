@@ -57,10 +57,8 @@ Singleton {
             return;
         }
         tokenProc.runSequence([(() => { // prep token fetcher
-                tokenProc.environment.SERVICE_KEY_CONTENT = JSON.stringify(root.keyContent);
-                tokenProc.command = [ //
-                    "bash", "-c" //
-                    , `${tokenForKeyScriptPath} "$SERVICE_KEY_CONTENT"`];
+                tokenProc.environment = ({ SERVICE_KEY_CONTENT: JSON.stringify(root.keyContent) }); // never an argument: every user can read those
+                tokenProc.command = [tokenForKeyScriptPath];
             }), //
             [], // run token fetcher
             ((out) => {

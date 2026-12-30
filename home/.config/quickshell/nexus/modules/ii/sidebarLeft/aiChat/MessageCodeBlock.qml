@@ -235,35 +235,6 @@ if printf '%s\\n' "$3" >| "$f"; then notify-send -a Files -h "string:x-nexus-fil
                         }
                     }
                 }
-                Loader {
-                    active: root.isCommandRequest && root.messageData.functionPending
-                    visible: active
-                    Layout.fillWidth: true
-                    Layout.margins: Appearance.spacing.s
-                    Layout.topMargin: 0
-                    sourceComponent: RowLayout {
-                        Item { Layout.fillWidth: true }
-                        ButtonGroup {
-                            GroupButton {
-                                contentItem: StyledText {
-                                    text: Translation.tr("Reject")
-                                    font.pixelSize: Appearance.font.pixelSize.small
-                                    color: Appearance.colors.colOnLayer2
-                                }
-                                onClicked: Ai.rejectCommand(root.messageData)
-                            }
-                            GroupButton {
-                                toggled: true
-                                contentItem: StyledText {
-                                    text: Translation.tr("Approve")
-                                    font.pixelSize: Appearance.font.pixelSize.small
-                                    color: Appearance.colors.colOnPrimary
-                                }
-                                onClicked: Ai.approveCommand(root.messageData)
-                            }
-                        }
-                    }
-                }
             }
 
             // MouseArea to block scrolling

@@ -80,6 +80,14 @@ Rectangle {
                 }
             }
         }
+        StyledText {
+            visible: root.waiting && what.implicitHeight > 240
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: Translation.tr("There is more: scroll down in the box to read all of it.")
+            font.pixelSize: Appearance.font.pixelSize.smallie
+            color: Appearance.colors.colOnLayer1
+        }
         Flow {
             visible: root.waiting
             Layout.fillWidth: true
@@ -89,6 +97,7 @@ Rectangle {
                 SettingsButton {
                     required property var modelData
                     label: modelData.name ?? modelData.optionId
+                    question: true // it may appear under the pointer
                     onClicked: Assistant.answerApproval(root.entry, modelData)
                 }
             }

@@ -4,6 +4,7 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.act
+import qs.modules.common.functions
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -155,7 +156,8 @@ ColumnLayout {
             wrapMode: TextEdit.Wrap
             color: root.messageData?.thinking ? Appearance.colors.colSubtext : Appearance.colors.colOnLayer1
             textFormat: renderMarkdown ? TextEdit.MarkdownText : TextEdit.PlainText
-            text: modelData
+            text: !renderMarkdown ? modelData : root.messageData?.role === Ai.interfaceRole ? modelData // our own words
+                : StringUtils.safeMarkdown(modelData, LatexRenderer.latexOutputPath)
 
             onTextChanged: {
                 if (!root.editing) return

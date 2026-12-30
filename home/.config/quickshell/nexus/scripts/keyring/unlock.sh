@@ -9,15 +9,17 @@ if "${SCRIPT_DIR}/is_unlocked.sh"; then
 fi
 
 # Prompt for password if not provided
-if [[ -z "${UNLOCK_PASSWORD}" ]]; then
+password=$UNLOCK_PASSWORD
+unset UNLOCK_PASSWORD # the daemon below lives as long as the session and would keep it in its environment
+if [[ -z "$password" ]]; then
     echo -n 'Login password: ' >&2
-    read -s UNLOCK_PASSWORD || return
+    IFS= read -rs password || exit 1
 fi
 
 # Unlock
 killall -q -u "$(whoami)" gnome-keyring-daemon
-eval "$(echo -n "${UNLOCK_PASSWORD}" \
+eval "$(printf %s "$password" \
            | gnome-keyring-daemon --daemonize --login \
            | sed -e 's/^/export /')"
-unset UNLOCK_PASSWORD
+unset password
 echo '' >&2

@@ -31,7 +31,7 @@ prompt_json=$(jq -n --arg system_prompt "$SYSTEM_PROMPT" --arg content "$content
 # Make the API call with the specified or default model
 api_payload=$(jq -n --arg model "$model" --argjson prompt "$prompt_json" --argjson stream false \
     '{model: $model, prompt: $prompt, stream: $stream}')
-response=$(curl -s http://localhost:11434/api/generate -d "$api_payload" | jq -r '.response' 2>/dev/null)
+response=$(curl -s http://localhost:11434/api/generate --data-binary @- <<< "$api_payload" | jq -r '.response' 2>/dev/null)
 
 # Check if content is a single line and no longer than 30 characters
 if [[ ${#content} -le 30 && "$content" != *$'\n'* ]]; then

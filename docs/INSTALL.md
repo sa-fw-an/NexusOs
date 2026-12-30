@@ -81,6 +81,17 @@ What you change in Settings is kept in `~/.config/nexusos/config.json`. For ever
 This gets the new version with `git pull` and installs it with your earlier choices. A file you changed is kept; the new version of it is put in
 `~/.local/state/nexusos-installer/new/`, so you can compare them. System packages: `nexus-update`, or Settings › Updates.
 
+Stopped half way (power, full disk, Ctrl+C)? Run the same command again: it goes on where it stopped and your own files stay safe.
+
+## Back to the version before
+
+    ./install.sh back --dry-run    # shows what would happen
+    ./install.sh back
+
+An update keeps the files of the version it replaces. `back` puts them in place again, without a download, also from a text console (Ctrl+Alt+F3).
+Files you changed stay as they are. Log out and in afterwards. `back` once more brings the newer version again, and so does the next update.
+It covers the desktop, not the system packages: for those, see the packages in `/var/cache/pacman/pkg`, or your snapshots.
+
 ## Uninstall
 
     ./install.sh uninstall --dry-run    # shows what would happen
@@ -109,6 +120,11 @@ Start with:
 
     ./install.sh doctor
 
+It lists missing parts, a damaged list of files, an update that stopped half way, settings that cannot be read, folders you may not write to and a full disk.
+
+**Reporting a problem:** `./install.sh report` writes one file with the versions, the hardware, the doctor's result and the last errors, and says where it is.
+It leaves out names, network names, paths in your home folder and keys. It sends nothing. Read it before you attach it to a report.
+
 | Problem | What to do |
 |---|---|
 | "is a symbolic link (a dotfiles repository?)" | A folder like `~/.config/hypr` is a link. The installer does not write through it. Move the link away, then try again |
@@ -117,6 +133,9 @@ Start with:
 | A plugin did not build | The desktop works without it. The log is in `~/.cache/nexusos-installer/`. After a system update, restart the computer and run the installer again |
 | Black screen, only a cursor | Press Super+Return for a terminal and read `~/.cache/nexus/qs-nexus.log`. Ctrl+Super+R restarts the shell |
 | No window title bars after an update | `FORCE_PLUGINS=1 nexus-update`, then log out and in |
+| The desktop is broken after `./install.sh update` | `./install.sh back`, then log out and in |
+| "The disk is too full" | Nothing was changed. Make room (`sudo pacman -Sc` empties the package cache), then run it again |
+| A file ends in `.broken-DATE` | It was damaged and the last good copy took its place. Older copies are in `~/.local/state/nexus/good` |
 | Wrong or no colours | Settings › Wallpaper: choose a picture again. After a new Python version, run the installer again |
 | "The login keyring did not get unlocked" after logging in | You log in on a text console or a login screen that does not open the password store. Type your password, or see [GNOME/Keyring](https://wiki.archlinux.org/title/GNOME/Keyring#PAM_step) in the Arch wiki. The login screen that the installer sets up does it |
 | No web browser | None is installed for you. For example: `sudo pacman -S firefox` |

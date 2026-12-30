@@ -191,6 +191,8 @@ def conf():
 def remember(**kv):
     c = {**conf(), **kv}
     os.makedirs(os.path.dirname(CONF), exist_ok=True)
+    if not conf() and os.path.exists(CONF):  # damaged: keep what is in it
+        shutil.copyfile(CONF, CONF + ".broken")
     with open(CONF + ".new", "w", encoding="utf-8") as f:
         json.dump(c, f, indent=2, ensure_ascii=False)
     os.replace(CONF + ".new", CONF)

@@ -22,5 +22,7 @@ check "lua syntax" lua_syntax
 check "json syntax" json_syntax
 check "no keys" no_secrets
 check "no personal paths" no_home
+check "installer: list of files" python3 ubuntu/tests/files-test.py
+check "installer: report" python3 tests/report-test.py
 bash home/.config/nexusos/tests/run.sh home/.config/quickshell || bad=1
 [ $bad = 0 ] && echo "checks passed" || { echo "checks failed"; exit 1; }

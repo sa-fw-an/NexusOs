@@ -21,6 +21,7 @@ QtObject {
     Component.onCompleted: root.ask()
     function ask(): void {
         if (!root.live || root.key === root.askedKey) return;
+        limit.stop();
         root.askedKey = root.key;
         root.lines = [];
         root.index = -1;
@@ -28,7 +29,8 @@ QtObject {
         root.status = "loading";
         const asked = root.key, request = new XMLHttpRequest();
         request.onreadystatechange = () => {
-            if (request.readyState !== XMLHttpRequest.DONE || asked !== root?.askedKey) return;
+            if (request.readyState !== XMLHttpRequest.DONE || asked !== root?.askedKey || root.status !== "loading") return;
+            limit.stop();
             let found = [];
             try {
                 const all = JSON.parse(request.responseText), length = root.player?.length ?? 0;
@@ -42,7 +44,9 @@ QtObject {
         };
         request.open("GET", `https://lrclib.net/api/search?track_name=${encodeURIComponent(root.title)}&artist_name=${encodeURIComponent(root.artist)}`);
         request.send();
+        limit.restart();
     }
+    readonly property Timer limit: Timer { interval: 20000; onTriggered: if (root.status === "loading") root.status = "none" } // an answer that never comes
     function parse(text: string): var {
         const out = [];
         for (const row of text.split("\n")) {

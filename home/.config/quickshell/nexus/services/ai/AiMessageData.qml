@@ -21,5 +21,8 @@ QtObject {
     property string functionResponse
     property bool functionPending: false
     property bool visibleToUser: true
+    property bool saved: true // false: only shown, not written to a chat file
+    property var request: null // what the model asks to do, as it is shown and as it is done: { name, title, text, note, command | key, value }
+    property string requestState // waiting | allowed | refused
     property var extra: ({}) // fields of a saved chat that this version does not know: saved again as they were
 }

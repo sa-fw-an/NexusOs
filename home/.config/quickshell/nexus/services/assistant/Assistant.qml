@@ -483,12 +483,16 @@ Singleton {
         root.settleText();
         const call = params.toolCall ?? {}, input = call.rawInput ?? {};
         const content = (call.content ?? []).map(c => c.type === "diff" ? `${c.path}\n${c.newText}` : c.content?.text ?? "").filter(t => t).join("\n");
-        const command = typeof input.command === "string" ? input.command : Array.isArray(input.command) ? input.command.join(" ") : "";
+        // the words of a list are told apart: "a b" is not a b
+        const command = typeof input.command === "string" ? input.command : Array.isArray(input.command) ? input.command.map(w => /^[\w@%+=:,.\/-]+$/.test(w) ? w : JSON.stringify(w)).join(" ") : "";
+        // what else belongs to the request (folder, environment, limits) is shown as well
+        const rest = Object.keys(input).filter(k => k !== "command" && k !== "description" && input[k] !== null && input[k] !== "");
         const hidden = root.agent.hideOptions ?? [];
         const options = (params.options ?? []).filter(o => !hidden.includes(o.optionId));
-        const raw = root.plain(command || content || call.title || JSON.stringify(input, null, 2));
+        const asked = StringUtils.visible(command || content || call.title || JSON.stringify(input, null, 2));
+        const raw = command ? [asked, ...rest.map(k => StringUtils.visible(`${k}: ${JSON.stringify(input[k])}`))].join("\n") : asked;
         // plain words from the config; what the agent really asked is always shown under them
-        const words = (root.agent.approvals ?? []).find(a => root.matches(a.match, raw));
+        const words = (root.agent.approvals ?? []).find(a => root.matches(a.match, asked));
         root.stage = "";
         root.add("approval", {
             messageId: call.toolCallId ?? "", requestId: requestId, status: "waiting", detail: raw,

@@ -19,11 +19,12 @@ ask()  { local r; [ -t 0 ] || return 1; read -rp "$1 [y/N] " r; [[ $r =~ ^[Yy] ]
 os()   { ( . "${NEXUS_OS_RELEASE:-/etc/os-release}"; eval "echo \"\${$1:-}\"" ); }
 
 # ---- choices
-read_choices() { # FILE: lines "name=yes" or "name=no"; read as text, never executed
+read_choices() { # FILE [own]: lines "name=yes" or "name=no"; read as text, never executed. own: our notes, which another version may have written or a full disk cut off: what is unknown keeps its default
     local l k v
     while IFS= read -r l || [ -n "$l" ]; do
         l=${l%%#*}; l=${l//[[:space:]]/}; [ -n "$l" ] || continue
         k=${l%%=*} v=${l#*=}
+        if [ "${2:-}" = own ]; then [ -n "$k" ] && [ -n "${C[$k]:-}" ] && [[ $v =~ ^(yes|no)$ ]] || continue; fi
         [ -n "$k" ] && [ -n "${C[$k]:-}" ] && [[ $v =~ ^(yes|no)$ ]] || die "$1: '$l' is not a known choice (name=yes or name=no)."
         C[$k]=$v
     done < "$1"
@@ -62,7 +63,7 @@ fetch() { # NAME: download it if needed, print the path of the verified file
     IFS=$'\t' read -r n v s u < <(cat "${DOWNLOADS[@]}" | awk -F'\t' -v n="$1" '$1 == n')
     f="$DL/$n-$v"
     if ! echo "$s  $f" | sha256sum -c --status >/dev/null 2>&1; then
-        mkdir -p "$DL"; curl -fsSL --proto '=https' --retry 6 --retry-delay 3 --retry-all-errors -o "$f.part" "$u" >&2 || return 1
+        mkdir -p "$DL"; curl -fsSL --proto '=https' --connect-timeout 15 --speed-limit 1000 --speed-time 60 --max-filesize 500M --retry 6 --retry-delay 3 --retry-all-errors -o "$f.part" "$u" >&2 || return 1
         echo "$s  $f.part" | sha256sum -c --status >/dev/null 2>&1 || { rm -f "$f.part"; echo "  $n: wrong sha256, refused" >&2; return 1; }
         mv "$f.part" "$f"
     fi
@@ -113,7 +114,7 @@ setup_wallpapers() { # the picture of each desktop setup; without internet the s
         to="$dir/${f##*/}"
         if [ -e "$to" ] || [ -L "$to" ]; then had=$((had + 1)); continue; fi
         newdir "$dir"; own "$to"
-        if curl -fsL --proto '=https' --connect-timeout 10 --retry 2 -o "$to.part" "$COLLECTION/$f" && echo "$sum  $to.part" | sha256sum -c --status >/dev/null 2>&1
+        if curl -fsL --proto '=https' --connect-timeout 10 --speed-limit 1000 --speed-time 60 --max-filesize 100M --retry 2 -o "$to.part" "$COLLECTION/$f" && echo "$sum  $to.part" | sha256sum -c --status >/dev/null 2>&1
         then mv "$to.part" "$to"; n=$((n + 1)); else rm -f "$to.part"; lost=$((lost + 1)); fi
     done < <(python3 -I - "$HOME/.config/quickshell/nexus/setups" <<'PY'
 import json, pathlib, sys
@@ -152,6 +153,27 @@ gtk3_colours() { # the colours of GTK 3 programs, as a theme (nexus-gtk3.py); wi
         "'adw-gtk3"*|"'NexusOS"*|"'HighContrast"*) python3 "$HOME/.config/nexusos/theme/nexus-gtk3.py" ;;
         *) env -u DBUS_SESSION_BUS_ADDRESS python3 "$HOME/.config/nexusos/theme/nexus-gtk3.py" ;;
     esac || echo "  the colours of GTK 3 programs were not set; they are at the next change of wallpaper or light and dark"
+}
+problems() { # what doctor finds besides missing parts; prints it, true = something was found
+    local out v; out=$(python3 -I "$FILES" check "$HOME" "$STATE" 2>&1) || true
+    v=$("$HOME/.local/bin/nexus-pkg" version hyprland 2>/dev/null) || v=""
+    if [ -n "$v" ] && [ -s "$PL/.built-for" ] && [ "$(cat "$PL/.built-for")" != "$v" ]; then
+        out+="${out:+$'\n'}the plugins (title bars, snapping) were built for Hyprland $(cat "$PL/.built-for"), $v is installed: run nexus-update"; fi
+    [ -n "$out" ] || return 1
+    printf '%s\n' "$out" | sed 's/^/  problem: /'
+}
+plugin_sources() { (cd "$HOME/src/nexus-hyprplugins" 2>/dev/null && find . -type f ! -name '*.so' ! -name '*.o' -exec sha256sum {} + | sort) || true; }
+go_back() { # the files of the version before the last update; no download, no packages
+    local flag=() was
+    [ -d "$STATE" ] || die "NexusOS is not installed here ($STATE is missing)."
+    [ "$dry" = 0 ] || flag=(--dry-run)
+    say "Going back to the version before the last update"
+    was=$(plugin_sources)
+    python3 -I "$FILES" back "$HOME" "$STATE" "${flag[@]}" || exit 1
+    [ "$dry" = 0 ] || { say "Dry run: nothing was changed"; return 0; }
+    if [ "${C[plugins]}" = yes ] && [ "$was" != "$(plugin_sources)" ]; then mkdir -p "$DL"; say "Building the Hyprland plugins"; build_plugins; fi
+    systemctl --user daemon-reload 2>/dev/null || true
+    say "Done. Log out and in again. The same command brings the newer version back, and so does the next update."
 }
 remove_files() { # everything in the home folder; NEXUS_SAVED is where your own things go
     local s k v f moved=0 flag=()

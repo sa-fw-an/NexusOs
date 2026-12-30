@@ -34,11 +34,11 @@ GCloudApi {
         var seq = [];
         seq.push([ //
             "bash", "-c", //
-            `curl -sL -X POST \
--H @<(printf 'Authorization: Bearer %s\\n' '${GoogleCloud.token}') \
+            `curl -sL --connect-timeout 10 --max-time 60 -X POST \
+-H @<(printf 'Authorization: Bearer %s\\n' "$GCLOUD_TOKEN") \
 -H "x-goog-user-project: ${GoogleCloud.projectId}" \
 -H "Content-Type: application/json" \
--d '${StringUtils.shellSingleQuoteEscape(JSON.stringify(payload))}' \
+--data-binary @<(printf %s "$PAYLOAD") \
 "https://translation.googleapis.com/v3/projects/${GoogleCloud.projectId}:translateText"`
         ]);
 
@@ -46,6 +46,7 @@ GCloudApi {
             root.handleApiOutput(out);
         }));
 
+        multiproc.environment = ({ GCLOUD_TOKEN: GoogleCloud.token, PAYLOAD: JSON.stringify(payload) }); // not as arguments: every user can read those
         multiproc.runSequence(seq);
     }
 

@@ -125,7 +125,7 @@ Singleton {
                 try {
                     const d = JSON.parse(text);
                     root.hostname = d.host;
-                    if (d.iface !== root.iface) root._prevNet = null;
+                    if (d.iface !== root.iface) { root._prevNet = null; root.rateReady = false; }
                     root.iface = d.iface;
                     root.ip = d.ip;
                     root.cloudflared = d.cloudflared;
@@ -146,11 +146,12 @@ Singleton {
     // ---- network speeds (in-process, no fork)
     FileView { id: netDev; path: "/proc/net/dev"; blockAllReads: true } // else text() is the reading before reload()
     Timer {
-        interval: 5000
+        interval: root.rateReady ? 5000 : 1000
         repeat: true
         running: root.netActive
-        triggeredOnStart: true // the first sample at once, so the first rate is 5 s away
-        onRunningChanged: if (!running) { root._prevNet = null; root.rxRate = 0; root.txRate = 0; root.rateReady = false; }
+        triggeredOnStart: true
+        // a short pause (the Dashboard or a window over the widgets) keeps the last sample: the next one gives the average since then
+        onRunningChanged: if (running && !(Date.now() - (root._prevNet?.t ?? 0) < 60000)) { root._prevNet = null; root.rateReady = false; }
         onTriggered: {
             if (!root.iface) return;
             netDev.reload();
@@ -162,6 +163,7 @@ Singleton {
                 const p = root._prevNet;
                 if (p) {
                     const dt = (t - p.t) / 1000;
+                    if (dt >= 0 && dt < 0.5) return; // too short to say anything
                     if (dt > 0) {
                         root.rxRate = Math.max(0, (rx - p.rx) / dt);
                         root.txRate = Math.max(0, (tx - p.tx) / dt);

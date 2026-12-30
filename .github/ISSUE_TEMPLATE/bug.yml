@@ -25,8 +25,8 @@ body:
     validations:
       required: true
   - type: textarea
-    id: doctor
+    id: report
     attributes:
-      label: What does `./install.sh doctor` say?
-      description: Look through it first and remove what you do not want to show.
+      label: The report
+      description: "`./install.sh report` writes `~/nexusos-report-DATE.txt`: versions, hardware, what is missing, the last errors. It leaves out names, networks and keys, and sends nothing. Read it before you paste it here."
       render: text

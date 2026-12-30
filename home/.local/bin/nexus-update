@@ -104,13 +104,18 @@ if [ "$libinput_ours" = 1 ] && [ ! -e "$QUIRKS" ] && [ -d "$HOME/src/nexus-libin
     else : > "$LI_AGAIN"; warn "The touchpad driver could not be rebuilt (log: $LOGS/update-libinput.log). The standard one is in use; the next update tries again"; fi
 fi
 
-qs_failed=0
+qs_failed=0 qs_how="run nexus-build-quickshell in a terminal first"
 if [ -x "$HOME/.local/bin/nexus-build-quickshell" ] && ! "$HOME/.local/bin/nexus-build-quickshell" --if-needed; then
     warn "Quickshell could not be rebuilt: do not log out before 'nexus-build-quickshell' works"; qs_failed=1
+elif command -v qs >/dev/null && ! timeout 20 qs --version >"$LOGS/update-qs.log" 2>&1; then # it was built for the Qt from before the update
+    qs_failed=1 qs_how="install the Quickshell that fits the new Qt first, or the one from before out of /var/cache/pacman/pkg"
+    warn "Quickshell, which draws the desktop, does not start any more: $(tail -n 1 "$LOGS/update-qs.log")"
 fi
 
 say "Summary"
-if [ "$kern_before" != "$kern_after" ]; then
+if [ "$qs_failed" = 1 ]; then
+    warn "Do not log out or restart yet: $qs_how"
+elif [ "$kern_before" != "$kern_after" ]; then
     warn "Kernel $kern_before → $kern_after: restart the computer to use it (sudo reboot)"
 elif "$PKG" reboot-needed; then
     warn "The kernel was updated earlier: restart the computer to use it (sudo reboot)"
@@ -125,7 +130,7 @@ if [ "$rebuilt" = 1 ]; then ok "Plugins load at the next Hyprland start"; fi
 if [ "$gui" = 1 ]; then
     restart=""; { [ "$kern_before" != "$kern_after" ] || [ "$hypr_before" != "$hypr_after" ] || "$PKG" reboot-needed; } && restart="Restart the computer when it suits you, to use everything that is new."
     broken=(); [ "$failed" = 0 ] || broken+=("title bars and window snapping"); if [ "$libinput_ours" = 1 ] && [ -e "$LI_AGAIN" ]; then broken+=("the touchpad driver"); fi
-    if [ "$qs_failed" = 1 ]; then state "partial Do not log out or restart yet: run nexus-build-quickshell in a terminal first"; note dialog-warning "Do not log out or restart yet" "The update is installed, but Quickshell, which draws the desktop, could not be rebuilt. Run nexus-build-quickshell in a terminal first."
+    if [ "$qs_failed" = 1 ]; then state "partial Do not log out or restart yet: $qs_how"; note dialog-warning "Do not log out or restart yet" "The update is installed, but Quickshell, which draws the desktop, does not work with it. ${qs_how^}."
     elif [ ${#broken[@]} -gt 0 ]; then
         list=${broken[0]}; [ ${#broken[@]} = 1 ] || list+=" and ${broken[1]}"
         state "partial Not rebuilt: $list. The next update tries again."

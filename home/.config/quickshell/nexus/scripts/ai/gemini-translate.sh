@@ -5,6 +5,8 @@ if [[ -z "$1" ]]; then
     exit 1
 fi
 
+[ "$(jq -r '.policies.ai' "${XDG_CONFIG_HOME:-$HOME/.config}/nexusos/config.json" 2>/dev/null)" = 1 ] || { echo "Online AI is not allowed in Settings, Advanced" >&2; exit 1; }
+
 # Variables
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -56,11 +58,11 @@ fi
 notify-send "Translation started" "This takes about 2 minutes. You get a message when it is done." -a "$NOTIFICATION_APP_NAME"
 
 # Make the request
-response=$(curl "https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent" \
+response=$(curl --connect-timeout 10 --max-time 900 "https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent" \
 -H @<(printf 'x-goog-api-key: %s\n' "$API_KEY") \
 -H 'Content-Type: application/json' \
 -X POST \
--d "$payload" 2> /dev/null)
+--data-binary @- <<< "$payload" 2> /dev/null)
 
 # Write the result
 target="${TRANSLATIONS_TARGET_DIR}/${TARGET_LOCALE}.json"

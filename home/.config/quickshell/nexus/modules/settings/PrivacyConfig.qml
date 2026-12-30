@@ -50,10 +50,10 @@ SettingsPage {
         }
         CfgSwitch {
             title: Translation.tr("Lock when logging in")
-            // NexusOS signs in by itself at boot (greetd autologin): this switch is the only password at startup
+            // on a computer that signs in by itself (autologin) this switch is the only password at startup
             subtitle: Config.options.lock.launchOnStartup
-                ? Translation.tr("NexusOS signs in by itself at startup, then asks for your password here.")
-                : Translation.tr("Off: anyone who turns on the laptop gets your desktop without a password.")
+                ? Translation.tr("The desktop starts locked and asks for your password.")
+                : Translation.tr("Off: if this computer signs in by itself, anyone who turns it on gets your desktop without a password.")
             path: "lock.launchOnStartup"
         }
         CfgSwitch {

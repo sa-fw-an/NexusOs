@@ -3,7 +3,9 @@
 #   ./install.sh [install] [options]    install, or update after getting a new version of this folder
 #   ./install.sh update [options]       get the new version (git pull) and install it
 #   ./install.sh check                  can this computer run it? changes nothing
-#   ./install.sh doctor                 after installing: lists what is missing
+#   ./install.sh back [--dry-run]       the version before the last update again (files only, no packages)
+#   ./install.sh doctor                 after installing: lists what is missing or wrong
+#   ./install.sh report                 write a file for a bug report, without personal data
 #   ./install.sh uninstall [--dry-run]  put your old files back
 # Options:
 #   --dry-run         only show what would happen
@@ -34,7 +36,7 @@ trap 'exit 130' INT TERM
 while [ $# -gt 0 ]; do case "$1" in
     --dry-run) dry=1 ;; --yes|-y) yes=1 ;; --login-manager) o_lm=1 ;;
     --preset) [ -f "${2:-}" ] || die "--preset needs a file."; preset=$2; shift ;;
-    install|update|check|doctor|uninstall) action=$1 ;;
+    install|update|back|check|doctor|report|uninstall) action=$1 ;;
     -h|--help) sed -n '2,/^set -/{/^set -/d;s/^# \{0,1\}//;p}' "$0"; exit 0 ;;
     *) echo "unknown option: $1 (see --help)" >&2; exit 64 ;;
 esac; shift; done
@@ -96,11 +98,14 @@ doctor() {
     fi
     if ! command -v nmcli >/dev/null; then echo "  note: NetworkManager is not installed, so the Wi-Fi and network panels stay empty. This installer does not change networking."; fi
     if [ "${C[bluetooth]}" = yes ] && ! systemctl -q is-enabled bluetooth 2>/dev/null; then echo "  note: Bluetooth is off. To turn it on: sudo systemctl enable --now bluetooth"; fi
+    if problems; then bad=1; fi
     [ $bad = 1 ] || echo "  nothing is missing"
     return $bad
 }
-if [ "$action" != check ] && [ -s "$STATE/choices" ]; then read_choices "$STATE/choices"; C[login_manager]=no; fi
+if [ "$action" != check ] && [ -s "$STATE/choices" ]; then read_choices "$STATE/choices" own; C[login_manager]=no; fi
 if [ "$action" = doctor ]; then say "Looking for missing parts"; if doctor; then exit 0; else exit 1; fi; fi
+if [ "$action" = back ]; then go_back; exit 0; fi
+if [ "$action" = report ]; then f=$({ doctor || true; } 2>&1 | python3 -I "$D/lib/report.py" "$D") || exit 1; echo "The report is in $f"; echo "It is meant to hold no personal data. Read it before you send it."; exit 0; fi
 
 if [ "$action" = update ]; then
     git -C "$D" ls-files --error-unmatch install.sh >/dev/null 2>&1 || die "$D is not a git clone. Get the new version yourself, then run ./install.sh in it."

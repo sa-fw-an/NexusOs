@@ -54,6 +54,14 @@ m="... the plugins are marked as built for this Hyprland"; ok test "$(cat .local
 m="... the backup is still the first one"; ok test "$(cat .local/state/nexusos-installer/backup/.config/hypr/hyprland.lua)" = "-- mine"
 $I --yes < /dev/null > $T/i3.log 2>&1; m="install again: nothing to add"; ok grep -q 'packages: nothing to add' $T/i3.log; grep '^files:' $T/i3.log
 $I doctor > $T/doc.log 2>&1; m="doctor: exit 0"; ok test $? = 0
+$I back > $T/bk.log 2>&1; rc=$?; m="back: the version before, my change kept"
+ok test $rc = 0 -a "$(tail -1 .config/hypr/hypridle.conf)" != "# new" -a "$(tail -1 .config/hypr/custom/general.lua)" = "-- my change"; [ $rc = 0 ] || tail $T/bk.log
+$I back > $T/bk.log 2>&1; rc=$?; m="back once more: the newer version again"; ok test $rc = 0 -a "$(tail -1 .config/hypr/hypridle.conf)" = "# new"
+echo 'something_newer=yes' >> .local/state/nexusos-installer/choices; $I doctor > $T/doc.log 2>&1; m="notes with a choice this version does not know: still works"; ok test $? = 0
+for bad_list in '{"files' ''; do printf %s "$bad_list" > .local/state/nexusos-installer/manifest.json; $I doctor > $T/doc.log 2>&1; rc=$?; m="a damaged list of files: doctor says so"; ok test $rc = 1 -a "$(grep -c 'problem:.*list of files is damaged' $T/doc.log)" = 1
+    $I --yes < /dev/null > $T/i4.log 2>&1; rc=$?; m="... installing again repairs it"; ok test $rc = 0 -a "$(cat .local/state/nexusos-installer/backup/.config/hypr/hyprland.lua)" = "-- mine"; done
+$I report > $T/rep.log 2>&1; rc=$?; f=$(sed -n 's/^The report is in //p' $T/rep.log); m="report: says where it is, only I can read it, my name is not in it"
+ok test $rc = 0 -a "$(stat -c %a "$f")" = 600 -a "$(grep -c '^hyprland: ' "$f")" = 1 -a "$(grep -cw ada "$f")" = 0; cp "$f" $T/report.txt; rm -f "$f"
 rm .local/state/quickshell/user/generated/colors.json; $I doctor > $T/doc.log 2>&1; rc=$?; m="doctor names a missing part"; ok test $rc = 1 -a "$(grep -c 'missing:.*colors.json' $T/doc.log)" = 1
 [ "${KEEP:-0}" = 1 ] && exit $bad
 

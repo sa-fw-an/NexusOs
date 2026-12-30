@@ -98,8 +98,8 @@ notify-send -a Updates -i system-software-update -h string:x-nexus-settings:Upda
         environment: ({ NEXUS_FRESH: checkUpdatesProc.fresh ? "1" : "" })
         onExited: checkUpdatesProc.fresh = false
         // NexusOS: a shell reload re-ran checkupdates (network + pacman db copy) every time; reuse a result
-        // younger than 10 min from ~/.cache/nexus/updates-count (the periodic timer is >= that interval).
-        command: ["bash", "-c", "f=\"${XDG_CACHE_HOME:-$HOME/.cache}/nexus/updates-count\"; if [ -z \"$NEXUS_FRESH\" ] && [ -s \"$f\" ] && [ $(( $(date +%s) - $(stat -c %Y \"$f\") )) -lt 600 ]; then cat \"$f\"; else mkdir -p \"${f%/*}\"; out=$(\"$HOME/.local/bin/nexus-pkg\" updates); rc=$?; if [ $rc -eq 1 ]; then cat \"$f\" 2>/dev/null; exit 1; fi; n=$(printf '%s' \"$out\" | grep -c .); echo \"$n\" > \"$f.tmp\" && mv \"$f.tmp\" \"$f\"; echo \"$n\"; fi"]
+        // younger than 10 min (and not from the future: the clock may have been set back) from ~/.cache/nexus/updates-count (the periodic timer is >= that interval).
+        command: ["bash", "-c", "f=\"${XDG_CACHE_HOME:-$HOME/.cache}/nexus/updates-count\"; if [ -z \"$NEXUS_FRESH\" ] && [ -s \"$f\" ] && age=$(( $(date +%s) - $(stat -c %Y \"$f\") )) && [ $age -ge 0 ] && [ $age -lt 600 ]; then cat \"$f\"; else mkdir -p \"${f%/*}\"; out=$(\"$HOME/.local/bin/nexus-pkg\" updates); rc=$?; if [ $rc -eq 1 ]; then cat \"$f\" 2>/dev/null; exit 1; fi; n=$(printf '%s' \"$out\" | grep -c .); echo \"$n\" > \"$f.tmp\" && mv \"$f.tmp\" \"$f\"; echo \"$n\"; fi"]
         // offline / db lock (checkupdates exit 1): the last count stays, not "0 updates"
         stdout: StdioCollector {
             onStreamFinished: {

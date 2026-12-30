@@ -215,7 +215,7 @@ ApiStrategy {
 
         // Initial resumable request defining metadata.
         // The upload url is in the response headers: dump them to a file.
-        content += 'curl "https://generativelanguage.googleapis.com/upload/v1beta/files"'
+        content += 'curl --connect-timeout 15 --max-time 60 "https://generativelanguage.googleapis.com/upload/v1beta/files"'
             + ` -H @<(printf 'x-goog-api-key: %s\\n' "\$${apiKeyEnvVarName}")`
             + ' -D $tmp_header_file'
             + ' -H "X-Goog-Upload-Protocol: resumable"'
@@ -231,7 +231,7 @@ ApiStrategy {
         content += 'rm "${tmp_header_file}"\n';
 
         // Upload the actual file
-        content += 'curl "${upload_url}"'
+        content += 'curl --connect-timeout 15 --speed-limit 100 --speed-time 60 "${upload_url}"'
             + ` -H @<(printf 'x-goog-api-key: %s\\n' "\$${apiKeyEnvVarName}")`
             + ' -H "Content-Length: ${NUM_BYTES}"'
             + ' -H "X-Goog-Upload-Offset: 0"'

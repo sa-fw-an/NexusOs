@@ -98,8 +98,8 @@ function NXTILE.save()
     os.execute("mkdir -p '" .. FILE:match("^(.*)/"):gsub("'", "'\\''") .. "'")
     local f = io.open(FILE .. ".new", "w")
     if not f then return end
-    f:write(NXTILE.on and "tiling " or "floating ", NXTILE.style, "\n"); f:close()
-    os.rename(FILE .. ".new", FILE)
+    local ok = f:write(NXTILE.on and "tiling " or "floating ", NXTILE.style, "\n")
+    if f:close() and ok then os.rename(FILE .. ".new", FILE) else os.remove(FILE .. ".new") end -- a full disk: the old file stays
 end
 
 -- the layout, and a frame that shows the focused tile: without title bars nothing else would

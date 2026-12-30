@@ -3,7 +3,9 @@
 #   ./install-ubuntu.sh [install] [options]    install, or update after getting a new version of this folder
 #   ./install-ubuntu.sh update [options]       get the new version (git pull, if this folder is a git clone) and install it
 #   ./install-ubuntu.sh check                  can this computer run it? changes nothing
-#   ./install-ubuntu.sh doctor                 after installing: lists what is missing
+#   ./install-ubuntu.sh back [--dry-run]       the version before the last update again (files only, no packages)
+#   ./install-ubuntu.sh doctor                 after installing: lists what is missing or wrong
+#   ./install-ubuntu.sh report                 write a file for a bug report, without personal data
 #   ./install-ubuntu.sh uninstall [--dry-run]  put your old files back
 # Options:
 #   --dry-run         only show what would happen
@@ -45,11 +47,12 @@ say()  { printf '\n==> %s\n' "$*"; }
 die()  { printf '\nStopped: %s\n' "$*" >&2; exit 1; }
 run()  { if [ $dry = 1 ]; then printf '  would run: %s\n' "$*"; else "$@"; fi; }
 ask()  { local r; [ -t 0 ] || return 1; read -rp "$1 [y/N] " r; [[ $r =~ ^[Yy] ]]; }
-read_choices() { # FILE: lines "name=yes" or "name=no"; read as text, never executed
+read_choices() { # FILE [own]: lines "name=yes" or "name=no"; read as text, never executed. own: our notes, see ../lib/install.sh
     local l k v
     while IFS= read -r l || [ -n "$l" ]; do
         l=${l%%#*}; l=${l//[[:space:]]/}; [ -n "$l" ] || continue
         k=${l%%=*} v=${l#*=}
+        if [ "${2:-}" = own ]; then [ -n "$k" ] && [ -n "${C[$k]:-}" ] && [[ $v =~ ^(yes|no)$ ]] || continue; fi
         [ -n "$k" ] && [ -n "${C[$k]:-}" ] && [[ $v =~ ^(yes|no)$ ]] || die "$1: '$l' is not a known choice (name=yes or name=no; see preset.example)."
         C[$k]=$v
     done < "$1"
@@ -58,7 +61,7 @@ read_choices() { # FILE: lines "name=yes" or "name=no"; read as text, never exec
 while [ $# -gt 0 ]; do case "$1" in
     --dry-run) dry=1 ;; --yes|-y) yes=1 ;; --use-ppa) o_ppa=1 ;; --login-manager) o_lm=1 ;;
     --preset) [ -f "${2:-}" ] || die "--preset needs a file."; preset=$2; shift ;;
-    install|update|check|doctor|uninstall) action=$1 ;;
+    install|update|back|check|doctor|report|uninstall) action=$1 ;;
     -h|--help) sed -n '2,/^set -/{/^set -/d;s/^# \{0,1\}//;p}' "$0"; exit 0 ;;
     *) echo "unknown option: $1 (see --help)" >&2; exit 64 ;;
 esac; shift; done
@@ -191,6 +194,7 @@ if [ "$action" = uninstall ]; then
 fi
 
 # ------------------------------------------------------------------ doctor: what is missing?
+shared() { FILES="$D/lib/files.py"; . "$D/../lib/install.sh"; }      # in a subshell: what both installers do the same way
 nvidia() { local d; for d in "${NEXUS_PCI:-/sys/bus/pci/devices}"/*; do
     [ "$(cat "$d/vendor" 2>/dev/null)" = 0x10de ] && [[ $(cat "$d/class" 2>/dev/null) = 0x03* ]] && return 0; done; return 1; }
 doctor() {
@@ -214,11 +218,18 @@ doctor() {
         echo "  note: this computer has an NVIDIA card. Install the driver first with 'sudo ubuntu-drivers install' and restart;"
         echo "        this installer does not touch drivers."
     fi
+    if [ -e "$D/../lib/install.sh" ] && (shared; problems); then bad=1; fi
     [ $bad = 0 ] && echo "  nothing is missing"
     return $bad
 }
-if [ "$action" != check ] && [ -s "$STATE/choices" ]; then read_choices "$STATE/choices"; C[use_ppa]=no C[login_manager]=no; fi
+if [ "$action" != check ] && [ -s "$STATE/choices" ]; then read_choices "$STATE/choices" own; C[use_ppa]=no C[login_manager]=no; fi
 if [ "$action" = doctor ]; then say "Looking for missing parts"; doctor && exit 0 || exit 1; fi
+if [ "$action" = back ] || [ "$action" = report ]; then
+    [ -e "$D/../lib/install.sh" ] || die "this needs the whole NexusOS folder, not only ubuntu/."
+    if [ "$action" = back ]; then [ "$release" != 26.10 ] || C[plugins]=no; (shared; go_back); exit 0; fi
+    f=$({ doctor || true; } 2>&1 | python3 -I "$D/../lib/report.py" "$(dirname "$D")") || exit 1
+    echo "The report is in $f"; echo "It is meant to hold no personal data. Read it before you send it."; exit 0
+fi
 
 if [ "$action" = update ]; then
     if git -C "$D" ls-files --error-unmatch install-ubuntu.sh >/dev/null 2>&1; then      # not: a copy inside some other repository
@@ -392,7 +403,7 @@ if [ $dry = 0 ]; then for k in "${CHOICES[@]}"; do echo "$k=${C[$k]}"; done > "$
 fetch() { # name -> prints the path of the verified file
     local n v s u f; IFS=$'\t' read -r n v s u < <(grep -P "^\Q$1\E\t" "$D/packages/downloads.tsv"); f="$DL/$n-$v"
     if ! echo "$s  $f" | sha256sum -c --status >/dev/null 2>&1; then
-        mkdir -p "$DL"; curl -fsSL --proto '=https' --retry 6 --retry-delay 3 --retry-all-errors -o "$f.part" "$u" >&2 || return 1
+        mkdir -p "$DL"; curl -fsSL --proto '=https' --connect-timeout 15 --speed-limit 1000 --speed-time 60 --max-filesize 500M --retry 6 --retry-delay 3 --retry-all-errors -o "$f.part" "$u" >&2 || return 1
         echo "$s  $f.part" | sha256sum -c --status >/dev/null 2>&1 || { rm -f "$f.part"; echo "  $n: wrong sha256, refused" >&2; return 1; }
         mv "$f.part" "$f"
     fi
@@ -512,7 +523,7 @@ setup_wallpapers() { # the picture of each desktop setup; without internet the s
         to="$dir/${f##*/}"
         if [ -e "$to" ] || [ -L "$to" ]; then had=$((had + 1)); continue; fi
         newdir "$dir"; own "$to"
-        if curl -fsL --proto '=https' --connect-timeout 10 --retry 2 -o "$to.part" "$COLLECTION/$f" && echo "$sum  $to.part" | sha256sum -c --status >/dev/null 2>&1
+        if curl -fsL --proto '=https' --connect-timeout 10 --speed-limit 1000 --speed-time 60 --max-filesize 100M --retry 2 -o "$to.part" "$COLLECTION/$f" && echo "$sum  $to.part" | sha256sum -c --status >/dev/null 2>&1
         then mv "$to.part" "$to"; n=$((n + 1)); else rm -f "$to.part"; lost=$((lost + 1)); fi
     done < <(python3 -I - "$HOME/.config/quickshell/nexus/setups" <<'PY'
 import json, pathlib, sys

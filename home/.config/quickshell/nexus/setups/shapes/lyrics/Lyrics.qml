@@ -67,7 +67,7 @@ Singleton {
         root.status = "loading";
         root.askedAt = Date.now();
         fetcher.song = root.song;
-        fetcher.command = ["python3", Quickshell.shellPath("setups/shapes/lyrics/lyrics.py"),
+        fetcher.command = ["timeout", "60", "python3", Quickshell.shellPath("setups/shapes/lyrics/lyrics.py"),
             `${Quickshell.env("HOME")}/.cache/nexus/lyrics`, root.title, root.artist, String(Math.floor(root.player?.length ?? 0))];
         fetcher.running = true;
     }

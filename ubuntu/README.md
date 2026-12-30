@@ -42,7 +42,11 @@ The installer never touches disks, the boot loader, the kernel, drivers, SSH or 
 
     nexus-update                     # system packages, then plugins and Quickshell if they need it (also: Settings, Updates)
     ./install-ubuntu.sh update       # a new version of NexusOS (git pull, then installs it)
-    ./install-ubuntu.sh doctor       # lists what is missing
+    ./install-ubuntu.sh back         # the version before the last update again; files only, no download
+    ./install-ubuntu.sh doctor       # lists what is missing or wrong
+    ./install-ubuntu.sh report       # writes a file for a bug report, without personal data; read it before you send it
+
+An update that was stopped half way goes on when you run it again. After `back`, log out and in.
 
 After an upgrade to a newer Ubuntu release, run `./install-ubuntu.sh` once more.
 

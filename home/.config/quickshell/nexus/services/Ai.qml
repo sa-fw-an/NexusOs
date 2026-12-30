@@ -450,7 +450,7 @@ Singleton {
         promptLoader.reload();
     }
 
-    function addMessage(message, role) {
+    function addMessage(message, role, saved = true) {
         if (message.length === 0) return;
         const aiMessage = aiMessageComponent.createObject(root, {
             "role": role,
@@ -458,6 +458,7 @@ Singleton {
             "rawContent": message,
             "thinking": false,
             "done": true,
+            "saved": saved,
         });
         const id = idForMessage(aiMessage);
         root.messageIDs = [...root.messageIDs, id];
@@ -484,19 +485,23 @@ Singleton {
         return models[currentModelId];
     }
 
+    // on this computer: nothing is sent to anybody
+    function isLocal(model) {
+        return /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(model?.endpoint ?? "");
+    }
+    function onlineRefused(model) {
+        if (Config.options.policies.ai !== 2 || root.isLocal(model)) return false;
+        root.addMessage(Translation.tr("Online models disallowed\n\nControlled by `policies.ai` config option"), root.interfaceRole);
+        return true;
+    }
+
     function setModel(modelId, feedback = true, setPersistentState = true) {
         const wanted = (modelId || "").toLowerCase();
         modelId = modelList.find(m => m.toLowerCase() === wanted) ?? ""; // names keep their capitals (Qwen/Qwen3-32B)
         if (modelId !== "") {
             const model = models[modelId]
             // See if policy prevents online models
-            if (Config.options.policies.ai === 2 && !model.endpoint.includes("localhost")) {
-                root.addMessage(
-                    Translation.tr("Online models disallowed\n\nControlled by `policies.ai` config option"),
-                    root.interfaceRole
-                );
-                return;
-            }
+            if (root.onlineRefused(model)) return;
             if (setPersistentState) Persistent.states.ai.model = modelId;
             if (feedback) root.addMessage(Translation.tr("Model set to %1").arg(model.name), root.interfaceRole);
             if (model.requires_key) {
@@ -557,7 +562,7 @@ Singleton {
         if (model.requires_key) {
             const key = root.apiKeys[model.key_id];
             if (key) {
-                root.addMessage(Translation.tr("API key:\n\n```txt\n%1\n```").arg(key), Ai.interfaceRole);
+                root.addMessage(Translation.tr("API key:\n\n```txt\n%1\n```").arg(key), Ai.interfaceRole, false); // keys are kept in the keyring only
             } else {
                 root.addMessage(Translation.tr("No API key set for %1").arg(model.name), Ai.interfaceRole);
             }
@@ -581,6 +586,7 @@ Singleton {
 
     FileView {
         id: requesterScriptFile
+        blockWrites: true // the request starts right after: it must not run the one before
     }
 
     Process {
@@ -607,6 +613,7 @@ Singleton {
             requester.again = false;
             const model = models[currentModelId];
             if (!model) { root.sayModelMissing(); return; }
+            if (root.onlineRefused(model)) return; // also a model that was chosen earlier
 
             // Fetch API keys if needed
             if (model?.requires_key && !KeyringStorage.loaded) KeyringStorage.fetchKeyringData();
@@ -663,10 +670,10 @@ Singleton {
 
             /* Create command string */
             let scriptRequestContent = ""
-            scriptRequestContent += `curl --no-buffer "${endpoint}"`
+            scriptRequestContent += `curl --no-buffer --connect-timeout 15 --speed-limit 1 --speed-time 600 "${endpoint}"` // a model may think for minutes before the first word
                 + ` ${headerString}`
                 + (authHeader ? ` ${authHeader}` : "")
-                + ` --data '${CF.StringUtils.shellSingleQuoteEscape(JSON.stringify(data))}'`
+                + ` --data-binary @<(printf %s '${CF.StringUtils.shellSingleQuoteEscape(JSON.stringify(data))}')` // not as an argument: every user can read those, and 128 KB is their limit
                 + "\n"
             
             /* Send the request */
@@ -687,7 +694,11 @@ Singleton {
                 try {
                     const result = requester.currentStrategy.parseResponseLine(data, requester.message);
 
-                    if (result.functionCall) {
+                    if (result.functionCall && requester.message.requestState === "waiting") { // the question on screen stays what it is
+                        const more = "\n\n" + Translation.tr("Only one request at a time: this one was not done.") + "\n";
+                        requester.message.rawContent += more;
+                        requester.message.content += more;
+                    } else if (result.functionCall) {
                         requester.message.functionCall = result.functionCall;
                         root.handleFunctionCall(result.functionCall.name, result.functionCall.args, requester.message);
                     }
@@ -770,24 +781,48 @@ Singleton {
         root.messageByID[id] = aiMessage;
     }
 
+    // Nothing the model asks for is done before the user allowed it. The request is kept apart from the text of the answer:
+    // AiRequest.qml shows it, and exactly that is done.
+    function askUser(message: AiMessageData, request) {
+        message.request = request;
+        message.requestState = "waiting";
+        message.functionPending = true;
+    }
+
     function rejectCommand(message: AiMessageData) {
         if (!message.functionPending) return;
         message.functionPending = false; // User decided, no more "thinking"
-        addFunctionOutputMessage(message.functionName, Translation.tr("Command rejected by user"))
+        message.requestState = "refused";
+        addFunctionOutputMessage(message.request.name, Translation.tr("Command rejected by user"))
     }
 
     function approveCommand(message: AiMessageData) {
         if (!message.functionPending || commandExecutionProc.running) return; // one at a time: its output goes to its own message
+        const request = message.request;
         message.functionPending = false; // User decided, no more "thinking"
+        message.requestState = "allowed";
 
-        const responseMessage = createFunctionOutputMessage(message.functionName, "", false);
+        if (request.name === "get_shell_config") {
+            addFunctionOutputMessage(request.name, JSON.stringify(CF.ObjectUtils.toPlainObject(Config.options)));
+            requester.makeRequest();
+            return;
+        }
+        if (request.name === "set_shell_config") {
+            let answer = Translation.tr("%1 is set to %2").arg(request.key).arg(request.value);
+            try { Config.setNestedValue(request.key, request.value); } catch (e) { answer = `${e}`; }
+            addFunctionOutputMessage(request.name, answer);
+            requester.makeRequest();
+            return;
+        }
+
+        const responseMessage = createFunctionOutputMessage(request.name, "", false);
         const id = idForMessage(responseMessage);
         root.messageIDs = [...root.messageIDs, id];
         root.messageByID[id] = responseMessage;
 
         commandExecutionProc.message = responseMessage;
         commandExecutionProc.baseMessageContent = responseMessage.content;
-        commandExecutionProc.shellCommand = message.functionCall.args.command;
+        commandExecutionProc.shellCommand = request.command;
         commandExecutionProc.running = true; // Start the command execution
     }
 
@@ -824,28 +859,36 @@ Singleton {
             addFunctionOutputMessage(name, Translation.tr("Switched to search mode. Continue with the user's request."))
             requester.makeRequest();
         } else if (name === "get_shell_config") {
-            const configJson = CF.ObjectUtils.toPlainObject(Config.options)
-            addFunctionOutputMessage(name, JSON.stringify(configJson));
-            requester.makeRequest();
+            const model = root.models[message.model];
+            if (root.isLocal(model)) {
+                addFunctionOutputMessage(name, JSON.stringify(CF.ObjectUtils.toPlainObject(Config.options)));
+                requester.makeRequest();
+                return;
+            }
+            askUser(message, { name: name, title: Translation.tr("Read all desktop settings?"), text: "",
+                note: Translation.tr("They are sent to the online service of %1.").arg(model?.name ?? message.model) });
         } else if (name === "set_shell_config") {
-            if (!args.key || !args.value) {
+            if (typeof args?.key !== "string" || args.key === "" || args.value === undefined || args.value === null) {
                 addFunctionOutputMessage(name, Translation.tr("Invalid arguments. Must provide `key` and `value`."));
                 return;
             }
-            const key = args.key;
-            const value = args.value;
-            Config.setNestedValue(key, value);
-            addFunctionOutputMessage(name, Translation.tr("%1 is set to %2").arg(key).arg(value));
-            requester.makeRequest();
+            const value = typeof args.value === "object" ? JSON.stringify(args.value) : args.value;
+            const now = args.key.split(".").reduce((o, k) => o?.[k], Config.options);
+            if (now === undefined) {
+                addFunctionOutputMessage(name, Translation.tr("There is no setting with the name %1.").arg(args.key));
+                requester.makeRequest();
+                return;
+            }
+            askUser(message, { name: name, title: Translation.tr("Change this setting?"), key: args.key, value: value, note: "",
+                text: `${args.key}\n${Translation.tr("Now: %1").arg(JSON.stringify(now))}\n${Translation.tr("New: %1").arg(typeof value === "string" ? value : JSON.stringify(value))}` });
         } else if (name === "run_shell_command") {
-            if (!args.command || args.command.length === 0) {
+            if (typeof args?.command !== "string" || args.command.trim().length === 0) {
                 addFunctionOutputMessage(name, Translation.tr("Invalid arguments. Must provide `command`."));
                 return;
             }
-            const contentToAppend = `\n\n**Command execution request**\n\n\`\`\`command\n${args.command}\n\`\`\``;
-            message.rawContent += contentToAppend;
-            message.content += contentToAppend;
-            message.functionPending = true; // Use thinking to indicate the command is waiting for approval
+            const model = root.models[message.model];
+            askUser(message, { name: name, title: Translation.tr("Run this command?"), text: args.command, command: args.command,
+                note: root.isLocal(model) ? "" : Translation.tr("What it prints is sent to the online service of %1.").arg(model?.name ?? message.model) });
         }
         else root.addMessage(Translation.tr("Unknown function call: %1").arg(name), "assistant");
     }
@@ -870,7 +913,7 @@ Singleton {
     }
 
     function chatToJson() {
-        return root.messageIDs.map(id => {
+        return root.messageIDs.filter(id => root.messageByID[id].saved).map(id => {
             const message = root.messageByID[id]
             return Object.assign({
                 "role": message.role,

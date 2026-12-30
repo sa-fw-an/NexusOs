@@ -36,7 +36,7 @@ Singleton {
         const cleanup = `rm -f '${StringUtils.shellSingleQuoteEscape(screenshotPath)}'`
         const slurpRegion = `${rx},${ry} ${rw}x${rh}`
         const uploadAndGetUrl = (filePath) => {
-            return `curl -sF files[]=@'${StringUtils.shellSingleQuoteEscape(filePath)}' ${root.fileUploadApiEndpoint} | jq -r '.files[0].url'`
+            return `curl -s --connect-timeout 10 --speed-limit 100 --speed-time 30 -F files[]=@'${StringUtils.shellSingleQuoteEscape(filePath)}' ${root.fileUploadApiEndpoint} | jq -r '.files[0].url // empty'`
         }
         const annotationCommand = `${Config.options.regionSelector.annotation.useSatty ? "satty" : "swappy"} -f -`;
         switch (action) {
@@ -68,7 +68,8 @@ Singleton {
                         + `|| notify-send -a 'Google Lens' 'Image search failed' 'Could not prepare the screenshot for Google Lens'; `
                         + `${cleanup}`]
                 }
-                return ["bash", "-c", `${cropInPlace} && xdg-open "${root.imageSearchEngineBaseUrl}$(${uploadAndGetUrl(screenshotPath)})" && ${cleanup}`]
+                return ["bash", "-c", `${cropInPlace} && u=$(${uploadAndGetUrl(screenshotPath)}) && [ -n "$u" ] && xdg-open "${root.imageSearchEngineBaseUrl}$u" `
+                    + `|| "$HOME/.local/bin/nexus-do" --say "Image search failed" "The picture could not be uploaded. Check the connection."; ${cleanup}`]
             case ScreenshotAction.Action.CharRecognition:
                 // an area with no text (or tesseract failing) put an empty string on the clipboard with no
                 // word, and a failure left the crop behind in /tmp. Now: copy only real text, say so otherwise, always clean up.

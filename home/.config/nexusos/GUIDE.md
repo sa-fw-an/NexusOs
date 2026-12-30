@@ -325,6 +325,8 @@ The middle of the bar comes alive when something happens. Volume, brightness, ch
 ### Assistant
 <kbd>Super+O</kbd> opens a chat with an AI program that runs on this computer. You need to set one up first; until then the key opens the Dashboard. **Settings › Advanced** has another chat, with a model on this computer or online ones with your own key: turn on *AI features* and *Left sidebar*.
 
+The AI chat in the left sidebar (if you turned that sidebar on) shows you exactly which command it wants to run or which setting it wants to change, and waits for your yes.
+
 ---
 
 ## Dashboard <!-- icon: space_dashboard -->
@@ -604,6 +606,7 @@ The bar shows how many updates wait. Press **Update now** in **Settings › Upda
 - **A file:** right-click its folder in Files and choose **Previous versions**.
 - **Settings of the desktop:** a damaged file is repaired from the last good copy by itself, and a message tells you.
 - **Notes, tasks or pins:** older copies are in the folder `~/.local/state/nexus/good`.
+- **NexusOS after a bad update of it:** `./install.sh back` in the folder you installed from. The version before returns, your own changes stay.
 - **The whole system after a bad update:** **Settings › Recovery** shows the saved states and the steps to go back. It only shows them; nothing starts by itself.
 
 These copies are on the same disk. Keep a real backup on another one.
@@ -623,7 +626,9 @@ Everything here can also be done with the mouse, except where it says so.
 | `nexus-open FILE` | Opens a file, or offers a program for it. |
 | `nexus-config-set --reset` | Puts all settings of the desktop back to the start, after it has kept a copy. Only here. |
 | `nexus-config-set --restore FILE` | Brings such a copy back. Only here. |
-| `./install.sh doctor` | In the folder you installed from: tells you which parts are missing. Only here. |
+| `./install.sh doctor` | In the folder you installed from: tells you which parts are missing or broken. Only here. |
+| `./install.sh back` | The same folder: puts back the version of NexusOS from before the last update. Then log out and in. Only here. |
+| `./install.sh report` | The same folder: writes a file for a bug report, without personal data, and says where it is. Only here. |
 
 ### Remove an extra (Arch)
 - The quick look in Files: `sudo pacman -Rns sushi`

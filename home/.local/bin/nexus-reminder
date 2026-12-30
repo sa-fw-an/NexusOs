@@ -31,8 +31,10 @@ def load(i):
     try:
         r = json.loads(path(i).read_text())
         return {"id": i, "at": int(r["at"]), "text": str(r["text"])}
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
+    except FileNotFoundError:
+        return None  # cancelled
+    except (OSError, ValueError, KeyError, TypeError):  # damaged: its name still says when
+        return {"id": i, "at": int(i.split("-")[0]), "text": "Reminder (its text could not be read)"}
 
 
 def pending():
@@ -71,7 +73,10 @@ def add(when, text):
     tmp = DIR / f".{r['id']}"
     try:
         DIR.mkdir(parents=True, exist_ok=True)
-        tmp.write_text(json.dumps(r, ensure_ascii=False))
+        with open(tmp, "w") as f:
+            json.dump(r, f, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())  # else it may be empty after a power cut
         tmp.rename(path(r["id"]))
     except OSError as e:
         tmp.unlink(missing_ok=True)
@@ -120,7 +125,7 @@ match sys.argv[1:]:
     case ["restore"]:
         for r in pending():
             u = f"nexus-reminder-{r['id']}"
-            if subprocess.run(["systemctl", "--user", "--quiet", "is-active", f"{u}.timer", f"{u}.service"]).returncode:
-                arm(r)
+            if subprocess.run(["systemctl", "--user", "--quiet", "is-active", f"{u}.timer", f"{u}.service"]).returncode and not arm(r):
+                notify("Couldn't set the reminder", f"{clock(r['at'])}: {r['text']}", "-u", "critical", "-t", "0")
     case _:
         sys.exit(__doc__)

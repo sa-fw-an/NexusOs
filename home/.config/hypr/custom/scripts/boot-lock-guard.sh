@@ -12,7 +12,10 @@ end_splash() {
     pkill -x -u "$USER" swaybg   # static first-frame copy of the splash (custom/env.lua)
 }
 # jq instead of a python3 start-up during the login burst; poll every 0.5 s (each poll starts a qs IPC client)
-if [ "$(jq -r '.lock.launchOnStartup' "$cfg" 2>/dev/null)" != true ]; then
+# A damaged settings file is no "off": the last good copy counts (the shell takes that one, too), and without one it locks.
+wanted() { jq -er '.lock.launchOnStartup // false | tostring' "$1" 2>/dev/null; }
+want=$(wanted "$cfg") || want=$(wanted "${XDG_STATE_HOME:-$HOME/.local/state}/nexus/good/config_nexusos_config.json") || { want=false; [ ! -e "$cfg" ] || want=true; }
+if [ "$want" != true ]; then
     sleep 2; end_splash; exit 0
 fi
 for _ in $(seq 1 40); do

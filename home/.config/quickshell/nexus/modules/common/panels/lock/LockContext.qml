@@ -349,7 +349,7 @@ Scope {
         // NexusOS: at shell start/reload reuse a positive result younger than 10 min (~/.cache/nexus/fprint-list)
         // instead of waking fprintd on every reload; locking and retries always ask fprintd.
         command: ["bash", "-c", (root.fingerprintCheckCached
-            ? "f=\"${XDG_CACHE_HOME:-$HOME/.cache}/nexus/fprint-list\"; if [ -s \"$f\" ] && [ $(( $(date +%s) - $(stat -c %Y \"$f\") )) -lt 600 ]; then cat \"$f\"; exit 0; fi; "
+            ? "f=\"${XDG_CACHE_HOME:-$HOME/.cache}/nexus/fprint-list\"; if [ -s \"$f\" ] && age=$(( $(date +%s) - $(stat -c %Y \"$f\") )) && [ $age -ge 0 ] && [ $age -lt 600 ]; then cat \"$f\"; exit 0; fi; "
             : "f=\"${XDG_CACHE_HOME:-$HOME/.cache}/nexus/fprint-list\"; ")
             + "o=$(fprintd-list $(whoami)); r=$?; echo \"$o\"; if [ $r = 0 ] && grep -q \"Fingerprints for user\" <<<\"$o\"; then mkdir -p \"${f%/*}\"; echo \"$o\" > \"$f.tmp\" && mv \"$f.tmp\" \"$f\"; else rm -f \"$f\"; fi; exit $r"]
         stdout: StdioCollector {

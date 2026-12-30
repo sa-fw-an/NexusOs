@@ -41,6 +41,28 @@ Singleton {
     }
 
     /**
+     * Text that somebody has to judge before it is used: characters that are not drawn, or that turn the direction round, become a visible sign.
+     */
+    function visible(text) {
+        return String(text ?? "").replace(/\uDB40[\uDC00-\uDFFF]|[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u2028-\u202E\u2060-\u206F\u3164\uFEFF\uFFA0\uFFF9-\uFFFB]/g, "\uFFFD");
+    }
+
+    /**
+     * Markdown from somebody else, made safe to draw: a picture or raw HTML could load any address by itself, with private text in the link.
+     * Pictures become links and tags become text; plain tags (b, br, ...), code and formulas drawn into the folder `drawn` stay.
+     * Backticks count as code only when each line closes its own: otherwise Qt may see code elsewhere than we do.
+     */
+    function safeMarkdown(text, drawn = "") {
+        const sure = !/\\`|<[a-z\/!?][^>]*`/i.test(text) && text.split("\n").every(line => {
+            const runs = line.match(/`+/g) ?? [];
+            return runs.length % 2 === 0 && runs.every((run, i) => i % 2 === 0 || run === runs[i - 1]);
+        });
+        return (sure ? text.split(/(`+[^`\n]*`+)/) : [text]).map((part, i) => i % 2 && !part.includes("|") ? part
+            : part.replace(/!\[(?:latex\]\((\/[^()\s]*)\/[0-9a-f]{32}\.svg\))?/g, (all, folder) => folder && folder === drawn ? all : all.slice(1))
+                .replace(/<(?!https?:\/\/[^\s<>`]*>)(?!\/?(?:br|b|i|u|s|em|strong|tt|code|pre|sub|sup)\s*\/?>)(?=[a-z\/!?])/gi, "&lt;")).join("");
+    }
+
+    /**
      * Splits markdown blocks into three different types: text, think, and code.
      * @param { string } markdown
      * @returns {Array<{type: "text" | "think" | "code", content: string, lang?: string, completed?: boolean}>}

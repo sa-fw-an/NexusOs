@@ -6,6 +6,7 @@ import Quickshell.Io
 import qs
 import qs.modules.common
 import qs.modules.common.functions
+import qs.modules.common.store
 
 // Complete desktop setups: bar, dock, dashboard, widgets, style and wallpaper together. One folder each in setups/<id>/
 // (setups/README.md has the format). "nexusos" is the desktop without a setup. Leaving a setup keeps what was changed
@@ -184,7 +185,7 @@ Singleton {
             [ ! -f "$1" ] || exit 0
             if [ ! -f "$2" ] && [ -n "$4" ]; then
                 part="$2.part"; trap 'rm -f "$part"' EXIT; mkdir -p "\${2%/*}"
-                curl -fsSL --connect-timeout 8 --max-time 120 -o "$part" "$3" && echo "$4  $part" | sha256sum -c --status && mv -n "$part" "$2"
+                curl -fsSL --proto =https --max-filesize 100M --connect-timeout 8 --max-time 120 -o "$part" "$3" && echo "$4  $part" | sha256sum -c --status && mv -n "$part" "$2"
             fi
             [ -f "$2" ] && exit 3 || exit 4`, "nexus", path, own, online ? WallpaperCollection.link(online.file) : "", online?.sha256 ?? ""])
     }
@@ -350,8 +351,15 @@ Singleton {
     FileView { id: probe; preload: false; blockAllReads: true; printErrors: false }
     function readNow(path: string): string { probe.path = path; probe.reload(); return String(probe.text() ?? ""); }
     readonly property string statePath: `${Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state"}/nexusos/setups.json`
-    FileView { id: stateFile; path: root.statePath; preload: false; printErrors: false; atomicWrites: true }
-    function save(): void { stateFile.setText(JSON.stringify({ current: root.current, coming: root.wallComing || undefined, saved: root.saved }) + "\n"); }
+    function isObject(v: var): bool { return v !== null && typeof v === "object" && !Array.isArray(v); }
+    SafeFile { // damaged: the last good copy, else the next save would forget what was changed in every setup
+        id: stateFile
+        label: "desktop setups"
+        path: root.statePath
+        check: text => { try { const s = JSON.parse(text); return root.isObject(s) && root.isObject(s.saved ?? {}); } catch (e) { return false; } }
+    }
+    property var others: ({}) // keys of another version stay in the file
+    function save(): void { stateFile.setText(JSON.stringify(Object.assign({}, root.others, { current: root.current, coming: root.wallComing || undefined, saved: root.saved })) + "\n"); }
     Component.onCompleted: {
         const dir = Quickshell.shellPath("setups"), found = [];
         let ids = [];
@@ -363,8 +371,12 @@ Singleton {
         }
         root.builtin = found;
         try {
-            const s = JSON.parse(root.readNow(root.statePath) || "{}");
-            root.saved = s.saved ?? {};
+            stateFile.load();
+            const s = JSON.parse(stateFile.text() || "{}");
+            root.others = s;
+            const kept = {};
+            for (const id in s.saved ?? {}) if (root.isObject(s.saved[id])) kept[id] = s.saved[id];
+            root.saved = kept;
             if (/^my-[a-z0-9-]+$/.test(s.current ?? "")) { // the others follow with refresh()
                 const t = root.readNow(`${root.ownDir}/${s.current}/setup.json`);
                 try { if (t !== "") root.mine = [Object.assign(JSON.parse(t), { id: s.current })]; } catch (e) { console.warn("[Setups]", s.current, e); }

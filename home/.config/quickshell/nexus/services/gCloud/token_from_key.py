@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import calendar
+import os
 import sys
 import json
 import google.auth.transport.requests
@@ -31,8 +32,9 @@ def get_token(json_str):
         sys.exit(1)
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        sys.stderr.write("Usage: python3 get_token.py '<json_string>'\n")
+    # the private key comes in the environment, which only this user can read; arguments can be read by all
+    if not os.environ.get("SERVICE_KEY_CONTENT"):
+        sys.stderr.write("SERVICE_KEY_CONTENT must hold the service account key (JSON)\n")
         sys.exit(1)
-    
-    get_token(sys.argv[1])
+
+    get_token(os.environ["SERVICE_KEY_CONTENT"])

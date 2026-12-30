@@ -55,7 +55,7 @@ SettingsPage {
             } catch (e) {}
             // only check by itself when the last check is over an hour old (checking never installs anything)
             // or no longer agrees with the bar's count
-            if (Date.now() - page.lastCheck > 3600000 || page.pending.length !== Updates.count) page.check();
+            if (Math.abs(Date.now() - page.lastCheck) > 3600000 || page.pending.length !== Updates.count) page.check();
         }
         onLoadFailed: page.check()
     }

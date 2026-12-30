@@ -34,7 +34,7 @@ Singleton {
     }
     Process {
         id: index
-        command: ["curl", "-fsSL", "--connect-timeout", "8", "--max-time", "30", root.link("index.json")]
+        command: ["curl", "-fsSL", "--proto", "=https", "--max-filesize", "5M", "--connect-timeout", "8", "--max-time", "30", root.link("index.json")]
         stdout: StdioCollector {
             onStreamFinished: {
                 try { if (text !== "") root.all = JSON.parse(text); } catch (e) { console.warn("[WallpaperCollection]", e); }
@@ -58,7 +58,7 @@ Singleton {
             mkdir -p "\${to%/*}" || exit 1
             trap 'kill $! 2>/dev/null; rm -f "$part"' EXIT
             trap 'exit 143' TERM
-            curl -fsSL --connect-timeout 8 --speed-limit 1000 --speed-time 20 -o "$part" "$2" &
+            curl -fsSL --proto =https --max-filesize "$3" --connect-timeout 8 --speed-limit 1000 --speed-time 20 -o "$part" "$2" &
             while kill -0 $! 2>/dev/null; do stat -c %s "$part" 2>/dev/null; sleep .2; done
             wait $! && [ "$(stat -c %s "$part")" = "$3" ] && mv -n "$part" "$to"`,
             "nexus", root.target(picture.file), root.link(picture.file), String(picture.bytes)]);

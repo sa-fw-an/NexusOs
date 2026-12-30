@@ -1,4 +1,5 @@
 import qs.modules.common
+import qs.modules.common.functions
 import qs.services.assistant
 import QtQuick
 
@@ -7,8 +8,7 @@ TextEdit {
     id: root
     property string markdown: ""
     // headings are one or two steps smaller than on a page; code spans keep their characters, everything else loses "![" and "<tag"
-    readonly property string safe: root.markdown.replace(/^(#{1,6})(?= )/gm, h => h.length < 3 ? "###" : "####").split(/(`+[^`]*`+)/).map((part, i) => i % 2 ? part
-        : part.replace(/!\[/g, "[").replace(/<(?!https?:\/\/)(?=[a-zA-Z\/!?])/g, "&lt;")).join("")
+    readonly property string safe: StringUtils.safeMarkdown(root.markdown.replace(/^(#{1,6})(?= )/gm, h => h.length < 3 ? "###" : "####"))
     readOnly: true
     selectByMouse: true
     persistentSelection: false

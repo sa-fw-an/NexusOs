@@ -6,6 +6,8 @@ if [[ -z "$1" ]]; then
     exit 1
 fi
 
+[ "$(jq -r '.policies.ai' "${XDG_CONFIG_HOME:-$HOME/.config}/nexusos/config.json" 2>/dev/null)" = 1 ] || { echo "Online AI is not allowed in Settings, Advanced" >&2; exit 1; }
+
 # Variables
 SOURCE_IMG_PATH="$1"
 MODEL="${2:-${GEMINI_WALLPAPER_MODEL:-gemini-2.5-flash}}" # We use the flash variant so it's fast
@@ -52,11 +54,11 @@ payload='{
 }'
 
 # Make the request
-response=$(curl "https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent" \
+response=$(curl --connect-timeout 10 --max-time 90 "https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent" \
 -H @<(printf 'x-goog-api-key: %s\n' "$API_KEY") \
 -H 'Content-Type: application/json' \
 -X POST \
--d "$payload" 2> /dev/null)
+--data-binary @- <<< "$payload" 2> /dev/null)
 
 # Write the result
 echo "$response" | jq -r '.candidates[0].content.parts[0].text'

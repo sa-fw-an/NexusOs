@@ -44,7 +44,7 @@ if [ "${1:-}" = --if-needed ]; then
     echo "Building Quickshell $VERSION again, for Qt $qt (10 to 30 minutes)"
 fi
 W=$(mktemp -d "${TMPDIR:-/var/tmp}/nexus-quickshell.XXXXXX"); trap 'rm -rf "$W"' EXIT
-curl -fsSL --proto '=https' --retry 6 --retry-delay 3 --retry-all-errors -o "$W/src.tar.gz" "$URL"
+curl -fsSL --proto '=https' --connect-timeout 15 --speed-limit 1000 --speed-time 60 --max-filesize 500M --retry 6 --retry-delay 3 --retry-all-errors -o "$W/src.tar.gz" "$URL"
 echo "$SHA256  $W/src.tar.gz" | sha256sum -c --status >/dev/null 2>&1 || { echo "Quickshell source: wrong sha256, refused" >&2; exit 1; }
 tar -xzf "$W/src.tar.gz" -C "$W"; S="$W/quickshell-$COMMIT"
 cmake -S "$S" -B "$W/b" -G Ninja -Wno-dev -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX" \

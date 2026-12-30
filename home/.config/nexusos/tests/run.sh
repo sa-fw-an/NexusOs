@@ -14,6 +14,7 @@ one calendar python3 calendar.test.py "$Q" &
 one lock bash lock/run.sh "$lock" &
 one minimize lua minimize.test.lua "$hypr" &
 one tiling lua tiling.test.lua "$hypr/tiling.lua" &
+one config lua config.test.lua "$hypr/.." &
 for f in tst_*.qml; do one "${f%.qml}" env -u WAYLAND_DISPLAY -u DISPLAY QT_QPA_PLATFORM=offscreen "$runner" -input "$f" & done; wait
 [ -z "${ALL:-}" ] || one guard bash lock/guard.sh
 [ ! -s "$L/bad" ] && echo "all fine" || { echo "failed: $(tr '\n' ' ' < "$L/bad")"; exit 1; }

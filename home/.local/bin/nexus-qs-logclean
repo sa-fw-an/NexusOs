@@ -1,7 +1,13 @@
 #!/bin/bash
 # $XDG_RUNTIME_DIR is RAM. Remove Quickshell runtime dirs (logs) of instances that
 # no longer run and are older than 1 hour; the live ones are never touched.
+# Logs on the disk that only grow are cut to their newest part.
 set -euo pipefail
+for f in "$HOME"/.cache/nexus/{qs-watchdog,qs-keeper,qs-exit,lock}.log "$HOME"/.local/state/nexus-perf/shell-mem.tsv; do
+  [ -f "$f" ] && [ "$(stat -c %s -- "$f")" -gt 524288 ] || continue
+  # the same file stays, a program may have it open; the first line may be a half one
+  keep=$(tail -c 262144 -- "$f" | tail -n +2) && [ -n "$keep" ] && printf '%s\n' "$keep" > "$f" || true
+done
 rt="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/quickshell"
 d="$rt/by-id"
 [ -d "$d" ] || exit 0

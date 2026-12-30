@@ -326,6 +326,13 @@ Rectangle {
             }
         }
 
+        Loader { // what the model asks to do
+            Layout.fillWidth: true
+            active: !!root.messageData?.request
+            visible: active
+            sourceComponent: AiRequest { messageData: root.messageData }
+        }
+
         Flow { // Annotations
             visible: root.messageData?.annotationSources?.length > 0
             spacing: Appearance.spacing.xs

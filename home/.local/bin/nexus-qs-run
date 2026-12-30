@@ -8,10 +8,12 @@
 cfg=${qsConfig:-nexus}
 D=${NEXUS_RUN_DIR:-"$HOME/.cache/nexus"}; mkdir -p "$D"   # NEXUS_RUN_DIR: tests only
 LOG="$D/qs-nexus.log"; EXITLOG="$D/qs-exit.log"
-size=$(stat -c %s "$LOG" 2>/dev/null || echo 0)
-exec 3> >(awk -v f="$LOG" -v max=5242880 -v n="$size" '
-    { print strftime("%F %T ") $0 >> f; fflush(f); n += length($0) + 21
-      if (n > max) { close(f); system("mv -f \"" f "\" \"" f ".1\""); n = 0 } }')
+# A disk that is full must cost the log only: a reader that ends takes the shell with it at its next line (SIGPIPE).
+exec 3> >(n=$(stat -c %s "$LOG" 2>/dev/null || echo 0)
+    while IFS= read -r l || [ -n "$l" ]; do
+        printf '%(%F %T)T %s\n' -1 "$l" >> "$LOG"; n=$((n + ${#l} + 21))
+        [ "$n" -le 5242880 ] || { mv -f "$LOG" "$LOG.1"; n=0; }
+    done 2>/dev/null)
 printf -- '---- nexus-qs-run: starting qs -c %s (wrapper pid %s)\n' "$cfg" "$$" >&3
 # quickshell.io.socket warns PeerClosedError at the end of every Hyprland request-socket reply (HyprlandData,
 # Dock, FocusMode): ~190 lines/hour of noise. Same rule mission already passes as --log-rules; env keeps argv as is.

@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.modules.common.store
 
 // What the cards of this setup remember
 Singleton {
@@ -9,13 +10,9 @@ Singleton {
     property alias zones: data.zones
     property alias left: data.left
     property alias end: data.end
-    FileView {
-        id: file
+    SafeStore {
+        label: "clock card"
         path: `${Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state"}/nexusos/setup-cosy.json`
-        blockLoading: true
-        printErrors: false
-        atomicWrites: true
-        onAdapterUpdated: writeAdapter()
         JsonAdapter {
             id: data
             property list<string> zones: ["Asia/Tokyo", "Europe/London", "America/New_York", "Australia/Sydney"]
