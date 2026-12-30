@@ -133,7 +133,7 @@ def locate(path):
 def versions(path):
     path, base, rel, snaps = locate(path)
     now = os.lstat(path) if os.path.lexists(path) else None
-    out, last = [], None
+    out, last, have = [], None, []
     for n, d in snaps:  # newest first: a version is listed with the newest snapshot that has it
         p = os.path.join(base, str(n), "snapshot", rel)
         try:
@@ -141,6 +141,7 @@ def versions(path):
         except OSError:
             last = None
             continue
+        have.append((n, d))
         folder = os.path.isdir(p) and not os.path.islink(p)
         key = None if folder else (st.st_mtime_ns, st.st_size)
         if key is not None and key == last:
@@ -154,13 +155,13 @@ def versions(path):
             except OSError:
                 v["items"] = None
         out.append(v)
-    return path, out, snaps
+    return path, out, have
 
 
-def free_name(path, d):
+def free_name(path, d, is_folder):
     """a name next to the original that nobody uses"""
     folder, name = os.path.split(path)
-    stem, ext = (name, "") if os.path.isdir(path) else os.path.splitext(name)
+    stem, ext = (name, "") if is_folder else os.path.splitext(name)
     if stem.endswith(".tar"):
         stem, ext = stem[:-4], ".tar" + ext
     tag = f"{d:%Y-%m-%d} {d:%H.%M}"
@@ -177,7 +178,7 @@ def free_name(path, d):
 
 
 def restore(path, v):
-    dest = free_name(path, v["changed"] if not v["folder"] else v["taken"])
+    dest = free_name(path, v["changed"] if not v["folder"] else v["taken"], v["folder"])
     # -T: dest is the copy itself; none-fail: stop if someone made a file with this name in the meantime
     r = subprocess.run(["cp", "-a", "--reflink=auto", "--update=none-fail", "-T", "--", v["path"], dest],
                        capture_output=True, text=True)
@@ -301,11 +302,11 @@ class Window(Adw.ApplicationWindow):
         if isinstance(r, Problem):
             self.status("dialog-information-symbolic", tr("No older versions"), str(r), True)
             return False
-        self.path, found, snaps = r
+        self.path, found, have = r
         asked = self.path
         older = [v for v in found if not v["same"]]
         if not older:
-            text = tr("It hasn't changed since the oldest copy, %1.", when(snaps[-1][1])) if found else \
+            text = tr("It hasn't changed since the oldest copy, %1.", when(have[-1][1])) if found else \
                 tr("It is newer than the last hourly copy. Look again later.")
             self.status("emblem-ok-symbolic", tr("No older versions"), text, True)
             return False

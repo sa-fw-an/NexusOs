@@ -183,6 +183,7 @@ function NXD.plan(list, opts)
                 local was = NXD.pos[it.e.key]
                 if was and free(was.x, w) then      -- the panel after the lid opens: back where it was
                     it.r.position = string.format("%dx%d", was.x, was.y)
+                    it.back = true
                 else
                     it.r.position = string.format("%dx%d", x, top)
                     x = x + w
@@ -290,6 +291,7 @@ function NXD.apply(opts)
     NXD.sig = NXD.set_key(list)
     NXD.blank_if_lid_closed()
     later(400, NXD.restore_ws)
+    return rules, lay
 end
 
 -- Lid closed and the panel is the only screen: blank it (DPMS), the system keeps running.
@@ -349,6 +351,7 @@ local function read_lid()
     p:close()
     return s:match("closed") ~= nil
 end
+NXD.read_lid = read_lid
 
 -- Hotplug: monitor.added/removed also fire when a display is switched on/off by a rule,
 -- so act only when the set of connected displays really changed (debounced).
@@ -358,6 +361,21 @@ local function name_of(m)
     if serial ~= "" and d:sub(-#serial) == serial then d = d:sub(1, #d - #serial) end
     d = d:gsub("^%s+", ""):gsub("%s+$", "")
     return d ~= "" and d or m.name
+end
+
+-- what the new display does now, for the notification
+local function place_of(name, rules, lay)
+    local me, others, copied = nil, 0, false
+    for _, it in ipairs(rules or {}) do
+        copied = copied or it.r.mirror == name
+        if it.e.name == name then me = it elseif not it.r.disabled then others = others + 1 end
+    end
+    if not me then return "" end
+    if me.r.disabled then return "It's off, as in the arrangement you saved." end
+    if me.r.mirror ~= "" or copied then return "It shows the same as your other display." end
+    if others == 0 then return "It's the only display that is on." end
+    if lay or me.back then return "It's on, where it was the last time." end
+    return "It's on, to the right of your other displays."
 end
 
 local function on_change()
@@ -374,7 +392,7 @@ local function on_change()
     for _, e in ipairs(list) do
         if not before[e.key] and not e.internal then added[#added + 1] = e end
     end
-    NXD.apply({ previous = prev })
+    local rules, lay = NXD.apply({ previous = prev })
     if NXD.ready and #added > 0 then
         local names = {}
         for _, e in ipairs(added) do names[#names + 1] = e.name end
@@ -384,7 +402,7 @@ local function on_change()
                 local m = hl.get_monitor(n)
                 if m then
                     local res = string.format("%d×%d", m.width, m.height)
-                    hl.exec_cmd(NOTIFY .. " " .. shq(name_of(m)) .. " " .. shq(res))
+                    hl.exec_cmd(NOTIFY .. " " .. shq(name_of(m)) .. " " .. shq(res) .. " " .. shq(place_of(n, rules, lay)))
                 end
             end
         end, { timeout = 900, type = "oneshot" })
@@ -399,7 +417,10 @@ local function schedule()
             on_change()
             -- screens changing (e.g. a Remote Desktop screen added/removed) must never
             -- light the laptop panel back up under a closed lid
-            hl.timer(function() NXD.lid_closed = (NXD.read_lid and NXD.read_lid()) or NXD.lid_closed; if not NXD.has_external() then NXD.blank_if_lid_closed() end end, { timeout = 1200, type = "oneshot" })
+            hl.timer(function()
+                if not NXD.lid_closed and NXD.read_lid() then NXD.lid(true)
+                elseif not NXD.has_external() then NXD.blank_if_lid_closed() end
+            end, { timeout = 1200, type = "oneshot" })
         end
     end, { timeout = 350, type = "oneshot" })
 end

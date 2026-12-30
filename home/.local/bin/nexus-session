@@ -67,7 +67,9 @@ def entries():
             e["id"] = did
             byid[did.lower()] = e
             if e.get("StartupWMClass"):
-                byclass.setdefault(e["StartupWMClass"].lower(), e)
+                k = e["StartupWMClass"].lower()
+                if k not in byclass or usable(e) and not usable(byclass[k]):  # an entry only for links has the same class
+                    byclass[k] = e
     return byid, byclass
 
 

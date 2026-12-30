@@ -103,7 +103,7 @@ if [ -e /usr/lib/libnss_mdns_minimal.so.2 ] && ! grep -q '^hosts:.*mdns' $f; the
 fi
 """
 # a failed lpadmin leaves a printer without a description behind: it goes again
-ADD = 'n=$1; shift; lpadmin -p "$n" "$@"; r=$?; [ $r = 0 ] || lpadmin -x "$n" 2>/dev/null; exit $r'
+ADD = 'n=$1; shift; timeout 120 lpadmin -p "$n" "$@"; r=$?; [ $r = 0 ] || timeout 20 lpadmin -x "$n" 2>/dev/null; exit $r'
 
 
 def local_unknown(uri):
@@ -128,14 +128,14 @@ def add(label, uri):
     n = queue_name(label)
     # retry-job: paper out or switched off, the page waits; a fault must not leave the printer stopped until an administrator comes, and a page
     # that can never be printed is given up after five tries (retry-current-job would try it for ever, many times a second)
-    p = run("pkexec", "sh", "-c", (NAMES if local_unknown(uri) else "") + ADD, "sh", n, "-D", label, "-v", uri, "-m", "everywhere", "-o", "printer-error-policy=retry-job", "-o", "printer-is-shared=false", "-E", t=120)
+    p = run("pkexec", "sh", "-c", (NAMES if local_unknown(uri) else "") + ADD, "sh", n, "-D", label, "-v", uri, "-m", "everywhere", "-o", "printer-error-policy=retry-job", "-o", "printer-is-shared=false", "-E", t=None)  # the password question may stay open for any time
     if p.returncode == 0:
         if not any(x["default"] for x in status()["printers"]):
             run("lpoptions", "-d", n)
         return 0
     if p.returncode in (126, 127) and "lpadmin" not in p.stderr:
         return p.returncode
-    e = p.stderr.strip()
+    e = p.stderr.strip() or ("timed out" if p.returncode == 124 else "")
     print("The printer does not answer. Is it switched on and in the same network?" if re.search(r"(?i)unable to (connect|query|create ppd)|timed out|not found|unreachable|refused", e)
           else "This printer needs a driver from its maker." if re.search(r"(?i)unsupported|not supported|bad-request", e) else "The printer answers, but could not be set up. It may need a driver from its maker.")
     print(e, file=sys.stderr)
@@ -172,9 +172,10 @@ def install():
 
 
 def simple(root, *c):
-    p = run(*(["pkexec"] if root else []), *c, t=120)
+    # the limit is for the command, not for the password question
+    p = run(*(["pkexec", "timeout", "120"] if root else []), *c, t=None if root else 120)
     if p.returncode and not (root and p.returncode in (126, 127)):
-        print(p.stderr.strip())
+        print("The printing service does not answer." if p.returncode == 124 else p.stderr.strip())
     return p.returncode
 
 

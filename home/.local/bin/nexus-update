@@ -44,7 +44,7 @@ hypr_before=$("$PKG" version hyprland)
 if [ "$gui" = 1 ]; then
     if "$PKG" is-busy >/dev/null 2>&1; then state "failed Another program is installing something. Try again in a few minutes."; exit 1; fi
     n=0
-    "$PKG" upgrade --gui 2>&1 9>&- | while IFS= read -r line; do
+    LC_ALL=C.UTF-8 LANGUAGE=C "$PKG" upgrade --gui 2>&1 9>&- | while IFS= read -r line; do
         printf '%s\n' "$line"
         case $line in # pacman, apt
             "upgrading "*|"installing "*|"Setting up "*) n=$((n + 1)); state "running $$ Installing ($n so far)" ;;
@@ -104,8 +104,9 @@ if [ "$libinput_ours" = 1 ] && [ ! -e "$QUIRKS" ] && [ -d "$HOME/src/nexus-libin
     else : > "$LI_AGAIN"; warn "The touchpad driver could not be rebuilt (log: $LOGS/update-libinput.log). The standard one is in use; the next update tries again"; fi
 fi
 
+qs_failed=0
 if [ -x "$HOME/.local/bin/nexus-build-quickshell" ] && ! "$HOME/.local/bin/nexus-build-quickshell" --if-needed; then
-    warn "Quickshell could not be rebuilt: do not log out before 'nexus-build-quickshell' works"
+    warn "Quickshell could not be rebuilt: do not log out before 'nexus-build-quickshell' works"; qs_failed=1
 fi
 
 say "Summary"
@@ -123,5 +124,11 @@ fi
 if [ "$rebuilt" = 1 ]; then ok "Plugins load at the next Hyprland start"; fi
 if [ "$gui" = 1 ]; then
     restart=""; { [ "$kern_before" != "$kern_after" ] || [ "$hypr_before" != "$hypr_after" ] || "$PKG" reboot-needed; } && restart="Restart the computer when it suits you, to use everything that is new."
-    state done; note system-software-update "Your system is up to date" "$restart"
+    broken=(); [ "$failed" = 0 ] || broken+=("title bars and window snapping"); if [ "$libinput_ours" = 1 ] && [ -e "$LI_AGAIN" ]; then broken+=("the touchpad driver"); fi
+    if [ "$qs_failed" = 1 ]; then state "partial Do not log out or restart yet: run nexus-build-quickshell in a terminal first"; note dialog-warning "Do not log out or restart yet" "The update is installed, but Quickshell, which draws the desktop, could not be rebuilt. Run nexus-build-quickshell in a terminal first."
+    elif [ ${#broken[@]} -gt 0 ]; then
+        list=${broken[0]}; [ ${#broken[@]} = 1 ] || list+=" and ${broken[1]}"
+        state "partial Not rebuilt: $list. The next update tries again."
+        note dialog-warning "The update is installed, but not everything was rebuilt" "Not rebuilt: $list. The next update tries again. Details: ~/.cache/nexus/update.log${restart:+. $restart}"
+    else state done; note system-software-update "Your system is up to date" "$restart"; fi
 fi
