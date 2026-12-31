@@ -2,7 +2,6 @@ import QtQuick
 import Quickshell
 import qs.services
 import qs.modules.common
-import qs.modules.common.widgets
 import qs.modules.settings.components
 
 SettingsPage {
@@ -79,7 +78,7 @@ awk 'FNR==1{l=""} /^language /{l=$0} /^territory /{t=$0; sub(/^[^"]*"/,"",l); su
             clickable: page.installed.length > 1
             showChevron: clickable
             onClicked: languageDialog.open()
-            Chosen { text: page.systemLang ? page.localeName(page.systemLang) : "" }
+            RowValue { text: page.systemLang ? page.localeName(page.systemLang) : "" }
         }
         SettingsRow {
             visible: page.message.length > 0
@@ -97,7 +96,7 @@ awk 'FNR==1{l=""} /^language /{l=$0} /^territory /{t=$0; sub(/^[^"]*"/,"",l); su
             clickable: true
             showChevron: true
             onClicked: regionDialog.open()
-            Chosen { text: page.region ? page.localeName(page.region) : "" }
+            RowValue { text: page.region ? page.localeName(page.region) : "" }
         }
         SettingsRow {
             title: Translation.tr("Calendar")
@@ -105,7 +104,7 @@ awk 'FNR==1{l=""} /^language /{l=$0} /^territory /{t=$0; sub(/^[^"]*"/,"",l); su
             clickable: true
             showChevron: true
             onClicked: calendarDialog.open()
-            Chosen { text: Config.options.calendar.locale === "auto" ? Translation.tr("Automatic") : page.localeName(Config.options.calendar.locale.replace("-", "_")) }
+            RowValue { text: Config.options.calendar.locale === "auto" ? Translation.tr("Automatic") : page.localeName(Config.options.calendar.locale.replace("-", "_")) }
         }
         SettingsRow { // also sets the format with the year (DateTime.date)
             id: shortDate
@@ -126,12 +125,6 @@ awk 'FNR==1{l=""} /^language /{l=$0} /^territory /{t=$0; sub(/^[^"]*"/,"",l); su
             options: ["ddd, dd/MM", "ddd, MM/dd", "ddd, dd.MM.", "ddd d MMM", "ddd, MMM d", "ddd d MMM yyyy", "dddd, d MMMM", "dddd, MMMM d", "d MMMM yyyy", "dd/MM/yyyy", "MM/dd/yyyy", "yyyy-MM-dd"]
                 .map(f => ({ label: page.sample(f), value: f }))
         }
-    }
-    component Chosen: StyledText { // what is set, at the right of a row that opens a list
-        width: Math.min(implicitWidth, 260)
-        elide: Text.ElideRight
-        font.pixelSize: Appearance.font.pixelSize.small
-        color: Appearance.colors.colSubtext
     }
     function sample(format) { return Qt.locale().toString(DateTime.now, format); } // today, written that way
 

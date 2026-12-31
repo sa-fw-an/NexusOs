@@ -33,30 +33,8 @@ ColumnLayout {
         }
     }
 
-    component LowerPair: Loader {
-        id: pair
-        property string digits
-        Layout.topMargin: -40
-        Layout.fillWidth: true
-        visible: active
-        sourceComponent: ClockText {
-            text: pair.digits
-            animateChange: timeTextTop.animateChange
-            color: clockColumn.colText
-            horizontalAlignment: clockColumn.textHorizontalAlignment
-            font {
-                pixelSize: timeTextTop.font.pixelSize
-                weight: timeTextTop.font.weight
-                family: timeTextTop.font.family
-                letterSpacing: timeTextTop.font.letterSpacing
-                features: timeTextTop.font.features
-                variableAxes: timeTextTop.font.variableAxes
-            }
-        }
-    }
-
-    LowerPair { active: clockColumn.isVertical; digits: DateTime.time.split(":")[1].split(" ")[0].padStart(2, "0") }
-    LowerPair { active: clockColumn.isVertical && DateTime.showSeconds; digits: DateTime.seconds }
+    LowerPair { above: timeTextTop; alignment: clockColumn.textHorizontalAlignment; active: clockColumn.isVertical; digits: DateTime.time.split(":")[1].split(" ")[0].padStart(2, "0") }
+    LowerPair { above: timeTextTop; alignment: clockColumn.textHorizontalAlignment; active: clockColumn.isVertical && DateTime.showSeconds; digits: DateTime.seconds }
 
     // Date
     ClockText {
