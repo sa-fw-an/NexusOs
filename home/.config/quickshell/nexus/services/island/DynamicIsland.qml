@@ -210,30 +210,20 @@ Singleton {
     }
 
     // ---- charging ----------------------------------------------------------------------------
-    // follow the AC line (Battery.onAc), not the charge state: charging -> fully charged flipped
-    // isPluggedIn and showed "On battery" with the charger still in
-    property bool lastPlugged: Battery.onAc
-    Timer {
-        id: plugDebounce
-        interval: 1200
-        onTriggered: {
-            if (Battery.onAc === root.lastPlugged) return;
-            root.lastPlugged = Battery.onAc;
-            if (!root.armed || !Battery.available) return;
+    Connections {
+        target: Battery
+        function onPlugMoved(plugged) { // together with the sound
+            if (!root.armed) return;
             const pct = Battery.percentage;
-            root.post(Battery.onAc
+            root.post(plugged
                 ? { kind: "power", priority: 70, duration: 3500, accent: "primary", icon: "bolt", shape: 1,
                     // the battery may still say "discharging" at this moment: only what is sure is named
-                    title: Battery.chargeState === UPowerDeviceState.FullyCharged ? Translation.tr("Fully charged")
+                    title: Battery.chargeState === UPowerDeviceState.FullyCharged || pct >= 0.995 ? Translation.tr("Fully charged")
                         : Battery.chargeState === UPowerDeviceState.PendingCharge ? Translation.tr("Plugged in, not charging") : Translation.tr("Charging"),
                     subtitle: `${Math.round(pct * 100)}%`, value: pct, fill: true }
                 : { kind: "power", priority: 70, duration: 3000, accent: "secondary", icon: "battery_android_full", shape: 1,
                     title: Translation.tr("On battery"), subtitle: `${Math.round(pct * 100)}%`, value: pct, fill: true });
         }
-    }
-    Connections {
-        target: Battery
-        function onOnAcChanged() { plugDebounce.restart(); }
     }
 
     // ---- pomodoro ----------------------------------------------------------------------------

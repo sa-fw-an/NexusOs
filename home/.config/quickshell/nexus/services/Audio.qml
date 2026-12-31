@@ -164,7 +164,7 @@ Singleton {
     function playSystemSound(soundName) {
         // one file: a theme may have both kinds. What the theme lacks comes from the standard one, as the sound theme specification says
         Quickshell.execDetached(["bash", "-c", `for t in "$1" freedesktop; do for e in oga ogg wav; do
-f="/usr/share/sounds/$t/stereo/$2.$e"; [ -f "$f" ] && exec ffplay -nodisp -autoexit -loglevel error "$f"
+f="/usr/share/sounds/$t/stereo/$2.$e"; [ -f "$f" ] || continue; pw-play "$f" 2>/dev/null || ffplay -nodisp -autoexit -loglevel error "$f"; exit
 done; done`, "sound", root.audioTheme, soundName]);
     }
 }

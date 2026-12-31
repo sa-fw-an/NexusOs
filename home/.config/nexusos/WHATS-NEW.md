@@ -10,6 +10,7 @@ Settings live in **Settings** (Spotlight: type the page name) or, where noted, i
 - **Seconds** in the bar and the desktop clocks: **Settings › Date & time › Show seconds**.
 - **Wi-Fi** tells you when there is no internet, and **Saved networks** has a switch for connecting automatically.
 - **Caps Lock, Num Lock, volume and brightness** answer every press.
+- **Charger**: the sound comes the moment you plug it in or pull it out.
 - **Hide apps** you never open: right-click one on the app screen and choose **Hide**. Its whole name typed in Spotlight still finds it, and **Hidden apps** in **Settings › Apps** shows it again.
 - **The app screen** says what was done and what went wrong.
 - **Hidden docks** in Glass Island, Night Glass and Terminal come out at the screen edge and stay while the pointer is on them.

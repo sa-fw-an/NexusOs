@@ -1,6 +1,7 @@
 pragma Singleton
 
 import qs.services
+import qs.services.battery
 import qs.modules.common
 import Quickshell
 import Quickshell.Io
@@ -15,7 +16,8 @@ Singleton {
     property bool isCharging: chargeState == UPowerDeviceState.Charging
     property bool isPluggedIn: isCharging || chargeState == UPowerDeviceState.PendingCharge
     // macOS plug glyph when full on AC: on mains power, charging or not (full / held at a limit)
-    property bool onAc: available && (isPluggedIn || !UPower.onBattery)
+    property bool onAc: available && (line.online ?? (isPluggedIn || !UPower.onBattery))
+    PowerLine { id: line; onComingChanged: line.coming ? root.acComing() : root.acGaveUp() }
     property real percentage: UPower.displayDevice?.percentage ?? 1
     readonly property bool allowAutomaticSuspend: Config.options.battery.automaticSuspend
     readonly property bool soundEnabled: Config.options.sounds.battery
@@ -204,21 +206,46 @@ Singleton {
         if (root.soundEnabled) Audio.playSystemSound("complete");
     }
 
-    // Follows the AC line, not the charge state. The first settled value is only remembered: UPower
-    // answers after start-up, so every shell start would otherwise sound like plugging in.
+    // Follows the AC line, not the charge state. The first settled value is only remembered: the services
+    // answer after start-up, so every shell start would otherwise sound like plugging in.
     property bool acKnown: false
     property bool lastOnAc: false
-    onAvailableChanged: acSettle.restart()
-    onOnAcChanged: acSettle.restart()
+    onAvailableChanged: if (!root.acKnown) acSettle.restart()
+    Component.onCompleted: acSettle.restart()
+    onOnAcChanged: root.acKnown ? root.acMoved() : acSettle.restart()
     Timer {
         id: acSettle
         interval: 1500
         onTriggered: {
             if (!root.available) return;
-            const changed = root.acKnown && root.onAc !== root.lastOnAc;
-            root.acKnown = true;
             root.lastOnAc = root.onAc;
-            if (changed && root.soundEnabled) Audio.playSystemSound(root.onAc ? "power-plug" : "power-unplug");
+            root.acKnown = true;
         }
     }
+    // at once; a loose plug that goes in and out is heard once, and where it ends up is heard after that
+    signal plugMoved(bool plugged)
+    function acMoved() {
+        if (root.onAc) acExpected.stop();
+        if (acQuiet.running || acExpected.running || !root.available || root.onAc === root.lastOnAc) return;
+        root.tell(root.onAc);
+    }
+    function tell(plugged: bool): void {
+        root.lastOnAc = plugged;
+        acQuiet.restart();
+        root.plugMoved(plugged);
+        if (root.soundEnabled) Audio.playSystemSound(plugged ? "power-plug" : "power-unplug");
+    }
+    Timer { id: acQuiet; interval: 1000; onTriggered: root.acMoved() }
+    // USB-C: heard when the port begins to take power. A charger too weak for this computer never becomes its mains
+    function acComing() {
+        if (!root.acKnown || !root.available || root.onAc || root.lastOnAc || acQuiet.running) return;
+        acExpected.restart();
+        root.tell(true);
+    }
+    function acGaveUp() {
+        if (!acExpected.running) return;
+        acExpected.stop();
+        root.lastOnAc = root.onAc;
+    }
+    Timer { id: acExpected; interval: 3000; onTriggered: root.lastOnAc = root.onAc }
 }
