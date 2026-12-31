@@ -488,6 +488,7 @@ PanelWindow {
             if (!moved) {
                 if (part !== "") { root.dragging = false; return; } // a click on the finished selection keeps it
                 root.setRegion(0, 0, 0, 0);
+                root.updateTargetedRegion(mouse.x, mouse.y); // the pointer may not have moved since the picker opened
                 if (root.targetedRegionValid()) root.setRegionToTargeted();
                 else if (root.isShot) root.selectScreen(); // a click on empty space: the whole screen
             }
@@ -509,6 +510,7 @@ PanelWindow {
             }
             root.snip();
         }
+        onEntered: root.updateTargetedRegion(mouseX, mouseY)
         onPositionChanged: (mouse) => {
             root.updateTargetedRegion(mouse.x, mouse.y);
             if (!root.dragging) return;
