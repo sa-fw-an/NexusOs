@@ -20,7 +20,6 @@ import "../shared"
 
 Scope {
     id: root
-    readonly property var wanted: Config.options.bar.screenList ?? []
     property bool alone: false // the usual bar is still there for a moment after a switch, with the same names
     Timer { running: true; interval: 600; onTriggered: root.alone = true }
     IpcHandler {
@@ -38,7 +37,7 @@ Scope {
     GlobalShortcut { name: "barClose"; description: "Closes bar on press"; onPressed: GlobalStates.setBar(false, "user") }
 
     Variants {
-        model: root.wanted.length === 0 ? Screens.screens : Screens.screens.filter(s => root.wanted.includes(s.name))
+        model: Screens.withBar
         LazyLoader {
             id: slot
             required property var modelData

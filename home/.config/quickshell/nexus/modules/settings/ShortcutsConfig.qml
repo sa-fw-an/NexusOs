@@ -8,7 +8,6 @@ import qs.modules.common.widgets
 import qs.modules.settings.components
 import qs.modules.common.shortcuts
 import "components/keyutil.js" as KeyUtil
-import qs.modules.common.themeicons
 
 SettingsPage {
     id: page
@@ -527,20 +526,13 @@ SettingsPage {
         description: Translation.tr("Open an app or run a command with a key combination.")
         width: 520
 
-        readonly property var apps: {
-            const q = appSearch.text.trim().toLowerCase();
-            const list = DesktopEntries.applications.values.filter(a => !a.noDisplay)
-                .filter(a => !q || a.name.toLowerCase().includes(q) || (a.genericName ?? "").toLowerCase().includes(q));
-            return list.sort((a, b) => a.name.localeCompare(b.name)).slice(0, 200);
-        }
-
         function openFor(index) {
             addDialog.editIndex = index;
             const o = index >= 0 ? page.overrides[index] : null;
             addDialog.key = o?.key ?? "";
             nameField.text = o?.name ?? "";
             cmdField.text = o?.cmd ?? "";
-            appSearch.text = "";
+            picker.clear();
             const m = (o?.cmd ?? "").match(/^gtk-launch (?:'([^']+)'|(\S+))$/);
             addDialog.appId = m ? (m[1] ?? m[2]) : "";
             addDialog.autoName = addDialog.appId ? DesktopEntries.byId(addDialog.appId)?.name ?? "" : "";
@@ -556,87 +548,16 @@ SettingsPage {
             onSelected: v => addDialog.mode = v
         }
 
-        ColumnLayout {
+        AppPicker {
+            id: picker
             Layout.fillWidth: true
             visible: addDialog.mode === "app"
-            spacing: Appearance.spacing.s
-            SettingsTextField {
-                id: appSearch
-                Layout.fillWidth: true
-                placeholderText: Translation.tr("Search apps")
-                wrapMode: TextEdit.NoWrap
-            }
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 220
-                radius: Appearance.rounding.verysmall
-                color: Appearance.m3colors.m3surfaceContainer
-                clip: true
-                StyledText {
-                    anchors.centerIn: parent
-                    visible: addDialog.apps.length === 0
-                    text: Translation.tr("No apps match “%1”").arg(appSearch.text.trim())
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    color: Appearance.colors.colSubtext
-                }
-                ListView {
-                    anchors.fill: parent
-                    anchors.margins: Appearance.spacing.xs
-                    boundsBehavior: Flickable.StopAtBounds
-                    activeFocusOnTab: true
-                    keyNavigationEnabled: true
-                    Keys.onPressed: event => {
-                        if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
-                        currentItem?.press();
-                        event.accepted = true;
-                    }
-                    model: addDialog.apps
-                    delegate: Rectangle {
-                        id: appItem
-                        function press() { appMouse.press(); }
-                        required property var modelData
-                        readonly property bool selected: addDialog.appId === modelData.id
-                        width: ListView.view.width
-                        height: 40
-                        radius: Appearance.rounding.verysmall - 2
-                        color: selected ? Appearance.colors.colCurrent : appMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: Appearance.spacing.s
-                            anchors.rightMargin: Appearance.spacing.s
-                            spacing: Appearance.spacing.s
-                            Image {
-                                Layout.preferredWidth: 22
-                                Layout.preferredHeight: 22
-                                sourceSize.width: 22
-                                sourceSize.height: 22
-                                source: ThemeIcons.path(appItem.modelData.icon, "application-x-executable")
-                            }
-                            StyledText {
-                                Layout.fillWidth: true
-                                text: appItem.modelData.name
-                                elide: Text.ElideRight
-                                font.pixelSize: Appearance.font.pixelSize.small
-                                font.weight: appItem.selected ? Font.Medium : Font.Normal
-                                color: appItem.selected ? Appearance.colors.colOnCurrent : Appearance.colors.colOnLayer1
-                            }
-                        }
-                        KeyMouseArea {
-                            id: appMouse
-                            stop: false
-                            label: appItem.modelData.name
-                            ring: appItem.ListView.isCurrentItem && appItem.ListView.view.activeFocus
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                addDialog.appId = appItem.modelData.id;
-                                if (!nameField.text || nameField.text === addDialog.autoName) nameField.text = appItem.modelData.name;
-                                addDialog.autoName = appItem.modelData.name;
-                            }
-                        }
-                    }
-                }
+            listHeight: 220
+            picked: addDialog.appId
+            onChosen: app => {
+                addDialog.appId = app.id;
+                if (!nameField.text || nameField.text === addDialog.autoName) nameField.text = app.name;
+                addDialog.autoName = app.name;
             }
         }
 

@@ -82,10 +82,6 @@ QuickToggleModel {
         }
     }
 
-    Connections { // it may have been changed elsewhere meanwhile
-        target: GlobalStates
-        function onSidebarRightOpenChanged() { if (GlobalStates.sidebarRightOpen && !connectProc.running) fetchActiveState.running = true; }
-    }
     Process {
         id: fetchActiveState
         running: true
@@ -96,8 +92,9 @@ QuickToggleModel {
                 if (warpStatusCollector.text.length > 0) {
                     root.available = true
                 }
-                if (/registration missing|missing registration/i.test(warpStatusCollector.text)) {
-                    root.unregistered = true
+                root.unregistered = /registration missing|missing registration/i.test(warpStatusCollector.text) // not "Unable" alone: it says that without its service too
+                if (root.unregistered) {
+                    root.toggled = false
                 } else if (warpStatusCollector.text.includes("Connected")) {
                     root.toggled = true
                 } else if (warpStatusCollector.text.includes("Disconnected")) {

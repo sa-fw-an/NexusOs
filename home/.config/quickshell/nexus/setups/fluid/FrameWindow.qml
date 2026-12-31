@@ -30,7 +30,7 @@ Scope {
     readonly property bool dashOpen: Dashboard.open && Dashboard.screenName === root.name
     readonly property bool sessionOpen: root.frame.sessionScreen === root.name
     readonly property bool modal: root.dashOpen && !root.frame.dashByHover || root.sessionOpen || popout.typing
-    readonly property bool hasBar: GlobalStates.barOpen && (Config.options.bar.screenList.length === 0 || Config.options.bar.screenList.includes(root.name))
+    readonly property bool hasBar: GlobalStates.barOpen && Screens.hasBar(root.name)
 
     Shared.BarHide { id: hide; busy: popout.shown || root.modal }
 

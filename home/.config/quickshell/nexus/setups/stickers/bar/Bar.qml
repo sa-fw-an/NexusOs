@@ -10,10 +10,7 @@ import qs.modules.common
 
 Scope {
     Variants {
-        model: {
-            const chosen = Config.options.bar.screenList
-            return chosen?.length > 0 ? Screens.screens.filter(screen => chosen.includes(screen.name)) : Screens.screens
-        }
+        model: Screens.withBar
 
         LazyLoader {
             id: loader

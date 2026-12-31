@@ -12,9 +12,7 @@ import qs.modules.ii.bar
 // (BarContent.qml).
 Scope {
     LazyLoader {
-        readonly property var onlyOn: Config.options.bar.screenList
-        readonly property bool hasBar: GlobalStates.barOpen && !Config.options.bar.vertical
-            && (onlyOn.length === 0 || onlyOn.includes(Dashboard.screenName))
+        readonly property bool hasBar: GlobalStates.barOpen && !Config.options.bar.vertical && Screens.hasBar(Dashboard.screenName)
         active: Dashboard.mapped && !hasBar
         component: DashboardPanel {
             screen: Screens.screens.find(s => s.name === Dashboard.screenName) ?? ActiveScreen.screen

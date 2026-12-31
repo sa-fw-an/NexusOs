@@ -41,83 +41,14 @@ ApplicationWindow {
         onCloseRequested: root.close()
     }
 
-    // as HyprlandData.ingest: a malformed IPC argument logs one warning instead of throwing out of the handler
-    function ipcJson(text) {
-        try {
-            return { ok: true, v: JSON.parse(text) };
-        } catch (e) {
-            console.warn("[Settings] IPC: not valid JSON:", String(text).slice(0, 80));
-            return { ok: false, v: undefined };
-        }
-    }
     // `qs -p ~/.config/quickshell/nexus/settings.qml ipc call settings page Keyboard`
-    IpcHandler {
-        target: "settings"
+    SettingsCalls {
+        app: app
         function page(name: string): string {
             return app.showPage(name) ? "ok" : "unknown page";
         }
         function close(): void {
             root.close();
         }
-        // Scriptable access to the settings backends (values are JSON): Hyprland keys go to HyprSettings, every
-        // other existing key is a shell option in config.json (same as SettingsWindow.qml)
-        function setOption(key: string, value: string): string {
-            const p = root.ipcJson(value);
-            if (!p.ok) return "bad JSON";
-            if (HyprSettings.isHyprKey(key)) {
-                HyprSettings.set(key, p.v);
-                return "ok (hyprland)";
-            }
-            const ks = key.split(".");
-            let o = Config.options;
-            for (let i = 0; i < ks.length - 1; i++) {
-                o = o?.[ks[i]];
-                if (o === undefined || o === null || typeof o !== "object") return "unknown key";
-            }
-            const leaf = ks[ks.length - 1];
-            if (!o || o[leaf] === undefined || (typeof o[leaf] === "object" && !Array.isArray(o[leaf]))) return "unknown key";
-            o[leaf] = p.v;
-            return "ok (config)";
-        }
-        function setTouchpad(key: string, value: string): void {
-            const p = root.ipcJson(value); if (p.ok) HyprSettings.setTouchpad(key, p.v);
-        }
-        function setGestures(value: string): void {
-            const p = root.ipcJson(value); if (p.ok) HyprSettings.setGestures(p.v);
-        }
-        function setShortcuts(value: string): void {
-            const p = root.ipcJson(value); if (!p.ok) return;
-            const v = p.v;
-            HyprSettings.setBindOverrides(Array.isArray(v) ? v : (v === null ? [] : (v.list ?? [v])));
-        }
-        // Opens the key-capture dialog for the first shortcut matching `query` (Shortcuts page)
-        function changeShortcut(query: string): void {
-            app.showPage("Shortcuts");
-            HyprSettings.requestShortcutChange(query);
-        }
-        function state(): string {
-            return JSON.stringify(HyprSettings.state);
-        }
-        // Calls a function of the current page with a JSON argument (used for automated tests)
-        function pageCall(fn: string, arg: string): string {
-            const item = app.pageItem;
-            if (!item || typeof item[fn] !== "function") return "no such function";
-            const p = arg.length ? root.ipcJson(arg) : { ok: true, v: undefined };
-            if (!p.ok) return "bad JSON";
-            const r = item[fn](p.v);
-            return JSON.stringify(r ?? null);
-        }
-        // Calls a backend function with a JSON array of arguments (used for automated tests)
-        function backendCall(fn: string, args: string): string {
-            if (typeof HyprSettings[fn] !== "function") return "no such function";
-            const p = root.ipcJson(args); if (!p.ok) return "bad JSON";
-            const a = p.v;
-            return JSON.stringify(HyprSettings[fn](...(Array.isArray(a) ? a : (a.list ?? [a]))) ?? null);
-        }
-        function scroll(y: int): void {
-            if (app.pageItem && app.pageItem.contentY !== undefined)
-                app.pageItem.contentY = Math.max(0, Math.min(y, app.pageItem.contentHeight - app.pageItem.height));
-        }
     }
-
 }

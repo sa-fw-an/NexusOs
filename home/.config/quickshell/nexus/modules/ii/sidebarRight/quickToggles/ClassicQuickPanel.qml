@@ -1,5 +1,7 @@
 import qs.modules.common
+import qs.modules.common.models.quickToggles
 import qs.modules.common.widgets
+import qs.services
 import QtQuick
 import QtQuick.Layouts
 
@@ -18,20 +20,22 @@ AbstractQuickPanel {
         padding: Appearance.spacing.xs
         color: Appearance.colors.colLayer1
 
-        NetworkToggle {
-            altAction: () => {
-                root.openWifiDialog();
-            }
+        ClassicToggle {
+            model: NetworkToggle {}
+            buttonIcon: Network.offAsked ? "warning" : model.icon
+            altAction: () => root.openWifiDialog()
         }
-        BluetoothToggle {
-            altAction: () => {
-                root.openBluetoothDialog();
-            }
+        ClassicToggle {
+            model: BluetoothToggle {}
+            altAction: () => root.openBluetoothDialog()
         }
-        NightLight {}
-        GameMode {}
-        IdleInhibitor {}
-        EasyEffectsToggle {}
-        CloudflareWarp {}
+        ClassicToggle {
+            model: NightLightToggle { tooltipText: Translation.tr("Night Light | Right-click to toggle Auto mode") }
+            altAction: () => Config.options.light.night.automatic = !Config.options.light.night.automatic
+        }
+        ClassicToggle { model: GameModeToggle {} }
+        ClassicToggle { model: IdleInhibitorToggle {} }
+        ClassicToggle { model: EasyEffectsToggle {}; buttonIcon: "instant_mix" }
+        ClassicToggle { model: CloudflareWarpToggle {}; buttonIcon: ""; logo: "cloudflare-dns-symbolic" }
     }
 }

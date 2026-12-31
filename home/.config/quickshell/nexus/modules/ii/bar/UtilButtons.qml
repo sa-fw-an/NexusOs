@@ -3,6 +3,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.motion
+import qs.modules.common.models.quickToggles
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -139,31 +140,15 @@ Item {
             visible: Config.options.bar.utilButtons.showPerformanceProfileToggle
             sourceComponent: CircleUtilButton {
                 Layout.alignment: Qt.AlignVCenter
-                onClicked: event => {
-                    if (PowerProfiles.hasPerformanceProfile) {
-                        switch(PowerProfiles.profile) {
-                            case PowerProfile.PowerSaver: PowerProfiles.profile = PowerProfile.Balanced
-                            break;
-                            case PowerProfile.Balanced: PowerProfiles.profile = PowerProfile.Performance
-                            break;
-                            case PowerProfile.Performance: PowerProfiles.profile = PowerProfile.PowerSaver
-                            break;
-                        }
-                    } else {
-                        PowerProfiles.profile = PowerProfiles.profile == PowerProfile.Balanced ? PowerProfile.PowerSaver : PowerProfile.Balanced
-                    }
-                }
+                PowerProfilesToggle { id: power }
+                onClicked: power.mainAction()
                 tip: !Battery.profilesKnown ? Translation.tr("Power modes aren't available") : PowerProfiles.profile === PowerProfile.PowerSaver ? Translation.tr("Power saver (click to change)")
                     : PowerProfiles.profile === PowerProfile.Performance ? Translation.tr("Performance (click to change)")
                     : Translation.tr("Balanced (click to change)")
                 MaterialSymbol {
                     horizontalAlignment: Qt.AlignHCenter
                     fill: 0
-                    text: switch(PowerProfiles.profile) {
-                        case PowerProfile.PowerSaver: return "energy_savings_leaf"
-                        case PowerProfile.Balanced: return "airwave"
-                        case PowerProfile.Performance: return "local_fire_department"
-                    }
+                    text: power.icon
                     iconSize: Appearance.font.pixelSize.large
                     color: Appearance.colors.colOnLayer2
                 }

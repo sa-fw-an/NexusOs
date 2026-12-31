@@ -18,7 +18,6 @@ import qs.modules.ii.bar
 
 Scope {
     id: root
-    readonly property var wanted: Config.options.bar.screenList ?? []
     property bool alone: false // the usual bar is still there for a moment after a switch, with the same names
     Timer { running: true; interval: 600; onTriggered: root.alone = true }
     IpcHandler {
@@ -36,7 +35,7 @@ Scope {
     GlobalShortcut { name: "barClose"; description: "Closes bar on press"; onPressed: GlobalStates.setBar(false, "user") }
     LazyLoader {
         id: board
-        readonly property bool here: GlobalStates.barOpen && (root.wanted.length === 0 || root.wanted.includes(Dashboard.screenName)) // elsewhere it has a place of its own
+        readonly property bool here: GlobalStates.barOpen && Screens.hasBar(Dashboard.screenName) // elsewhere it has a place of its own
         readonly property bool now: here && Dashboard.mapped
         activeAsync: here && Dashboard.built
         onNowChanged: if (now) active = true
@@ -56,7 +55,7 @@ Scope {
         }
     }
     Variants {
-        model: root.wanted.length === 0 ? Screens.screens : Screens.screens.filter(s => root.wanted.includes(s.name))
+        model: Screens.withBar
         LazyLoader {
             id: slot
             required property var modelData

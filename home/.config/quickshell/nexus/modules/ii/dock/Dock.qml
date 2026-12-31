@@ -815,9 +815,9 @@ Scope {
             // a bar along the bottom: the Dock stands on it. One that hides stays at the edge, where the pointer calls it back in front of the bar
             readonly property real raised: win.wantHidden ? 0 : win.barRoom
             readonly property real barRoom: {
-                const bar = Config.options.bar, only = bar.screenList ?? [];
+                const bar = Config.options.bar;
                 const there = GlobalStates.barOpen && bar.bottom && !bar.vertical && !bar.autoHide.enable;
-                return there && (only.length === 0 || only.includes(win.screen?.name)) ? Appearance.sizes.barHeight : 0;
+                return there && Screens.hasBar(win.screen?.name) ? Appearance.sizes.barHeight : 0;
             }
             margins.bottom: win.raised
             implicitHeight: 440

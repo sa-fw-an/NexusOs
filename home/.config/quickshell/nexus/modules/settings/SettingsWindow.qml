@@ -139,37 +139,9 @@ Scope {
         }
     }
 
-    // Shell option at a dotted path of Config.options; only keys that already exist (no typos written to config.json)
-    function configParent(key) {
-        const ks = String(key ?? "").split(".");
-        let o = Config.options;
-        for (let i = 0; i < ks.length - 1; i++) {
-            o = o?.[ks[i]];
-            if (o === undefined || o === null || typeof o !== "object") return null;
-        }
-        const leaf = ks[ks.length - 1];
-        return leaf && o && o[leaf] !== undefined && (typeof o[leaf] !== "object" || Array.isArray(o[leaf])) ? { obj: o, leaf: leaf } : null;
-    }
-    function setConfig(key, v) {
-        const r = root.configParent(key);
-        if (!r) {
-            console.warn(`[Settings] IPC setOption: no shell option "${key}"`);
-            return "unknown key";
-        }
-        r.obj[r.leaf] = v;
-        return "ok (config)";
-    }
-    // as HyprlandData.ingest: a malformed IPC argument logs one warning instead of throwing out of the handler
-    function ipcJson(text) {
-        try {
-            return { ok: true, v: JSON.parse(text) };
-        } catch (e) {
-            console.warn("[Settings] IPC: not valid JSON:", String(text).slice(0, 80));
-            return { ok: false, v: undefined };
-        }
-    }
-    IpcHandler {
-        target: "settings"
+    SettingsCalls {
+        app: root.app
+        showShortcuts: () => root.open("Shortcuts")
         function open(page: string): void {
             root.open(page);
         }
@@ -192,61 +164,6 @@ Scope {
         function row(page: string, group: string, label: string): string {
             root.open(page);
             return root.app.showRow(page, group, label);
-        }
-        // Scriptable access to the settings backends (values are JSON). Hyprland keys ("input.follow_mouse") go to
-        // HyprSettings; every other key is a shell option in config.json ("notifications.schedule.enable") and is set
-        // on Config.options, the same object the Settings rows write.
-        function setOption(key: string, value: string): string {
-            const p = root.ipcJson(value);
-            if (!p.ok) return "bad JSON";
-            if (HyprSettings.isHyprKey(key)) {
-                HyprSettings.set(key, p.v);
-                return "ok (hyprland)";
-            }
-            return root.setConfig(key, p.v);
-        }
-        function getOption(key: string): string {
-            if (HyprSettings.isHyprKey(key)) return JSON.stringify(HyprSettings.value(key, null));
-            const r = root.configParent(key);
-            return r ? JSON.stringify(r.obj[r.leaf]) : "unknown key";
-        }
-        function setTouchpad(key: string, value: string): void {
-            const p = root.ipcJson(value); if (p.ok) HyprSettings.setTouchpad(key, p.v);
-        }
-        function setGestures(value: string): void {
-            const p = root.ipcJson(value); if (p.ok) HyprSettings.setGestures(p.v);
-        }
-        function setShortcuts(value: string): void {
-            const p = root.ipcJson(value); if (!p.ok) return;
-            const v = p.v;
-            HyprSettings.setBindOverrides(Array.isArray(v) ? v : (v === null ? [] : (v.list ?? [v])));
-        }
-        function changeShortcut(query: string): void {
-            root.open("Shortcuts");
-            HyprSettings.requestShortcutChange(query);
-        }
-        function state(): string {
-            return JSON.stringify(HyprSettings.state);
-        }
-        // Calls a function of the current page with a JSON argument (used for automated tests)
-        function pageCall(fn: string, arg: string): string {
-            const item = root.app?.pageItem;
-            if (!item || typeof item[fn] !== "function") return "no such function";
-            const p = arg.length ? root.ipcJson(arg) : { ok: true, v: undefined };
-            if (!p.ok) return "bad JSON";
-            const r = item[fn](p.v);
-            return JSON.stringify(r ?? null);
-        }
-        function backendCall(fn: string, args: string): string {
-            if (typeof HyprSettings[fn] !== "function") return "no such function";
-            const p = root.ipcJson(args); if (!p.ok) return "bad JSON";
-            const a = p.v;
-            return JSON.stringify(HyprSettings[fn](...(Array.isArray(a) ? a : (a.list ?? [a]))) ?? null);
-        }
-        function scroll(y: int): void {
-            const item = root.app?.pageItem;
-            if (item && item.contentY !== undefined)
-                item.contentY = Math.max(0, Math.min(y, item.contentHeight - item.height));
         }
     }
 }

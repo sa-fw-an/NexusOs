@@ -8,7 +8,6 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.request
 import qs.modules.settings.components
-import qs.modules.common.themeicons
 
 SettingsPage {
     id: page
@@ -210,106 +209,22 @@ SettingsPage {
         width: 480
         property string picked: ""
         onOpened: {
-            appSearch.text = "";
+            picker.clear();
             addDialog.picked = "";
-            appSearch.forceActiveFocus();
-        }
-        readonly property var apps: {
-            const q = appSearch.text.trim().toLowerCase();
-            return DesktopEntries.applications.values.filter(a => !a.noDisplay && (!q || a.name.toLowerCase().includes(q)))
-                .sort((a, b) => a.name.localeCompare(b.name)).slice(0, 200);
+            picker.focusSearch();
         }
         // apps already in the list can't be added twice; Enter adds the picked (or first) match
         function isAdded(id) {
             return page.hs.startup.some(a => a.cmd === page.hs.launchCommand(id));
         }
-        SettingsTextField {
-            id: appSearch
+        AppPicker {
+            id: picker
             Layout.fillWidth: true
-            placeholderText: Translation.tr("Search apps")
-            wrapMode: TextEdit.NoWrap
-            onTextChanged: addDialog.picked = "" // another search: the app picked before may not be in the list any more
-            onAccepted: {
-                if (!addDialog.picked && appSearch.text.trim()) addDialog.picked = addDialog.apps.find(a => !addDialog.isAdded(a.id))?.id ?? "";
-                if (addDialog.picked) addBtn.clicked();
-            }
-        }
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 280
-            radius: Appearance.rounding.verysmall
-            color: Appearance.m3colors.m3surfaceContainer
-            clip: true
-            StyledText {
-                anchors.centerIn: parent
-                visible: addDialog.apps.length === 0
-                text: Translation.tr("No apps match “%1”").arg(appSearch.text.trim())
-                font.pixelSize: Appearance.font.pixelSize.small
-                color: Appearance.colors.colSubtext
-            }
-            ListView {
-                anchors.fill: parent
-                anchors.margins: Appearance.spacing.xs
-                boundsBehavior: Flickable.StopAtBounds
-                activeFocusOnTab: true
-                keyNavigationEnabled: true
-                Keys.onPressed: event => {
-                    if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
-                    currentItem?.press();
-                    event.accepted = true;
-                }
-                model: addDialog.apps
-                delegate: Rectangle {
-                    id: appItem
-                    function press() { am.press(); }
-                    required property var modelData
-                    readonly property bool added: addDialog.isAdded(modelData.id)
-                    readonly property bool selected: addDialog.picked === modelData.id
-                    width: ListView.view.width
-                    height: 40
-                    radius: Appearance.rounding.verysmall - 2
-                    color: selected ? Appearance.colors.colCurrent : am.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: Appearance.spacing.s
-                        anchors.rightMargin: Appearance.spacing.s
-                        spacing: Appearance.spacing.s
-                        Image {
-                            Layout.preferredWidth: 22
-                            Layout.preferredHeight: 22
-                            sourceSize.width: 22
-                            sourceSize.height: 22
-                            source: ThemeIcons.path(appItem.modelData.icon, "application-x-executable")
-                        }
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: appItem.modelData.name
-                            elide: Text.ElideRight
-                            font.pixelSize: Appearance.font.pixelSize.small
-                            font.weight: appItem.selected ? Font.Medium : Font.Normal
-                            color: appItem.added ? Appearance.colors.colSubtext : appItem.selected ? Appearance.colors.colOnCurrent : Appearance.colors.colOnLayer1
-                        }
-                        StyledText {
-                            visible: appItem.added
-                            text: Translation.tr("Added")
-                            font.pixelSize: Appearance.font.pixelSize.smallie
-                            color: Appearance.colors.colSubtext
-                        }
-                    }
-                    KeyMouseArea {
-                        id: am
-                        stop: false
-                        label: appItem.modelData.name
-                        ring: appItem.ListView.isCurrentItem && appItem.ListView.view.activeFocus
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        enabled: !appItem.added
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: addDialog.picked = appItem.modelData.id
-                        onDoubleClicked: addBtn.clicked()
-                    }
-                }
-            }
+            picked: addDialog.picked
+            isAdded: id => addDialog.isAdded(id)
+            onSearched: addDialog.picked = "" // the app picked before may not be in the list any more
+            onChosen: app => addDialog.picked = app.id
+            onAccepted: if (addDialog.picked) addBtn.clicked()
         }
         buttons: [
             Item { Layout.fillWidth: true },

@@ -19,10 +19,7 @@ import qs.modules.ii.bar
 Scope {
     id: root
     Variants {
-        model: {
-            const only = Config.options.bar.screenList;
-            return only?.length > 0 ? Screens.screens.filter(s => only.includes(s.name)) : Screens.screens;
-        }
+        model: Screens.withBar
         LazyLoader {
             id: loader
             required property ShellScreen modelData

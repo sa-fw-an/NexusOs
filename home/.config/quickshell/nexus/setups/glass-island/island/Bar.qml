@@ -17,11 +17,10 @@ Scope {
     Timer { running: true; interval: 600; onTriggered: root.alone = true }
     signal asked(string screen, string page)
     signal flipped(string screen, string page) // the same again closes it
-    readonly property var wanted: Config.options.bar.screenList ?? []
-    function onBar(name: string): bool { return GlobalStates.barOpen && !GlobalStates.screenLocked && (root.wanted.length === 0 || root.wanted.includes(name)); }
+    function onBar(name: string): bool { return GlobalStates.barOpen && !GlobalStates.screenLocked && Screens.hasBar(name); }
 
     Variants {
-        model: root.wanted.length === 0 ? Screens.screens : Screens.screens.filter(s => root.wanted.includes(s.name))
+        model: Screens.withBar
         LazyLoader {
             id: slot
             required property var modelData
