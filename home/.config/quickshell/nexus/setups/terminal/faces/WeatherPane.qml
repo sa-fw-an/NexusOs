@@ -5,10 +5,11 @@ import qs.services
 import qs.modules.common.functions
 import ".."
 import "../Skies.js" as Skies
+import "../../shared"
 
 Pane {
     id: root
-    Sky { id: sky; live: root.live && !root.preview }
+    Sky { id: sky; tight: true; live: root.live && !root.preview }
     readonly property var art: Skies.of(Weather.condition.kind, sky.night(sky.now))
     readonly property bool wide: cols >= 30
     readonly property int spare: rows - 6

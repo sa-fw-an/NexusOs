@@ -11,12 +11,13 @@ import qs.services.core
 import qs.modules.common
 import qs.modules.common.motion
 import qs.modules.ii.dock
+import "../shared"
 
 Scope {
     id: root
     property bool alone: false // the usual panel is still there for a moment after a switch, with the same names
     Timer { running: true; interval: 600; onTriggered: root.alone = true }
-    Apps { id: apps }
+    DockApps { id: apps }
     IpcHandler {
         enabled: root.alone
         target: "dock"

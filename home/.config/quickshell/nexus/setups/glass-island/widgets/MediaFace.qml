@@ -4,6 +4,7 @@ import QtQuick
 import qs.services
 import qs.services.media
 import ".."
+import "../../shared"
 
 Face {
     id: root

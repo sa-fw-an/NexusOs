@@ -4,7 +4,7 @@ import Quickshell.Bluetooth
 import qs.services
 import qs.services.dashboard
 
-// What the quick controls switch, for the card and for the island.
+// What the quick controls of a setup switch.
 QtObject {
     id: root
     property var screen: null

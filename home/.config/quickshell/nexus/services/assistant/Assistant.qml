@@ -49,7 +49,6 @@ Singleton {
     property bool stopping: false
     property string stage: "" // while nothing has arrived yet: what is being waited for
     readonly property bool running: link.running
-    readonly property bool approvalWaiting: root.entries.some(e => e.kind === "approval" && e.status === "waiting")
     property bool ping: false // something happened while the sidebar was closed
 
     property string attached: ""    // the session this link has open

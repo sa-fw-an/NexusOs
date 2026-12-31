@@ -3,6 +3,7 @@
 import QtQuick
 import qs.services
 import "../.."
+import "../../../shared"
 
 Page {
     id: root

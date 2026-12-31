@@ -4,6 +4,7 @@ import QtQuick
 import qs.services as Services
 import qs.services
 import ".."
+import "../../shared"
 
 Item {
     id: root

@@ -15,6 +15,7 @@ import qs.modules.common.motion
 import qs.modules.common.models
 import qs.modules.ii.bar
 import ".."
+import "../../shared"
 
 PanelWindow {
     id: win

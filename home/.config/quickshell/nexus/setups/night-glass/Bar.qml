@@ -16,6 +16,7 @@ import qs.modules.common.functions
 import qs.modules.common.motion
 import qs.modules.common.models
 import qs.modules.ii.bar
+import "../shared"
 
 Scope {
     id: root

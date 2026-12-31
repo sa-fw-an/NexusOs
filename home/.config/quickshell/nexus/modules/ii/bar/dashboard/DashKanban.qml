@@ -184,7 +184,6 @@ Item {
                             height: cardRect.height
                             Rectangle {
                                 id: cardRect
-                                property string cardId: cardItem.card.id
                                 width: cardItem.width
                                 height: Math.max(44, (cardItem.editing ? editor.contentHeight : cardText.implicitHeight) + 24)
                                 radius: Appearance.rounding.verysmall

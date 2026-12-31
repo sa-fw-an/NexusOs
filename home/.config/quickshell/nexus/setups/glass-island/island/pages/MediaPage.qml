@@ -5,6 +5,7 @@ import Quickshell.Services.Mpris
 import qs.services
 import qs.services.media
 import "../.."
+import "../../../shared"
 
 Page {
     id: root

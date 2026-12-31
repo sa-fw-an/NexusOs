@@ -161,15 +161,6 @@ Singleton {
     }
 
     /**
-     * Returns the original string with backslashes escaped
-     * @param { string } str
-     * @returns { string }
-     */
-    function escapeBackslashes(str) {
-        return str.replace(/\\/g, '\\\\');
-    }
-
-    /**
      * Wraps words to supplied maximum length
      * @param { string | null } str
      * @param { number } maxLen
@@ -230,15 +221,6 @@ Singleton {
      * @param { string } str
      * @returns { string }
      */
-
-    /**
-     * Cleans a cliphist entry by removing leading digits and tab.
-     * @param { string } str
-     * @returns { string }
-     */
-    function cleanCliphistEntry(str: string): string {
-        return str.replace(/^\d+\t/, "");
-    }
 
     /**
      * Checks if any substring in the list is contained in the string.

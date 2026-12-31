@@ -12,7 +12,6 @@ Item {
     property color textColor: Appearance.colors.colOnPrimaryContainer
     property color activeColor: Appearance.colors.colPrimary
     property color shapeColor: Appearance.colors.colPrimary
-    property color onShapeColor: Appearance.colors.colOnPrimary
     property int align: Text.AlignHCenter
     property real fontScale: 1
     clip: true

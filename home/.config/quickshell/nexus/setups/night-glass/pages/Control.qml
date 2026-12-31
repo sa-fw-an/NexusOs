@@ -7,6 +7,7 @@ import qs.services.dashboard
 import qs.modules.common.widgets.states
 import qs.modules.ii.bar.dashboard
 import ".."
+import "../../shared"
 
 Item {
     id: root
