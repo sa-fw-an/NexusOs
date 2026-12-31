@@ -32,10 +32,6 @@ if is_file_exists("/usr/local/bin/nexus-session") then
     hl.on("hyprland.start", function() hl.exec_cmd("sh -c 'sleep 0.3; sudo -n /usr/bin/plymouth quit --retain-splash'") end)
 end
 
--- Qt apps use qt6ct + Darkly with the NexusOS palette (no Plasma); colours written by
--- ~/.config/nexusos/theme/nexus-qt.py into ~/.config/qt6ct/colors/NexusOS.conf
-hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
-
 -- cursor theme for apps (XWayland and Qt apps read these; without them they fell back to the
 -- default X cursor at another size). Settings → Accessibility → Cursor size updates them live.
 hl.env("XCURSOR_THEME", "Bibata-Modern-Classic")

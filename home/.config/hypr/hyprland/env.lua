@@ -19,6 +19,8 @@ end
 
 -- Themes
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
+-- Qt apps use qt6ct + Darkly with the NexusOS palette (no Plasma); colours written by
+-- ~/.config/nexusos/theme/nexus-qt.py into ~/.config/qt6ct/colors/NexusOS.conf
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 
 -- Virtual environment

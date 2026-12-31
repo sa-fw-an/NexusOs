@@ -7,7 +7,7 @@ max_line_length = false
 read_globals = { "hl" }  -- Hyprland's Lua API, provided by the compositor
 globals = {
     -- set in hyprland/lib/init.lua and hyprland/variables.lua, read across files
-    "HOME", "is_file_exists", "create_if_not_exists", "workspace_in_group", "workspaceGroupSize",
+    "HOME", "is_file_exists", "create_if_not_exists", "installed",
     "terminal", "browser", "fileManager", "codeEditor", "textEditor", "officeSoftware",
     "taskManager", "volumeMixer", "settingsApp",
     -- NexusOS shared state (custom/*.lua)

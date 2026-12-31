@@ -131,9 +131,14 @@ ok("it is unplugged: no message that the other one was connected", c == 0, c)
 package.loaded["custom.mission"], package.loaded["custom.snap"], package.loaded["custom.lock"], package.loaded["custom.carry"] = true, true, true, true
 os.execute("mkdir -p '" .. dir .. "/bin'"); write("/bin/ollama", "")
 os.getenv = function(k) if k == "PATH" then return dir .. "/bin" end return (k == "HOME" or k == "XDG_RUNTIME_DIR") and dir or getenv(k) end
-local ai = "SUPER + SHIFT + ALT + mouse:273"
-fresh({ get_devices = { { name = "a mouse" } }, keys = { [ai] = true } }); dofile(from .. "/custom/keybinds.lua")
-ok("a program outside /usr/bin keeps its shortcut", W.keys[ai], "unbound")
+ok("a program outside /usr/bin is found", installed("ollama") and not installed("libreoffice"), installed("ollama"))
+package.loaded["hyprland.lib"], package.loaded["hyprland.variables"] = true, nil
+fresh({ version = "0.57.2" }); dofile(from .. "/hyprland/keybinds.lua")
+ok("its shortcut is there, that of a missing one is not", W.keys["SUPER + SHIFT + ALT + mouse:273"] and not W.keys["CTRL + SUPER + SHIFT + ALT + W"], "wrong")
+local plain = {}; for k in pairs(W.keys) do plain[k] = true end
+ok("without your own file: the number keys, the volume and the pictures of the screen work as with it", plain["SUPER + code:12"] and plain.XF86AudioRaiseVolume and plain.Print and plain["ALT + Print"], "missing")
+fresh({ get_devices = { { name = "a mouse" } } }); W.keys = {}; dofile(from .. "/custom/keybinds.lua")
+for k in pairs(W.keys) do ok("set in one place only: " .. k, not plain[k] or k == "SUPER + D" or k:find("+ L$"), "twice") end
 W.keys.XF86TouchpadToggle()
 ok("no touchpad: it doesn't say that it is off", not told("exec_cmd", "Touchpad off"), sent[1] and sent[1][2])
 W.get_devices, sent = { { name = "alpsps/2-alps-glidepoint" } }, {}; NX_TOUCHPAD.on = true; W.keys.XF86TouchpadToggle()

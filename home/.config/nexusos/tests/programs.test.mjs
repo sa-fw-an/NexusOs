@@ -20,7 +20,7 @@ const IN = {
     hyprctl: "hyprland", hypridle: "", hyprlock: "", hyprpicker: "", hyprsunset: "", "hyprland-dialog": "hyprland-guiutils", qs: "quickshell", matugen: "matugen|=matugen",
     ffmpeg: "", ffplay: "ffmpeg", ffprobe: "ffmpeg", magick: "imagemagick", tesseract: "tesseract|tesseract-ocr", python3: "python|python3",
     pactl: "libpulse|pulseaudio-utils", paplay: "libpulse|pulseaudio-utils", "pw-play": "pipewire|pipewire-bin", "pw-cli": "pipewire|pipewire-bin", wpctl: "wireplumber",
-    inotifywait: "inotify-tools", bluetoothctl: "bluez-utils|bluez", qalc: "libqalculate|qalc", orca: "", swappy: "", bc: "",
+    inotifywait: "inotify-tools", bluetoothctl: "bluez-utils|bluez", qalc: "libqalculate|qalc", orca: "", swappy: "",
     "notify-send": "libnotify|libnotify-bin", "secret-tool": "libsecret|libsecret-tools", "gnome-keyring-daemon": "gnome-keyring", "wl-copy": "wl-clipboard", "wl-paste": "wl-clipboard",
     "gtk-launch": "gtk3|libgtk-3-bin", "gtk-update-icon-cache": "gtk3|libgtk-3-bin", killall: "psmisc", pkexec: "polkit|pkexec", udisksctl: "udisks2",
     "xdg-mime": "xdg-utils", "xdg-open": "xdg-utils", "xdg-terminal-exec": "", "xdg-user-dir": "xdg-user-dirs", sushi: "sushi|gnome-sushi",
@@ -62,7 +62,7 @@ for (const top of [`${C}/quickshell`, `${C}/hypr`, `${C}/nexusos`, `${C}/kitty`,
         else if (/\.sh$/.test(f) || /^#!.*\b(ba)?sh/.test(first)) run(t);
     }
 // written where the finder does not look (text put together in a function, a runner of our own, backticks in Lua): told by file
-const HIDDEN = { swappy: `${C}/quickshell/nexus/modules/common/utils/ScreenshotAction.qml`, bc: `${C}/hypr/hyprland/keybinds.lua` };
+const HIDDEN = { swappy: `${C}/quickshell/nexus/modules/common/utils/ScreenshotAction.qml` };
 for (const [p, f] of Object.entries(HIDDEN)) if (new RegExp(`\\b${p}\\b`).test(readFileSync(`${HOME}/${f}`, "utf8").replace(/--(?![a-z]).*$/gm, ""))) (started[p] ??= new Set()).add(path.basename(f));
 none("program: these forms are read too", ["inotifywait", "bluetoothctl", "qalc", "hyprshot"].filter(p => !started[p])); // behind a wrapper, `sh:` entries, a helper, a joined string
 ok("programs were found", Object.keys(started).length > 80);

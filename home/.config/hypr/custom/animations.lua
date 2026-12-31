@@ -47,9 +47,3 @@ function NX_ANIM_APPLY(scale)
     end
 end
 NX_ANIM_APPLY(NX_ANIM_SCALE or 1)
-
--- keep 60 fps on integrated graphics: lighter blur (looks the same on glass), smooth resizes/drags
-hl.config({
-    decoration = { blur = { size = 8, passes = 2 }, shadow = { range = 16 } },
-    misc = { animate_manual_resizes = true, animate_mouse_windowdragging = false },
-})

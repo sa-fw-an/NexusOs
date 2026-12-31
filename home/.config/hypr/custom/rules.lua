@@ -23,16 +23,8 @@ hl.window_rule({ name = "nexus-float-center", match = { xwayland = true, title =
 -- at the bottom centre, right on top of the dock. Top centre under the bar instead (macOS shows the indicator up there).
 hl.window_rule({ name = "nexus-share-bar", match = { title = ".*is sharing (a window|your screen).*" }, move = { "(monitor_w*.5-window_w*.5)", "52" }, no_initial_focus = true })
 
--- Opaque surfaces, no glass (DESIGN.md "Windows", RULES-consistency): no compositor blur behind shell layers.
--- hyprland/rules.lua blurs every quickshell:* layer (+ popups); these later rules switch that off, so damaged
--- opaque layers (bar, OSD, notifications, overlays) no longer force full-screen blur passes. Only the dock keeps glass.
-hl.layer_rule({ name = "nexus-noblur-qs", match = { namespace = "quickshell:.*" }, blur = false })
-hl.layer_rule({ name = "nexus-noblur-qs-popups", match = { namespace = "quickshell:.*" }, blur_popups = false })
 -- Spotlight: opaque panel (Tokens.m3background), so no blur / xray / ignore_alpha
 hl.layer_rule({ match = { namespace = "spotlight" }, no_anim = true }) -- the panel animates itself (QML); a compositor fade on top only delays the first visible frame
-
--- Dock: opaque now (Dock.qml glassColor = m3surfaceContainerLow, no glass), so no compositor blur either:
--- with it, Hyprland rebuilt the full-screen xray blur buffer (2 passes) on every wallpaper repaint for a panel that hides it.
 
 -- desktop widgets animate themselves; Hyprland layer anim on resize looked like a snap from the top-left
 hl.layer_rule({ match = { namespace = "nexus-widget" }, no_anim = true })

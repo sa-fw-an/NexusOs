@@ -51,8 +51,10 @@ function create_if_not_exists(path)
    return false
 end
 
-function workspace_in_group(i)
-    local curr = hl.get_active_workspace().id
-    local newVal = math.floor((curr - 1) / workspaceGroupSize) * workspaceGroupSize + i
-    return newVal
+-- is this program there? Ollama's own installer uses /usr/local/bin, snaps have /snap/bin
+function installed(app)
+    for dir in (os.getenv("PATH") or "/usr/local/bin:/usr/bin"):gmatch("[^:]+") do
+        if is_file_exists(dir .. "/" .. app) then return true end
+    end
+    return false
 end

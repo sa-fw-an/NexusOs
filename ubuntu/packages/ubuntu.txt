@@ -63,7 +63,6 @@ cava
 sound-theme-freedesktop
 
 [tools]
-bc
 brightnessctl
 cliphist
 curl

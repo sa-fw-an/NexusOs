@@ -39,10 +39,10 @@ hl.bind("XF86MonBrightnessDown", hl.dsp.global("quickshell:brightnessDecrease"),
 -- per press (services/lockkeys/LockKeys.qml) for the lock-screen warning and the island feedback
 hl.bind("Caps_Lock", hl.dsp.global("quickshell:lockKeysChanged"), { ignore_mods = true, transparent = true, non_consuming = true, locked = true })
 hl.bind("Num_Lock", hl.dsp.global("quickshell:lockKeysChanged"), { ignore_mods = true, transparent = true, non_consuming = true, locked = true })
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%+ -l 1.5"),
-    { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-"),
-    { locked = true, repeating = true })
+-- Volume Up unmutes first (GNOME / macOS / Windows), and both keep the left/right balance
+for key, how in pairs({ XF86AudioRaiseVolume = "up 2 1.5", XF86AudioLowerVolume = "down 2" }) do
+    hl.bind(key, hl.dsp.exec_cmd("bash ~/.config/quickshell/nexus/scripts/media/volume.sh " .. how), { locked = true, repeating = true })
+end
 
 hl.bind("CTRL + SUPER + T", hl.dsp.global("quickshell:wallpaperSelectorToggle"),
     { description = "Shell: Change wallpaper" })
@@ -51,17 +51,15 @@ hl.bind("CTRL + SUPER + ALT + T", hl.dsp.global("quickshell:wallpaperSelectorRan
 hl.bind("CTRL + SUPER + SHIFT + D", hl.dsp.global("quickshell:toggleLightDark"),
     { description = "Shell: Toggle light/dark mode" })
 hl.bind("CTRL + SUPER + T", hl.dsp.exec_cmd(qsIsAlive .. " || " .. qsScripts .. "/colors/switchwall.sh"))
-hl.bind("CTRL + SUPER + R", hl.dsp.exec_cmd("killall ydotool qs quickshell; qs -c $qsConfig &"),
+-- starts the shell parts that are not running; if all are, it restarts all of them
+hl.bind("CTRL + SUPER + R", hl.dsp.exec_cmd("$HOME/.local/bin/nexus-qs-keeper --key"),
     { description = "Shell: Restart widgets" })
 
 --##! Utilities
 --# Screenshot, Record, OCR, Color picker, Clipboard history
-hl.bind("SUPER + V", hl.dsp.exec_cmd(
-        qsIsAlive .. " || pkill fuzzel || cliphist list | fuzzel --match-mode fzf --dmenu | cliphist decode | wl-copy"),
-    { description = "Utilities: Clipboard history >> clipboard" })
-hl.bind("SUPER + Period", hl.dsp.exec_cmd(
-        qsIsAlive .. " || pkill fuzzel || " .. hyprScripts .. "/fuzzel-emoji.sh copy"),
-    { description = "Utilities: Emoji >> clipboard" })
+-- cliphist in Spotlight: search, pictures, Enter pastes, Ctrl+P pins, Del removes
+hl.bind("SUPER + V", hl.dsp.global("spotlight:clipboard"), { description = "Clipboard history (Spotlight)" })
+hl.bind("SUPER + Period", hl.dsp.global("spotlight:emoji"), { description = "Utilities: Emoji >> clipboard" })
 hl.bind("SUPER + SHIFT + S", hl.dsp.global("quickshell:regionScreenshot"), { description = "Utilities: Screen snip" })
 hl.bind("SUPER + SHIFT + S",
     hl.dsp.exec_cmd(qsIsAlive .. " || pidof slurp || hyprshot --freeze --clipboard-only --mode region --silent"))
@@ -85,22 +83,22 @@ hl.bind("SUPER + SHIFT + R", hl.dsp.global("quickshell:regionRecord"),
 hl.bind("SUPER + SHIFT + R", hl.dsp.exec_cmd(qsIsAlive .. " || " .. qsScripts .. "/videos/record.sh"))
 hl.bind("SUPER + ALT + R", hl.dsp.global("quickshell:regionRecord"))
 hl.bind("SUPER + ALT + R", hl.dsp.exec_cmd(qsIsAlive .. " || " .. qsScripts .. "/videos/record.sh"))
-hl.bind("CTRL + ALT + R", hl.dsp.exec_cmd(qsScripts .. "/videos/record.sh --fullscreen"))
 hl.bind("SUPER + SHIFT + ALT + R", hl.dsp.exec_cmd(qsScripts .. "/videos/record.sh --fullscreen --sound"),
     { description = "Utilities: Record screen (with sound)" })
 --# Fullscreen screenshot
-local grimhyprctl = "grim -o \"$(hyprctl activeworkspace -j | jq -r '.monitor')\""
-hl.bind("Print", hl.dsp.exec_cmd(grimhyprctl .. " - | wl-copy"),
-    { description = "Utilities: Screenshot >> clipboard" })
-hl.bind("CTRL + Print", hl.dsp.exec_cmd(
-    "mkdir -p $(xdg-user-dir PICTURES)/Screenshots && " ..
-    grimhyprctl .. " $(xdg-user-dir PICTURES)/Screenshots/Screenshot_\"$(date '+%Y-%m-%d_%H.%M.%S')\".png"
-), { non_consuming = true, description = "Utilities: Screenshot >> clipboard & file" })
-hl.bind("CTRL + Print", hl.dsp.exec_cmd(grimhyprctl .. " - | wl-copy"), { non_consuming = true })
---# AI
-hl.bind("SUPER + SHIFT + ALT + mouse:273", hl.dsp.exec_cmd(hyprScripts .. "/ai/primary-buffer-query.sh"),
-    { description = "Utilities: Generate AI summary for selected text" })
--- (requires a running ollama model)
+-- Print keys like GNOME (capture.sh: grim + wl-copy + notification with Open):
+--   Print = whole screen, saved to Pictures/Screenshots and copied · CTRL+Print = whole screen, clipboard only
+--   ALT+Print = the focused window, saved and copied · SHIFT+Print = pick an area (the region selector)
+local capture = "CAPTURE_NOWAIT=1 bash ~/.config/quickshell/nexus/modules/ii/captureBar/capture.sh shot "
+hl.bind("Print", hl.dsp.exec_cmd(capture .. "screen folder 0"), { description = "Utilities: Screenshot (saved and copied)" })
+hl.bind("CTRL + Print", hl.dsp.exec_cmd(capture .. "screen clipboard 0"), { description = "Utilities: Screenshot to clipboard" })
+hl.bind("ALT + Print", hl.dsp.exec_cmd(capture .. "active folder 0"), { description = "Utilities: Screenshot of the window" })
+hl.bind("SHIFT + Print", hl.dsp.global("quickshell:regionScreenshot"), { description = "Utilities: Screenshot of an area" })
+--# AI (requires a running ollama model)
+if installed("ollama") then
+    hl.bind("SUPER + SHIFT + ALT + mouse:273", hl.dsp.exec_cmd(hyprScripts .. "/ai/primary-buffer-query.sh"),
+        { description = "Utilities: Generate AI summary for selected text" })
+end
 
 --##! Screen
 --# Zoom
@@ -123,19 +121,17 @@ hl.bind("SUPER + code:82", function() zoomfunction(-0.3) end, { repeating = true
 hl.bind("SUPER + code:86", function() zoomfunction(0.3) end, { repeating = true })
 
 --##! Media
-local mediaNextCommand =
-"playerctl next || playerctl position `bc <<< \"100 * $(playerctl metadata mpris:length) / 1000000 / 100\"`"
-hl.bind("SUPER + SHIFT + N", hl.dsp.exec_cmd(mediaNextCommand), { description = "Media: Next track" })
-hl.bind("XF86AudioNext", hl.dsp.exec_cmd(mediaNextCommand))
-hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"))
-hl.bind("SUPER + SHIFT + ALT + mouse:275", hl.dsp.exec_cmd("playerctl previous"))
-hl.bind("SUPER + SHIFT + ALT + mouse:276", hl.dsp.exec_cmd(mediaNextCommand))
-hl.bind("SUPER + SHIFT + B", hl.dsp.exec_cmd("playerctl previous"),
-    { description = "Media: Previous track" })
-hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("playerctl play-pause"),
-    { locked = true, description = "Media: Play/pause media" })
-hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
-hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
+-- the media keys act on the player the bar shows. (playerctl alone picks one by itself: with two
+-- open, Pause could start the silent one while the music went on.)
+for _, b in ipairs({ { "XF86AudioNext", "next" }, { "XF86AudioPrev", "previous" },
+                     { "XF86AudioPlay", "play-pause" }, { "XF86AudioPause", "play-pause" },
+                     { "SUPER + SHIFT + N", "next", "Media: Next track" },
+                     { "SUPER + SHIFT + B", "previous", "Media: Previous track" },
+                     { "SUPER + SHIFT + P", "play-pause", "Media: Play/pause media" },
+                     { "SUPER + SHIFT + ALT + mouse:275", "previous" }, { "SUPER + SHIFT + ALT + mouse:276", "next" } }) do
+    hl.bind(b[1], hl.dsp.exec_cmd("bash ~/.config/quickshell/nexus/scripts/media/key.sh " .. b[2]),
+        { locked = not b[1]:find("mouse") or nil, description = b[3] })
+end
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_SINK@ toggle"), { locked = true })
 hl.bind("SUPER + SHIFT + M", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_SINK@ toggle"),
     { locked = true, description = "Media: Toggle mute" })
@@ -170,41 +166,34 @@ for i = 1, 4 do
         { description = "Window: Move " .. arrowkey[i] })
 end
 
-hl.bind("ALT + F4",
-    function()
-        hl.exec_cmd(
-            "notify-send \"Super+Q closes windows\" \"Alt+F4 is meant for virtual machines\" -a Hyprland")
-    end,
-    { non_consuming = true })
 hl.bind("SUPER + Q", hl.dsp.window.close(), { description = "Window: Close" })
+hl.bind("ALT + F4", hl.dsp.window.close()) -- (in the virtual machine mode the guest gets it)
 hl.bind("SUPER + SHIFT + ALT + Q", hl.dsp.exec_cmd("hyprctl kill"), { description = "Window: Force-close a window" })
 
 --# Window split ratio
 --#/# binde = SUPER, ;/',, -- Adjust split ratio
-hl.bind("SUPER + Semicolon", hl.dsp.layout("splitratio -0.1"), { repeating = true })
-hl.bind("SUPER + Apostrophe", hl.dsp.layout("splitratio +0.1"), { repeating = true })
+hl.bind("SUPER + Semicolon", function() if NXTILE then NXTILE.share("-") end end, { repeating = true }) -- custom/tiling.lua
+hl.bind("SUPER + Apostrophe", function() if NXTILE then NXTILE.share("+") end end, { repeating = true })
 --# Positioning mode
-hl.bind("SUPER + ALT + Space", hl.dsp.window.float({ action = "toggle" }), { description = "Window: Float/Tile" })
+-- back from tiled to where and as large as it was (custom/wm.lua)
+hl.bind("SUPER + ALT + Space", function() if NXTILE and NXTILE.one then NXTILE.one() else NXWM.float_tile() end end, { description = "Window: Float/Tile" })
 hl.bind("SUPER + D", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }),
     { description = "Window: Maximize" })
 hl.bind("SUPER + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }),
     { description = "Window: Fullscreen" })
 hl.bind("SUPER + ALT + F", hl.dsp.window.fullscreen_state({ internal = 0, client = 3, action = "toggle" }),
     { description = "Window: Fullscreen spoof" })
-hl.bind("SUPER + P", hl.dsp.window.pin(), { description = "Window: Pin" })
+hl.bind("SUPER + ALT + P", hl.dsp.window.pin(), { description = "Window: Pin" })
+-- like Windows: laptop screen only / duplicate / extend / second screen only (modules/ii/displayMode); press again to move
+hl.bind("SUPER + P", hl.dsp.global("quickshell:displayModeCycle"), { description = "Project: laptop / duplicate / extend / second screen" })
 
---#/# bind = SUPER+ALT, Hash,, -- Send to workspace -- (1, 2, 3,...)
+--#/# bind = SUPER+ALT, Hash,, -- Send to workspace -- (1, 2, 3,...), to the same one SUPER + the number goes to
+-- (the number row by name, the keypad by key code)
+local keypad = { 87, 88, 89, 83, 84, 85, 79, 80, 81, 90 }
 for i = 1, 10 do
-    hl.bind("SUPER + ALT + " .. (i % 10), function()
-        hl.dispatch(hl.dsp.window.move({ workspace = workspace_in_group(i), follow = false }))
-    end, { description = "Window: Send to workspace " .. i })
-end
---# keypad numbers
-for i = 1, 10 do
-    local numpadkey = { 87, 88, 89, 83, 84, 85, 79, 80, 81, 90 }
-    hl.bind("SUPER + ALT + code:" .. numpadkey[i], function()
-        hl.dispatch(hl.dsp.window.move({ workspace = workspace_in_group(i), follow = false }))
-    end)
+    local go = hl.dsp.window.move({ workspace = i, follow = false })
+    hl.bind("SUPER + ALT + " .. (i % 10), go, { description = "Window: Send to workspace " .. i })
+    hl.bind("SUPER + ALT + code:" .. keypad[i], go)
 end
 
 --# #/# bind = SUPER+SHIFT, Scroll ↑/↓,, -- Send to workspace left/right
@@ -236,24 +225,12 @@ hl.bind("CTRL + SUPER + S", hl.dsp.workspace.toggle_special("special"))
 --##! Workspace
 --# Switching
 --#/# bind = SUPER, Hash,, -- Focus workspace -- (1, 2, 3,...)
+-- Brings that desktop to the screen you are on (laptop, external or Remote Desktop) instead of jumping to the screen that shows it.
+-- By key code, so it works with any layout. (With the name of the key as well, every press counted twice.)
 for i = 1, 10 do
-    hl.bind("SUPER + " .. (i % 10), function()
-        hl.dispatch(hl.dsp.focus({ workspace = workspace_in_group(i) }))
-    end, { description = "Workspace: Focus " .. i })
-end
---# We also use raw keycodes because some keyboard layouts register number keys as different chars. The codes can be verified with `wev`
-for i = 1, 10 do
-    local numberkey = { 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 }
-    hl.bind("SUPER + code:" .. numberkey[i], function()
-        hl.dispatch(hl.dsp.focus({ workspace = workspace_in_group(i) }))
-    end)
-end
---# keypad numbers
-for i = 1, 10 do
-    local numpadkey = { 87, 88, 89, 83, 84, 85, 79, 80, 81, 90 }
-    hl.bind("SUPER + code:" .. numpadkey[i], function()
-        hl.dispatch(hl.dsp.focus({ workspace = workspace_in_group(i) }))
-    end)
+    local go = hl.dsp.focus({ workspace = i, on_current_monitor = true })
+    hl.bind("SUPER + code:" .. (9 + i), go, { description = "Workspace: Focus " .. i })
+    hl.bind("SUPER + code:" .. keypad[i], go)
 end
 
 --#/# bind = CTRL+SUPER, ←/→,, -- Focus left/right
@@ -277,20 +254,17 @@ for i = 1, 4 do
     hl.bind(keycombos[i], hl.dsp.focus({ workspace = prefix[i] .. "1" }))
 end
 --#/# bind = SUPER, Scroll ↑/↓,, -- Focus left/right
-for i = 1, 4 do
-    local key = { "SUPER + mouse_down", "SUPER + mouse_up" }
-    local keycombos = { key[1], key[2], "CTRL + " .. key[1], "CTRL + " .. key[2] }
-    local prefix = { "+", "-", "r+", "r-" }
-    hl.bind(keycombos[i], hl.dsp.focus({ workspace = prefix[i] .. "1" }))
+-- on the screen you are on ("+1" and "-1" jump to whichever screen shows that desktop)
+for key, step in pairs({ ["SUPER + mouse_down"] = 1, ["SUPER + mouse_up"] = -1, ["CTRL + SUPER + BracketRight"] = 1, ["CTRL + SUPER + BracketLeft"] = -1 }) do
+    hl.bind(key, function() NXG.step(step) end) -- custom/gestures.lua
 end
+hl.bind("CTRL + SUPER + mouse_down", hl.dsp.focus({ workspace = "r+1" }))
+hl.bind("CTRL + SUPER + mouse_up", hl.dsp.focus({ workspace = "r-1" }))
 --## Special
 hl.bind("SUPER + S", hl.dsp.workspace.toggle_special("special"), { description = "Workspace: Toggle scratchpad" })
 hl.bind("SUPER + mouse:275", hl.dsp.workspace.toggle_special("special"))
-for i = 1, 4 do
-    local key = { "BracketLeft", "BracketRight", "Up", "Down" }
-    local prefix = { "-1", "+1", "r-5", "r+5" }
-    hl.bind("CTRL + SUPER + " .. key[i], hl.dsp.focus({ workspace = prefix[i] }))
-end
+hl.bind("CTRL + SUPER + Up", hl.dsp.focus({ workspace = "r-5" }))
+hl.bind("CTRL + SUPER + Down", hl.dsp.focus({ workspace = "r+5" }))
 
 --##! Virtual machines
 hl.define_submap("virtual-machine", function()
@@ -308,7 +282,6 @@ hl.define_submap("virtual-machine", function()
     end, { submap_universal = true })
 end)
 
-
 --##! Session
 hl.bind("SUPER + L", hl.dsp.exec_cmd("loginctl lock-session"), { description = "Session: Lock" })
 hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd("systemctl suspend || loginctl suspend"),
@@ -318,7 +291,6 @@ hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd("systemctl suspend || loginctl susp
 hl.bind("CTRL + SHIFT + ALT + SUPER + Delete", hl.dsp.exec_cmd("$HOME/.config/quickshell/nexus/scripts/session/leave-key.sh shutdown"),
     { description = "Session: Shut down" }) -- # [hidden] Power off
 
-
 --##! Apps
 hl.bind("SUPER + Return", hl.dsp.exec_cmd(terminal), { description = "App: Terminal" })
 hl.bind("SUPER + T", hl.dsp.exec_cmd(terminal))
@@ -326,7 +298,9 @@ hl.bind("CTRL + ALT + T", hl.dsp.exec_cmd(terminal))
 hl.bind("SUPER + E", hl.dsp.exec_cmd(fileManager), { description = "App: File manager" })
 hl.bind("SUPER + W", hl.dsp.exec_cmd(browser), { description = "App: Browser" })
 hl.bind("SUPER + C", hl.dsp.exec_cmd(codeEditor), { description = "App: Code editor" })
-hl.bind("CTRL + SUPER + SHIFT + ALT + W", hl.dsp.exec_cmd(officeSoftware), { description = "App: Office software" })
+if installed("wps") or installed("onlyoffice-desktopeditors") or installed("libreoffice") then
+    hl.bind("CTRL + SUPER + SHIFT + ALT + W", hl.dsp.exec_cmd(officeSoftware), { description = "App: Office software" })
+end
 hl.bind("SUPER + X", hl.dsp.exec_cmd(textEditor), { description = "App: Text editor" })
 hl.bind("CTRL + SUPER + V", hl.dsp.exec_cmd(volumeMixer), { description = "App: Volume mixer" })
 hl.bind("SUPER + I", hl.dsp.exec_cmd(settingsApp), { description = "App: Settings app" })
