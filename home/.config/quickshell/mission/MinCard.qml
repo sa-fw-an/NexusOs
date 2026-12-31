@@ -10,6 +10,8 @@ Item {
     id: mc
     required property var mission
     required property string modelData
+    readonly property string addr: modelData
+    readonly property bool hasBar: false
     readonly property var cl: mc.mission.byAddr[modelData]
     readonly property var g: mc.mission.minGrid[modelData]
     readonly property real pc: Math.min(1, Math.max(0, mc.mission.p))
@@ -39,8 +41,18 @@ Item {
     property real handK: mc.dragging ? 0.8 + (Math.min(0.8, mc.mission.handScale(width, height)) - 0.8) * mc.mission.nearStrip(dragPtrY) : 1
     Behavior on handK { Anim { type: Anim.StandardSmall; baseDuration: 140 } }
     transform: Scale { origin.x: mc.grab.x; origin.y: mc.grab.y; xScale: mc.handK; yScale: mc.handK }
+    // as in WindowCard
+    readonly property real handX: x + grab.x * (1 - handK)
+    readonly property real handY: y + grab.y * (1 - handK)
+    readonly property real handW: width * handK
+    property bool landing: false
+    Timer { id: landT; interval: 700; onTriggered: mc.putBack() }
+    function putBack() { landing = false; dragging = false; dragDX = 0; dragDY = 0; letGo(); }
+    function letGo() { if (mc.mission.hand === mc) { mc.mission.hand = null; mc.mission.landing = null; } }
+    Component.onDestruction: if (mc.mission.hand === mc) mc.mission.hand = null
     Connections {
         target: mc.mission
+        function onHandOver(a) { if (a === mc.modelData) { mc.landing = true; landT.restart(); } }
         function onFlyRequest(a, tx, ty) { if (a === mc.modelData) { mc.gone = 0; mcBack.restart(); } }
     }
     Timer { id: mcBack; interval: 900; onTriggered: { mc.gone = 1; mc.dragDX = 0; mc.dragDY = 0; } }
@@ -99,7 +111,7 @@ Item {
         function giveUp() {
             if (!mc.dragging) return;
             justDragged = true;
-            mc.dragging = false; mc.dragDX = 0; mc.dragDY = 0; mc.mission.dragAddr = ""; mc.mission.dropTarget = -1; mc.mission.dropScreen = "";
+            mc.putBack(); mc.mission.dragAddr = ""; mc.mission.dropTarget = -1; mc.mission.dropScreen = "";
         }
         Connections { target: mc.mission; enabled: mc.dragging; function onGiveUp() { mcMouse.giveUp(); } }
         onPressed: ev => {
@@ -107,19 +119,19 @@ Item {
             start = mapToItem(null, ev.x, ev.y); grabAt = Qt.point(ev.x, ev.y); justDragged = false;
         }
         onPositionChanged: ev => {
-            if (!pressed || justDragged || !(pressedButtons & Qt.LeftButton)) return;
+            if (!pressed || justDragged || !(pressedButtons & Qt.LeftButton) || mc.landing) return;
             const q = mapToItem(null, ev.x, ev.y);
             const dx = q.x - start.x, dy = q.y - start.y;
-            if (!mc.dragging && Math.abs(dx) + Math.abs(dy) > 10) { mc.grab = grabAt; mc.dragPtrY = q.y; mc.dragging = true; mc.mission.dragAddr = mc.modelData; }
-            if (mc.dragging) { mc.dragDX = dx; mc.dragDY = dy; mc.dragPtrY = q.y; mc.mission.dragOver(mc.modelData, q.x, q.y); }
+            if (!mc.dragging && Math.abs(dx) + Math.abs(dy) > 10) { mc.grab = grabAt; mc.dragPtrY = q.y; mc.dragging = true; mc.mission.dragAddr = mc.modelData; mc.mission.hand = mc; }
+            if (mc.dragging) { mc.dragDX = dx; mc.dragDY = dy; mc.dragPtrY = mc.mission.onScreen(q.x, q.y) ? q.y : Infinity; mc.mission.dragOver(mc.modelData, q.x, q.y); }
         }
         onReleased: ev => {
-            if (!mc.dragging || ev.button !== Qt.LeftButton) return;
+            if (!mc.dragging || mc.landing || ev.button !== Qt.LeftButton) return;
             justDragged = true;
             const q = mapToItem(null, ev.x, ev.y);
-            mc.dragging = false;
             const r = mc.mission.dragEnd(mc.modelData, q.x, q.y);
-            if (!r.startsWith("ok")) { mc.dragDX = 0; mc.dragDY = 0; }
+            if (!r.startsWith("ok")) mc.putBack();
+            else if (!mc.landing) { mc.dragging = false; mc.letGo(); }
         }
         onCanceled: giveUp()
         onClicked: ev => {

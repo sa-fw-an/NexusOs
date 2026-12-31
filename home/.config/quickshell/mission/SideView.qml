@@ -57,6 +57,11 @@ Item {
         model: ScriptModel { values: sv.wins.map(c => c.address) }
         delegate: SideCard { mission: sv.mission; gridMap: sv.gridMap; m: sv.m }
     }
+    // ready from the start of the drag, so that its picture is there when it comes over the edge
+    Loader {
+        active: sv.visible && !!sv.mission.hand
+        sourceComponent: HandCard { mission: sv.mission; hand: sv.mission.hand; m: sv.m }
+    }
     // drop highlight around the whole screen
     Rectangle {
         anchors.fill: parent; anchors.margins: 10

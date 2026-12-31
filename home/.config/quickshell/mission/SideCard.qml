@@ -1,9 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Quickshell
-import Quickshell.Widgets
-import qs.themeicons
 
 Item {
     id: sc
@@ -22,10 +19,31 @@ Item {
     Accessible.onPressAction: sc.mission.activate(modelData)
     readonly property var g: gridMap[modelData]
     readonly property real pp: Math.max(0, sc.mission.p)
-    readonly property real s: (rw + ((g?.w ?? rw) - rw) * pp) / rw
+    // the others make room when a window comes or goes, as the cards of the screen you're on
+    property real gx: g?.x ?? rx
+    property real gy: g?.y ?? ry
+    property real gw: g?.w ?? rw
+    Behavior on gx { enabled: sc.mission.ready && !sc.mission.tracking; Anim { type: Anim.StandardSmall; baseDuration: 280 } }
+    Behavior on gy { enabled: sc.mission.ready && !sc.mission.tracking; Anim { type: Anim.StandardSmall; baseDuration: 280 } }
+    Behavior on gw { enabled: sc.mission.ready && !sc.mission.tracking; Anim { type: Anim.StandardSmall; baseDuration: 280 } }
+    // dropped here by the pointer: it glides from the hand to its place
+    property var from: null
+    property real way: 1              // 0 = where the hand let go, 1 = its place
+    NumberAnimation { id: land; target: sc; property: "way"; from: 0; to: 1; duration: Tokens.reduceMotion ? 0 : Tokens.ms(320); easing.type: Easing.OutCubic }
+    Component.onCompleted: {
+        const l = sc.mission.landing;
+        if (!l || l.addr !== modelData || l.screen !== m?.name) return;
+        sc.from = { x: l.x - m.x, y: l.y - m.y, w: l.w };
+        sc.way = 0;
+        land.restart();
+        sc.mission.landing = null; sc.mission.hand = null;
+    }
+    function between(a, b) { return a + (b - a) * way; }
+    z: way < 1 ? 1 : 0
+    readonly property real s: between(from?.w ?? 0, rw + (gw - rw) * pp) / rw
     readonly property real corner: sc.mission.winRadius * (cl.fullscreen ? Math.min(1, pp) : 1)
-    x: rx + ((g?.x ?? rx) - rx) * pp
-    y: ry + ((g?.y ?? ry) - ry) * pp
+    x: between(from?.x ?? 0, rx + (gx - rx) * pp)
+    y: between(from?.y ?? 0, ry + (gy - ry) * pp)
     width: rw * s
     height: rh * s
     Rectangle {
@@ -53,32 +71,10 @@ Item {
             font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smaller; font.weight: Font.Medium
         }
     }
-    Item {
-        width: sc.rw; height: sc.rh
-        transformOrigin: Item.TopLeft
+    WindowPicture {
+        mission: sc.mission; addr: sc.modelData; cl: sc.cl; hasBar: sc.hasBar; corner: sc.corner
         scale: sc.s
-        ClippingRectangle {
-            anchors.fill: parent
-            radius: sc.corner
-            color: sc.mission.colCardBg
-            FakeBar { mission: sc.mission; visible: sc.hasBar; width: parent.width; title: sc.cl.title; big: (sc.cl.fullscreen & 1) === 1 }
-            Item {
-                y: sc.hasBar ? sc.mission.barH : 0
-                width: sc.rw; height: sc.cl.size[1]
-                IconImage {
-                    anchors.centerIn: parent
-                    implicitSize: Math.min(parent.width, parent.height) * 0.28
-                    visible: !scShot.hasContent
-                    source: ThemeIcons.path(DesktopEntries.heuristicLookup(sc.cl.class ?? "")?.icon || "application-x-executable")
-                }
-                // one frame per open: other screens don't need a live recording
-                WindowShot {
-                    id: scShot
-                    anchors.fill: parent
-                    window: sc.mission.shown && sc.mission.mode === "mc" ? sc.mission.toplevelFor(sc.modelData) : null
-                }
-            }
-        }
+        window: sc.mission.shown && sc.mission.mode === "mc" ? sc.mission.toplevelFor(sc.modelData) : null
     }
     MouseArea {
         id: scMouse

@@ -91,11 +91,21 @@ Item {
     // shrink while dragging toward the strip
     readonly property real restScale: (card.foreign ? 0.92 + 0.08 * Math.min(1, Math.max(0, card.mission.p)) : 1)
     transform: Scale {
+        id: grip
         origin.x: card.ox; origin.y: card.oy
         xScale: (card.flying ? card.flyScale : card.dragging ? card.dragScale : card.restScale) * (0.9 + 0.1 * card.closeK)
         yScale: xScale
         Behavior on xScale { enabled: !card.flying; Anim { type: Anim.StandardSmall; baseDuration: 160 } }
     }
+    // where it is on this screen while it is in the hand: HandCard draws the part that is over another one
+    readonly property real handX: x + ox * (1 - grip.xScale)
+    readonly property real handY: y + oy * (1 - grip.yScale)
+    readonly property real handW: width * grip.xScale
+    // let go over another screen: it stays in the air until the window has moved, then the card there takes over
+    property bool landing: false
+    Timer { id: landT; interval: 700; onTriggered: card.putBack() } // it did not move
+    function putBack() { landing = false; dragging = false; dragDX = 0; dragDY = 0; if (card.mission.hand === card) { card.mission.hand = null; card.mission.landing = null; } }
+    Component.onDestruction: if (card.mission.hand === card) card.mission.hand = null
     function flyTo(tx, ty) {
         if (flying) return;
         const sc = dragging ? dragScale : restScale, gx = ox, gy = oy;
@@ -112,6 +122,7 @@ Item {
     Connections {
         target: card.mission
         function onFlyRequest(a, tx, ty) { if (a === card.addr) card.flyTo(tx, ty); }
+        function onHandOver(a) { if (a === card.addr) { card.landing = true; landT.restart(); } }
     }
     ParallelAnimation {
         id: flyAnim
@@ -253,7 +264,7 @@ Item {
         function giveUp() {
             if (!card.dragging) return;
             justDragged = true; // the button is still down: no new drag, no click
-            card.dragging = false; card.dragDX = 0; card.dragDY = 0; card.mission.dragAddr = ""; card.mission.dropTarget = -1; card.mission.dropScreen = "";
+            card.putBack(); card.mission.dragAddr = ""; card.mission.dropTarget = -1; card.mission.dropScreen = "";
         }
         Connections { target: card.mission; enabled: card.dragging; function onGiveUp() { cardMouse.giveUp(); } }
         onContainsMouseChanged: {
@@ -277,19 +288,20 @@ Item {
                 if (card.mission.kbdPtr && (Math.abs(k.x - card.mission.kbdPtr.x) > 4 || Math.abs(k.y - card.mission.kbdPtr.y) > 4)) { card.mission.kbdSel = ""; card.mission.kbdPtr = null; }
                 else if (!card.mission.kbdPtr) card.mission.kbdPtr = k;
             }
-            if (!pressed || justDragged || !(pressedButtons & Qt.LeftButton) || card.flying) return;
+            if (!pressed || justDragged || !(pressedButtons & Qt.LeftButton) || card.flying || card.landing) return;
             const q = mapToItem(null, ev.x, ev.y);
             const dx = q.x - start.x, dy = q.y - start.y;
-            if (!card.dragging && Math.abs(dx) + Math.abs(dy) > 10) { card.grab = grabAt; card.grabbed = true; card.dragPtrY = q.y; card.dragging = true; card.mission.dragAddr = card.addr; }
-            if (card.dragging) { card.dragDX = dx; card.dragDY = dy; card.dragPtrY = q.y; card.mission.dragOver(card.addr, q.x, q.y); }
+            if (!card.dragging && Math.abs(dx) + Math.abs(dy) > 10) { card.grab = grabAt; card.grabbed = true; card.dragPtrY = q.y; card.dragging = true; card.mission.dragAddr = card.addr; card.mission.hand = card; }
+            if (card.dragging) { card.dragDX = dx; card.dragDY = dy; card.dragPtrY = card.mission.onScreen(q.x, q.y) ? q.y : Infinity; card.mission.dragOver(card.addr, q.x, q.y); }
         }
         onReleased: ev => {
-            if (!card.dragging || ev.button !== Qt.LeftButton) return;
+            if (!card.dragging || card.landing || ev.button !== Qt.LeftButton) return;
             justDragged = true;
             const q = mapToItem(null, ev.x, ev.y);
             // a successful drop starts the flight (flyRequest); anything else springs back to the grid
             card.mission.dragEnd(card.addr, q.x, q.y);
-            if (!card.flying) { card.dragging = false; card.dragDX = 0; card.dragDY = 0; }
+            if (card.flying) card.mission.hand = null;
+            else if (!card.landing) card.putBack();
         }
         onCanceled: giveUp()
         onClicked: ev => {

@@ -85,6 +85,9 @@ ShellRoot {
     property var   lastDrop: null     // last drop request (IPC state / tests)
     // a card flies into the tile it was dropped on (WindowCard / MinCard listen); x, y = tile centre in content
     signal flyRequest(string addr, real x, real y)
+    property var   hand: null         // the card that is dragged (WindowCard, MinCard): the other screens draw it too (HandCard)
+    property var   landing: null      // { addr, screen, x, y, w }: let go over another screen, there its SideCard takes it from
+    signal handOver(string addr)
     property bool  allScreens: false  // show every output's desktops / windows (persisted)
     // staggered entrance: item i of n starts a little later and catches up by p = 1 (continuous, also while
     // a gesture is tracking); overshoot past 1 passes through unchanged
@@ -338,7 +341,7 @@ ShellRoot {
         root.otherScreens = mons.filter(x => x.id !== m.id && !x.disabled && (x.mirrorOf ?? "none") === "none")
             .sort((a, b) => (a.x - b.x) || (a.y - b.y));
         // the window being dragged closed meanwhile: drop the drag state (its card is gone)
-        if (root.dragAddr && !ba[root.dragAddr]) { root.dragAddr = ""; root.dropTarget = -1; root.dropScreen = ""; }
+        if (root.dragAddr && !ba[root.dragAddr]) { root.dragAddr = ""; root.dropTarget = -1; root.dropScreen = ""; root.hand = null; }
         // the screen you're on first, then the others (all-screens mode)
         root.workspaces = ws.filter(x => x.id > 0 && (root.allScreens || x.monitorID === m.id))
             .sort((a, b) => ((a.monitorID === m.id ? 0 : 1) - (b.monitorID === m.id ? 0 : 1)) || a.monitorID - b.monitorID || a.id - b.id)
@@ -496,7 +499,7 @@ ShellRoot {
         ready = false; fading = false; fadeOpacity = Tokens.reduceMotion ? 0 : 1; capturedCount = 0; haveData = false;
         warmed = false;
         restoreAddr = ""; minGrid = {}; lastPtr = null; kbdSel = ""; closeTo = "";
-        clickedAddr = ""; dragAddr = ""; dropTarget = -1; dropScreen = ""; deskDrag = -1; deskDropTarget = -1;
+        clickedAddr = ""; dragAddr = ""; hand = null; landing = null; dropTarget = -1; dropScreen = ""; deskDrag = -1; deskDropTarget = -1;
         p = 0; vel = 0; clients = []; grid = {}; flyHold = {};
         swapped = false;
         shown = true;
@@ -1022,7 +1025,7 @@ local ny = math.floor(math.max(ty, math.min(ty + tH - nh, ty + fy * tH - nh / 2)
 if nw ~= sw or nh ~= sh then hl.dispatch(hl.dsp.window.resize({ x = nw, y = nh, window = W })) end
 hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
     }
-    function dropWindow(addr, target, flyAt) {
+    function dropWindow(addr, target, over) {
         let res = "";
         const c = byAddr[addr];
         const curWs = c?.workspace?.id;
@@ -1044,9 +1047,11 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         const arg = target.ws ?? target.mon ?? target.add;
         hyprLua(dropLua(addr, kind, arg).replace(/\n\s*/g, " "));
         // the card flies into the tile (if that tile is on screen), which then highlights
-        const tile = flyAt ? null : tileFor(target);
-        if (flyAt) flyRequest(addr, flyAt.x, flyAt.y);   // off the edge, toward the other screen
-        else if (tile) {
+        const tile = over ? null : tileFor(target);
+        if (over && hand?.addr === addr) {               // let go over that screen itself: it goes on from there
+            landing = { addr: addr, screen: arg, x: (mon?.x ?? 0) + hand.handX, y: (mon?.y ?? 0) + hand.handY, w: hand.handW };
+            handOver(addr);
+        } else if (tile) {
             const pt = tile.mapToItem(root.contentItem, tile.width / 2, tile.height / 2);
             flyRequest(addr, pt.x, pt.y);
         }
@@ -1074,11 +1079,12 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         }
         return null;
     }
+    function onScreen(x, y) { return !!root.contentItem && x >= 0 && y >= 0 && x < root.contentItem.width && y < root.contentItem.height; }
     function dropTargetAt(x, y) {
         if (!root.contentItem) return null;
         // off the edge of this screen: the pointer is over another screen (the pointer stays grabbed by
         // the surface the drag started on, so its coordinates simply run past the edge)
-        if (x < 0 || y < 0 || x >= root.contentItem.width || y >= root.contentItem.height) {
+        if (!onScreen(x, y)) {
             const gx = (mon?.x ?? 0) + x, gy = (mon?.y ?? 0) + y;
             for (const m of screensInOrder()) {
                 if (m.name === mon?.name) continue;
@@ -1112,9 +1118,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         const t = dropTargetAt(x, y);
         dragAddr = ""; dropTarget = -1; dropScreen = "";
         if (!t) return "";
-        const W = root.contentItem?.width ?? 0, H = root.contentItem?.height ?? 0;
-        const off = x < 0 || y < 0 || x >= W || y >= H;
-        return dropWindow(addr, t, off ? Qt.point(Math.max(0, Math.min(W, x)), Math.max(0, Math.min(H, y))) : null);
+        return dropWindow(addr, t, !onScreen(x, y));
     }
     // keyboard: Shift+Left/Right = previous/next desktop of the window's screen, Shift+Up/Down = previous/next screen
     function screensInOrder() { return Object.values(monsById).filter(m => !m.disabled && (m.mirrorOf ?? "none") === "none").sort((a, b) => (a.x - b.x) || (a.y - b.y)); }
