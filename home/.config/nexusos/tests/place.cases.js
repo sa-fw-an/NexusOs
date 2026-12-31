@@ -99,5 +99,13 @@ function run(P) {
     ok("clock: sticks to the middle", c(838, 300).x === 845);
     ok("clock: sticks to a card edge", c(b0.x + 7, b0.y + 180, [b0]).x === b0.x && c(b0.x + 7, b0.y + 180, [b0]).y === b0.y + 176);
     ok("clock: never on a card", !P.hits(c(b0.x + 20, b0.y + 20, [b0]), b0));
+
+    // under windows
+    const w0 = { x: 1500, y: 60, w: 336, h: 160 };
+    ok("no window: in view", P.inView(w0, []));
+    ok("a small window elsewhere: in view", P.inView(w0, [{ x: 100, y: 500, w: 600, h: 400 }]));
+    ok("a window over a third of it: in view", P.inView(w0, [{ x: 1400, y: 40, w: 212, h: 400 }]));
+    ok("a window over all of it: not in view", !P.inView(w0, [{ x: 1000, y: 40, w: 900, h: 900 }]));
+    ok("two windows side by side with a gap over it: not in view", !P.inView(w0, [{ x: 8, y: 40, w: 1640, h: 900 }, { x: 1660, y: 40, w: 252, h: 900 }]));
     return out;
 }

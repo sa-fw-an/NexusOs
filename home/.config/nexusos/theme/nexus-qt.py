@@ -29,6 +29,19 @@ def rgb(h):
     return ",".join(str(int(h[i:i + 2], 16)) for i in (0, 2, 4))
 
 
+def read_ini(cp, path):
+    """Fill cp from the file; returns the lines before its first [group] (KDE allows keys there, configparser does not)."""
+    try:
+        with open(path, encoding="utf-8", errors="surrogateescape") as f:  # a byte in an old encoding goes back as it is
+            text = f.read()
+    except FileNotFoundError:
+        return ""
+    at = re.search(r"^\[", text, re.M)
+    at = at.start() if at else len(text)
+    cp.read_string(text[at:])
+    return text[:at] and text[:at].rstrip("\n") + "\n"
+
+
 def qt6ct():
     """Write the NexusOS qt6ct colour scheme and make qt6ct.conf use it."""
     d = os.path.join(HOME, ".config/qt6ct")
@@ -52,7 +65,7 @@ def qt6ct():
     conf = os.path.join(d, "qt6ct.conf")
     cp = configparser.RawConfigParser(strict=False, allow_no_value=True, delimiters=("=",))
     cp.optionxform = str
-    cp.read(conf, encoding="utf-8")
+    top = read_ini(cp, conf)
     if not cp.has_section("Appearance"):
         cp.add_section("Appearance")
     cp.set("Appearance", "color_scheme_path", scheme)
@@ -98,7 +111,7 @@ def qt6ct():
     cp.set("Fonts", "fixed", '"%s,%s,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"' % (f.get("monospace") or "JetBrainsMono Nerd Font", size))
     buf = io.StringIO()
     cp.write(buf, space_around_delimiters=False)
-    return write_if_changed(conf, buf.getvalue()) or ch
+    return write_if_changed(conf, top + buf.getvalue()) or ch
 
 
 
@@ -106,14 +119,14 @@ def write_if_changed(path, text):
     """Atomic + durable write (tmp, fsync, rename), skipped when the content is unchanged (no needless app repaint)."""
     path = os.path.realpath(path)       # a link (dotfiles folder) stays a link
     try:
-        if open(path, encoding="utf-8").read() == text:
+        if open(path, encoding="utf-8", errors="surrogateescape").read() == text:
             return False
     except FileNotFoundError:
         pass
     d = os.path.dirname(path); os.makedirs(d, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix="." + os.path.basename(path) + ".", dir=d)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape") as f:
             f.write(text); f.flush(); os.fsync(f.fileno())
         os.chmod(tmp, 0o644)
         os.replace(tmp, path)
@@ -128,7 +141,7 @@ def kdeglobals():
     path = os.path.join(HOME, ".config/kdeglobals")
     cp = configparser.RawConfigParser(interpolation=None, strict=False, allow_no_value=True, delimiters=("=",))  # "key[$d]", "eDP-1 screen: Width=9"
     cp.optionxform = str
-    cp.read(path, encoding="utf-8")
+    top = read_ini(cp, path)
 
     def w(group, key, hexval):
         sec = "][".join(group)
@@ -181,7 +194,7 @@ def kdeglobals():
     w(["WM"], "inactiveBlend", c["on_surface_variant"])
     buf = io.StringIO()
     cp.write(buf, space_around_delimiters=False)
-    return write_if_changed(path, buf.getvalue())
+    return write_if_changed(path, top + buf.getvalue())
 
 
 def notify_apps():

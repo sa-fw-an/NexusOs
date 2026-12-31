@@ -350,7 +350,7 @@ Click the clock or the signs beside it, or press <kbd>Super+A</kbd>. It opens in
 | Clipboard <!-- tab: clipboard --> | What you copied, words and pictures. Click one to copy it again. |
 | System <!-- tab: system --> | How busy and warm the computer is, whether remote access and your own services run, the last logins, and which programs use the most memory. |
 | Pins <!-- tab: pins --> | Files, folders and apps you want at hand. Drop them there, or press the pin beside a recent file. |
-| Board <!-- tab: kanban --> | Your tasks as cards in columns, with notes and reminders beside them. Drag a card to move it, right-click it to change or delete it. |
+| Board <!-- tab: kanban --> | Your tasks as cards in columns, with notes and reminders beside them. Drag a card to move it, right-click it to change or delete it. <kbd>Tab</kbd> goes from field to field. |
 | Wallpapers <!-- tab: wallpapers --> | Your pictures, to change the background with one click. |
 | Weather <!-- tab: weather --> | The next hours and days. |
 
@@ -429,11 +429,12 @@ You can save your own changes as a new setup, share it as a file, or put a setup
 
 ### Colours, light and dark <!-- try: darklight, theme -->
 - The colours come from your wallpaper. In **Settings › Theme & colours** you can choose a fixed colour or a ready-made theme instead.
-- <kbd>Super+Ctrl+Shift+D</kbd> switches between light and dark. It can also change by itself in the evening.
+- <kbd>Super+Ctrl+Shift+D</kbd> switches between light and dark. It can also change by itself in the evening. What you choose by hand then holds until the next change.
 - Corners, shadows, spacing and transparency are on the same page.
 
 ### Wallpaper <!-- try: wallpaper -->
 <kbd>Super+Ctrl+T</kbd> opens your pictures. **Settings › Wallpaper** can tint the picture in the evening and at night.
+JPEG, PNG, WebP, AVIF and SVG pictures work. A damaged file is refused, and your old picture stays.
 Do you want the old one back? Right-click the desktop and choose **Previous wallpaper**, up to 20 times. It is in **Settings › Wallpaper** too.
 
 ### Text and movement
@@ -572,7 +573,7 @@ Open Settings with <kbd>Super+I</kbd>. Type in its search box to find a single s
 | Bluetooth <!-- page: Bluetooth --> | Connect headphones, mice and other devices. |
 | Calendars <!-- page: Calendars --> | Show your online calendars on the desktop. |
 | Displays <!-- page: Displays --> | Screens, size of everything, brightness and night light. |
-| Sound <!-- page: Sound --> | Speakers, microphone, balance and a highest volume. |
+| Sound <!-- page: Sound --> | Speakers, microphone, balance and a highest volume. The volume keys keep the balance. |
 | Printers <!-- page: Printers --> | Printers, scanning and what waits to be printed. |
 | Power <!-- page: Power --> | Battery, power mode and when the screen turns off. |
 | Mouse & touchpad <!-- page: Mouse & touchpad --> | Speed, tapping, scrolling and the main button. |

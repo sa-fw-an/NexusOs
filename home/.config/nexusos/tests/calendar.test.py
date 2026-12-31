@@ -35,6 +35,20 @@ def days(rule, start="20260101", **k):
 
 
 class Text(unittest.TestCase):
+    def test_changed_by_day_or_without_zone(self):
+        row = "UID:a\nDTSTART;TZID=America/New_York:20260105T100000\nDURATION:PT1H\nRRULE:FREQ=WEEKLY;COUNT=3\nSUMMARY:Row"
+        for at in ("RECURRENCE-ID;VALUE=DATE:20260112", "RECURRENCE-ID:20260112T100000"):
+            got = run(cal(row, f"UID:a\n{at}\nDTSTART;TZID=America/New_York:20260113T120000\nDURATION:PT1H\nSUMMARY:One"))
+            self.assertEqual([local(e) for e in got], ["2026-01-05 16:00", "2026-01-13 18:00", "2026-01-19 16:00"])
+        self.assertEqual(starts(row + "\nEXDATE:20260112T100000"), ["2026-01-05 16:00", "2026-01-19 16:00"])
+
+    def test_this_and_following_changed(self):
+        row = "UID:a\nDTSTART;TZID=Europe/Berlin:20260105T100000\nDURATION:PT1H\nRRULE:FREQ=WEEKLY;COUNT=4\nSUMMARY:Row"
+        later = "UID:a\nRECURRENCE-ID;RANGE=THISANDFUTURE:20260112T090000Z\nDTSTART;TZID=Europe/Berlin:20260113T150000\nDURATION:PT2H\nSUMMARY:Later"
+        got = run(cal(row, later))
+        self.assertEqual([local(e) for e in got], ["2026-01-05 10:00", "2026-01-13 15:00", "2026-01-20 15:00", "2026-01-27 15:00"])
+        self.assertEqual([e["title"] for e in got], ["Row", "Later", "Later", "Later"])
+
     def test_long_lines_and_escapes(self):
         e = run(cal("UID:a\nDTSTART:20260105T080000Z\nSUMMARY:One\\, two\\; thr\n ee\\nfour \\\\ five\nLOCATION:Room\n\t 2"))[0]
         self.assertEqual((e["title"], e["place"]), ("One, two; three four \\ five", "Room 2"))

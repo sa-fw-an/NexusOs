@@ -23,7 +23,10 @@ def tokens(mode):
     """nx_* hex roles of one mode from the generated GTK 4 stylesheet"""
     css = open(os.path.join(HOME, ".config/gtk-4.0/gtk.css"), encoding="utf-8").read()
     block = css.split("(prefers-color-scheme: %s)" % mode, 1)[1].split("@media", 1)[0]
-    return dict(re.findall(r"@define-color nx_(\w+) (#[0-9a-fA-F]{6});", block))
+    out = dict(re.findall(r"@define-color nx_(\w+) (#[0-9a-fA-F]{6});", block))
+    for name, a, b, t in re.findall(r"@define-color nx_(\w+) mix\(#([0-9a-fA-F]{6}), #([0-9a-fA-F]{6}), ([\d.]+)\);", block):
+        out[name] = "#" + "".join("%02x" % round(int(a[i:i + 2], 16) * (1 - float(t)) + int(b[i:i + 2], 16) * float(t)) for i in (0, 2, 4))
+    return out
 
 
 def ui(c):

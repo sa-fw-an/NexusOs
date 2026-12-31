@@ -88,6 +88,12 @@ a = win({ address = "1", class = "kitty", floating = false }); active = a
 sent = {}; NXTILE.key("pick"); ok("SUPER+Z changes the column width", sent[1].a == "colresize +conf")
 NXTILE.next(); ok("next style", layout == "monocle"); sent = {}; NXTILE.key("right"); ok("one at a time steps on", sent[1].a == "cyclenext")
 NXTILE.next(); ok("and round again", layout == "dwindle" and NXTILE.style == "auto")
+local said = {}
+for _, s in ipairs({ "auto", "main", "scroll", "one" }) do
+    NXTILE.pick(s); sent = {}; if NXTILE.share then NXTILE.share("-") end
+    for _, x in ipairs(sent) do if x.name == "layout" then said[#said + 1] = x.a end end
+end
+ok("SUPER+; in every style", table.concat(said, "|") == "splitratio -0.1|mfact -0.05|colresize -0.05"); NXTILE.pick("auto")
 NXTILE.pick("nonsense"); ok("an unknown style changes nothing", NXTILE.style == "auto")
 NXTILE.toggle(); NXTILE.pick("main"); ok("picking a style turns tiling on", NXTILE.on and layout == "master")
 rule = start("rubbish"); ok("a damaged file means floating", not NXTILE.on and rule.on)

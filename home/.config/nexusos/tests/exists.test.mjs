@@ -27,6 +27,10 @@ for (const top of TOP) if (existsSync(`${HOME}/${top}`)) for (const f of readdir
     if (k) code.push({ f: p, name: path.basename(f), k, t: plain[k](t), settings: p.includes("/modules/settings/") });
 }
 ok("the source was read", code.length > 300);
+// Such a pattern throws when it is made, but only in QML: node reads it, so no other test here sees it
+none("patterns that QML's engine cannot read (look-behind, \\p{...})", code.filter(c => c.k === "qml" && /\(\?<[=!]|\\p\{/.test(c.t)).map(c => c.f));
+none("functions that QML's engine does not have", code.filter(c => c.k === "qml"
+    && /\.(trimEnd|trimStart|replaceAll|flat|flatMap|findLast|findLastIndex|matchAll|toSorted|toReversed)\(|Object\.(fromEntries|hasOwn)\(|\.at\(-?\d+\)|\bIntl\./.test(c.t)).map(c => c.f));
 
 // ---- options: the leaves of Config.qml, as "bar.workspaces.shown"
 const leaves = [], up = [];

@@ -2,6 +2,31 @@
 
 `./install.sh update` installs the newest version, `./install.sh back` returns to the one before.
 
+## 1.0.4 (31 December 2026)
+
+**New**
+- The volume keys keep the balance between left and right
+- AVIF pictures as wallpaper
+- Tab goes from field to field on the Dashboard's Board and in the overlay, also out of the notes
+
+**Memory and work for nobody**
+- Changing the setup while its bar is still loading no longer leaves a whole Dashboard in memory
+- A closed Dashboard or tooltip no longer draws the whole desktop again when a number in it changes
+
+**Repaired**, more than 300 faults, among them
+- Windows: a tile, a column or a dialog comes back from full screen and from the Dock to its old place and size, in every order; when a dialog closes, its own window has the keyboard; an app opened over a full-screen window stays in view
+- Remote desktop: current FreeRDP programs can connect; a screen that goes away or a failed connection no longer ends the server; copying many files loses none; a new copy during a transfer is pasted
+- Calendar: "this and all following" changes every date; days without a midnight (Egypt, Chile, Lebanon, Cuba) are the right day
+- Notifications: a click on a call in Night Glass no longer presses its first button; a message changed by its app counts as new; one the app took back goes away
+- Notes and tasks: a note cannot be saved over another one; a double click removes or ticks one task, not two
+- Music: with the balance at one side nothing plays louder than the limit; the player that still plays has the controls; live streams and songs without a title work
+- Desktop widgets keep working beside an open window; only the ones it covers pause
+- Light or dark mode chosen by hand holds after the shell starts again, until the schedule changes it
+- Screenshots and recordings take the window in front and exactly the area that was chosen
+- Wallpapers: files that are no picture and half downloads are refused, very large ones work, photos held upright stay upright everywhere
+- Setups: Large text, small screens, many tray icons, long lists and right-to-left languages in all of them
+- Lock screen: the clock in languages with digits of their own, the song instead of the timer
+
 ## 1.0.3 (31 December 2026)
 
 **New**

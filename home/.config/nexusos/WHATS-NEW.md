@@ -3,6 +3,17 @@
 The newest changes first, then a quick tour of the main features. Open this any time from Spotlight: type **what's new**.
 Settings live in **Settings** (Spotlight: type the page name) or, where noted, in `~/.config/nexusos/config.json`.
 
+## New in 1.0.4 (31 December 2026)
+
+- **Windows** remember better: full screen, minimise and restore bring tiles, columns and dialogs back to their old place. Close a dialog and you type in its own window again.
+- **Volume keys** keep the balance between left and right (**Settings › Sound**).
+- **Board**: Tab goes from field to field, also out of the notes.
+- **Wallpapers**: AVIF and very large pictures work. A damaged file is refused, and your old wallpaper stays.
+- **Light or dark**: what you choose by hand holds until the schedule changes it next, also after a restart of the desktop.
+- **Remote desktop**: newer programs can connect, and copying many files at once loses none.
+- **Memory and battery**: panels that are closed do no more work, and changing setups leaves nothing behind.
+- More than 300 repairs in windows, setups, music, calendar, notifications, wallpapers and languages.
+
 ## New in 1.0.3 (31 December 2026)
 
 - **Top bar**: only the desktops in the middle. Network, Bluetooth, battery, date and time are at the right, and everything else shows only when it matters.

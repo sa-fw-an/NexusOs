@@ -16,6 +16,7 @@ one app-bars python3 app-bars.test.py "$bin" &
 one app-bars-windows lua app-bars.test.lua "$hypr" &
 one lock bash lock/run.sh "$lock" &
 one minimize lua minimize.test.lua "$hypr" &
+one together lua together.test.lua "$hypr" &
 one tiling lua tiling.test.lua "$hypr/tiling.lua" &
 one config lua config.test.lua "$hypr/.." &
 one dark-close lua dark-close.test.lua "$hypr/darkclose.lua" &
