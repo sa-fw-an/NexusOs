@@ -50,7 +50,7 @@ Item {
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
-        onContainsMouseChanged: { if (containsMouse) cell.panel.over = cell; else if (cell.panel.over === cell) cell.panel.over = null; }
+        onContainsMouseChanged: { if (!cell.panel) return; if (containsMouse) cell.panel.over = cell; else if (cell.panel.over === cell) cell.panel.over = null; } // no panel: the setup is changing
         onClicked: mouse => mouse.button === Qt.RightButton ? cell.more() : cell.used()
     }
     Component.onDestruction: if (cell.panel?.over === cell) cell.panel.over = null // its app was closed under the pointer

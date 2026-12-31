@@ -9,6 +9,7 @@
 
 **Repaired**
 - The app screen shows messages, also when something failed
+- Glass Island, Night Glass and Terminal: a hidden dock comes out at the screen edge and stays while the pointer is on it
 - A mistake in `custom/keybinds.lua` no longer brings old shortcuts back
 - The switch of Cloudflare WARP no longer flips back while it connects
 - Pictures of windows in Mission Control keep up to date after the clock was set back

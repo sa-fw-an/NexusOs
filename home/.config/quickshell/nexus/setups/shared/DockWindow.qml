@@ -50,8 +50,9 @@ PanelWindow {
         anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
         width: win.dock.width + (win.out ? 0 : 60)
         height: Math.max(win.dock.height, Config.options.dock.hoverToReveal ? Math.max(2, Config.options.dock.hoverRegionHeight) : 0)
-        HoverHandler { onHoveredChanged: { if (hovered) { away.stop(); if (Config.options.dock.hoverToReveal) win.near = true; } else away.restart(); } }
-        Timer { id: away; interval: 350; onTriggered: win.near = false }
     }
+    // for the whole window, which only gets the pointer in `reach`: the icons take it from an item beside them, also while they are out of sight
+    HoverHandler { onHoveredChanged: { if (hovered) { away.stop(); if (Config.options.dock.hoverToReveal) win.near = true; } else away.restart(); } }
+    Timer { id: away; interval: 350; onTriggered: win.near = false }
     DockMenu { id: menu; z: 10 }
 }

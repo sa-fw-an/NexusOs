@@ -136,30 +136,6 @@ SettingsPage {
     }
 
     SettingsGroup {
-        visible: page.offerRows.length > 0
-        title: Translation.tr("Not installed yet")
-        description: Translation.tr("Free programs for things this computer cannot do now. They are only installed when you say so.")
-        Repeater {
-            model: page.offerRows
-            delegate: SettingsRow {
-                id: offRow
-                required property var modelData
-                readonly property var info: page.offers[offRow.modelData.id] ?? ({})
-                icon: offRow.modelData.icon
-                title: offRow.modelData.title
-                subtitle: offRow.info.disk ? Translation.tr("%1: downloads %2, takes %3 on the disk").arg(offRow.info.name).arg(offRow.info.download).arg(offRow.info.disk) : offRow.info.name ?? ""
-                SettingsButton {
-                    label: Translation.tr("Install…")
-                    onClicked: {
-                        page.wanted = offRow.modelData.id;
-                        Quickshell.execDetached([page.opener, "offer", page.wanted]);
-                    }
-                }
-            }
-        }
-    }
-
-    SettingsGroup {
         title: Translation.tr("Startup apps")
         description: Translation.tr("Apps that open when you log in.")
         headerSuffix: SettingsButton {
@@ -230,6 +206,31 @@ SettingsPage {
     readonly property var hiddenApps: {
         DesktopEntries.applications.values.length; // the lookup alone does not tell a binding when the list is there
         return Array.from(Config.options.search.hiddenApps).map(id => ({ id: id, name: DesktopEntries.byId(id)?.name || id })).sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    // last: the answer comes some seconds after the page, and what is below it would move under the pointer
+    SettingsGroup {
+        visible: page.offerRows.length > 0
+        title: Translation.tr("Not installed yet")
+        description: Translation.tr("Free programs for things this computer cannot do now. They are only installed when you say so.")
+        Repeater {
+            model: page.offerRows
+            delegate: SettingsRow {
+                id: offRow
+                required property var modelData
+                readonly property var info: page.offers[offRow.modelData.id] ?? ({})
+                icon: offRow.modelData.icon
+                title: offRow.modelData.title
+                subtitle: offRow.info.disk ? Translation.tr("%1: downloads %2, takes %3 on the disk").arg(offRow.info.name).arg(offRow.info.download).arg(offRow.info.disk) : offRow.info.name ?? ""
+                SettingsButton {
+                    label: Translation.tr("Install…")
+                    onClicked: {
+                        page.wanted = offRow.modelData.id;
+                        Quickshell.execDetached([page.opener, "offer", page.wanted]);
+                    }
+                }
+            }
+        }
     }
 
     AppDialog {
