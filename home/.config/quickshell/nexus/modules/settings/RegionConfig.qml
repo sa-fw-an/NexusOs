@@ -20,7 +20,7 @@ SettingsPage {
     Runner { id: runner }
     Component.onCompleted: page.refresh()
     function refresh() {
-        runner.run(["bash", "-c", `localectl status | sed -n '/LANG=\\|LC_\\|LANGUAGE=/{s/^ *System Locale: *//; s/^ *//; p}'; echo ---; localectl list-locales 2>/dev/null; echo ---
+        runner.run(["bash", "-c", `localectl status | sed -n '/LANG=\\|LC_\\|LANGUAGE=/{s/^ *System Locale: *//; s/^ *//; p}'; echo ---; { locale -a; echo ---; cat /usr/share/i18n/SUPPORTED; } 2>/dev/null | awk '/^---$/{all=1; next} !all{have[$1]=1; next} $2=="UTF-8"{n=$1; sub(/\\.UTF-8/,"",n); at=index(n,"@"); u=at?substr(n,1,at-1)".utf8"substr(n,at):n".utf8"; if (have[n]&&$1==n||have[u]) print at?substr(n,1,at-1)".UTF-8"substr(n,at):n".UTF-8"}' | sort -u; echo ---
 awk 'FNR==1{l=""} /^language /{l=$0} /^territory /{t=$0; sub(/^[^"]*"/,"",l); sub(/".*/,"",l); sub(/^[^"]*"/,"",t); sub(/".*/,"",t); n=FILENAME; sub(/.*\\//,"",n); print n"\\t"l"\\t"t; nextfile}' /usr/share/i18n/locales/*_* 2>/dev/null`], (c, out) => {
             const [status, list, names] = out.split("---\n");
             const now = {}, known = {};
@@ -34,6 +34,7 @@ awk 'FNR==1{l=""} /^language /{l=$0} /^territory /{t=$0; sub(/^[^"]*"/,"",l); su
             }
             page.names = known;
             page.lc = now;
+            // not from "localectl list-locales": it leaves out those that are UTF-8 without saying so, like en_IN
             page.installed = (list ?? "").trim().split("\n").filter(l => /^[a-z]{2,3}_/.test(l));
         });
     }

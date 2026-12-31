@@ -139,6 +139,7 @@ tmux
 ? orca
 
 [languages]
+locales
 locales-all
 
 [look]
