@@ -12,6 +12,7 @@ ColumnLayout {
     property string picked: ""                  // its id
     property real listHeight: 280
     property var isAdded: id => false           // apps that cannot be picked again
+    property string addedText: Translation.tr("Added")
     signal chosen(var app)                      // clicked
     signal searched()                           // other words in the field
     signal accepted()                           // double click, or Enter in the field
@@ -93,7 +94,7 @@ ColumnLayout {
                     }
                     StyledText {
                         visible: row.added
-                        text: Translation.tr("Added")
+                        text: root.addedText
                         font.pixelSize: Appearance.font.pixelSize.smallie
                         color: Appearance.colors.colSubtext
                     }

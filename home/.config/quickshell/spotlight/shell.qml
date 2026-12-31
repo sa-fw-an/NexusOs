@@ -306,7 +306,8 @@ ShellRoot {
         return fieldMenu ? [{ text: curPos ? "Reset position" : "Centred · drag to move", act: "resetpos" }]
              : menuEntry ? [
                 { text: "Open", act: "open" },
-                { text: isPinned(menuEntry.id) ? "Remove from Dock" : "Keep in Dock", act: "pin" }
+                { text: isPinned(menuEntry.id) ? "Remove from Dock" : "Keep in Dock", act: "pin" },
+                { text: "Hide", act: "hide" }
             ] : []
     }
     function menuActivate(act) {
@@ -316,6 +317,7 @@ ShellRoot {
         if (act === "resetpos") { resetPosition(); return }
         if (!e) return
         if (act === "open") launchEntry(e)
+        else if (act === "hide") setHidden(e.id, true)
         else setPinned(e.id, !isPinned(e.id))
     }
     function openMenuForSel() {
@@ -419,7 +421,7 @@ ShellRoot {
     }
     Timer { id: prebuild; interval: 1500; onTriggered: { if (root.appsDirty) root.buildApps(); root.loadClipHead() } }   // so the first open is instant, at its final height
 
-    // dock pins (NexusOS shell config, dock.pinnedApps)
+    // dock pins and hidden apps (NexusOS shell config, dock.pinnedApps and search.hiddenApps)
     readonly property string nexusConfig: root.home + "/.config/nexusos/config.json"
     FileView {
         path: root.nexusConfig
@@ -429,6 +431,8 @@ ShellRoot {
             try {
                 const d = JSON.parse(text())
                 root.pinnedIds = d.dock?.pinnedApps ?? []
+                const hidden = d.search?.hiddenApps ?? []
+                if (hidden.join("|") !== root.hiddenIds.join("|")) { root.hiddenIds = hidden; root.appsChanged() }
                 root.clock12 = /ap/i.test(d.time?.format ?? "")
                 root.dateFmt = d.time?.dateWithYearFormat ?? ""
                 root.oskInBar = !!(d.bar?.utilButtons?.showKeyboardToggle && d.bar?.verbose !== false && !d.bar?.vertical)
@@ -438,32 +442,37 @@ ShellRoot {
     property string dateFmt: ""         // time.dateWithYearFormat, e.g. dd/MM/yyyy
     property bool clock12: false        // Settings › Date & time: AM / PM or 24-hour (time.format)
     function isPinned(id) { const k = lower(id); return pinnedIds.some(p => lower(p) === k) }
-    function setPinned(id, pin) {
+    property var hiddenIds: []          // not on the app screen; a search finds them only by their whole name
+    function isHidden(id) { const k = lower(id); return hiddenIds.some(p => lower(p) === k) }
+    function setPinned(id, pin) { setListed("dock", "pinnedApps", id, pin, "Couldn't change the Dock", pin ? "Kept in Dock" : "Removed from Dock") }
+    function setHidden(id, hide) { setListed("search", "hiddenApps", id, hide, "Couldn't change the list of apps", hide ? "Hidden. Settings › Apps shows it again" : "Shown again") }
+    function setListed(section, list, id, on, failed, done) {
         act(["python3", "-c",
             "import json,sys\n" +
-            "p,i,pin=sys.argv[1],sys.argv[2],sys.argv[3]=='1'\n" +
+            "p,i,on,put,part,name=sys.argv[1:]\n" +
             "d=json.load(open(p))\n" +
-            "dock=d.setdefault('dock',{}); l=[x for x in dock.get('pinnedApps',[]) if x.lower()!=i.lower()]\n" +
-            "dock['pinnedApps']=l+[i] if pin else l\n" +
+            "s=d.setdefault(part,{}); l=[x for x in s.get(name,[]) if x.lower()!=i.lower()]\n" +
+            "s[name]=l+[i] if on=='1' else l\n" +
             "s=json.dumps(d,indent=4,ensure_ascii=False)+'\\n'\n" +
-            "import subprocess; subprocess.run([sys.argv[4],p],input=s.encode(),check=True)\n",   // temp file + rename: never half a file
-            root.nexusConfig, id, pin ? "1" : "0", root.home + "/.local/bin/nexus-atomic-write"], "Couldn't change the Dock", () => { if (open) flash(pin ? "Kept in Dock" : "Removed from Dock") })
+            "import subprocess; subprocess.run([put,p],input=s.encode(),check=True)\n",   // temp file + rename: never half a file
+            root.nexusConfig, id, on ? "1" : "0", root.home + "/.local/bin/nexus-atomic-write", section, list], failed, () => { if (open) flash(done) })
     }
 
     Connections {
         target: DesktopEntries.applications
-        function onValuesChanged() {
-            root.appsDirty = true
-            if (!root.open) return
-            // the chosen app stays chosen when others come or go
-            const f = root.gridSel < root.freqCount, id = root.gridSel >= 0 ? root.entryAt(root.gridSel)?.id : undefined
-            root.buildApps()
-            if (root.gridSel >= 0) {
-                const i = (f ? root.freqApps : root.allApps).findIndex(e => e.id === id)
-                root.gridSel = i < 0 ? -1 : f ? i : i + root.freqCount
-            }
-            root.rebuild()
+        function onValuesChanged() { root.appsChanged() }
+    }
+    function appsChanged() {
+        appsDirty = true
+        if (!open) return
+        // the chosen app stays chosen when others come or go
+        const f = gridSel < freqCount, id = gridSel >= 0 ? entryAt(gridSel)?.id : undefined
+        buildApps()
+        if (gridSel >= 0) {
+            const i = (f ? freqApps : allApps).findIndex(e => e.id === id)
+            gridSel = i < 0 ? -1 : f ? i : i + freqCount
         }
+        rebuild()
     }
 
     function buildApps() {
@@ -471,7 +480,7 @@ ShellRoot {
         const seen = {}
         const arr = []
         for (const e of DesktopEntries.applications.values) {
-            if (!e || e.noDisplay || !e.name) continue
+            if (!e || e.noDisplay || !e.name || isHidden(e.id)) continue
             const k = lower(e.name)
             if (seen[k]) continue
             seen[k] = true
@@ -1886,7 +1895,7 @@ ShellRoot {
         const apps = []
         for (const a of (prefs.apps ? rankApps : [])) {
             const s = appScore(a, q)
-            if (s <= 0 || seen[a.name]) continue
+            if (s <= 0 || seen[a.name] || (lower(a.name) !== lower(q) && isHidden(a.id))) continue
             seen[a.name] = true
             const typo = s <= 300 && appIsTypo(a.e, q)
             apps.push({ s: s, typo: typo, order: 0, key: "app:" + a.id, item: sec => mk({ key: "app:" + a.id, section: sec, title: a.name, subtitle: Rank.about(a), icon: iconUrl(a.e.icon, "application-x-executable"), kind: "app", entry: a.e, typo: typo }) })
@@ -2197,9 +2206,10 @@ ShellRoot {
         const A = (label, keys, glyph, fn, extra) => Object.assign({ label: label, keys: keys, glyph: glyph, fn: fn }, extra ?? {})
         switch (it.kind) {
         case "app": {
-            const pinned = isPinned(it.entry.id)
+            const pinned = isPinned(it.entry.id), hidden = isHidden(it.entry.id)
             return [A("Open", ["enter"], "open_in_new", () => launchEntry(it.entry)),
                     A(pinned ? "Remove from Dock" : "Keep in Dock", ["ctrl+d"], "keep", () => setPinned(it.entry.id, !pinned)),
+                    A(hidden ? "Show with the apps" : "Hide", ["ctrl+h"], hidden ? "visibility" : "visibility_off", () => setHidden(it.entry.id, !hidden)),
                     A("Copy name", ["ctrl+c"], "content_copy", () => copyClose(it.title))]
         }
         case "calc":

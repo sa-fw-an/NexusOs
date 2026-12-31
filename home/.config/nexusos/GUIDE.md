@@ -516,6 +516,7 @@ These are the ones it starts with. In **Settings › Gestures** you can give eve
 
 ### Apps <!-- try: apps, appspage -->
 - **Settings › Apps** decides which app opens web pages, pictures, music and other files, and which apps start when you log in.
+- **Hide apps you never open:** right-click one on the app screen and choose **Hide**. Its whole name typed in Spotlight still finds it, and **Hidden apps** in **Settings › Apps** shows it again.
 - If nothing can open a file, a double click tells you what it is and offers a free program for it. Nothing is installed until you agree.
 - To install or remove programs, use *Install apps* and *Uninstall apps* in Spotlight.
 
@@ -566,7 +567,7 @@ Open Settings with <kbd>Super+I</kbd>. Type in its search box to find a single s
 | Multitasking <!-- page: Multitasking --> | Tiling, snapping, hot corner, desktops and switching windows. |
 | Notifications <!-- page: Notifications --> | Do not disturb, the lock screen, and choices for each app. |
 | Search <!-- page: Search --> | What Spotlight searches, and the search engine for the web. |
-| Apps <!-- page: Apps --> | Which app opens what, and what starts when you log in. |
+| Apps <!-- page: Apps --> | Which app opens what, what starts when you log in, and which apps are hidden. |
 | Screen time <!-- page: Screen time --> | How long you used your apps, and daily limits. |
 | Wi-Fi <!-- page: Wi-Fi --> | Networks, saved and hidden ones too, airplane mode and a hotspot of your own. |
 | Network <!-- page: Network --> | Cable, VPN and proxy. |

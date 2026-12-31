@@ -203,43 +203,47 @@ SettingsPage {
         }
     }
 
-    SettingsDialog {
-        id: addDialog
-        title: Translation.tr("Add a startup app")
-        width: 480
-        property string picked: ""
-        onOpened: {
-            picker.clear();
-            addDialog.picked = "";
-            picker.focusSearch();
+    SettingsGroup {
+        title: Translation.tr("Hidden apps")
+        description: Translation.tr("Not on the app screen. Spotlight still finds them when you type the whole name.")
+        headerSuffix: SettingsButton {
+            label: Translation.tr("Hide an app…")
+            onClicked: hideDialog.open()
         }
-        // apps already in the list can't be added twice; Enter adds the picked (or first) match
-        function isAdded(id) {
-            return page.hs.startup.some(a => a.cmd === page.hs.launchCommand(id));
+        SettingsRow {
+            visible: page.hiddenApps.length === 0
+            title: Translation.tr("No hidden apps")
         }
-        AppPicker {
-            id: picker
-            Layout.fillWidth: true
-            picked: addDialog.picked
-            isAdded: id => addDialog.isAdded(id)
-            onSearched: addDialog.picked = "" // the app picked before may not be in the list any more
-            onChosen: app => addDialog.picked = app.id
-            onAccepted: if (addDialog.picked) addBtn.clicked()
-        }
-        buttons: [
-            Item { Layout.fillWidth: true },
-            SettingsButton { label: Translation.tr("Cancel"); onClicked: addDialog.close() },
-            SettingsButton {
-                id: addBtn
-                label: Translation.tr("Add")
-                suggested: true
-                enabled: addDialog.picked.length > 0
-                onClicked: {
-                    const e = DesktopEntries.byId(addDialog.picked);
-                    page.hs.setStartup(page.hs.startup.concat([{ name: e?.name ?? addDialog.picked, cmd: page.hs.launchCommand(addDialog.picked), enabled: true }]));
-                    addDialog.close();
+        Repeater {
+            model: page.hiddenApps
+            delegate: SettingsRow {
+                id: hiddenRow
+                required property var modelData
+                title: modelData.name
+                SettingsButton {
+                    label: Translation.tr("Show")
+                    onClicked: Config.options.search.hiddenApps = Array.from(Config.options.search.hiddenApps).filter(id => id !== hiddenRow.modelData.id)
                 }
             }
-        ]
+        }
+    }
+    readonly property var hiddenApps: {
+        DesktopEntries.applications.values.length; // the lookup alone does not tell a binding when the list is there
+        return Array.from(Config.options.search.hiddenApps).map(id => ({ id: id, name: DesktopEntries.byId(id)?.name || id })).sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    AppDialog {
+        id: addDialog
+        title: Translation.tr("Add a startup app")
+        isAdded: id => page.hs.startup.some(a => a.cmd === page.hs.launchCommand(id)) // can't be added twice
+        onChosen: (id, name) => page.hs.setStartup(page.hs.startup.concat([{ name: name, cmd: page.hs.launchCommand(id), enabled: true }]))
+    }
+    AppDialog {
+        id: hideDialog
+        title: Translation.tr("Hide an app")
+        action: Translation.tr("Hide")
+        isAdded: id => page.hiddenApps.some(a => a.id.toLowerCase() === id.toLowerCase())
+        addedText: Translation.tr("Hidden")
+        onChosen: id => Config.options.search.hiddenApps = Array.from(Config.options.search.hiddenApps).concat([id])
     }
 }

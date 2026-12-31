@@ -544,6 +544,7 @@ Singleton {
             property JsonObject search: JsonObject {
                 property string engineBaseUrl: "https://www.google.com/search?q="
                 property list<string> excludedSites: ["quora.com", "facebook.com"]
+                property list<string> hiddenApps: [] // IDs of apps that the app screen leaves out; Spotlight finds them by their whole name
                 property JsonObject imageSearch: JsonObject {
                     property string imageSearchEngineBaseUrl: "https://lens.google.com/uploadbyurl?url="
                     property bool useCircleSelection: false
