@@ -104,22 +104,33 @@ ContentPage {
     // a Component, not Qt.createQmlObject: that compiles the text again for every page and the engine keeps each result
     readonly property Component stickyMaker: Component {
         Rectangle {
+            id: bar
             z: 50
             x: 0; y: 0
             width: root.width
-            height: 40
+            height: Appearance.style.glass ? 56 : 40
             color: Appearance.m3colors.m3surfaceContainerLow
+            // on glass that colour lets the rows below the title shine through: a dark (or light) veil that fades out covers them
+            readonly property color veil: Qt.alpha(Appearance.m3colors.m3background, 1)
+            gradient: Appearance.style.glass ? fade : null
+            Gradient {
+                id: fade
+                GradientStop { position: 0; color: Qt.alpha(bar.veil, 0.94) }
+                GradientStop { position: 0.68; color: Qt.alpha(bar.veil, 0.88) }
+                GradientStop { position: 1; color: Qt.alpha(bar.veil, 0) }
+            }
             opacity: root.stickyTitle.length > 0 ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { Anim { type: Anim.FastEffects } }
             StyledText {
-                anchors { left: parent.left; leftMargin: Math.round((parent.width - root.baseWidth) / 2) + 4; verticalCenter: parent.verticalCenter }
+                anchors { left: parent.left; leftMargin: Math.round((parent.width - root.baseWidth) / 2) + 4; verticalCenter: parent.top; verticalCenterOffset: 20 }
                 text: root.stickyTitle
                 font.pixelSize: Appearance.font.pixelSize.small
                 font.weight: Font.DemiBold
                 color: Appearance.colors.colOnLayer1
             }
             Rectangle {
+                visible: !Appearance.style.glass
                 anchors.bottom: parent.bottom
                 width: parent.width
                 height: 1
