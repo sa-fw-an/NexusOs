@@ -2,6 +2,10 @@
 
 `./install.sh update` installs the newest version, `./install.sh back` returns to the one before.
 
+## Unreleased
+
+- Files: a right click on pictures or films makes a smaller copy for sending, or a GIF from a film. The original stays as it is
+
 ## 1.1.0 (31 December 2026)
 
 **New**

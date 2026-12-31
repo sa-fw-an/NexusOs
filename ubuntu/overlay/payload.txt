@@ -71,6 +71,7 @@
 .local/bin/nexus-qs-run
 .local/bin/nexus-qs-watchdog
 .local/bin/nexus-reminder
+.local/bin/nexus-smaller
 .local/bin/nexus-session
 .local/bin/nexus-show-desktop
 .local/bin/nexus-update

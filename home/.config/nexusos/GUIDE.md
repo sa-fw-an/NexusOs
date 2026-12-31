@@ -516,6 +516,7 @@ These are the ones it starts with. In **Settings › Gestures** you can give eve
 - Press <kbd>Space</kbd> on a file for a quick look without opening it.
 - Right-click a file or folder and choose **Previous versions** to see how it was before. *Restore a copy* puts the old one next to the present one and replaces nothing. For a deleted file, do it on the folder it was in. This needs a disk of the type btrfs, with hourly copies set up.
 - Right-click files to send them to a phone or computer nearby. The other one needs the free app LocalSend and must be in the same network.
+- Right-click pictures or films and choose **Make a copy for sending** for a smaller one, or a GIF of a short film. The copy lies next to the original, which stays as it is.
 - A USB stick opens a message with *Open* and *Eject*. Eject it before you pull it out. An encrypted one is locked again as well.
 - Click a phone number on a web page: with KDE Connect your phone calls it, with LocalSend the number is sent to your phone.
 - The terminal editor says in its title, and before it closes, which text is not saved.

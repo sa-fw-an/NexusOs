@@ -1,6 +1,6 @@
 """NexusOS entries in the right-click menu of Files (nautilus-python, GPL-2.0-or-later).
 Only decides which entries show; the work is done by separate programs that end when their window closes."""
-import json, os, subprocess
+import json, os, shutil, subprocess
 import gi
 gi.require_version("Nautilus", "4.1")
 from gi.repository import GObject, Nautilus
@@ -61,6 +61,9 @@ def paths(files):
     return [p for p in out if p] if all(out) else []
 
 
+PICTURES = {"image/" + t for t in ("jpeg", "png", "webp", "heic", "heif", "avif", "tiff", "bmp", "jxl")}
+
+
 class NexusMenu(GObject.GObject, Nautilus.MenuProvider):
     def _versions(self, name, path):
         # snapshots exist for the home folder; inside a snapshot there is nothing older to show
@@ -79,9 +82,26 @@ class NexusMenu(GObject.GObject, Nautilus.MenuProvider):
         item.connect("activate", lambda *_: run(SEND, *ps))
         return [item]
 
+    def _smaller(self, files, ps):
+        kinds = [f.get_mime_type() or "" for f in files]
+        films = [k for k in kinds if k.startswith("video/")]
+        if not ps or any("/.snapshots/" in p for p in ps) or any(k not in PICTURES for k in kinds if k not in films) \
+                or films and not shutil.which("ffmpeg") or len(films) < len(kinds) and not shutil.which("magick"):
+            return []
+        item = Nautilus.MenuItem(name="NexusMenu::smaller", label=tr("Make a copy for sending"),
+                                 tip=tr("The original stays as it is"))
+        menu = Nautilus.Menu()
+        item.set_submenu(menu)
+        choices = [("small", tr("Small")), ("medium", tr("Medium"))]
+        for kind, label in choices + ([("gif", tr("GIF, without sound"))] if len(films) == len(kinds) else []):
+            entry = Nautilus.MenuItem(name="NexusMenu::smaller_" + kind, label=label)
+            entry.connect("activate", lambda *_, kind=kind: run(BIN + "/nexus-smaller", kind, *ps))
+            menu.append_item(entry)
+        return [item]
+
     def get_file_items(self, *args):
         ps = paths(args[-1])
-        return (self._versions("NexusMenu::versions", ps[0]) if len(ps) == 1 else []) + self._send(ps)
+        return (self._versions("NexusMenu::versions", ps[0]) if len(ps) == 1 else []) + self._send(ps) + self._smaller(args[-1], ps)
 
     def get_background_items(self, *args):
         ps = paths([args[-1]])
