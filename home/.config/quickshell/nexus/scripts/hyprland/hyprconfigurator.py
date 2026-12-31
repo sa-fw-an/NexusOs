@@ -1,4 +1,4 @@
-#!/usr/bin/env -S\_/bin/sh\_-c\_"source\_\$(eval\_echo\_\${NEXUS_VIRTUAL_ENV:-\$HOME/.local/state/quickshell/.venv})/bin/activate&&exec\_python\_-E\_"\$0"\_"\$@""
+#!/usr/bin/env python3
 import argparse
 import fcntl
 import re
@@ -30,6 +30,7 @@ def generate_config_line(key, value):
     return f'hl.config({{{nested_structure}}})\n'
 
 def edit_hyprland_config(file_path, set_args, reset_args):
+    file_path = os.path.realpath(file_path)  # a link (dotfiles folder) stays a link
     # two switches at once (Game mode and Low power) each start this script: without the lock the later one wrote
     # the file it had read before the other's change. The lock is a folder, so no file is left behind.
     dir_name = os.path.dirname(os.path.abspath(file_path))
@@ -104,10 +105,10 @@ def edit_locked(file_path, set_args, reset_args):
     temp_path = None
     try:
         with tempfile.NamedTemporaryFile(mode='w', dir=dir_name, delete=False) as temp_file:
+            temp_path = temp_file.name  # before the writing: a full disk ends it there
             temp_file.writelines(new_lines)
             temp_file.flush()
             os.fsync(temp_file.fileno())
-            temp_path = temp_file.name
         
         if os.path.exists(file_path):
             os.chmod(temp_path, os.stat(file_path).st_mode)

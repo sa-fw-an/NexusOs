@@ -33,7 +33,7 @@ LIST_MIMES = {"web": ["x-scheme-handler/https", "x-scheme-handler/http"]}
 
 def desktop_dirs():
     home = os.path.expanduser("~/.local/share/applications")
-    dirs = [home] + [os.path.join(d, "applications") for d in os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":")]
+    dirs = [home] + [os.path.join(d, "applications") for d in (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")]
     dirs += ["/var/lib/flatpak/exports/share/applications", os.path.expanduser("~/.local/share/flatpak/exports/share/applications")]
     return dirs
 
@@ -45,14 +45,15 @@ def local_name(e, did):
 def entries():
     out, seen = {}, set()
     for d in desktop_dirs():
-        for path in glob.glob(os.path.join(d, "*.desktop")):
-            did = os.path.basename(path)
+        for path in glob.glob(os.path.join(glob.escape(d), "**", "*.desktop"), recursive=True):
+            did = os.path.relpath(path, d).replace("/", "-")  # wine/Programs/X.desktop is known as wine-Programs-X.desktop
             if did in seen:  # a copy in an earlier folder counts, also one that hides the app
                 continue
             seen.add(did)
             cp = configparser.ConfigParser(interpolation=None, strict=False)
             try:
-                cp.read(path, encoding="utf-8")
+                with open(path, encoding="utf-8", errors="replace") as f:  # one translated name in an old encoding hid the whole app
+                    cp.read_file(f)
                 e = cp["Desktop Entry"]
             except Exception:
                 continue
@@ -99,6 +100,8 @@ def main():
             match = LIST_MIMES.get(cat, mimes)
             apps = [{"id": k, "name": v["name"]} for k, v in ents.items() if any(m in v["mimes"] for m in match)]
             current = query(mimes[0])
+            if current and current not in ents:  # without a choice xdg-mime names a program from a subfolder by its file alone
+                current = next((k for k in ents if k.endswith("-" + current)), current)
             # the current default is always listed by its name (VS Code as text editor has no text/plain in its
             # MimeType, so the menu showed the raw id "com.microsoft.VSCode")
             if current and current in ents and not any(a["id"] == current for a in apps):
@@ -112,7 +115,7 @@ def main():
     elif len(sys.argv) == 4 and sys.argv[1] == "set":
         cat, did = sys.argv[2], sys.argv[3]
         if cat == "terminal":
-            path = os.path.expanduser("~/.config/xdg-terminals.list")
+            path = os.path.realpath(os.path.expanduser("~/.config/xdg-terminals.list"))  # a link (dotfiles folder) stays a link
             rest = []
             if os.path.exists(path):
                 with open(path) as f:

@@ -25,18 +25,17 @@ mkdir -p "$TRANSLATIONS_TARGET_DIR"
 
 # Construct the prompt string
 instruction='You are to translate the user interface of a **desktop shell**. Given a JSON object of key-value pairs, return a JSON with the same structure, with keys unchanged and values translated to '"$TARGET_LOCALE"'. Be as **concise** as possible to save screen space, and make sure terminology is relevant (e.g. "discharging" refers to the battery status).'
-content=$(cat "${TRANSLATIONS_DIR}/en_US.json")
-prompt_json=$(jq -n --arg prompt_text "$instruction" --arg content "$content" '$prompt_text + "\n```\n" + $content + "\n```\n"')
 
-# Prepare request data using jq
+# Prepare request data using jq. The texts are read from the file: they are longer than one argument may be (128 KiB)
 payload=$(jq -n \
-    --arg prompt "$prompt_json" \
+    --arg instruction "$instruction" \
+    --rawfile content "${TRANSLATIONS_DIR}/en_US.json" \
     --arg temperature "0" \
     --arg model "$MODEL" \
     '{
         contents: [{
             parts: [
-                {text: $prompt}
+                {text: ($instruction + "\n```\n" + $content + "\n```\n")}
             ]
         }],
         generationConfig: {
@@ -44,7 +43,7 @@ payload=$(jq -n \
             "responseMimeType": "application/json",
         }
     }'
-)
+) || { notify-send "Translation not started" "The texts could not be read." -a "$NOTIFICATION_APP_NAME"; exit 1; }
 
 # Get API key
 API_KEY=$(secret-tool lookup 'application' 'nexusos' | jq -r '.apiKeys.gemini')

@@ -8,10 +8,10 @@
 size=large recursive=0 progress=0 targets=()
 while [ $# -gt 0 ]; do
     case "$1" in
-        --size|-s) size="$2"; shift 2 ;;
+        --size|-s) size="$2"; shift 2 || exit 2 ;;
         --recursive|-r) recursive=1; shift ;;
         --progress) progress=1; shift ;;
-        --directory|-d|--file|-f) targets+=("$2"); shift 2 ;;
+        --directory|-d|--file|-f) targets+=("$2"); shift 2 || exit 2 ;;
         *) targets+=("$1"); shift ;;
     esac
 done
@@ -46,8 +46,9 @@ for p in files():
     uri = "file://" + urllib.parse.quote(p, safe="/!'()*~")  # same as encodeURIComponent per path part
     th = os.path.join(cache, hashlib.md5(uri.encode()).hexdigest() + ".png")
     try:
-        mt = int(os.path.getmtime(p))
-        if os.path.exists(th) and os.path.getmtime(th) >= mt:
+        st = os.stat(p)
+        mt = int(st.st_mtime)
+        if os.path.exists(th) and os.path.getmtime(th) >= max(mt, int(st.st_ctime)):  # ctime: an older picture was moved over it
             continue
     except OSError:
         continue
@@ -63,9 +64,9 @@ one() {
     tmp="$th.$$.$RANDOM.tmp.png"
     trap 'rm -f "$tmp"; exit 1' TERM
     if vipsthumbnail "$p" --size "${px}x${px}" -o "$tmp" 2>/dev/null \
-        || magick "${p}[0]" -thumbnail "${px}x${px}" "$tmp" 2>/dev/null; then
-        # Freedesktop metadata (best effort), then publish atomically
-        magick "$tmp" -set Thumb::URI "$uri" -set Thumb::MTime "$mt" "$tmp" 2>/dev/null
+        || magick "-[0]" -auto-orient -thumbnail "${px}x${px}" "$tmp" 2>/dev/null < "$p"; then # by its input: "%20d" in a name with [0] is a number for magick
+        # Freedesktop metadata (best effort), then publish atomically. magick fills in what follows a single %
+        magick "$tmp" -set Thumb::URI "${uri//%/%%}" -set Thumb::MTime "$mt" "$tmp" 2>/dev/null
         mv -f "$tmp" "$th" && echo "FILE ${p//$'\n'/ }" # one line each: they are counted below
     else
         rm -f "$tmp"

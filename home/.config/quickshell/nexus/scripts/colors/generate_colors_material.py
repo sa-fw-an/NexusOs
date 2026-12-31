@@ -62,13 +62,10 @@ darkmode = (args.mode == 'dark')
 transparent = (args.transparency == 'transparent')
 
 if args.path is not None:
-    image = Image.open(args.path)
-
-    if image.format == "GIF":
-        try:
-            image.seek(1)
-        except EOFError:  # one picture only
-            pass
+    Image.MAX_IMAGE_PIXELS = None  # the user's own picture: a panorama of 180 megapixels is no attack
+    image = Image.open(args.path)  # of a moving one the first picture, as matugen and the desktop take it
+    if image.width * image.height > 89_000_000:
+        image.draft("RGB", (1024, 1024))  # JPEG: read small from the start
 
     if image.mode not in ("RGB", "RGBA"):  # grey with transparency, CMYK, ...
         image = image.convert('RGB')

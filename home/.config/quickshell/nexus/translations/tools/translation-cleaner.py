@@ -168,8 +168,10 @@ def sync_translations(translations_dir: str, source_lang: str = "en_US", target_
                 print(f"  Deleted {len(extra_keys)} extra keys")
         
         # Save file (ensure UTF-8, fix for special chars)
-        with open(target_file, 'w', encoding='utf-8', newline='') as f:
+        part = Path(f"{target_file}.tmp")  # complete before it takes the name
+        with open(part, 'w', encoding='utf-8', newline='') as f:
             json.dump(target_translations, f, ensure_ascii=False, indent=2)
+        part.replace(target_file)
         print(f"  Saved: {target_file}")
 
 def main():

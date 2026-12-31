@@ -408,7 +408,10 @@ def to_pdf(kind, path, uri):
         if time.time() - old.stat().st_mtime > 86400:
             os.unlink(old.path)
     s = os.stat(path)
-    out = os.path.join(d, hashlib.sha1(f"{path}{s.st_mtime_ns}{s.st_size}".encode()).hexdigest()[:8] + "-" + os.path.basename(path)[-80:] + ".pdf")
+    name = os.path.basename(path)[-80:]
+    while len(os.fsencode(name)) > 200:  # a name has room for 255 bytes, and a letter can take three or four
+        name = name[1:]
+    out = os.path.join(d, hashlib.sha1(os.fsencode(f"{path}{s.st_mtime_ns}{s.st_size}")).hexdigest()[:8] + "-" + name + ".pdf")
     if not os.path.exists(out):
         part = f"{out}.{os.getpid()}.new"
         try:  # 512 MB of memory and one minute: a broken or hostile file must not take the computer with it

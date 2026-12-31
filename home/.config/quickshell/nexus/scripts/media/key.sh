@@ -10,7 +10,7 @@ playerctl -l 2>/dev/null | grep -qxF -- "$p" || p="" # closed since, or nothing 
 # nothing after this track: go to its end
 if [ "$1" = next ] && [ "$(busctl --user --timeout=1 get-property "$bus.$p" /org/mpris/MediaPlayer2 "$bus.Player" CanGoNext 2>/dev/null)" = "b false" ]; then
     us=$(playerctl -p "$p" metadata mpris:length 2>/dev/null)
-    [[ $us =~ ^[0-9]+$ ]] && exec playerctl -p "$p" position "$((us / 1000000))"
+    [[ $us =~ ^[0-9]{1,15}$ ]] && exec playerctl -p "$p" position "$((us / 1000000))"
     exit 0
 fi
 exec playerctl -p "$p" "$1"

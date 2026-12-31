@@ -19,6 +19,7 @@ import QtQuick.Window
 import Quickshell
 import Quickshell.Io
 import qs.modules.common.store
+import qs.setups.cosy.faces as Cosy
 
 ShellRoot {
     // for the update runner: Quickshell follows its QML files, but a changed .js file goes unnoticed
@@ -57,6 +58,7 @@ ShellRoot {
         BluetoothSearch.load()
         ScreenTime.load()
         CalendarEvents.load()
+        Cosy.Countdown.look() // one that was started rings in every setup
     }
 
 

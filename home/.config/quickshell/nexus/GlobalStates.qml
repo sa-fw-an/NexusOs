@@ -67,6 +67,17 @@ Singleton {
     // window stays bright, the rest dims, DND + pomodoro. Read it to react: desktop widgets fold
     // into edge cookies, the island shows the pomodoro ring. Write it only to toggle the mode.
     property bool focusMode: false
+    // What FocusMode.qml keeps over a reload. Here, because panels are loaded too late to get such values back
+    readonly property alias focusKept: focusKept
+    PersistentProperties {
+        id: focusKept
+        reloadableId: "nexusFocusMode"
+        property bool on: false
+        property bool savedSilent: false
+        property bool quietOff: false // turned off by hand inside the quiet hours
+        property bool startedPomodoro: false
+        property bool setDnd: false // Focus mode itself silenced notifications (restore on exit)
+    }
     // NexusOS Night server mode (modules/ii/nightServer): a calm server scene is on the desktop
     // (lid closed + idle, or night + 10 min idle). Read it: widgets pause and fold, the island stays quiet.
     property bool nightServer: false

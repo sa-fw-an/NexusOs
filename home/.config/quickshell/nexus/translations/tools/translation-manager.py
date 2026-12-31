@@ -113,11 +113,14 @@ class TranslationManager:
     def save_translation_file(self, lang_code: str, translations: Dict[str, str]):
         """Save translation file"""
         file_path = self.translations_dir / f"{lang_code}.json"
+        part = file_path.with_name(file_path.name + ".tmp")  # a full disk must not leave a cut file the desktop cannot read
         try:
-            with open(file_path, 'w', encoding='utf-8') as f:
+            with open(part, 'w', encoding='utf-8') as f:
                 json.dump(translations, f, ensure_ascii=False, indent=2)
+            part.replace(file_path)
             print(f"Translation file saved: {file_path}")
         except IOError as e:
+            part.unlink(missing_ok=True)
             print(f"Error: Cannot save translation file {file_path}: {e}")
     
     def get_available_languages(self) -> List[str]:

@@ -472,10 +472,30 @@ def build(e, zones):
 
 
 def key(value, zone, allday):
-    """What a RECURRENCE-ID, EXDATE and an occurrence are compared by: the day, or the moment."""
+    """What an occurrence is found by: the day, or the moment."""
     if allday or not isinstance(value, dt.datetime):
         return (value.date() if isinstance(value, dt.datetime) else value).toordinal()
     return aware(value, zone).timestamp()
+
+
+def names(value, zone, x):
+    """The key of the occurrence of `x` that a RECURRENCE-ID or EXDATE means. Some programs write the day alone, or leave the zone out."""
+    if x["allday"] or isinstance(value, dt.datetime):
+        return key(value, zone or x["zone"], x["allday"])
+    return "day", value.toordinal()
+
+
+def day_in(value, zone, own):
+    """The day of that moment on the calendar of the zone `own`."""
+    if not isinstance(value, dt.datetime):
+        return value
+    if zone is None or zone is own:
+        return value.date()
+    t = aware(value, zone)
+    if isinstance(own, Rules):
+        t = t.astimezone(UTC)
+        return (t + own.aware(t.replace(tzinfo=None)).utcoffset()).date()
+    return t.astimezone(own).date()
 
 
 def occurrences(e, x, zones, low, high, budget):
@@ -486,7 +506,7 @@ def occurrences(e, x, zones, low, high, budget):
     for v, p in e["exdate"][:MAX_DATES]:
         try:
             d, z = moment(v, p, zones)
-            gone.add(key(d, z, allday) if allday or isinstance(d, dt.datetime) else ("day", d.toordinal()))
+            gone.add(names(d, z, x))
         except (ValueError, OverflowError):
             pass
     reach = (low - x["whole"] - x["rest"] - DAY * 2) if (low - dt.date.min) > x["whole"] + x["rest"] + DAY * 3 else dt.date.min
@@ -569,16 +589,26 @@ def expand(text, low, high, budget=None):
         if len(out) >= MAX_FOUND:
             break
         try:
-            replaced = {}
-            for (value, zone), y, _ in changed.get(x["uid"], []) if x["uid"] else []:
-                k = key(value, zone, x["allday"])
+            replaced, onward = {}, []
+            for (value, zone), y, z in changed.get(x["uid"], []) if x["uid"] else []:
+                k = names(value, zone, x)
                 if k not in replaced or y["sequence"] >= replaced[k]["sequence"]:
                     replaced[k] = y
+                if z["RECURRENCE-ID"][1].get("RANGE", "").upper() == "THISANDFUTURE":
+                    onward.append((day_in(value, zone, x["zone"]), y))
+            onward.sort(key=lambda c: (c[0], c[1]["sequence"]))
             if x["cancelled"]:
                 changed.pop(x["uid"], None)
                 continue
             for k, o in occurrences(e, x, zones, low, high, budget):
-                if k not in replaced:
+                day = o[0].date() if isinstance(o[0], dt.datetime) else o[0]
+                if k in replaced or ("day", day.toordinal()) in replaced:
+                    continue
+                since, y = next((c for c in reversed(onward) if c[0] <= day), (None, None))
+                if y:  # "this and all following" were changed
+                    day += (y["start"].date() if isinstance(y["start"], dt.datetime) else y["start"]) - since
+                    put(y, day if y["allday"] else dt.datetime.combine(day, y["start"].time()), y["zone"], y["whole"], y["rest"])
+                else:
                     put(x, *o)
         except (ValueError, OverflowError):
             pass

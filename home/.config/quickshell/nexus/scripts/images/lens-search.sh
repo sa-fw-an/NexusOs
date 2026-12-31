@@ -49,6 +49,7 @@ form.submit();
 '
 } > "$page"
 
-xdg-open "$page"
-# The page holds the screenshot: remove it once the browser has had time to read it.
+# The page holds the screenshot: remove it once the browser has had time to read it. Before xdg-open, which may fail
+# or last as long as the browser
 setsid -f sh -c 'sleep 60; rm -f "$1"' sh "$page" >/dev/null 2>&1
+xdg-open "$page"

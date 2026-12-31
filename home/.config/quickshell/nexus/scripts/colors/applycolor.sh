@@ -20,18 +20,21 @@ colorstrings=''
 colorlist=()
 colorvalues=()
 
-colornames=$(cat $STATE_DIR/user/generated/material_colors.scss | cut -d: -f1)
-colorstrings=$(cat $STATE_DIR/user/generated/material_colors.scss | cut -d: -f2 | cut -d ' ' -f2 | cut -d ";" -f1)
+colornames=$(cut -d: -f1 "$STATE_DIR/user/generated/material_colors.scss")
+colorstrings=$(cut -d: -f2 "$STATE_DIR/user/generated/material_colors.scss" | cut -d ' ' -f2 | cut -d ";" -f1)
 IFS=$'\n'
 colorlist=($colornames)     # Array of color names
 colorvalues=($colorstrings) # Array of color values
 
 # all substitutions in one sed script
-SEDSCRIPT="$STATE_DIR/user/generated/terminal/.colors.sed"
 mkdir -p "$STATE_DIR"/user/generated/terminal
-for i in "${!colorlist[@]}"; do
+SEDSCRIPT=$(for i in "${!colorlist[@]}"; do
   printf 's/%s #/%s/g\n' "${colorlist[$i]}" "${colorvalues[$i]#\#}"
-done > "$SEDSCRIPT"
+done)
+
+keep() { # TEMP FILE: becomes FILE in one step, never a cut one after a crash or on a full disk
+  if command -v nexus-atomic-write >/dev/null; then nexus-atomic-write "$2" < "$1" && rm -f "$1"; else chmod 644 "$1"; mv -f "$1" "$2"; fi
+}
 
 apply_kitty() {  
   # Check if terminal escape sequence template exists
@@ -39,13 +42,10 @@ apply_kitty() {
     echo "Template file not found for Kitty theme. Skipping that."
     return
   fi
-  # build in a temp file, then replace atomically (tmp + fsync + rename; never a NUL-padded theme after a crash)
   mkdir -p "$STATE_DIR"/user/generated/terminal
   local KT="$STATE_DIR"/user/generated/terminal/kitty-theme.conf KTMP
-  KTMP=$(mktemp "$STATE_DIR/user/generated/terminal/.kitty-theme.XXXXXX")
-  cp "$SCRIPT_DIR/terminal/kitty-theme.conf" "$KTMP"
-  # Apply colors
-  sed -i -f "$SEDSCRIPT" "$KTMP"
+  KTMP=$(mktemp "$STATE_DIR/user/generated/terminal/.kitty-theme.XXXXXX") || return
+  sed -f <(echo "$SEDSCRIPT") "$SCRIPT_DIR/terminal/kitty-theme.conf" > "$KTMP" || { rm -f "$KTMP"; return; }
   # kitty surface = Settings window surface (material background), flat tabs in Settings' tonal roles,
   # opaque (no glass, DESIGN.md "Windows": the hyprbars bar and the terminal are one surface)
   python3 - "$KTMP" "$STATE_DIR"/user/generated/colors.json <<'PYK' || true
@@ -60,7 +60,7 @@ t += ("\nactive_tab_foreground   %s\nactive_tab_background   %s\ninactive_tab_fo
 t += "background_opacity      1.0\n"
 open(p, "w").write(t)
 PYK
-  if command -v nexus-atomic-write >/dev/null; then nexus-atomic-write "$KT" < "$KTMP" && rm -f "$KTMP"; else chmod 644 "$KTMP"; mv -f "$KTMP" "$KT"; fi
+  [ -s "$KTMP" ] && keep "$KTMP" "$KT" || { rm -f "$KTMP"; return; } # empty: the disk is full
 
   # Reload
   if ! pgrep -f kitty >/dev/null; then
@@ -75,13 +75,10 @@ apply_anyterm() {
     echo "Template file not found for Terminal. Skipping that."
     return
   fi
-  # Copy template
-  mkdir -p "$STATE_DIR"/user/generated/terminal
-  cp "$SCRIPT_DIR/terminal/sequences.txt" "$STATE_DIR"/user/generated/terminal/sequences.txt
-  # Apply colors
-  sed -i -f "$SEDSCRIPT" "$STATE_DIR"/user/generated/terminal/sequences.txt
-
-  sed -i "s/\$alpha/$term_alpha/g" "$STATE_DIR/user/generated/terminal/sequences.txt"
+  local ATMP
+  ATMP=$(mktemp "$STATE_DIR/user/generated/terminal/.sequences.XXXXXX") || return
+  sed -f <(echo "$SEDSCRIPT") -e "s/\$alpha/$term_alpha/g" "$SCRIPT_DIR/terminal/sequences.txt" > "$ATMP" &&
+    keep "$ATMP" "$STATE_DIR/user/generated/terminal/sequences.txt" || { rm -f "$ATMP"; return; }
 
   for file in /dev/pts/*; do
     if [[ $file =~ ^/dev/pts/[0-9]+$ ]]; then
@@ -93,6 +90,7 @@ apply_anyterm() {
 }
 
 apply_term() {
+  [ -n "$colornames" ] || return # no colours: the present ones stay
   apply_anyterm &
   apply_kitty &
 }
@@ -101,7 +99,7 @@ apply_term() {
 CONFIG_FILE="$XDG_CONFIG_HOME/nexusos/config.json"
 if [ -f "$CONFIG_FILE" ]; then
   enable_terminal=$(jq -r '.appearance.wallpaperTheming.enableTerminal' "$CONFIG_FILE")
-  if [ "$enable_terminal" = "true" ]; then
+  if [ "$enable_terminal" != "false" ]; then # not in the file: on, as in Settings
     apply_term &
   fi
 else

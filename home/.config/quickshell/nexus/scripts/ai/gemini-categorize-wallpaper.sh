@@ -16,8 +16,8 @@ PROMPT="${3:-${GEMINI_WALLPAPER_PROMPT:-Categorize the wallpaper. Its file name 
 RESIZED_IMG_PATH=$(mktemp --suffix=.jpg) || exit 1
 trap 'rm -f "$RESIZED_IMG_PATH"' EXIT
 
-# Resize image for speed; of an animation the first picture
-magick "${SOURCE_IMG_PATH}[0]" -resize 200x -quality 50 "$RESIZED_IMG_PATH"
+# Resize image for speed; of an animation the first picture. By its input: "%20d" in a name with [0] is a number for magick
+magick "-[0]" -resize 200x -quality 50 "$RESIZED_IMG_PATH" < "$SOURCE_IMG_PATH"
 
 # Get API key
 API_KEY=$(secret-tool lookup 'application' 'nexusos' | jq -r '.apiKeys.gemini')

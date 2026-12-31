@@ -85,7 +85,11 @@ else
     target=(--geometry "$region")
 fi
 audio=()
-[[ $SOUND_FLAG -eq 1 ]] && audio=(--audio="$(getaudiooutput)")
+mute="" # no output device, or no sound server: a name that does not exist would end the recording or take another device
+if [[ $SOUND_FLAG -eq 1 ]]; then
+    dev=$(getaudiooutput 2>/dev/null)
+    if pactl list short sources 2>/dev/null | cut -f2 | grep -xF -- "$dev" >/dev/null; then audio=(--audio="$dev"); else mute=$'\nWithout sound: no sound output was found'; fi
+fi
 
 trap ': > "$STATE"' EXIT
 printf '%s\t%s\n' "$(date +%s)" "$file" > "$STATE"
@@ -117,4 +121,4 @@ img=()
 [[ -s "$thumb" ]] && img=(-i "$thumb" -h "string:image-path:$thumb")
 dir_label="${RECORDING_DIR/#$HOME\//}"
 # the shell adds Open / Show in Files / Delete from the hint and runs them (services/Notifications.qml)
-notify-send -a "Screen recording" "${img[@]}" -h "string:x-nexus-file:$file" "Recording saved" "$dir_label$len$why"
+notify-send -a "Screen recording" "${img[@]}" -h "string:x-nexus-file:$file" "Recording saved" "$dir_label$len$why$mute"
