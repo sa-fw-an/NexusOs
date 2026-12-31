@@ -32,7 +32,6 @@ import "Snippets.js" as Snippets
 import "SearchMatch.js" as SearchMatch
 import "Rank.js" as Rank
 import "Zones.js" as Zones
-import "preview"
 import qs.themeicons
 
 ShellRoot {
@@ -179,9 +178,7 @@ ShellRoot {
     property string calcFor: ""     // query the calc result belongs to
     property string calcValue: ""
     property var files: []
-    readonly property var preferredDirs: ["Documents", "Downloads", "Desktop", "Pictures", "Videos", "Music", ".config/nexusos"].map(d => root.home + "/" + d)
     property string filesFor: ""
-    property var fileProc: null
     property var usage: ({ apps: {}, queries: {}, emoji: [] })
     property var targetScreen: Quickshell.screens[0]
     property bool animateHeight: false
@@ -256,8 +253,6 @@ ShellRoot {
     property var services: []
     property var scripts: []
     property bool scriptsLoaded: false
-    property var emojis: []
-    property string emojiPath: ""
     property string trFor: ""
     property string trValue: ""
     property string tzFor: ""
@@ -627,7 +622,7 @@ ShellRoot {
         if (mode) modeEntered()
         if (appsDirty) buildApps()
         else buildFreq()
-        refreshFileIndex()
+        fileIndex.refresh()
         if (!mode && !appsForced) loadClipHead()  // home shows the last 3 clipboard items (async, no decoding)
         gridSel = -1
         grid.positionViewAtBeginning()
@@ -649,7 +644,6 @@ ShellRoot {
         menuEntry = null
         fieldMenu = false
         actionsOpen = false
-        if (fileProc) { fileProc.running = false; fileProc = null }
         for (const k of Object.keys(procs)) killP(k)
         svcTimer.stop()
         for (const t of [closedTimer, calcTimer, trTimer, tzTimer, clipDetailTimer]) t.stop()   // else they fill the lists again behind the closed panel
@@ -674,7 +668,7 @@ ShellRoot {
         scripts = []; scriptsLoaded = false
         reminders = []; remindShown = false
         trFor = ""; trValue = ""; tzFor = ""; tzValue = ""; outText = ""; outMarkdown = false
-        emojis = []; emojiPath = ""; emojiShown = []; emojiModel.clear()
+        emoji.drop(); emojiShown = []; emojiModel.clear()
         settingsPagesPath = ""; settingsPages = []
         settingRowsPath = ""; settingRows = []; Rank.forget()
         items = []; resultModel.clear(); actionList = []; actionItem = null; confirmAct = null
@@ -1100,92 +1094,10 @@ ShellRoot {
         if (p) p.running = false
     }
 
-    // ---------- file index: built at idle priority at most every 10 min (started on open), kept in memory and filtered
-    // per keystroke; no process per keystroke (DMS DSearchService / plocate idea: search a warm index). The list from
-    // before is used until the new one is complete, and stays when making it fails.
-    readonly property string fileIndexPath: root.home + "/.cache/nexus/spotlight-files.tsv"
-    property string fileIndexSrc: ""         // set on the first open (nothing is read before Spotlight is used)
-    // the list as it is in the file, one line per entry: "d<tab>depth<tab>path". One piece of text and not an object per
-    // entry: 50 000 entries (the limit below) took 46 to 82 MB more as objects
-    property string fileIndex: ""
-    readonly property int fileIndexMax: 50000   // entries kept; files/filelist.py decides which when there are more
-    property string fileIndexNote: ""           // set when the list is not complete
-    property bool fileIndexLoaded: false
-    property real fileIndexAt: 0
-    property real fileIndexEvery: 600000
-    property bool fileIndexFailed: false
-    property string fileIndexKey: ""
-    property var fileIndexProc: null
-    FileView {
-        path: root.fileIndexSrc
-        printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
-        onLoaded: {
-            root.fileIndex = text()
-            const more = /^# (\d+)(\+?)\n/.exec(root.fileIndex.slice(0, 40))
-            const n = v => Number(v).toLocaleString(Qt.locale(), "f", 0)
-            root.fileIndexNote = more ? (more[2] ? "More than " : "") + n(more[1]) + " files, " + n(root.fileIndexMax) + " are listed" : ""
-            root.fileIndexLoaded = true
-            if (root.open && root.query && (root.mode === "files" || root.mode === "")) { root.searchFiles(); root.rebuild() }
-        }
-    }
-    function fileDirs() {
-        const dirs = [].concat(prefs.folders ?? ["~"]).filter(f => typeof f === "string" && f).map(f => f.replace(/^~/, root.home))
-        return dirs.concat(dirs.includes(root.home) ? [root.home + "/.config/nexusos"] : [])
-    }
-    function refreshFileIndex(force) {
-        if (prefs.files === false && !force) return
-        if (!fileIndexSrc) fileIndexSrc = fileIndexPath
-        const dirs = fileDirs()
-        const key = dirs.join("|")
-        if (fileIndexProc || (Math.abs(Date.now() - fileIndexAt) < fileIndexEvery && key === fileIndexKey)) return
-        fileIndexAt = Date.now(); fileIndexKey = key
-        // not runP: closing Spotlight must not kill the build
-        fileIndexProc = run(["nice", "-n", "19", "ionice", "-c3", "timeout", "90", "python3", "-I", Quickshell.shellPath("files/filelist.py"), fileIndexPath,
-            String(fileIndexMax), "60"].concat(dirs), (out, code) => {
-            root.fileIndexProc = null
-            // at most 1 % of the time, also for a very big home folder or a slow disk
-            root.fileIndexEvery = Math.max(600000, 100 * Math.min(90000, Date.now() - root.fileIndexAt))    // it is stopped after 90 s; a longer time was sleep
-            root.fileIndexFailed = code !== 0      // the list from before stays
-            if (code !== 0) console.warn("spotlight: the list of files was not renewed, files/filelist.py ended with code " + code)
-        })
-    }
-    // ranks index entries whose name contains the query. "ü" is one letter or, in names from a Mac, a u and its dots
-    function fileMatch(path, base, ql) {
-        ql = ql.normalize("NFC"); base = base.normalize("NFC")
-        if (!ql.includes("/")) return base.includes(ql)
-        const p = lower(path.normalize("NFC")), t = lower(path.replace(root.home, "~").normalize("NFC"))
-        return /^[~/]/.test(ql) ? t.startsWith(ql) || p.startsWith(ql) : t.includes(ql)
-    }
-    function searchFiles() {
-        const q = query, deep = mode === "files", qp = q.toLowerCase().normalize("NFC")
-        const pathQ = q.includes("/"), ql = pathQ ? qp.split("/").pop() : qp
-        const list = [], all = fileIndex, want = pathQ && qp.startsWith("~") ? root.home + qp.slice(1) : qp
-        // the rest of a line from the query on; without a "/" in the query only inside the name (no "/" may follow).
-        // İ and ẞ by hand: "ignore case" does not pair them with their small letters
-        const hits = new RegExp(want.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/i\u0307/g, "(?:i\u0307|\u0130)").replace(/ß/g, "[ß\u1e9e]")
-                                .replace(/[^\x00-\x7f]/g, c => c.normalize("NFD") === c ? c : "(?:" + c + "|" + c.normalize("NFD") + ")")
-                                + (pathQ ? ".*$" : "[^/\\n]*$"), "gim")
-        while (hits.test(all)) {
-            const end = hits.lastIndex, p = all.slice(all.lastIndexOf("\n", end - 1) + 1, end).split("\t")
-            if (p.length < 3) continue
-            const f = { path: p[2], base: p[2].slice(p[2].lastIndexOf("/") + 1).toLowerCase().normalize("NFC"), dir: p[0] === "d", depth: parseInt(p[1]) }
-            if (pathQ && !fileMatch(f.path, f.base, qp)) continue
-            let s = 100 - f.depth * 6
-            // prefer the user's own folders; deep source trees rank last
-            if (root.preferredDirs.some(p => f.path.startsWith(p + "/"))) s += 80
-            if (f.path.startsWith(root.home + "/src/")) s -= 60
-            if (/(^|[\/._-])(backup|backups|bak|old|orig|rejected)([\/._\d-]|$)|~$/i.test(f.path.slice(root.home.length))) s -= 90
-            if (f.base === ql) s += 200
-            else if (f.base.startsWith(ql)) s += 120
-            else if (f.base.split(/[\s\-_.]+/).some(w => w.startsWith(ql))) s += 60
-            list.push({ path: f.path, dir: f.dir, depth: f.depth, s: s, i: list.length })
-        }
-        list.sort((a, b) => b.s - a.s || a.i - b.i) // sort() here mixes what is equal
-        files = list.slice(0, deep ? 60 : 40)
-        filesFor = q
-    }
+    // ---------- files ----------
+    readonly property alias fileIndex: fileList
+    FileIndex { id: fileList; spot: root }
+    function searchFiles() { files = fileIndex.search(query, mode === "files"); filesFor = query }
 
     // ---------- modes ----------
     // rest: text typed after a prefix (":smi" -> emoji mode with "smi"); it becomes the mode's query
@@ -1206,9 +1118,9 @@ ShellRoot {
         emojiFor = null
         if (mode === "clip") loadClips()      // refresh on every entry; the kept list shows meanwhile
         else if (mode === "win") loadWindows()
-        else if (mode === "emoji") loadEmoji()
+        else if (mode === "emoji") emoji.load()
         else if (mode === "cmds") loadScripts()
-        else if (mode === "files") refreshFileIndex(true)
+        else if (mode === "files") fileIndex.refresh(true)
         if (mode === "svc") { loadServices(); svcTimer.start() } else svcTimer.stop()
     }
     function leaveMode() {
@@ -1459,96 +1371,13 @@ ShellRoot {
         }
     }
 
-    // ---------- emoji (data: the shell's emoji list, ~1900 entries) ----------
-    FileView {
-        path: root.emojiPath
-        printErrors: false
-        onLoadFailed: if (root.emojiPath) root.emojiFailed = true
-        onLoaded: {
-            root.emojiFailed = false
-            const t = text()
-            const i = t.lastIndexOf("\n### DATA ###")
-            const arr = []
-            for (const line of (i >= 0 ? t.slice(i + 14) : "").split("\n")) {
-                const sp = line.indexOf(" ")
-                if (sp > 0) arr.push({ e: line.slice(0, sp), n: line.slice(sp + 1).trim() })
-            }
-            root.emojis = arr
-            if (root.mode === "emoji") root.rebuild()
-        }
-    }
-    function loadEmoji() {
-        if (!emojiPath) { emojiFailed = false; emojiPath = root.home + "/.config/hypr/hyprland/scripts/fuzzel-emoji.sh" }
-        if (!emojiNamesLoaded) {
-            emojiNamesLoaded = true
-            // Unicode names (GNOME Characters / macOS Character Viewer show only the name), once per session.
-            // Old Unicode 1.0 names ("heavy black heart", "black sun with rays", "white medium star") are cut back
-            // to the list's own CLDR name where they share the last word: ❤️ red heart, ☀️ sun, ⭐ star (as macOS)
-            run(["python3", "-c",
-                "import json,sys,re,unicodedata as u\n" +
-                "t=open(sys.argv[1],encoding='utf-8').read(); i=t.rfind('\\n### DATA ###'); o={}\n" +
-                "for l in (t[i+14:] if i>=0 else '').splitlines():\n" +
-                " e=l.split(' ')[0]; c=[x for x in e if x not in '\\ufe0f\\u200d' and not 0x1f3fb<=ord(x)<=0x1f3ff]\n" +
-                " if len(c)==1:\n" +
-                "  try: n=u.name(c[0]).lower()\n" +
-                "  except ValueError: continue\n" +
-                "  L=l.split(' ')[1:6]; W=n.split(); old=re.search(r'\\b(black|white|heavy|medium|sign)\\b',n)\n" +
-                "  for k,w in enumerate(reversed(W)):\n" +
-                "   if w in L and (k==0 or old): n=' '.join(L[:L.index(w)+1]); break\n" +
-                "  o[e]=n\n" +
-                "print(json.dumps(o))", emojiPath], out => { try { root.emojiNames = JSON.parse(out) } catch (e) { root.emojiNamesLoaded = false } })
-        }
-    }
-    property var emojiNames: ({})
-    property bool emojiNamesLoaded: false
-    property bool emojiFailed: false
-    // the emoji's name: its Unicode name, else the first words of the list entry before its keywords repeat
-    function emojiName(it) {
-        let n = emojiNames[it.value]
-        if (!n) {
-            const w = (it.title ?? "").split(" "), out = []
-            for (const x of w) { if (out.includes(x) || x.includes(":") || out.length >= 4) break; out.push(x) }
-            n = out.join(" ")
-        }
-        return n ? n.charAt(0).toUpperCase() + n.slice(1) : "Emoji"
-    }
+    // ---------- emoji: what the page shows ----------
+    readonly property alias emoji: emojiList
+    EmojiList { id: emojiList; spot: root }
     property var emojiShown: []
     property var emojiFor: null         // the search emojiShown answers; null: the page has just been opened
     property int emojiSel: 0
     readonly property int emojiCols: 10
-    // the everyday answer for a generic word comes first (Unicode names alone rank ♥ "heart suit" over ❤️)
-    readonly property var popularEmoji: ({ heart: "❤️", love: "❤️", smile: "🙂", happy: "😊", laugh: "😂", lol: "😂", like: "👍", thumbs: "👍",
-        ok: "👌", fire: "🔥", star: "⭐", check: "✅", yes: "✅", no: "❌", thanks: "🙏", pray: "🙏", cry: "😢", sad: "😢", party: "🎉",
-        eyes: "👀", rocket: "🚀", clap: "👏", wave: "👋", think: "🤔", cool: "😎", wink: "😉", kiss: "😘", angry: "😠", sun: "☀️", moon: "🌙" })
-    function emojiItems(q) {
-        let arr
-        if (!q) {
-            const rec = (usage.emoji ?? []).map(e => emojis.find(x => x.e === e)).filter(x => x)
-            arr = rec.concat(emojis.filter(x => !(usage.emoji ?? []).includes(x.e)))
-        } else {
-            const words = q.split(/\s+/).filter(w => w)
-            const stem = w => w.replace(/(ing|es|s|e)$/, "")
-            const w0 = words[0], s0 = stem(w0)
-            const hits = []
-            emojis.forEach((x, i) => {
-                const n = lower(x.n)
-                if (!words.every(w => n.includes(w))) return
-                const name = lower(emojiNames[x.e] ?? "") || n
-                const nw = name.split(/[\s:-]+/), kw = n.split(/\s+/)
-                const s = (popularEmoji[q] ?? "").replace(/\ufe0f/g, "") === x.e.replace(/\ufe0f/g, "") ? 120
-                        : name === q ? 100 : name.startsWith(q) && !name.startsWith(q + " ") ? 90
-                        : nw.some(w => w === w0 || (s0.length >= 3 && stem(w) === s0)) ? 70
-                        : kw.some(w => w === w0) ? 60
-                        : nw.some(w => w.startsWith(w0)) ? 50
-                        : kw.some(w => w.startsWith(w0)) ? 30 : 10
-                hits.push({ x: x, s: s, len: nw.length, i: i, u: (usage.emoji ?? []).includes(x.e) ? 1 : 0, cp: x.e.codePointAt(0) })
-            })
-            // (Unicode names are not CLDR names: ❤️ is "heavy black heart", so name length is only the last tie-break)
-            hits.sort((a, b) => (b.s - a.s) || (b.u - a.u) || (a.cp - b.cp) || (a.len - b.len) || (a.i - b.i))
-            arr = hits.map(h => h.x)
-        }
-        return (q ? arr.slice(0, 300) : arr).map(x => mk({ key: "emoji:" + x.e, section: "", title: x.n, emoji: x.e, kind: "emoji", value: x.e }))
-    }
     function useEmoji(it, typeIt) {
         const u = usage
         u.emoji = [it.value].concat((u.emoji ?? []).filter(e => e !== it.value)).slice(0, 20)
@@ -1762,7 +1591,7 @@ ShellRoot {
         if (filesFor === "" || !q.startsWith(filesFor.toLowerCase())) return []
         const out = []
         for (const f of files) {
-            if (!fileMatch(f.path, lower(f.path.split("/").pop()), q) || "file:" + f.path === skipKey) continue
+            if (!fileIndex.matches(f.path, lower(f.path.split("/").pop()), q) || "file:" + f.path === skipKey) continue
             if (out.length >= max) break
             out.push(fileItem(f, sec))
         }
@@ -1795,11 +1624,11 @@ ShellRoot {
         case "tr": out = trItems(raw); break
         case "calc": out = calcItems(raw); break
         case "files":
-            out = fileItems(q, 40, fileIndexNote ? "Files  ·  the list is not complete" : "Files")
-            if (out.length && fileIndexNote) out.push(Object.assign(info("Some files are not listed"), { subtitle: fileIndexNote }))
+            out = fileItems(q, 40, fileIndex.note ? "Files  ·  the list is not complete" : "Files")
+            if (out.length && fileIndex.note) out.push(Object.assign(info("Some files are not listed"), { subtitle: fileIndex.note }))
             if (!out.length) out = [!q ? info("Type a file or folder name", "Searches your home folder  ·  hidden folders are skipped", "folder_open")
-                                    : fileIndexLoaded ? info("No files found", fileIndexNote ? fileIndexNote + ". The deepest ones in the biggest folders are left out." : "The index refreshes every 10 minutes", "search_off")
-                                    : fileIndexFailed ? info("Files can't be searched now", "The list of files couldn't be made. Spotlight tries again later.", "error")
+                                    : fileIndex.loaded ? info("No files found", fileIndex.note ? fileIndex.note + ". The deepest ones in the biggest folders are left out." : "The index refreshes every 10 minutes", "search_off")
+                                    : fileIndex.failed ? info("Files can't be searched now", "The list of files couldn't be made. Spotlight tries again later.", "error")
                                     : info("Indexing files…", "", "hourglass_empty")]
             break
         case "out":
@@ -1807,7 +1636,7 @@ ShellRoot {
                 : outItems(q)
             break
         case "emoji": {
-            const next = emojiItems(q), was = emojiShown[emojiSel]?.value
+            const next = emoji.search(q), was = emojiShown[emojiSel]?.value
             // a late answer for the same search: the chosen one stays chosen
             const keep = emojiFor === q && emojiSel > 0 ? next.findIndex(x => x.value === was) : 0
             const same = emojiFor === q && next.length === emojiModel.count && next.every((x, i) => x.value === emojiShown[i].value)
@@ -2459,78 +2288,19 @@ ShellRoot {
         else list.positionViewAtIndex(i, ListView.Contain)
     }
 
+    // what the functions here steer in the parts of the panel
+    readonly property alias input: searchField.text
+    readonly property alias dragArea: searchField.drag
+    readonly property alias list: listWrap.view
+    readonly property alias mdFlick: listWrap.document
+    readonly property alias egrid: emojiPage.view
+    readonly property alias grid: appsPage.view
+    readonly property alias scrollAnim: appsPage.scroll
+
     ListModel { id: resultModel }
     ListModel { id: allModel }
     ListModel { id: freqModel }
     ListModel { id: emojiModel }
-
-    // one app tile (used by the frequently-used row and the grid)
-    component AppCell: Item {
-        id: cell
-        required property string name
-        required property string icon
-        property int uIndex: 0
-        readonly property bool selected: root.gridSel === uIndex
-        // noctalia LauncherGridDelegate `ignoreMouseHover`, DMS DLauncherV2 TileItem: the pointer gets its
-        // own light hover tile and no longer moves the keyboard selection; press squeezes the icon (springs back)
-        readonly property bool hovered: cellMouse.containsMouse
-        Accessible.role: Accessible.Button
-        Accessible.name: name
-        Accessible.selectable: true
-        Accessible.selected: selected
-        Accessible.onPressAction: root.launchEntry(root.entryAt(uIndex))
-        width: root.cellW
-        height: root.cellH
-
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: 3
-            radius: Tokens.radius.small
-            color: cell.selected ? root.cSel : cellMouse.pressed ? Tokens.colLayer1Active : Tokens.colLayer1Hover
-            opacity: cell.selected || cell.hovered ? 1 : 0
-            Behavior on opacity { Anim { type: Anim.FastEffects } }
-            Behavior on color { CAnim { baseDuration: Tokens.motion.fastEffects } }
-        }
-        IconImage {
-            id: cellIcon
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 9
-            implicitSize: 46
-            source: cell.icon
-            asynchronous: true
-            scale: cellMouse.pressed ? 0.9 : 1
-            Behavior on scale { enabled: !Tokens.reduceMotion; Anim { type: Anim.StandardSmall; baseDuration: 120 } }
-        }
-        Text {
-            anchors.top: cellIcon.bottom
-            anchors.topMargin: 6
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: parent.width - 10
-            horizontalAlignment: Text.AlignHCenter
-            text: root.shortName(cell.name)
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            maximumLineCount: 2
-            lineHeight: 0.92
-            elide: Text.ElideRight
-            font.family: Tokens.font.main
-            font.pixelSize: Tokens.pixelSize.smaller
-            font.weight: cell.selected ? Font.Medium : Font.Normal
-            color: cell.selected ? root.cSelText : root.cText
-        }
-        MouseArea {
-            id: cellMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onClicked: mouse => {
-                const e = root.entryAt(cell.uIndex)
-                if (mouse.button === Qt.RightButton) { root.gridSel = cell.uIndex; root.openMenu(e, cell, mouse.x, mouse.y) }
-                else root.launchEntry(e)
-            }
-        }
-    }
 
     // ---------- UI ----------
     Variants { // the other screens, only while the grab rests
@@ -2670,246 +2440,9 @@ ShellRoot {
                     color: Tokens.paneColor
                 }
 
-                // search field
-                Item {
-                    id: field
-                    width: parent.width
-                    height: root.fieldHeight
+                SearchField { id: searchField; spot: root; win: win; panel: panel; content: content }
 
-                    // Settings text field: filled colLayer1, radius verysmall, primary outline while focused
-                    Rectangle {
-                        id: fieldBox
-                        x: 8
-                        width: parent.width - 16
-                        height: Tokens.size.field + 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        radius: Tokens.radius.verysmall
-                        color: Tokens.colLayer1
-                        border.width: input.activeFocus ? 2 : 1
-                        border.color: input.activeFocus ? Tokens.colPrimary : Qt.alpha(Tokens.colOutlineVariant, 0.9)
-                    }
-
-                    // drag the panel by its search field (1:1 with the pointer, scene coords so the moving
-                    // panel doesn't feed back); a plain click places the text cursor; double-click re-centres
-                    MouseArea {
-                        id: dragArea
-                        anchors.fill: parent
-                        z: 10
-                        property real px: 0
-                        property real py: 0
-                        property real sx: 0
-                        property real sy: 0
-                        property real wasX: -1
-                        property real wasY: -1
-                        property bool dragging: false
-                        property bool gaveUp: false   // until the next press of the left button
-                        // Esc, a right click or a lost pointer: the panel goes back to where it was taken
-                        function giveUp() {
-                            if (!dragging) return
-                            dragging = false; gaveUp = true
-                            if (Tokens.reduceMotion) atHome(); else glideBack.start()
-                        }
-                        function atHome() { root.posX = wasX; root.posY = wasY }
-                        ParallelAnimation {
-                            id: glideBack // not `home`: an id hides the property of that name, and every path built with it was wrong
-                            Anim { target: root; property: "posX"; to: dragArea.sx; type: Anim.StandardSmall; baseDuration: 150 }
-                            Anim { target: root; property: "posY"; to: dragArea.sy; type: Anim.StandardSmall; baseDuration: 150 }
-                            onFinished: dragArea.atHome()
-                        }
-                        onCanceled: giveUp()
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        cursorShape: dragging ? Qt.ClosedHandCursor : Qt.ArrowCursor
-                        onPressed: m => {
-                            if (m.button === Qt.RightButton) {
-                                if (dragging || (gaveUp && (pressedButtons & Qt.LeftButton))) { giveUp(); return }
-                                const c = mapToItem(content, m.x, m.y)
-                                root.menuX = Math.min(c.x, root.panelWidth - 196); root.menuY = c.y
-                                root.fieldMenu = true
-                                return
-                            }
-                            if (glideBack.running) { glideBack.stop(); atHome() }
-                            const p = mapToItem(null, m.x, m.y)
-                            px = p.x; py = p.y; sx = panel.x; sy = panel.y
-                            wasX = root.posX; wasY = root.posY
-                            dragging = false; gaveUp = false
-                            input.forceActiveFocus()
-                        }
-                        onPositionChanged: m => {
-                            if (gaveUp || !pressed || !(pressedButtons & Qt.LeftButton)) return
-                            const p = mapToItem(null, m.x, m.y)
-                            const dx = p.x - px, dy = p.y - py
-                            if (!dragging && Math.abs(dx) + Math.abs(dy) < 4) return
-                            dragging = true
-                            root.posX = Math.max(8, Math.min(win.width - panel.width - 8, sx + dx))
-                            root.posY = Math.max(8, Math.min(win.height - panel.height - 8, sy + dy))
-                        }
-                        onReleased: m => {
-                            if (m.button === Qt.RightButton || gaveUp) return
-                            if (dragging) root.savePosition(panel.x, panel.y)
-                            else if (input.text.length) {
-                                const q = mapToItem(input, m.x, m.y)
-                                input.cursorPosition = input.positionAt(q.x, q.y)
-                            }
-                            dragging = false
-                        }
-                        onDoubleClicked: root.resetPosition()
-                    }
-
-                    Text {
-                        id: glass
-                        anchors.left: fieldBox.left
-                        anchors.leftMargin: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: root.modeInfo[root.mode]?.glyph ?? "search"
-                        font.family: Tokens.font.icon
-                        font.pixelSize: Tokens.iconSize.small
-                        color: root.mode ? root.cAccent : root.cDim
-                    }
-
-                    // active provider ("Clipboard History", …): Backspace on an empty field leaves it
-                    Rectangle {
-                        id: modeChip
-                        anchors.left: glass.right
-                        anchors.leftMargin: root.mode ? 10 : 0
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: root.mode ? chipText.implicitWidth + 18 : 0
-                        height: fieldBox.height - 12
-                        radius: Tokens.radius.unsharpenmore
-                        visible: width > 0
-                        clip: true
-                        color: root.cSel
-                        Behavior on width { enabled: root.animateHeight; Anim { type: Anim.StandardSmall } }
-                        Text {
-                            id: chipText
-                            anchors.centerIn: parent
-                            readonly property string name: root.mode === "out" ? root.outTitle : (root.modeInfo[root.mode]?.name ?? "")
-                            property string last: ""
-                            onNameChanged: if (root.mode) last = name
-                            text: root.mode ? name : last     // the word it had, while the chip closes
-                            font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie; font.weight: Font.Medium
-                            color: root.cSelText
-                        }
-                    }
-
-                    TextInput {
-                        id: input
-                        anchors.left: modeChip.right
-                        anchors.leftMargin: root.mode ? 8 : 10
-                        anchors.right: fieldBox.right
-                        anchors.rightMargin: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        font.family: Tokens.font.main
-                        font.pixelSize: Tokens.pixelSize.large
-                        font.weight: Font.Normal
-                        color: root.cText
-                        selectionColor: Tokens.colPrimary
-                        selectedTextColor: Tokens.colOnPrimary
-                        selectByMouse: false
-                        clip: true
-                        focus: true
-                        onTextEdited: root.onQueryEdited(text)
-                        // Orca met an unnamed text field and never heard the results (focus stays here while
-                        // arrows move the selection). Named, and the selected result is announced (GNOME Shell search
-                        // reads the selected result the same way)
-                        Accessible.role: Accessible.EditableText
-                        Accessible.name: root.mode ? "Search, " + (root.modeInfo[root.mode]?.name ?? "") : "Search"
-                        Accessible.description: "Up and Down choose a result, Enter opens it, Control K lists its actions"
-                        readonly property string a11yCur: root.cur ? [root.cur.title, root.cur.subtitle].filter(s => !!s).join(", ") : ""
-                        onA11yCurChanged: if (a11yCur.length > 0) Accessible.announce(a11yCur)
-                        readonly property string a11yAct: root.actionsOpen ? (root.actionList[root.actionSel]?.label ?? "")
-                            : root.menuEntry || root.fieldMenu ? (root.menuItems()[root.menuSel]?.text ?? "")
-                            : root.appsMode && root.gridSel >= 0 ? (root.entryAt(root.gridSel)?.name ?? "") : ""
-                        onA11yActChanged: if (a11yAct.length > 0) Accessible.announce(a11yAct)
-
-                        Text {
-                            anchors.fill: parent
-                            verticalAlignment: Text.AlignVCenter
-                            text: ({ "": "Search apps, files and commands  ·  = math  ·  : emoji", cmds: "Search commands", clip: root.snipDraft ? "Name of the snippet" : "Search clipboard", emoji: "Search emoji", win: "Search open windows",
-                                     tr: "Text to translate  (:de for German)", calc: "5 km to mi, 10 usd to eur, time in tokyo", files: "File or folder name",
-                                     svc: "Filter services", out: root.outMarkdown ? "" : "Filter the lines" })[root.mode] ?? ""
-                            font: input.font
-                            elide: Text.ElideRight
-                            color: Tokens.colSubtext
-                            visible: input.text.length === 0
-                        }
-
-                        Keys.onPressed: event => root.handleKey(event)
-                    }
-                }
-
-                // provider rail: mouse switching between providers (keyboard: prefixes, Backspace goes back)
-                Item {
-                    id: rail
-                    z: 5
-                    y: root.fieldHeight + 1
-                    width: root.railW
-                    height: panel.height - y - (footer.visible ? root.footerHeight : 0)
-                    opacity: root.railShown ? 1 : 0
-                    visible: opacity > 0
-                    Behavior on opacity { enabled: root.animateHeight; Anim { type: Anim.DefaultEffects } }
-                    Column {
-                        x: Math.round((root.railW - 40) / 2)
-                        y: 10
-                        spacing: 4
-                        Repeater {
-                            model: root.railItems
-                            delegate: Rectangle {
-                                id: tile
-                                required property var modelData
-                                required property int index
-                                readonly property bool active: modelData.m === "" ? root.homeMode : modelData.m === "apps" ? root.appsMode : root.mode === modelData.m
-                                // Settings nav row: 38 px, radius verysmall, selected colSelected, hover colLayer1Hover
-                                Accessible.role: Accessible.PageTab
-                                Accessible.name: modelData.label
-                                Accessible.selectable: true
-                                Accessible.selected: active
-                                Accessible.onPressAction: root.railSelect(modelData.m)
-                                width: 40; height: 38
-                                radius: Tokens.radius.verysmall
-                                color: active ? root.cSel : tileArea.pressed ? Tokens.colLayer1Active : tileArea.containsMouse ? Tokens.colLayer1Hover : "transparent"
-                                Behavior on color { CAnim { baseDuration: Tokens.motion.fastEffects } }
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: tile.modelData.glyph
-                                    font.family: Tokens.font.icon
-                                    font.pixelSize: Tokens.iconSize.normal
-                                    font.variableAxes: ({ "FILL": tile.active ? 1 : 0 })
-                                    renderType: Text.NativeRendering   // the curve renderer breaks filled glyphs (as nexus MaterialSymbol)
-                                    color: tile.active ? root.cSelText : Tokens.colOnLayer1
-                                }
-                                MouseArea {
-                                    id: tileArea
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    onClicked: root.railSelect(tile.modelData.m)
-                                    property bool rested: false     // the desktop's one delay for tooltips (nexus Appearance.tooltips)
-                                    onContainsMouseChanged: rested = false
-                                    Timer { interval: 400; running: tileArea.containsMouse && !tileArea.rested; onTriggered: tileArea.rested = true }
-                                }
-                                // label bubble
-                                Rectangle {
-                                    visible: tileArea.rested
-                                    x: parent.width + 10
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: tipText.implicitWidth + 16
-                                    height: Tokens.size.control - 8
-                                    radius: Tokens.radius.unsharpenmore
-                                    z: 60
-                                    color: Tokens.m3surfaceContainerHigh
-                                    border.width: 1
-                                    border.color: Tokens.colHairline
-                                    Text {
-                                        id: tipText
-                                        anchors.centerIn: parent
-                                        text: tile.modelData.label + "   Ctrl " + (tile.index + 1)
-                                        font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie; font.weight: Font.Medium
-                                        color: root.cText
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                Rail { id: rail; spot: root; height: panel.height - y - (footer.visible ? root.footerHeight : 0) }
 
                 // What lies between the field and the footer. The lists take their new height at once and the panel glides after
                 // them: this uncovers only what the panel has room for, so no row lies on the footer or below the panel's edge.
@@ -2921,585 +2454,11 @@ ShellRoot {
                     Item { id: bodyHold; width: parent.width; height: content.height; y: root.bodyRise }
                 }
 
-                Item {
-                    id: listWrap
-                    parent: bodyHold
-                    y: root.fieldHeight + 1
-                    x: root.railShown ? root.railW : 8
-                    width: parent.width - x - 8
-                    // when results overflow, the list ends on a whole row (never a half-cut row); the rest scrolls
-                    // behind a soft bottom fade with a scroll bar
-                    readonly property bool overflow: list.contentHeight + 12 > root.maxListHeight
-                    property real fitH: root.maxListHeight
-                    function updateFit() {
-                        let best = 0
-                        for (let i = 0; i < list.count; i++) {
-                            const d = list.itemAtIndex(i)
-                            if (!d) break
-                            const b = d.y + d.height - list.originY
-                            if (b + 12 > root.maxListHeight) break
-                            best = b
-                        }
-                        fitH = best > 0 ? best + 12 : root.maxListHeight
-                    }
-                    Connections {
-                        target: list
-                        function onContentHeightChanged() { Qt.callLater(listWrap.updateFit) }
-                        function onCountChanged() { Qt.callLater(listWrap.updateFit) }
-                    }
-                    // while somebody types the panel only grows; it takes its new, smaller size once, when the typing pauses
-                    property real keptH: 0
-                    onWantHChanged: if (wantH >= keptH) keptH = wantH; else keep.restart()
-                    Timer { id: keep; interval: 700; onTriggered: listWrap.keptH = listWrap.wantH }
-                    Connections {
-                        target: root
-                        function onQueryChanged() { if (root.query) keep.restart(); else listWrap.keptH = listWrap.wantH }
-                        function onModeChanged() { listWrap.keptH = listWrap.wantH }
-                    }
-                    height: root.mode === "" && root.query && root.animateHeight ? Math.max(wantH, keptH) : wantH
-                    readonly property real wantH: root.emptyView ? Math.max(root.railShown ? root.railMinH : 0, emptyCol.implicitHeight + 48)
-                          : root.detailMode ? root.modeListHeight
-                          : Math.max(root.railShown ? root.railMinH : 0, overflow ? fitH : list.contentHeight + 12)
-                    visible: root.view === "list"
+                ListPage { id: listWrap; parent: bodyHold; spot: root; model: resultModel }
 
-                    Column {
-                        id: emptyCol
-                        anchors.centerIn: parent
-                        width: parent.width - 48
-                        spacing: 6
-                        visible: root.emptyView
-                        readonly property var it: root.emptyView ? root.items[0] : null
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: emptyCol.it?.glyph || "info"
-                            font.family: Tokens.font.icon; font.pixelSize: Tokens.iconSize.large * 2
-                            color: Tokens.colSubtext
-                        }
-                        Text {
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            wrapMode: Text.Wrap
-                            text: emptyCol.it?.title ?? ""
-                            textFormat: Text.PlainText
-                            font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.small; font.weight: Font.Medium
-                            color: Tokens.colOnLayer1
-                        }
-                        Text {
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            wrapMode: Text.Wrap
-                            visible: text.length > 0
-                            text: emptyCol.it?.hint ?? ""
-                            textFormat: Text.PlainText
-                            font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie
-                            color: Tokens.colSubtext
-                        }
-                    }
+                EmojiPage { id: emojiPage; parent: bodyHold; spot: root; model: emojiModel }
 
-                    ListView {
-                        id: list
-                        Accessible.role: Accessible.List
-                        Accessible.name: "Results"
-                        visible: !root.emptyView
-                        anchors.fill: parent
-                        anchors.topMargin: 4
-                        anchors.bottomMargin: 8
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: root.detailMode ? Math.round(parent.width * 0.42) : 8
-                        Behavior on anchors.rightMargin { enabled: root.animateHeight; Anim { type: Anim.StandardSmall } }
-                        model: resultModel
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        currentIndex: -1
-                        // soft fade where rows continue above / below (only while the list overflows)
-                        layer.enabled: list.contentHeight > list.height + 1
-                        layer.effect: MultiEffect {
-                            maskEnabled: true
-                            maskSource: listMask
-                            maskThresholdMin: 0.5
-                            maskSpreadAtMin: 1.0
-                        }
-                        highlightFollowsCurrentItem: true
-                        highlightMoveDuration: root.selAnim ? Tokens.ms(Tokens.motion.fastEffects) : 0
-                        highlightResizeDuration: root.selAnim ? Tokens.ms(Tokens.motion.fastEffects) : 0
-                        highlightMoveVelocity: -1
-                        highlightResizeVelocity: -1
-                        highlight: Rectangle {
-                            radius: Tokens.radius.verysmall
-                            color: root.cSel
-                            visible: list.currentIndex >= 0 && root.cur?.kind !== "info"
-                        }
-                        // no `add` transition: the view keeps the place a row had when its transition began, so a header
-                        // that changed in the same pass left two rows on top of each other. New rows fade in by themselves (rowIn)
-                        section.property: "section"
-                        section.delegate: Item {
-                            required property string section
-                            Accessible.role: Accessible.Heading
-                            Accessible.name: section === "Top Hit" ? "Top hit" : section
-                            Accessible.ignored: section.length === 0
-                            width: ListView.view.width
-                            height: section.length ? root.headerHeight : 6
-                            Text {
-                                anchors.left: parent.left
-                                anchors.leftMargin: 12
-                                anchors.bottom: parent.bottom
-                                anchors.bottomMargin: 5
-                                text: parent.section === "Top Hit" ? "Top hit" : parent.section // sentence case (the id stays "Top Hit")
-                                textFormat: Text.PlainText
-                                font.family: Tokens.font.main        // SettingsGroup title
-                                font.pixelSize: Tokens.pixelSize.small
-                                font.weight: Font.DemiBold
-                                color: Tokens.colOnLayer1
-                            }
-                        }
-
-                        delegate: Item {
-                            id: row
-                            // rows added to the end fade in (rows are otherwise updated in place, so nothing jumps)
-                            Component.onCompleted: if (root.filling && root.animateHeight) rowIn.start()
-                            Anim { id: rowIn; target: row; property: "opacity"; from: 0; to: 1; type: Anim.DefaultEffects }
-                            required property int index
-                            required property string key
-                            required property string title
-                            required property string subtitle
-                            required property string icon
-                            required property string glyph
-                            required property string emoji
-                            required property string thumb
-                            required property string dot
-                            required property string kind
-                            required property bool tall
-                            readonly property bool selected: ListView.isCurrentItem && kind !== "info"
-                            readonly property bool confirming: root.confirmKey !== "" && root.confirmKey === key
-                            Accessible.role: kind === "info" ? Accessible.StaticText : Accessible.ListItem
-                            Accessible.name: title
-                            Accessible.description: sub.text
-                            Accessible.selectable: kind !== "info"
-                            Accessible.selected: selected
-                            Accessible.onPressAction: { list.currentIndex = index; root.trigger("enter") }
-                            width: ListView.view.width
-                            height: tall ? 58 : root.rowHeight
-
-                            // leading visual: thumbnail, Material glyph tile, emoji or app/file icon
-                            Item {
-                                id: lead
-                                anchors.left: parent.left
-                                anchors.leftMargin: 12
-                                anchors.verticalCenter: parent.verticalCenter
-                                // clipboard rows share one lead width so text and image titles line up
-                                width: root.clipWide ? 64 : 28
-                                height: row.thumb ? 44 : 28
-
-                                ClippingRectangle {
-                                    anchors.fill: parent
-                                    visible: row.thumb.length > 0
-                                    radius: Tokens.radius.unsharpenmore
-                                    color: Tokens.colLayer2
-                                    Image {
-                                        anchors.fill: parent
-                                        source: row.thumb
-                                        sourceSize.width: 144
-                                        fillMode: Image.PreserveAspectCrop
-                                        asynchronous: true
-                                        cache: false
-                                    }
-                                }
-                                Rectangle {
-                                    anchors.centerIn: parent
-                                    width: 28; height: 28
-                                    visible: !row.thumb && row.glyph.length > 0
-                                    radius: Tokens.radius.verysmall
-                                    color: row.confirming ? Tokens.m3errorContainer : row.selected ? Qt.alpha(root.cSelText, 0.16)
-                                                          : Qt.rgba(root.cAccent.r, root.cAccent.g, root.cAccent.b, row.kind === "info" ? 0.08 : 0.16)
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: row.glyph
-                                        font.family: Tokens.font.icon
-                                        font.pixelSize: Tokens.iconSize.small
-                                        color: row.confirming ? Tokens.m3onErrorContainer : row.selected ? root.cSelText : root.cAccent
-                                    }
-                                }
-                                Text {
-                                    anchors.centerIn: parent
-                                    visible: !row.thumb && !row.glyph && row.emoji.length > 0
-                                    text: row.emoji
-                                    font.pixelSize: Tokens.iconSize.normal
-                                }
-                                IconImage {
-                                    anchors.centerIn: parent
-                                    visible: !row.thumb && !row.glyph && !row.emoji && row.icon.length > 0
-                                    implicitSize: 26
-                                    source: visible ? row.icon : ""
-                                    asynchronous: true
-                                }
-                            }
-
-                            Text {
-                                id: ttl
-                                anchors.left: lead.right
-                                anchors.leftMargin: 12
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: Math.min(implicitWidth, parent.width - lead.width - 40 - (row.dot ? 18 : 0) - (sub.text ? 110 : 0))
-                                text: row.title
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                maximumLineCount: 1
-                                font.family: row.kind === "out" ? Tokens.font.mono : Tokens.font.main
-                                font.pixelSize: row.kind === "calc" || row.kind === "tr" ? Tokens.pixelSize.large : row.kind === "out" ? Tokens.pixelSize.smallie : Tokens.pixelSize.small
-                                font.weight: row.kind === "calc" || row.kind === "tr" ? Font.DemiBold : Font.Normal
-                                color: row.kind === "info" ? root.cDim : row.selected ? root.cSelText : root.cText
-                            }
-
-                            Text {
-                                id: sub
-                                anchors.left: ttl.right
-                                anchors.leftMargin: 10
-                                anchors.right: dotItem.visible ? dotItem.left : parent.right
-                                anchors.rightMargin: 12
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: row.confirming ? "Press ↵ again to confirm" : row.subtitle
-                                textFormat: Text.PlainText
-                                visible: text.length > 0
-                                elide: Text.ElideMiddle
-                                font.family: Tokens.font.main
-                                font.pixelSize: Tokens.pixelSize.smallie
-                                font.weight: row.confirming ? Font.DemiBold : Font.Normal
-                                color: row.selected ? root.cSelText : row.confirming ? root.cError : Tokens.colSubtext
-                            }
-
-                            // service status
-                            Rectangle {
-                                id: dotItem
-                                visible: row.dot.length > 0
-                                anchors.right: parent.right
-                                anchors.rightMargin: 14
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 10; height: 10; radius: height / 2
-                                // running = filled success, failed = filled error, stopped = hollow ring (readable without colour)
-                                color: row.dot === "ok" ? root.cSuccess : row.dot === "err" ? root.cError : "transparent"
-                                border.width: row.dot === "off" || row.selected ? 1.5 : 0
-                                border.color: row.selected ? root.cSelText : Qt.rgba(root.cDim.r, root.cDim.g, root.cDim.b, 0.8)
-                                Behavior on color { CAnim {} }
-                            }
-
-                            // press feedback (caelestia StateLayer: a 0.1 on-colour veil while pressed)
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: Tokens.radius.verysmall
-                                color: Qt.alpha(row.selected ? root.cSelText : Tokens.m3onSurface, 0.10)
-                                opacity: rowArea.pressed && row.kind !== "info" ? 1 : 0
-                                Behavior on opacity { Anim { type: Anim.FastEffects } }
-                            }
-                            MouseArea {
-                                id: rowArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                onPositionChanged: m => { if (root.pointerMoved(rowArea, m) && !root.actionsOpen && list.currentIndex !== row.index) { root.selAnim = true; root.userPicked = true; list.currentIndex = row.index } }
-                                onClicked: mouse => {
-                                    list.currentIndex = row.index
-                                    if (mouse.button === Qt.RightButton) root.openActions()
-                                    else root.trigger((mouse.modifiers & Qt.ControlModifier) ? "ctrl+enter" : "enter")
-                                }
-                            }
-                        }
-                    }
-
-                    Item {
-                        id: listMask
-                        anchors.fill: list
-                        visible: false
-                        layer.enabled: list.layer.enabled
-                        Rectangle {
-                            anchors.fill: parent
-                            gradient: Gradient {
-                                GradientStop { position: 0; color: list.atYBeginning ? "black" : "transparent" }
-                                GradientStop { position: Math.min(0.2, 22 / Math.max(1, listMask.height)); color: "black" }
-                                GradientStop { position: Math.max(0.8, 1 - 30 / Math.max(1, listMask.height)); color: "black" }
-                                GradientStop { position: 1; color: list.atYEnd ? "black" : "transparent" }
-                            }
-                        }
-                    }
-                    Rectangle {      // scroll bar
-                        visible: list.contentHeight > list.height + 1
-                        x: list.x + list.width + 2
-                        y: list.y + list.visibleArea.yPosition * list.height
-                        width: 3
-                        height: Math.max(24, list.visibleArea.heightRatio * list.height)
-                        radius: width / 2
-                        color: Qt.alpha(Tokens.colSubtext, 0.6)
-                    }
-
-                    // detail pane (clipboard entry / script output)
-                    Item {
-                        id: detail
-                        visible: opacity > 0
-                        opacity: root.detailMode && !root.emptyView ? 1 : 0
-                        Behavior on opacity { enabled: root.animateHeight; Anim { type: Anim.DefaultEffects } }
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
-                        anchors.right: parent.right
-                        anchors.topMargin: 10
-                        anchors.bottomMargin: 10
-                        anchors.rightMargin: 12
-                        width: root.mode === "out" && root.outMarkdown ? parent.width - 24 : Math.round(parent.width * 0.42) - 20
-                        z: root.outMarkdown ? 5 : 0
-                        readonly property var it: root.cur
-                        readonly property string img: root.mode === "clip" && it?.kind === "clip" ? (it.pin !== undefined && it.image ? "file://" + it.image : (it.thumb ?? "")) : ""
-                        readonly property string txt: root.mode === "out" ? root.outText
-                            : it?.kind === "snip" || it?.kind === "snipsave" ? it.text
-                            : !it || it.kind !== "clip" ? ""
-                            : it.pin !== undefined ? (it.text ?? "")
-                            : it.isImage ? "" : (root.clipDetailId === it.id ? root.clipDetail : (it.preview ?? ""))
-
-                        Rectangle {      // SettingsGroup card
-                            anchors.fill: parent
-                            radius: Tokens.card.radius
-                            color: Tokens.card.color
-                            border.width: 1
-                            border.color: Tokens.card.border
-                        }
-                        // file preview (macOS Spotlight preview, DMS FileLauncherPreview): files mode only,
-                        // so the home list never changes width under the pointer
-                        Loader {
-                            anchors.fill: parent
-                            active: root.mode === "files" && detail.it?.kind === "file"
-                            sourceComponent: FilePreview {
-                                tk: Tokens
-                                textColor: root.cText
-                                dateTimeFormat: root.dateFmt ? root.dateFmt + "  " + (root.clock12 ? "h:mm AP" : "HH:mm") : ""
-                                path: detail.it?.path ?? ""
-                                isDir: !!detail.it?.dir
-                                iconSource: detail.it?.icon ?? ""
-                                onOpenRequested: { const a = root.actionsFor(root.cur); if (a.length) root.runAction(root.cur, a[0]) }
-                                onMenuRequested: root.openActions()
-                            }
-                        }
-                        Image {
-                            anchors.fill: parent
-                            anchors.margins: 10
-                            anchors.bottomMargin: 34
-                            visible: detail.img.length > 0
-                            source: detail.img
-                            sourceSize.width: 520
-                            fillMode: Image.PreserveAspectFit
-                            asynchronous: true
-                            cache: false
-                        }
-                        // markdown document (script "@mode markdown"): rendered, scrollable (arrows / PgUp / PgDn / wheel)
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: Tokens.card.radius
-                            visible: root.mode === "out" && root.outMarkdown
-                            color: Tokens.card.color
-                            border.width: 1
-                            border.color: Tokens.card.border
-                        }
-                        Flickable {
-                            id: mdFlick
-                            anchors.fill: parent
-                            anchors.margins: 16
-                            anchors.bottomMargin: 34
-                            visible: root.mode === "out" && root.outMarkdown
-                            clip: true
-                            contentWidth: width
-                            contentHeight: mdText.implicitHeight
-                            boundsBehavior: Flickable.StopAtBounds
-                            Behavior on contentY { Anim { type: Anim.StandardSmall } }
-                            Text {
-                                id: mdText
-                                width: mdFlick.width
-                                text: root.outMarkdown ? root.outText : ""
-                                textFormat: Text.MarkdownText
-                                wrapMode: Text.Wrap
-                                font.family: Tokens.font.main
-                                font.pixelSize: Tokens.pixelSize.smallie
-                                lineHeight: 1.2
-                                color: root.cText
-                                linkColor: root.cAccent
-                                onLinkActivated: link => Qt.openUrlExternally(link)
-                            }
-                        }
-                        Text {
-                            anchors.fill: parent
-                            anchors.margins: 12
-                            anchors.bottomMargin: 34
-                            visible: !detail.img && !(root.mode === "out" && root.outMarkdown)
-                            text: detail.txt
-                            wrapMode: Text.WrapAnywhere
-                            elide: Text.ElideRight
-                            textFormat: Text.PlainText
-                            font.family: Tokens.font.mono
-                            font.pixelSize: Tokens.pixelSize.smaller
-                            lineHeight: 1.15
-                            clip: true
-                            color: root.cText
-                        }
-                        Text {
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            anchors.margins: 12
-                            text: root.mode === "out" && root.outMarkdown ? "PgUp / PgDn: page  ·  Enter: copy all"
-                                : root.mode === "out" ? root.outText.split("\n").length + " lines"
-                                : detail.img ? (detail.it?.pin !== undefined ? "Pinned image" : (detail.it?.title ?? ""))
-                            : detail.txt ? detail.txt.length + (detail.it?.kind === "clip" && detail.it.pin === undefined && root.clipDetailId === detail.it.id && root.clipDetailCut ? "+" : "") + " characters" + (detail.it?.pin !== undefined ? "  ·  pinned" : "") : ""
-                            elide: Text.ElideRight
-                            font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie
-                            color: Tokens.colSubtext
-                        }
-                    }
-                }
-
-                // emoji grid
-                Item {
-                    id: egridWrap
-                    parent: bodyHold
-                    y: root.fieldHeight + 1
-                    x: root.railW
-                    width: parent.width - x - 8
-                    height: 372
-                    visible: root.view === "emoji"
-
-                    GridView {
-                        id: egrid
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        anchors.leftMargin: Math.floor((parent.width - root.emojiCols * cellWidth) / 2)
-                        cellWidth: 64
-                        cellHeight: 58
-                        model: emojiModel
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        currentIndex: root.emojiSel
-                        highlightFollowsCurrentItem: true
-                        highlightMoveDuration: root.selAnim ? Tokens.ms(Tokens.motion.fastEffects) : 0
-                        highlight: Rectangle { radius: Tokens.radius.small; color: root.cSel; visible: emojiModel.count > 0 }
-                        delegate: Item {
-                            id: ecell
-                            required property int index
-                            required property string e
-                            Accessible.role: Accessible.ListItem
-                            Accessible.name: root.emojiShown[index] ? root.emojiName(root.emojiShown[index]) : e
-                            Accessible.selectable: true
-                            Accessible.selected: root.emojiSel === index
-                            Accessible.onPressAction: { root.emojiSel = index; root.trigger("enter") }
-                            width: 64; height: 58
-                            Text {
-                                anchors.centerIn: parent
-                                text: ecell.e
-                                font.pixelSize: 30
-                                scale: root.emojiSel === ecell.index ? 1.12 : 1
-                                Behavior on scale { Anim { type: Anim.StandardSmall } }
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                id: ecellArea
-                                onPositionChanged: m => { if (root.pointerMoved(ecellArea, m) && !root.actionsOpen && root.emojiSel !== ecell.index) { root.selAnim = true; root.emojiSel = ecell.index } }
-                                onClicked: mouse => {
-                                    root.emojiSel = ecell.index
-                                    if (mouse.button === Qt.RightButton) root.openActions()
-                                    else root.trigger((mouse.modifiers & Qt.ControlModifier) ? "ctrl+enter" : "enter")
-                                }
-                            }
-                        }
-                    }
-                    Column {
-                        anchors.centerIn: parent
-                        width: parent.width - 48
-                        spacing: 6
-                        visible: emojiModel.count === 0
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: root.emojis.length ? "search_off" : "hourglass_empty"
-                            font.family: Tokens.font.icon; font.pixelSize: Tokens.iconSize.large * 2
-                            color: Tokens.colSubtext
-                        }
-                        Text {
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            text: root.emojis.length ? "No matching emoji" : root.emojiFailed ? "The list of emoji can't be read" : "Loading emoji…"
-                            font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.small; font.weight: Font.Medium
-                            color: Tokens.colOnLayer1
-                        }
-                        Text {
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            visible: root.emojis.length > 0
-                            text: "Search by name, like heart, fire or thumbs up"
-                            font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie
-                            color: Tokens.colSubtext
-                        }
-                    }
-                }
-
-                // footer: provider / selection on the left, primary action + Actions on the right
-                Item {
-                    id: footer
-                    visible: panel.bodyShown
-                    y: panel.height - root.footerHeight
-                    width: parent.width
-                    height: root.footerHeight
-                    Text {
-                        id: footGlyph
-                        x: 16
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: root.toast ? (root.toastBad ? "error" : "check_circle") : (root.modeInfo[root.mode]?.glyph ?? "search")
-                        font.family: Tokens.font.icon; font.pixelSize: Tokens.iconSize.small
-                        color: root.toast ? (root.toastBad ? root.cError : root.cAccent) : root.cDim
-                    }
-                    Text {
-                        anchors.left: footGlyph.right
-                        anchors.leftMargin: 8
-                        anchors.right: footHints.left
-                        anchors.rightMargin: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        elide: Text.ElideRight
-                        textFormat: Text.PlainText
-                        text: root.toast ? root.toast
-                            : root.mode === "emoji" ? (root.cur ? root.emojiName(root.cur) : "Emoji & symbols")
-                            : root.mode === "clip" ? "Clipboard history  ·  " + root.clips.length + (root.clips.length === 1 ? " entry" : " entries") + (root.clipPins.length ? ", " + root.clipPins.length + " pinned" : "") + (root.snippets.list.length ? ", " + root.snippets.list.length + (root.snippets.list.length === 1 ? " snippet" : " snippets") : "")
-                            : root.mode === "out" ? root.outTitle
-                            : root.mode ? root.modeInfo[root.mode].name
-                            : root.homeMode ? "Home  ·  cb clipboard  ·  w windows  ·  tr translate  ·  > commands"
-                            : "NexusOS Spotlight"
-                        font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie
-                        color: root.toast ? (root.toastBad ? root.cError : root.cAccent) : root.cDim
-                    }
-                    Row {
-                        id: footHints
-                        anchors.right: parent.right
-                        anchors.rightMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 8
-                        readonly property var acts: root.actionsFor(root.cur)
-                        // the markdown reader: scrolling is the main thing, Esc goes back
-                        HintChip {
-                            visible: root.mode === "out" && root.outMarkdown
-                            label: "Scroll"
-                            keys: "↑↓"
-                        }
-                        HintChip {
-                            visible: root.mode === "out" && root.outMarkdown
-                            label: "Back"
-                            keys: "Esc"
-                        }
-                        HintChip {
-                            visible: footHints.acts.length > 0 && !(root.mode === "out" && root.outMarkdown)
-                            label: root.confirmKey && root.confirmKey === root.cur?.key ? "Confirm" : (footHints.acts[0]?.label ?? "")
-                            keys: "↵"
-                            destructive: !!root.confirmKey && root.confirmKey === root.cur?.key
-                        }
-                        HintChip {
-                            visible: footHints.acts.length > 1
-                            label: "Actions"
-                            keys: "Ctrl K"
-                            strong: root.actionsOpen
-                        }
-                    }
-                }
+                Footer { id: footer; spot: root; visible: panel.bodyShown; y: panel.height - height }
 
                 // action panel (Ctrl+K): every action of the selected result with its shortcut
                 MouseArea {
@@ -3510,205 +2469,9 @@ ShellRoot {
                     onPressed: root.actionsOpen = false
                     onWheel: {}
                 }
-                Rectangle {
-                    id: actionPanel
-                    z: 49
-                    width: 290
-                    height: actCol.implicitHeight + 12
-                    x: parent.width - width - 10
-                    y: panel.height - root.footerHeight - height - 6
-                    radius: Tokens.radius.small
-                    color: Tokens.m3surfaceContainerHigh
-                    border.width: 1
-                    border.color: Tokens.colHairline
-                    opacity: root.actionsOpen ? 1 : 0
-                    scale: root.actionsOpen || Tokens.reduceMotion ? 1 : 0.96
-                    transformOrigin: Item.BottomRight
-                    visible: opacity > 0
-                    Behavior on opacity { Anim { type: Anim.DefaultEffects } }
-                    Behavior on scale { Anim { type: Anim.StandardSmall } }
+                ActionPanel { spot: root; y: panel.height - root.footerHeight - height - 6 }
 
-                    Column {
-                        id: actCol
-                        x: 6; y: 6
-                        width: parent.width - 12
-                        Text {
-                            width: parent.width
-                            leftPadding: 8; topPadding: 4; bottomPadding: 6
-                            text: root.actionItem?.title ?? ""
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie; font.weight: Font.DemiBold
-                            color: root.cDim
-                        }
-                        Repeater {
-                            model: root.actionList
-                            delegate: Rectangle {
-                                id: act
-                                required property var modelData
-                                required property int index
-                                readonly property bool sel: root.actionSel === index
-                                Accessible.role: Accessible.MenuItem
-                                Accessible.name: modelData.label
-                                Accessible.description: root.keyLabel(modelData.keys[0])
-                                Accessible.onPressAction: root.runAction(root.actionItem, modelData)
-                                width: actCol.width
-                                height: Tokens.size.control
-                                radius: Tokens.radius.verysmall
-                                color: sel ? root.cSel : "transparent"
-                                Behavior on color { CAnim { baseDuration: Tokens.motion.fastEffects } }
-                                Text {
-                                    id: actGlyph
-                                    x: 9
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: act.modelData.glyph
-                                    font.family: Tokens.font.icon; font.pixelSize: Tokens.iconSize.small
-                                    color: act.sel ? root.cSelText : root.cAccent
-                                }
-                                Text {
-                                    anchors.left: actGlyph.right
-                                    anchors.leftMargin: 10
-                                    anchors.right: actKeys.left
-                                    anchors.rightMargin: 8
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: act.modelData.label + (act.modelData.confirm ? "  (confirm)" : "")
-                                    elide: Text.ElideRight
-                                    font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie
-                                    color: act.sel ? root.cSelText : root.cText
-                                }
-                                HintChip {
-                                    id: actKeys
-                                    anchors.right: parent.right
-                                    anchors.rightMargin: 6
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    keys: root.keyLabel(act.modelData.keys[0])
-                                    height: Tokens.size.control - 10
-                                    onSel: act.sel
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    onPositionChanged: root.actionSel = act.index
-                                    onClicked: root.runAction(root.actionItem, act.modelData)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // all applications (empty query)
-                Item {
-                    id: gridWrap
-                    parent: bodyHold
-                    y: root.fieldHeight + 1
-                    x: root.railW
-                    width: parent.width - x - 8
-                    height: panel.appsHeight
-                    visible: root.view === "apps"
-
-                    GridView {
-                        id: grid
-                        anchors.fill: parent
-                        anchors.leftMargin: Math.floor((parent.width - root.gridCols * root.cellW) / 2)
-                        anchors.rightMargin: anchors.leftMargin
-                        anchors.bottomMargin: 6
-                        model: allModel
-                        cellWidth: root.cellW
-                        cellHeight: root.cellH
-                        clip: true
-                        reuseItems: true
-                        cacheBuffer: root.cellH * 2
-                        boundsBehavior: Flickable.StopAtBounds
-                        interactive: !root.menuEntry
-                        onMovementStarted: scrollAnim.stop()
-
-                        header: Column {
-                            width: grid.width
-                            Item {
-                                width: parent.width
-                                height: root.headerHeight
-                                visible: root.freqCount > 0
-                                Text {
-                                    x: 12; anchors.bottom: parent.bottom; anchors.bottomMargin: 5
-                                    text: "Frequently used"
-                                    font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.small; font.weight: Font.DemiBold
-                                    color: Tokens.colOnLayer1
-                                }
-                            }
-                            Row {
-                                visible: root.freqCount > 0
-                                bottomPadding: 4
-                                Repeater {
-                                    model: freqModel
-                                    delegate: AppCell {
-                                        required property int index
-                                        uIndex: index
-                                    }
-                                }
-                            }
-                            Item {
-                                width: parent.width
-                                height: root.headerHeight
-                                Text {
-                                    x: 12; anchors.bottom: parent.bottom; anchors.bottomMargin: 5
-                                    text: "Apps"
-                                    font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.small; font.weight: Font.DemiBold
-                                    color: Tokens.colOnLayer1
-                                }
-                            }
-                        }
-
-                        delegate: AppCell {
-                            required property int index
-                            uIndex: root.freqCount + index
-                        }
-
-                        Anim { id: scrollAnim; target: grid; property: "contentY"; type: Anim.StandardSmall }
-
-                        // mouse wheel: eased steps (touchpad pixel scrolling passes through to the GridView)
-                        MouseArea {
-                            anchors.fill: parent
-                            acceptedButtons: Qt.NoButton
-                            onWheel: wheel => {
-                                if (wheel.phase !== Qt.NoScrollPhase || wheel.angleDelta.y === 0) { wheel.accepted = false; return }
-                                const minY = grid.originY
-                                const maxY = Math.max(minY, grid.originY + grid.contentHeight - grid.height)
-                                const base = scrollAnim.running ? scrollAnim.to : grid.contentY
-                                const to = Math.max(minY, Math.min(maxY, base - wheel.angleDelta.y / 120 * root.cellH))
-                                if (to === grid.contentY) return
-                                scrollAnim.to = to
-                                scrollAnim.restart()
-                            }
-                        }
-                    }
-                }
-
-                // the app screen has no footer: what was just done, or went wrong, is said here
-                Rectangle {
-                    parent: gridWrap
-                    z: 1
-                    visible: root.toast !== ""
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 12
-                    width: Math.min(parent.width - 24, said.implicitWidth + 24)
-                    height: Tokens.size.control
-                    radius: Tokens.radius.small
-                    color: Tokens.m3surfaceContainerHigh
-                    border.width: 1
-                    border.color: Tokens.colHairline
-                    Text {
-                        id: said
-                        anchors.fill: parent
-                        anchors.leftMargin: 12; anchors.rightMargin: 12
-                        verticalAlignment: Text.AlignVCenter
-                        elide: Text.ElideRight
-                        text: root.toast
-                        textFormat: Text.PlainText
-                        font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie
-                        color: root.toastBad ? root.cError : root.cText
-                    }
-                }
+                AppsPage { id: appsPage; parent: bodyHold; spot: root; apps: allModel; frequent: freqModel; height: panel.appsHeight }
 
                 // right-click menu for an app tile
                 MouseArea {
@@ -3719,56 +2482,7 @@ ShellRoot {
                     onPressed: { root.menuEntry = null; root.fieldMenu = false }
                     onWheel: {}
                 }
-                Rectangle {
-                    id: menu
-                    z: 41
-                    visible: root.menuEntry !== null || root.fieldMenu
-                    x: root.menuX
-                    y: Math.min(root.menuY, panel.height - height - 8)
-                    width: 188
-                    height: menuCol.implicitHeight + 8
-                    radius: Tokens.radius.small
-                    color: Tokens.m3surfaceContainerHigh
-                    border.width: 1
-                    border.color: Tokens.colHairline
-
-                    Column {
-                        id: menuCol
-                        x: 4; y: 4
-                        width: parent.width - 8
-                        Repeater {
-                            model: root.menuItems()
-                            delegate: Rectangle {
-                                id: mi
-                                required property var modelData
-                                width: menuCol.width
-                                height: Tokens.size.control
-                                radius: Tokens.radius.verysmall
-                                required property int index
-                                Accessible.role: Accessible.MenuItem
-                                Accessible.name: modelData.text
-                                Accessible.onPressAction: root.menuActivate(modelData.act)
-                                readonly property bool sel: miArea.containsMouse || root.menuSel === mi.index
-                                color: mi.sel ? root.cSel : "transparent"
-                                Text {
-                                    x: 10
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: mi.modelData.text
-                                    textFormat: Text.PlainText
-                                    font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie
-                                    color: mi.sel ? root.cSelText : root.cText
-                                }
-                                MouseArea {
-                                    id: miArea
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    onEntered: root.menuSel = mi.index
-                                    onClicked: root.menuActivate(mi.modelData.act)
-                                }
-                            }
-                        }
-                    }
-                }
+                ContextMenu { spot: root; y: Math.min(root.menuY, panel.height - height - 8) }
             }
         }
     }
