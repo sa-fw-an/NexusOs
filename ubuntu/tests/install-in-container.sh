@@ -38,7 +38,8 @@ if [ "$VERSION_ID" = 26.04 ]; then
     m="26.04: 'no' to the PPA stops"; ok grep -q 'cannot run on Ubuntu 26.04' /tmp/q.log; m="... and changes nothing"; same
     answer "" y; m="26.04: 'yes' to the PPA, then 'no' to the plan stops"; ok grep -q 'nothing was changed' /tmp/q.log; m="... and takes the PPA out again"; same
 else
-    answer 3 "" n n; m="menu: a choice can be switched off"; ok grep -q '3  \[ \] More apps' /tmp/q.log
+    n=3; [ "$VERSION_ID" != 26.10 ] || n=2 # the title bars are not offered there
+    answer $n "" n n; m="menu: a choice can be switched off"; ok grep -q "$n  \[ \] More apps" /tmp/q.log
     m="'no' to the plan stops"; ok grep -q 'nothing was changed' /tmp/q.log; m="... and changes nothing"; same
 fi
 [ "$TEST" != questions ] || exit $bad
