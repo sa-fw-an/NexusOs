@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- What you copied can still be pasted after its app is closed (on Arch)
+- Clearing the clipboard history in Settings also empties the clipboard itself
 - Screen recordings can have your voice, alone or together with the sound of the computer (Super+Shift+5, Options)
 - Files: a right click on pictures or films makes a smaller copy for sending, or a GIF from a film. The original stays as it is
 

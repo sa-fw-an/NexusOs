@@ -81,6 +81,7 @@ tesseract
 tesseract-data-eng
 zbar
 wf-recorder
+wl-clip-persist
 wl-clipboard
 wtype
 ydotool

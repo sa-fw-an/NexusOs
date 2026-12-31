@@ -20,6 +20,7 @@ What the installer installs is in `ubuntu.txt`. Only names that differ are liste
 | geoclue | geoclue-2.0 and geoclue-2-demo (the weather place lookup; its helper programs are in /usr/libexec) |
 | gst-libav, gst-plugins-ugly, gst-plugin-va, gst-plugin-dav1d | gstreamer1.0-libav, gstreamer1.0-plugins-ugly, gstreamer1.0-plugins-bad |
 | colord | colord-data |
+| wl-clip-persist | not in Ubuntu: a copy is gone when its app closes, the history still has it |
 | loupe, papers | the same names, optional ("more apps") |
 | sushi | gnome-sushi |
 | nautilus-python | python3-nautilus (its gir1.2-nautilus-4.1 comes with it) |

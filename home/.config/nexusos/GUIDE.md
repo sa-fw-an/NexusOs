@@ -292,6 +292,7 @@ You can also click the signs on the left, or press <kbd>Ctrl+1</kbd> to <kbd>Ctr
 - <kbd>Enter</kbd> pastes into the app you were in. <kbd>Shift+Enter</kbd> pastes without fonts and colours. <kbd>Ctrl+Enter</kbd> only copies.
 - <kbd>Ctrl+P</kbd> keeps an entry at the top, <kbd>Del</kbd> removes it.
 - <kbd>Ctrl+S</kbd> saves a text as a snippet under a name. Type the start of that name in Spotlight later and press <kbd>Enter</kbd> to paste it. Good for an address or a standard answer.
+- What you copied stays when you close its app. On Ubuntu it is then only in the history.
 - The history also holds passwords you copy. Clear it in **Settings › Screen lock & privacy**, or with the command *Clear clipboard history*.
 
 ### Reminders <!-- try: reminder -->

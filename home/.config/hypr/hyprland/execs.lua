@@ -21,6 +21,8 @@ hl.on("hyprland.start", function ()
     -- refreshes on its own (Quickshell clipboardTextChanged), Spotlight reads cliphist when it opens.
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch $HOME/.local/bin/nexus-cliphist-image") -- images over 5 MB stay out of history
+    -- what was copied stays when its app closes, up to 5 MB. What a password manager marks as secret does not
+    hl.exec_cmd("command -v wl-clip-persist >/dev/null && exec wl-clip-persist --clipboard regular --ignore-event-on-error --selection-size-limit 5242880 --all-mime-type-regex '(?i)^(?!x-kde-passwordManagerHint).+$'")
 
     -- Cursor
     hl.exec_cmd("hyprctl setcursor Bibata-Modern-Classic 24")

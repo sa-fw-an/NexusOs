@@ -32,7 +32,7 @@ const OPTIONAL = {
     localsend: "only when it is installed (docs/INSTALL.md)", mpvpaper: "only for a video wallpaper, with a message (docs/INSTALL.md)", wlogout: "only when the shell does not answer (docs/INSTALL.md)",
     trans: "the translator says that it needs translate-shell", easyeffects: "the tile looks for it first", flatpak: "looked for after easyeffects", "warp-cli": "the tile looks for it first",
     nmcli: "the Wi-Fi page is empty without NetworkManager", ollama: "looked for first", snapper: "looked for first", swaybg: "looked for first", swww: "looked for first",
-    hyprshot: "only when the shell does not answer; not in Ubuntu", missioncenter: "looked for first; not in Ubuntu", hostname: "only without /etc/hostname",
+    hyprshot: "only when the shell does not answer; not in Ubuntu", missioncenter: "looked for first; not in Ubuntu", "wl-clip-persist": "looked for first; not in Ubuntu", hostname: "only without /etc/hostname",
     vipsthumbnail: "ImageMagick makes the picture without it", brave: "looked for first", "/usr/local/bin/nexus-brave-policy": "looked for first", "/usr/bin/plymouth": "looked for first",
     coredumpctl: "a saved freeze has no thread list without it", deactivate: "a function of the Python environment",
 };
