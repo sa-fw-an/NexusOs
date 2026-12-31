@@ -16,6 +16,7 @@ xdg-desktop-portal-hyprland
 xdg-desktop-portal-gtk
 quickshell
 qt6-imageformats
+kimageformats
 qt6-svg
 qt6-wayland
 qt6ct

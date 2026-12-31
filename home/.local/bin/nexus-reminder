@@ -60,6 +60,7 @@ def notify(title, body, *extra):
 
 
 def add(when, text):
+    text = os.fsencode(text).decode("utf-8", "replace")  # a byte in an old encoding cannot be stored
     now = time.time()
     if m := re.fullmatch(r"@(\d{1,12})", when):
         at = min(int(m[1]), LAST)

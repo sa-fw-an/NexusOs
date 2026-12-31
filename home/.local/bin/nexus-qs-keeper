@@ -85,6 +85,8 @@ if [ "${1:-}" = --key ]; then
     log "CTRL+SUPER+R: $r"
     [ "$r" != "revived 0" ] && { settle; exit 0; }
     log "ACTION CTRL+SUPER+R full restart"
+    # a killed shell saves nothing any more
+    for s in nexus spotlight; do timeout -k 1 2 qs -c $s ipc --any-display call store save </dev/null >/dev/null 2>&1 & done; wait
     killall qs quickshell; sleep 0.3
     # a stopped or stuck one does not end by itself, and would stand beside the new one
     for _ in {1..10}; do pidof qs quickshell >/dev/null || break; sleep 0.2; done; killall -q -KILL qs quickshell

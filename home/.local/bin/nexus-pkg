@@ -14,7 +14,7 @@
 #   can-check         exit 0 if updates can be listed without root
 #   updates           "name old -> new" per line; exit 0 = updates, 2 = none, 1 = error (offline, lock)
 #   count             number of updates (same exit codes)
-#   updates-aur       the same list for AUR packages (Arch only, otherwise empty)
+#   updates-aur       the same list for AUR packages (Arch only, otherwise empty); exit 1: the AUR did not answer
 #   upgrade [--gui]   upgrade everything; --gui asks nothing but the password, in a window (126/127 = not allowed)
 #   upgrade-aur       upgrade AUR packages (Arch only)
 #   is-busy           exit 0 while a package manager is working
@@ -58,7 +58,14 @@ arch_remove()         { sudo pacman -Rns "$@"; }
 arch_can_check()      { command -v checkupdates >/dev/null; }
 # one at a time: a second checkupdates finds the lock on its copy of the lists and says "cannot fetch"
 arch_updates()        { local d="${XDG_CACHE_HOME:-$HOME/.cache}/nexus"; mkdir -p "$d" && exec 8>"$d/checkupdates.lock" && { flock -w 120 8 || return 1; }; checkupdates 8>&-; }
-arch_updates_aur()    { if command -v yay >/dev/null; then yay -Qua 2>/dev/null; fi; }
+arch_updates_aur() {
+    command -v yay >/dev/null || return 0
+    local said rc; { said=$(yay -Qua 2>&1 >&3); rc=$?; } 3>&1
+    [ $rc != 0 ] || return 0
+    # yay ends with an error also when there is nothing, and it can warn about other things
+    grep -qiE 'request failed|dial tcp|no such host|time-?out|deadline exceeded|connection (refused|reset)|status(:| code)? *[45][0-9][0-9]' <<<"$said" || return 2
+    printf '%s\n' "$said" >&2; return 1
+}
 arch_upgrade()        { if [ "${1:-}" = --gui ]; then pkexec pacman -Syu --noconfirm --noprogressbar; else sudo pacman -Syu; fi; }
 arch_upgrade_aur()    { yay -Sua; }
 arch_is_busy()        { pidof yay paru dnf zypper apt apx xbps snap apk yum epsi pikman || arch_locked; }

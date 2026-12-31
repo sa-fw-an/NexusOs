@@ -7,7 +7,7 @@ What the installer installs is in `ubuntu.txt`. Only names that differ are liste
 | hyprland | hyprland; 26.04: from ppa:cppiber/hyprland |
 | quickshell | quickshell; 26.04: built from the pinned source |
 | hyprland headers (in the same package) | hyprland-dev and the -dev packages in `[plugins]`; 26.04: in the PPA's hyprland |
-| qt6-imageformats, qt6-svg | qt6-image-formats-plugins, qt6-svg-plugins |
+| qt6-imageformats, qt6-svg, kimageformats | qt6-image-formats-plugins, qt6-svg-plugins, kimageformat6-plugins |
 | kirigami, syntax-highlighting | qml6-module-org-kde-kirigami, qml6-module-org-kde-syntaxhighlighting |
 | pipewire, pipewire-pulse, pipewire-alsa | pipewire-audio, pipewire-pulse, pipewire-bin |
 | libpulse | pulseaudio-utils |

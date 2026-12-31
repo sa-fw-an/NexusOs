@@ -10,10 +10,14 @@ It never changes or replaces the present file and never touches a snapshot.
 
 Same file in several snapshots = one version (time and size), as httm does (MPL-2.0, idea only, no code).
 """
-import json, os, re, subprocess, sys
+import errno, json, locale, os, re, shutil, subprocess, sys
 from datetime import datetime, timedelta
 
 HOME = os.path.expanduser("~")
+try:
+    locale.setlocale(locale.LC_MESSAGES, "")  # the words of os.strerror are then those of cp
+except locale.Error:
+    pass
 CFG = os.path.join(HOME, ".config/nexusos/config.json")
 
 
@@ -198,6 +202,8 @@ def restore(path, v):
         os.makedirs(os.path.dirname(dest), exist_ok=True)  # its folder may have been deleted too
         if plain:
             open(dest, "x").close()  # ours from here on, so a copy that stops half way (full disk) can be taken away again
+        elif not os.path.islink(v["path"]):
+            os.mkdir(dest)
     except OSError as e:
         raise Problem(e.strerror or str(e))
     # -T: dest is the copy itself; none-fail: stop if someone made a file with this name in the meantime
@@ -206,6 +212,10 @@ def restore(path, v):
     if r.returncode != 0:
         if plain:
             os.unlink(dest)
+        elif not os.path.islink(dest) and any(os.strerror(e) in r.stderr for e in (errno.ENOSPC, errno.EDQUOT)):
+            shutil.rmtree(dest, ignore_errors=True)  # not for one file that may not be read: the rest is worth having
+        elif not os.path.islink(dest) and os.path.isdir(dest) and not os.listdir(dest):
+            os.rmdir(dest)
         raise Problem((r.stderr.strip().splitlines() or [tr("Couldn't make the copy.")])[-1])
     return dest
 

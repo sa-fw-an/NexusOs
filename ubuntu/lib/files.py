@@ -206,7 +206,8 @@ def back(home, state):
 
 def check(home, state):
     p = os.path.join(state, "manifest.json"); m = notes(p)
-    if m is None and os.path.isdir(state): print("the installer's list of files is damaged; running the installer again repairs it")
+    if m is None and any(map(os.path.lexists, (p, p + ".old", os.path.join(state, "backup")))): print("the installer's list of files is damaged; running the installer again repairs it")
+    elif m is None and os.path.isdir(state): print("the installation was stopped before any file was copied: run the installer again")
     if m and m.get("pending"): print("an update was stopped half way: run the installer again, or go back with: install.sh back")
     c = os.path.join(home, ".config/nexusos/config.json")
     try:

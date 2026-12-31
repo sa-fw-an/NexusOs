@@ -19,6 +19,7 @@ qt6ct
 kde-style-breeze
 qt6-svg-plugins
 qt6-image-formats-plugins
+kimageformat6-plugins
 qml6-module-org-kde-kirigami
 qml6-module-org-kde-syntaxhighlighting
 qml6-module-qt-labs-folderlistmodel

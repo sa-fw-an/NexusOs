@@ -19,6 +19,7 @@ case "${1:-}" in
     command -v tmux >/dev/null || { echo "tmux is not installed" >&2; exit 1; }
     [ -n "$P" ] || { echo "The login shell is not bash or zsh" >&2; exit 1; }
     grep -qxF "$B" "$P" 2>/dev/null && exit 0
+    [ ! -e "$P" ] || [ -r "$P" ] || { echo "$P can't be read: nothing was changed" >&2; exit 1; }
     { if [ -s "$P" ]; then cat "$P"; [ -z "$(tail -c1 "$P")" ] || echo; fi; cat <<EOF; } | "$HOME/.local/bin/nexus-atomic-write" "$P"
 $B
 # if the session can't start, the normal shell opens

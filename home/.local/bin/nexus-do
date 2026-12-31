@@ -50,6 +50,7 @@ launch() { # title command...
             wait "$pid"; rc=$?
             # 128 and more: ended by a signal, mostly because the user closed it (not ILL, ABRT, BUS, FPE and SEGV: it crashed)
             case $rc in 0) ;; 132|134|135|136|139) say "$title" "${1##*/} crashed."; return "$rc" ;; esac
+            [ "${1##*/}:$rc" != hyprpicker:2 ] || return 0 # Esc: no colour was wanted
             if [ "$rc" -gt 0 ] && [ "$rc" -lt 128 ]; then say "$title" "$(reason "$1" "$rc")"; return "$rc"; fi
             return 0
         fi

@@ -8,6 +8,7 @@
 # ~/.cache/nexus/update.log and, in one line, to update.state: "running PID TEXT", "done", "cancelled" or "failed TEXT".
 # The ESP kernel copy (/efi/nexus) is refreshed automatically by the 95-nexus-esp-sync pacman hook.
 set -u
+export PATH="/usr/bin:$PATH"   # the compiler and libraries of the system, not those of conda or Homebrew
 PKG="$HOME/.local/bin/nexus-pkg"
 PLUG="$HOME/src/nexus-hyprplugins"
 LIB="$HOME/.local/lib/hypr"
@@ -69,12 +70,13 @@ if [ ! -d "$PLUG" ] || { [ "${FORCE_PLUGINS:-0}" != 1 ] && ! ls "$LIB"/lib*.so >
     ok "No Hyprland plugins are installed"   # they are optional
 elif [ "$(cat "$STAMP" 2>/dev/null)" != "$hypr_after" ] || [ "${FORCE_PLUGINS:-0}" = 1 ]; then
     say "Rebuilding the plugins for Hyprland $hypr_after"
+    exec 8<"$HOME"; flock 8 # the installer (lib/install.sh, one_only) builds in the same folders
     for p in hyprbars snapdrag xdgminimize shakecursor; do
         d="$PLUG/$p"
         [ -d "$d" ] || { warn "$p: source missing in $d"; failed=1; continue; }
         # remove the old result first: make keeps a plugin built for the old Hyprland when its source did not change
         rm -f -- "$d"/*.so
-        if make -C "$d" -s >"$LOGS/update-$p.log" 2>&1 9>&-; then # 9: a helper that stays (compiler cache, key agent) would hold the lock
+        if make -C "$d" -s >"$LOGS/update-$p.log" 2>&1 8<&- 9>&-; then # 8, 9: a helper that stays (compiler cache, key agent) would hold the lock
             so=$(ls "$d"/*.so | head -1)
             if install -Dm755 "$so" "$LIB/lib$p.so"; then ok "$p rebuilt"; rebuilt=1; rm -f "$LIB/.$p-loading" # may be loaded again
             else warn "$p could not be installed in $LIB"; failed=1; fi
@@ -83,6 +85,7 @@ elif [ "$(cat "$STAMP" 2>/dev/null)" != "$hypr_after" ] || [ "${FORCE_PLUGINS:-0
             warn "$p failed to build (log: $LOGS/update-$p.log) — windows keep working, the $p feature is off until fixed"
         fi
     done
+    exec 8<&-
     # only a complete build counts: otherwise the next run tries again
     if [ "$failed" = 0 ]; then echo "$hypr_after" > "$STAMP"; fi
 else

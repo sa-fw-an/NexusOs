@@ -35,7 +35,11 @@ if [ "${1:-}" = --restore ] && [ $# = 2 ]; then
     exit 0
 fi
 [ $# -ge 2 ] && [ $(($# % 2)) = 0 ] || { sed -n '2,5s/^# //p' "$0" >&2; exit 2; }
-i=0; for a; do i=$((i + 1)); [ $((i % 2)) = 1 ] || jq -es 'length == 1' >/dev/null 2>&1 <<<"$a" || { echo "nexus-config-set: not JSON: $a" >&2; exit 2; }; done
+i=0; for a; do i=$((i + 1))
+    # an empty name is the whole file to jq: every setting would be replaced by the value
+    if [ $((i % 2)) = 1 ]; then case .$a. in *..*) echo "nexus-config-set: there is no setting '$a', nothing changed" >&2; exit 2 ;; esac; continue; fi
+    jq -es 'length == 1' >/dev/null 2>&1 <<<"$a" || { echo "nexus-config-set: not JSON: $a" >&2; exit 2; }
+done
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/nexus-config-set.lock"; busy
 rest=()
 while [ $# -ge 2 ]; do
