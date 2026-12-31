@@ -56,7 +56,7 @@ Scope {
                                     id: place
                                     required property string modelData
                                     key: modelData
-                                    Pixels { width: cells * 2; height: width; anchors.centerIn: parent; cells: Math.round(dock.icon * 0.42); source: appList.icon(place.app) }
+                                    Pixels { width: cells * 2; height: width; anchors.centerIn: parent; cells: Math.round(dock.icon * 0.42); source: appList?.icon(place.app) ?? "" }
                                 }
                             }
                             Rectangle { width: 1; height: dock.icon * 0.55; y: (dock.icon - height) / 2; color: Tui.line }

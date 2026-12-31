@@ -42,8 +42,9 @@ ApplicationWindow {
     }
 
     // `qs -p ~/.config/quickshell/nexus/settings.qml ipc call settings page Keyboard`
+    Binding { target: SettingsHost; property: "app"; value: app }
+    Connections { target: SettingsHost; function onPageAsked(name) { app.showPage(name); } }
     SettingsCalls {
-        app: app
         function page(name: string): string {
             return app.showPage(name) ? "ok" : "unknown page";
         }

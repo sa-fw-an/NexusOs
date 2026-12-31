@@ -58,7 +58,7 @@ Scope {
                                     id: place
                                     required property string modelData
                                     key: modelData
-                                    DockIcon { width: dock.icon; height: width; anchors.centerIn: parent; restSize: width; maxSize: width; source: appList.icon(place.app); dark: Look.dark }
+                                    DockIcon { width: dock.icon; height: width; anchors.centerIn: parent; restSize: width; maxSize: width; source: appList?.icon(place.app) ?? ""; dark: Look.dark }
                                 }
                             }
                             Rectangle { width: 1; height: dock.icon * 0.55; y: (dock.icon - height) / 2; color: Look.fillHover }

@@ -13,15 +13,17 @@ QuickToggleButton {
     buttonIcon: model.icon
     onClicked: model.mainAction()
     altAction: model.altAction
-    CustomIcon {
+    Loader {
         anchors.centerIn: parent
-        visible: root.logo !== ""
-        source: root.logo
-        width: 16
-        height: 16
-        colorize: true
-        color: root.toggled ? Appearance.m3colors.m3onPrimary : Appearance.colors.colOnLayer1
-        Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
+        active: root.logo !== ""
+        sourceComponent: CustomIcon {
+            source: root.logo
+            width: 16
+            height: 16
+            colorize: true
+            color: root.toggled ? Appearance.m3colors.m3onPrimary : Appearance.colors.colOnLayer1
+            Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
+        }
     }
     StyledToolTip { text: root.model.tooltipText }
 }

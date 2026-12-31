@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import qs
 import qs.services
+import qs.services.core
 import qs.services.dashboard
 import qs.services.perfcount
 import qs.modules.common

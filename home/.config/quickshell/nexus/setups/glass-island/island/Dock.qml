@@ -56,7 +56,7 @@ Scope {
                                 id: place
                                 required property string modelData
                                 key: modelData
-                                DockIcon { width: dock.icon; height: width; anchors.centerIn: parent; restSize: width; maxSize: width; source: appList.icon(place.app); dark: look.dark }
+                                DockIcon { width: dock.icon; height: width; anchors.centerIn: parent; restSize: width; maxSize: width; source: appList?.icon(place.app) ?? ""; dark: look.dark }
                             }
                         }
                     }

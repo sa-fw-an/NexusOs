@@ -287,6 +287,8 @@ Singleton {
         property color colOnSecondaryContainer: root.readableInk(m3colors.m3onSecondaryContainer, [m3colors.m3secondaryContainer])
         // Tertiary
         property color colTertiary: m3colors.m3tertiary
+        property color colTertiaryHover: ColorUtils.mix(m3colors.m3tertiary, colLayer1MixHover, 0.85)
+        property color colTertiaryActive: ColorUtils.mix(m3colors.m3tertiary, colLayer1MixActive, 0.4)
         property color colTertiaryContainer: m3colors.m3tertiaryContainer
         property color colTertiaryContainerHover: ColorUtils.mix(m3colors.m3tertiaryContainer, m3colors.m3onTertiaryContainer, 0.90)
         property color colTertiaryContainerActive: ColorUtils.mix(m3colors.m3tertiaryContainer, colLayer1MixActive, 0.54)

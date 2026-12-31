@@ -139,9 +139,9 @@ Scope {
         }
     }
 
+    Binding { target: SettingsHost; property: "app"; value: root.app }
+    Connections { target: SettingsHost; function onPageAsked(name) { root.open(name); } }
     SettingsCalls {
-        app: root.app
-        showShortcuts: () => root.open("Shortcuts")
         function open(page: string): void {
             root.open(page);
         }

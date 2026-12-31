@@ -140,7 +140,8 @@ Item {
             visible: Config.options.bar.utilButtons.showPerformanceProfileToggle
             sourceComponent: CircleUtilButton {
                 Layout.alignment: Qt.AlignVCenter
-                PowerProfilesToggle { id: power }
+                id: powerButton
+                readonly property PowerProfilesToggle power: PowerProfilesToggle {}
                 onClicked: power.mainAction()
                 tip: !Battery.profilesKnown ? Translation.tr("Power modes aren't available") : PowerProfiles.profile === PowerProfile.PowerSaver ? Translation.tr("Power saver (click to change)")
                     : PowerProfiles.profile === PowerProfile.Performance ? Translation.tr("Performance (click to change)")
@@ -148,7 +149,7 @@ Item {
                 MaterialSymbol {
                     horizontalAlignment: Qt.AlignHCenter
                     fill: 0
-                    text: power.icon
+                    text: powerButton.power.icon
                     iconSize: Appearance.font.pixelSize.large
                     color: Appearance.colors.colOnLayer2
                 }

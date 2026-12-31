@@ -35,7 +35,14 @@ AbstractQuickPanel {
         }
         ClassicToggle { model: GameModeToggle {} }
         ClassicToggle { model: IdleInhibitorToggle {} }
-        ClassicToggle { model: EasyEffectsToggle {}; buttonIcon: "instant_mix" }
-        ClassicToggle { model: CloudflareWarpToggle {}; buttonIcon: ""; logo: "cloudflare-dns-symbolic" }
+        ClassicToggle {
+            model: EasyEffectsToggle {}
+            buttonIcon: "instant_mix"
+        }
+        ClassicToggle {
+            model: CloudflareWarpToggle {}
+            buttonIcon: ""
+            logo: "cloudflare-dns-symbolic"
+        }
     }
 }

@@ -91,8 +91,9 @@ if (repo) {
 
 // ---- IPC: target and function of every call
 const ipc = {}, body = (t, i) => { let d = 1, j = i; while (d && j < t.length) { if (t[j] === "{") d++; else if (t[j] === "}") d--; j++; } return t.slice(i, j); };
-for (const c of code) if (c.name.endsWith(".qml")) for (const m of c.t.matchAll(/IpcHandler\s*\{/g)) {
-    const b = body(c.t, m.index + m[0].length), t = /target:\s*"([^"]+)"/.exec(b)?.[1];
+const handlers = code.filter(c => /^(import .*\n|\/\/.*\n|\s)*IpcHandler\s*\{/.test(c.t)); // a handler in a file of its own: who uses it adds to it
+for (const c of code) if (c.name.endsWith(".qml")) for (const m of c.t.matchAll(new RegExp(`\\b(IpcHandler${handlers.map(h => "|" + h.name.replace(".qml", "")).join("")})\\s*\\{`, "g"))) {
+    const b = body(c.t, m.index + m[0].length) + (handlers.find(h => h.name === m[1] + ".qml")?.t ?? ""), t = /target:\s*"([^"]+)"/.exec(b)?.[1];
     for (const f of b.matchAll(/function (\w+)/g)) if (t) put(ipc, `${shellOf(c.f)} ${t}`, f[1]);
 }
 const CALL = /(?:-c["', ]+|-p["', ]+[^"' ]*)(nexus|spotlight|mission)["', ]+(?:[\w-]+["', ]+){0,3}?ipc["', ]+(?:[-\w]+["', ]+)*?call["', ]+([\w.]+)["', ]+([\w.]+)/g;

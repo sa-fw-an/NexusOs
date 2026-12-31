@@ -8,8 +8,8 @@ Item {
     required property DockWindow panel
     required property real icon             // the size of its picture
     property string key: ""
-    readonly property var app: cell.key !== "" ? panel.apps.byKey(cell.key) : null
-    property string name: app ? panel.apps.name(app) : ""
+    readonly property var app: cell.key !== "" ? panel?.apps.byKey(cell.key) ?? null : null
+    property string name: app ? panel?.apps.name(app) ?? "" : ""
     readonly property int running: app ? app.windows.length : 0
     readonly property bool focused: app ? app.windows.some(w => w.activated) : false
     property color mark: "transparent"      // under an app that runs
