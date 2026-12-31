@@ -3,6 +3,13 @@
 The newest changes first, then a quick tour of the main features. Open this any time from Spotlight: type **what's new**.
 Settings live in **Settings** (Spotlight: type the page name) or, where noted, in `~/.config/nexusos/config.json`.
 
+## Since 1.0.4
+
+- **Hide apps** you never open: right-click one on the app screen and choose **Hide**. Its whole name typed in Spotlight still finds it, and **Hidden apps** in **Settings › Apps** shows it again.
+- **The app screen** says what was done and what went wrong.
+- **Your own shortcuts**: a mistake in your file no longer brings old shortcuts back.
+- **Cloudflare WARP**: its switch stays where you put it while it connects.
+
 ## New in 1.0.4 (31 December 2026)
 
 - **Windows** remember better: full screen, minimise and restore bring tiles, columns and dialogs back to their old place. Close a dialog and you type in its own window again.

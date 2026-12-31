@@ -17,7 +17,8 @@ n="" w=""
 cleanup() { [ -z "$w" ] || kill "$w" 2>/dev/null; w=""; [ -z "$n" ] || docker stop -t 2 "$n" >/dev/null 2>&1; [ -z "$n" ] || [ "${KEEP:-0}" = 1 ] || docker rm -f "$n" >/dev/null 2>&1; n=""; }
 trap cleanup EXIT; trap 'exit 130' INT TERM HUP
 for v in "$@"; do
-    until [ "$(avail)" -ge 5000 ] && [ "$(swapfree)" -ge 3000 ]; do echo "waiting: $(avail) MB available, $(swapfree) MB swap free"; sleep 60; done
+    # with 8000 MB free, all that a container may take (4g) fits without swap
+    until [ "$(avail)" -ge 8000 ] || { [ "$(avail)" -ge 5000 ] && [ "$(swapfree)" -ge 3000 ]; }; do echo "waiting: $(avail) MB available, $(swapfree) MB swap free"; sleep 60; done
     n=nexus-test-$v; docker rm -f "$n" >/dev/null 2>&1
     # SYS_NICE: Ubuntu's Hyprland has that file capability and does not start without it
     cache="${XDG_CACHE_HOME:-$HOME/.cache}/nexus-ubuntu-tests/apt-$v"; mkdir -p "$cache"

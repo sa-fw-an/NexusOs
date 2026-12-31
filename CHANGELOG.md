@@ -2,6 +2,20 @@
 
 `./install.sh update` installs the newest version, `./install.sh back` returns to the one before.
 
+## Since 1.0.4
+
+**New**
+- Hide apps from the app screen with a right click or <kbd>Ctrl+H</kbd> in a search; Settings › Apps shows them again
+
+**Repaired**
+- The app screen shows messages, also when something failed
+- A mistake in `custom/keybinds.lua` no longer brings old shortcuts back
+- The switch of Cloudflare WARP no longer flips back while it connects
+- Pictures of windows in Mission Control keep up to date after the clock was set back
+
+**Inside**
+- One place for each thing: docks, players, weather and switches of the setups, shortcuts and settings of Hyprland, dialogs that choose an app, and what both installers do. About 2,600 lines fewer
+
 ## 1.0.4 (31 December 2026)
 
 **New**
