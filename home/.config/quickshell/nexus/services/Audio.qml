@@ -105,11 +105,13 @@ Singleton {
     function capVolume() {
         const a = root.sink?.audio;
         if (!(Config.ready ?? false) || root.overAmplify || !a || isNaN(a.volume)) return;
-        if (a.volume > 1.001) a.volume = 1;
+        const top = Math.max(a.volume, ...(a.volumes ?? [])); // "volume" is the mean: with the balance at one side that side is twice as loud
+        if (top > 1.001) a.volume = a.volume / top;
     }
     Connections {
         target: root.sink?.audio ?? null
         function onVolumeChanged() { root.capVolume(); }
+        function onVolumesChanged() { root.capVolume(); }
     }
 
     // Internals

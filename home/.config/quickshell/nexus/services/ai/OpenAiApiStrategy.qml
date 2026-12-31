@@ -56,7 +56,7 @@ ApiStrategy {
         }
 
         const choice = data.choices?.[0];
-        sayDelta(message, choice?.delta?.content || data.message?.content || "", choice?.delta?.reasoning || choice?.delta?.reasoning_content || "");
+        sayDelta(message, textIn(choice?.delta?.content || data.message?.content), choice?.delta?.reasoning || choice?.delta?.reasoning_content || thoughtIn(choice?.delta?.content));
         for (const part of choice?.delta?.tool_calls ?? []) {
             if ((part.index ?? 0) !== (call?.index ?? part.index ?? 0)) continue; // one request at a time
             if (!call) call = { index: part.index ?? 0, name: "", args: "" };

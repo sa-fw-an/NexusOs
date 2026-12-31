@@ -39,15 +39,18 @@ Singleton {
     property bool ready: false
 
     function dayKey(d: var): string { return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; }
-    function dayStart(ms: real): real { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+    // where the clocks go forward at midnight (Egypt, Chile) the day begins at 1:00, and 0:00 would be 23:00 of the day before
+    function midnight(y: int, m: int, d: int): real { const at = new Date(y, m, d); return (at.getHours() === 0 ? at : new Date(y, m, d, 1)).getTime(); }
+    function dayStart(ms: real): real { const d = new Date(ms); return root.midnight(d.getFullYear(), d.getMonth(), d.getDate()); }
     function rebuild(): void {
         const all = [], singles = {}, longs = [];
-        const day = s => { const p = s.split("-"); return new Date(+p[0], p[1] - 1, +p[2]).getTime(); };
+        const day = s => { const p = s.split("-"); return root.midnight(+p[0], p[1] - 1, +p[2]); };
         for (const s of root.shown) {
             for (const e of root.saved[s.id]?.events ?? []) {
+                if (!e) continue;
                 const start = e.allday ? day(e.start) : e.start, end = e.allday ? day(e.end) : e.end;
                 if (!(start > 0) || !(end >= start)) continue;
-                all.push({ cal: s.id, key: Qt.md5(`${s.id} ${e.uid} ${e.start}`), title: e.title || Translation.tr("No title"), place: e.place ?? "", link: e.link ?? "", allday: !!e.allday, start: start, end: end });
+                all.push({ cal: s.id, key: Qt.md5(`${s.id} ${e.uid || e.title} ${e.start}`), title: e.title || Translation.tr("No title"), place: e.place ?? "", link: e.link ?? "", allday: !!e.allday, start: start, end: end });
             }
         }
         all.sort(root.order);
@@ -65,8 +68,8 @@ Singleton {
 
     // what takes place on that day: whole days first, then by time
     function on(date: var): var {
-        const from = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-        const until = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime();
+        const from = root.dayStart(date.getTime());
+        const until = root.midnight(date.getFullYear(), date.getMonth(), date.getDate() + 1);
         const own = root.singles[root.dayKey(date)] ?? [], several = root.longs.filter(e => e.start < until && e.end > from);
         const whole = e => e.allday || e.start <= from && e.end >= until;
         return several.concat(own).sort((a, b) => whole(b) - whole(a) || a.start - b.start);
@@ -80,7 +83,7 @@ Singleton {
     readonly property real minute: Math.floor(DateTime.now.getTime() / 60000) * 60000
     // what is on now or comes within `days` days; with the reminders of the Board when asked for (whoever shows them calls Notes.refresh())
     function upcoming(days: int, reminders: bool): var {
-        const now = root.minute, d = new Date(now), until = new Date(d.getFullYear(), d.getMonth(), d.getDate() + days).getTime();
+        const now = root.minute, d = new Date(now), until = root.midnight(d.getFullYear(), d.getMonth(), d.getDate() + days);
         const out = [];
         for (const e of root.events) {
             if (e.start >= until) break;
@@ -96,7 +99,7 @@ Singleton {
     function clock(ms: real): string { return Qt.locale().toString(new Date(ms), Config.options.time.format); }
     // the time of an event as seen on that day
     function timeText(e: var, date: var): string {
-        const from = date ? new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() : root.dayStart(e.start);
+        const from = root.dayStart(date ? date.getTime() : e.start);
         const until = root.dayStart(from + 36 * 3600000);
         const before = e.start <= from, after = e.end >= until; // to the minute: 00:00 to 24:00 is a whole day
         if (e.allday || before && after) return Translation.tr("All day");
@@ -109,7 +112,7 @@ Singleton {
     function dayText(date: var): string {
         const today = new Date(root.minute), k = root.dayKey(date);
         if (k === root.dayKey(today)) return Translation.tr("Today");
-        if (k === root.dayKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1))) return Translation.tr("Tomorrow");
+        if (k === root.dayKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1, 12))) return Translation.tr("Tomorrow");
         return Qt.locale().toString(date, date.getFullYear() === today.getFullYear() ? "ddd d MMM" : "ddd d MMM yyyy");
     }
     // "Now", "09:30", "Tomorrow, 09:30", "Fri 3 Jan": one short line without its day beside it
@@ -203,7 +206,7 @@ Singleton {
         if (KeyringStorage.loaded || unlocked.running && !byUser) return;
         // the first time as everybody does; later only when it is open, so that no password window comes up by itself
         if (byUser || !root.keyringAsked) KeyringStorage.fetchKeyringData();
-        else if (Date.now() - root.keyringLooked > root.again) { root.keyringLooked = Date.now(); unlocked.running = true; }
+        else if (Math.abs(Date.now() - root.keyringLooked) > root.again) { root.keyringLooked = Date.now(); unlocked.running = true; }
         root.keyringAsked = true;
     }
     property real keyringLooked: 0
@@ -363,7 +366,7 @@ Singleton {
         id: toldFile
         path: root.any && root.lead > 0 ? `${root.home}/.local/state/nexus/calendar-told.json` : ""
         printErrors: false
-        onLoaded: { let t = {}; try { t = JSON.parse(text()); } catch (e) {} root.told = root.told ?? t; root.remind(); }
+        onLoaded: { let t = {}; try { t = JSON.parse(text()) ?? {}; } catch (e) {} root.told = root.told ?? t; root.remind(); }
         onLoadFailed: { root.told = root.told ?? {}; root.remind(); }
     }
     onEventsChanged: root.remind()

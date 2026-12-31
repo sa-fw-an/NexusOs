@@ -19,8 +19,15 @@ Singleton {
 
     function addItem(item) { Dashboard.addCard(item.done ? root.doneColumn : 0, item.content); }
     function addTask(desc) { root.addItem({ content: desc, done: false }); }
-    function markDone(index) { if (root.list[index]) Dashboard.moveCard(root.list[index].id, root.doneColumn); }
+    property real goneAt: 0
+    // a done or deleted task leaves the list and the next one takes its place: the second press of a double click is not for that one
+    function again() {
+        if (Math.abs(Date.now() - root.goneAt) < Application.styleHints.mouseDoubleClickInterval) return true;
+        root.goneAt = Date.now();
+        return false;
+    }
+    function markDone(index) { if (root.list[index] && !root.again()) Dashboard.moveCard(root.list[index].id, root.doneColumn); }
     function markUnfinished(index) { if (root.list[index]) Dashboard.moveCard(root.list[index].id, 0); }
-    function deleteItem(index) { if (root.list[index]) Dashboard.removeCard(root.list[index].id); }
+    function deleteItem(index) { if (root.list[index] && !root.again()) Dashboard.removeCard(root.list[index].id); }
     function refresh() { Dashboard.loadData(); }
 }

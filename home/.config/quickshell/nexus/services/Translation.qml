@@ -90,6 +90,7 @@ Singleton {
         
         // Normal cases
         var translation = root.translations[key] || root.generatedTranslations[key] || key;
+        if (typeof translation !== "string") return key; // a translated file can hold anything
         if (translation.endsWith(root.translationKeepSuffix)) {
             translation = translation.substring(0, translation.length - root.translationKeepSuffix.length).trim();
         }

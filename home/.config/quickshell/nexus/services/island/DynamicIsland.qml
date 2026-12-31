@@ -44,7 +44,10 @@ Singleton {
     readonly property bool suppressed: GlobalStates.screenLocked || MediaIsland.mapped || !GlobalStates.barOpen
     // a vertical bar has no island: the OSD shows the event as text, messages come as popups
     readonly property bool besideBar: Config.options.bar.vertical
+    property bool covered: false // a setup's island has a page open: no room for the capsule
+    Binding { target: Notifications; property: "capsuleTaken"; value: MediaIsland.mapped || root.covered }
     signal plain(var ev)
+    property string plainBusy: "" // the running download that was said there
     // the island owns the volume / brightness OSD while the bar is up on the user's screen
     // the open Overview shows volume, brightness and the notifications itself: nothing drops over it
     readonly property bool overviewShows: Dashboard.open && Dashboard.tab === "overview" && Dashboard.screenName === ActiveScreen.name
@@ -56,6 +59,10 @@ Singleton {
             priority: 50, duration: 3500, action: null, wide: false }, ev);
         ev.id = Date.now() + Math.random();
         if (root.besideBar) {
+            if (ev.value === -2) { // said once: each tick would take the place of the volume and stay up all the time
+                if (ev.title === root.plainBusy) return;
+                root.plainBusy = ev.title;
+            }
             if (ev.kind !== "notification" && !GlobalStates.screenLocked) root.plain(ev);
             return;
         }
@@ -64,21 +71,21 @@ Singleton {
         // the ticks of a running download leave "Downloaded · Open" of another one its time
         if (ev.value === -2 && [cur, ...root.queue].some(e => e && e.kind === ev.kind && e.value !== -2)) return;
         if (cur && cur.kind === ev.kind) { // same kind: update in place
-            if (ev.kind === "notification") ev.more = (cur.more ?? 0) + (Date.now() - root.shownAt < 1500 ? 1 : 0); // the ones nobody could read; they are in the list
+            if (ev.kind === "notification") ev.more = (cur.more ?? 0) + (cur.from !== ev.from && Date.now() - root.shownAt < 1500 ? 1 : 0); // the ones nobody could read; they are in the list
             root.current = ev;
             root.restartTimer();
             return;
         }
         if (!cur || ev.priority >= 100 || ev.priority > cur.priority) {
             if (cur && cur.priority < 100) {
-                const left = cur.duration - (Date.now() - root.shownAt);
+                const left = Math.min(cur.duration, cur.duration - (Date.now() - root.shownAt)); // the clock may have been set back
                 if (left > 1200) root.enqueue(Object.assign({}, cur, { duration: left }));
             }
             if (ev.kind !== "notification") root.queue = root.queue.filter(q => q.kind !== ev.kind); // older news of the same thing ("Tunnel back up" after "Tunnel down")
             root.show(ev);
         } else {
             const same = root.queue.find(q => q.kind === ev.kind);
-            if (same && ev.kind === "notification") ev.more = (same.more ?? 0) + 1;
+            if (same && ev.kind === "notification") ev.more = (same.more ?? 0) + (same.from !== ev.from ? 1 : 0);
             root.queue = root.queue.filter(q => q.kind !== ev.kind);
             root.enqueue(ev);
         }
@@ -119,6 +126,7 @@ Singleton {
     function closed() { if (!root.current) root.mapped = false; }
     function runAction() {
         const a = root.current?.action;
+        if (!a && root.current?.kind === "notification") Dashboard.showNotifications("");
         if (a?.cmd) Act.launch(a.cmd, Translation.tr("Couldn't open it"));
         root.dismiss();
     }
@@ -322,10 +330,14 @@ Singleton {
             accent: (n?.urgency ?? 1) >= 2 ? "error" : "secondary", icon: "notifications", shape: 4,
             title: n?.summary || n?.appName || Translation.tr("Notification"),
             source: n?.summary && n?.appName !== n?.summary ? (n?.appName ?? "") : "", // who sent it, beside the title
-            subtitle: body, wide: true });
+            subtitle: body, wide: true, from: n?.notificationId });
     }
     Connections {
         target: Notifications
+        function onWithdrawn(id) { // a call that has ended, a message read on the phone
+            root.queue = root.queue.filter(e => e.kind !== "notification" || e.from !== id);
+            if (root.current?.kind === "notification" && root.current.from === id) root.dismiss();
+        }
         function onNotify(n) {
             if (n?.held) return; // onAwaySummary
             if (root.starting) { if (n && !n.isTransient) root.early = [...root.early, n.notificationId]; }
@@ -360,14 +372,16 @@ Singleton {
     function prettyName(f) { return f.replace(/\.(crdownload|part)$/, "").replace(/^(Unconfirmed \d+|\.com\.google\.Chrome\..*)$/, Translation.tr("file")); }
     Process {
         id: dlWatch
+        property bool left: false // the folder was deleted or renamed: not made again at once, a link may take its place
         running: true
         // setpriv: the watcher ends with the shell, also when the shell is killed or crashes
-        command: ["bash", "-c", 'mkdir -p "$1"; exec setpriv --pdeathsig TERM inotifywait -m -q -e create -e moved_to -e moved_from -e delete --format "%e|%f" "$1"', "dl", root.downloadsDir]
+        command: ["bash", "-c", '[ -n "$2" ] || mkdir -p "$1"; exec setpriv --pdeathsig TERM inotifywait -m -q -e create -e moved_to -e moved_from -e delete -e delete_self -e move_self --format "%e|%f" "$1"', "dl", root.downloadsDir, dlWatch.left ? "left" : ""]
         stdout: SplitParser {
             onRead: line => {
                 const i = line.indexOf("|");
                 if (i < 0) return;
                 const ev = line.slice(0, i), f = line.slice(i + 1);
+                if (/^(DELETE|MOVE)_SELF/.test(ev)) { dlWatch.left = true; dlWatch.running = false; return; } // it would go on watching the old one
                 const d = Object.assign({}, root.activeDownloads);
                 if (root.isTemp(f)) {
                     if (ev.startsWith("CREATE") || ev.startsWith("MOVED_TO")) d[f] = true;
@@ -387,6 +401,7 @@ Singleton {
     }
     Timer { id: dlRestart; interval: 10000; onTriggered: dlWatch.running = true }
     readonly property var downloadNames: Object.keys(root.activeDownloads)
+    onDownloadNamesChanged: if (root.downloadNames.length === 0) root.plainBusy = ""
     Timer { // size ticker while something downloads
         id: dlSize
         property double bytes: 0

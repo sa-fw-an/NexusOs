@@ -294,7 +294,7 @@ Singleton {
         command: ["bash", "-c",
             `hyprctl eval 'if NXD then NXD.status("${root.statusFile}") end' >/dev/null 2>&1
              printf '{"monitors":'; hyprctl monitors all -j
-             printf ',"status":'; cat "${root.statusFile}" 2>/dev/null || printf 'null'
+             s=$(jq -c . "${root.statusFile}" 2>/dev/null); printf ',"status":%s' "\${s:-null}" # empty or half written: the displays are still read
              printf ',"saved":'; "$HOME/.local/bin/nexus-lua-state" read "${root.uiFile}"
              printf '}'`]
         onAnswered: text => {

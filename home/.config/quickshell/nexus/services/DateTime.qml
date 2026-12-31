@@ -57,6 +57,7 @@ Singleton {
     // short "5h 38m"; with days "2 d 5 h" / "2d 5h"
     // a moment ahead, in the OS time format: "14:30", "tomorrow, 08:00", "Friday, 08:00"; from a week on "Fri 22 Jan, 08:00"
     function untilText(ms) {
+        root.now; // a text on show says the day anew after midnight
         const d = new Date(ms), day = new Date(); // local calendar days
         const time = Qt.locale().toString(d, Config.options?.time.format ?? "hh:mm");
         if (d.toDateString() === day.toDateString()) return time;
@@ -99,5 +100,11 @@ Singleton {
 
         path: "/proc/uptime"
         blockAllReads: true // text() right after reload() would be the reading before it
+    }
+
+    // the first letters of a weekday; its narrow name where those are the same for most days (Arabic: the article; Chinese, Hebrew, Vietnamese: the word for "day")
+    function dayLetters(day: int, letters: int, locale: var): string {
+        const l = locale ?? Qt.locale(), cut = d => l.dayName(d, Locale.ShortFormat).slice(0, letters);
+        return [0, 1, 2, 3, 4, 5, 6].filter(d => cut(d) === cut(day)).length > 2 ? l.dayName(day, Locale.NarrowFormat) : cut(day);
     }
 }

@@ -26,6 +26,7 @@ Singleton {
     property string sunTo: ""   // sunrise, "HH:mm"
     property string from: (root.schedule === "sun" && root.sunFrom !== "") ? root.sunFrom : (Config.options?.light?.night?.from ?? "19:00")
     property string to: (root.schedule === "sun" && root.sunTo !== "") ? root.sunTo : (Config.options?.light?.night?.to ?? "06:30")
+    property bool sunAsked: false
     property int sunOffset: 0   // of the time zone the place was read for
     function updateSun() {
         if (root.schedule !== "sun" || isNaN(root.sunLat)) return;
@@ -41,7 +42,11 @@ Singleton {
         if (root.schedule === "sun" && isNaN(root.sunLat)) sunTzProc.running = true;
         root.updateSun();
     }
-    onClockHourChanged: { root.updateSun(); Qt.callLater(root.reEvaluate); } // a new day moves sunset / sunrise by a minute or two
+    onClockHourChanged: { // a new day moves sunset / sunrise by a minute or two
+        if (root.schedule === "sun") sunTzProc.running = true; // a journey from Warsaw to Madrid does not change the offset
+        root.updateSun();
+        Qt.callLater(root.reEvaluate);
+    }
     onFromChanged: Qt.callLater(root.reEvaluate)
     onToChanged: Qt.callLater(root.reEvaluate)
     Process {
@@ -51,6 +56,7 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 const c = Sun.parseTz(this.text);
+                root.sunAsked = true;
                 if (!c) return;
                 root.sunLat = c.lat;
                 root.sunLon = c.lon;
@@ -80,9 +86,29 @@ Singleton {
 
     onClockMinuteChanged: Qt.callLater(root.reEvaluate) // hour and minute change one after the other: look when both are there
     onAutomaticChanged: {
-        root.manualActive = undefined;
+        if (!root.started) return; // the settings are only being read
+        root.byHand(undefined);
         root.firstEvaluation = true;
         reEvaluate();
+    }
+    // A restart of the shell is no new schedule: a choice by hand holds. It is judged by the real times, so those come first
+    property bool started: false
+    readonly property bool allRead: Config.ready && Persistent.ready && (root.schedule !== "sun" || root.sunAsked)
+    onAllReadChanged: Qt.callLater(root.start)
+    Component.onCompleted: Qt.callLater(root.start)
+    function start() {
+        if (root.started || !root.allRead) return;
+        root.started = true;
+        const hand = Persistent.states.nightLight;
+        if (root.automatic && hand.at > 0) { root.manualActive = hand.on; root.manualActiveAt = hand.at; }
+        root.firstEvaluation = true;
+        root.reEvaluate();
+    }
+    function byHand(on) { // undefined: the schedule decides again
+        root.manualActive = on;
+        root.manualActiveAt = on === undefined ? 0 : Date.now();
+        Persistent.states.nightLight.on = on === true;
+        Persistent.states.nightLight.at = root.manualActiveAt;
     }
 
     function inBetween(t, from, to) { // `to` is the first minute without it, the same minute switchedSince() ends a choice by hand
@@ -101,12 +127,13 @@ Singleton {
         return edges.some(e => { const after = (e - then + 1440) % 1440; return after > 0 && after <= gone; });
     }
     function reEvaluate() {
+        if (!root.started) return;
         const t = clockHour * 60 + clockMinute;
         const from = fromHour * 60 + fromMinute;
         const to = toHour * 60 + toMinute;
         // a choice by hand holds until the next time the schedule switches, also when the computer slept through it
         const over = root.manualActive !== undefined && root.switchedSince(root.manualActiveAt, t, [from, to]);
-        if (over) root.manualActive = undefined;
+        if (over) root.byHand(undefined);
         root.shouldBeOn = inBetween(t, from, to);
         if (firstEvaluation || over) {
             firstEvaluation = false;
@@ -116,7 +143,7 @@ Singleton {
 
     onShouldBeOnChanged: ensureState()
     function ensureState() {
-        if (!root.automatic || root.manualActive !== undefined)
+        if (!root.started || !root.automatic || root.manualActive !== undefined)
             return;
         if (root.shouldBeOn) {
             root.enableTemperature();
@@ -204,9 +231,8 @@ hyprctl hyprsunset temperature 2>/dev/null`, "nightlight"].concat(values);
     }
 
     function toggleTemperature(active = undefined) {
-        root.manualActiveAt = Date.now();
         // from what the switch shows: after a failed "on" the next click tries "on" again
-        root.manualActive = active !== undefined ? active : !root.temperatureActive;
+        root.byHand(active !== undefined ? active : !root.temperatureActive);
         root.asked = true;
         if (root.manualActive) {
             root.enableTemperature();

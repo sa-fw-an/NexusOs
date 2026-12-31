@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.modules.common.functions
 
 /**
  * Provides some system info: distro, username.
@@ -96,6 +97,25 @@ Singleton {
             }
         }
     }
+
+    // The account picture (a file address, "" without one) and the full name. Settings can change both at any time: the
+    // number of the file is in the address, because a picture is not read again under the same one.
+    property string picture: ""
+    property string realName: ""
+    Process {
+        id: getAccount
+        running: true
+        command: ["sh", "-c", 'getent passwd "$(id -un)" | cut -d: -f5 | cut -d, -f1; for f in "$HOME/.face" "$HOME/.face.icon" "/var/lib/AccountsService/icons/$(id -un)"; do [ -s "$f" ] && { printf "%s\\n" "$f"; stat -Lc %i%Y -- "$f"; break; }; done']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const l = text.split("\n");
+                root.realName = l[0]?.trim() ?? "";
+                root.picture = l[1] ? `${FileUtils.fileUrl(l[1])}?${l[2]}` : "";
+            }
+        }
+    }
+    FileView { path: `${Quickshell.env("HOME")}/.face`; watchChanges: true; printErrors: false; onFileChanged: { reload(); getAccount.running = true; } }
+    FileView { path: "/etc/passwd"; watchChanges: true; printErrors: false; onFileChanged: { reload(); getAccount.running = true; } }
 
     Process {
         id: getDesktopEnvironment

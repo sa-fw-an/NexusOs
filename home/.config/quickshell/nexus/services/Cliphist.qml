@@ -40,7 +40,7 @@ Singleton {
         property var buffer: [] // plain JS array: push() on a list<string> property re-copies it
         property bool again: false
 
-        command: [root.cliphistBinary, "list"]
+        command: [root.cliphistBinary, "-preview-width", "2000", "list"] // 100 letters without it: the search found no word behind them
 
         stdout: SplitParser {
             onRead: (line) => {

@@ -19,7 +19,7 @@ Singleton {
     function handleFirstRun() {
         // The default wallpaper once ever, the setup once per login: it comes back at the next one when its window was only closed,
         // but not when the shell starts or reloads again in between.
-        Quickshell.execDetached(["bash", "-c", `if [ ! -e "$1" ]; then mkdir -p "\${1%/*}"; : > "$1"; "$2" "$3" & fi
+        Quickshell.execDetached(["bash", "-c", `if [ ! -e "$1" ]; then mkdir -p "\${1%/*}"; : > "$1"; { "$HOME/.config/nexusos/theme/first-look.sh"; "$2" "$3"; } & fi
 r="$XDG_RUNTIME_DIR/nexus-welcome-$HYPRLAND_INSTANCE_SIGNATURE"; [ ! -e "$r" ] || exit 0; : > "$r"; exec qs -p "$4"`,
             "welcome", root.firstRunFilePath.replace(/[^/]*$/, "welcome_shown"), Directories.wallpaperSwitchScriptPath, root.defaultWallpaperPath, root.welcomeQmlPath])
     }

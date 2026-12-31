@@ -140,7 +140,8 @@ Singleton {
         else root.show(name);
     }
     // ---- the panel is built once, in idle time, in the background, and stays built. Hidden, its window is unmapped
-    // and its content invisible, which stops every poll, timer and animation in it.
+    // and its content invisible, which stops every poll and timer in it. A Behavior goes on, and each start of an animation
+    // draws every window of the shell again: on values that change by themselves it needs `enabled: root.visible`.
     property bool built: false
     readonly property bool mayBuild: (Config.ready ?? false) && GlobalStates.barOpen && !GlobalStates.screenLocked && !GlobalStates.nightServer
     Timer { // after login, a reload or an unlock, once the rest has settled
@@ -255,6 +256,7 @@ Singleton {
         kind: "array"
         watch: true
         onLoaded: root.pins = JSON.parse(text()).filter(x => x && typeof x.path === "string")
+            .map(x => typeof x.name === "string" ? x : Object.assign({}, x, { name: x.path.split("/").filter(s => s !== "").pop() ?? x.path })) // written by hand
     }
     function savePins() { root.loadData(); pinsFile.setText(JSON.stringify(root.pins, null, 1)); }
     readonly property int maxPins: 24
@@ -272,7 +274,26 @@ Singleton {
         const kind = asKind ? asKind : p.endsWith(".desktop") ? "app" : /\.[A-Za-z0-9]{1,6}$/.test(name) ? "file" : "folder";
         root.pins = root.pins.concat([{ path: p, name: kind === "app" ? name.replace(/\.desktop$/, "") : name, kind: kind }]);
         root.savePins();
+        if (!asKind && kind !== "app") { if (pinKinds.running) pinKinds.again = true; else pinKinds.running = true; }
         return true;
+    }
+    Process { // the name was a guess: "Makefile" is a file and "site.com" may be a folder
+        id: pinKinds
+        property bool again: false
+        property var asked: []
+        command: ["timeout", "10", "sh", "-c", 'for p; do if [ -d "$p" ]; then echo folder; elif [ -e "$p" ]; then echo file; else echo; fi; done', "sh", ...root.pins.map(p => p.path)]
+        onStarted: pinKinds.asked = root.pins.map(p => p.path)
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const kinds = text.split("\n");
+                const now = root.pins.map(p => {
+                    const k = p.kind === "app" ? "" : kinds[pinKinds.asked.indexOf(p.path)];
+                    return k && k !== p.kind ? Object.assign({}, p, { kind: k }) : p;
+                });
+                if (now.some((p, i) => p !== root.pins[i])) { root.pins = now; root.savePins(); }
+            }
+        }
+        onExited: if (pinKinds.again) { pinKinds.again = false; Qt.callLater(() => pinKinds.running = true); }
     }
     function removePin(path) { root.loadData(); root.pins = root.pins.filter(x => x.path !== path); root.savePins(); }
     function openPin(pin) {

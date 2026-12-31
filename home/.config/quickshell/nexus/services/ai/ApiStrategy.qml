@@ -27,7 +27,7 @@ QtObject {
         }
     }
     function errorIn(data: var): string { // "" = none. Mistral has no field `error`
-        const e = data.error ?? (data.choices ? null : typeof data.message === "string" ? data.message : data.detail);
+        const e = data.error ?? (data.choices ? null : typeof data.message === "string" || data.object === "error" ? data.message : data.detail);
         return e ? `**Error**: ${typeof e === "string" ? e : e.message || JSON.stringify(e)}` : "";
     }
     function say(message: var, text: string) {
@@ -39,6 +39,9 @@ QtObject {
         isReasoning = false;
         say(message, "\n\n</think>\n\n");
     }
+    // Mistral's thinking models send a list: [{ type: "thinking", thinking: [{ text }] }, { type: "text", text }]
+    function textIn(content: var): string { return typeof content === "string" ? content : Array.isArray(content) ? content.map(c => c?.text ?? "").join("") : ""; }
+    function thoughtIn(content: var): string { return Array.isArray(content) ? content.map(c => textIn(c?.thinking)).join("") : ""; }
     function sayDelta(message: var, text: string, reasoning: string) {
         if (text) { endThinking(message); say(message, text); }
         else if (reasoning) {

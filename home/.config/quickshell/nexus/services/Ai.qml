@@ -897,7 +897,7 @@ Singleton {
         property string shellCommand: ""
         property AiMessageData message
         property string baseMessageContent: ""
-        command: ["bash", "-c", `exec 2>&1\n${shellCommand}`] // what went wrong is said on stderr
+        command: ["bash", "-c", `exec 2>&1 </dev/null\n${shellCommand}`] // what went wrong is said on stderr; nobody can answer a question on its input
         // A command that never stops talking (yes, journalctl -f) is ended: its output would fill the memory of the desktop
         readonly property int most: 200000
         property var lines: []

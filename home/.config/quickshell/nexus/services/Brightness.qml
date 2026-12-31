@@ -164,6 +164,7 @@ Singleton {
             }
         }
         readonly property Process setProc: Process {} // one per screen: a second screen's change stopped the first one's
+        readonly property Process panelProc: Process {} // one after the other: side by side an older value could arrive last
 
         onBrightnessChanged: {
             if (!monitor.ready || monitor.fromOutside) return;
@@ -247,7 +248,8 @@ Singleton {
                 monitor.wroteAt = Date.now();
                 let valuePercent = `${valuePercentNumber}%`;
                 if (valuePercentNumber == 0) valuePercent = "1"; // Prevent fully black
-                Quickshell.execDetached(["brightnessctl", "--class", "backlight", "s", valuePercent, "--quiet"]);
+                monitor.panelProc.command = ["brightnessctl", "--class", "backlight", "s", valuePercent, "--quiet"];
+                monitor.panelProc.running = true; // while it runs: once more afterwards, with the newest value
             }
         }
 
@@ -308,7 +310,8 @@ Singleton {
                 onTriggered: {
                     if (!root.antiFlashbangPipeline || !HyprlandData.screensOn) return; // nothing to see, and titles go on changing all night
                     if (screenshotProc.running) { interval = 200; restart(); return; } // it looks at the window before this one
-                    if (Date.now() - lastRun < 1000) { interval = 1000 - (Date.now() - lastRun); restart(); return; }
+                    const since = Math.abs(Date.now() - lastRun); // the clock may have been set back
+                    if (since < 1000) { interval = 1000 - since; restart(); return; }
                     lastRun = Date.now();
                     screenshotProc.running = true;
                 }

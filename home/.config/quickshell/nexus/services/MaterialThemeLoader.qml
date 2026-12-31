@@ -308,6 +308,7 @@ Singleton {
     property real sunLon: NaN
     property string timeZone: ""
     property int sunOffset: 0   // of the time zone the place was read for
+    property int sunHour: -1    // when it was read
     PersistentProperties { // a reload is no boundary: a manual toggle holds
         id: kept
         reloadableId: "nexusAutoDark"
@@ -320,7 +321,7 @@ Singleton {
         return m ? (Number(m[1]) % 24) * 60 + Number(m[2]) : -1
     }
     function fmt(d) {
-        return Qt.formatTime(d, Config.options?.time?.format ?? "hh:mm")
+        return Qt.locale().toString(d, Config.options?.time?.format ?? "hh:mm")
     }
     function scheduledDark(now) { // true / false, or null when unknown
         if (!root.autoCfg) return null
@@ -329,26 +330,46 @@ Singleton {
             if (l < 0 || d < 0 || l === d) return null
             const t = now.getHours() * 60 + now.getMinutes()
             const light = l < d ? (t >= l && t < d) : (t >= l || t < d)
-            root.autoDarkStatus = `Light from ${root.autoCfg.lightTime}, dark from ${root.autoCfg.darkTime}.`
+            root.autoDarkStatus = `Light from ${root.fmt(new Date(2000, 0, 1, 0, l))}, dark from ${root.fmt(new Date(2000, 0, 1, 0, d))}.`
             return !light
         }
         if (isNaN(root.sunLat)) return null
         const s = Sun.sunTimes(now, root.sunLat, root.sunLon)
-        if (!s) return null
+        if (!s) {
+            const up = Sun.polarDay(now, root.sunLat)
+            root.autoDarkStatus = `${up ? "The sun does not set today" : "The sun does not rise today"} (${root.timeZone.split("/").pop().replace(/_/g, " ")})`
+            return !up
+        }
         root.autoDarkStatus = `Sunrise ${root.fmt(s.sunrise)} · sunset ${root.fmt(s.sunset)} (${root.timeZone.split("/").pop().replace(/_/g, " ")})`
         return now < s.sunrise || now >= s.sunset
     }
+    function asked(mode) { // also on disk: a restart of the shell is no boundary either
+        kept.mode = mode
+        Persistent.states.autoDark.mode = mode
+        Persistent.states.autoDark.at = mode === "" ? 0 : Date.now()
+    }
+    function sameSince(ms) { // the schedule has not switched since then
+        const now = Date.now()
+        if (!(ms > 0 && ms <= now && now - ms < 86400000)) return false
+        const want = root.scheduledDark(new Date(now))
+        for (let t = ms; t < now; t += 15 * 60000) if (root.scheduledDark(new Date(t)) !== want) return false
+        return true
+    }
     function autoCheck() {
         if (!root.autoEnabled) return
-        if (!isNaN(root.sunLat) && new Date().getTimezoneOffset() !== root.sunOffset) { // on a journey: another place, then again
+        const hour = DateTime.hours // Warsaw and Madrid have the same offset, but not the same sunset: looked at once an hour, too
+        if (!isNaN(root.sunLat) && (new Date().getTimezoneOffset() !== root.sunOffset || hour !== root.sunHour)) { // on a journey: another place, then again
             root.sunOffset = new Date().getTimezoneOffset()
+            root.sunHour = hour
             tzProc.running = true
             return
         }
-        const want = root.scheduledDark(new Date())
+        if (!Persistent.ready) return
+        const before = kept.mode === "" && root.sameSince(Persistent.states.autoDark.at), want = root.scheduledDark(new Date())
         if (want === null) return
+        if (before && Persistent.states.autoDark.mode === (want ? "dark" : "light")) kept.mode = Persistent.states.autoDark.mode
         if (kept.mode !== (want ? "dark" : "light")) {
-            kept.mode = want ? "dark" : "light"
+            root.asked(want ? "dark" : "light")
             if (want !== root.effectiveDark) {
                 console.log(`[ThemeSwitch] automatic ${want ? "dark" : "light"} (${root.autoCfg.schedule})`)
                 root.setDarkMode(want)
@@ -360,13 +381,13 @@ Singleton {
             if (isNaN(root.sunLat)) tzProc.running = true
             autoStartDelay.restart()
         } else {
-            kept.mode = ""
+            root.asked("")
             root.autoDarkStatus = ""
         }
     }
     function scheduleChanged() {
         if (!Config.ready) return // it is only being read
-        kept.mode = ""
+        root.asked("")
         root.autoCheck()
     }
     Connections {
@@ -394,6 +415,7 @@ Singleton {
                     root.sunLat = place.lat
                     root.sunLon = place.lon
                     root.sunOffset = new Date().getTimezoneOffset()
+                    root.sunHour = DateTime.hours
                 }
                 root.autoCheck()
             }

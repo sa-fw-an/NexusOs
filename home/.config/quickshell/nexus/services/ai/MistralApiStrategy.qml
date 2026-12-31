@@ -53,8 +53,8 @@ ApiStrategy {
         }
 
         const delta = data.choices?.[0]?.delta;
-        if (delta?.tool_calls?.length > 0) {
-            const wanted = delta.tool_calls[0].function;
+        const wanted = delta?.tool_calls?.[0]?.function;
+        if (wanted) {
             let args = {};
             try { args = JSON.parse(wanted.arguments) ?? {}; } catch (e) {} // The arguments arrive as a JSON string
             endThinking(message);
@@ -63,7 +63,7 @@ ApiStrategy {
             message.functionCall = wanted.name;
             return { functionCall: { name: wanted.name, args: args, id: delta.tool_calls[0].id }, tokenUsage: tokensIn(data) };
         }
-        sayDelta(message, delta?.content || data.message?.content || "", delta?.reasoning || delta?.reasoning_content || "");
+        sayDelta(message, textIn(delta?.content || data.message?.content), delta?.reasoning || delta?.reasoning_content || thoughtIn(delta?.content));
         return { tokenUsage: tokensIn(data) };
     }
 

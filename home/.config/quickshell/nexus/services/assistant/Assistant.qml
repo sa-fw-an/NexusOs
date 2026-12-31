@@ -654,7 +654,12 @@ Singleton {
         root.serviceOurs = saved.ours ?? {};
         root.sessionId = saved.sessionId ?? "";
         root.title = saved.title ?? "";
-        (saved.entries ?? []).forEach(e => root.add(e.kind, e));
+        for (const e of Array.isArray(saved.entries) ? saved.entries : []) { // one damaged entry and the rest of the chat was gone
+            if (!e) continue;
+            const texts = {};
+            for (const k of ["text", "detail", "stepKind", "url", "status"]) texts[k] = typeof e[k] === "string" ? e[k] : e[k] == null ? "" : JSON.stringify(e[k]);
+            root.add(`${e.kind ?? "notice"}`, Object.assign(texts, { options: Array.isArray(e.options) ? e.options : [] }));
+        }
         if (!saved.turn) return;
         // The shell restarted in the middle of an answer. The agent has the whole chat.
         if (root.sessionId) root.add("notice", { text: Translation.tr("The desktop restarted during this answer."), action: { label: Translation.tr("Load the chat again"), reload: true } });

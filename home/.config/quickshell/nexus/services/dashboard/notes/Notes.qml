@@ -5,6 +5,7 @@ import qs.modules.common.functions
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Qt.labs.folderlistmodel
 import qs.modules.common.store
 
 // The note pad of the Dashboard's Board and of the Super+G overlay (~/.local/share/nexus/notes.md, saved while typing; DankMaterialShell NotepadStorageService)
@@ -81,6 +82,20 @@ Singleton {
                 root.reminders = l;
             }
         }
+    }
+    // set, cancelled or shown by Spotlight or the program itself, while the desktop shows the list
+    readonly property string store: `${Quickshell.env("XDG_DATA_HOME") || root.home + "/.local/share"}/nexus/reminders`
+    FolderListModel {
+        id: files
+        showDirs: false
+        nameFilters: ["*-*.json"]
+        property bool found: false
+        onCountChanged: if (files.found) root.refresh()
+    }
+    Process { // a folder that is not there yet cannot be watched
+        running: true
+        command: ["mkdir", "-p", root.store]
+        onExited: { files.folder = `file://${root.store.split("/").map(encodeURIComponent).join("/")}`; files.found = true; }
     }
     Timer { // one that is due leaves the list
         running: root.reminders.length > 0

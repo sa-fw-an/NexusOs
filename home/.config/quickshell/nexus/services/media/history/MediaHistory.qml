@@ -21,9 +21,9 @@ Singleton {
     Timer { id: counts; interval: 10000; onTriggered: root.add(root.player) }
 
     function add(p) {
-        const title = p?.trackTitle ?? "";
+        const title = StringUtils.oneLine(p?.trackTitle);
         if (title === "") return;
-        const e = { title: title, artist: p.trackArtist ?? "", app: p.identity ?? "", entry: p.desktopEntry ?? "",
+        const e = { title: title, artist: StringUtils.oneLine(p.trackArtist), app: p.identity ?? "", entry: p.desktopEntry ?? "",
             url: `${p.metadata?.["xesam:url"] ?? ""}`, at: Date.now() };
         root.list = [e].concat(root.list.filter(x => x.title !== e.title || x.artist !== e.artist)).slice(0, 30);
         root.save();

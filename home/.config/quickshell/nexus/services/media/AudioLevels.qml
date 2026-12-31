@@ -134,10 +134,17 @@ Singleton {
     }
     property bool configReady: false
     Timer { id: cavaRestart; interval: 150; onTriggered: root.restarting = false }
+    Timer {
+        id: cavaAgain
+        property int tries: 0 // without a single picture in between
+        interval: 3000
+        onTriggered: if (cava.wanted && !cava.running) { cavaAgain.tries++; root.restarting = true; cavaRestart.restart(); }
+    }
 
     Process {
         id: cava
-        running: root.configReady && (root.flowing || root.holding) && !root.silenced && !root.restarting && HyprlandData.screensOn
+        readonly property bool wanted: root.configReady && (root.flowing || root.holding) && !root.silenced && !root.restarting && HyprlandData.screensOn
+        running: cava.wanted
         readonly property bool fast: root.fullRateUsers > 0
         onFastChanged: if (running) { root.restarting = true; cavaRestart.restart(); } // pick up the other rate
         command: ["cava", "-p", `${root.cfgDir}/audio_levels_${fast ? 24 : 15}.conf`]
@@ -145,6 +152,7 @@ Singleton {
             root.silentFrames = 0;
             if (!running) { root.bars = []; root.level = 0; }
         }
+        onExited: if (cava.wanted && cavaAgain.tries < 5) cavaAgain.restart() // it ended by itself: the sound server started again, or it crashed
         stdout: SplitParser {
             onRead: data => {
                 const parts = data.split(";");
@@ -159,6 +167,7 @@ Singleton {
                 }
                 if (out.length === 0) return;
                 root.bars = out;
+                cavaAgain.tries = 0;
                 root.level = sum / out.length / 100;
                 root.frame();
                 if (sum === 0) {

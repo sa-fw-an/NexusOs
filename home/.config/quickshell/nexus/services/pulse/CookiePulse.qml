@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import qs.services.media
+import qs.modules.common
 
 /**
  * NexusOS Cookie Pulse: one shared, smoothed "bass" value so cookies can breathe with the music.
@@ -29,7 +30,7 @@ Singleton {
     function acquire() { root.consumers += 1; }
     function release() { root.consumers = Math.max(0, root.consumers - 1); }
 
-    readonly property bool active: AudioLevels.active && AudioLevels.flowing && root.consumers > 0
+    readonly property bool active: AudioLevels.active && AudioLevels.flowing && root.consumers > 0 && !Appearance.reduceMotion
     property real bass: 0
     signal frame()
 

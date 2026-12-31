@@ -45,6 +45,8 @@ Singleton {
         property bool held: false // came while nobody could see it (see `away`)
         property bool passing: false // held, and meant for a moment only (a new song): stays in the list, is not counted
         property string kind: `${notification?.hints?.category ?? ""}`
+        property bool looked: false // the pointer is on its card: the time stands still
+        onPopupChanged: if (!popup) looked = false
         property bool exiting: false // a popup timing out plays its exit before it is dropped
         property bool isTransient: notification?.hints.transient ?? false
         property string appIcon: notification?.appIcon ?? ""
@@ -71,6 +73,7 @@ Singleton {
 
         onNotificationChanged: {
             if (notification === null) {
+                if (root.list.includes(wrapper)) root.withdrawn(notificationId); // by the program, not by the user here
                 root.discardNotification(notificationId);
             }
         }
@@ -139,7 +142,7 @@ Singleton {
         const inside = from < to ? (t >= from && t < to) : (t >= from || t < to);
         if (!inside) return false;
         // overnight windows belong to the day they start (Fri 22:00 -> Sat 07:00 is a weekday night)
-        const started = (from > to && t < to) ? new Date(d.getTime() - 86400000) : d;
+        const started = (from > to && t < to) ? new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1) : d; // not 24 h: a day can have 23
         const wd = started.getDay(), weekend = wd === 0 || wd === 6;
         return c.days === "weekdays" ? !weekend : c.days === "weekends" ? weekend : true;
     }
@@ -261,11 +264,12 @@ Singleton {
     // the capsule has one line for the title and one for the text (328 px); a notice that needs more gets the full card
     TextMetrics { id: titleWidth; font.family: Appearance.font.family.main; font.pixelSize: Appearance.font.pixelSize.smallie }
     TextMetrics { id: bodyWidth; font.family: Appearance.font.family.main; font.pixelSize: Appearance.font.pixelSize.smaller }
-    // the text without its markup: only tags of the markup go ("a < b and c > d" stays), entities become their characters
+    // the text without its markup: only tags of the markup go ("a<b and c>d" stays), entities become their characters
     function bodyLines(n) {
         return (n?.body ?? "").replace(/<br\s*\/?>|<\/(p|div|li|tr|h[1-6])>/gi, "\n")
-            .replace(/<\/?(a|b|i|u|s|p|em|strong|small|big|sub|sup|span|font|div|img|center|code|tt|pre|blockquote|ul|ol|li|table|tr|td|th|h[1-6]|hr|html|body)(\s[^<>]*)?\/?>/gi, "")
-            .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;|&apos;/g, "'")
+            .replace(/<\/?(a|b|i|u|s|p|em|strong|small|big|sub|sup|span|font|div|img|center|code|tt|pre|blockquote|ul|ol|li|table|tr|td|th|h[1-6]|hr|html|body)(\s+[\w:-]+\s*=[^<>]*|\s*)\/?>/gi, "")
+            .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&apos;/g, "'")
+            .replace(/&#(?:x([0-9a-f]{1,6})|(\d{1,7}));/gi, (all, hex, dec) => { const c = hex ? parseInt(hex, 16) : parseInt(dec); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : all; }) // "&#x27;"
             .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").trim();
     }
     function plainBody(n) { return root.bodyLines(n).replace(/\s+/g, " "); }
@@ -274,9 +278,10 @@ Singleton {
         bodyWidth.text = root.plainBody(n);
         return titleWidth.advanceWidth <= 300 && bodyWidth.advanceWidth <= 316;
     }
+    property bool capsuleTaken: false // the island shows the music card or a page of its own (DynamicIsland)
     function wantsPopup(n) {
         if (!n) return false;
-        if (!GlobalStates.barOpen || Config.options.bar.vertical) return true; // no island to show the capsule
+        if (!GlobalStates.barOpen || Config.options.bar.vertical || root.capsuleTaken) return true; // no island to show the capsule
         if (!root.fitsCapsule(n)) return true;
         const acts = (n.actions ?? []).filter(a => a.identifier !== "default");
         return acts.length > 0 || (n.canReply ?? false) || ((n.image ?? "") !== "" && !(n.image ?? "").startsWith("image://icon/")) || parseInt(n.urgency ?? "1") >= 2 || (n.progress ?? -1) >= 0;
@@ -308,6 +313,7 @@ Singleton {
         root.popupList.forEach(n => n.timer?.stop());
         root.list.forEach(n => { if (n && root.waitingCards.includes(n.notificationId)) n.held = true; });
         root.waitingCards = [];
+        root.heldAgain();
     }
     // While a program shares the screen (services/ScreenShare.qml; KDE Plasma "Do not disturb while screen sharing") the
     // others in the call would read along: everything waits in the list, one line at the end says how many. Urgent ones
@@ -351,8 +357,8 @@ Singleton {
     // the shell started again in the middle of it: what was held before still counts at the end
     property var heldBefore: []
     function heldAgain() {
-        if (root.awayNow !== "shared" || root.heldBefore.length === 0) return;
-        root.awayLast = "shared";
+        if (root.awayNow === "" || root.heldBefore.length === 0) return; // (`away` may still be the old one here)
+        root.awayLast = root.awayNow;
         root.list.forEach(n => { if (n && root.heldBefore.includes(n.notificationId)) n.held = true; });
         root.heldBefore = [];
     }
@@ -438,6 +444,7 @@ Singleton {
                 root.popUp(n); // its time starts anew, or it stays now
             }
         } else if (news && !root.waitingCards.includes(n.notificationId)) {
+            root.newAgain(n);
             if (root.dark || root.holds(n)) root.keep(n);
             else if (!root.inhibitedFor(n) && !root.isMuted(n.appName) && root.wantsPopup(n)) {
                 n.timer?.destroy(); // a passing one that had the capsule only
@@ -450,12 +457,22 @@ Singleton {
         root.triggerListChange();
         root.save();
     }
+    // a chat that keeps one message for "3 new": it waits to be read again, and stands where a new one would
+    function newAgain(n) {
+        if (root.listInhibited || root.isMuted(n.appName)) return;
+        const read = !n.counted;
+        if (read) { n.counted = true; root.unread++; }
+        if (!read && Date.now() - n.time < 60000 && n.time >= root.silentSince) return;
+        n.time = Date.now();
+        root.list = [...root.list.filter(x => x !== n), n];
+    }
     function popUp(n) { // the card, and its time unless it stays (urgent, or the sender said so)
         const t = n.notification?.expireTimeout ?? -1;
         n.popup = true;
         if (t !== 0 && parseInt(n.urgency ?? "1") < 2) n.timer = notifTimerComponent.createObject(root, {
             "notificationId": n.notificationId,
             "interval": t < 0 ? (Config?.options.notifications.timeout ?? 7000) : t,
+            "running": !n.looked,
         });
     }
 
@@ -628,6 +645,7 @@ Singleton {
     signal initDone();
     signal notify(notification: var);
     signal discard(id: int);
+    signal withdrawn(id: int);
     signal timeout(id: var);
 
 	NotificationServer {
@@ -716,7 +734,7 @@ Singleton {
         root.list = []
         triggerListChange()
         root.save();
-        notifServer.trackedNotifications.values.forEach((notif) => {
+        Array.from(notifServer.trackedNotifications.values).forEach((notif) => { // a copy: each one leaves the list while it is walked
             notif.dismiss()
         })
     }
@@ -724,10 +742,12 @@ Singleton {
     // hover on a popup card pauses its timeout; leaving restarts it
     function pauseTimeout(id) {
         const n = root.list.find((notif) => notif?.notificationId === id);
+        if (n) n.looked = true;
         if (n?.timer) n.timer.stop();
     }
     function resumeTimeout(id) {
         const n = root.list.find((notif) => notif?.notificationId === id);
+        if (n) n.looked = false;
         if (n?.timer && n.popup && !root.dark && root.replyingId !== id) n.timer.restart();
     }
 
@@ -921,9 +941,10 @@ esac`, "nexus-notif", verb, n.nexusFile, Act.tool]);
             const now = Date.now();
             saved = saved.filter(n => n && (now - (n.time ?? 0)) <= root.historyMaxAgeMs).slice(-root.historyMax);
             if (saved.length !== before) saveTimer.restart();
-            root.list = saved.map((notif) => {
+            const words = v => typeof v === "string" ? v : `${v ?? ""}`; // one missing field and the whole entry was gone
+            root.list = saved.map((notif, i) => {
                 return notifComponent.createObject(root, {
-                    "notificationId": notif.notificationId,
+                    "notificationId": Number(notif.notificationId) || -2 - i, // -1 is "none"
                     // an app's own actions are meaningless once the server no longer tracks it; ours (from the hint) still work
                     "nexusFile": notif.nexusFile ?? "",
                     "nexusPage": notif.nexusPage ?? "",
@@ -932,14 +953,14 @@ esac`, "nexus-notif", verb, n.nexusFile, Act.tool]);
                     "kind": notif.kind ?? "",
                     "nexusReminder": notif.nexusReminder ?? false,
                     "nexusEvent": notif.nexusEvent ?? "",
-                    "appIcon": notif.appIcon,
-                    "appName": notif.appName,
-                    "body": notif.body,
+                    "appIcon": words(notif.appIcon),
+                    "appName": words(notif.appName),
+                    "body": words(notif.body),
                     // a picture that was sent along lived in the shell before; its number now belongs to another message's picture
-                    "image": /^image:\/\/(qsimage|qspixmap)\//.test(notif.image ?? "") ? "" : notif.image,
-                    "summary": notif.summary,
+                    "image": /^image:\/\/(qsimage|qspixmap)\//.test(notif.image ?? "") ? "" : words(notif.image),
+                    "summary": words(notif.summary),
                     "time": notif.time,
-                    "urgency": notif.urgency,
+                    "urgency": words(notif.urgency ?? "1"),
                 });
             });
             // Find largest notificationId

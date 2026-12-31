@@ -42,6 +42,12 @@ Singleton {
             !(player.dbusName?.endsWith('.mpd') && !player.dbusName.endsWith('MediaPlayer2.mpd')));
     }
 
+	// seconds, 0 for none: a stream without a length answers with its position, an endless one (live video) with 292,000 years
+	function lengthOf(player) {
+		const l = player?.lengthSupported ? player.length : 0;
+		return l > 0 && l < 1e9 ? l : 0;
+	}
+
 	// The original code by outfoxxed starts here
 	Instantiator {
 		model: Mpris.players;
@@ -72,6 +78,10 @@ Singleton {
 			}
 
 			function onPlaybackStateChanged() {
+				if (root.trackedPlayer === modelData && modelData.playbackState === MprisPlaybackState.Stopped) { // over: one that has been playing beside it says nothing now
+					const other = root.players.find(p => p.isPlaying);
+					if (other) root.trackedPlayer = other;
+				}
 				if (root.trackedPlayer !== modelData && root.isRealPlayer(modelData) && (modelData.isPlaying || !root.trackedPlayer)) root.trackedPlayer = modelData;
 			}
 		}

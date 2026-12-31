@@ -57,7 +57,8 @@ Singleton {
         return h * 60 + parseInt(m[2]);
     }
     readonly property bool isNight: root.nightAt(DateTime.hours * 60 + DateTime.minutes) // reload-safe copy of the clock, see DateTime.now
-    function nightAt(minute) { // of the day. In the far north the summer sun sets after midnight: then sunset is the smaller number
+    function nightAt(minute) { // of the day here. In the far north the summer sun sets after midnight: then sunset is the smaller number
+        minute = (minute + (root.data?.ahead ?? 0) + 2880) % 1440; // sunrise and sunset are in the time of the place
         const rise = root.minutesOf(root.data?.sunrise, 390), set = root.minutesOf(root.data?.sunset, 1080);
         return set < rise ? minute >= set && minute < rise : minute < rise || minute >= set;
     }
@@ -81,7 +82,7 @@ Singleton {
     Connections {
         target: DateTime
         function onNowChanged() {
-            if (root.hasData && !root.data.cached && Date.now() - (root.data.fetchedAt ?? 0) > root.staleAfter) root.data = Object.assign({}, root.data, { cached: true });
+            if (root.hasData && !root.data.cached && Math.abs(Date.now() - (root.data.fetchedAt ?? 0)) > root.staleAfter) root.data = Object.assign({}, root.data, { cached: true });
             // the fetch timer stands still while the computer sleeps, so the clock asks too (only when it is due)
             if (root.wanted && root.hasData && root.data.cached && !fetcher.running && !retryTimer.running) root.fetchIfDue();
         }
@@ -196,8 +197,8 @@ Singleton {
         if (!HyprlandData.screensOn) return; // asked again when the screen is on
         root.locate(Network.networkName !== "" && Network.networkName !== root.lookupNetwork);
         // after a failed try whose own retry was dropped, because nobody looked any more, it is due as well
-        // the place may have been changed while nobody looked
-        if (!root.hasData || root.data.query !== root.query || root.lastError !== "" && !retryTimer.running || Date.now() - root.lastFetch > root.fetchInterval - 5000) root.getData();
+        // the place may have been changed while nobody looked, and the clock may have been set back since
+        if (!root.hasData || root.data.query !== root.query || root.lastError !== "" && !retryTimer.running || Math.abs(Date.now() - root.lastFetch) > root.fetchInterval - 5000) root.getData();
     }
     Connections {
         target: HyprlandData
@@ -216,7 +217,7 @@ Singleton {
             if (root.data.lastRefresh) return; // a live reading won the race
             try {
                 const c = JSON.parse(text());
-                if (c && c.temp) root.data = Object.assign(c, { cached: !c.fetchedAt || Date.now() - c.fetchedAt > root.staleAfter });
+                if (c && c.temp) root.data = Object.assign(c, { cached: !c.fetchedAt || Math.abs(Date.now() - c.fetchedAt) > root.staleAfter });
                 if (c && c.temp && c.fetchedAt > 0 && c.fetchedAt <= Date.now() && c.query === root.query) root.lastFetch = Math.max(root.lastFetch, c.fetchedAt);
             } catch (e) {}
         }
@@ -244,6 +245,13 @@ Singleton {
         lastRefresh: 0,
     })
 
+    // how many minutes the clocks of the place are ahead of the ones here: the reply has the same moment in both, UTC without a date
+    function minutesAhead(now, ms) {
+        const there = /^(\d+)-(\d+)-(\d+) (.+)$/.exec(now?.localObsDateTime ?? ""), utc = root.minutesOf(now?.observation_time, -1), local = root.minutesOf(there?.[4], -1);
+        if (utc < 0 || local < 0) return 0;
+        const day = Math.round((Date.UTC(+there[1], +there[2] - 1, +there[3], 0, local) - ms) / 60000 - (local - utc)) / 1440;
+        return local - utc + 1440 * Math.round(day) + new Date(ms).getTimezoneOffset();
+    }
     function refineData(data) {
         let temp = {};
         temp.uv = data?.current?.uvIndex || 0;
@@ -283,11 +291,12 @@ Singleton {
             temp.temp += "°C";
             temp.tempFeelsLike += "°C";
         }
-        // forecast; ts = local ms of the slot ("2026-12-10" + "900" = 09:00)
+        temp.ahead = root.minutesAhead(data?.current, Date.now());
+        // forecast; ts = ms of the slot ("2026-12-10" + "900" = 09:00 there)
         const dayTs = (d, hour = 0) => { const m = /^(\d+)-(\d+)-(\d+)/.exec(d ?? ""); return m ? new Date(+m[1], +m[2] - 1, +m[3], hour).getTime() : 0; };
-        temp.hours = (data?.hours ?? []).map(h => ({ ts: dayTs(h.d, Math.floor(parseInt(h.t || "0") / 100)),
-            temp: `${root.useUSCS ? h.f : h.c}°`, code: h.code, rain: parseInt(h.r || "0") })).filter(h => h.ts > 0);
-        temp.days = (data?.days ?? []).map(d => ({ ts: dayTs(d.d), max: `${root.useUSCS ? d.maxF : d.maxC}°`,
+        temp.hours = (data?.hours ?? []).filter(h => h.c && h.f).map(h => ({ ts: dayTs(h.d, Math.floor(parseInt(h.t || "0") / 100)) - temp.ahead * 60000,
+            temp: `${root.useUSCS ? h.f : h.c}°`, code: h.code, rain: parseInt(h.r) || 0 })).filter(h => h.ts > 0);
+        temp.days = (data?.days ?? []).filter(d => d.maxC && d.maxF).map(d => ({ ts: dayTs(d.d), max: `${root.useUSCS ? d.maxF : d.maxC}°`,
             min: `${root.useUSCS ? d.minF : d.minC}°`, code: d.code, rain: d.r ?? 0 })).filter(d => d.ts > 0);
         temp.lastRefresh = DateTime.time + " · " + DateTime.date; // the "·" used everywhere
         temp.cached = false;
@@ -381,8 +390,8 @@ Singleton {
         // only take the current weather, location, astronomy data
         // plus the 3-hourly slots of today + tomorrow and the 3-day outlook (same j1 reply, no extra fetch)
         command += "jq '{current: .current_condition[0], location: .nearest_area[0], astronomy: .weather[0].astronomy[0], "
-            + "hours: [.weather[0:2][] | .date as $d | .hourly[] | {d: $d, t: .time, c: .tempC, f: .tempF, code: .weatherCode, r: .chanceofrain}], "
-            + "days: [.weather[] | {d: .date, maxC: .maxtempC, minC: .mintempC, maxF: .maxtempF, minF: .mintempF, code: .hourly[4].weatherCode, r: ([.hourly[].chanceofrain | tonumber] | max)}]}'";
+            + "hours: [.weather[0:2][]? | .date as $d | .hourly[]? | {d: $d, t: .time, c: .tempC, f: .tempF, code: .weatherCode, r: .chanceofrain}], "
+            + "days: [.weather[]? | {d: .date, maxC: .maxtempC, minC: .mintempC, maxF: .maxtempF, minF: .mintempF, code: .hourly[4].weatherCode, r: ([.hourly[]?.chanceofrain | tonumber?] | max)}]}'";
         root.sentQuery = root.query;
         fetcher.command[2] = command;
         root.loading = true;

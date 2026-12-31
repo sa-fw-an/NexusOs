@@ -334,6 +334,8 @@ for p in glob.glob("/sys/class/input/event*/device/name"):
         id: idleFile
         path: root.idlePath
         blockLoading: true // setIdle writes every time from these, so they are read before the first change
+        watchChanges: true // and again when somebody else changed them; after our own writes below
+        onFileChanged: if (!idleWriteProc.running) reload()
         // hypridle does not run without its file, so nothing locks: the page must not say "after 5 minutes"
         onLoadFailed: error => { if (error === FileViewError.FileNotFound) root.idle = { lock: 0, blank: 0, suspend: 0, lockOnSuspend: false }; }
         onLoaded: {
@@ -391,6 +393,7 @@ for p in glob.glob("/sys/class/input/event*/device/name"):
         onExited: code => {
             if (code !== 0) Act.say(Translation.tr("The screen lock times are not in use"), Translation.tr("They couldn't be saved, or hypridle didn't start. The screen will not lock by itself."));
             root.writeIdle();
+            if (!idleWriteProc.running) idleFile.reload();
         }
     }
 
@@ -518,9 +521,10 @@ for p in glob.glob("/sys/class/input/event*/device/name"):
         path: root.filePath
         label: "input, display and shortcut settings"
         kind: "text"
+        watch: true
         check: t => { const m = t.match(/^-- @state (.*)$/m); try { return m !== null && typeof JSON.parse(m[1]) === "object"; } catch (e) { return false; } }
         beforeFlush: () => { if (writeTimer.running) stateFile.setText(root.generate()); }
-        onLoaded: root.parseState(stateFile.text())
+        onLoaded: if (!root.ready || !writeTimer.running) root.parseState(stateFile.text())
         onLoadFailed: root.parseState("")
         onSaved: root.applyFile()
     }
