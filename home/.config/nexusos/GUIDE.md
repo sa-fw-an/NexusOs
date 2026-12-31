@@ -569,7 +569,7 @@ Open Settings with <kbd>Super+I</kbd>. Type in its search box to find a single s
 | Search <!-- page: Search --> | What Spotlight searches, and the search engine for the web. |
 | Apps <!-- page: Apps --> | Which app opens what, what starts when you log in, and which apps are hidden. |
 | Screen time <!-- page: Screen time --> | How long you used your apps, and daily limits. |
-| Wi-Fi <!-- page: Wi-Fi --> | Networks, saved and hidden ones too, airplane mode and a hotspot of your own. |
+| Wi-Fi <!-- page: Wi-Fi --> | Networks, saved and hidden ones too, which ones connect by themselves, airplane mode and a hotspot of your own. |
 | Network <!-- page: Network --> | Cable, VPN and proxy. |
 | Bluetooth <!-- page: Bluetooth --> | Connect headphones, mice and other devices. |
 | Calendars <!-- page: Calendars --> | Show your online calendars on the desktop. |
@@ -589,8 +589,8 @@ Open Settings with <kbd>Super+I</kbd>. Type in its search box to find a single s
 | Recovery <!-- page: Recovery --> | Older copies of your files and of the system. |
 | About <!-- page: About --> | What is in this computer, and this guide. |
 | Users <!-- page: Users --> | Your name and password. |
-| Date & time <!-- page: Date & time --> | Time zone and how the time is written. |
-| Region & language <!-- page: Region & language --> | Language and how dates are written. |
+| Date & time <!-- page: Date & time --> | Time zone, how the time is written, and seconds in the clocks. |
+| Region & language <!-- page: Region & language --> | Every language and region, found by typing, and how dates are written. |
 | Sharing <!-- page: Sharing --> | The computer's name, remote access and sending files. |
 | Advanced <!-- page: Advanced --> | The settings file, AI features and other rare things. |
 

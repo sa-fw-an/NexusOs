@@ -6,8 +6,14 @@
 
 **New**
 - Hide apps from the app screen with a right click or <kbd>Ctrl+H</kbd> in a search; Settings › Apps shows them again
+- Every language and region out of the box, English (India) among them: Settings › Region & language finds them by typing. Region (dates, numbers, currency, paper) is a choice of its own, and there are more ways to write the date
+- Wi-Fi: "Connect automatically" for each saved network
 
 **Repaired**
+- Mission Control: a window dragged to another screen is seen there under the pointer, and glides to its place when it is dropped
+- "Show seconds" works, in the bar and in the clocks on the desktop
+- Wi-Fi without internet says so: "Connected, secured, no internet"
+- Caps Lock and Num Lock show their message at every press; the volume and brightness keys also when they are already at the end
 - The app screen shows messages, also when something failed
 - Glass Island, Night Glass and Terminal: a hidden dock comes out at the screen edge and stays while the pointer is on it
 - A mistake in `custom/keybinds.lua` no longer brings old shortcuts back

@@ -5,6 +5,11 @@ Settings live in **Settings** (Spotlight: type the page name) or, where noted, i
 
 ## New in 1.0.5 (31 December 2026)
 
+- **Languages**: all of them are there, English (India) too. **Settings › Region & language**: type a language or a country. The region for dates, numbers and currency can differ from the language.
+- **Second screen**: drag a window over in Mission Control and you see it travel there.
+- **Seconds** in the bar and the desktop clocks: **Settings › Date & time › Show seconds**.
+- **Wi-Fi** tells you when there is no internet, and **Saved networks** has a switch for connecting automatically.
+- **Caps Lock, Num Lock, volume and brightness** answer every press.
 - **Hide apps** you never open: right-click one on the app screen and choose **Hide**. Its whole name typed in Spotlight still finds it, and **Hidden apps** in **Settings › Apps** shows it again.
 - **The app screen** says what was done and what went wrong.
 - **Hidden docks** in Glass Island, Night Glass and Terminal come out at the screen edge and stay while the pointer is on them.
