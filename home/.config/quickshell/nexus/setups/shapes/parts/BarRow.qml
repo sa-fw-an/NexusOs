@@ -461,7 +461,7 @@ Item {
                     height: 26
                     radius: 13
                     color: clockArea.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary
-                    Word { id: timeText; anchors.centerIn: parent; text: DateTime.time; font.pixelSize: Appearance.cardPx(15); font.weight: Font.Bold; color: Appearance.colors.colOnPrimary }
+                    Word { id: timeText; anchors.centerIn: parent; text: DateTime.clockTime; font.features: ({ "tnum": 1 }); font.pixelSize: Appearance.cardPx(15); font.weight: Font.Bold; color: Appearance.colors.colOnPrimary }
                 }
             }
             MouseArea {

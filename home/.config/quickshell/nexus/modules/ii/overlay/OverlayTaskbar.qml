@@ -65,7 +65,7 @@ Rectangle {
         Layout.leftMargin: Appearance.spacing.s
         Layout.rightMargin: Appearance.spacing.s
 
-        text: DateTime.time
+        text: DateTime.clockTime
         color: Appearance.colors.colOnSurface
         font {
             family: Appearance.font.family.numbers

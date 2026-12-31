@@ -28,7 +28,8 @@ Item {
             id: timeText
             font.pixelSize: Appearance.font.pixelSize.large
             color: root.ink
-            text: DateTime.time
+            font.features: ({ "tnum": 1 }) // digits of one width: the clock doesn't move with the seconds
+            text: DateTime.clockTime
         }
 
         StyledText {

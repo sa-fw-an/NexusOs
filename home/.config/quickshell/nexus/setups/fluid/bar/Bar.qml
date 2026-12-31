@@ -160,10 +160,10 @@ Item {
                 spacing: 3
                 MaterialSymbol { anchors.horizontalCenter: parent.horizontalCenter; text: "calendar_month"; iconSize: 19; color: Appearance.m3colors.m3tertiary }
                 Repeater {
-                    model: 2
+                    model: DateTime.showSeconds ? 3 : 2
                     StyledText {
                         required property int index
-                        readonly property int number: index === 0 ? DateTime.hours : DateTime.minutes
+                        readonly property int number: index === 0 ? DateTime.hours : index === 1 ? DateTime.minutes : DateTime.now.getSeconds()
                         readonly property bool twelve: /ap/i.test(Config.options.time.format)
                         anchors.horizontalCenter: parent?.horizontalCenter
                         text: String(index === 0 && twelve ? number % 12 || 12 : number).padStart(2, "0")

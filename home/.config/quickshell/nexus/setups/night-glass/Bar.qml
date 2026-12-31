@@ -187,7 +187,7 @@ Scope {
                                 id: marks
                                 anchors.centerIn: parent
                                 spacing: 11
-                                Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 18; text: Network.ethernet ? "lan" : Network.wifiEnabled && Network.wifiName ? "wifi" : "wifi_off" }
+                                Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 18; text: Network.ethernet ? "lan" : Network.noInternet ? Network.materialSymbol : Network.wifiEnabled && Network.wifiName ? "wifi" : "wifi_off" }
                                 Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 18; text: controls.muted || controls.volume <= 0 ? "volume_mute" : controls.volume < 0.5 ? "volume_down" : "volume_up" }
                                 Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 18; visible: Audio.mic?.muted ?? false; text: "mic_off" }
                                 Icon { anchors.horizontalCenter: parent.horizontalCenter; size: 18; visible: BluetoothStatus.enabled; text: BluetoothStatus.connected ? "bluetooth_connected" : "bluetooth" }
@@ -230,6 +230,7 @@ Scope {
                                 spacing: -2
                                 Words { anchors.horizontalCenter: parent.horizontalCenter; figures: true; size: 17; font.weight: Font.Medium; text: (clock.parts[0] ?? "").padStart(2, "0") }
                                 Words { anchors.horizontalCenter: parent.horizontalCenter; figures: true; size: 17; color: Look.second; text: clock.parts[1] ?? "" }
+                                Words { visible: DateTime.showSeconds; anchors.horizontalCenter: parent.horizontalCenter; figures: true; size: 13; color: Look.second; text: DateTime.seconds }
                             }
                             Rectangle { // unread
                                 visible: Notifications.unread > 0

@@ -22,7 +22,7 @@ Item {
     Text {
         id: time
         anchors.centerIn: parent
-        text: DateTime.time
+        text: DateTime.clockTime
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSizeRegular
         font.weight: Font.DemiBold

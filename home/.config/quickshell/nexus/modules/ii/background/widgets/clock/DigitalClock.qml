@@ -16,13 +16,15 @@ ColumnLayout {
     // Time
     ClockText {
         id: timeTextTop
-        text: clockColumn.isVertical ? (/ap/i.test(Config.options.time.format) ? DateTime.time.split(":")[0] : DateTime.time.split(":")[0].padStart(2, "0")) : DateTime.time
+        text: clockColumn.isVertical ? (/ap/i.test(Config.options.time.format) ? DateTime.time.split(":")[0] : DateTime.time.split(":")[0].padStart(2, "0")) : DateTime.clockTime
+        animateChange: Config.options.background.widgets.clock.digital.animateChange && !DateTime.showSeconds // it would fade every second
         color: clockColumn.colText
         horizontalAlignment: Text.AlignHCenter
         font {
             pixelSize: Config.options.background.widgets.clock.digital.font.size
             weight: Config.options.background.widgets.clock.digital.font.weight
             family: Config.options.background.widgets.clock.digital.font.family
+            features: ({ "tnum": 1 })
             letterSpacing: Config.options.background.widgets.clock.digital.font.family === Appearance.font.family.expressive ? Appearance.font.digitSpacing(Config.options.background.widgets.clock.digital.font.size) : 0
             variableAxes: ({
                     "wdth": Config.options.background.widgets.clock.digital.font.width,
@@ -31,14 +33,15 @@ ColumnLayout {
         }
     }
 
-    Loader {
+    component LowerPair: Loader {
+        id: pair
+        property string digits
         Layout.topMargin: -40
         Layout.fillWidth: true
-        active: clockColumn.isVertical
         visible: active
         sourceComponent: ClockText {
-            id: timeTextBottom
-            text: DateTime.time.split(":")[1].split(" ")[0].padStart(2, "0")
+            text: pair.digits
+            animateChange: timeTextTop.animateChange
             color: clockColumn.colText
             horizontalAlignment: clockColumn.textHorizontalAlignment
             font {
@@ -46,10 +49,14 @@ ColumnLayout {
                 weight: timeTextTop.font.weight
                 family: timeTextTop.font.family
                 letterSpacing: timeTextTop.font.letterSpacing
+                features: timeTextTop.font.features
                 variableAxes: timeTextTop.font.variableAxes
             }
         }
     }
+
+    LowerPair { active: clockColumn.isVertical; digits: DateTime.time.split(":")[1].split(" ")[0].padStart(2, "0") }
+    LowerPair { active: clockColumn.isVertical && DateTime.showSeconds; digits: DateTime.seconds }
 
     // Date
     ClockText {

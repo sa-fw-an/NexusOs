@@ -124,7 +124,7 @@ Scope {
                     transform: slide
                     anchors.centerIn: parent
                     visible: !win.event
-                    say: Tui.say(Qt.locale().toString(DateTime.now, "ddd d MMM")) + "  " + DateTime.time.toLowerCase()
+                    say: Tui.say(Qt.locale().toString(DateTime.now, "ddd d MMM")) + "  " + DateTime.clockTime.toLowerCase()
                     tone: Tui.fg
                     name: Translation.tr("Dashboard")
                     onPressed: Dashboard.toggle(win.output)
@@ -183,7 +183,7 @@ Scope {
                         onPressedRight: MprisController.togglePlaying()
                     }
                     Sep { id: afterPlaying; visible: playing.visible }
-                    Do { anchors.verticalCenter: parent.verticalCenter; boxed: false; say: "net " + (Network.ethernet ? "eth" : Network.wifiEnabled && Network.wifiName ? (Network.wifiName.length > 12 ? Network.wifiName.slice(0, 11) + "\u2026" : Network.wifiName) : Tui.say(Translation.tr("Off"))); name: Translation.tr("Network"); onPressed: Dashboard.toggle(win.output) }
+                    Do { anchors.verticalCenter: parent.verticalCenter; boxed: false; say: "net " + (Network.ethernet ? "eth" : Network.wifiEnabled && Network.wifiName ? (Network.wifiName.length > 12 ? Network.wifiName.slice(0, 11) + "\u2026" : Network.wifiName) : Tui.say(Translation.tr("Off"))) + (Network.noInternet ? " " + Tui.say(Translation.tr("No internet")) : ""); name: Network.statusText; onPressed: Dashboard.toggle(win.output) }
                     Sep {}
                     Item {
                         width: vol.width + 9 * Tui.cw + 5 * Tui.cw; height: Tui.ch

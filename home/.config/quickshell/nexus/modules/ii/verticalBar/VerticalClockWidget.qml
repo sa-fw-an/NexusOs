@@ -16,7 +16,7 @@ Item {
     implicitHeight: column.implicitHeight
     implicitWidth: Appearance.sizes.verticalBarWidth
 
-    readonly property string dateTimeString: DateTime.time
+    readonly property string dateTimeString: DateTime.clockTime
     readonly property string half: { // am or pm in the user's language, "" on a 24-hour clock
         const all = root.dateTimeString.toLowerCase(), l = Qt.locale();
         const at = [l.amText, l.pmText].map(t => t.toLowerCase()).filter(t => t !== "").map(t => [all.indexOf(t), t.length]).find(x => x[0] >= 0);

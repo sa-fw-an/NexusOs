@@ -18,7 +18,8 @@ DeskWidget {
         const h = now.getHours();
         return twelve ? `${h % 12 || 12}` : `${h}`.padStart(2, "0");
     }
-    readonly property string time: `${hh}:${Qt.formatTime(now, "mm")}`
+    readonly property string time: `${hh}:${Qt.formatTime(now, DateTime.showSeconds ? "mm:ss" : "mm")}`
+    readonly property real fit: DateTime.showSeconds ? 0.62 : 1 // eight figures where there were five
 
     cookie: Component { BigTimeShape {} }
     body: Component {
@@ -30,7 +31,7 @@ DeskWidget {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.time
                 font.family: root.look.num
-                font.pixelSize: root.small ? (root.look.ink ? 40 : 42) : root.look.ink ? 72 : 68
+                font.pixelSize: Math.round((root.small ? (root.look.ink ? 40 : 42) : root.look.ink ? 72 : 68) * root.fit)
                 font.weight: root.look.ink ? Font.Bold : Font.DemiBold
                 font.features: ({ "tnum": 1 })
                 color: root.look.fg

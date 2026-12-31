@@ -20,9 +20,9 @@ Block {
     Words {
         anchors.horizontalCenter: parent.horizontalCenter
         y: 28 * root.unit
-        text: `${String(root.twelve ? DateTime.hours % 12 || 12 : DateTime.hours).padStart(2, "0")}:${String(DateTime.minutes).padStart(2, "0")}`
+        text: `${String(root.twelve ? DateTime.hours % 12 || 12 : DateTime.hours).padStart(2, "0")}:${String(DateTime.minutes).padStart(2, "0")}${DateTime.showSeconds ? ":" + DateTime.seconds : ""}`
         color: Appearance.m3colors.m3primary
-        font { pixelSize: Math.round(200 * root.unit); weight: Font.Black }
+        font { pixelSize: Math.round((DateTime.showSeconds ? 124 : 200) * root.unit); weight: Font.Black; features: ({ "tnum": 1 }) }
         renderType: Text.QtRendering // the native glyphs of this size are rough at the edges
     }
 }

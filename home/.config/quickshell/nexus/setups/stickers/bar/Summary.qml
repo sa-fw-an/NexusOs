@@ -134,7 +134,7 @@ Item {
             spacing: 6
 
             // "9:41 PM": the half of the day stays small beside the figure
-            readonly property var parts: DateTime.time.split(" ")
+            readonly property var parts: DateTime.clockTime.split(" ")
 
             Text {
                 id: hour

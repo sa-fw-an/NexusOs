@@ -20,7 +20,7 @@ Pane {
     Column {
         anchors.centerIn: parent
         spacing: Math.round(Tui.ch / 2)
-        Big { id: figures; scale: Math.min(1, root.cols * Tui.cw / width); anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatTime(root.now, Config.options.time.format).replace(/[^0-9:]/g, "").padStart(5, "0"); size: fit(root.cols * Tui.cw, (root.rows - 2) * Tui.ch) }
+        Big { id: figures; scale: Math.min(1, root.cols * Tui.cw / width); anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatTime(root.now, DateTime.clockFormat).replace(/[^0-9:]/g, "").padStart(DateTime.showSeconds ? 8 : 5, "0"); size: fit(root.cols * Tui.cw, (root.rows - 2) * Tui.ch) }
         T { anchors.horizontalCenter: parent.horizontalCenter; text: Tui.say(Qt.locale().toString(root.now, root.cols < 24 ? "ddd d MMM" : "dddd d MMMM")); color: Tui.soft }
     }
 }

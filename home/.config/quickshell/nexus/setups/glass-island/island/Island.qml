@@ -134,7 +134,7 @@ PanelWindow {
                 Label { look: look; text: look.cap(Qt.locale().toString(DateTime.now, "ddd")); color: look.second }
                 Label { look: look; text: DateTime.now.getDate(); color: look.warm; font.weight: Font.DemiBold }
             }
-            Label { look: look; anchors.verticalCenter: parent.verticalCenter; text: DateTime.time; size: 15; font.weight: Font.Bold }
+            Label { look: look; anchors.verticalCenter: parent.verticalCenter; text: DateTime.clockTime; font.features: ({ "tnum": 1 }); size: 15; font.weight: Font.Bold }
             Rectangle { // unread
                 visible: Notifications.unread > 0
                 anchors.verticalCenter: parent.verticalCenter

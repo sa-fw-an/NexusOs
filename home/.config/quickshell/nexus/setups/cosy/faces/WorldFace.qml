@@ -44,7 +44,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.rightMargin: 4
                 spacing: -2
-                StyledText { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; text: DateTime.time; font.pixelSize: 38; font.weight: Font.Bold; font.features: ({ "tnum": 1 }); color: Appearance.colors.colPrimary }
+                StyledText { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; text: DateTime.clockTime; font.pixelSize: 38; font.weight: Font.Bold; font.features: ({ "tnum": 1 }); color: Appearance.colors.colPrimary }
                 Word { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; text: DateTime.calendarLocale.toString(DateTime.now, "dddd, d MMMM yyyy"); fontSizeMode: Text.HorizontalFit; minimumPixelSize: 13; font.pixelSize: Appearance.cardPx(13); opacity: 0.9 }
             }
             Item { Layout.fillHeight: true }

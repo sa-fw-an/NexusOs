@@ -47,6 +47,12 @@ Singleton {
         return l === "auto" || l === "" ? Qt.locale() : Qt.locale(l.replace("-", "_"));
     }
     property string time: Qt.locale().toString(root.now, Config.options?.time.format ?? "hh:mm") ?? ""
+    // for a clock on the screen: `time`, with the seconds when Settings shows them. `time` itself stays without them: it is
+    // also read aloud, saved and sent
+    readonly property bool showSeconds: Config.options?.time.secondPrecision ?? false
+    readonly property string clockFormat: { const f = Config.options?.time.format ?? "hh:mm"; return root.showSeconds ? f.replace("mm", "mm:ss") : f; }
+    readonly property string clockTime: Qt.locale().toString(root.now, root.clockFormat)
+    readonly property string seconds: String(root.now.getSeconds()).padStart(2, "0")
     property string shortDate: Qt.locale().toString(root.now, Config.options?.time.shortDateFormat ?? "dd/MM") ?? ""
     property string date: Qt.locale().toString(root.now, Config.options?.time.dateWithYearFormat ?? "dd/MM/yyyy") ?? ""
     property string longDate: Qt.locale().toString(root.now, Config.options?.time.dateFormat ?? "dddd, dd/MM") ?? ""
