@@ -26,7 +26,7 @@ declare -A C=([plugins]=yes [bluetooth]=yes [extra_apps]=yes [cjk_fonts]=yes [gt
 declare -A TXT=(
     [plugins]="Window title bars and drag-to-edge snapping (compiled here)"
     [bluetooth]="Bluetooth"
-    [extra_apps]="More apps: text editor, picture, document and video viewer, file previews, screen reader"
+    [extra_apps]="More apps: GNOME apps (text, films, pictures, documents, calculator, clocks, calendar, scanner, disks), file previews, screen reader"
     [cjk_fonts]="Chinese, Japanese and Korean fonts"
     [gtk_look]="Use the NexusOS theme, icons and font in GTK apps (changes GNOME too)"
     [wallpapers]="A wallpaper for each desktop setup (more later in Settings > Wallpaper > Get more)")
