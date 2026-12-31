@@ -19,6 +19,10 @@ lua_syntax() { local c; c=$(command -v luac || command -v luac5.4) || { echo "lu
 json_syntax() { local rc=0 f; while IFS= read -r -d '' f; do python3 -c 'import json,sys; json.load(open(sys.argv[1], encoding="utf-8"))' "$f" || { echo "$f"; rc=1; }; done < <(git ls-files -z -- '*.json'); return $rc; }
 no_secrets() { none git grep -nIE -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' -e '\b(gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,}|sk-[A-Za-z0-9_-]{32,}|gsk_[A-Za-z0-9]{40,}|AIza[A-Za-z0-9_-]{35}|AKIA[A-Z0-9]{16}|xox[bpars]-[A-Za-z0-9-]{20,})\b'; }
 no_home() { local out; out=$(git grep -nIoE '/(home|Users)/[A-Za-z][A-Za-z0-9_.-]+/' -- . ':!home/.local/share/icons' ':!tests' ':!ubuntu/tests'); [ $? -le 1 ] || return 1; ! grep -vE ':/(home|Users)/(user|ada|you|name|someone)/$' <<< "$out" | grep .; }
+every_file_listed() { # a file under home/ on none of the lists would reach nobody, without a word
+    local out; out=$(git ls-files -co --exclude-standard -- home | sed 's|^home/||' | awk 'NR == FNR { if ($0 !~ /^(#|$)/) { sub(/\/$/, ""); l[$0] = 1 }; next }
+        { p = $0; while (1) { if (p in l) next; if (!sub(/\/[^\/]*$/, "", p)) break }; print }' <(cat ubuntu/overlay/payload.txt packages/files.txt packages/repo-only.txt) -) || return 1
+    [ -z "$out" ] || { echo "on none of the lists (ubuntu/overlay/payload.txt, packages/files.txt, packages/repo-only.txt):"; echo "$out"; return 1; }; }
 
 check "shell syntax" bash_syntax
 check "python syntax" python_syntax
@@ -26,6 +30,7 @@ check "lua syntax" lua_syntax
 check "json syntax" json_syntax
 check "no keys" no_secrets
 check "no personal paths" no_home
+check "every file is on a list" every_file_listed
 check "installer: list of files" python3 ubuntu/tests/files-test.py
 check "installer: report" python3 tests/report-test.py
 bash home/.config/nexusos/tests/run.sh home/.config/quickshell || bad=1

@@ -1,3 +1,5 @@
 # made by ubuntu/make-tree.sh
 ubuntu/tree/
 ubuntu/tree.by-make-tree
+# made by Python when a script runs
+__pycache__/

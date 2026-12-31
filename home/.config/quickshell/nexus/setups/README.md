@@ -12,7 +12,7 @@ Everything else (Spotlight, Mission Control, Settings, notifications centre, sho
 
 | Key | Meaning |
 |---|---|
-| `name`, `about` | Shown in Settings > Setups. `preview.webp` next to it is its picture (960 x 540). |
+| `name`, `about` | Shown in Settings › Theme & colours. `preview.webp` next to it is its picture (960 x 540). |
 | `style`, `styleOverrides` | Base style (`scripts/colors/styles/<id>.json`) and token overrides on top (`"radius.scale": 1.2`). |
 | `config` | Values for the keys listed in `services/Setups.qml` (`configKeys`). |
 | `parts` | QML files for panels. `bar`, `dock`, `dashboard`, `notifications`, `osd` and `media` replace the usual panel; other names are additions. `scene` is an `Item` drawn on the wallpaper, under the clock and the widgets; its `clicked(x, y)` is called for a click on the desktop. |
