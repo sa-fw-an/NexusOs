@@ -33,7 +33,7 @@ It asks what you want:
 |---|---|---|
 | `plugins` | yes | window title bars, drag-to-edge snapping, minimize button in GTK apps; compiled here in a few minutes |
 | `bluetooth` | yes | the Bluetooth programs; it does not turn Bluetooth on |
-| `extra_apps` | yes | text editor, picture, document and video viewer, file previews, screen reader |
+| `extra_apps` | yes | GNOME apps (text editor, calculator, clocks, calendar, scanner, disks and more), picture, document and video viewer, file previews, screen reader |
 | `cjk_fonts` | yes | Chinese, Japanese and Korean fonts |
 | `gtk_look` | yes | theme, icons and font for GTK apps; changes them in GNOME too |
 | `wallpapers` | yes | one wallpaper for each desktop setup, in `~/Pictures/Wallpapers/nexusos` |

@@ -309,6 +309,15 @@ PanelWindow {
         root.setRegion(x, y, Math.max(0, Math.min(root.regionX + root.regionWidth, root.screen.width) - x),
             Math.max(0, Math.min(root.regionY + root.regionHeight, root.screen.height) - y));
     }
+    // the keyboard alone (after GNOME Shell's screenshot.js): the arrows move the selection, with Shift they move its far corner, with Ctrl by one pixel
+    function nudge(key, modifiers) {
+        const step = modifiers & Qt.ControlModifier ? 1 : 10, W = root.screen.width, H = root.screen.height, lim = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+        const dx = (key === Qt.Key_Right) - (key === Qt.Key_Left), dy = (key === Qt.Key_Down) - (key === Qt.Key_Up);
+        const x = root.regionX, y = root.regionY, w = root.regionWidth, h = root.regionHeight;
+        if (modifiers & Qt.ShiftModifier) root.setRegion(x, y, lim(w + dx * step, 10, W - x), lim(h + dy * step, 10, H - y));
+        else root.setRegion(lim(x + dx * step, 0, W - w), lim(y + dy * step, 0, H - h), w, h);
+    }
+    function selectMiddle() { root.setRegion(Math.round(root.screen.width / 4), Math.round(root.screen.height / 4), Math.round(root.screen.width / 2), Math.round(root.screen.height / 2)); }
     function selectScreen() { root.regionX = 0; root.regionY = 0; root.regionWidth = root.screen.width; root.regionHeight = root.screen.height; }
     function selectWindow() {
         // the window under the middle of the selection (or under the pointer)
@@ -430,8 +439,14 @@ PanelWindow {
         Keys.onPressed: (event) => { // Esc to close
             if (event.key === Qt.Key_Escape) {
                 root.dismiss();
+            } else if (root.phase === RegionSelection.Phase.Select && root.isShot && !root.dragging) {
+                if ([Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down, Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key)) root.selectMiddle();
+                else if (event.key === Qt.Key_W) root.selectWindow();
+                else if (event.key === Qt.Key_F) root.selectScreen();
+                if (root.hasRegion) root.phase = RegionSelection.Phase.Review;
             } else if (root.phase === RegionSelection.Phase.Review) {
-                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.act(root.primaryKind);
+                if ([Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(event.key)) root.nudge(event.key, event.modifiers);
+                else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.act(root.primaryKind);
                 else if (event.key === Qt.Key_C && (event.modifiers & Qt.ControlModifier)) root.act("copy");
                 else if (event.key === Qt.Key_S && (event.modifiers & Qt.ControlModifier)) root.act("save");
                 else if (event.key === Qt.Key_E) root.act("edit");
@@ -790,7 +805,7 @@ PanelWindow {
                     : circle ? Translation.tr("Draw around a picture to look it up with Google Lens") : Translation.tr("Drag over a picture to look it up with Google Lens")
                 text: [purpose, root.enableWindowRegions ? Translation.tr("click a window") : "",
                     root.isShot ? (root.enableWindowRegions ? Translation.tr("click anywhere else for the whole screen") : Translation.tr("click for the whole screen")) : "",
-                    Translation.tr("Esc cancels")].filter(t => t !== "").join("  ·  ")
+                    root.isShot ? Translation.tr("or use the arrow keys") : "", Translation.tr("Esc cancels")].filter(t => t !== "").join("  ·  ")
                 font.pixelSize: Appearance.font.pixelSize.smallie
                 color: Appearance.m3colors.m3onSurface
             }

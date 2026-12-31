@@ -5,6 +5,12 @@
 ## Unreleased
 
 - **Mix your own setup:** take the bar, Dashboard, Dock, widgets, lock screen and style from different setups, see it at once, and save it under your own name (Settings › Theme & colours).
+- **Breaks and bedtime:** reminders to rest your eyes, to move and to go to bed (Settings › Screen time). A break you take by yourself counts.
+- **GNOME's apps:** Video Player for films, and Calculator, Clocks, Calendar, Document Scanner, Disk Usage, Disks and (on Arch) Pika Backup come with a new installation. Several films at once and music still play in mpv.
+- Screenshot of an area with the keyboard alone: arrows, Shift and Ctrl with arrows, Enter
+- The touchpad can go off while a mouse is connected (Settings › Mouse & touchpad)
+- A colour profile (ICC) for each screen (Settings › Displays)
+- DNS servers and search domains for a Wi-Fi network (Settings › Wi-Fi, the network you are in)
 
 ## 1.0.5 (31 December 2026)
 

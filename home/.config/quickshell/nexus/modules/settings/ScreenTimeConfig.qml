@@ -7,6 +7,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.settings.components
+import qs.modules.settings.components.time
 import qs.modules.settings.screenTime
 
 SettingsPage {
@@ -111,6 +112,54 @@ SettingsPage {
                     label: Translation.tr("Count again")
                     onClicked: ScreenTime.include(excludedRow.modelData)
                 }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: Translation.tr("Breaks")
+        description: Translation.tr("A few seconds without the keyboard and the mouse count as a break, so nothing disturbs you when you have just had one.")
+        CfgSwitch {
+            title: Translation.tr("Rest your eyes")
+            subtitle: Translation.tr("Every 20 minutes, look away from the screen for 20 seconds.")
+            path: "breaks.eyes"
+        }
+        CfgSwitch {
+            title: Translation.tr("Move")
+            subtitle: Translation.tr("Get up now and then.")
+            path: "breaks.move"
+        }
+        CfgCombo {
+            visible: Config.options.breaks.move
+            title: Translation.tr("Move every")
+            path: "breaks.moveEvery"
+            options: [20, 30, 45, 60, 90].map(n => ({ label: Translation.tr("%1 min").arg(n), value: n }))
+        }
+        CfgCombo {
+            visible: Config.options.breaks.move
+            title: Translation.tr("For")
+            path: "breaks.moveLength"
+            options: [2, 3, 5, 10, 15].map(n => ({ label: Translation.tr("%1 min").arg(n), value: n }))
+        }
+        CfgSwitch {
+            visible: Config.options.breaks.eyes || Config.options.breaks.move
+            title: Translation.tr("Play a sound when a break is over")
+            path: "breaks.sound"
+        }
+    }
+
+    SettingsGroup {
+        title: Translation.tr("Bedtime")
+        CfgSwitch {
+            title: Translation.tr("Remind me to go to bed")
+            path: "breaks.bed"
+        }
+        SettingsRow {
+            visible: Config.options.breaks.bed
+            title: Translation.tr("At")
+            TimeField {
+                value: Config.options.breaks.bedTime
+                onCommitted: v => Config.options.breaks.bedTime = v
             }
         }
     }

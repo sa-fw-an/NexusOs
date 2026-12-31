@@ -13,6 +13,9 @@ Singleton {
         if (summary.length === 0) return defaultType;
 
         const keywordsToTypes = {
+            'your eyes': 'visibility',
+            'to move': 'directions_walk',
+            'for bed': 'bedtime',
             'reboot': 'restart_alt',
             'record': 'screen_record',
             'battery': 'power',

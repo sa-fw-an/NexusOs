@@ -3646,6 +3646,123 @@
  },
  {
   "page": "Screen time",
+  "group": "Breaks",
+  "label": "Rest your eyes",
+  "description": "Every 20 minutes, look away from the screen for 20 seconds.",
+  "keywords": [
+   "away",
+   "breaks",
+   "display",
+   "every",
+   "eyes",
+   "for",
+   "from",
+   "look",
+   "minutes",
+   "monitor",
+   "rest",
+   "screen",
+   "seconds",
+   "the",
+   "time",
+   "your"
+  ]
+ },
+ {
+  "page": "Screen time",
+  "group": "Breaks",
+  "label": "Move",
+  "description": "Get up now and then.",
+  "keywords": [
+   "and",
+   "breaks",
+   "display",
+   "get",
+   "monitor",
+   "move",
+   "now",
+   "screen",
+   "then",
+   "time"
+  ]
+ },
+ {
+  "page": "Screen time",
+  "group": "Breaks",
+  "label": "Move every",
+  "description": "",
+  "keywords": [
+   "breaks",
+   "display",
+   "every",
+   "monitor",
+   "move",
+   "screen",
+   "time"
+  ]
+ },
+ {
+  "page": "Screen time",
+  "group": "Breaks",
+  "label": "For",
+  "description": "",
+  "keywords": [
+   "breaks",
+   "display",
+   "for",
+   "monitor",
+   "screen",
+   "time"
+  ]
+ },
+ {
+  "page": "Screen time",
+  "group": "Breaks",
+  "label": "Play a sound when a break is over",
+  "description": "",
+  "keywords": [
+   "break",
+   "breaks",
+   "display",
+   "monitor",
+   "over",
+   "play",
+   "screen",
+   "sound",
+   "time",
+   "when"
+  ]
+ },
+ {
+  "page": "Screen time",
+  "group": "Bedtime",
+  "label": "Remind me to go to bed",
+  "description": "",
+  "keywords": [
+   "bed",
+   "bedtime",
+   "display",
+   "monitor",
+   "remind",
+   "screen",
+   "time"
+  ]
+ },
+ {
+  "page": "Screen time",
+  "group": "Bedtime",
+  "label": "At",
+  "description": "",
+  "keywords": [
+   "bedtime",
+   "display",
+   "monitor",
+   "screen",
+   "time"
+  ]
+ },
+ {
+  "page": "Screen time",
   "group": "What is kept",
   "label": "Keep screen time for",
   "description": "Older days are deleted by themselves.",
@@ -5163,6 +5280,28 @@
    "trackpad",
    "type",
    "typing",
+   "while",
+   "you"
+  ]
+ },
+ {
+  "page": "Mouse & touchpad",
+  "group": "Touchpad",
+  "label": "Off while a mouse is connected",
+  "description": "The touchpad comes back when you unplug the mouse.",
+  "keywords": [
+   "back",
+   "comes",
+   "connected",
+   "cursor",
+   "mouse",
+   "off",
+   "pointer",
+   "the",
+   "touchpad",
+   "trackpad",
+   "unplug",
+   "when",
    "while",
    "you"
   ]

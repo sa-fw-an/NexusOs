@@ -20,8 +20,8 @@ a shell written in QML for [Quickshell](https://quickshell.org), and an installe
 
 ## What it includes
 
-- Nine complete desktop setups to switch between: the standard one and eight others, each with its own bar, widgets, lock screen and wallpaper; save your own and share them as a file
-- Your calendars in the dashboard, the clock and the widgets (Google, Outlook, iCloud and others, by link), and screen time for each app, kept on your computer only
+- Nine complete desktop setups to switch between: the standard one and eight others, each with its own bar, widgets, lock screen and wallpaper; mix your own from their parts, and share it as a file
+- Your calendars in the dashboard, the clock and the widgets (Google, Outlook, iCloud and others, by link), and screen time with reminders for breaks and bedtime, kept on your computer only
 - Bar with a dynamic island, dock, dashboard, notifications, lock screen, session menu and on-screen keyboard
 - Spotlight: apps, files, open windows, clipboard history, emoji, calculator and your own commands
 - Mission Control, Alt+Tab, snap layouts and window title bars (small Hyprland plugins)
@@ -32,6 +32,7 @@ a shell written in QML for [Quickshell](https://quickshell.org), and an installe
 - A guide book with a search box for every feature and shortcut
 - A Settings app for displays, sound, Wi-Fi, Bluetooth, printers, power, touchpad gestures, shortcuts, theme and accessibility
 - Colours from the wallpaper or from a preset, in the shell and in GTK, Qt and terminal apps, light and dark
+- GNOME's apps for the everyday things: files, text, films, pictures, documents, calculator, clocks, calendar, scanner, disks
 - Desktop widgets, screenshots, screen recording and text recognition
 
 ## Requirements

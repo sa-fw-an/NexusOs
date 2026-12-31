@@ -602,6 +602,16 @@ Singleton {
                 }
             }
 
+            property JsonObject breaks: JsonObject { // services/Breaks.qml
+                property bool eyes: false
+                property bool move: false
+                property int moveEvery: 30 // minutes
+                property int moveLength: 5
+                property bool sound: true
+                property bool bed: false
+                property string bedTime: "22:30" // HH:mm
+            }
+
             property JsonObject screenRecord: JsonObject {
                 property string savePath: Directories.videos.replace("file://","") // strip "file://"
             }
@@ -621,6 +631,10 @@ Singleton {
                 property bool battery: false
                 property bool pomodoro: false
                 property string theme: "freedesktop"
+            }
+
+            property JsonObject touchpad: JsonObject {
+                property bool offWithMouse: false // services/TouchpadGuard.qml
             }
 
             property JsonObject time: JsonObject {

@@ -204,6 +204,7 @@ SettingsPage {
             else if (o.enabled) {
                 out[o.key] = { mode: o.mode, scale: Math.round(o.scale * 10000) / 10000, transform: o.transform };
                 if (o.vrrCapable) out[o.key].vrr = o.vrr ? 1 : 0;
+                if (s?.icc) out[o.key].icc = s.icc; // the compositor does not tell it
             }
         }
         return out;
@@ -1027,6 +1028,11 @@ SettingsPage {
             subtitle: Translation.tr("Matches the refresh rate to games and video for smoother motion.")
             checked: page.sel?.vrr ?? false
             onToggled: v => page.tryChange({ vrr: v ? 1 : 0 })
+        }
+        ColourProfileRow {
+            visible: page.showSel && !(page.sel?.virtual ?? true)
+            current: page.saved.monitors?.[page.sel?.key ?? ""]?.icc ?? ""
+            onSelected: path => page.tryChange({ icc: path })
         }
         SettingsRow {
             visible: page.showSel

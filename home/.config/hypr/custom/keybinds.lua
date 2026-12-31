@@ -48,17 +48,21 @@ hl.bind("XF86PowerOff", hl.dsp.exec_cmd("qs -c nexus ipc call TEST_ALIVE || pkil
 -- the laptop Fn keys the kernel reports but nothing handled: Fn+F7 touchpad on/off
 -- (GNOME/KDE behaviour, with a short notice) and the display-switch key = SUPER+P (Windows Fn+F5).
 NX_TOUCHPAD = NX_TOUCHPAD or { on = true }
-local function nx_touchpad(state)
-    if state == nil then state = not NX_TOUCHPAD.on end
-    local said = "No touchpad found"
+function NX_TOUCHPAD.set(state) -- also from the shell (services/TouchpadGuard.qml); true when there is one
+    local found = false
     for _, d in ipairs(hl.get_devices() or {}) do
         local n = d.name or ""
         local l = n:lower()
         if l:match("touchpad") or l:match("trackpad") or l:match("glidepoint") or l:match("bcm5974") then -- ALPS, older MacBooks
             hl.device({ name = n, enabled = state })
-            NX_TOUCHPAD.on, said = state, state and "Touchpad on" or "Touchpad off"
+            NX_TOUCHPAD.on, found = state, true
         end
     end
+    return found
+end
+local function nx_touchpad(state)
+    if state == nil then state = not NX_TOUCHPAD.on end
+    local said = not NX_TOUCHPAD.set(state) and "No touchpad found" or state and "Touchpad on" or "Touchpad off"
     hl.dispatch(hl.dsp.exec_cmd("notify-send -a System -i input-touchpad -t 1500 -h int:transient:1 "
         .. "-h string:x-canonical-private-synchronous:nexus-touchpad '" .. said .. "'"))
 end

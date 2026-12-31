@@ -552,6 +552,7 @@ mapfile -t ids < <(nmcli -t -f UUID,TYPE connection show | sed -n 's/:802-11-wir
 
     SettingsDialog {
         id: detailsDialog
+        readonly property var profile: page.saved.find(s => s.active) ?? null
         property string ssid: ""
         property var details: ({})
         function show(s) {
@@ -611,12 +612,16 @@ mapfile -t ids < <(nmcli -t -f UUID,TYPE connection show | sed -n 's/:802-11-wir
             }
         }
         SettingsSwitchRow {
-            readonly property var profile: page.saved.find(s => s.active) ?? null
-            visible: !!profile
+            visible: detailsDialog.profile !== null
             title: Translation.tr("Connect automatically")
             subtitle: Translation.tr("Joins this network by itself when it is near.")
-            checked: profile?.auto ?? false
-            onToggled: v => page.setAuto(profile, v)
+            checked: detailsDialog.profile?.auto ?? false
+            onToggled: v => page.setAuto(detailsDialog.profile, v)
+        }
+        DnsRows {
+            visible: detailsDialog.profile !== null
+            profile: detailsDialog.visible ? detailsDialog.profile?.uuid ?? "" : ""
+            device: page.wifiDevice
         }
         buttons: [
             SettingsButton {

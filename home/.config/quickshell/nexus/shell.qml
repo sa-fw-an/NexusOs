@@ -57,6 +57,8 @@ ShellRoot {
         PolkitService.load() // before a reload ends the old shell: open password questions go over to the new one
         BluetoothSearch.load()
         ScreenTime.load()
+        Breaks.load()
+        TouchpadGuard.load()
         CalendarEvents.load()
         Cosy.Countdown.look() // one that was started rings in every setup
     }

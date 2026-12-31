@@ -24,6 +24,15 @@ NXD = {
 local UI_FILE = HOME .. "/.config/hypr/custom/displays-ui.lua"
 local NOTIFY = HOME .. "/.config/hypr/custom/scripts/display-connected.sh"
 
+-- The colour profile of a display. Hyprland keeps the old one when a rule names none, so after one was in use "none" is plain sRGB
+-- until the next start. A file that is gone counts as none.
+local iccs, SRGB = {}, "/usr/share/color/icc/colord/sRGB.icc"
+function NXD.icc(key, path)
+    local function there(p) local f = p and p ~= "" and io.open(p); if f then f:close() end; return f and p or nil end
+    local use = there(path)
+    if use then iccs[key] = true end
+    return use or iccs[key] and there(SRGB) or nil
+end
 function NXD.is_internal(name)
     return name:match("^eDP") ~= nil or name:match("^LVDS") ~= nil or name:match("^DSI") ~= nil
 end
@@ -115,6 +124,7 @@ function NXD.plan(list, opts)
                 scale = s.scale or default_scale(e),
                 transform = s.transform or 0,
                 vrr = s.vrr,
+                icc = NXD.icc(e.key, s.icc),
                 position = p and string.format("%dx%d", math.floor(p.x or p[1] or 0), math.floor(p.y or p[2] or 0)) or "auto",
                 mirror = "",
                 disabled = false,
@@ -153,6 +163,7 @@ function NXD.plan(list, opts)
                 scale = s.scale or default_scale(e),
                 transform = s.transform or 0,
                 vrr = s.vrr,
+                icc = NXD.icc(e.key, s.icc),
                 mirror = "",
                 disabled = false,
             }
@@ -456,7 +467,7 @@ end
 for key, s in pairs(NXD.state.monitors or {}) do
     if key:find(" ") then -- a description, not a connector name
         pcall(hl.monitor, { output = "desc:" .. key, mode = s.mode or "preferred", position = "auto",
-            scale = s.scale or "auto", transform = s.transform or 0, vrr = s.vrr })
+            scale = s.scale or "auto", transform = s.transform or 0, vrr = s.vrr, icc = NXD.icc(key, s.icc) })
     end
 end
 do

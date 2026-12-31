@@ -116,10 +116,10 @@ KINDS = {
     "cad": dict(what="DXF drawings", offer="cad", apps=["librecad.desktop", "org.freecad.FreeCAD.desktop"], types=["image/vnd.dxf", "image/x-dxf"]),
     "blender": dict(what="Blender scenes", offer="blender", apps=["blender.desktop"], types=["application/x-blender"]),
     "font": dict(what="Fonts", offer="fonts", apps=["org.gnome.font-viewer.desktop", "org.kde.kfontview.desktop"], types=["font/ttf", "font/otf", "font/woff", "font/woff2", "font/collection", "font/sfnt", "application/x-font-ttf", "application/x-font-otf", "application/font-woff", "application/vnd.ms-opentype", "application/vnd.oasis.opendocument.formula-template"]),
-    "video": dict(what="Films", do="browser", apps=[MPV, "org.gnome.Showtime.desktop", "vlc.desktop", "io.github.celluloid_player.Celluloid.desktop"], types=[
+    "video": dict(what="Films", do="browser", apps=["org.gnome.Showtime.desktop", MPV, "vlc.desktop", "io.github.celluloid_player.Celluloid.desktop"], types=[
         "video/mp4", "video/x-matroska", "video/matroska", "video/webm", "video/quicktime", "video/x-msvideo", "video/vnd.avi", "video/avi", "video/x-ms-wmv", "video/x-ms-asf", "application/vnd.ms-asf", "video/x-flv", "video/mpeg", "video/3gpp", "video/3gpp2", "video/mp2t", "video/ogg",
         "video/x-theora+ogg", "video/x-ogm+ogg", "video/x-m4v", "application/vnd.rn-realmedia", "video/dv", "application/mxf"]),
-    "music": dict(what="Music", do="browser", apps=[MPV, "org.gnome.Decibels.desktop", "vlc.desktop"], types=[
+    "music": dict(what="Music", do="browser", apps=[MPV, "vlc.desktop", "org.gnome.Decibels.desktop"], types=[
         "audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/x-m4b", "audio/x-m4r", "audio/aac", "audio/x-hx-aac-adts", "audio/flac", "audio/x-wav", "audio/wav", "audio/vnd.wave", "audio/ogg", "audio/x-vorbis+ogg", "audio/x-opus+ogg", "audio/x-ms-wma", "audio/x-aiff", "audio/aiff", "audio/AMR", "audio/amr",
         "audio/x-ape", "audio/x-matroska", "audio/matroska", "audio/webm", "application/ogg", "audio/x-mpegurl", "audio/mpegurl", "application/vnd.apple.mpegurl", "audio/x-scpls", "application/x-cue"]),
     "midi": dict(do="say", title="NexusOS cannot play MIDI files", say="“%1” holds only the notes, and playing them needs a set of instruments. Look for the same piece as MP3.", types=["audio/midi", "audio/x-midi"]),

@@ -135,7 +135,17 @@ tmux
 ? libegl1
 ? libgles2
 ? gnome-text-editor
+? gnome-calculator
+? gnome-clocks
+? gnome-calendar
+? simple-scan
+? baobab
+? gnome-disk-utility
 ? mpv
+? showtime
+? gstreamer1.0-libav
+? gstreamer1.0-plugins-ugly
+? gstreamer1.0-plugins-bad
 ? orca
 
 [languages]

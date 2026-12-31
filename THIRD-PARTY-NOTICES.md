@@ -12,6 +12,8 @@ both GPL-3.0. The parts below come from projects under other licences, all compa
 | Parts of DankMaterialShell / dux-shell, dux-qml-common | named in CREDITS.md | MIT, Avenge Media LLC |
 | Parts of Omarchy | named in CREDITS.md | MIT, David Heinemeier Hansson |
 | Parts of Noctalia | named in CREDITS.md | MIT, noctalia-dev |
+| Break reminders | `home/.config/quickshell/nexus/services/screenTime/breaks.js`, after `js/misc/breakManager.js` of GNOME Shell | GPL-2.0-or-later, GNOME Foundation, Inc. |
+| Video Player's menu entry | `home/.local/share/applications/org.gnome.Showtime.desktop`, from Showtime | GPL-3.0-or-later, kramo |
 | fuzzysort | `home/.config/quickshell/nexus/modules/common/functions/fuzzysort.js` | MIT, Stephen Kamenar |
 | fuzzysort's queue | in the same file, after FastPriorityQueue.js | Apache 2.0, Daniel Lemire |
 | Cava shaders | `home/.config/cava/shaders/` | MIT, Karl Stavestrand; `orion_*.frag`: MIT, rezky_nightky |

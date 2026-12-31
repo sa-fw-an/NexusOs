@@ -106,6 +106,11 @@ SettingsPage {
             checked: page.hs.value("input.touchpad.disable_while_typing", true)
             onToggled: v => page.hs.set("input.touchpad.disable_while_typing", v)
         }
+        CfgSwitch {
+            title: Translation.tr("Off while a mouse is connected")
+            subtitle: Translation.tr("The touchpad comes back when you unplug the mouse.")
+            path: "touchpad.offWithMouse"
+        }
         SettingsSwitchRow {
             title: Translation.tr("Middle click emulation")
             subtitle: Translation.tr("Press the left and right buttons together for a middle click.")

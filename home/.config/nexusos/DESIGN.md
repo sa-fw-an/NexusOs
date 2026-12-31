@@ -46,23 +46,6 @@ Everything must look like a sibling of the desktop cookie clock and the lock scr
 - Colour and type exactly like the clock: primaryContainer/secondaryContainer cookies, onX text, the clock numeral font.
 - Check: a screenshot next to the cookie clock at 2x. Both must clearly belong to the same family.
 
-## Ideas (some of them are built)
-1. Cookie Pulse: every cookie on screen (clock, widgets, island art) breathes very slightly with the music bass, synchronised, only while audio plays. One shared AudioLevels value.
-2. Server Heartbeat: a tiny cookie in the bar that beats on each SSH/RDP packet burst. It flashes the accent when someone connects and turns grey if the tunnel drops. 
-3. Morph states everywhere: one shape per state, shared by island, widgets and lock: sunny = good, clover = notification, puffy = busy, pill = progress, cookie-9 = charging. You learn the meaning by shape.
-4. Clock-to-Dashboard morph: clicking the bar clock makes the desktop cookie clock fly up and become the Dashboard's clock tile (shared-element transition, like the unlock "clock flying home").
-5. Unlock bloom: after unlock, widgets arrive in a ripple outward from the fingerprint or password point (distance-based stagger).
-6. Living wallpaper grade: time-of-day tint plus a soft "breathing" vignette while music plays, paused on fullscreen.
-7. Focus mode: one key dims everything except the focused window and turns the island into a pomodoro ring; widgets fold into tiny cookies at the edge.
-8. Night server mode: when the lid is closed or after 1 a.m. idle, the RDP desktop shows a calm "server dashboard" scene (clients, temperature, uptime) instead of busy widgets. Cheap and readable.
-9. Boxed fastfetch v2: pixel NexusOS logo with box-drawn sections and colour dots in theme colours.
-10. Btop-grade Vitals graphs: dotted fine history in the clock's colours, as Vitals "Graphs" size.
-11. Gradient Beat wall: the large Beat panel's bars fall from accent into tertiary, with a soft reflection, cookie-capped bars.
-12. Quick settings tiles: filled tonal icon squares with title and subtitle, with cookie icons on active tiles.
-13. Power row: a big round tonal row (lock, logout, sleep-disabled shown as a server badge, restart, shutdown) that morphs from the power icon.
-14. Wallpaper picker in the Dashboard with a matugen scheme selector and a live preview wipe.
-15. Command palette rail: Spotlight's category rail with the current wallpaper, blurred, behind it.
-
 ## Shared files
 modules/common/Config.qml, GlobalStates.qml, Appearance.qml and keybinds.lua are used by almost everything. Change only the lines you need.
 

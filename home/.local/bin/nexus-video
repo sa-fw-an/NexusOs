@@ -1,0 +1,5 @@
+#!/bin/sh
+# nexus-video FILE... : one film opens in the Video Player (Showtime), several play one after the other in mpv.
+# Showtime 50 stands still without a window when it is given two files at once.
+[ $# -le 1 ] && command -v showtime >/dev/null && exec showtime "$@"
+exec mpv --player-operation-mode=pseudo-gui -- "$@"

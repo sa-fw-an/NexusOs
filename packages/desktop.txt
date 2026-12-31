@@ -109,10 +109,22 @@ tmux
 
 [extra_apps]
 ? gnome-text-editor
+? gnome-calculator
+? gnome-clocks
+? gnome-calendar
+? simple-scan
+? baobab
+? gnome-disk-utility
+? pika-backup
 ? loupe
 ? papers
 ? sushi
 ? mpv
+? showtime
+? gst-libav
+? gst-plugins-ugly
+? gst-plugin-va
+? gst-plugin-dav1d
 ? orca
 
 [languages]

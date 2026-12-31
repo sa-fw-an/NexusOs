@@ -32,8 +32,9 @@ Singleton {
             return path.startsWith(good) && /^config_nexusos_config\.json\.(before|day)-[\d-]+$/.test(path.slice(good.length)) ? path : "";
         }
         property bool nexusReminder: `${notification?.hints?.["x-nexus-reminder"] ?? ""}` !== "" // nexus-reminder
+        property string nexusBreak: `${notification?.hints?.["x-nexus-break"] ?? ""}` // Breaks: "eyes", "move" or "bed"
         property string nexusEvent: `${notification?.hints?.["x-nexus-event"] ?? ""}` // an event with a video call (CalendarEvents)
-        property list<var> actions: root.nexusActions(nexusFile, nexusPage, nexusReminder, nexusRestore, nexusEvent).concat((notification?.actions ?? []).map((action) => ({
+        property list<var> actions: root.nexusActions(nexusFile, nexusPage, nexusReminder, nexusRestore, nexusEvent, nexusBreak).concat((notification?.actions ?? []).map((action) => ({
             "identifier": action.identifier,
             "text": action.text,
         })))
@@ -88,6 +89,7 @@ Singleton {
             "nexusRestore": notif.nexusRestore || undefined,
             "nexusReminder": notif.nexusReminder || undefined,
             "nexusEvent": notif.nexusEvent || undefined,
+            "nexusBreak": notif.nexusBreak || undefined,
             "appIcon": notif.appIcon,
             "appName": notif.appName,
             "body": notif.body,
@@ -795,9 +797,10 @@ Singleton {
     // Caelestia plugin notifdata.cpp (GPL-3.0): the notification carries the action as a hint and the shell runs it,
     // so the sender can exit. Here the hint is only a path or a page name, and the verbs are fixed: a hint never
     // carries a command. Button set: Noctalia screenshot_service.cpp notifySaved (MIT).
-    function nexusActions(file, page, reminder, restore, event) {
+    function nexusActions(file, page, reminder, restore, event, rest) {
         const A = (id, text) => ({ "identifier": id, "text": text });
         if (reminder) return [A("nexus:done", Translation.tr("Done")), A("nexus:snooze", Translation.tr("Again in 10 min"))];
+        if (rest) return [A("nexus:later", rest === "bed" ? Translation.tr("Again in 10 min") : Translation.tr("In 3 minutes")), A("nexus:skip", rest === "bed" ? Translation.tr("Done") : Translation.tr("Skip"))];
         if (event) return [A("default", Translation.tr("Join")), A("nexus:join", Translation.tr("Join"))];
         if (restore) return [A("nexus:restore", Translation.tr("Put them back"))];
         if (file.startsWith("/")) {
@@ -813,6 +816,13 @@ Singleton {
     function runNexusAction(n, identifier) {
         if (n?.nexusReminder) {
             if (identifier === "nexus:snooze") Act.launch([`${Quickshell.env("HOME")}/.local/bin/nexus-reminder`, "add", "10", n.summary], Translation.tr("No new reminder for %1").arg(n.summary));
+            root.discardNotification(n.notificationId);
+            return true;
+        }
+        if (n?.nexusBreak) {
+            const bed = n.nexusBreak === "bed";
+            if (identifier === "nexus:later") bed ? Breaks.bedLater() : Breaks.later();
+            else if (identifier === "nexus:skip" && !bed) Breaks.skip();
             root.discardNotification(n.notificationId);
             return true;
         }
@@ -953,6 +963,7 @@ esac`, "nexus-notif", verb, n.nexusFile, Act.tool]);
                     "kind": notif.kind ?? "",
                     "nexusReminder": notif.nexusReminder ?? false,
                     "nexusEvent": notif.nexusEvent ?? "",
+                    "nexusBreak": notif.nexusBreak ?? "",
                     "appIcon": words(notif.appIcon),
                     "appName": words(notif.appName),
                     "body": words(notif.body),

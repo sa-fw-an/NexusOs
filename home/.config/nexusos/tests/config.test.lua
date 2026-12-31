@@ -128,6 +128,13 @@ ok("a second display of the same model: one message", c == 1, c)
 c = change({ screen("DP-1", "Dell U27") })
 ok("it is unplugged: no message that the other one was connected", c == 0, c)
 
+local srgb = open("/usr/share/color/icc/colord/sRGB.icc"); if srgb then srgb:close() end
+write("/screen.icc", "")
+ok("a screen without a colour profile is told nothing about one", NXD.icc("one", nil) == nil and NXD.icc("one", "") == nil, "something")
+ok("a profile that is gone counts as none", NXD.icc("one", dir .. "/gone.icc") == nil, "gone")
+ok("a profile goes to its screen", NXD.icc("one", dir .. "/screen.icc") == dir .. "/screen.icc", "not")
+ok("taken away again: plain sRGB, as the compositor would keep it", NXD.icc("one", "") == (srgb and "/usr/share/color/icc/colord/sRGB.icc" or nil) and NXD.icc("two", "") == nil, NXD.icc("one", ""))
+
 package.loaded["custom.mission"], package.loaded["custom.snap"], package.loaded["custom.lock"], package.loaded["custom.carry"] = true, true, true, true
 os.execute("mkdir -p '" .. dir .. "/bin'"); write("/bin/ollama", "")
 os.getenv = function(k) if k == "PATH" then return dir .. "/bin" end return (k == "HOME" or k == "XDG_RUNTIME_DIR") and dir or getenv(k) end
@@ -143,6 +150,8 @@ W.keys.XF86TouchpadToggle()
 ok("no touchpad: it doesn't say that it is off", not told("exec_cmd", "Touchpad off"), sent[1] and sent[1][2])
 W.get_devices, sent = { { name = "alpsps/2-alps-glidepoint" } }, {}; NX_TOUCHPAD.on = true; W.keys.XF86TouchpadToggle()
 ok("an ALPS touchpad is switched off", told("device", "glidepoint") and told("exec_cmd", "Touchpad off"), #sent)
+sent = {}
+ok("the shell switches it back without a message", NX_TOUCHPAD.set(true) and told("device", "glidepoint") and not told("exec_cmd", "Touchpad"), #sent)
 
 os.execute("rm -rf '" .. dir .. "'")
 print(failed == 0 and ("%d checks"):format(n) or ("%d of %d failed"):format(failed, n)); os.exit(failed == 0)

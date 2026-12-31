@@ -170,6 +170,7 @@ Singleton {
                 out[o.key] = { mode: `${o.width}x${o.height}@${o.refreshRate.toFixed(2)}`,
                     scale: Math.round(o.scale * 10000) / 10000, transform: o.transform };
                 if (o.vrrCapable) out[o.key].vrr = o.vrr ? 1 : 0;
+                if (s?.icc) out[o.key].icc = s.icc;
             }
         }
         return out;

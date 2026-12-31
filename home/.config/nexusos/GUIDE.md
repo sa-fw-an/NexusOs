@@ -458,6 +458,8 @@ Messages from apps show for a moment, then wait in the Dashboard. Messages of on
 ### Screen time
 **Settings › Screen time** shows how long you used each app and can tell you when a daily limit is reached. The app stays open. The numbers never leave this computer, and you can turn the counting off.
 
+The same page can remind you to rest your eyes (every 20 minutes), to move, and to go to bed. A break you take by yourself counts, *In 3 minutes* puts one off, and *Skip* leaves it out.
+
 ---
 
 ## Screenshots and screen tools <!-- icon: screenshot_region -->
@@ -465,6 +467,7 @@ Messages from apps show for a moment, then wait in the Dashboard. Messages of on
 ### Take a picture <!-- try: area, capture -->
 - <kbd>PrtSc</kbd> takes the whole screen. The file goes into **Pictures/Screenshots** and is copied as well.
 - <kbd>Super+Shift+S</kbd> lets you choose. Drag over an area, click a window, or click an empty spot for the whole screen.
+- Without the mouse: in the area screenshot, press an arrow key for a first selection. The arrows move it, with <kbd>Shift</kbd> they change its size, with <kbd>Ctrl</kbd> it goes by one pixel, and <kbd>Enter</kbd> takes the picture.
 - After that, buttons and keys say what to do with it: <kbd>Enter</kbd> takes the picture, <kbd>Ctrl+C</kbd> only copies, <kbd>Ctrl+S</kbd> saves, <kbd>E</kbd> opens it for drawing, <kbd>T</kbd> sets a timer.
 
 ### The toolbar <!-- try: capture -->
@@ -502,7 +505,7 @@ These are the ones it starts with. In **Settings › Gestures** you can give eve
 
 ### Pointer
 - Shake the pointer quickly and it grows for a moment, so you find it again. This works over remote desktop too.
-- Speed, tapping and the scroll direction are in **Settings › Mouse & touchpad**.
+- Speed, tapping and the scroll direction are in **Settings › Mouse & touchpad**. There you can also have the touchpad go off while a mouse is connected.
 
 ---
 
@@ -517,6 +520,8 @@ These are the ones it starts with. In **Settings › Gestures** you can give eve
 - The terminal editor says in its title, and before it closes, which text is not saved.
 
 ### Apps <!-- try: apps, appspage -->
+- These come with NexusOS: Files, Text Editor, Calculator, Clocks, Calendar, Video Player, a viewer for pictures and one for documents, Document Scanner, Disk Usage, Disks, a task manager and the terminal. On Arch also Pika Backup, for a copy of your files on another disk. If something is missing, Spotlight finds it and offers to install it.
+- One film opens in Video Player. Several at once, and music, play one after the other in mpv.
 - **Settings › Apps** decides which app opens web pages, pictures, music and other files, and which apps start when you log in.
 - **Hide apps you never open:** right-click one on the app screen and choose **Hide**. Its whole name typed in Spotlight still finds it, and **Hidden apps** in **Settings › Apps** shows it again.
 - If nothing can open a file, a double click tells you what it is and offers a free program for it. Nothing is installed until you agree.
@@ -570,16 +575,16 @@ Open Settings with <kbd>Super+I</kbd>. Type in its search box to find a single s
 | Notifications <!-- page: Notifications --> | Do not disturb, the lock screen, and choices for each app. |
 | Search <!-- page: Search --> | What Spotlight searches, and the search engine for the web. |
 | Apps <!-- page: Apps --> | Which app opens what, what starts when you log in, and which apps are hidden. |
-| Screen time <!-- page: Screen time --> | How long you used your apps, and daily limits. |
-| Wi-Fi <!-- page: Wi-Fi --> | Networks, saved and hidden ones too, which ones connect by themselves, airplane mode and a hotspot of your own. |
+| Screen time <!-- page: Screen time --> | How long you used your apps, daily limits, breaks and bedtime. |
+| Wi-Fi <!-- page: Wi-Fi --> | Networks, saved and hidden ones too, which ones connect by themselves, DNS servers, airplane mode and a hotspot of your own. |
 | Network <!-- page: Network --> | Cable, VPN and proxy. |
 | Bluetooth <!-- page: Bluetooth --> | Connect headphones, mice and other devices. |
 | Calendars <!-- page: Calendars --> | Show your online calendars on the desktop. |
-| Displays <!-- page: Displays --> | Screens, size of everything, brightness and night light. |
+| Displays <!-- page: Displays --> | Screens, size of everything, brightness, colour profile and night light. |
 | Sound <!-- page: Sound --> | Speakers, microphone, balance and a highest volume. The volume keys keep the balance. |
 | Printers <!-- page: Printers --> | Printers, scanning and what waits to be printed. |
 | Power <!-- page: Power --> | Battery, power mode and when the screen turns off. |
-| Mouse & touchpad <!-- page: Mouse & touchpad --> | Speed, tapping, scrolling and the main button. |
+| Mouse & touchpad <!-- page: Mouse & touchpad --> | Speed, tapping, scrolling, the main button, and the touchpad off while a mouse is there. |
 | Keyboard <!-- page: Keyboard --> | Languages, key repeat and what Caps Lock does. |
 | Gestures <!-- page: Gestures --> | What each swipe on the touchpad does. |
 | Keyboard shortcuts <!-- page: Keyboard shortcuts --> | See, change and add shortcuts. |
@@ -619,7 +624,7 @@ See and use this desktop from another computer. The program for it, `nexus-rdp`,
 ## Updates and recovery <!-- icon: healing -->
 
 ### Updates <!-- try: updates -->
-The bar shows how many updates wait. Press **Update now** in **Settings › Updates**; it asks for your password. Nothing is ever installed on its own. Keep working meanwhile, but do not switch the computer off.
+The Overview of the Dashboard shows how many updates wait. Press **Update now** in **Settings › Updates**; it asks for your password. Nothing is ever installed on its own. Keep working meanwhile, but do not switch the computer off.
 
 ### When something hangs
 - The bar, the Dock, Spotlight and the panels start again by themselves after a crash, usually within seconds.
@@ -633,7 +638,7 @@ The bar shows how many updates wait. Press **Update now** in **Settings › Upda
 - **NexusOS after a bad update of it:** `./install.sh back` in the folder you installed from. The version before returns, your own changes stay.
 - **The whole system after a bad update:** **Settings › Recovery** shows the saved states and the steps to go back. It only shows them; nothing starts by itself.
 
-These copies are on the same disk. Keep a real backup on another one.
+These copies are on the same disk. Keep a real backup on another one, for example with Pika Backup.
 
 ---
 

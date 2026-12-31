@@ -20,7 +20,7 @@ const IN = {
     hyprctl: "hyprland", hypridle: "", hyprlock: "", hyprpicker: "", hyprsunset: "", "hyprland-dialog": "hyprland-guiutils", qs: "quickshell", matugen: "matugen|=matugen",
     ffmpeg: "", ffplay: "ffmpeg", ffprobe: "ffmpeg", magick: "imagemagick", tesseract: "tesseract|tesseract-ocr", python3: "python|python3",
     pactl: "libpulse|pulseaudio-utils", paplay: "libpulse|pulseaudio-utils", "pw-play": "pipewire|pipewire-bin", "pw-cli": "pipewire|pipewire-bin", wpctl: "wireplumber",
-    inotifywait: "inotify-tools", bluetoothctl: "bluez-utils|bluez", qalc: "libqalculate|qalc", orca: "", swappy: "",
+    inotifywait: "inotify-tools", bluetoothctl: "bluez-utils|bluez", qalc: "libqalculate|qalc", orca: "", swappy: "", showtime: "", mpv: "",
     "notify-send": "libnotify|libnotify-bin", "secret-tool": "libsecret|libsecret-tools", "gnome-keyring-daemon": "gnome-keyring", "wl-copy": "wl-clipboard", "wl-paste": "wl-clipboard",
     "gtk-launch": "gtk3|libgtk-3-bin", "gtk-update-icon-cache": "gtk3|libgtk-3-bin", killall: "psmisc", pkexec: "polkit|pkexec", udisksctl: "udisks2",
     "xdg-mime": "xdg-utils", "xdg-open": "xdg-utils", "xdg-terminal-exec": "", "xdg-user-dir": "xdg-user-dirs", sushi: "sushi|gnome-sushi",

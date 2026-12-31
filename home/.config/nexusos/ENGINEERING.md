@@ -42,7 +42,7 @@ Read this together with `DESIGN.md` (look) and `CREDITS.md` (provenance).
    Assigning to a bound property **destroys the binding** silently. If a value must be set from code and also stay
    reactive, use `Binding { when: ... }`, `states`, or `Qt.binding(() => ...)`.
    Sources: Qt best practices ("Prefer declarative bindings over imperative assignments");
-   [Quickshell QML guide](https://quickshell.org/docs/v0.2.0/guide/qml-language/).
+   [Quickshell QML guide](https://quickshell.org/docs/v0.3.0/guide/qml-language/).
 6. **Keep hot bindings cheap**: a binding re-runs whenever any dependency changes, so keep loops, `JSON.parse`, regexes,
    `Array.map/filter` over big lists and string building out of bindings that change often (per-frame animation values,
    audio levels, cursor position, workspace events). Compute once in a service or a `readonly property` that depends on
@@ -56,7 +56,7 @@ Read this together with `DESIGN.md` (look) and `CREDITS.md` (provenance).
 9. **Lazy loading**: windows and popups go in a `LazyLoader` (Quickshell; `loading: true` to preload, `active` to show).
    A heavy in-window part uses a `Loader { active: ...; asynchronous: true }`. Tiny items don't get a Loader.
    Large images set `sourceSize` and `asynchronous: true`. Sources:
-   [Quickshell LazyLoader](https://quickshell.org/docs/v0.2.0/types/Quickshell/LazyLoader), Qt performance.
+   [Quickshell LazyLoader](https://quickshell.org/docs/v0.3.0/types/Quickshell/LazyLoader), Qt performance.
 10. **Services are singletons with no UI**: `pragma Singleton` and a `Singleton {}` root in `services/`, imported as
     `import qs.services`. A service polls or runs processes only while something uses it (ref-counted, like caelestia's
     `Audio`/`Players` services and the `ServiceRef` pattern). Don't poll while the screen is locked, DPMS-off or
@@ -81,7 +81,7 @@ Read this together with `DESIGN.md` (look) and `CREDITS.md` (provenance).
 17. **Format**: `qmlformat -i File.qml` with the existing `nexus/.qmlformat.ini`, **only on files you are already
     changing** (a mass reformat hides the real change).
 18. **File size**: a file over ~800 lines or ~40 functions gets split by feature into a folder of components plus a
-    service. Caelestia's launcher is 15 files and 1 640 lines; NexusOS Spotlight is not split yet.
+    service. Caelestia's launcher is 15 files and 1 640 lines.
 
 ## 3. Shell conventions (`nexus-*`, `scripts/*.sh`, hypr scripts)
 
@@ -180,8 +180,8 @@ nexus-lint --update-baseline    # accept the present counts after a cleanup
   [QML document structure / ComponentBehavior](https://doc.qt.io/qt-6/qtqml-documents-structure.html) ·
   [QML performance](https://doc.qt.io/qt-6/qtquick-performance.html) ·
   [qmllint](https://doc.qt.io/qt-6/qtqml-tooling-qmllint.html) · [qmlformat](https://doc.qt.io/qt-6/qtqml-tooling-qmlformat.html)
-- Quickshell: [QML language guide](https://quickshell.org/docs/v0.2.0/guide/qml-language/) ·
-  [LazyLoader](https://quickshell.org/docs/v0.2.0/types/Quickshell/LazyLoader)
+- Quickshell: [QML language guide](https://quickshell.org/docs/v0.3.0/guide/qml-language/) ·
+  [LazyLoader](https://quickshell.org/docs/v0.3.0/types/Quickshell/LazyLoader)
 - Shells: caelestia-dots/shell (`.qmllint.ini`, `.github/workflows/lint.yml`, `check-format.yml`,
   `scripts/qml-lint-conventions.py`) · basecamp/omarchy (`shell/.qmllint.ini`, `test/shell.d/qmllint-test.sh`) ·
   AvengeMedia/DankMaterialShell (`.pre-commit-config.yaml`: shellcheck, `no-console-in-qml`; `make lint-qml`) ·
