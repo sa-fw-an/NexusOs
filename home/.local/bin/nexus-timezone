@@ -1,0 +1,46 @@
+#!/bin/bash
+# nexus-timezone look [12]        is the clock of this place another one? Prints the zone now, the new one and the time in both, once
+#                                 for each new place; nothing when the clock is right, or when it cannot be told. 12: times with AM and PM
+# nexus-timezone set ZONE BEFORE  sets it, unless the zone is no longer BEFORE (asks for the password)
+# The place is that of the internet address, as Ubuntu's (or else Fedora's) installer finds it: they see that address and nothing else.
+# After omarchy-network-suggest-timezone (Omarchy, MIT).
+set -euo pipefail
+ASKED="${XDG_STATE_HOME:-$HOME/.local/state}/nexus/timezone-asked"
+
+# Not through a VPN: its server may stand anywhere. Asks the kernel which way the traffic goes, without sending anything
+direct() {
+    local a r dev="" type
+    for a in 1.1.1.1 2606:4700:4700::1111; do
+        r=$(ip route get "$a" 2>/dev/null) || continue
+        [[ $r =~ [[:space:]]dev[[:space:]]+([^[:space:]]+) ]] || return 1
+        [ -z "$dev" ] || [ "$dev" = "${BASH_REMATCH[1]}" ] || return 1
+        dev=${BASH_REMATCH[1]}
+    done
+    [ -n "$dev" ] || return 1
+    type=$(nmcli -g GENERAL.TYPE device show "$dev" 2>/dev/null) || return 1
+    [[ $type =~ ^(wifi|ethernet|gsm|bt)$ ]]
+}
+place() {
+    local get=(curl -fsS --proto '=https' --max-time 8 --max-filesize 20000)
+    "${get[@]}" https://geoip.ubuntu.com/lookup 2>/dev/null | sed -n 's|.*<TimeZone>\([^<]*\)</TimeZone>.*|\1|p' | grep . \
+        || "${get[@]}" https://geoip.fedoraproject.org/city 2>/dev/null | jq -er '.time_zone | strings'
+}
+now() { timedatectl show -p Timezone --value; }
+
+case "${1:-}" in
+look)
+    direct || exit 0
+    zone=$(place) || exit 0
+    [[ $zone =~ ^[A-Za-z0-9_+/-]+$ ]] && timedatectl list-timezones | grep -qxF -- "$zone" || exit 0
+    current=$(now); t=$(date +%s)
+    [ "$(TZ=$current date -d "@$t" +%z)" != "$(TZ=$zone date -d "@$t" +%z)" ] || exit 0      # another name for the same time
+    [ "$(cat "$ASKED" 2>/dev/null)" != "$current $zone" ] && direct || exit 0
+    mkdir -p "${ASKED%/*}"; echo "$current $zone" > "$ASKED"
+    f=%H:%M; [ "${2:-}" != 12 ] || f='%-I:%M %p'
+    echo "$current"; echo "$zone"; TZ=$current date -d "@$t" "+$f"; TZ=$zone date -d "@$t" "+$f" ;;
+set)
+    [ $# = 3 ] || { sed -n '2,5s/^# \{0,1\}//p' "$0"; exit 64; }
+    [ "$(now)" = "$3" ] || exit 0
+    exec timedatectl set-timezone "$2" ;;
+*) sed -n '2,5s/^# \{0,1\}//p' "$0"; exit 64 ;;
+esac

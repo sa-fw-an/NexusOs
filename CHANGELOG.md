@@ -2,6 +2,12 @@
 
 `./install.sh update` installs the newest version, `./install.sh back` returns to the one before.
 
+## Unreleased
+
+- A display that stays black after it is connected is tried again until it shows a picture, while another one is on
+- Date & time can offer the local time when you travel (off until you turn it on)
+- The installer says which step it is at, and how long a part has been running
+
 ## 1.2.0 (31 December 2026)
 
 **New**

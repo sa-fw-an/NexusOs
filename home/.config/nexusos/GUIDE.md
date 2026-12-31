@@ -599,7 +599,7 @@ Open Settings with <kbd>Super+I</kbd>. Type in its search box to find a single s
 | Recovery <!-- page: Recovery --> | Older copies of your files and of the system. |
 | About <!-- page: About --> | What is in this computer, and this guide. |
 | Users <!-- page: Users --> | Your name and password. |
-| Date & time <!-- page: Date & time --> | Time zone, how the time is written, and seconds in the clocks. |
+| Date & time <!-- page: Date & time --> | Time zone, how the time is written, and seconds in the clocks. It can offer the local time when you travel. |
 | Region & language <!-- page: Region & language --> | Every language and region, found by typing, and how dates are written. |
 | Sharing <!-- page: Sharing --> | The computer's name, remote access and sending files. |
 | Advanced <!-- page: Advanced --> | The settings file, AI features and other rare things. |

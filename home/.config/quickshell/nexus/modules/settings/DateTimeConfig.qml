@@ -55,6 +55,11 @@ SettingsPage {
             showChevron: true
             onClicked: tzDialog.open()
         }
+        CfgSwitch {
+            title: Translation.tr("Offer the local time when travelling")
+            subtitle: Translation.tr("When you join a network, a service of Ubuntu or Fedora tells the place from your internet address. You are asked before the clock changes. Not through a VPN.")
+            path: "time.offerLocal"
+        }
         SettingsRow {
             visible: page.message.length > 0
             title: page.message

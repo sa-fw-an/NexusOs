@@ -194,6 +194,7 @@ elif [ "${C[login_manager]}" = yes ]; then greetd=1
 elif [ $dry = 0 ] && [ $yes = 0 ]; then say "This computer has no login screen"; ! ask "  Install greetd, a small text login screen, and enable it?" || greetd=1; fi
 if [ $greetd = 1 ]; then for p in greetd greetd-tuigreet; do [ -z "$(pacman -T "$p" || true)" ] || missing+=("$p"); done; fi
 FONT_FILES=(MaterialSymbolsRounded.ttf ReadexPro.ttf Rubik.ttf SpaceGrotesk.ttf)
+STEPS=$((5 - 2 * dry + (${#missing[@]} > 0) + ($([ "${C[plugins]}" = yes ] && echo 1 || echo 0))))
 say "Plan"
 if [ ${#missing[@]} = 0 ]; then echo "  packages: nothing to add"
 else echo "  packages: a system update (pacman -Syu) with ${#missing[@]} to add or bring up to date: ${missing[*]}" | fold -s -w 110; fi
@@ -205,8 +206,9 @@ if [ $dry = 0 ] && [ $yes = 0 ]; then
     [ -t 0 ] || die "there is no terminal to ask on. To install without questions: --yes. Nothing was changed."
     ask "Go on?" || die "nothing was changed."
 fi
+SECONDS=0
 if [ ${#missing[@]} -gt 0 ]; then
-    say "Installing packages"
+    step "Installing packages"
     noconfirm=(); [ $yes = 0 ] || noconfirm=(--noconfirm)
     if [ $dry = 0 ]; then
         need_sudo; mkstate; save_choices      # written down first, so that a stopped install is complete here too; uninstall names only what is installed
@@ -235,7 +237,7 @@ if ! cmp -s "$D/packages/71-nexusos-touchpad.rules" /etc/udev/rules.d/71-nexusos
 fi
 
 # ------------------------------------------------------------------ files (checked and backed up before anything is written)
-say "Copying files"
+step "Copying files"
 if [ $dry = 1 ]; then echo "  would do what the plan says"
 else
     mkstate; python3 -I "$FILES" install "$TREE" "$HOME" "$STATE"
@@ -243,7 +245,7 @@ else
     save_choices
 fi
 
-say "Downloading what the repositories do not have"
+step "Downloading what the repositories do not have"
 if [ $dry = 1 ]; then echo "  would fetch ${FONT_FILES[*]} Bibata-Modern-Classic materialyoucolor"
 else
     mkdir -p "$DL"; newdir "$FONTS"; newdir "$HOME/.local/share/themes"; own "$FONTS"
@@ -252,9 +254,9 @@ else
     cursor_theme
     python_colours "$D/ubuntu/packages/python.txt" || die "the Python colour library could not be installed; run the installer again."
 fi
-if [ "${C[plugins]}" = yes ]; then say "Building the Hyprland plugins"; build_plugins; elif [ $dry = 0 ]; then drop_plugins; fi
+if [ "${C[plugins]}" = yes ]; then step "Building the Hyprland plugins"; build_plugins; elif [ $dry = 0 ]; then drop_plugins; fi
 if [ $dry = 0 ]; then
-    say "Wallpaper and colours"; first_colours 9<&-      # what goes on in the background must not hold the lock
+    step "Wallpaper and colours"; first_colours 9<&-      # what goes on in the background must not hold the lock
     [ "${C[wallpapers]}" = no ] || setup_wallpapers
     gtk_look 9<&-
     gtk3_colours 9<&-
@@ -264,7 +266,7 @@ if [ $dry = 0 ]; then
 fi
 
 # ------------------------------------------------------------------ login
-say "Logging in"
+step "Logging in"
 login_keyring() { # greetd does not open the password store (gnome-keyring) by itself: without this, apps ask for the password again after every login
     local f=/etc/pam.d/greetd
     [ -e $f ] && ! grep -q pam_gnome_keyring $f || return 0
@@ -287,8 +289,8 @@ elif [ $dry = 1 ]; then echo "  would set up the login screen greetd"
 elif login_screen && login_keyring; then echo "  The login screen greetd starts at the next boot."
 else echo "  The login screen could not be set up. Run the installer again; until then log in on a text console and run: start-hyprland"; fi
 if [ $dry = 1 ]; then say "Dry run: nothing was changed"; exit 0; fi
-say "Looking for missing parts"
+step "Looking for missing parts"
 [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || echo "  Log out and in again to use the new version everywhere."
 [ -d "/usr/lib/modules/$(uname -r)" ] || echo "  The update brought a new kernel: restart the computer before you log in."
-if doctor; then say "Done. Your own settings go in ~/.config/nexusos/my. Uninstall: $D/install.sh uninstall"
+if doctor; then say "Done in $((SECONDS / 60)) min $((SECONDS % 60)) s. Your own settings go in ~/.config/nexusos/my. Uninstall: $D/install.sh uninstall"
 else say "Installed, but the parts above are missing. Run the installer again, or: $D/install.sh doctor"; exit 2; fi

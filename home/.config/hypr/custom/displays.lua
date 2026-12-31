@@ -85,6 +85,9 @@ local function default_scale(e)
 end
 NXD.default_scale = default_scale
 
+-- on, but without a picture: no mode worked (a dock or cable that needs longer, a monitor that is still waking up)
+local function dark(m) return m.enabled ~= false and ((m.width or 0) < 1 or (m.height or 0) < 1) end
+
 local function logical_w(m)
     local w, h = m.width or 0, m.height or 0
     if (m.transform or 0) % 2 == 1 then w = h end
@@ -167,7 +170,7 @@ function NXD.plan(list, opts)
                 mirror = "",
                 disabled = false,
             }
-            local keep = have and prev[e.name] and e.m.enabled
+            local keep = have and prev[e.name] and e.m.enabled and not dark(e.m)      -- a black one has no mode to keep
             if keep then
                 r.position = string.format("%dx%d", e.m.x, e.m.y)
                 if not s.mode then r.mode = string.format("%dx%d@%.2f", e.m.width, e.m.height, e.m.refresh_rate or 60) end
@@ -278,6 +281,37 @@ local function later(ms, fn)
     hl.timer(function() pcall(fn) end, { timeout = ms, type = "oneshot" })
 end
 
+-- Hyprland tries a display that shows nothing three times, a second apart, and then leaves it black. This goes on: after 3, 6, 12 ...
+-- seconds, later once a minute. The same rule again does nothing there, so every other try asks for the fastest mode instead of the
+-- wanted one. Rules are read while a display draws: when the black one is the only one, it stays with Hyprland's own three.
+local tries, looking = 0, false
+function NXD.relight()
+    local list, black, on = NXD.connected(), {}, {}
+    for _, e in ipairs(list) do
+        if dark(e.m) then black[e.name] = true end
+        if e.m.enabled then on[e.name] = true end
+    end
+    if next(black) == nil then
+        local lit = tries > 0
+        tries = 0
+        if lit then NXD.apply({ previous = on }) end      -- the wanted mode and place
+        return
+    end
+    tries = tries + 1
+    for _, it in ipairs((NXD.plan(list, { previous = on }))) do
+        if black[it.e.name] and not it.r.disabled and it.r.mirror == "" then
+            if tries % 2 == 1 then it.r.mode = "highrr" end
+            pcall(hl.monitor, it.r)
+        end
+    end
+    NXD.look()
+end
+function NXD.look()
+    if looking then return end
+    looking = true
+    later(math.min(60, 3 * 2 ^ tries) * 1000, function() looking = false; NXD.relight() end)
+end
+
 -- Apply the saved (or given) layout to the connected displays.
 function NXD.apply(opts)
     local list = NXD.connected()
@@ -304,6 +338,7 @@ function NXD.apply(opts)
     for _, e in ipairs(list) do NXD.seen[e.name] = e.desc end
     NXD.blank_if_lid_closed()
     later(400, NXD.restore_ws)
+    NXD.look()
     return rules, lay
 end
 
@@ -416,8 +451,10 @@ local function on_change()
             for _, n in ipairs(names) do
                 local m = hl.get_monitor(n)
                 if m then
-                    local res = string.format("%d×%d", m.width, m.height)
-                    hl.exec_cmd(NOTIFY .. " " .. shq(name_of(m)) .. " " .. shq(res) .. " " .. shq(place_of(n, rules, lay)))
+                    local black = dark(m)
+                    local res = black and "" or string.format("%d×%d", m.width, m.height)
+                    local what = black and "It shows no picture yet. NexusOS keeps trying; check that it is switched on and the cable sits well." or place_of(n, rules, lay)
+                    hl.exec_cmd(NOTIFY .. " " .. shq(name_of(m)) .. " " .. shq(res) .. " " .. shq(what))
                 end
             end
         end, { timeout = 900, type = "oneshot" })

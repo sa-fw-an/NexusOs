@@ -53,7 +53,13 @@ tar -xzf "$W/src.tar.gz" -C "$W"; S="$W/quickshell-$COMMIT"
 cmake -S "$S" -B "$W/b" -G Ninja -Wno-dev -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX" \
     -DINSTALL_QML_PREFIX=share/nexusos/quickshell-qml -DDISTRIBUTOR="NexusOS installer" -DGIT_REVISION="$COMMIT" \
     -DCRASH_HANDLER=OFF > "$W/log" 2>&1 || { tail -25 "$W/log" >&2; exit 1; }
-cmake --build "$W/b" -j "$jobs" >> "$W/log" 2>&1 || { tail -25 "$W/log" >&2; exit 1; }
+if [ -t 1 ]; then      # how far it is: ninja writes [12/345] in front of each line
+    ( trap - EXIT; while kill -0 $$ 2>/dev/null; do sleep 2; printf '\r  %d:%02d %s\033[K' $((SECONDS / 60)) $((SECONDS % 60)) \
+        "$(tail -c 2000 "$W/log" 2>/dev/null | sed -n 's|^\[\([0-9]*\)/\([0-9]*\)\].*|\1 \2|p' | awk '$2 > 0 {p = int(100 * $1 / $2) " %"} END {print p}')"; done ) & tick=$!
+fi
+rc=0; cmake --build "$W/b" -j "$jobs" >> "$W/log" 2>&1 || rc=$?
+[ -z "${tick:-}" ] || { kill "$tick" 2>/dev/null || true; wait "$tick" 2>/dev/null || true; printf '\r\033[K'; }
+[ $rc = 0 ] || { tail -25 "$W/log" >&2; exit 1; }
 NEW="$W/new"; DESTDIR="$NEW" cmake --install "$W/b" >> "$W/log" 2>&1 || { tail -25 "$W/log" >&2; exit 1; }
 "$NEW$PREFIX/bin/quickshell" --version
 echo "$want" > "$NEW$MARK"

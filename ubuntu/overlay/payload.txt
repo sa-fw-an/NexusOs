@@ -73,6 +73,7 @@
 .local/bin/nexus-reminder
 .local/bin/nexus-smaller
 .local/bin/nexus-session
+.local/bin/nexus-timezone
 .local/bin/nexus-show-desktop
 .local/bin/nexus-update
 .local/bin/nexus-video

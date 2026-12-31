@@ -2,6 +2,15 @@
 # shellcheck shell=bash disable=SC2034,SC2154
 # They need: die, D, STATE, C, CHOICES, COLLECTION and GTK3 (the theme of GTK 3 apps).
 
+# What is going on, for the one who waits: which of how many steps, and in a terminal how long the present part has been at work.
+STEP=0 STEPS=0 TICK=
+step() { STEP=$((STEP + 1)); say "$* (step $STEP of $STEPS)"; }
+waiting() { # TEXT: one line that counts on, until waited
+    [ -t 1 ] || return 0
+    ( exec 9<&-; trap - EXIT; s=$SECONDS; while kill -0 $$ 2>/dev/null; do printf '\r  %s  %d:%02d\033[K' "$1" $(((SECONDS - s) / 60)) $(((SECONDS - s) % 60)); sleep 1; done ) & TICK=$!
+}
+waited() { [ -n "$TICK" ] || return 0; kill "$TICK" 2>/dev/null || true; wait "$TICK" 2>/dev/null || true; TICK=; printf '\r\033[K'; }
+
 one_only() { # two at a time would take each other's files for yours. The lock ends with the program; a second "exec" (update) takes it again
     exec 9< "$HOME"; flock -w 5 -E 75 9 || [ $? != 75 ] || die "the installer is already running, maybe in another window. Nothing was changed."      # some network drives know no locks
 }
@@ -43,8 +52,9 @@ setup_wallpapers() { # the picture of each desktop setup; without internet the s
             continue; fi
         newdir "$dir" 2>/dev/null || { lost=$((lost + 1)); continue; }
         own "$to"; own "$to.part"
+        waiting "downloading wallpaper $((n + had + lost + 1))"
         if curl 9<&- -fsL --proto '=https' --connect-timeout 10 --speed-limit 1000 --speed-time 60 --max-filesize 100M --retry 2 -o "$to.part" "$COLLECTION/$f" && echo "$sum  $to.part" | sha256sum -c --status >/dev/null 2>&1
-        then mv "$to.part" "$to"; made "$to"; n=$((n + 1)); else rm -f "$to.part"; lost=$((lost + 1)); fi
+        then waited; mv "$to.part" "$to"; made "$to"; n=$((n + 1)); else waited; rm -f "$to.part"; lost=$((lost + 1)); fi
     done < <(python3 -I - "$HOME/.config/quickshell/nexus/setups" <<'PY'
 import json, pathlib, sys
 for p in sorted(pathlib.Path(sys.argv[1]).glob("*/setup.json")):

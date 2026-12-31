@@ -60,6 +60,7 @@ ShellRoot {
         Breaks.load()
         TouchpadGuard.load()
         CalendarEvents.load()
+        LocalTime.load()
         Cosy.Countdown.look() // one that was started rings in every setup
     }
 

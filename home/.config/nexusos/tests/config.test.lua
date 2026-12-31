@@ -40,8 +40,8 @@ local function dsp(path) return setmetatable({}, { __index = function(_, k) retu
 local function fresh(t)
     sent, handlers, timers, W = {}, {}, {}, t or {}
     hl = setmetatable({ dsp = dsp(""), dispatch = function(x) sent[#sent + 1] = x end, on = function(e, f) local g = handlers[e]; handlers[e] = g and function(x) g(x) f(x) end or f; return { remove = function() end } end,
-        timer = function(f) local x = { f = f, set_enabled = function() end }; timers[#timers + 1] = x; return x end, exec_cmd = function(c) sent[#sent + 1] = { "exec_cmd", c } end,
-        device = function(a) sent[#sent + 1] = { "device", a } end, bind = function(k, f) W.keys[k] = f end, unbind = function(k) W.keys[k] = nil end, get_config = function() return 0 end,
+        timer = function(f, o) local x = { f = f, o = o, set_enabled = function() end }; timers[#timers + 1] = x; return x end, exec_cmd = function(c) sent[#sent + 1] = { "exec_cmd", c } end,
+        device = function(a) sent[#sent + 1] = { "device", a } end, monitor = function(r) sent[#sent + 1] = { "monitor", r } end, bind = function(k, f) W.keys[k] = f end, unbind = function(k) W.keys[k] = nil end, get_config = function() return 0 end,
         get_window = function(a) for _, w in ipairs(W.windows or {}) do if "address:" .. w.address == a then return w end end end, get_windows = function() return W.windows end,
         get_workspace_windows = function(id) local o = {}; for _, w in ipairs(W.windows or {}) do if w.workspace.id == id then o[#o + 1] = w end end return o end },
         { __index = function(_, k) return function() return W[k] end end })
@@ -122,11 +122,35 @@ ok("closing everything on the way out leaves the list alone", list() == "mpv\t3\
 local function screen(name, desc) return { name = name, description = desc, x = 0, y = 0, width = 1920, height = 1080, scale = 1, enabled = true, physical_width = 500 } end
 fresh({ get_monitors = { screen("DP-1", "Dell U27") }, get_workspaces = {}, get_monitor = screen("DP-1", "Dell U27") })
 dofile(from .. "/custom/displays.lua"); NXD.read_lid = function() return false end; NXD.lid_closed = false; NXD.apply(); NXD.ready = true
+for i = 1, #timers do if timers[i].o.timeout == 3000 then timers[i].f() end end
 local function change(list) W.get_monitors, sent, timers = list, {}, {}; handlers["monitor.added"](); local i = 1; while timers[i] do timers[i].f(); i = i + 1 end; local c = 0; for _, x in ipairs(sent) do if x[1] == "exec_cmd" then c = c + 1 end end return c end
 local c = change({ screen("DP-1", "Dell U27"), screen("DP-2", "Dell U27") })
 ok("a second display of the same model: one message", c == 1, c)
 c = change({ screen("DP-1", "Dell U27") })
 ok("it is unplugged: no message that the other one was connected", c == 0, c)
+
+-- a display that stays black: every try has to differ from the one before, with a longer pause each time
+local good, black = screen("DP-1", "Dell U27"), screen("DP-3", "LG TV"); black.width, black.height = 0, 0
+local function pauses() local l = {}; for _, t in ipairs(timers) do if t.o and t.o.timeout >= 3000 then l[#l + 1] = t end end return l end
+W.get_monitor = black; W.get_monitors, sent, timers = { good, black }, {}, {}; handlers["monitor.added"]()
+timers[1].f(); for i = 2, #timers do if timers[i].o.timeout == 900 then timers[i].f() end end
+ok("a black display is told as one, not as 0x0", told("exec_cmd", "no picture yet") and not told("exec_cmd", "0×0"), #sent)
+local modes, waits = {}, {}
+for i = 1, 7 do
+    local l = pauses(); if #l ~= 1 then waits[#waits + 1] = "timers " .. #l; break end
+    waits[#waits + 1] = l[1].o.timeout / 1000; sent, timers = {}, {}; l[1].f()
+    for _, x in ipairs(sent) do if x[1] == "monitor" then modes[#modes + 1] = x[2].output .. "=" .. x[2].mode end end
+end
+ok("it is tried after longer and longer pauses", table.concat(waits, " "):gsub("%.0", "") == "3 6 12 24 48 60 60", table.concat(waits, " "))
+ok("in turn with the fastest and the wanted mode, the other display is left alone", table.concat(modes, " ") == ("desc:LG TV=highrr desc:LG TV=preferred "):rep(3) .. "desc:LG TV=highrr", table.concat(modes, " "))
+black.width, black.height = 3840, 2160
+local l = pauses(); sent, timers = {}, {}; l[1].f(); local last
+for _, x in ipairs(sent) do if x[1] == "monitor" and x[2].output == "desc:LG TV" then last = x[2] end end
+ok("it lights up: wanted place and mode once more", last and last.mode ~= "highrr" and last.position ~= "auto", last and last.mode)
+l = pauses(); sent, timers = {}, {}; l[1].f()
+ok("then it is quiet", #sent == 0 and #timers == 0, #sent .. " " .. #timers)
+black.width, black.height, black.enabled = 0, 0, false; NXD.look(); l = pauses(); sent, timers = {}, {}; l[1].f()
+ok("a display that is switched off is not black", #sent == 0 and #timers == 0, #sent)
 
 local srgb = open("/usr/share/color/icc/colord/sRGB.icc"); if srgb then srgb:close() end
 write("/screen.icc", "")

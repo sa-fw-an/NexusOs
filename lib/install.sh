@@ -79,8 +79,9 @@ build_plugins() { # the Hyprland plugins, for the installed Hyprland
         s="$HOME/src/nexus-hyprplugins/$p"; own "$s/$p.so"; rm -f "$s/$p.so"
         if ! mine "$PL/lib$p.so"; then echo "  ~/.local/lib/hypr/lib$p.so is yours: using that one"; continue; fi
         own "$PL/lib$p.so"      # also when it does not build now: nexus-update tries again
-        if make -C "$s" -s >"$DL/$p.log" 2>&1; then install -m755 "$s/$p.so" "$PL/lib$p.so"; echo "  $p built"; built=$((built + 1))
-        else echo "  $p did not build (log: $DL/$p.log): the desktop works without it"; fi
+        waiting "building $p"
+        if make -C "$s" -s >"$DL/$p.log" 2>&1; then waited; install -m755 "$s/$p.so" "$PL/lib$p.so"; echo "  $p built"; built=$((built + 1))
+        else waited; echo "  $p did not build (log: $DL/$p.log): the desktop works without it"; fi
     done
     [ $built != 4 ] || "$HOME/.local/bin/nexus-pkg" version hyprland > "$PL/.built-for"      # nexus-update builds them again when this changes
 }

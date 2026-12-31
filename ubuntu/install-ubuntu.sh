@@ -357,6 +357,7 @@ if [ $have_login = 0 ] || [ $unfinished$ours = 11 ]; then
     elif [ $dry = 0 ] && [ $yes = 0 ]; then say "This computer has no login screen"; ! ask "  Install greetd, a small text login screen, and enable it?" || greetd=1; fi
     if [ $greetd = 1 ]; then for p in greetd tuigreet; do installed "$p" || missing+=("$p"); done; fi
 fi
+STEPS=$((5 - 2 * dry + (${#missing[@]} > 0) + buildqs + plugins))
 say "Plan"
 echo "  apt: ${#missing[@]} packages to add${missing[*]:+: ${missing[*]}}" | fold -s -w 110
 if [ ${#missing[@]} -gt 0 ] && out=$(sim "${missing[@]}"); then      # "Inst name [old version] (new version ...)"
@@ -374,8 +375,8 @@ if [ $dry = 0 ] && [ $yes = 0 ]; then
 fi
 
 if [ ${#missing[@]} -gt 0 ]; then
-    say "Installing packages"
-    get=(apt-get install -o Acquire::Retries=5 -o Acquire::http::Pipeline-Depth=0 -o DPkg::Lock::Timeout=600 --no-remove --no-install-recommends)
+    step "Installing packages"
+    get=(apt-get install -o Acquire::Retries=5 -o Acquire::http::Pipeline-Depth=0 -o DPkg::Lock::Timeout=600 -o Dpkg::Progress-Fancy=1 --no-remove --no-install-recommends)
     if [ $dry = 1 ]; then run sudo "${get[@]}" "${missing[@]}"
     else
         need_sudo; mkstate; save_choices; [ -z "$before" ] || cp "$before" "$STATE/installed-before-ppa"
@@ -407,7 +408,7 @@ fi
 ppa_new=0      # from here on packages use it: keep it, uninstall removes it
 
 # ------------------------------------------------------------------ files (checked and backed up before anything is written)
-say "Copying files"
+step "Copying files"
 if [ $dry = 1 ]; then echo "  would do what the plan says"; else mkstate; python3 -I "$D/lib/files.py" install "$TREE" "$HOME" "$STATE"; fi
 # what the desktop writes while it runs (to-do list, notes, chats, caches): uninstall moves it to nexusos-removed-DATE
 if [ $dry = 0 ] && [ ! -e "$STATE/runtime" ]; then
@@ -435,7 +436,7 @@ mine() { { [ ! -e "$1" ] && [ ! -L "$1" ]; } || grep -qxF "$1" "$STATE/downloads
 made() { local s; s=$(sha256sum "$1" 2>/dev/null) || return 0; grep -qxF -- "$s" "$STATE/made" 2>/dev/null || echo "$s" >> "$STATE/made"; }      # a picture as it was put there: uninstall takes out only that one
 # without internet and with an emptied cache, what an earlier run installed stays
 old_one() { [ -e "$2" ] || die "$1 could not be downloaded; run the installer again."; echo "  $1 stays the one from before: a new one could not be downloaded"; }
-say "Downloading what apt does not have"
+step "Downloading what apt does not have"
 if [ $dry = 1 ]; then files_to_fetch | awk -F'\t' '{print "  would fetch " $1 " " $2 "  " $4}'
 else
     mkdir -p "$DL"; newdir "$FONTS"; newdir "$HOME/.local/bin"; newdir "$HOME/.local/share/themes"
@@ -474,7 +475,7 @@ fi
 
 # ------------------------------------------------------------------ Quickshell, where apt has none
 if [ $buildqs = 1 ]; then
-    say "Building Quickshell (10 to 30 minutes)"
+    step "Building Quickshell (10 to 30 minutes)"
     if [ $dry = 1 ]; then echo "  would build it into $QS"
     elif ! mine "$HOME/.local/bin/quickshell"; then echo "  ~/.local/bin/quickshell is yours: using that one"
     else
@@ -496,7 +497,7 @@ fi
 # ------------------------------------------------------------------ Hyprland plugins, built for the installed version
 PL="$HOME/.local/lib/hypr"
 if [ $plugins = 1 ]; then
-    say "Building the Hyprland plugins"; built=0
+    step "Building the Hyprland plugins"; built=0
     [ $dry = 1 ] || { newdir "$PL"; own "$PL/.built-for"
         [ ! -s "$PL/.built-for" ] || for p in hyprbars snapdrag xdgminimize shakecursor; do own "$PL/lib$p.so"; done      # nexus-update writes it after it built all four
         own "$PL/.shakecursor-loading"; rm -f "$PL"/.{built-for,shakecursor-loading}; }
@@ -505,8 +506,9 @@ if [ $plugins = 1 ]; then
         s="$HOME/src/nexus-hyprplugins/$p"; own "$s/$p.so"; rm -f "$s/$p.so"
         if ! mine "$PL/lib$p.so"; then echo "  ~/.local/lib/hypr/lib$p.so is yours: using that one"; continue; fi
         own "$PL/lib$p.so"      # also when it does not build now: nexus-update tries again
-        if make -C "$s" -s >"$DL/$p.log" 2>&1; then install -m755 "$s/$p.so" "$PL/lib$p.so"; echo "  $p built"; built=$((built + 1))
-        else echo "  $p did not build (log: $DL/$p.log): the desktop works without it"; fi
+        waiting "building $p"
+        if make -C "$s" -s >"$DL/$p.log" 2>&1; then waited; install -m755 "$s/$p.so" "$PL/lib$p.so"; echo "  $p built"; built=$((built + 1))
+        else waited; echo "  $p did not build (log: $DL/$p.log): the desktop works without it"; fi
     done
     [ $built != 4 ] || "$HOME/.local/bin/nexus-pkg" version hyprland > "$PL/.built-for"      # nexus-update builds them again when this changes
 elif [ $dry = 0 ]; then      # switched off, or a release where they do not work: those of an earlier install must not be loaded
@@ -524,7 +526,7 @@ gtk3_colours() { # the colours of GTK 3 programs, as a theme (nexus-gtk3.py); wi
     esac || echo "  the colours of GTK 3 programs were not set; they are at the next change of wallpaper or light and dark"
 }
 if [ $dry = 0 ]; then
-    say "Wallpaper and colours"
+    step "Wallpaper and colours"
     w="$HOME/Pictures/Wallpapers/nexusos.png"
     if [ ! -e "$w" ]; then
         if newdir "${w%/*}" 2>/dev/null; then own "$w"; own "$w.part"
@@ -565,7 +567,7 @@ if [ $dry = 0 ]; then
 fi
 
 # ------------------------------------------------------------------ login
-say "Logging in"
+step "Logging in"
 login_screen() {
     if [ -e /etc/greetd/config.toml ] && [ ! -e /etc/greetd/config.toml.before-nexusos ]; then sudo cp -a /etc/greetd/config.toml /etc/greetd/config.toml.before-nexusos || return 1; fi
     local user; user=$(getent passwd _greetd greeter | head -1 | cut -d: -f1) || true      # getent fails when one of the two is not there
@@ -583,7 +585,7 @@ elif [ $dry = 1 ]; then echo "  would set up the login screen greetd"
 elif login_screen; then echo "  The login screen greetd starts at the next boot."
 else echo "  The login screen could not be set up. Run the installer again; until then log in on a text console and run: start-hyprland"; fi
 if [ $dry = 1 ]; then say "Dry run: nothing was changed"; exit 0; fi
-say "Looking for missing parts"
+step "Looking for missing parts"
 [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || echo "  Log out and in again to use the new version everywhere."
-if doctor; then say "Done. Your own settings go in ~/.config/nexusos/my. Uninstall: $D/install-ubuntu.sh uninstall"
+if doctor; then say "Done in $((SECONDS / 60)) min $((SECONDS % 60)) s. Your own settings go in ~/.config/nexusos/my. Uninstall: $D/install-ubuntu.sh uninstall"
 else say "Installed, but the parts above are missing. Run the installer again, or: $D/install-ubuntu.sh doctor"; exit 2; fi
