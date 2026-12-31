@@ -62,13 +62,27 @@ Singleton {
                 property bool inhibit: false
             }
 
+            property JsonObject nightLight: JsonObject { // switched by hand, against the schedule
+                property bool on: false
+                property real at: 0 // when, in ms; 0 = not
+            }
+
+            property JsonObject autoDark: JsonObject { // what the light/dark schedule asked for last, and when
+                property string mode: ""
+                property real at: 0
+            }
+
+            property JsonObject clock: JsonObject {
+                property string presetFor: "" // the kind of wallpaper the clock got its style for
+            }
+
             property JsonObject overlay: JsonObject {
                 property list<string> open: ["crosshair", "recorder", "volumeMixer", "resources"]
                 property JsonObject crosshair: JsonObject {
                     property bool pinned: false
                     property bool clickthrough: true
-                    property real x: 827
-                    property real y: 441
+                    property real x: -1 // the middle
+                    property real y: -1
                     property real width: 250
                     property real height: 100
                 }
@@ -131,6 +145,7 @@ Singleton {
             property JsonObject timer: JsonObject {
                 property JsonObject pomodoro: JsonObject {
                     property bool running: false
+                    property bool byFocus: false // started by Focus mode, which ends it
                     property int start: 0
                     property bool isBreak: false
                     property int cycle: 0

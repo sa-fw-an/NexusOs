@@ -80,8 +80,8 @@ SettingsRow {
                     Anim { type: Anim.StandardSmall }
                 }
             }
-            Keys.onLeftPressed: { slider.decrease(); root.moved(slider.value); }
-            Keys.onRightPressed: { slider.increase(); root.moved(slider.value); }
+            Keys.onLeftPressed: { slider.mirrored ? slider.increase() : slider.decrease(); root.moved(slider.value); }
+            Keys.onRightPressed: { slider.mirrored ? slider.decrease() : slider.increase(); root.moved(slider.value); }
         }
         },
         RowLayout {

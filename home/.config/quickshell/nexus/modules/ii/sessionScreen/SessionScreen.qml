@@ -448,7 +448,7 @@ Scope {
         interval: 4000
         running: EndSession.waiting && GlobalStates.screenLocked
         onTriggered: {
-            const names = EndSession.blockers.map(b => b.name).join(", ");
+            const names = EndSession.blockers.map(b => b.name).join(", ").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); // markup
             EndSession.cancel();
             Quickshell.execDetached(["notify-send", "-a", "NexusOS", "-u", "critical", "-i", "dialog-warning", Translation.tr("The computer stays on"),
                 names ? Translation.tr("Not saved yet: %1. Unlock, save your work and try again.").arg(names) : EndSession.unknown ? Translation.tr("The desktop does not say which programs are open. Unlock and try again.") : Translation.tr("Programs are being installed. Try again in a few minutes.")]);

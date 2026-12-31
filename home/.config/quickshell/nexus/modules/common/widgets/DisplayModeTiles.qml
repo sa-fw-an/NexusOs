@@ -97,6 +97,8 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                         text: Translation.tr(tile.modelData.label)
                         opacity: tile.reason !== "" ? 0.38 : 1 // the reason below keeps its full colour
+                        wrapMode: Text.Wrap // large text, long languages
+                        maximumLineCount: 2
                         elide: Text.ElideRight
                         font.pixelSize: Appearance.font.pixelSize.smallie
                         font.weight: tile.marked ? Font.Medium : Font.Normal

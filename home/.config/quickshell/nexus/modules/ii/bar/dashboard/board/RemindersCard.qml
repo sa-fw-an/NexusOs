@@ -27,7 +27,7 @@ DashCard {
     // not in the panel's first frames: this starts Python, which took the processor from them
     Timer { id: look; interval: 400; onTriggered: if (Dashboard.open) Notes.refresh() }
     readonly property var times: {
-        field.text; Dashboard.open; // worked out again when it is about to be used
+        field.text; Dashboard.open; DateTime.hours; // worked out again when it is about to be used, and when the evening or the day is over
         const now = new Date(), eve = new Date(now), morn = new Date(now);
         eve.setHours(19, 0, 0, 0);
         morn.setDate(morn.getDate() + 1); morn.setHours(9, 0, 0, 0);

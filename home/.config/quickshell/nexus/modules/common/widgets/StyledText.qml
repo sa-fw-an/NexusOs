@@ -1,4 +1,5 @@
 import qs.modules.common
+import qs.services
 import QtQuick
 
 Text {
@@ -11,6 +12,9 @@ Text {
     // titles of windows, songs and messages come from outside: drawn as they are, never as HTML that could load a picture
     textFormat: Text.PlainText
     verticalAlignment: Text.AlignVCenter
+    // left to itself a text goes to the side of its own script: Latin names in a turned window, Hebrew ones in a
+    // window that is not turned, lay far from their icon
+    horizontalAlignment: Translation.rightToLeft ? Text.AlignLeft : undefined
     property bool shouldUseNumberFont: /^\d+$/.test(root.text)
     property var defaultFont: shouldUseNumberFont ? Appearance.font.family.numbers : Appearance.font.family.main
     

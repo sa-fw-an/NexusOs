@@ -64,6 +64,7 @@ StyledOverlayWidget {
 
     component PaddedVolumeDialogContent: Item {
         id: paddedVolumeDialogContent
+        enabled: SwipeView.isCurrentItem // Tab does not walk into the page beside this one
         property alias isSink: volDialogContent.isSink
         property real padding: Appearance.spacing.m
         implicitWidth: volDialogContent.implicitWidth + padding * 2

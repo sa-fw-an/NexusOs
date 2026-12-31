@@ -59,9 +59,14 @@ WindowDialog {
             iconSize: Appearance.font.pixelSize.larger
             buttonIcon: "night_sight_auto"
             text: Translation.tr("Automatic")
+            id: autoSwitch
             checked: Config.options.light.night.automatic
             onCheckedChanged: {
                 Config.options.light.night.automatic = checked;
+            }
+            Connections {
+                target: Config.options.light.night
+                function onAutomaticChanged() { autoSwitch.checked = Config.options.light.night.automatic; }
             }
         }
 
@@ -129,9 +134,14 @@ WindowDialog {
             iconSize: Appearance.font.pixelSize.larger
             buttonIcon: "brightness_medium"
             text: Translation.tr("Brightness adjustment")
+            id: brightnessSwitch
             checked: Config.options.light.antiFlashbang.enable
             onCheckedChanged: {
                 Config.options.light.antiFlashbang.enable = checked;
+            }
+            Connections {
+                target: Config.options.light.antiFlashbang
+                function onEnableChanged() { brightnessSwitch.checked = Config.options.light.antiFlashbang.enable; }
             }
             StyledToolTip {
                 text: Translation.tr("Adapts the <b>display (physical screen) brightness</b><br><br>Pros: Less expensive, retains colors<br>Cons: Not immediately responsive<br><br><i>Adjusts display brightness after each Hyprland IPC event</i>").replace(/<br>/g, "\n").replace(/<[^>]+>/g, "")

@@ -38,7 +38,7 @@ Rectangle {
             onStreamFinished: {
                 root.mimeType = this.text.trim();
                 if (root.mimeType.startsWith("image/"))
-                    imageSizeProc.exec(["magick", "identify", "-ping", "-format", "%wx%hx%[orientation]", `${filePath}[0]`]); // the first picture of an animation
+                    imageSizeProc.exec(["sh", "-c", 'exec magick identify -ping -format "%wx%hx%[orientation]" "-[0]" < "$1"', "sh", filePath]); // the first picture of an animation; by its input: "%20d" in a name with [0] is a number for magick
             }
         }
     }

@@ -32,6 +32,8 @@ Item {
         }
         radius: Appearance.rounding.windowRounding // a flat panel like the dock menu, not a pill
         color: Appearance.colors.colLayer0
+        border.width: 1
+        border.color: Appearance.colors.colCardBorder
 
         implicitWidth: valueRow.implicitWidth
         implicitHeight: valueRow.implicitHeight

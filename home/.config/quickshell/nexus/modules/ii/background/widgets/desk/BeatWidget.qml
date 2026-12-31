@@ -1,6 +1,7 @@
 import QtQuick
 import qs.services
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.ii.background.widgets.kit
 import qs.modules.ii.background.widgets.tile
 import Quickshell.Widgets
@@ -19,8 +20,8 @@ DeskWidget {
 
     property var player: MprisController.activePlayer
     property bool playing: MprisController.isPlaying
-    readonly property string track: player?.trackTitle || AudioLevels.streamApp || Translation.tr("Nothing playing")
-    readonly property string artist: player?.trackArtist || (player ? (player.identity ?? "") : "")
+    readonly property string track: StringUtils.oneLine(player?.trackTitle) || MediaIsland.mediaTitle || AudioLevels.streamApp || Translation.tr("Nothing playing")
+    readonly property string artist: StringUtils.oneLine(player?.trackArtist) || (player ? (player.identity ?? "") : "")
 
     readonly property bool bars: large && !useCookie && live && AudioLevels.active
     property bool fullRate: false
@@ -59,7 +60,7 @@ DeskWidget {
                     Image {
                         id: art
                         anchors.fill: parent
-                        source: root.player?.trackArtUrl ?? ""
+                        source: root.player ? MediaIsland.artUrl : ""
                         fillMode: Image.PreserveAspectCrop
                         sourceSize: Qt.size(224, 224)
                         asynchronous: true

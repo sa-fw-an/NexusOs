@@ -62,6 +62,7 @@ Item {
 
             // To Do tab
             TaskList {
+                enabled: SwipeView.isCurrentItem // Tab does not walk into the page beside this one
                 listBottomPadding: root.fabSize + root.fabMargins * 2
                 emptyPlaceholderIcon: "check_circle"
                 emptyPlaceholderText: Translation.tr("Nothing here!")
@@ -70,6 +71,7 @@ Item {
                     .filter(function(item) { return !item.done; })
             }
             TaskList {
+                enabled: SwipeView.isCurrentItem // Tab does not walk into the page beside this one
                 listBottomPadding: root.fabSize + root.fabMargins * 2
                 emptyPlaceholderIcon: "checklist"
                 emptyPlaceholderText: Translation.tr("Finished tasks will go here")

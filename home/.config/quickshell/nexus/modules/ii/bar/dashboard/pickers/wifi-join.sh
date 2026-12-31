@@ -4,6 +4,12 @@
 # nmcli --ask reads it there, so it is in no command line, environment, file or log.
 # Prints one word when it fails: password | gone | other.
 export LC_ALL=C.UTF-8
+# closing the Dashboard kills this program, but not its child: a try cut off half way leaves a profile with the wrong password
+[ -n "${JOINING:-}" ] || { JOINING=1 setsid bash "$0" <&0 & wait $!; exit; }
+# a try whose window is gone ends now and tidies up first: later it would delete the profile that this one uses
+exec 9<>"${XDG_RUNTIME_DIR:-/tmp}/nexus-wifi-join.lock"
+until flock -w 0.5 9; do read -r other < "/proc/self/fd/9"; [ -n "$other" ] && pkill -g "$other" -f 'device wifi connect'; done
+echo $$ > "/proc/self/fd/9"
 extra=(); [ "$HIDDEN" = 1 ] && extra=(hidden yes)
 before=$(nmcli -g UUID connection show </dev/null)
 secret=; [ "$ASK" = 1 ] && IFS= read -r secret

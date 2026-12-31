@@ -19,8 +19,8 @@ Item {
 
     property var fake: null
     readonly property bool hasMedia: root.fake !== null || MediaIsland.hasMedia
-    readonly property string title: root.fake?.title ?? MediaIsland.title
-    readonly property string artist: root.fake?.artist ?? MediaIsland.artist
+    readonly property string title: root.fake?.title ?? MediaIsland.songTitle
+    readonly property string artist: root.fake?.artist ?? MediaIsland.mediaArtist
     readonly property bool playing: root.fake?.playing ?? MediaIsland.playing
     readonly property string art: root.fake !== null ? "" : MediaIsland.artSource
     readonly property bool canNext: root.fake !== null || (MediaIsland.player?.canGoNext ?? false)

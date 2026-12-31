@@ -31,7 +31,7 @@ Item {
     // the card names itself (app, title, body) for Orca's review of the pop-up / list
     Accessible.role: Accessible.Notification
     Accessible.name: [root.notif?.appName ?? "", root.notif?.summary ?? ""].filter(s => !!s).join(": ")
-    Accessible.description: (root.notif?.body ?? "").replace(/<[^>]*>/g, "")
+    Accessible.description: Notifications.bodyLines(root.notif)
     property var notif: null
     property bool popup: false
     property int stackCount: 0               // more notifications from the same app behind this one
@@ -83,6 +83,7 @@ Item {
         if (name === (notif.nexusFile ?? "")) return name; // "%" and "?" are part of a file's name
         try { return decodeURIComponent(name.split("?")[0]); } catch (e) { return name; }
     }
+    readonly property string symbolName: [notif?.appIcon ?? "", root.imageIconName].find(n => n.startsWith("material:"))?.slice(9) ?? "" // notify-send -i sends it as the picture
     // our file notifications (screenshots, recordings) send the picture as an absolute path: a thumbnail, not an icon
     readonly property bool imageIsPicture: imageIsIcon && imageIconName.startsWith("/") && (notif?.nexusFile ?? "") !== ""
     readonly property string imageSource: imageIsPicture ? FileUtils.fileUrl(imageIconName) : imageIsIcon ? "" : (notif?.image ?? "")
@@ -183,7 +184,7 @@ Item {
         const y = new Date(now); y.setDate(y.getDate() - 1); // calendar day, not 24 h (23/25 h DST days)
         if (d.toDateString() === y.toDateString()) return Translation.tr("Yesterday");
         if (diff < 6 * 86400000) return Qt.locale().dayName(d.getDay(), Locale.LongFormat);
-        return Qt.formatDate(d, d.getFullYear() === now.getFullYear() ? "d MMM" : "d MMM yyyy");
+        return Qt.locale().toString(d, d.getFullYear() === now.getFullYear() ? "d MMM" : "d MMM yyyy");
     }
 
     // pause the popup timeout while the pointer is on the card
@@ -307,6 +308,7 @@ Item {
             // app icon in a cookie
             StillCookie {
                 id: cookie
+                anchors.left: parent.left
                 implicitSize: 44
                 color: root.urgent ? Appearance.m3colors.m3errorContainer : Appearance.colors.colPrimaryContainer
                 rotation: root.urgent ? 15 : 0
@@ -324,7 +326,7 @@ Item {
                     rotation: -cookie.rotation
                     visible: !appIcon.visible
                     text: root.urgent ? "priority_high"
-                        : (root.notif?.appIcon ?? "").startsWith("material:") ? root.notif.appIcon.slice(9)
+                        : root.symbolName !== "" ? root.symbolName
                         : NotificationUtils.findSuitableMaterialSymbol(root.notif?.summary ?? "")
                     iconSize: 22
                     color: root.urgent ? Appearance.m3colors.m3onErrorContainer : Appearance.colors.colOnPrimaryContainer
@@ -333,8 +335,9 @@ Item {
 
             Column {
                 id: textCol
-                x: cookie.width + 12
-                width: content.width - x - (thumb.visible ? thumb.width + 12 : 0)
+                anchors.left: cookie.right
+                anchors.leftMargin: 12
+                width: content.width - cookie.width - 12 - (thumb.visible ? thumb.width + 12 : 0)
                 spacing: Appearance.spacing.xs
 
                 // app name · time                                   [x]
@@ -486,6 +489,7 @@ Item {
                         height: 6; radius: Appearance.rounding.unsharpen // a flat bar, not a capsule
                         color: Appearance.colors.colSecondaryContainer
                         Rectangle {
+                            anchors.left: parent.left
                             height: parent.height; radius: Appearance.rounding.unsharpen
                             width: parent.width * Math.max(0, Math.min(100, root.progress)) / 100
                             color: Appearance.colors.colPrimary
@@ -514,6 +518,7 @@ Item {
                 // equal widths, so the row reads as one control; three or more keep their natural widths and wrap
                 Flow {
                     id: actionFlow
+                    anchors.left: parent.left
                     readonly property bool equal: root.buttons.length > 0 && root.buttons.length <= 2
                     readonly property real equalWidth: (width - spacing * (root.buttons.length - 1)) / Math.max(1, root.buttons.length)
                     visible: root.buttons.length > 0 && !root.replying

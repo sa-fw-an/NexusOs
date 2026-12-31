@@ -8,6 +8,13 @@ import QtQuick.Controls
 TextArea {
     id: root
     Accessible.name: root.placeholderText
+    property bool tabLeaves: false // Tab goes on to the next control instead of writing a tab: for a field in the middle of a panel
+    Keys.onPressed: event => {
+        if (!root.tabLeaves || (event.key !== Qt.Key_Tab && event.key !== Qt.Key_Backtab) || (event.modifiers & Qt.ControlModifier)) return;
+        const back = event.key === Qt.Key_Backtab || !!(event.modifiers & Qt.ShiftModifier);
+        event.accepted = true;
+        root.nextItemInFocusChain(!back)?.forceActiveFocus(back ? Qt.BacktabFocusReason : Qt.TabFocusReason);
+    }
     renderType: Text.NativeRendering
     selectedTextColor: Appearance.colors.colOnSelected
     selectionColor: Appearance.colors.colSelected

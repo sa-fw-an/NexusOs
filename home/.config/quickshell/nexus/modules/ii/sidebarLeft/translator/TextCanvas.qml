@@ -33,6 +33,7 @@ Rectangle {
             Layout.fillWidth: true
             sourceComponent: StyledTextArea { // Input area
                 id: inputTextArea
+                tabLeaves: true
                 placeholderText: root.placeholderText
                 wrapMode: TextEdit.Wrap
                 textFormat: TextEdit.PlainText

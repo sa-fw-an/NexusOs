@@ -15,9 +15,10 @@ QtObject {
     readonly property bool leaving: leave > 0
 
     property date now: new Date()
-    property string time: ""            // as the clock is set, "09:26" or "9:26 AM"
-    readonly property string figures: time.replace(/[^0-9:]/g, "").padStart(5, "0") // "09:26"
-    readonly property string half: (time.match(/[^0-9:\s]+.*$/) ?? [""])[0]         // "AM", or nothing
+    property string time: ""            // as the clock is set, "09:26" or "9:26 AM", in the digits of the language
+    property string clock: "hh:mm"      // the format it is set to
+    readonly property string figures: Qt.formatTime(now, clock).replace(/[^0-9:]/g, "").padStart(5, "0") // "09:26", always 0-9
+    readonly property string half: /ap/i.test(clock) ? (now.getHours() < 12 ? Qt.locale().amText : Qt.locale().pmText) : "" // "AM", or nothing
     property string user: ""
 
     property int length: 0              // characters typed

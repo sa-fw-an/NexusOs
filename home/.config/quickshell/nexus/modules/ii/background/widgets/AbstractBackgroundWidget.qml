@@ -35,10 +35,8 @@ AbstractWidget {
     draggable: placementStrategy === "free"
     onReleased: {
         if (!root.draggable) return; // moved by place/Grab.qml
-        root.targetX = root.x;
-        root.targetY = root.y;
-        configEntry.x = root.targetX;
-        configEntry.y = root.targetY;
+        configEntry.x = root.x; // targetX and targetY follow
+        configEntry.y = root.y;
     }
 
     property bool needsColText: false

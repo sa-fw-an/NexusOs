@@ -490,7 +490,7 @@ Scope {
 
     // started here and no window yet; after 6 s a click may try again (it may have failed)
     property var startedAt: ({})
-    function starting(appKey) { return Date.now() - (root.startedAt[appKey] ?? 0) < 6000; }
+    function starting(appKey) { return Math.abs(Date.now() - (root.startedAt[appKey] ?? 0)) < 6000; }
 
     function launch(appKey, appId) {
         const entry = DesktopEntries.heuristicLookup(appId);
@@ -584,7 +584,11 @@ Scope {
         const e = DesktopEntries.heuristicLookup(it.appId);
         return e && /%[fFuU]/.test(e.execString) ? "open" : "";
     }
-    function idOf(url) { return decodeURIComponent(`${url}`).split("/").pop().replace(/\.desktop$/, ""); }
+    function idOf(url) {
+        let name = `${url}`.split("/").pop();
+        try { name = decodeURIComponent(name); } catch (e) {} // a name that is not UTF-8
+        return name.replace(/\.desktop$/, "");
+    }
     function dropOn(it, urls, target) {
         const list = urls.map(u => `${u}`), act = root.dropAction(it, list);
         if (act === "trash") // by address, so that names with spaces or a leading dash are safe
@@ -593,8 +597,14 @@ Scope {
             const e = DesktopEntries.heuristicLookup(it.appId);
             root.markLaunch(it.appKey);
             Act.launch(["gtk-launch", e.id].concat(list), Translation.tr("Couldn't open it with %1").arg(root.labelFor(it)));
-        } else if (act === "pin")
-            list.forEach((u, i) => root.pinAt(root.idOf(u), target + i));
+        } else if (act === "pin") {
+            const ids = list.map(u => root.idOf(u)), keys = ids.map(id => root.keyFor(id));
+            // one that is pinned to the left of the gap leaves its place first
+            const others = l => l.filter(id => !keys.includes(root.keyFor(id))), pins = Config.options.dock.pinnedApps;
+            const at = others(pins.slice(0, target)).length;
+            Config.options.dock.pinnedApps = others(pins);
+            ids.forEach((id, i) => root.pinAt(id, at + i));
+        }
         return act;
     }
 
@@ -802,6 +812,14 @@ Scope {
                 left: true
                 right: true
             }
+            // a bar along the bottom: the Dock stands on it. One that hides stays at the edge, where the pointer calls it back in front of the bar
+            readonly property real raised: win.wantHidden ? 0 : win.barRoom
+            readonly property real barRoom: {
+                const bar = Config.options.bar, only = bar.screenList ?? [];
+                const there = GlobalStates.barOpen && bar.bottom && !bar.vertical && !bar.autoHide.enable;
+                return there && (only.length === 0 || only.includes(win.screen?.name)) ? Appearance.sizes.barHeight : 0;
+            }
+            margins.bottom: win.raised
             implicitHeight: 440
 
             signal dropped(string key, real x, real y)
@@ -852,7 +870,7 @@ Scope {
             readonly property real glassTop: glassBottom - root.glassHeight
             readonly property real iconBottom: glassBottom - root.bottomPad
             readonly property var places: {
-                const top = (screen?.height ?? 0) - height + iconBottom - root.iconSize;
+                const top = (screen?.height ?? 0) - win.raised - height + iconBottom - root.iconSize;
                 const at = c => [Math.round(contentLeft + c - root.iconSize / 2), Math.round(top), root.iconSize, root.iconSize];
                 const apps = {}, windows = {};
                 for (const it of root.items) {
@@ -931,7 +949,7 @@ Scope {
                 const s = win.screen;
                 if (!s)
                     return false;
-                const l = s.x + (s.width - root.layout.width) / 2, b = s.y + s.height;
+                const l = s.x + (s.width - root.layout.width) / 2, b = s.y + s.height - win.barRoom; // not raised: that one follows from this
                 return Room.covered(seen, { l: l, r: l + root.layout.width, t: b - root.screenMargin - root.glassHeight, b: b });
             }
             readonly property bool wantHidden: root.visibleByDefault ? (root.smartHide && overlapped) : (root.hoverToReveal || seen.length > 0)

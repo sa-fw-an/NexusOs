@@ -241,7 +241,9 @@ Scope {
                         Loader { // text OSD (mic, Caps / Num Lock, layout), the value indicator's box without a bar
                             active: root.currentIndicator === "message"
                             sourceComponent: Item {
-                                implicitWidth: Appearance.sizes.osdWidth + 2 * Appearance.sizes.elevationMargin
+                                // wider for "Downloaded" with the name of a file, up to twice and a half
+                                readonly property real need: msgIconItem.width + msgTitleText.implicitWidth + msgValueText.implicitWidth + 2 * Appearance.spacing.m + Appearance.spacing.s + Appearance.spacing.l
+                                implicitWidth: Math.max(Appearance.sizes.osdWidth, Math.min(2.5 * Appearance.sizes.osdWidth, Math.ceil(need) + 2)) + 2 * Appearance.sizes.elevationMargin
                                 implicitHeight: msgBox.implicitHeight + 2 * Appearance.sizes.elevationMargin
                                 StyledRectangularShadow { target: msgBox }
                                 Rectangle {
@@ -249,6 +251,8 @@ Scope {
                                     anchors { fill: parent; margins: Appearance.sizes.elevationMargin }
                                     radius: Appearance.rounding.windowRounding
                                     color: Appearance.colors.colLayer0
+                                    border.width: 1
+                                    border.color: Appearance.colors.colCardBorder
                                     implicitHeight: 48
                                     MaterialSymbol {
                                         id: msgIconItem
@@ -259,6 +263,7 @@ Scope {
                                         color: Appearance.colors.colOnLayer0
                                     }
                                     StyledText {
+                                        id: msgTitleText
                                         anchors.left: msgIconItem.right; anchors.leftMargin: Appearance.spacing.m
                                         anchors.right: msgValueText.left; anchors.rightMargin: Appearance.spacing.s
                                         anchors.verticalCenter: parent.verticalCenter
@@ -271,7 +276,7 @@ Scope {
                                         id: msgValueText
                                         anchors.right: parent.right; anchors.rightMargin: Appearance.spacing.l
                                         anchors.verticalCenter: parent.verticalCenter
-                                        width: Math.min(implicitWidth, parent.width * 0.55)
+                                        width: Math.min(implicitWidth, Math.max(parent.width * 0.55, parent.width - (parent.parent.need - implicitWidth)))
                                         elide: Text.ElideRight
                                         text: root.msgValue
                                         font.pixelSize: Appearance.font.pixelSize.small

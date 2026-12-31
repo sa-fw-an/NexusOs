@@ -68,8 +68,8 @@ Item {
             currentIndex: tabBar.currentIndex
 
             // Tabs
-            PomodoroTimer {}
-            Stopwatch {}
+            PomodoroTimer { enabled: SwipeView.isCurrentItem } // Tab does not walk into the page beside this one
+            Stopwatch { enabled: SwipeView.isCurrentItem }
         }
     }
 }

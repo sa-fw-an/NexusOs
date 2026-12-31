@@ -16,6 +16,7 @@ Scope { // Scope
     property bool pin: false
     property Component contentComponent: SidebarLeftContent {}
     property Item sidebarContent
+    Component.onDestruction: GlobalStates.sidebarLeftOpen = false // switched off while open
 
     function toggleDetach() {
         root.detach = !root.detach;

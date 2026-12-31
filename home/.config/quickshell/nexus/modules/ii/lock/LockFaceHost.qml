@@ -129,6 +129,7 @@ Item {
         fall: k => root.ui.exitOf(k)
         now: DateTime.now
         time: DateTime.time
+        clock: Config.options.time.format
         user: SystemInfo.username
         length: root.ui.textLength
         busy: root.ui.busy || (root.ui.preview && root.ui.previewState === "busy")
@@ -150,9 +151,9 @@ Item {
             ? (root.glance?.notifs ?? []).map(n => ({ app: n?.appName || Translation.tr("Notification"), text: n?.summary ?? "" })) : []
         remote: (Config.options.lock.widgets?.remoteSessions ?? true) ? root.glance?.remoteText ?? "" : ""
         media: !root.ui.showMedia ? null : root.ui.fakeMedia ? Object.assign({ art: "", canPrevious: true, canNext: true }, root.ui.fakeMedia)
-            : MediaIsland.hasMedia ? { title: MediaIsland.mediaTitle, artist: root.player?.trackArtist ?? "", art: MediaIsland.artSource, playing: MediaIsland.playing,
+            : MediaIsland.hasMedia ? { title: MediaIsland.mediaTitle, artist: MediaIsland.mediaArtist, art: MediaIsland.artSource, playing: MediaIsland.playing,
                 canPrevious: root.player?.canGoPrevious ?? false, canNext: root.player?.canGoNext ?? false } : null
-        songLength: root.followed && root.player?.lengthSupported ? root.player.length : 0
+        songLength: root.followed ? MprisController.lengthOf(root.player) : 0
         songPosition: root.followed ? root.player?.position ?? 0 : 0
         powerOpen: root.ui.powerMenuOpen
         powerFocus: root.powerFocus

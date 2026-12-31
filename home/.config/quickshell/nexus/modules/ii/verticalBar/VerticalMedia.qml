@@ -14,7 +14,7 @@ MouseArea {
     id: root
     property bool borderless: Config.options.bar.borderless
     readonly property MprisPlayer activePlayer: MprisController.activePlayer
-    readonly property string cleanedTitle: StringUtils.cleanMusicTitle(activePlayer?.trackTitle) || Translation.tr("No media")
+    readonly property string cleanedTitle: StringUtils.cleanMusicTitle(activePlayer?.trackTitle) || (activePlayer?.isPlaying ? Translation.tr("Unknown title") : Translation.tr("No media"))
 
     Layout.fillHeight: true
     implicitHeight: mediaCircProg.implicitHeight
@@ -59,7 +59,7 @@ MouseArea {
         implicitSize: 20
 
         lineWidth: Appearance.rounding.unsharpen
-        value: (activePlayer?.length ?? 0) > 0 ? activePlayer.position / activePlayer.length : 0
+        value: MprisController.lengthOf(activePlayer) > 0 ? activePlayer.position / activePlayer.length : 0
         colPrimary: Appearance.colors.colOnTrack
         enableAnimation: false
 
@@ -92,6 +92,8 @@ MouseArea {
             }
 
             StyledText {
+                width: Math.min(implicitWidth, 400)
+                wrapMode: Text.Wrap
                 color: Appearance.colors.colOnSurfaceVariant
                 text: `${cleanedTitle}${activePlayer?.trackArtist ? '\n' + activePlayer.trackArtist : ''}`
             }

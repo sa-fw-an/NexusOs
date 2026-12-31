@@ -65,7 +65,7 @@ Rectangle {
                     } else if (k === Qt.Key_Left || k === Qt.Key_Right || k === Qt.Key_Home || k === Qt.Key_End) {
                         const n = root.options.length;
                         const i = k === Qt.Key_Home ? 0 : k === Qt.Key_End ? n - 1
-                            : Math.max(0, Math.min(n - 1, seg.index + (k === Qt.Key_Left ? -1 : 1)));
+                            : Math.max(0, Math.min(n - 1, seg.index + ((k === Qt.Key_Left) !== seg.LayoutMirroring.enabled ? -1 : 1)));
                         segRepeater.itemAt(i)?.forceActiveFocus(Qt.TabFocusReason);
                         event.accepted = true;
                     }

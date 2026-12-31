@@ -35,8 +35,9 @@ TabBar {
                 index: root.currentIndex
             }
             height: 3
-            x: Math.min(idxPair.idx1, idxPair.idx2) * baseWidth + root.indicatorPadding
-            width: ((Math.max(idxPair.idx1, idxPair.idx2) + 1) * baseWidth - root.indicatorPadding) - x
+            property real start: Math.min(idxPair.idx1, idxPair.idx2) * baseWidth + root.indicatorPadding
+            x: root.mirrored ? root.width - start - width : start
+            width: ((Math.max(idxPair.idx1, idxPair.idx2) + 1) * baseWidth - root.indicatorPadding) - start
         }
 
         Rectangle { // Tabbar bottom border

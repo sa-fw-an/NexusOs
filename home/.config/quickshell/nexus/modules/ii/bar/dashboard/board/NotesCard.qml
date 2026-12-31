@@ -37,6 +37,7 @@ DashCard {
         }
         StyledTextArea {
             id: area
+            tabLeaves: true
             width: flick.width
             height: flick.contentHeight
             padding: 0

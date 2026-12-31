@@ -43,7 +43,7 @@ Scope { // Scope
                 let name = win.screen?.name ?? "", at = null;
                 try {
                     const all = JSON.parse(text);
-                    for (const n in all) for (const l of Object.values(all[n].levels).flat())
+                    for (const n in all) for (const level of Object.values(all[n].levels)) for (const l of level) // no flat() in QML
                         if (l.namespace === "quickshell:osk") { name = n; at = l; }
                 } catch (e) {}
                 const s = Quickshell.screens.find(q => q.name === name) ?? win.screen;
@@ -57,11 +57,10 @@ Scope { // Scope
     // The dock keeps its place at the lower edge and the keyboard stands above it, also while the dock is hidden: it comes when the
     // pointer goes there, and the keyboard would lie over it. Not for a dock that reserves its room: Hyprland has moved us already.
     readonly property real dockRoom: {
-        const dock = Config.options.dock, bar = Config.options.bar;
+        const dock = Config.options.dock;
         if (!dock.enable || (Setups.has("dock") && dock.pinnedOnStartup && !dock.smartHide)) return 0;
         const icon = Math.round(Math.max(32, Math.min(104, dock.height * 56 / 60)));
-        const room = icon + Math.round(icon * 0.12) + Math.round(icon * 0.16) + 8; // modules/ii/dock/Dock.qml; the docks of the setups are lower
-        return Math.max(0, room - (bar.bottom && !bar.vertical && !bar.autoHide.enable ? Appearance.sizes.barHeight : 0));
+        return icon + Math.round(icon * 0.12) + Math.round(icon * 0.16) + 8; // modules/ii/dock/Dock.qml; the docks of the setups are lower
     }
 
     component OskControlButton: GroupButton { // Pin button

@@ -36,8 +36,10 @@ Item {
     id: root
     property string hostName: ""
     ServiceRef { service: ResourceUsage; active: root.visible } // CPU/RAM gauges poll only while the dashboard shows
-    FileView { // the machine's name, read once, not the compositor's
+    FileView { // the machine's name, not the compositor's
         path: "/etc/hostname"
+        watchChanges: true
+        onFileChanged: reload()
         printErrors: false
         onLoaded: root.hostName = text().trim()
     }
@@ -152,16 +154,10 @@ Item {
                             font.pixelSize: Appearance.font.pixelSize.huge
                             font.variableAxes: Appearance.font.variableAxes.title
                         }
-                        Process { // GNOME / macOS account picture: ~/.face, ~/.face.icon or the
-                            // AccountsService icon, whichever exists (the letter stays when there is none)
-                            running: true
-                            command: ["sh", "-c", 'for f in "$HOME/.face" "$HOME/.face.icon" "/var/lib/AccountsService/icons/$USER"; do [ -s "$f" ] && { printf %s "$f"; exit 0; }; done; exit 1']
-                            stdout: StdioCollector { id: faceOut }
-                            onExited: code => { if (code === 0 && faceOut.text) face.source = FileUtils.fileUrl(faceOut.text); }
-                        }
                         Image {
                             id: face
                             anchors.fill: parent
+                            source: SystemInfo.picture // the letter stays without one
                             sourceSize: Qt.size(104, 104)
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
@@ -185,12 +181,18 @@ Item {
                             font.pixelSize: Appearance.font.pixelSize.normal
                             font.variableAxes: Appearance.font.variableAxes.title
                         }
-                        StyledText {
-                            Layout.fillWidth: true
-                            elide: Text.ElideRight
-                            text: `${root.hostName || SystemInfo.distroName}\n${Translation.tr("Up %1").arg(DateTime.uptime)}` // two lines: the edit button took the room of one
-                            color: Appearance.colors.colOnSurfaceVariant
-                            font.pixelSize: Appearance.font.pixelSize.smallie
+                        Repeater { // two lines, each its own text: together they were neither cut to the width nor read in their own direction
+                            model: [root.hostName || SystemInfo.distroName, Translation.tr("Up %1").arg(DateTime.uptime)]
+                            StyledText {
+                                required property string modelData
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                text: modelData
+                                color: Appearance.colors.colOnSurfaceVariant
+                                font.pixelSize: Appearance.font.pixelSize.smallie
+                                fontSizeMode: Text.HorizontalFit
+                                minimumPixelSize: Appearance.font.pixelSize.smallest
+                            }
                         }
                     }
                     HeaderIconButton { // (DMS control centre: the edit button sits in the user row)
@@ -221,6 +223,8 @@ Item {
                         Layout.fillHeight: true
                         icon: (Audio.sink?.audio?.muted ?? false) ? "volume_off" : "volume_up"
                         label: Translation.tr("Volume")
+                        enabled: !!Audio.sink?.audio
+                        opacity: enabled ? 1 : 0.4
                         mutable: true
                         muted: Audio.sink?.audio?.muted ?? false
                         value: Math.min(1, Audio.sink?.audio?.volume ?? 0)
@@ -242,6 +246,8 @@ Item {
                         Layout.fillHeight: true
                         icon: (Audio.mic?.muted ?? false) ? "mic_off" : "mic"
                         label: Translation.tr("Mic")
+                        enabled: Audio.mic !== null
+                        opacity: enabled ? 1 : 0.4
                         mutable: true
                         muted: Audio.mic?.muted ?? false
                         value: Math.min(1, Audio.mic?.volume ?? 0)
@@ -266,7 +272,7 @@ Item {
                 id: cal
                 Layout.fillWidth: true
                 Layout.preferredHeight: Appearance.room(290)
-                property date today: new Date(clock.date.getFullYear(), clock.date.getMonth(), clock.date.getDate()) // the day only: the clock ticks every second and 42 cells follow this
+                property date today: new Date(clock.date.getFullYear(), clock.date.getMonth(), clock.date.getDate(), 12) // the day only: the clock ticks every second and 42 cells follow this. Noon, because a day can lack its midnight
                 property int monthOffset: 0
                 readonly property date shown: new Date(cal.today.getFullYear(), cal.today.getMonth() + cal.monthOffset, 1)
                 readonly property int firstDow: (cal.shown.getDay() - DateTime.calendarLocale.firstDayOfWeek + 7) % 7
@@ -337,7 +343,7 @@ Item {
                             const step = { [Qt.Key_Left]: -1, [Qt.Key_Right]: 1, [Qt.Key_Up]: -7, [Qt.Key_Down]: 7 }[event.key] * (Translation.rightToLeft && (event.key === Qt.Key_Left || event.key === Qt.Key_Right) ? -1 : 1);
                             if (!step) return;
                             const from = cal.day ?? cal.today;
-                            cal.pick(new Date(from.getFullYear(), from.getMonth(), from.getDate() + step));
+                            cal.pick(new Date(from.getFullYear(), from.getMonth(), from.getDate() + step, 12));
                             event.accepted = true;
                         }
                         Layout.alignment: Qt.AlignHCenter
@@ -368,7 +374,7 @@ Item {
                                 readonly property int day: index - cal.firstDow + 1
                                 readonly property bool inMonth: day >= 1 && day <= cal.daysIn
                                 readonly property bool isToday: inMonth && cal.monthOffset === 0 && day === cal.today.getDate()
-                                readonly property date date: new Date(cal.shown.getFullYear(), cal.shown.getMonth(), dayCell.day)
+                                readonly property date date: new Date(cal.shown.getFullYear(), cal.shown.getMonth(), dayCell.day, 12)
                                 readonly property bool chosen: !!cal.day && cal.day.toDateString() === dayCell.date.toDateString()
                                 width: Appearance.room(34); height: Appearance.room(30)
                                 Rectangle {
@@ -392,7 +398,7 @@ Item {
                                 }
                                 StyledText {
                                     anchors.centerIn: parent
-                                    text: dayCell.inMonth ? dayCell.day : new Date(cal.shown.getFullYear(), cal.shown.getMonth(), dayCell.day).getDate()
+                                    text: dayCell.inMonth ? dayCell.day : new Date(cal.shown.getFullYear(), cal.shown.getMonth(), dayCell.day, 12).getDate()
                                     color: dayCell.isToday ? Appearance.colors.colOnPrimary : dayCell.inMonth ? Appearance.colors.colOnSurface : Appearance.colors.colSubtext
                                     font.family: Appearance.font.family.numbers
                                     font.pixelSize: Appearance.font.pixelSize.smallie
@@ -640,9 +646,9 @@ Item {
                                     anchors.bottom: parent.bottom
                                     width: parent.width
                                     radius: parent.radius
-                                    height: gauge.v > 0 ? Math.max(width, parent.height * gauge.v) : 0
+                                    height: gauge.v > 0 ? Math.max(width, Math.round(parent.height * gauge.v)) : 0
                                     color: gauge.v > 0.9 ? Appearance.colors.colError : Appearance.colors.colPrimary
-                                    Behavior on height { Anim { type: Anim.StandardLarge } }
+                                    Behavior on height { enabled: root.visible; Anim { type: Anim.StandardLarge } } // the bar keeps the readings coming while the panel is closed
                                 }
                             }
                             ColumnLayout {
@@ -709,7 +715,7 @@ Item {
                                 strokeWidth: 4; fillColor: "transparent"; capStyle: ShapePath.RoundCap
                                 PathAngleArc {
                                     centerX: 48; centerY: 48; radiusX: 45; radiusY: 45; startAngle: -90
-                                    sweepAngle: (np.player?.length ?? 0) > 0 ? 360 * Math.min(1, np.player.position / np.player.length) : 0
+                                    sweepAngle: MprisController.lengthOf(np.player) > 0 ? 360 * Math.min(1, np.player.position / np.player.length) : 0
                                 }
                             }
                         }
@@ -724,6 +730,12 @@ Item {
                         }
                         Image {
                             id: npArt
+                            property bool counted: false // a cover from the web is fetched only for who looks at it
+                            function count(on: bool): void { if (on !== npArt.counted) { npArt.counted = on; MediaIsland.viewers += on ? 1 : -1; } }
+                            readonly property bool wanted: root.visible
+                            onWantedChanged: npArt.count(npArt.wanted)
+                            Component.onCompleted: npArt.count(npArt.wanted)
+                            Component.onDestruction: npArt.count(false)
                             anchors.fill: npMask
                             source: MediaIsland.artSource
                             sourceSize: Qt.size(152, 152)
@@ -756,7 +768,7 @@ Item {
                         StyledText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
-                            text: np.has ? MediaIsland.title : Translation.tr("Nothing playing")
+                            text: np.has ? MediaIsland.songTitle : Translation.tr("Nothing playing")
                             color: Appearance.colors.colOnSurface
                             font.pixelSize: Appearance.font.pixelSize.normal
                             font.variableAxes: Appearance.font.variableAxes.title
@@ -765,7 +777,7 @@ Item {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             visible: text !== ""
-                            text: np.has ? MediaIsland.artist : ""
+                            text: np.has ? MediaIsland.mediaArtist : ""
                             color: Appearance.colors.colOnSurfaceVariant
                             font.pixelSize: Appearance.font.pixelSize.smallie
                         }
@@ -993,7 +1005,8 @@ Item {
                         readonly property string icon: {
                             const n = nrow.n, a = n?.appIcon ?? "";
                             if (a.startsWith("/") || a.startsWith("file:")) return a.startsWith("/") ? FileUtils.fileUrl(a) : a;
-                            const hint = (n?.image ?? "").startsWith("image://icon/") ? decodeURIComponent(n.image.slice(13).split("?")[0]) : "";
+                            let hint = (n?.image ?? "").startsWith("image://icon/") ? n.image.slice(13) : "";
+                            if (hint !== (n?.nexusFile ?? "")) try { hint = decodeURIComponent(hint.split("?")[0]); } catch (e) {} // as in NotificationCard: a "%" of its own
                             const names = [a.startsWith("material:") ? "" : a, hint, hint ? (DesktopEntries.heuristicLookup(hint)?.icon ?? "") : "", DesktopEntries.heuristicLookup(n?.appName ?? "")?.icon ?? ""];
                             for (const nm of names) {
                                 if (!nm) continue;

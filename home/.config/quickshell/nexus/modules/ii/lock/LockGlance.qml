@@ -31,7 +31,7 @@ Item {
     // macOS / GNOME list only what came in unseen. Muted apps are not counted (Notifications.unread skips them too).
     readonly property int notifCount: root.fake?.notifications ?? Notifications.unread
     readonly property var notifs: root.fake?.notifs ?? (Notifications.unread > 0
-        ? Notifications.list.filter(n => n && !Notifications.isMuted(n.appName)).slice(-Math.min(3, Notifications.unread)).reverse() : [])
+        ? Notifications.list.filter(n => n && n.counted && !Notifications.isMuted(n.appName)).slice(-Math.min(3, Notifications.unread)).reverse() : [])
     readonly property int rdp: root.fake?.rdp ?? RemoteSessions.rdp
     readonly property int ssh: root.fake?.ssh ?? RemoteSessions.ssh
 

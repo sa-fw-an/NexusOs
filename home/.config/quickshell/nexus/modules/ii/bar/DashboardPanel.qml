@@ -209,7 +209,7 @@ PanelWindow {
                         required property int index
                         readonly property bool active: Dashboard.tab === railItem.modelData
                         width: Appearance.room(56)
-                        height: 41 + Appearance.room(19)
+                        height: 41 + Math.max(Appearance.room(19), label.implicitHeight)
                         Rectangle { // as the page list of Settings
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: 2
@@ -243,12 +243,15 @@ PanelWindow {
                             color: railItem.active ? Appearance.colors.colCurrentIcon : Appearance.colors.colOnLayer1
                         }
                         StyledText {
+                            id: label
                             anchors.horizontalCenter: parent.horizontalCenter
                             anchors.bottom: parent.bottom
                             text: win.tabMeta[railItem.modelData].name
                             // wide fonts (Terminal mono, Pixel) pushed "Wallpapers" past the rail onto the border;
                             // keep it inside a 64 px column and shrink it to fit
                             width: Math.min(implicitWidth, Appearance.room(64))
+                            wrapMode: Text.WordWrap // "Área de transferência"
+                            maximumLineCount: 2
                             horizontalAlignment: Text.AlignHCenter
                             fontSizeMode: Text.HorizontalFit
                             minimumPixelSize: 10

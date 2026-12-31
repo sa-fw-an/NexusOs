@@ -134,10 +134,10 @@ Scope {
         if (!GlobalStates.screenLocked || !root.fingerprintEnabled) return;
         const now = Date.now();
         if (!root.physicalAwake) {
-            if (now - root.lastScreenLook < 500) return;
+            if (Math.abs(now - root.lastScreenLook) < 500) return; // (the clock may have been set back)
             root.lastScreenLook = now;
             Hyprland.refreshMonitors();
-        } else if (fingerRetryTimer.running && root.fingerErrorStreak > 0 && now - root.lastEarlyRetry > 30000) {
+        } else if (fingerRetryTimer.running && root.fingerErrorStreak > 0 && Math.abs(now - root.lastEarlyRetry) > 30000) {
             root.lastEarlyRetry = now; // once in 30 s (noctalia): a hot sensor must cool down
             root.tryFingerUnlock();
         }
@@ -405,6 +405,7 @@ Scope {
                 GlobalStates.screenUnlockFailed = false; // edge, so a repeat failure re-triggers the feedback
                 GlobalStates.screenUnlockFailed = true;
                 root.showFailure = true;
+                root.alsoInhibitIdle = false; // it was asked for with this try, not with the finger that may follow
                 root.takeNext();
             }
         }

@@ -1,3 +1,4 @@
+import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -24,11 +25,16 @@ Item {
     // Widget variables
     property string translatedText: ""
     property bool failed: false // offline, or no trans
+    property bool missing: false // no trans
     property list<string> languages: []
+    Connections { // the program may have been installed meanwhile
+        target: GlobalStates
+        function onSidebarLeftOpenChanged() { if (GlobalStates.sidebarLeftOpen && root.languages.length < 2) getLanguagesProc.running = true; }
+    }
 
     // Options
-    property string targetLanguage: Config.options.language.translator.targetLanguage
-    property string sourceLanguage: Config.options.language.translator.sourceLanguage
+    readonly property string targetLanguage: Config.options.language.translator.targetLanguage
+    readonly property string sourceLanguage: Config.options.language.translator.sourceLanguage
 
     // States
     property bool showLanguageSelector: false
@@ -68,6 +74,7 @@ Item {
         onAnswered: (text, code) => {
             root.translatedText = text.trim();
             root.failed = root.translatedText === "";
+            root.missing = code === 127;
         }
     }
 
@@ -118,7 +125,7 @@ Item {
                 TextCanvas { // Content translation
                     id: outputCanvas
                     isInput: false
-                    placeholderText: root.failed ? Translation.tr("The text could not be translated. Check the internet connection.") : Translation.tr("Translation goes here...")
+                    placeholderText: root.missing ? Translation.tr("%1 isn't installed.").arg("translate-shell") : root.failed ? Translation.tr("The text could not be translated. Check the internet connection.") : Translation.tr("Translation goes here...")
                     property bool hasTranslation: (root.translatedText.trim().length > 0)
                     text: hasTranslation ? root.translatedText : ""
                     GroupButton {
@@ -229,11 +236,9 @@ Item {
                 if (!result || result.length === 0) return; // No selection made
 
                 if (root.languageSelectorTarget) {
-                    root.targetLanguage = result;
-                    Config.options.language.translator.targetLanguage = result; // Save to config
+                    Config.options.language.translator.targetLanguage = result;
                 } else {
-                    root.sourceLanguage = result;
-                    Config.options.language.translator.sourceLanguage = result; // Save to config
+                    Config.options.language.translator.sourceLanguage = result;
                 }
 
                 translateTimer.restart(); // Restart translation after language change

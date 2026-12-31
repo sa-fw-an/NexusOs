@@ -17,9 +17,10 @@ PanelWindow {
     id: win
     required property var bgScreen
     property var monitor: null          // HyprlandMonitor of this screen
-    // pause (no polls, no motion) while a window covers this screen's workspace
+    // a widget pauses (no polls, no motion) while windows cover it
     readonly property int activeWs: monitor?.activeWorkspace?.id ?? -1
-    readonly property bool covered: HyprlandData.windowList.some(c => c.workspace?.id === win.activeWs && !c.hidden)
+    readonly property var over: HyprlandData.windowList.filter(c => c.workspace?.id === win.activeWs && !c.hidden)
+        .map(c => ({ x: c.at[0] - (win.monitor?.x ?? 0), y: c.at[1] - (win.monitor?.y ?? 0), w: c.size[0], h: c.size[1] }))
     readonly property string screenName: bgScreen?.name ?? ""
     readonly property var session: WidgetRegistry.session
     readonly property bool byKeys: session.on && session.mode === "keys" && session.screenName === win.screenName
@@ -88,7 +89,8 @@ PanelWindow {
             onItemRemoved: Qt.callLater(win.syncHits)
             delegate: WidgetSpot {
                 bgScreen: win.bgScreen
-                desktopShown: win.wanted && !win.covered
+                desktopShown: win.wanted && win.over.length === 0
+                windows: win.wanted ? win.over : null
                 ready: win.shown
             }
         }

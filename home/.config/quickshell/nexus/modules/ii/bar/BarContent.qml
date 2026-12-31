@@ -640,10 +640,12 @@ Item { // Bar content region
         readonly property bool wantedNow: here && Dashboard.mapped
         activeAsync: here && Dashboard.built // built in the background, in small steps, and kept
         onWantedNowChanged: if (wantedNow) active = true // opened before that was done: finish it now
+        Component.onDestruction: if (dashLoader.loading) dashLoader.item; // gone while still building, it would leave the panel in memory: reading `item` finishes it, and it goes too
         component: DashboardPanel {
             screen: root.screen ?? null
             anchorRect: {
-                Dashboard.open; // the place is taken anew at each opening: mapToItem does not say when the clock moves
+                Dashboard.open;
+                for (let i = clockWidget; i; i = i.parent) i.x; // mapToItem does not say when the clock moves: another screen size, a bar just built
                 const p = clockWidget.mapToItem(null, 0, 0);
                 if (!clockWidget.visible || clockWidget.width < 20 || p.x < 1) // not laid out yet: the corner
                     return Qt.rect(Translation.rightToLeft ? 0 : (root.screen?.width ?? 1920) - 160, 6, 160, 28);

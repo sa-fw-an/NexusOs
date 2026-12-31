@@ -12,7 +12,7 @@ import qs.modules.ii.background.widgets.place
  * Base for NexusOS desktop widgets that live as instances (background.widgets.instances).
  * Host (parent Loader) provides: instanceUid, bgScreen, desktopShown, preview, previewConfig.
  * Handles: placement, dragging, resizing by the corner, S/M/L size, skin, right-click menu, polling
- * registration (only while visible, desktop not covered, output awake, not a store preview).
+ * registration (only while visible, not covered by windows, output awake, not a store preview).
  *
  * Subclass: set `type`, `icon`, `title`, `body` (a Component drawn inside the shared Tile),
  * optionally `cookie` (the cookie style's shape) and `polls` (["server"], ["net"]...).
@@ -25,6 +25,7 @@ AbstractBackgroundWidget {
     readonly property bool preview: host?.preview ?? false
     readonly property var bgScreen: host?.bgScreen ?? null
     readonly property bool desktopShown: host?.desktopShown ?? true
+    readonly property bool inView: desktopShown || ((host?.inView ?? false) && !Appearance.style.glass) // the glass style fades it under any window
     readonly property string screenName: bgScreen?.name ?? ""
 
     configEntryName: ""
@@ -261,10 +262,10 @@ AbstractBackgroundWidget {
     }
     property bool live: false
     property bool registered: false
-    function updateLive() { live = visible && (preview || (desktopShown && outputAwake && !foldAway)); }
+    function updateLive() { live = visible && (preview || (inView && outputAwake && !foldAway)); }
     // (a store preview is live too, so it shows real values while the sheet is open)
     onVisibleChanged: updateLive()
-    onDesktopShownChanged: updateLive()
+    onInViewChanged: updateLive()
     onOutputAwakeChanged: { updateLive(); if (outputAwake) { wakeSnap = true; wakeSnapTimer.restart(); } }
     property var registeredPolls: []
     function syncPolls() {

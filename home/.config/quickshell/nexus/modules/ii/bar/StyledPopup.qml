@@ -79,6 +79,7 @@ LazyLoader {
         // the hover target in screen coordinates (the bar window spans its screen from 0, 0)
         readonly property point targetPos: {
             const w = popupBackground.width + popupBackground.height; // re-evaluate when the card size changes
+            for (let i = root.hoverTarget; i; i = i.parent) i.x + i.y; // and when the target moves
             return root.QsWindow?.mapFromItem(root.hoverTarget, 0, 0) ?? Qt.point(0, 0);
         }
         readonly property real em: Appearance.sizes.elevationMargin

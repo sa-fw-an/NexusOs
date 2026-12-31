@@ -26,14 +26,15 @@ Item {
     readonly property bool highlighted: root.selectable && root.host?.current === root
     readonly property bool iconColumn: root.host?.iconColumn ?? root.hasIcon
     readonly property real inset: Appearance.spacing.s
-    readonly property string mark: root.submenu ? "chevron_right" : root.radio ? (root.checked ? "radio_button_checked" : "radio_button_unchecked")
+    readonly property real textAt: root.inset + (root.iconColumn && !root.header ? 18 + root.inset : 0)
+    readonly property string mark: root.submenu ? (root.LayoutMirroring.enabled ? "chevron_left" : "chevron_right") : root.radio ? (root.checked ? "radio_button_checked" : "radio_button_unchecked")
         : root.partial ? "check_indeterminate_small" : root.checked ? "check" : ""
     readonly property color ink: root.highlighted ? Appearance.colors.colOnSelected : Appearance.colors.colOnLayer0
 
     visible: root.shown
     width: parent?.width ?? implicitWidth
     implicitHeight: root.separator ? Appearance.spacing.s + 1 : root.header ? (root.smallHeader ? 24 : 30) : Appearance.sizes.controlHeight
-    implicitWidth: root.separator ? 0 : label.x + Math.ceil(label.implicitWidth) + root.inset + (markIcon.visible ? markIcon.width + root.inset : 0)
+    implicitWidth: root.separator ? 0 : root.textAt + Math.ceil(label.implicitWidth) + root.inset + (markIcon.visible ? markIcon.width + root.inset : 0)
     opacity: root.enabled ? 1 : 0.38 // an entry the app greys out
     Accessible.role: root.separator ? Accessible.Separator : root.header ? Accessible.StaticText : Accessible.MenuItem
     Accessible.name: root.text
@@ -56,7 +57,8 @@ Item {
     }
     MaterialSymbol {
         visible: root.icon !== ""
-        x: root.inset
+        anchors.left: parent.left
+        anchors.leftMargin: root.inset
         anchors.verticalCenter: parent.verticalCenter
         text: root.icon
         iconSize: 18
@@ -64,7 +66,8 @@ Item {
     }
     IconImage {
         visible: root.image !== ""
-        x: root.inset
+        anchors.left: parent.left
+        anchors.leftMargin: root.inset
         anchors.verticalCenter: parent.verticalCenter
         implicitSize: 18
         asynchronous: true
@@ -73,11 +76,13 @@ Item {
     }
     StyledText {
         id: label
-        x: root.inset + (root.iconColumn && !root.header ? 18 + root.inset : 0)
-        width: parent.width - x - root.inset - (markIcon.visible ? markIcon.width + root.inset : 0)
+        anchors.left: parent.left
+        anchors.leftMargin: root.textAt
+        width: parent.width - root.textAt - root.inset - (markIcon.visible ? markIcon.width + root.inset : 0)
         anchors.verticalCenter: parent.verticalCenter
         visible: !root.separator
         elide: Text.ElideRight
+        horizontalAlignment: Text.AlignLeft
         text: root.text
         font.pixelSize: root.smallHeader ? Appearance.font.pixelSize.smaller : Appearance.font.pixelSize.smallie
         font.weight: root.header ? Font.DemiBold : Font.Normal

@@ -18,8 +18,9 @@ StyledImage {
         if (!fileModelData.fileIsDir)
             return ThemeIcons.path("application-x-zerosize");
 
-        if ([Directories.documents, Directories.downloads, Directories.music, Directories.pictures, Directories.videos].some(dir => FileUtils.trimFileProtocol(dir) === fileModelData.filePath))
-            return ThemeIcons.path(`folder-${fileModelData.fileName.toLowerCase()}`);
+        // by its kind, not by its name: that is "Bilder" or "Musique" elsewhere
+        const kind = ["documents", "downloads", "music", "pictures", "videos"].find(k => FileUtils.trimFileProtocol(Directories[k]) === fileModelData.filePath);
+        if (kind) return ThemeIcons.path(`folder-${kind}`);
 
         return ThemeIcons.path("inode-directory");
     }
@@ -31,7 +32,7 @@ StyledImage {
 
     Process {
         running: !fileModelData.fileIsDir
-        command: ["file", "--mime", "-b", fileModelData.filePath]
+        command: ["file", "-L", "--mime", "-b", fileModelData.filePath]
         stdout: StdioCollector {
             onStreamFinished: {
                 const mime = text.split(";")[0].replace("/", "-");

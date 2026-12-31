@@ -76,7 +76,7 @@ Scope {
         HyprlandFocusGrab {
             id: replyGrab
             property bool begun: false // the on-screen keyboard joins later, as in GlobalFocusGrab
-            onActiveChanged: Qt.callLater(() => { replyGrab.begun = replyGrab.active; })
+            onActiveChanged: Qt.callLater(() => { if (replyGrab) replyGrab.begun = replyGrab.active; })
             windows: begun && GlobalFocusGrab.keyboard ? [root, GlobalFocusGrab.keyboard] : [root]
             active: Notifications.replyFocus && root.visible && root.grabArmed
             onCleared: Notifications.replyFocus = false

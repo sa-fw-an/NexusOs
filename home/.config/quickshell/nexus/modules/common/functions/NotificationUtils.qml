@@ -112,7 +112,8 @@ Singleton {
             const local = (tag.match(/src\s*=/gi) ?? []).length === 1 && /\ssrc\s*=\s*["']?(file:\/\/\/|\/(?!\/))/i.test(tag);
             return local ? "\n\n" + tag : "";
         });
-        
-        return processedBody
+
+        // a "<" that begins no tag ("5 < 10", "<3", "a<b and c>d") would swallow the words after it; the same tags as Notifications.bodyLines
+        return processedBody.replace(/<(?!\/?(br|a|b|i|u|s|p|em|strong|small|big|sub|sup|span|font|div|img|center|code|tt|pre|blockquote|ul|ol|li|table|tr|td|th|h[1-6]|hr|html|body)(\s+[\w:-]+\s*=[^<>]*|\s*)\/?>)/gi, "&lt;");
     }
 }

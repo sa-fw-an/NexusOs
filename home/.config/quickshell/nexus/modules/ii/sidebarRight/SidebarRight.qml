@@ -10,6 +10,7 @@ import Quickshell.Hyprland
 Scope {
     id: root
     property int sidebarWidth: Appearance.sizes.sidebarWidth
+    Component.onDestruction: GlobalStates.sidebarRightOpen = false // switched off while open: notifications would wait for it for ever
 
     PanelWindow {
         id: panelWindow

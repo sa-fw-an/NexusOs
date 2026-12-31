@@ -76,6 +76,7 @@ Item {
                 Layout.fillHeight: true
                 clip: true
                 currentIndex: root.defaultChoice !== undefined ? root.items.indexOf(root.defaultChoice) : -1
+                Component.onCompleted: Qt.callLater(() => choiceListView.positionViewAtIndex(choiceListView.currentIndex, ListView.Center)) // a long list opens at what is chosen
                 spacing: Appearance.spacing.s
 
                 model: ScriptModel {

@@ -114,7 +114,7 @@ DeskWidget {
                         spacing: 6
                         KitText {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: Qt.formatTime(new Date(hour.h?.ts ?? 0), root.hourFormat)
+                            text: Qt.locale().toString(new Date(hour.h?.ts ?? 0), root.hourFormat)
                             font.family: root.look.font
                             font.pixelSize: root.look.caption
                             font.features: ({ "tnum": 1 })

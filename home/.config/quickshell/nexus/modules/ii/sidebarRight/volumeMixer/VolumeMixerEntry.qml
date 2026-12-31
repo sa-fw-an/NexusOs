@@ -83,6 +83,7 @@ Item {
             spacing: -4
 
             StyledText {
+                id: streamName
                 Layout.fillWidth: true
                 font.pixelSize: Appearance.font.pixelSize.small
                 color: Appearance.colors.colSubtext
@@ -97,6 +98,7 @@ Item {
 
             StyledSlider {
                 id: slider
+                Accessible.name: streamName.text
                 value: root.node?.audio.volume ?? 0
                 onMoved: if (root.node.isSink) Audio.slide(root.node.audio, value); else root.node.audio.volume = value
                 configuration: StyledSlider.Configuration.S

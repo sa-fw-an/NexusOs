@@ -106,6 +106,7 @@ Slider {
     // What is drawn. `value` itself always tells the truth; a change from elsewhere (keys, wheel, another app) glides to its
     // place, the finger is followed at once. Overlaid thumbs use this too.
     property real shownPosition: root.visualPosition
+    readonly property real filled: root.mirrored ? 1 - root.shownPosition : root.shownPosition // from the side where it begins
     Behavior on shownPosition {
         enabled: root.visible && !root.pressed && !giveUp.on && !Appearance.reduceMotion
         NumberAnimation {
@@ -127,7 +128,7 @@ Slider {
         width: root.trackDotSize
         height: root.trackDotSize
         radius: Appearance.rounding.full
-        color: normalizedValue > root.shownPosition ? root.dotColor : root.dotColorHighlighted
+        color: normalizedValue > root.filled ? root.dotColor : root.dotColorHighlighted
 
         Behavior on color {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
@@ -146,10 +147,11 @@ Slider {
         anchors.horizontalCenter: parent.horizontalCenter
         width: root.width
         implicitHeight: trackWidth
+        transform: Scale { origin.x: background.width / 2; xScale: root.mirrored ? -1 : 1 } // everything in here counts from the left
         property var normalized: root.dividerValues.map(v => (v - root.from) / (root.to - root.from))
-        property var filtered: normalized.filter(v => Math.abs(v - root.shownPosition) * effectiveDraggingWidth > handleMargins + handleWidth / 2 - dividerMargins)
-        property var leftValues: [0, ...filtered.filter(v => v < root.shownPosition), root.shownPosition]
-        property var rightValues: [root.shownPosition, ...filtered.filter(v => v > root.shownPosition), 1]
+        property var filtered: normalized.filter(v => Math.abs(v - root.filled) * effectiveDraggingWidth > handleMargins + handleWidth / 2 - dividerMargins)
+        property var leftValues: [0, ...filtered.filter(v => v < root.filled), root.filled]
+        property var rightValues: [root.filled, ...filtered.filter(v => v > root.filled), 1]
         property var leftWidths: leftValues.map((v, i, a) => a[i + 1] - v).slice(0, -1)
         property var rightWidths: rightValues.map((v, i, a) => a[i + 1] - v).slice(0, -1)
 

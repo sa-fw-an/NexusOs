@@ -57,7 +57,7 @@ Rectangle {
             icon: root.kind === "wifi" ? "wifi" : "bluetooth"
             title: root.kind === "wifi" ? Translation.tr("Wi-Fi networks") : Translation.tr("Bluetooth devices")
             leading: HeaderIconButton {
-                icon: "arrow_back"
+                icon: Translation.rightToLeft ? "arrow_forward" : "arrow_back"
                 tooltip: Translation.tr("Back")
                 onClicked: root.closed()
             }

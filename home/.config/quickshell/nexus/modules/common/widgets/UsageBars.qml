@@ -8,6 +8,8 @@ import qs.modules.common.motion
 // pointed at (its value in a bubble), clicked, or reached with the arrow keys.
 Item {
     id: root
+    LayoutMirroring.enabled: false // time runs left to right, and the bars are placed by x
+    LayoutMirroring.childrenInherit: true
 
     property var values: []             // seconds
     property var labels: []             // one per bar, "" = none

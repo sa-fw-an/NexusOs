@@ -111,11 +111,12 @@ Item {
                             color: Appearance.colors.colTrack
                             opacity: fact.share >= 0 ? 1 : 0
                             Rectangle {
+                                anchors.left: parent.left // fills from the right in a turned window
                                 height: parent.height
                                 radius: parent.radius
-                                width: fact.known && fact.share > 0 ? Math.max(height, parent.width * Math.min(1, fact.share)) : 0
+                                width: fact.known && fact.share > 0 ? Math.max(height, Math.round(parent.width * Math.min(1, fact.share))) : 0
                                 color: fact.share > 0.9 ? Appearance.colors.colError : Appearance.colors.colPrimary
-                                Behavior on width { Anim { type: Anim.StandardLarge } }
+                                Behavior on width { enabled: root.visible; Anim { type: Anim.StandardLarge } }
                             }
                         }
                     }

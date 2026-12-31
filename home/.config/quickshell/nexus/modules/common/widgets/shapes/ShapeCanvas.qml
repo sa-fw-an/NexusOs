@@ -61,6 +61,11 @@ Canvas {
     onXOffsetChanged: requestPaint()
     onYOffsetChanged: requestPaint()
 
+    // the first painting is lost on a page that was made before it is shown, and nothing asks again when the size stays
+    property bool drawn: false
+    onPainted: root.drawn = true
+    onVisibleChanged: if (root.visible && !root.drawn) root.requestPaint()
+
     onPaint: {
         var ctx = getContext("2d");
         ctx.fillStyle = root.color;

@@ -50,6 +50,7 @@ Item {
     function setClockPreset(category) {
         if (!Config.options.background.widgets.clock.cookie.aiStyling) return;
         if (category === "") return;
+        Persistent.states.clock.presetFor = category
         // "abstract", "anime", "city", "minimalist", "landscape", "plants", "person", "space"
         if (category == "abstract") {
             applyStyle(9, "none", "fill", "medium", "dot", "bubble")
@@ -70,11 +71,15 @@ Item {
 
     FileView {
         id: categoryFileView
-        path: Config.ready ? Directories.generatedWallpaperCategoryPath : ""
+        path: Config.ready && Persistent.ready ? Directories.generatedWallpaperCategoryPath : ""
         watchChanges: true
-        onFileChanged: reload()
+        property bool fresh: false // written just now, for a new wallpaper
+        onFileChanged: { fresh = true; reload(); }
         onLoaded: {
-            root.setClockPreset(categoryFileView.text().trim())
+            const category = categoryFileView.text().trim()
+            // at a start only what has not been applied yet: a style chosen by hand since then stays
+            if (fresh || Persistent.states.clock.presetFor !== category) root.setClockPreset(category)
+            fresh = false
         }
     }
 

@@ -3,6 +3,7 @@ import qs.modules.common.effects
 import qs.services
 import qs.services.media
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.ii.background.widgets.kit
 
@@ -17,8 +18,10 @@ Item {
     readonly property bool playing: MprisController.isPlaying
     readonly property real level: AudioLevels.active ? AudioLevels.level : 0
     // swell: set on each AudioLevels frame (15 fps), only when it moves by >= 0.01
+    readonly property bool swells: b.live && AudioLevels.active && Kit.perfSwell && !Appearance.reduceMotion
+    onSwellsChanged: if (!swells) swellShadow.scale = 1
     Connections {
-        target: b.live && AudioLevels.active && Kit.perfSwell ? AudioLevels : null
+        target: b.swells ? AudioLevels : null
         function onFrame() {
             const v = 1 + 0.08 * Math.min(1, AudioLevels.level * 1.6);
             if (Math.abs(v - swellShadow.scale) >= 0.004) swellShadow.scale = v;
@@ -96,7 +99,7 @@ Item {
                 Image {
                     id: art
                     anchors.fill: parent
-                    source: b.player?.trackArtUrl ?? ""
+                    source: b.player ? MediaIsland.artUrl : ""
                     fillMode: Image.PreserveAspectCrop
                     sourceSize: Qt.size(300, 300)
                     asynchronous: true
@@ -159,7 +162,7 @@ Item {
                 id: titleText
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                text: b.player?.trackTitle || (AudioLevels.streamApp || Translation.tr("Nothing playing"))
+                text: StringUtils.oneLine(b.player?.trackTitle) || MediaIsland.mediaTitle || (AudioLevels.streamApp || Translation.tr("Nothing playing"))
                 renderType: Text.NativeRendering
                 font.pixelSize: Appearance.font.pixelSize.small
                 font.weight: Font.DemiBold
@@ -171,7 +174,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 visible: text.length > 0
-                text: b.player?.trackArtist ?? ""
+                text: StringUtils.oneLine(b.player?.trackArtist)
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 color: Kit.c.colOnSecondaryContainer
                 elide: Text.ElideRight

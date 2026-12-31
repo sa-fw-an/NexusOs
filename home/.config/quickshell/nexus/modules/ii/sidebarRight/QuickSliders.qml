@@ -38,6 +38,7 @@ Rectangle {
             active: Config.options.sidebar.quickSliders.showBrightness && (root.brightnessMonitor?.available ?? false)
             sourceComponent: QuickSlider {
                 materialSymbol: "brightness_medium"
+                Accessible.name: Translation.tr("Brightness")
                 secondaryMaterialSymbol: "wb_twilight"
                 stopIndicatorValues: Hyprsunset.gamma !== 100 && root.brightnessMonitor?.brightness !== 0 ? [0.3 + root.brightnessMonitor?.brightness * 0.7] : []
                 value: Hyprsunset.gamma === 100? 0.3 + root.brightnessMonitor?.brightness * 0.7 : (Hyprsunset.gamma - Hyprsunset.gammaLowerLimit) / (100 - Hyprsunset.gammaLowerLimit) * 0.3
@@ -69,6 +70,8 @@ Rectangle {
             active: Config.options.sidebar.quickSliders.showVolume
             sourceComponent: QuickSlider {
                 materialSymbol: "volume_up"
+                Accessible.name: Translation.tr("Volume")
+                enabled: !!Audio.sink?.audio
                 value: Audio.sink?.audio?.volume ?? 0
                 onMoved: {
                     Audio.slide(Audio.sink?.audio, value)
@@ -85,6 +88,8 @@ Rectangle {
             active: Config.options.sidebar.quickSliders.showMic
             sourceComponent: QuickSlider {
                 materialSymbol: "mic"
+                Accessible.name: Translation.tr("Microphone")
+                enabled: Audio.mic !== null
                 value: Audio.mic?.volume ?? 0
                 onMoved: {
                     if (Audio.mic) Audio.mic.volume = value
@@ -98,6 +103,7 @@ Rectangle {
         required property string materialSymbol
         property string secondaryMaterialSymbol
         configuration: StyledSlider.Configuration.M
+        opacity: enabled ? 1 : 0.4
         stopIndicatorValues: []
         dividerValues: secondaryMaterialSymbol.length > 0 ? [secondaryIcon.iconLocation] : []
         

@@ -232,7 +232,7 @@ Item {
         Tile {
             icon: "colorize"
             title: Translation.tr("Colour picker")
-            onClicked: root.afterClose("hyprpicker -a", Translation.tr("Couldn't start the colour picker"))
+            onClicked: root.afterClose("sh -c 'hyprpicker -a || [ $? -eq 2 ]'", Translation.tr("Couldn't start the colour picker"))
         }
     }
     Component {

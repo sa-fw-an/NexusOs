@@ -27,17 +27,20 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
             color: "transparent"
 
+            readonly property real gap: Appearance.sizes.hyprlandGapsOut
+            readonly property real barAcross: Config.options.bar.vertical ? 0 : Appearance.sizes.barHeight
+            readonly property real barAtSide: Config.options.bar.vertical ? Appearance.sizes.verticalBarWidth : 0
             anchors.top: true
             margins {
-                top: Config?.options.bar.vertical ? Appearance.sizes.hyprlandGapsOut : Appearance.sizes.barHeight + Appearance.sizes.hyprlandGapsOut
+                top: gap + (Config.options.bar.bottom ? 0 : barAcross)
             }
 
             mask: Region {
                 item: content
             }
 
-            implicitHeight: Appearance.sizes.wallpaperSelectorHeight
-            implicitWidth: Appearance.sizes.wallpaperSelectorWidth
+            implicitHeight: Math.min(Appearance.sizes.wallpaperSelectorHeight, (screen?.height ?? 1080) - barAcross - 2 * gap)
+            implicitWidth: Math.min(Appearance.sizes.wallpaperSelectorWidth, (screen?.width ?? 1920) - 2 * (barAtSide + gap))
 
             Component.onCompleted: {
                 GlobalFocusGrab.addDismissable(panelWindow);
@@ -70,12 +73,28 @@ Scope {
         }
     }
 
+    // The file window takes a moment to come: asked for again before that, it closes as soon as it is there
+    property bool unwanted: false
+    readonly property var arrived: onTheWay.running ? root.findPicker() : null
+    onArrivedChanged: if (root.arrived) Qt.callLater(root.greet) // later: it ends what `arrived` looks at
+    function greet() {
+        const picker = root.arrived;
+        if (!picker) return;
+        onTheWay.stop();
+        if (root.unwanted) picker.close();
+        root.unwanted = false;
+    }
+    Timer { id: onTheWay; interval: 5000 }
+    function findPicker(): var { return ToplevelManager.toplevels.values.find(t => t.title === "Choose wallpaper") ?? null; }
+
     function toggleWallpaperSelector() {
         if (Config.options.wallpaperSelector.useSystemFileDialog) {
             // the same key closes it again; behind another window it comes to the front first
-            const picker = ToplevelManager.toplevels.values.find(t => t.title === "Choose wallpaper");
-            if (picker?.activated) picker.close();
-            else Wallpapers.openFallbackPicker(Appearance.m3colors.darkmode);
+            const picker = root.findPicker();
+            if (picker?.activated) { picker.close(); return; }
+            if (!picker && onTheWay.running) { root.unwanted = !root.unwanted; return; }
+            if (!picker) { root.unwanted = false; onTheWay.restart(); }
+            Wallpapers.openFallbackPicker(Appearance.m3colors.darkmode);
             return;
         }
         GlobalStates.wallpaperSelectorOpen = !GlobalStates.wallpaperSelectorOpen

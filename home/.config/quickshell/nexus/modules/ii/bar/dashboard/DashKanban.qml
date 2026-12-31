@@ -47,14 +47,6 @@ Item {
         Dashboard.kanban = k;
         Dashboard.saveKanban();
     }
-    RowLayout { // under the board: a page to write on and the reminders
-        id: below
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: root.height - Appearance.spacing.m - root.boardH
-        spacing: Appearance.spacing.m
-        NotesCard { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 3 }
-        RemindersCard { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 2 }
-    }
     RowLayout {
         anchors { left: parent.left; right: parent.right; top: parent.top; bottom: below.top; bottomMargin: Appearance.spacing.m }
         spacing: Appearance.spacing.m
@@ -343,6 +335,15 @@ Item {
                 }
             }
         }
+    }
+    RowLayout { // under the board: a page to write on and the reminders
+        id: below
+        z: -1 // a card that is carried lies over it; written after the board, so that Tab comes here last
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: root.height - Appearance.spacing.m - root.boardH
+        spacing: Appearance.spacing.m
+        NotesCard { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 3 }
+        RemindersCard { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 2 }
     }
     DashContextMenu { id: ctxMenu } 
 

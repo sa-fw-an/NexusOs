@@ -151,6 +151,7 @@ OverlayBackground {
 
             StyledTextArea { // This has to be a direct child of ScrollView for proper scrolling
                 id: textInput
+                tabLeaves: true
                 anchors {
                     left: parent.left
                     right: parent.right

@@ -76,15 +76,18 @@ AbstractOverlayWidget {
     }
 
     // Positioning & sizing
-    x: placed(persistentStateEntry.x, width, parent?.width ?? 0)
-    y: placed(persistentStateEntry.y, height, parent?.height ?? 0)
+    x: placed(persistentStateEntry.x, width, parent?.width ?? 0, middleX)
+    y: placed(persistentStateEntry.y, height, parent?.height ?? 0, middleY)
+    // saved as -1: the middle of whatever screen it is on
+    readonly property real middleX: ((parent?.width ?? 0) - contentColumn.width) / 2 - resizeMargin
+    readonly property real middleY: ((parent?.height ?? 0) - contentContainer.height) / 2 - titleBar.implicitHeight + border.border.width - resizeMargin
     // Whole pixels, else it is blurred; and on the screen, also when it was left on a larger one
-    function placed(at: real, size: real, room: real): int { return Math.round(room > 0 ? Math.max(0, Math.min(at, room - size)) : at); }
+    function placed(at: real, size: real, room: real, middle: real): int { return Math.round(at === -1 ? middle : room > 0 ? Math.max(0, Math.min(at, room - size)) : at); }
     function followSaved() { // moving and resizing write over these
         contentContainer.implicitWidth = Qt.binding(() => Math.max(root.persistentStateEntry.width, root.minimumWidth));
         contentContainer.implicitHeight = Qt.binding(() => Math.max(root.persistentStateEntry.height, root.minimumHeight));
-        root.x = Qt.binding(() => root.placed(root.persistentStateEntry.x, root.width, root.parent?.width ?? 0));
-        root.y = Qt.binding(() => root.placed(root.persistentStateEntry.y, root.height, root.parent?.height ?? 0));
+        root.x = Qt.binding(() => root.placed(root.persistentStateEntry.x, root.width, root.parent?.width ?? 0, root.middleX));
+        root.y = Qt.binding(() => root.placed(root.persistentStateEntry.y, root.height, root.parent?.height ?? 0, root.middleY));
     }
     pinned: persistentStateEntry.pinned
     clickthrough: persistentStateEntry.clickthrough
@@ -207,16 +210,15 @@ AbstractOverlayWidget {
     }
 
     function savePosition(xPos = root.x, yPos = root.y, width = contentContainer.implicitWidth, height = contentContainer.implicitHeight) {
-        persistentStateEntry.x = Math.round(xPos);
-        persistentStateEntry.y = Math.round(yPos);
+        persistentStateEntry.x = Math.max(0, Math.round(xPos));
+        persistentStateEntry.y = Math.max(0, Math.round(yPos));
         persistentStateEntry.width = Math.round(width);
         persistentStateEntry.height = Math.round(height);
     }
 
     function center() {
-        const targetX = (root.parent.width - contentColumn.width) / 2 - root.resizeMargin
-        const targetY = (root.parent.height - contentContainer.height) / 2 - titleBar.implicitHeight + border.border.width - root.resizeMargin
-        root.savePosition(targetX, targetY)
+        root.savePosition()
+        persistentStateEntry.x = persistentStateEntry.y = -1;
         root.followSaved()
     }
 

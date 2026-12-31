@@ -113,7 +113,7 @@ Singleton {
         triggeredOnStart: true
         onTriggered: {
             if (netProc.running) return;
-            const check = (Date.now() - root.lastCheck) >= 59000;
+            const check = Math.abs(Date.now() - root.lastCheck) >= 59000; // or the clock was set back
             netProc.command = check ? ["bash", root.script, "net", "check"] : ["bash", root.script, "net"];
             netProc.running = true;
         }

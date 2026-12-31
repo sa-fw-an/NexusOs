@@ -79,12 +79,8 @@ Singleton {
     function entry(id) { return entries.find(e => e.id === id) ?? null; }
 
     // ---------------------------------------------------------------- instances
-    // The registry keeps the authoritative list in memory and writes it to config.json. A config
-    // file reload that lands right after a write (the adapter re-reads the file it just wrote) would
-    // otherwise bring back an older list, so external changes are adopted only when we have not
-    // written recently, and our latest list is re-asserted once things settle.
+    // The list of config.json. Somebody else may change it at any moment, also right after us: a setup brings its own widgets.
     property var instances: []
-    property real lastWrite: 0
     // older names: "Audio bars" is now the large Music widget, the "Graphs" size of System is its large size
     function current(i) {
         const o = Object.assign({}, i);
@@ -115,22 +111,11 @@ Singleton {
             leaving = l;
         }
         instances = list;
-        lastWrite = Date.now();
         Config.options.background.widgets.instances = list;
-        reassert.restart();
-    }
-    Timer {
-        id: reassert
-        interval: 1600
-        onTriggered: {
-            if (root.plain(root.configList()) !== root.plain(root.instances))
-                Config.options.background.widgets.instances = root.instances;
-        }
     }
     Connections {
         target: Config.options.background.widgets
         function onInstancesChanged() {
-            if (Date.now() - root.lastWrite <= 1500) return;
             const list = root.configList();
             if (root.plain(list) === root.plain(root.instances)) return; // our own write, read back
             root.instances = list;
@@ -231,10 +216,11 @@ Singleton {
     readonly property var insets: {
         const o = Config.options, dock = o.dock.enable ? Math.round(o.dock.height * 1.28) + 8 : 0;
         const low = o.bar.bottom && !o.bar.vertical, bar = o.bar.vertical ? 0 : 40;
-        return { top: (low ? 0 : bar) + 16, bottom: Math.max(dock, low ? bar : 0) + 16 };
+        const beside = o.bar.vertical ? Appearance.sizes.verticalBarWidth : 0; // at the right when it is "bottom"
+        return { top: (low ? 0 : bar) + 16, bottom: dock + (low ? bar : 0) + 16, left: o.bar.bottom ? 0 : beside, right: o.bar.bottom ? beside : 0 };
     }
     onInsetsChanged: bumpLayout()
-    function frameFor(W, H) { return Place.frame(Math.round(W), Math.round(H), insets.top, insets.bottom); }
+    function frameFor(W, H) { return Place.frame(Math.round(W), Math.round(H), insets.top, insets.bottom, insets.left, insets.right); }
     function frameOn(screenName) {
         const s = Quickshell.screens.find(q => q.name === screenName) ?? ActiveScreen.screen ?? Quickshell.screens[0];
         return frameFor(s?.width ?? 1920, s?.height ?? 1080);

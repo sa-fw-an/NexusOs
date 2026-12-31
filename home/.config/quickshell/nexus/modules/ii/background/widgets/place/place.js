@@ -8,15 +8,15 @@
 
 const CELL = 160, GAP = 16, STEP = (CELL + GAP) / 2, SIDE = 16;
 
-function frame(W, H, top, bottom) { // top / bottom: first and last free pixel margins (bar, Dock)
-    return { W: W, H: H, top: top, bottom: bottom, ox: SIDE + ((W - 2 * SIDE + GAP) % STEP) / 2 };
+function frame(W, H, top, bottom, left = 0, right = 0) { // top / bottom: first and last free pixel margins (bar, Dock); left / right: a bar at the side
+    return { W: W, H: H, top: top, bottom: bottom, left: left, right: right, ox: left + SIDE + ((W - left - right - 2 * SIDE + GAP) % STEP) / 2 };
 }
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 function hits(a, b) { return a.x < b.x + b.w + GAP && b.x < a.x + a.w + GAP && a.y < b.y + b.h + GAP && b.y < a.y + a.h + GAP; }
 function same(a, b) { return !!a && !!b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h; }
 function free(r, fixed) { return !fixed.some(o => hits(r, o)); }
 function spots(w, h, f) {
-    return { cols: Math.floor((f.W - f.ox - SIDE - w) / STEP), rows: Math.floor((f.H - f.top - f.bottom - h) / STEP) };
+    return { cols: Math.floor((f.W - f.right - f.ox - SIDE - w) / STEP), rows: Math.floor((f.H - f.top - f.bottom - h) / STEP) };
 }
 function at(c, r, w, h, f) { return { x: Math.round(f.ox + STEP * c), y: f.top + STEP * r, w: w, h: h }; }
 
@@ -47,6 +47,16 @@ function nearest(r, fixed, f) {
 function covered(a, b) { // share of b under a
     const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
     return w > 0 && h > 0 ? w * h / (b.w * b.h) : 0;
+}
+
+// Is enough of `box` to be seen beside the windows `wins` ([{ x, y, w, h }]) that it should go on working? Asked at 8 x 8 points.
+function inView(box, wins) {
+    let open = 0;
+    for (let i = 0; i < 8; i++) for (let k = 0; k < 8; k++) {
+        const x = box.x + (i + 0.5) * box.w / 8, y = box.y + (k + 0.5) * box.h / 8;
+        if (!wins.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)) open++;
+    }
+    return open > 16;
 }
 
 // Put `want` down among `others` ([{ uid, x, y, w, h }]); `fixed` never moves (the clock).
@@ -137,17 +147,17 @@ function magnet(r, others, f) {
         for (const l of lines) if (Math.abs(l - v) < d) { d = Math.abs(l - v); best = l; }
         return Math.round(clamp(best, lo, Math.max(lo, hi)));
     };
-    const xs = [f.ox, f.W - f.ox - r.w, (f.W - r.w) / 2], ys = [f.top, f.H - f.bottom - r.h, (f.H - r.h) / 2];
+    const xs = [f.ox, f.W - f.right - (f.ox - f.left) - r.w, (f.W - r.w) / 2], ys = [f.top, f.H - f.bottom - r.h, (f.H - r.h) / 2];
     for (const o of others) {
         if (r.y < o.y + o.h + 3 * GAP && o.y < r.y + r.h + 3 * GAP) xs.push(o.x + o.w + GAP, o.x - GAP - r.w);
         if (r.x < o.x + o.w + 3 * GAP && o.x < r.x + r.w + 3 * GAP) ys.push(o.y + o.h + GAP, o.y - GAP - r.h);
         xs.push(o.x, o.x + o.w - r.w); ys.push(o.y, o.y + o.h - r.h);
     }
-    const x1 = f.W - SIDE - r.w, y1 = f.H - f.bottom - r.h;
-    const p = { x: pull(r.x, r.w, xs, SIDE, x1), y: pull(r.y, r.h, ys, f.top, y1), w: r.w, h: r.h };
+    const x0 = f.left + SIDE, x1 = f.W - f.right - SIDE - r.w, y1 = f.H - f.bottom - r.h;
+    const p = { x: pull(r.x, r.w, xs, x0, x1), y: pull(r.y, r.h, ys, f.top, y1), w: r.w, h: r.h };
     if (free(p, others)) return p;
     let best = null, dist = Infinity; // on a card: the nearest free spot
-    for (let x = SIDE; x <= x1; x += 16) for (let y = f.top; y <= y1; y += 16) {
+    for (let x = x0; x <= x1; x += 16) for (let y = f.top; y <= y1; y += 16) {
         const q = { x: x, y: y, w: r.w, h: r.h }, d = (x - r.x) * (x - r.x) + (y - r.y) * (y - r.y);
         if (d < dist && free(q, others)) { dist = d; best = q; }
     }

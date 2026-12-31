@@ -32,22 +32,23 @@ Scope {
     readonly property real dim: Config.options.focusMode?.dim ?? 0.5
 
     // ---- side effects (DND, pomodoro) ----------------------------------------------------
-    // Kept across shell reloads (PersistentProperties): a reload while Focus mode is on comes back
+    // Kept across shell reloads (GlobalStates.focusKept): a reload while Focus mode is on comes back
     // on, with DND re-applied and the pomodoro it started still owned by it.
-    PersistentProperties {
-        id: saved
-        reloadableId: "nexusFocusMode"
-        property bool on: false
-        property bool savedSilent: false
-        property bool quietOff: false // turned off by hand inside the quiet hours
-        property bool startedPomodoro: false
-        property bool setDnd: false // Focus mode itself silenced notifications (restore on exit)
-    }
+    readonly property var saved: GlobalStates.focusKept
     readonly property bool startedPomodoro: saved.startedPomodoro
     Component.onCompleted: {
         if (saved.on && !GlobalStates.focusMode) {
             GlobalStates.focusMode = true; // restore; apply() skips the already-done side effects
         }
+        root.endLeft();
+    }
+    // Focus mode does not come back after a restart of the shell: its pomodoro must not go on without it
+    readonly property bool statesReady: Persistent.ready
+    onStatesReadyChanged: root.endLeft()
+    function endLeft() {
+        if (!Persistent.ready || saved.on || !Persistent.states.timer.pomodoro.byFocus) return;
+        Persistent.states.timer.pomodoro.byFocus = false;
+        if (TimerService.pomodoroRunning) TimerService.togglePomodoro();
     }
     Connections {
         target: GlobalStates
@@ -75,6 +76,7 @@ Scope {
                 TimerService.togglePomodoro();
                 saved.startedPomodoro = true;
             }
+            Persistent.states.timer.pomodoro.byFocus = saved.startedPomodoro;
             root.pollNow();
         } else {
             if (!saved.on) return;
@@ -85,6 +87,7 @@ Scope {
             saved.setDnd = false;
             if (saved.startedPomodoro && TimerService.pomodoroRunning) TimerService.togglePomodoro();
             saved.startedPomodoro = false;
+            Persistent.states.timer.pomodoro.byFocus = false;
         }
     }
 

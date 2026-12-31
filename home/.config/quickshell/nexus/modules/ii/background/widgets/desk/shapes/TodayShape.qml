@@ -128,7 +128,7 @@ Item {
                     }
                     EventDots {
                         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 1 }
-                        date: new Date(td.year, td.month, cell.modelData)
+                        date: new Date(td.year, td.month, cell.modelData, 12) // noon: a day can lack its midnight
                         shown: cell.modelData > 0 && !cell.isToday
                         ink: Kit.c.colOnSecondaryContainer
                     }

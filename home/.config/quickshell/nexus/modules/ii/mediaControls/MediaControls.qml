@@ -30,6 +30,8 @@ Scope {
     // (shortcuts, `mediaControls` IPC, the bar) opens the island media card instead: the one media surface,
     // in the shared look. This panel is only for the vertical bar, which has no island. A setup with its own dashboard has a music page there.
     readonly property bool retired: !(Config.options?.bar?.vertical ?? false) || Setups.has("dashboard")
+    onRetiredChanged: if (root.retired) GlobalStates.mediaControlsOpen = false // open at a side bar that moved
+    Component.onDestruction: GlobalStates.mediaControlsOpen = false
     Connections {
         target: GlobalStates
         function onMediaControlsOpenChanged() {
@@ -53,10 +55,11 @@ Scope {
             for (let j = i + 1; j < players.length; ++j) {
                 let p2 = players[j];
                 // two known lengths that differ are two songs ("One" and "One More Time"), and 0 is no length: two players
-                // at rest are not the same one
-                const known = p1.length > 0 && p2.length > 0;
-                if (known && Math.abs(p1.length - p2.length) > 2) continue;
-                if (p1.trackTitle && p2.trackTitle && (p1.trackTitle.includes(p2.trackTitle) || p2.trackTitle.includes(p1.trackTitle)) || (known && Math.abs(p1.position - p2.position) <= 2)) {
+                // at rest are not the same one. Nor are two songs of one length that wait at their start
+                const l1 = MprisController.lengthOf(p1), l2 = MprisController.lengthOf(p2);
+                const known = l1 > 0 && l2 > 0;
+                if (known && Math.abs(l1 - l2) > 2) continue;
+                if (p1.trackTitle && p2.trackTitle && (p1.trackTitle.includes(p2.trackTitle) || p2.trackTitle.includes(p1.trackTitle)) || (known && Math.min(p1.position, p2.position) > 2 && Math.abs(p1.position - p2.position) <= 2)) {
                     group.push(j);
                 }
             }
@@ -116,8 +119,8 @@ Scope {
                 left: !(Config.options.bar.vertical && Config.options.bar.bottom)
                 right: Config.options.bar.vertical && Config.options.bar.bottom
             }
-            margins {
-                top: Config.options.bar.vertical ? ((panelWindow.screen.height / 2) - widgetHeight * 1.5) : Appearance.sizes.barHeight
+            margins { // four players or more begin further up
+                top: Config.options.bar.vertical ? Math.max(0, Math.min((panelWindow.screen.height / 2) - widgetHeight * 1.5, panelWindow.screen.height - panelWindow.implicitHeight)) : Appearance.sizes.barHeight
                 bottom: Appearance.sizes.barHeight
                 left: Config.options.bar.vertical ? Appearance.sizes.verticalBarWidth : ((panelWindow.screen.width / 2) - (osdWidth / 2) - widgetWidth)
                 right: Appearance.sizes.verticalBarWidth

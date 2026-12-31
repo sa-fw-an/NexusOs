@@ -367,7 +367,7 @@ Variants {
                     setupScene.item?.clicked?.(mouse.x, mouse.y);
                     clickRipple.x = mouse.x;
                     clickRipple.y = mouse.y;
-                    clickRippleAnim.restart();
+                    if (!Appearance.reduceMotion) clickRippleAnim.restart();
                 }
                 onCanceled: selecting = false
             }

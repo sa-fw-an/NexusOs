@@ -58,11 +58,8 @@ PanelWindow {
 
     // Vars for indicators
     // Hyprland lists them bottom to top; the first match must be the one in front
-    readonly property var windows: [...HyprlandData.windowList].reverse().sort((a, b) => {
-        // Sort floating=true windows before others
-        if (a.floating === b.floating) return 0;
-        return a.floating ? -1 : 1;
-    })
+    // floating windows before others. Not with sort(): here it mixes what is equal once there are more than a few
+    readonly property var windows: { const l = [...HyprlandData.windowList].reverse(); return [...l.filter(w => w.floating), ...l.filter(w => !w.floating)]; }
     readonly property var layers: HyprlandData.layers
     readonly property real falsePositivePreventionRatio: 0.5
 
@@ -100,8 +97,8 @@ PanelWindow {
         return w.fullscreen === 2 || tags.some(t => /^nx-(nobar|csd)\*?$/.test(t)) ? 0 : root.barHeight;
     }
     readonly property list<var> windowRegions: RegionFunctions.filterWindowRegionsByLayers(
-        root.windows.filter(w => w.workspace.id === root.activeWorkspaceId || (root.specialWorkspaceId !== 0 && w.workspace.id === root.specialWorkspaceId))
-            .sort((a, b) => (b.workspace.id === root.specialWorkspaceId) - (a.workspace.id === root.specialWorkspaceId)),
+        [...root.windows.filter(w => root.specialWorkspaceId !== 0 && w.workspace.id === root.specialWorkspaceId),
+            ...root.windows.filter(w => w.workspace.id === root.activeWorkspaceId && w.workspace.id !== root.specialWorkspaceId)],
         root.layerRegions
     ).map(window => {
         // the compositor draws the title bar above the window's own area: it belongs to the picture
@@ -231,6 +228,8 @@ PanelWindow {
     }
     property bool isRecording: root.action === RegionSelection.SnipAction.Record || root.action === RegionSelection.SnipAction.RecordWithSound
     property bool frozen: false // there is a new picture of the screen
+    property bool handedOver: false // a command works with the picture, and takes it away itself
+    Component.onDestruction: if (!root.handedOver) Quickshell.execDetached(["rm", "-f", "--", root.screenshotPath]) // it shows the whole screen
     property bool recordingShouldStop: false
     Process {
         id: checkRecordingProc
@@ -316,6 +315,12 @@ PanelWindow {
         root.regionX = w.at[0]; root.regionY = w.at[1]; root.regionWidth = w.size[0]; root.regionHeight = w.size[1];
         root.clampRegion();
     }
+    // "X,Y WxH" for grim and wf-recorder, which records the whole screen when the area reaches one point past its edge
+    function layoutArea() {
+        const l = Math.round(root.regionX), t = Math.round(root.regionY);
+        const w = Math.min(Math.round(root.regionX + root.regionWidth), Math.floor(root.screen.width)) - l, h = Math.min(Math.round(root.regionY + root.regionHeight), Math.floor(root.screen.height)) - t;
+        return `${root.monitorOffsetX + l},${root.monitorOffsetY + t} ${w}x${h}`;
+    }
     function q(p) { return "'" + StringUtils.shellSingleQuoteEscape(p) + "'"; }
     // kind: "copy" | "save" | "edit"; wait: seconds until the live screen is captured, 0 = crop the frozen frame now
     function shoot(kind, wait) {
@@ -325,7 +330,7 @@ PanelWindow {
         const saveDir = ownDir !== "" ? root.q(ownDir) : kind === "save" ? '"$(xdg-user-dir PICTURES)/Screenshots"' : ""; // quoted for bash
         const outQ = saveDir !== "" ? `${saveDir}/Screenshot_${ts}.png` : root.q(`${root.screenshotDir}/shot-${ts}.png`);
         const grab = fresh
-            ? `grim -g '${Math.round(root.monitorOffsetX + root.regionX)},${Math.round(root.monitorOffsetY + root.regionY)} ${Math.round(root.regionWidth)}x${Math.round(root.regionHeight)}' ${outQ}`
+            ? `grim -g ${root.q(root.layoutArea())} ${outQ}`
             : `magick ${root.q(root.screenshotPath)} -crop ${root.pxW}x${root.pxH}+${Math.round(root.regionX * root.monitorScale)}+${Math.round(root.regionY * root.monitorScale)} +repage ${outQ}`;
         const title = kind === "save" ? Translation.tr("Screenshot saved") : Translation.tr("Screenshot copied");
         const sub = `${root.pxW} × ${root.pxH}` + (saveDir !== "" ? "  ·  " + (ownDir || Translation.tr("Pictures/Screenshots")) : "");
@@ -336,6 +341,7 @@ PanelWindow {
             ? `if command -v ${editor} >/dev/null; then ${editor} -f ${outQ}; else "$HOME/.local/bin/nexus-do" --say ${root.q(Translation.tr("Couldn't edit the screenshot"))} ${root.q(Translation.tr("%1 isn't installed.").arg(editor))}; fi`
             // image + file hint -> a popup card with the thumbnail and Open / Edit / Show in Files / Delete (Notifications.nexusActions)
             : `t=${root.q(title)}; wl-copy < ${outQ} || ${kind === "save" ? "true" : `t=${root.q(Translation.tr("The screenshot was not copied"))}`}; notify-send -a ${root.q(Translation.tr("Screenshot"))} -i ${outQ} -h string:image-path:${outQ} -h string:x-nexus-file:${outQ} "$t" ${root.q(sub)}`;
+        root.handedOver = !fresh;
         CaptureFlow.start(wait, root.screen.name, ["bash", "-c", `if mkdir -p "$(dirname ${outQ})" && ${grab}; then rm -f ${root.q(root.screenshotPath)}; ${tidy}${then}; `
             + `else notify-send -a ${root.q(Translation.tr("Screenshot"))} ${root.q(Translation.tr("Screenshot failed"))} ${root.q(Translation.tr("The picture could not be written."))}; fi`]);
         root.dismiss();
@@ -370,14 +376,14 @@ PanelWindow {
         )
         if (root.isRecording) {
             // wf-recorder takes layout coordinates, not this screen's pixels
-            const area = `${Math.round(root.monitorOffsetX + root.regionX)},${Math.round(root.monitorOffsetY + root.regionY)} ${Math.round(root.regionWidth)}x${Math.round(root.regionHeight)}`;
-            const rec = [Directories.recordScriptPath, "--region", area];
+            const rec = [Directories.recordScriptPath, "--region", root.layoutArea()];
             if (root.action === RegionSelection.SnipAction.RecordWithSound) rec.push("--sound");
             CaptureFlow.start(root.delay, root.screen.name, rec);
             if (root.delay > 0) { root.dismiss(); return; }
             root.phase = RegionSelection.Phase.Post
             root.selectionMode = RegionSelection.SelectionMode.RectCorners
         } else {
+            root.handedOver = true;
             Quickshell.execDetached(command);
             root.dismiss();
         }

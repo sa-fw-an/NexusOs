@@ -69,7 +69,8 @@ Singleton {
      */
     function splitMarkdownBlocks(markdown) {
         // a fence has its own line, and only one of the same length ends it: code may hold ``` itself
-        const regex = /^([ \t]*)(`{3,})(?:(\w[^\s`]*)[^\n`]*)?\n([\s\S]*?)^[ \t]*\2`*[ \t]*$|<think>([\s\S]*?)<\/think>/gm;
+        const regex = /^([ \t]*)(`{3,})[ \t]*(?:([^\s`]+)[^\n`]*)?\n([\s\S]*?)^[ \t]*\2`*[ \t]*$|<think>([\s\S]*?)<\/think>/gm;
+        const language = word => (word ?? "").replace(/^[{.]+|[},]+$/g, ""); // "{r}", ".env"
         const atLeft = (code, indent) => indent ? code.replace(new RegExp(`^[ \\t]{1,${indent.length}}`, "gm"), "") : code; // code in a list
         markdown = markdown ?? "";
         /**
@@ -92,7 +93,7 @@ Singleton {
                 if (match[4] && match[4].trim()) {
                     result.push({
                         type: "code",
-                        lang: match[3] || "",
+                        lang: language(match[3]),
                         content: atLeft(match[4], match[1]),
                         completed: true
                     });
@@ -113,7 +114,7 @@ Singleton {
             const text = markdown.slice(lastIndex);
             // Check for unfinished <think> block
             const thinkStart = text.indexOf('<think>');
-            const fence = text.match(/^([ \t]*)`{3,}(?:(\w[^\s`]*)[^\n`]*)?(?:\n|$)/m);
+            const fence = text.match(/^([ \t]*)`{3,}[ \t]*(?:([^\s`]+)[^\n`]*)?(?:\n|$)/m);
             const codeStart = fence ? fence.index : -1;
             if (thinkStart !== -1 && (codeStart === -1 || thinkStart < codeStart)) {
                 const beforeThink = text.slice(0, thinkStart);
@@ -139,7 +140,7 @@ Singleton {
                         content: beforeCode
                     });
                 }
-                const lang = fence[2] || "";
+                const lang = language(fence[2]);
                 const codeContent = atLeft(text.slice(codeStart + fence[0].length), fence[1]);
                 if (codeContent.trim()) {
                     result.push({
@@ -176,14 +177,22 @@ Singleton {
      */
 
     /**
+     * Line feeds and runs of spaces become one space: a line that is cut at its end still shows every line feed.
+     * @param { string } str
+     * @returns { string }
+     */
+    function oneLine(str) {
+        return (str ?? "").replace(/\s+/g, " ").trim();
+    }
+
+    /**
      * Cleans up a music title by removing bracketed and special characters.
      * @param { string } title
      * @returns { string }
      */
     function cleanMusicTitle(title) {
+        title = oneLine(title);
         const whole = title;
-        if (!title)
-            return "";
         // Brackets
         title = title.replace(/^ *\([^)]*\) */g, " "); // Round brackets
         title = title.replace(/^ *\[[^\]]*\] */g, " "); // Square brackets

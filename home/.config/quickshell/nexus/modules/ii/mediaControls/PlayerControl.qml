@@ -14,14 +14,14 @@ import Quickshell.Services.Mpris
 Item { // Player instance
     id: root
     required property MprisPlayer player
-    property var artUrl: player?.trackArtUrl
+    property string artUrl: { const url = player?.trackArtUrl ?? ""; return url.startsWith("/") ? FileUtils.fileUrl(url) : url; }
     property string artDownloadLocation: Directories.coverArt
     property string artFileName: Qt.md5(artUrl)
     property string artFilePath: `${artDownloadLocation}/${artFileName}`
     property color artDominantColor: !root.artUrl ? Appearance.m3colors.m3secondaryContainer : ColorUtils.mix((colorQuantizer?.colors[0] ?? Appearance.colors.colPrimary), Appearance.colors.colPrimaryContainer, 0.8) || Appearance.m3colors.m3secondaryContainer
     property bool downloaded: false
     // a live stream has no length: nothing to divide by and nowhere to jump to
-    readonly property bool hasLength: (player?.length ?? 0) > 0
+    readonly property bool hasLength: MprisController.lengthOf(player) > 0
     readonly property real progress: hasLength ? player.position / player.length : 0
     property list<real> visualizerPoints: []
     property real maxVisualizerValue: 1000 // Max value in the data points
@@ -190,7 +190,7 @@ Item { // Player instance
                     font.pixelSize: Appearance.font.pixelSize.large
                     color: blendedColors.colOnLayer0
                     elide: Text.ElideRight
-                    text: StringUtils.cleanMusicTitle(root.player?.trackTitle) || "Untitled"
+                    text: StringUtils.cleanMusicTitle(root.player?.trackTitle) || Translation.tr("Unknown title")
                     animateChange: true
                     animationDistanceX: 6
                     animationDistanceY: 0
@@ -198,10 +198,11 @@ Item { // Player instance
                 StyledText {
                     id: trackArtist
                     Layout.fillWidth: true
+                    Layout.rightMargin: playPauseButton.width + Appearance.spacing.s // the button reaches up to this line
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     color: blendedColors.colSubtext
                     elide: Text.ElideRight
-                    text: root.player?.trackArtist
+                    text: StringUtils.oneLine(root.player?.trackArtist)
                     animateChange: true
                     animationDistanceX: 6
                     animationDistanceY: 0
@@ -243,6 +244,7 @@ Item { // Player instance
                                 anchors.fill: parent
                                 active: (root.player?.canSeek ?? false) && root.hasLength
                                 sourceComponent: StyledSlider { 
+                                    Accessible.name: Translation.tr("Position")
                                     configuration: StyledSlider.Configuration.Wavy
                                     highlightColor: blendedColors.colPrimary
                                     trackColor: blendedColors.colSecondaryContainer

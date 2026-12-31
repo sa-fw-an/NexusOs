@@ -304,7 +304,8 @@ Scope {
                 ColumnLayout { // options card above the toolbar, toolbar at the bottom centre (above the dock)
                     id: stack
                     x: Math.round((win.width - width) / 2)
-                    y: win.height - height - 104
+                    readonly property bool overBar: Config.options.bar.bottom && !Config.options.bar.vertical && !Config.options.bar.autoHide.enable
+                    y: win.height - height - 104 - (overBar ? Appearance.sizes.barHeight : 0)
                     spacing: Appearance.spacing.s
 
                     Rectangle {

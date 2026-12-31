@@ -52,6 +52,7 @@ Item {
         Image {
             id: img
             anchors.fill: parent
+            autoTransform: true // a photo held upright, as on the desktop
             // only once the window has its real size: a load at 0x0 (a layer window before its
             // first configure) decodes a 1 px image, i.e. a flat colour
             source: (root.wallpaper && root.targetSize.width >= 64 && root.targetSize.height >= 64)

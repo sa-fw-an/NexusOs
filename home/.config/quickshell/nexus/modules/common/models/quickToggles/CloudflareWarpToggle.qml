@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.services
 import Quickshell
 import Quickshell.Io
@@ -25,6 +26,13 @@ QuickToggleModel {
         }
     }
     property bool unregistered: false // the first click registers, then connects
+
+    Connections { // it may have been changed elsewhere meanwhile
+        target: GlobalStates
+        function onSidebarRightOpenChanged() {
+            if (GlobalStates.sidebarRightOpen && !connectProc.running && !disconnectProc.running && !registrationProc.running) fetchActiveState.running = true;
+        }
+    }
 
     Process {
         id: disconnectProc
@@ -74,6 +82,10 @@ QuickToggleModel {
         }
     }
 
+    Connections { // it may have been changed elsewhere meanwhile
+        target: GlobalStates
+        function onSidebarRightOpenChanged() { if (GlobalStates.sidebarRightOpen && !connectProc.running) fetchActiveState.running = true; }
+    }
     Process {
         id: fetchActiveState
         running: true

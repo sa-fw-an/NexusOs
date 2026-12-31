@@ -372,6 +372,7 @@ Item {
                 id: previewImg
                 anchors.fill: parent
                 visible: false
+                autoTransform: true // a photo held upright, as on the desktop
                 source: FileUtils.fileUrl(preview.path)
                 sourceSize.width: 1280
                 fillMode: Image.PreserveAspectCrop

@@ -40,6 +40,11 @@ function sunTimes(date, lat, lon) { // NOAA approximation; null in polar day/nig
              sunset: new Date(utcMidnight + (720 - 4 * (lon - ha) - eqt) * 60000) };
 }
 
+function polarDay(date, lat) { // when sunTimes() is null: up all day (true) or down all day
+    var m = date.getMonth();
+    return (m >= 3 && m < 9) === (lat > 0);
+}
+
 function hhmm(d) { // local "HH:mm"
     var h = d.getHours(), m = d.getMinutes();
     return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;

@@ -19,7 +19,8 @@ Item {
     HoverHandler { id: hover }
     Rectangle {
         id: mark
-        x: Appearance.spacing.xs
+        anchors.left: parent.left
+        anchors.leftMargin: Appearance.spacing.xs
         anchors.verticalCenter: parent.verticalCenter
         visible: !root.entry.reminder
         width: 4
@@ -28,7 +29,8 @@ Item {
         color: CalendarEvents.colorOf(root.entry.cal)
     }
     MaterialSymbol {
-        x: mark.x + mark.width / 2 - width / 2 + 2
+        anchors.horizontalCenter: mark.horizontalCenter
+        anchors.horizontalCenterOffset: 2
         anchors.verticalCenter: parent.verticalCenter
         visible: !!root.entry.reminder
         text: "alarm"

@@ -390,6 +390,7 @@ Scope {
                                     SettingsButton { // Settings button (tonal), not a filled pill
                                         Layout.fillWidth: true
                                         label: cardItem.modelData.legacy && cardItem.count > 0 ? Translation.tr("Remove") : Translation.tr("Add")
+                                        Accessible.name: (destructive ? Translation.tr("Remove %1") : Translation.tr("Add %1")).arg(cardItem.modelData.name)
                                         onActiveFocusChanged: if (activeFocus) gallery.positionViewAtIndex(cardItem.index, ListView.Contain) // Tab brings its card into view; as currentIndex the card would take the focus from the button
                                         destructive: !!(cardItem.modelData.legacy && cardItem.count > 0) // legacy is undefined on most entries
                                         onClicked: {

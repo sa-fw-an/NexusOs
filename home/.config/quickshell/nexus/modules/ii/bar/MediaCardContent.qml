@@ -123,7 +123,7 @@ Item {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                     color: win.colText
-                    text: win.hasMedia || win.streamOnly ? MediaIsland.title : Translation.tr("Nothing playing")
+                    text: win.hasMedia || win.streamOnly ? MediaIsland.songTitle : Translation.tr("Nothing playing")
                     font {
                         family: Appearance.font.family.title
                         pixelSize: Appearance.font.pixelSize.larger
@@ -136,7 +136,7 @@ Item {
                     elide: Text.ElideRight
                     color: win.colSub
                     font.pixelSize: Appearance.font.pixelSize.smallie
-                    text: win.hasMedia ? (MediaIsland.artist || Translation.tr("Unknown artist"))
+                    text: win.hasMedia ? (MediaIsland.mediaArtist || Translation.tr("Unknown artist"))
                         : win.streamOnly ? Translation.tr("Playing audio")
                         : !win.showStart ? Translation.tr("Choose something below")
                         : win.launchableApps.length > 0 ? Translation.tr("Start a player") : Translation.tr("No music app found")
@@ -248,28 +248,31 @@ Item {
             Layout.fillWidth: true
             visible: !win.idle
             spacing: Appearance.spacing.xs
-            enabled: win.hasMedia && (win.player?.canSeek ?? false) && (win.player?.length ?? 0) > 0
+            enabled: win.hasMedia && (win.player?.canSeek ?? false) && seek.length > 0
             opacity: win.hasMedia ? 1 : 0.4
             FlatSlider {
                 id: seek
+                readonly property real length: MprisController.lengthOf(win.player)
+                Accessible.name: Translation.tr("Position")
                 Layout.fillWidth: true
                 LayoutMirroring.enabled: false // time runs left to right even in RTL
-                target: (win.player?.length ?? 0) > 0 ? (win.player.position / win.player.length) : 0
-                onCommit: v => MediaIsland.seekTo(v * (win.player?.length ?? 0))
+                owner: win.player
+                target: seek.length > 0 ? win.player.position / seek.length : 0
+                onCommit: v => MediaIsland.seekTo(v * seek.length)
             }
             RowLayout { // times line up with the ends of the track (inset by half a thumb)
                 Layout.fillWidth: true
                 Layout.leftMargin: seek.knob / 2
                 Layout.rightMargin: seek.knob / 2
                 StyledText {
-                    text: MediaIsland.formatTime(seek.pressed ? seek.dragValue * (win.player?.length ?? 0) : (win.player?.position ?? 0))
+                    text: MediaIsland.formatTime(seek.pressed ? seek.dragValue * seek.length : (win.player?.position ?? 0))
                     color: win.colSub
                     font.family: Appearance.font.family.numbers
                     font.pixelSize: Appearance.font.pixelSize.smaller
                 }
                 Item { Layout.fillWidth: true }
                 StyledText {
-                    text: MediaIsland.formatTime(win.player?.length ?? 0)
+                    text: seek.length > 0 || !win.hasMedia ? MediaIsland.formatTime(seek.length) : ""
                     color: win.colSub
                     font.family: Appearance.font.family.numbers
                     font.pixelSize: Appearance.font.pixelSize.smaller
@@ -290,12 +293,16 @@ Item {
             IconBtn {
                 size: 32
                 iconPx: 20
+                enabled: MediaIsland.canVolume
                 icon: MediaIsland.muted ? "volume_off" : MediaIsland.volume < 0.34 ? "volume_mute" : MediaIsland.volume < 0.67 ? "volume_down" : "volume_up"
                 onClicked: MediaIsland.toggleMute()
             }
             FlatSlider {
                 Layout.fillWidth: true
                 continuous: true
+                Accessible.name: Translation.tr("Volume")
+                enabled: MediaIsland.canVolume
+                owner: MediaIsland.playerVolume ? win.player : Audio.sink
                 target: MediaIsland.volume
                 onCommit: v => MediaIsland.setVolume(v >= 1 ? Math.max(1, MediaIsland.volume) : v) // the end of the slider does not turn a louder one down
             }
@@ -327,7 +334,7 @@ Item {
     // music apps that aren't already the one playing (overflow menu, max 3)
     readonly property var launchableApps: {
         const playing = (MediaIsland.playerName(win.player) + " " + (win.player?.desktopEntry ?? "")).toLowerCase();
-        return MediaIsland.apps.filter(a => !(win.hasMedia && (playing.includes(a.id) || playing.includes(a.bin) || (a.id === "ytmusic" && /youtube music/.test(MediaIsland.title.toLowerCase())))));
+        return MediaIsland.apps.filter(a => !(win.hasMedia && (playing.includes(a.id) || playing.includes(a.bin) || (a.id === "ytmusic" && /youtube music/.test(MediaIsland.songTitle.toLowerCase())))));
     }
     Rectangle { // music apps overflow menu (a plain object: hot reload cannot add new inline types)
         id: appsMenu
@@ -715,8 +722,14 @@ Item {
             value: Math.max(0, Math.min(1, slider.target))
             restoreMode: Binding.RestoreNone
         }
-        onMoved: if (slider.continuous || !slider.pressed) slider.commit(slider.position)
-        onPressedChanged: if (!slider.pressed) slider.commit(slider.position)
+        property var owner: null // whose value it is. It goes while the slider is held (the player quits): the hand must not land on the next one
+        property bool stale: false
+        onOwnerChanged: if (slider.pressed) slider.stale = true
+        onMoved: if (!slider.stale && (slider.continuous || !slider.pressed)) slider.commit(slider.position)
+        onPressedChanged: {
+            if (!slider.pressed && !slider.stale) slider.commit(slider.position);
+            slider.stale = false;
+        }
         MaterialShape {
             shape: MaterialShape.Shape.Cookie9Sided
             implicitSize: slider.pressed ? 26 : 22

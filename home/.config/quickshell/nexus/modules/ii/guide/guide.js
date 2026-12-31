@@ -181,14 +181,21 @@ function keyring(chapters, binds) {
 
 function fold(s) { return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[‘’]/g, "'") }
 
+// Every way to type a combination, whatever the order of its first keys: "super+3" for "Super 1 … 0", "super+left" for the arrows
+function typed(caps) {
+    const last = caps[caps.length - 1], front = caps.slice(0, -1)
+    const each = last === "1 … 0" ? [last, "1…0"].concat("1234567890".split("")) : last === "← ↑ ↓ →" ? [last, "arrows"].concat(DIRS, DIRS.map(d => NAMES[d]))
+        : [last].concat(Object.keys(NAMES).filter(k => NAMES[k] === last), last === "−" ? ["-"] : [])
+    return each.map(k => id(front.concat([k])))
+}
 // every place of the book: { chapter, topic, block, row, icon, title, where, text, keys, hay }
 function places(chapters, ring) {
     const out = []
     chapters.forEach((c, ci) => {
         out.push({ chapter: ci, topic: -1, block: -1, row: -1, icon: c.icon, title: c.title, where: "",
-            text: c.topics.map(t => t.title).filter(t => t).join(", "), caps: [], isKeys: false, name: fold(c.title), hay: fold(c.title) })
+            text: c.topics.map(t => t.title).filter(t => t).join(", "), caps: [], typed: [], isKeys: false, name: fold(c.title), hay: fold(c.title) })
         const add = (ti, bi, ri, title, text, caps, more, isKeys) => out.push({ chapter: ci, topic: ti, block: bi, row: ri, icon: c.icon, title: title, where: c.title,
-            text: text, caps: caps, isKeys: !!isKeys, name: fold(title), hay: fold([title, text, caps.map(k => k.join(" ") + " " + k.join("+")).join(" "), more, c.title].join(" ")) })
+            text: text, caps: caps, typed: [].concat(...caps.map(typed)), isKeys: !!isKeys, name: fold(title), hay: fold([title, text, caps.map(k => k.join(" ") + " " + k.join("+")).join(" "), more, c.title].join(" ")) })
         c.topics.forEach((t, ti) => {
             const words = []
             t.blocks.forEach((b, bi) => {
@@ -205,18 +212,21 @@ function places(chapters, ring) {
     })
     return out
 }
+function letters(s) { return s.replace(/[\s\-–.,:;+]/g, "") }
 // all words must be there; a title that begins with them first, then a title that has them, then the text
 function search(list, query) {
     const q = fold(query).replace(/\s+/g, " ").trim(), words = q.split(" ").filter(w => w)
     if (!words.length) return []
-    const hits = []
+    const hits = [], combo = id(q.split(/ ?\+ ?| /).filter(k => k))
     list.forEach((p, i) => {
-        if (!words.every(w => p.hay.includes(w))) return
+        const keys = p.typed.includes(combo)
+        if (!keys && !words.every(w => p.hay.includes(w))) return
         const starts = w => p.name.startsWith(w) || p.name.includes(" " + w)
-        const keys = p.caps.some(c => fold(c.join("+")) === q.replace(/ ?\+ ?| /g, "+"))
         const score = keys || p.name === q ? 0 : p.name.startsWith(q) ? 1 : words.every(starts) ? 2 : p.name.includes(q) ? 3 : words.every(w => p.name.includes(w)) ? 4 : p.hay.includes(q) ? 5 : 6
         hits.push({ score: score, i: i, place: p })
     })
+    // "wifi" and "shutdown" are Wi-Fi and shut down in the text
+    if (!hits.length && letters(q).length > 2) return list.filter(p => letters(p.name).includes(letters(q))).concat(list.filter(p => !letters(p.name).includes(letters(q)) && letters(p.hay).includes(letters(q))))
     return hits.sort((a, b) => a.score - b.score || a.i - b.i).map(h => h.place)
 }
 // a piece of the text around the first word that was looked for

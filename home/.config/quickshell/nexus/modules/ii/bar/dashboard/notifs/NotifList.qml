@@ -40,7 +40,7 @@ Rectangle {
             rightPadding: 0
             title: root.ids.length > 0 ? Translation.tr("Notifications · %1").arg(root.ids.length) : Translation.tr("Notifications")
             leading: HeaderIconButton {
-                icon: "arrow_back"
+                icon: Translation.rightToLeft ? "arrow_forward" : "arrow_back"
                 tooltip: Translation.tr("Back")
                 onClicked: root.closed()
             }

@@ -318,6 +318,7 @@ PanelWindow {
                 }
                 StyledSlider { // the shared slider (Settings), slim for the capsule; drag sets volume / brightness
                     id: capSlider
+                    Accessible.name: win.shownEv?.title ?? ""
                     visible: win.shownEv?.slider === true
                     Layout.fillWidth: true
                     Layout.preferredWidth: 200

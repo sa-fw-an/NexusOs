@@ -129,7 +129,7 @@ Scope {
         return d > 0 ? Translation.tr("up %1 d %2 h").arg(d).arg(h) : h > 0 ? Translation.tr("up %1 h %2 min").arg(h).arg(m) : Translation.tr("up %1 min").arg(m);
     }
     function timeText(t) {
-        const d = new Date(t * 1000), time = Qt.formatTime(d, Config.options.time?.format ?? "hh:mm");
+        const d = new Date(t * 1000), time = Qt.locale().toString(d, Config.options.time?.format ?? "hh:mm");
         return d.toDateString() === DateTime.now.toDateString() ? time : `${Qt.locale().toString(d, "ddd d MMM")}  ${time}`; // last week is not today
     }
 

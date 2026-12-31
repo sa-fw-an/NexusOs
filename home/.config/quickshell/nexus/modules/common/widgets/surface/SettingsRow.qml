@@ -158,7 +158,7 @@ FocusScope {
             id: line
             // a control that would leave the words less than 200 px goes below them (AdwPreferencesRow in a narrow window)
             readonly property bool stacked: titleColumn.visible && width > 0 && controlSlot.implicitWidth > 0
-                && width - controlSlot.implicitWidth - columnSpacing - (root.icon.length > 0 ? 32 : 0) - (root.showChevron ? 36 : 0) < Math.min(200, titleColumn.implicitWidth)
+                && width - controlSlot.implicitWidth - columnSpacing - (root.icon.length > 0 ? 32 : 0) - (root.showChevron ? 36 : 0) < Math.min(Appearance.room(200), titleColumn.implicitWidth)
             Layout.fillWidth: true
             visible: root.title.length > 0 || root.subtitle.length > 0 || controlSlot.children.length > 0
             columnSpacing: Appearance.spacing.l
@@ -214,7 +214,7 @@ FocusScope {
                 visible: root.showChevron
                 Layout.row: 0
                 Layout.column: 3
-                text: "chevron_right"
+                text: root.LayoutMirroring.enabled ? "chevron_left" : "chevron_right"
                 opacity: root.dimmed ? 0.6 : 1
                 iconSize: 20
                 color: Appearance.colors.colSubtext

@@ -25,7 +25,7 @@ Item {
             x: index * mg.cw; width: mg.cw; height: mg.ch
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            text: DateTime.calendarLocale.dayName((mg.weekStart + index) % 7, Locale.ShortFormat).charAt(0)
+            text: DateTime.dayLetters((mg.weekStart + index) % 7, 1, DateTime.calendarLocale)
             font.family: mg.look.font
             font.pixelSize: mg.fs
             color: mg.look.sub
@@ -58,7 +58,7 @@ Item {
             color: today ? mg.look.accentText : mg.look.fg
             EventDots {
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: -1 }
-                date: new Date(mg.now.getFullYear(), mg.now.getMonth(), parent.index + 1)
+                date: new Date(mg.now.getFullYear(), mg.now.getMonth(), parent.index + 1, 12) // noon: a day can lack its midnight
                 shown: mg.shown && !parent.today
                 dot: 3
                 ink: mg.look.ink ? mg.look.fg : "transparent"
