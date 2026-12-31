@@ -181,6 +181,14 @@ function NXTILE.key(k)
     return true
 end
 
+-- SUPER+; and SUPER+': the share of a tile. Every style has its own word for it, and Hyprland shows an error for a wrong one
+function NXTILE.share(sign)
+    local w = hl.get_active_window()
+    if not w or w.floating or (w.fullscreen or 0) ~= 0 then return end
+    local msg = ({ auto = "splitratio %s0.1", main = "mfact %s0.05", scroll = "colresize %s0.05" })[NXTILE.on and NXTILE.style or "auto"]
+    if msg then hl.dispatch(hl.dsp.layout(msg:format(sign))) end
+end
+
 if NXTILE.on == nil then
     local f = io.open(FILE, "r")
     local mode, style = ((f and f:read("l")) or ""):match("^(%a+) ?(%a*)$")

@@ -77,9 +77,15 @@ function NXG.window(by)
     table.sort(list)
     local at = 1
     for i, a in ipairs(list) do if act and a == act.address then at = i end end
-    local to = "address:" .. list[(at - 1 + by) % #list + 1]
-    d(hl.dsp.focus({ window = to }))
-    d(hl.dsp.window.alter_zorder({ mode = "top", window = to }))
+    for i = 1, #list - 1 do      -- one with an open dialog takes no keys: on to the next, else it would end here
+        local a = list[(at - 1 + by * i) % #list + 1]
+        d(hl.dsp.focus({ window = "address:" .. a }))
+        local now = hl.get_active_window()
+        if now and now.address == a then
+            d(hl.dsp.window.alter_zorder({ mode = "top", window = "address:" .. a }))
+            return
+        end
+    end
 end
 
 NXG.ACTIONS = {
@@ -109,7 +115,7 @@ end
 
 -- changes in steps while the fingers move: { up or right, down or left }
 local STEPS = {
-    volume = { "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%+ -l 1.5", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-" },
+    volume = { "bash ~/.config/quickshell/nexus/scripts/media/volume.sh up 2 1.5", "bash ~/.config/quickshell/nexus/scripts/media/volume.sh down 2" },
     brightness = { "quickshell:brightnessIncrease", "quickshell:brightnessDecrease" },
 }
 local function step(id, up)

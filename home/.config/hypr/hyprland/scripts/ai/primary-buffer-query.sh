@@ -37,11 +37,13 @@ api_payload=$(jq -n --arg model "$model" --argjson prompt "$prompt_json" --argjs
 response=$(curl -s --max-time 120 http://localhost:11434/api/generate --data-binary @- <<< "$api_payload" | jq -r '.response // empty' 2>/dev/null)
 [ -n "$response" ] || { say "No answer" "Ollama does not run, or the model $model is not installed."; exit 1; }
 
+shown=${response//&/'&amp;'}; shown=${shown//</'&lt;'}; shown=${shown//>/'&gt;'} # the text of a notification is markup
+
 # Check if content is a single line and no longer than 30 characters
 if [[ ${#content} -le 30 && "$content" != *$'\n'* ]]; then
     notify-send --app-name="Text selection query" --expire-time=10000 \
-        -- "$content" "$response"
+        -- "$content" "$shown"
 else
     notify-send --app-name="Text selection query" --expire-time=10000 \
-        -- "AI Response" "$response"
+        -- "AI Response" "$shown"
 fi

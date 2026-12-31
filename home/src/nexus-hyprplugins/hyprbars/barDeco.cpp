@@ -462,7 +462,10 @@ bool CHyprBar::doButtonPress(Config::INTEGER barPadding, Config::INTEGER barButt
     //check if on a button
     float offset = barPadding;
 
-    for (auto& b : g_pGlobalState->buttons) {
+    // a narrow window has no room for all of them: one that is not drawn must not answer
+    const auto VISIBLE = getVisibleButtonCount(barButtonPadding, barPadding, assignedBoxGlobal().size(), 1.F);
+    for (size_t i = 0; i < VISIBLE; ++i) {
+        const auto& b          = g_pGlobalState->buttons[i];
         const auto BARBUF     = Vector2D{assignedBoxGlobal().w, sc<double>(barHeight)};
         Vector2D   currentPos = Vector2D{(BUTTONSRIGHT ? BARBUF.x - barButtonPadding - b.size - offset : offset), (BARBUF.y - b.size) / 2.0}.floor();
 

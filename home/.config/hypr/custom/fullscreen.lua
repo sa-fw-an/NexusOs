@@ -15,12 +15,14 @@
 local STATE_FILE = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/nexus-fullscreen-spaces"
 local GROW_MS = 330     -- the window has covered the screen by then (animations.lua: windowsMove)
 local still = require("custom.still")
+local arrange = require("custom.arrange")
 
 -- A window that shrinks has its new, smaller picture long before it is small itself. Hyprland fills the rest by repeating the
 -- picture's edge (white blocks on a white edge); scaled to the window instead, the content shrinks evenly with it.
 hl.config({ render = { expand_undersized_textures = false } })
 
-local spaces = {}   -- address -> { origin = ws id, space = ws id, inplace = bool }
+local spaces = {}   -- address -> { origin = ws id, space = ws id, inplace = bool, tiles = its neighbours (custom/arrange.lua),
+                    --              guests = { windows opened on its space } }
 local timers = {}   -- address -> pending oneshot timer (kept referenced)
 local leaving = {}  -- the same for a minimised window's space: a fullscreen event must not cancel it
 
@@ -150,6 +152,25 @@ local function plain_name(id, addr)
     end
 end
 
+-- to the front with the keyboard; an open dialog came along behind it and stands for it
+local function front(addr)
+    if NXWM and NXWM.focus then NXWM.focus(addr) else hl.dispatch(hl.dsp.focus({ window = "address:" .. addr })) end
+end
+
+-- A tile that opens on a full-screen space ends the full screen there. It goes home with the window, else it is left alone on a
+-- desktop nobody looks at. So does the window with the keys (`keys`) when it was opened there. Returns that one's address.
+local function bring_guests(s, keys)
+    local mine
+    for _, a in ipairs(s.guests or {}) do
+        local g = hl.get_window("address:" .. a)
+        if g and g.mapped and g.workspace and g.workspace.id == s.space and (not g.floating or a == keys) then
+            hl.dispatch(hl.dsp.window.move({ workspace = s.origin, follow = false, window = "address:" .. a }))
+            if a == keys then mine = a end
+        end
+    end
+    return mine
+end
+
 local function reconcile(addr)
     local w = hl.get_window("address:" .. addr)
     local s = spaces[addr]
@@ -173,12 +194,14 @@ local function reconcile(addr)
             s.space = room_after(ws.id)
             local target = "address:" .. addr
             unseen(function()
-                hl.dispatch(hl.dsp.window.move({ workspace = s.space, follow = false, window = target }))
+                s.tiles = arrange.out(w, function()
+                    hl.dispatch(hl.dsp.window.move({ workspace = s.space, follow = false, window = target }))
+                end)
                 hl.dispatch(hl.dsp.workspace.rename({ workspace = s.space, name = app_name(w) }))
                 if looking then
                     hl.dispatch(hl.dsp.focus({ workspace = s.space }))
-                    hl.dispatch(hl.dsp.focus({ window = target }))
-                end
+                    front(addr)
+                elseif NXWM and NXWM.raise_modals then NXWM.raise_modals(hl.get_window(target)) end
             end)
         end
         save()
@@ -189,10 +212,20 @@ local function reconcile(addr)
         local here = hl.get_active_workspace()
         local looking = here and here.id == ws.id
         local target = "address:" .. addr
+        local keys = looking and hl.get_active_window()
+        keys = keys and keys.address
         -- Hyprland has already restored the pre-fullscreen floating geometry; keep it across the move
         local x, y, ww, hh = w.at.x, w.at.y, w.size.x, w.size.y
-        hl.dispatch(hl.dsp.window.move({ workspace = s.origin, follow = false, window = target }))
-        plain_name(s.space, addr)
+        local placed = false
+        if s.tiles and not w.floating and (looking or here and here.id == s.origin) then
+            local before = not looking and hl.get_active_window()
+            unseen(function()
+                if looking then hl.dispatch(hl.dsp.focus({ workspace = s.origin, on_current_monitor = true })) end
+                placed = arrange.back(w, s.tiles, s.origin)
+                if before then front(before.address) end
+            end)
+        end
+        if not placed then hl.dispatch(hl.dsp.window.move({ workspace = s.origin, follow = false, window = target })) end
         if w.floating and (w.fullscreen or 0) == 0 then
             hl.dispatch(hl.dsp.window.move({ x = x, y = y, window = target }))
             hl.dispatch(hl.dsp.window.resize({ x = ww, y = hh, window = target }))
@@ -201,9 +234,12 @@ local function reconcile(addr)
             -- the desktop comes to this screen even if it was moved to another one meanwhile
             unseen(function()
                 hl.dispatch(hl.dsp.focus({ workspace = s.origin, on_current_monitor = true }))
-                hl.dispatch(hl.dsp.focus({ window = target }))
+                front(addr)
+                local guest = bring_guests(s, keys)
+                if guest then front(guest) end
             end)
-        end
+        else bring_guests(s) end
+        plain_name(s.space, addr)
     end
 end
 
@@ -225,7 +261,14 @@ end)
 
 -- apps that start fullscreen (mpv --fs, games)
 hl.on("window.open", function(w)
-    if w then schedule(w.address) end
+    if not w then return end
+    schedule(w.address)
+    for a, s in pairs(spaces) do
+        if a ~= w.address and not s.inplace and w.workspace and w.workspace.id == s.space then
+            s.guests = s.guests or {}
+            s.guests[#s.guests + 1] = w.address
+        end
+    end
 end)
 
 hl.on("window.close", function(w)

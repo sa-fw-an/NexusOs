@@ -102,6 +102,87 @@ function NXWM.raise_modals(w)
     return n
 end
 
+-- 2a. Hyprland refuses the keyboard to a window with an open modal dialog, without a word: the keys stayed in the app
+--     that had them. Its dialog gets them then.
+local function dialogs(w)
+    local out = {}
+    for _, o in ipairs(w and w.workspace and (w.pid or 0) > 0 and hl.get_windows() or {}) do
+        if o.address ~= w.address and o.pid == w.pid and o.mapped and o.workspace and o.workspace.id == w.workspace.id
+            and has_tag(o, "nx-modal") then out[#out + 1] = o end
+    end
+    return out
+end
+function NXWM.has_keys(addr)       -- the window, or the dialog that stands for it
+    local a = hl.get_active_window()
+    if not a or a.address == addr then return a ~= nil end
+    for _, o in ipairs(dialogs(hl.get_window("address:" .. addr))) do if o.address == a.address then return true end end
+    return false
+end
+function NXWM.focus(addr)
+    hl.dispatch(hl.dsp.focus({ window = "address:" .. addr }))
+    local a = hl.get_active_window()
+    if a and a.address == addr then return end
+    for _, o in ipairs(dialogs(hl.get_window("address:" .. addr))) do      -- a dialog can have one of its own
+        hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = "address:" .. o.address }))
+        hl.dispatch(hl.dsp.focus({ window = "address:" .. o.address }))
+        a = hl.get_active_window()
+        if a and a.address == o.address then return end
+    end
+end
+-- What a dialog came from: the window of its app that was used before it, when it gets the keys for the first time.
+local from = {}     -- dialog -> window, or the dialog it came from
+local function remember(w)
+    if from[w.address] or not w.pid or w.pid <= 0 or not has_tag(w, "nx-modal") then return end
+    local best
+    for _, o in ipairs(hl.get_windows() or {}) do
+        if o.pid == w.pid and o.mapped and not o.pinned and o.address ~= w.address
+            and (not best or (o.focus_history_id or 0) < (best.focus_history_id or 0)) then best = o end
+    end
+    from[w.address] = best and best.address
+end
+-- A dialog closes: its window gets the keys. It never had them while the dialog was open, so Hyprland takes the window that was
+-- used last on the desktop, of any app. It does that after this event: nobody else gets them in between.
+local function hand_back(w)
+    local to, had = from[w.address], hl.get_active_window()
+    if not to or not had or had.address ~= w.address or not w.workspace then return end
+    local pid, desk = w.pid, w.workspace.id      -- w is gone when this is tried again
+    local function go()
+        local o = hl.get_window("address:" .. to)
+        if not o or not o.mapped or o.pid ~= pid or not o.workspace or o.workspace.id ~= desk then return true end
+        if NXMIN and NXMIN.wait and NXMIN.wait[to] and not has_tag(o, "nx-hid") then return true end     -- on its way into the Dock
+        require("custom.still")(function() hl.dispatch(hl.dsp.focus({ window = "address:" .. to })) end)
+        local a = hl.get_active_window()
+        if not a or a.address ~= to then return false end
+        hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = "address:" .. to }))
+        return true
+    end
+    if go() then return end
+    -- some apps let go of their window a moment later. Not if the user is somewhere else by then
+    local n, first, t = 0, nil, nil
+    t = hl.timer(function()
+        local a = hl.get_active_window()
+        a = a and a.address or ""
+        n, first = n + 1, first or a
+        if n > 10 or a ~= first or go() then t:set_enabled(false) end
+    end, { timeout = 4, type = "repeat" })
+end
+
+-- the window a dialog belongs to: what it came from, else the one of its app on its desktop that was used last. When that one
+-- goes, this dialog goes along (on_move), also when the app has another window there.
+local along = {}    -- window -> dialog
+function NXWM.owner(w)
+    if not w or not w.workspace or not w.pid or w.pid <= 0 or not has_tag(w, "nx-modal") then return w end
+    local best, up = nil, w
+    for _ = 1, 5 do up = up and has_tag(up, "nx-modal") and from[up.address] and hl.get_window("address:" .. from[up.address]) or up end
+    if up.address ~= w.address and up.mapped and up.pid == w.pid and up.workspace and up.workspace.id == w.workspace.id and not has_tag(up, "nx-modal") then best = up end
+    for _, o in ipairs(best and {} or hl.get_windows() or {}) do
+        if o.pid == w.pid and o.mapped and not o.pinned and o.workspace and o.workspace.id == w.workspace.id and not has_tag(o, "nx-modal")
+            and (not best or (o.focus_history_id or 0) < (best.focus_history_id or 0)) then best = o end
+    end
+    if best then along[best.address] = w.address end
+    return best or w
+end
+
 -- 3. Attention: a window that asks for it (urgency hint, activation that did not get focus, a bell in a
 --    background terminal) and is not the active window shows "“App” is ready" with Show (GNOME). Once per
 --    window per 15 s; the activation every app makes when it first maps is ignored.
@@ -179,8 +260,10 @@ end
 
 function NXWM.on_close(w)
     if not w then return end
+    pcall(hand_back, w)
+    from[w.address] = nil
     opened[w.address], last[w.address], pending[w.address] = nil, nil, nil
-    floated[w.address], before[w.address], docked[w.address] = nil, nil, nil
+    floated[w.address], before[w.address], docked[w.address], along[w.address] = nil, nil, nil, nil
 end
 
 function NXWM.on_urgent(w)
@@ -194,6 +277,7 @@ end
 
 function NXWM.on_active(w)
     if not w then return end
+    pcall(remember, w)
     local p = pending[w.address]
     if p and os.time() - p <= 1 then
         pending[w.address] = nil
@@ -213,7 +297,7 @@ function NXWM.on_bell()
     hl.dispatch(hl.dsp.exec_cmd(URGENT .. " --bell"))
 end
 
--- 6. Minimizing a window takes its open dialog with it, and restoring brings it back (macOS sheets). Before, a
+-- 6. A window takes its open dialog with it: into the Dock and back, and to another desktop (macOS sheets). Before, a
 --    "Save changes?" dialog stayed behind on the desktop, floating over nothing.
 for _, w in ipairs(hl.get_windows() or {}) do if w.workspace and w.workspace.name == "special:minimized" then docked[w.address] = true end end
 function NXWM.on_move(w)
@@ -222,21 +306,21 @@ function NXWM.on_move(w)
     if not ws or not ws.name then return end
     local minimizing = ws.name == "special:minimized"
     if not minimizing and (ws.special or not ws.id or ws.id < 1) then return end
-    -- another window of the app only went to another desktop: the dialog stays in the Dock with its own
-    if not minimizing and not docked[w.address] then return end
+    -- another window of the app only went to another desktop: a dialog in the Dock stays there with its own
+    local back = not minimizing and docked[w.address]
     docked[w.address] = minimizing or nil
+    local with = along[w.address]
+    along[w.address] = nil
     local mine, home = {}, {}
     for _, o in ipairs(hl.get_windows() or {}) do
         if o.pid == w.pid and o.mapped and o.workspace then
-            if has_tag(o, "nx-modal") then mine[#mine + 1] = o else home[o.workspace.name or ""] = true end
+            if has_tag(o, "nx-modal") then mine[#mine + 1] = o elseif not o.pinned then home[o.workspace.name or ""] = true end
         end
     end
     for _, o in ipairs(mine) do
         local on = o.workspace.name or ""
-        -- minimizing: dialogs left on a desktop with no other window of the app; restoring: the minimized ones
-        local go = (minimizing and on ~= "special:minimized" and not o.workspace.special and not home[on])
-            or (not minimizing and on == "special:minimized")
-        if go then
+        -- left on a desktop with no other window of the app; and out of the Dock with a window that was there
+        if not o.workspace.special and (not home[on] or o.address == with) or back and on == "special:minimized" then
             hl.dispatch(hl.dsp.window.move({ workspace = minimizing and "special:minimized" or ws.id, follow = false,
                 window = "address:" .. o.address }))
         end

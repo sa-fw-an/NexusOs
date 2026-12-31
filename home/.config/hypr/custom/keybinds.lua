@@ -10,6 +10,10 @@ hl.bind("SUPER + CTRL + H", function() NXMIN.minimize() end, { description = "Mi
 hl.bind("SUPER + Y", function() if NXTILE then NXTILE.toggle() end end, { description = "Window: Switch between floating and tiling" })  -- custom/tiling.lua
 hl.bind("SUPER + SHIFT + Y", function() if NXTILE then NXTILE.next() end end, { description = "Window: Next tiling style" })
 hl.bind("SUPER + SHIFT + H", hl.dsp.workspace.toggle_special("minimized"), { description = "Show minimized windows" })
+for _, b in ipairs({ { "SUPER + Semicolon", "-" }, { "SUPER + Apostrophe", "+" } }) do
+    pcall(hl.unbind, b[1])
+    hl.bind(b[1], function() if NXTILE then NXTILE.share(b[2]) end end, { repeating = true })
+end
 -- back from tiled to where and as large as it was (custom/wm.lua)
 pcall(hl.unbind, "SUPER + ALT + Space")
 hl.bind("SUPER + ALT + Space", function() if NXTILE and NXTILE.one then NXTILE.one() else NXWM.float_tile() end end, { description = "Window: Float/Tile" })
@@ -120,10 +124,11 @@ hl.bind("XF86TouchpadOn", function() nx_touchpad(true) end)
 hl.bind("XF86TouchpadOff", function() nx_touchpad(false) end)
 hl.bind("XF86Display", hl.dsp.global("quickshell:displayModeCycle"))
 
--- Volume Up unmutes first (GNOME / macOS / Windows); before, the level rose while staying muted
-pcall(hl.unbind, "XF86AudioRaiseVolume")
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%+ -l 1.5"),
-    { locked = true, repeating = true })
+-- Volume Up unmutes first (GNOME / macOS / Windows), and both keep the left/right balance
+for key, how in pairs({ XF86AudioRaiseVolume = "up 2 1.5", XF86AudioLowerVolume = "down 2" }) do
+    pcall(hl.unbind, key)
+    hl.bind(key, hl.dsp.exec_cmd("bash ~/.config/quickshell/nexus/scripts/media/volume.sh " .. how), { locked = true, repeating = true })
+end
 
 -- the media keys act on the player the bar shows. The defaults ran playerctl, which picks a player by itself: with two
 -- open, Pause could start the silent one while the music went on.

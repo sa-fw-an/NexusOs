@@ -18,7 +18,9 @@ NXMIN.wait = NXMIN.wait or {}      -- address -> pending fallback timer
 NXMIN.coming = NXMIN.coming or {}  -- address -> restore announced, the window follows within 30 ms
 NXMIN.pins = NXMIN.pins or {}      -- address -> true: it was on all desktops when it was minimized
 local LIMBO = "special:minimized"
+NXMIN.tiles = NXMIN.tiles or {}    -- address -> its place among the tiles (custom/arrange.lua)
 local still = require("custom.still")
+local arrange = require("custom.arrange")
 
 local function get(addr) return hl.get_window("address:" .. addr) end
 local function tag(addr, t) hl.dispatch(hl.dsp.window.tag({ tag = t, window = "address:" .. addr })) end
@@ -59,7 +61,9 @@ function NXMIN.hide(addr, quiet)
     if quiet ~= false then tag(addr, "+nx-still") end
     NXMIN.pins[addr] = w.pinned and not (NXCARRY and NXCARRY.holds and NXCARRY.holds(addr)) or nil
     if w.pinned then hl.dispatch(hl.dsp.window.pin({ action = "disable", window = "address:" .. addr })) end -- a pinned window cannot leave its desktop
-    hl.dispatch(hl.dsp.window.move({ workspace = LIMBO, follow = false, window = "address:" .. addr }))
+    NXMIN.tiles[addr] = arrange.out(w, function()
+        hl.dispatch(hl.dsp.window.move({ workspace = LIMBO, follow = false, window = "address:" .. addr }))
+    end)
     later(quiet ~= false and 120 or 1, function() if get(addr) then tag(addr, "-nx-hid"); tag(addr, "-nx-still") end end)
 end
 
@@ -72,6 +76,7 @@ end
 function NXMIN.minimize(addr)
     local w = addr and get(addr) or hl.get_active_window()
     if not w or not w.mapped then return end
+    if NXWM and NXWM.owner then w = NXWM.owner(w) end      -- its dialog goes along; alone it would leave a window that takes no keys
     local a = w.address
     if w.workspace and w.workspace.name == LIMBO then return end
     if NXMIN.wait[a] then
@@ -93,6 +98,7 @@ end
 
 function NXMIN.restore(addr, to)
     local w = addr and get(addr)
+    if w and NXWM and NXWM.owner then w = NXWM.owner(w); addr = w.address end      -- a dialog comes with its window, as it went
     if w and NXMIN.wait[addr] and w.workspace and w.workspace.name ~= LIMBO then   -- changed your mind before it had left
         done(addr)
         if tagged(w, "nx-hid") then NXMIN.wait[addr] = later(700, function() NXMIN.reveal(addr) end) end     -- asked twice: still unseen
@@ -114,12 +120,18 @@ function NXMIN.restore(addr, to)
         if hid then tag(addr, "+nx-still"); tag(addr, "+nx-hid") end
         local room = require("custom.room")
         local from = room.known(get(addr).monitor)
-        hl.dispatch(hl.dsp.window.move({ workspace = to, follow = false, window = target }))
+        local tiles, placed = NXMIN.tiles[addr], false
+        NXMIN.tiles[addr] = nil
+        if tiles and not get(addr).floating then
+            if peek then hl.dispatch(hl.dsp.workspace.toggle_special("minimized")); peek = false end    -- it would get the layout messages
+            still(function() placed = arrange.back(get(addr), tiles, to) end)
+        end
+        if not placed then hl.dispatch(hl.dsp.window.move({ workspace = to, follow = false, window = target })) end
         room.settle(get(addr), from)                  -- the screen can be a smaller one now
         if peek then hl.dispatch(hl.dsp.workspace.toggle_special("minimized")) end
         still(function()
-            hl.dispatch(hl.dsp.focus({ window = target }))
             hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = target }))
+            if NXWM and NXWM.focus then NXWM.focus(addr) else hl.dispatch(hl.dsp.focus({ window = target })) end
         end)
         NXMIN.repin(addr)
     end
@@ -167,7 +179,7 @@ if not NXMIN.rules then
     NXMIN.rules = true
     hl.window_rule({ name = "nexus-min-still", match = { tag = "nx-still" }, no_anim = true })
     hl.window_rule({ name = "nexus-min-hid", match = { tag = "nx-hid" }, opacity = "0 override 0 override 0 override" })
-    hl.on("window.close", function(w) if w then NXMIN.pins[w.address] = nil end end)
+    hl.on("window.close", function(w) if w then NXMIN.pins[w.address], NXMIN.tiles[w.address] = nil, nil end end)
     -- the config was read again while a window was on its way out of the Dock: nobody would show it any more
     later(1, function()
         for _, w in ipairs(hl.get_windows and hl.get_windows() or {}) do

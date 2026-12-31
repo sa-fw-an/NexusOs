@@ -35,14 +35,19 @@ local function plain(w)
         or not ws or ws.special or (w.pinned and not held[w.address])
 end
 
+-- a dialog goes with its window, not alone
+local function whole(w) return NXWM and NXWM.owner and NXWM.owner(w) or w end
+
 NXCARRY = NXCARRY or {}
 function NXCARRY.holds(addr) return held[addr] ~= nil end     -- pinned by us, not by the user
 
 function NXCARRY.carry(where)
-    local w = hl.get_active_window()
+    local w = whole(hl.get_active_window())
     if not w or not w.mapped then return end
-    if plain(w) then
-        hl.dispatch(hl.dsp.window.move({ workspace = where }))
+    local front = hl.get_active_window()
+    if plain(w) or front.address ~= w.address then
+        hl.dispatch(hl.dsp.window.move({ workspace = where, window = target(w.address) }))
+        if NXWM and NXWM.focus then NXWM.focus(w.address) end
         return
     end
     local addr = w.address
@@ -57,7 +62,7 @@ function NXCARRY.carry(where)
 end
 
 function NXCARRY.send(i)
-    local w = hl.get_active_window()
+    local w = whole(hl.get_active_window())
     if not w or not w.mapped then return end
     if held[w.address] then release(w.address) end
     if w.pinned or (w.workspace and w.workspace.id == i) then return end   -- on all desktops: it is there already
