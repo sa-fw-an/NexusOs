@@ -14,6 +14,7 @@
 - "Show seconds" works, in the bar and in the clocks on the desktop
 - Wi-Fi without internet says so: "Connected, secured, no internet"
 - Caps Lock and Num Lock show their message at every press; the volume and brightness keys also when they are already at the end
+- Settings › Shortcuts no longer offers to change Alt+Tab, which works only as it is
 - The app screen shows messages, also when something failed
 - Glass Island, Night Glass and Terminal: a hidden dock comes out at the screen edge and stays while the pointer is on it
 - A mistake in `custom/keybinds.lua` no longer brings old shortcuts back

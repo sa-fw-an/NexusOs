@@ -8,7 +8,8 @@ top=0 low=${now[0]:-0}
 for v in "${now[@]}"; do ((v > top)) && top=$v; ((v < low)) && low=$v; done
 # at the end of the scale nothing changes, so nobody would tell the shell: the key still gets its answer
 full=$(LC_ALL=C awk -v l="$limit" 'BEGIN { printf "%d", l * 65536 - 330 }')
-if [ ${#now[@]} -gt 0 ] && { [ "$1" = up ] && ((top >= full)) || [ "$1" = down ] && ((top == 0)); }; then timeout 2 qs -c nexus ipc call osdVolume trigger >/dev/null 2>&1 & fi
+if [ "$1" = up ]; then end=$((top >= full)); else end=$((top == 0)); fi
+if [ ${#now[@]} -gt 0 ] && [ $end = 1 ]; then timeout 2 qs -c nexus ipc call osdVolume trigger >/dev/null 2>&1 & fi
 if ((top == 0 || (top - low) * 50 <= top)); then # no balance (or no pactl)
     if [ "$1" = up ]; then exec wpctl set-volume $sink "$step%+" -l "$limit"; else exec wpctl set-volume $sink "$step%-"; fi
 fi

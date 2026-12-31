@@ -65,7 +65,7 @@ function text(key) {
 
 function readOnly(key) {
     const n = norm(key);
-    return /mouse|switch:|super_l|super_r/.test(n) || n === "alt + tab" || n === "alt + shift + tab";
+    return /mouse|switch:|super_l|super_r/.test(n) || n === "ALT + tab" || n === "ALT + SHIFT + tab";
 }
 
 // Qt key event -> Hyprland key string, or "" for a lone modifier
