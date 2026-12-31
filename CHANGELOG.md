@@ -12,7 +12,7 @@
 - A colour profile (ICC) for each screen (Settings › Displays)
 - DNS servers and search domains for a Wi-Fi network (Settings › Wi-Fi, the network you are in)
 - **Copy code:** a message with a login code gets a button that copies it
-- Recording the screen costs far less power: the video chip does the work where there is one (measured on one laptop: 6 % of one processor core, 167 % before)
+- Recording the screen takes a small part of the processor: the video chip does the work where there is one. The end of a film is no longer cut off when nothing moves on the screen
 - QR codes: Super+Shift+X over one copies what it says
 - An update does not start on an almost full disk, and the computer does not go to sleep in the middle of one
 
