@@ -35,8 +35,8 @@ hl.bind("XF86MonBrightnessUp", hl.dsp.global("quickshell:brightnessIncrease"),
     { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.global("quickshell:brightnessDecrease"),
     { locked = true, repeating = true })
--- Caps Lock / Num Lock have no compositor event; the shell reads the keyboard LEDs once
--- per press (services/lockkeys/LockKeys.qml) for the lock-screen warning and the island feedback
+-- Caps Lock / Num Lock have no compositor event; the shell reads the keyboard LEDs
+-- at each press (services/lockkeys/LockKeys.qml) for the lock-screen warning and the island feedback
 hl.bind("Caps_Lock", hl.dsp.global("quickshell:lockKeysChanged"), { ignore_mods = true, transparent = true, non_consuming = true, locked = true })
 hl.bind("Num_Lock", hl.dsp.global("quickshell:lockKeysChanged"), { ignore_mods = true, transparent = true, non_consuming = true, locked = true })
 -- Volume Up unmutes first (GNOME / macOS / Windows), and both keep the left/right balance

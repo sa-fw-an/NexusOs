@@ -15,7 +15,8 @@ import Quickshell.Hyprland
  *   - while a consumer holds a ref (`ServiceRef { service: LockKeys; active: ... }`: the lock screen's
  *     password field) the LEDs are read every 250 ms;
  *   - otherwise only on demand: Hyprland binds Caps_Lock / Num_Lock (transparent) to the global shortcut
- *     `quickshell:lockKeysChanged`, which reads the LEDs once 60 ms later (the kernel flips them first).
+ *     `quickshell:lockKeysChanged`, which reads the LEDs until one has changed. Once is not enough: Caps Lock goes on
+ *     with the press, but off only when the key is let go.
  * Signals `lockKeyChanged(kind, on)` feed the Dynamic Island / OSD feedback.
  */
 Singleton {
@@ -25,11 +26,15 @@ Singleton {
     property bool numLock: false
     signal lockKeyChanged(string kind, bool on)
 
-    function poke() { pokeTimer.restart(); }
+    property int looksLeft: 0
+    function poke() { root.looksLeft = 20; pokeTimer.restart(); }
+    onLockKeyChanged: root.looksLeft = 0
     Timer {
         id: pokeTimer
-        interval: 60
-        onTriggered: root.readAll()
+        interval: 50
+        repeat: true
+        running: root.looksLeft > 0
+        onTriggered: { root.looksLeft--; root.readAll(); }
     }
     Timer {
         interval: 250
@@ -91,8 +96,9 @@ Singleton {
 
     GlobalShortcut {
         name: "lockKeysChanged"
-        description: "Caps Lock / Num Lock pressed (bound transparently in Hyprland): read the LEDs once"
+        description: "Caps Lock / Num Lock pressed (bound transparently in Hyprland): read the LEDs"
         onPressed: root.poke()
+        onReleased: root.poke() // however long it was held
     }
     IpcHandler {
         target: "lockKeys"

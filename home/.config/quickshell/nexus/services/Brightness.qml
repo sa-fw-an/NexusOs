@@ -50,7 +50,9 @@ Singleton {
 
         // the screen the user is on; a Remote Desktop screen (or an external one without DDC)
         // has no brightness control, so the keys do nothing there instead of changing the laptop backlight
-        monitor.setBrightness(monitor.brightness + 0.05);
+        const before = monitor.brightness;
+        monitor.setBrightness(before + 0.05);
+        if (monitor.brightness === before) root.brightnessChanged(); // full already: the key still gets its answer
     }
 
     function decreaseBrightness(target) {
