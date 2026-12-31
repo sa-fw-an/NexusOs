@@ -17,7 +17,7 @@ QtObject {
     function word(on) { return on ? Translation.tr("On") : Translation.tr("Off"); }
     readonly property var list: [
         { icon: Network.ethernet ? "lan" : Network.materialSymbol, name: Network.ethernet ? Translation.tr("Ethernet") : Translation.tr("Wi-Fi"),
-          state: Network.offAsked ? Translation.tr("Press again to turn off") : Network.ethernet ? Translation.tr("Connected") : Network.wifiName || (Network.wifiEnabled ? Translation.tr("Not connected") : root.word(false)),
+          state: Network.offAsked ? Translation.tr("Press again to turn off") : Network.noInternet ? Translation.tr("No internet") : Network.ethernet ? Translation.tr("Connected") : Network.wifiName || (Network.wifiEnabled ? Translation.tr("Not connected") : root.word(false)),
           on: Network.ethernet || Network.wifiEnabled, go: () => Network.toggleWifi(), more: () => root.pick("wifi") },
         { icon: BluetoothStatus.connected ? "bluetooth_connected" : BluetoothStatus.enabled ? "bluetooth" : "bluetooth_disabled", name: Translation.tr("Bluetooth"),
           state: BluetoothStatus.firstActiveDevice?.name ?? root.word(BluetoothStatus.enabled), on: BluetoothStatus.enabled, ready: BluetoothStatus.available,

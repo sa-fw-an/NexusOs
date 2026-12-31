@@ -98,11 +98,19 @@ SettingsPage {
         page.connect(ssid, "", false); // asks for the password when the saved one no longer works
     }
 
+    // joined by itself when it is near, as "Auto-Join" on a Mac
+    function setAuto(profile, on) {
+        page.run(["nmcli", "connection", "modify", profile.uuid, "connection.autoconnect", on ? "yes" : "no"], {}, code => {
+            page.errorText = code === 0 ? "" : Translation.tr("Couldn't change “%1”.").arg(profile.name);
+            page.refreshSaved();
+        });
+    }
+
     Runner { id: runner }
 
     Request {
         id: savedProc
-        command: ["bash", "-c", `nmcli -t -f NAME,UUID,TYPE,ACTIVE,DEVICE connection show; echo ---
+        command: ["bash", "-c", `nmcli -t -f NAME,UUID,TYPE,ACTIVE,AUTOCONNECT connection show; echo ---
 mapfile -t ids < <(nmcli -t -f UUID,TYPE connection show | sed -n 's/:802-11-wireless$//p')
 [ \${#ids[@]} -eq 0 ] || nmcli -e no -g 802-11-wireless.ssid connection show "\${ids[@]}"`]
         environment: ({ LC_ALL: "C.UTF-8" }) // ACTIVE is compared with "yes"
@@ -111,7 +119,7 @@ mapfile -t ids < <(nmcli -t -f UUID,TYPE connection show | sed -n 's/:802-11-wir
             page.savedSsids = at < 0 ? [] : text.slice(at + 4).split("\n").filter(l => l !== "");
             const saved = text.slice(0, at < 0 ? undefined : at).trim().split("\n").filter(l => l.includes(":802-11-wireless:")).map(l => {
                 const p = l.replace(/\\([:\\])/g, (m, c) => c === ":" ? "\u0001" : "\u0002").split(":").map(x => x.replace(/\u0001/g, ":").replace(/\u0002/g, "\\"));
-                return { name: p[0], uuid: p[1], active: p[3] === "yes" };
+                return { name: p[0], uuid: p[1], active: p[3] === "yes", auto: p[4] === "yes" };
             });
             if (JSON.stringify(saved) !== JSON.stringify(page.saved)) page.saved = saved; // the rows keep the keyboard focus
         }
@@ -147,7 +155,7 @@ mapfile -t ids < <(nmcli -t -f UUID,TYPE connection show | sed -n 's/:802-11-wir
     SettingsGroup {
         SettingsSwitchRow {
             title: Translation.tr("Wi-Fi")
-            subtitle: page.airplane ? Translation.tr("Airplane mode is on.") : page.net.active ? Translation.tr("Connected to %1").arg(page.net.active.ssid) : (!page.net.known ? Translation.tr("Checking the network…") : page.net.wifiEnabled ? Translation.tr("Not connected") : page.net.available ? Translation.tr("Off") : Translation.tr("NetworkManager isn't running"))
+            subtitle: page.airplane ? Translation.tr("Airplane mode is on.") : page.net.active ? (page.net.wifiStatus === "limited" ? Translation.tr("Connected to %1, no internet") : Translation.tr("Connected to %1")).arg(page.net.active.ssid) : (!page.net.known ? Translation.tr("Checking the network…") : page.net.wifiEnabled ? Translation.tr("Not connected") : page.net.available ? Translation.tr("Off") : Translation.tr("NetworkManager isn't running"))
             // also in airplane mode: with no other radio on, turning Wi-Fi off is airplane mode, and this switch is the way back
             checked: page.net.wifiEnabled
             onToggled: v => page.guarded(!v, Translation.tr("Turn Wi-Fi off?"), Translation.tr("Turn off"), () => Network.enableWifi(v, true))
@@ -214,7 +222,7 @@ mapfile -t ids < <(nmcli -t -f UUID,TYPE connection show | sed -n 's/:802-11-wir
                 title: modelData.ssid
                 readonly property bool portal: modelData.active && page.net.wifiStatus === "portal"
                 readonly property bool enterprise: !modelData.active && (modelData.security ?? "").includes("802.1X") && !page.isSaved(modelData.ssid)
-                subtitle: portal ? Translation.tr("Sign in") : modelData.active ? Translation.tr("Connected") : enterprise ? Translation.tr("Needs a user name (not supported)") : busy ? Translation.tr("Connecting…") : page.isSaved(modelData.ssid) ? Translation.tr("Saved") : ""
+                subtitle: modelData.active ? page.net.wifiNote : enterprise ? Translation.tr("Needs a user name (not supported)") : busy ? Translation.tr("Connecting…") : page.isSaved(modelData.ssid) ? Translation.tr("Saved") : ""
                 clickable: true
                 onClicked: {
                     if (netRow.enterprise) return;
@@ -486,10 +494,12 @@ mapfile -t ids < <(nmcli -t -f UUID,TYPE connection show | sed -n 's/:802-11-wir
                     }
                     Repeater {
                         model: page.saved
-                        delegate: SettingsRow {
+                        delegate: SettingsSwitchRow {
                             required property var modelData
                             title: modelData.name
-                            subtitle: modelData.active ? Translation.tr("Connected") : ""
+                            subtitle: [modelData.active ? page.net.wifiNote : "", modelData.auto ? Translation.tr("Connects automatically") : Translation.tr("Connects only when you choose it")].filter(t => t !== "").join(" · ")
+                            checked: modelData.auto
+                            onToggled: v => page.setAuto(modelData, v)
                             SettingsButton {
                                 label: Translation.tr("Forget")
                                 destructive: true
@@ -599,6 +609,14 @@ mapfile -t ids < <(nmcli -t -f UUID,TYPE connection show | sed -n 's/:802-11-wir
                     }
                 }
             }
+        }
+        SettingsSwitchRow {
+            readonly property var profile: page.saved.find(s => s.active) ?? null
+            visible: !!profile
+            title: Translation.tr("Connect automatically")
+            subtitle: Translation.tr("Joins this network by itself when it is near.")
+            checked: profile?.auto ?? false
+            onToggled: v => page.setAuto(profile, v)
         }
         buttons: [
             SettingsButton {

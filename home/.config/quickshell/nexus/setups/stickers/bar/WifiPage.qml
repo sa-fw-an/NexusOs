@@ -26,7 +26,7 @@ Listing {
         readonly property bool busy: Network.wifiConnectTarget === entry.modelData
         glyph: NetworkService.strengthIcon(entry.modelData.strength)
         name: entry.modelData.ssid
-        note: entry.busy ? Tr.t("Connecting…") : entry.modelData.active ? Tr.t("Connected") : entry.asking ? Tr.t("Password needed")
+        note: entry.busy ? Tr.t("Connecting…") : entry.modelData.active ? Network.wifiNote : entry.asking ? Tr.t("Password needed")
             : [`${entry.modelData.strength}%`, entry.modelData.isSecure ? Tr.t("secured") : ""].filter(part => part !== "").join(" · ")
         trailing: entry.modelData.isSecure ? "󰌾" : ""
         chosen: entry.modelData.active

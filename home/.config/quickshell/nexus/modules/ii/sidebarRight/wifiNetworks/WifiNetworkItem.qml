@@ -49,6 +49,16 @@ DialogListItem {
             }
         }
 
+        StyledText {
+            visible: root.wifiNetwork?.active ?? false
+            Layout.fillWidth: true
+            Layout.leftMargin: Appearance.font.pixelSize.larger + Appearance.spacing.s
+            color: Appearance.colors.colSubtext
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            elide: Text.ElideRight
+            text: Network.wifiNote
+        }
+
         ColumnLayout { // Password
             id: passwordPrompt
             Layout.topMargin: Appearance.spacing.s

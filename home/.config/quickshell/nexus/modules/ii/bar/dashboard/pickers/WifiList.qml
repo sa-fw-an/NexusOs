@@ -77,7 +77,7 @@ Card {
                                                    : Translation.tr("Press again to switch. SSH and Remote Desktop will drop."))
                     : row.failed ? (joiner.reason === "password" ? Translation.tr("Wrong password. Try again.")
                                   : joiner.reason === "gone" ? Translation.tr("Out of range now.") : Translation.tr("Couldn't connect. Try again."))
-                    : row.current ? (Network.wifiStatus === "portal" ? Translation.tr("Sign in") : Network.wifiStatus === "limited" ? Translation.tr("Connected, no internet") : Translation.tr("Connected"))
+                    : row.current ? Network.wifiNote
                     : row.enterprise && !joiner.isSaved(row.modelData) ? Translation.tr("Needs a user name (not supported)")
                     : joiner.isSaved(row.modelData) ? Translation.tr("Saved") : ""
                 onClicked: {

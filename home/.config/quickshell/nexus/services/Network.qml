@@ -32,6 +32,13 @@ Singleton {
     readonly property int networkStrength: Math.max(0, root.facts.strength ?? 0)
     readonly property string materialSymbol: root.view.icon
     readonly property bool noInternet: root.known && ["portal", "limited"].includes(root.facts.internet)
+    readonly property bool wifiLinked: ["connected", "portal", "limited"].includes(root.wifiStatus) // with or without internet
+    // the network you're on, for the lists of networks: "Connected, secured, no internet"
+    readonly property string wifiNote: {
+        const a = root.active, line = !a || a.bssid === "" ? Translation.tr("Connected") // its details are on their way
+            : a.security !== "" ? Translation.tr("Connected, secured") : Translation.tr("Connected, open");
+        return root.wifiStatus === "portal" ? Translation.tr("%1, sign-in needed").arg(line) : root.wifiStatus === "limited" ? Translation.tr("%1, no internet").arg(line) : line;
+    }
     // the same in words, for every tip and tile
     readonly property string statusText: !root.known ? Translation.tr("Checking the network…")
         : root.ethernet ? (root.noInternet ? Translation.tr("Wired network, no internet") : Translation.tr("Wired network"))
@@ -88,6 +95,7 @@ Singleton {
     }
 
     function rescanWifi(): void {
+        root.checkInternet();
         wifiScanning = true;
         rescanProcess.running = true;
     }
@@ -198,6 +206,10 @@ Singleton {
         else if (!root.limitedSettled && !limitedTimer.running) limitedTimer.start();
         return c === NetworkConnectivity.Full ? "full" : c === NetworkConnectivity.Portal ? "portal" : limited && root.limitedSettled ? "limited" : "unknown";
     }
+
+    // NetworkManager looks only every 5 minutes, and a router that loses its line keeps the Wi-Fi up: until then all said "connected"
+    function checkInternet(): void { if (root.overDbus && Networking.canCheckConnectivity && Networking.connectivityCheckEnabled) Networking.checkConnectivity(); }
+    Timer { interval: 60000; repeat: true; running: root.known && (root.ethernet || root.wifiLinked) && HyprlandData.screensOn; onTriggered: root.checkInternet() }
 
     function sync() {
         const wifi = root.overDbus ? root.pick(DeviceType.Wifi) : null, wired = root.overDbus ? root.pick(DeviceType.Wired) : null;

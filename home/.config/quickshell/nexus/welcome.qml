@@ -423,7 +423,7 @@ ApplicationWindow {
             Component.onCompleted: Network.rescanWifi()
             StepTitle {
                 title: Translation.tr("Wi-Fi")
-                subtitle: Network.active ? Translation.tr("Connected to %1.").arg(Network.active.ssid)
+                subtitle: Network.active ? (Network.noInternet ? Translation.tr("Connected to %1, but there is no internet.") : Translation.tr("Connected to %1.")).arg(Network.active.ssid)
                     : Network.ethernet ? Translation.tr("Connected by cable. You can join a Wi-Fi network too.")
                     : !Network.known ? Translation.tr("Checking the network…") : !Network.wifiEnabled ? Translation.tr("Wi-Fi is off.")
                     : Translation.tr("Choose a network, or continue without one.")

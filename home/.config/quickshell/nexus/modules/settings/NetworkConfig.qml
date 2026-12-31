@@ -98,7 +98,7 @@ SettingsPage {
                 title: modelData.connection || modelData.device
                 // nmcli also says "connected (externally)" and "connecting (getting IP configuration)"
                 readonly property bool connecting: modelData.state.startsWith("connecting")
-                subtitle: connecting ? Translation.tr("Connecting…") : modelData.state.startsWith("connected") ? Translation.tr("Connected") : modelData.state === "unavailable" ? Translation.tr("Cable unplugged") : Translation.tr("Disconnected")
+                subtitle: connecting ? Translation.tr("Connecting…") : modelData.state.startsWith("connected") ? (Network.ethernet && Network.noInternet ? Translation.tr("Connected, no internet") : Translation.tr("Connected")) : modelData.state === "unavailable" ? Translation.tr("Cable unplugged") : Translation.tr("Disconnected")
                 enabled: modelData.state !== "unavailable"
                 checked: connecting || modelData.state.startsWith("connected")
                 onToggled: v => {
