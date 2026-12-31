@@ -95,6 +95,8 @@
 .local/share/applications/xdg-desktop-portal-gtk.desktop
 .local/share/color-schemes
 .local/share/fonts
+# our window buttons for apps that insist on the plain GNOME icons (Pika Backup)
+.local/share/icons/Adwaita
 .local/share/icons/NexusOS
 .local/share/icons/NexusOS-dark
 .local/share/icons/NexusOS-light
