@@ -397,7 +397,10 @@ ShellRoot {
         onLoaded: {
             try {
                 const u = JSON.parse(text())
-                root.usage = Object.assign(u, { apps: u.apps ?? {}, queries: u.queries ?? {}, emoji: u.emoji ?? [] })   // homePins stays
+                // an entry of another kind than expected ("kitty": null) stopped every opening
+                const apps = {}
+                for (const id in u.apps ?? {}) if (u.apps[id]?.count > 0) apps[id] = u.apps[id]
+                root.usage = Object.assign(u, { apps: apps, queries: u.queries ?? {}, emoji: Array.isArray(u.emoji) ? u.emoji : [], homePins: Array.isArray(u.homePins) ? u.homePins : undefined })
             } catch (e) {}
         }
     }
@@ -692,6 +695,10 @@ ShellRoot {
     Timer { id: enterSoon; property int n: 0; interval: 15; repeat: true
         onRunningChanged: n = 0
         onTriggered: if (!root.open || root.mode !== "win" || ++n > 100) stop(); else if (root.windowsLoaded && !root.moreComing) { stop(); root.testKey("enter") } }
+    // Enter that comes before the answer of the calculator or the clock: "5 km to m", i, Enter copied the 5000 m of the letter before
+    function answerComing() { return !userPicked && (mode === "" || mode === "calc") && !!(query && (calcTimer.running || tzTimer.running || procs.calc || procs.tz)) }
+    Timer { id: answerSoon; property string key: ""; property string asked: ""; property double until: 0; interval: 15; repeat: true
+        onTriggered: if (!root.open || root.userPicked || root.query !== asked) stop(); else if (!root.answerComing() || Date.now() > until) { stop(); root.trigger(key) } }
     function toggle() { open ? hide() : show() }
     function toggleMode(m) { open && mode === m ? hide() : show(m) }
     // all-apps grid; acts as a toggle. A click on the dock first clears our focus grab (closing us), so a
@@ -943,9 +950,9 @@ ShellRoot {
               sh: 'wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle || exit 1; wpctl get-volume @DEFAULT_AUDIO_SOURCE@ | grep -q MUTED && echo "Microphone muted" || echo "Microphone on"' },
             { id: "volup", name: "Volume up", keys: ["volume up", "louder"], glyph: "volume_up", sub: "+5 %  ·  stays open",
               // as the volume keys: sound comes back on, and the limit is the one of Settings > Sound > Over-amplification
-              sh: 'l=1; [ "$(jq -r .audio.overAmplify ~/.config/nexusos/config.json 2>/dev/null)" = true ] && l=1.5; wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l $l @DEFAULT_AUDIO_SINK@ 5%+ || exit 1; qs -c nexus ipc call osdVolume trigger >/dev/null 2>&1; wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk \'{printf "Volume %.0f %%", $2*100}\'' },
+              sh: 'l=1; [ "$(jq -r .audio.overAmplify ~/.config/nexusos/config.json 2>/dev/null)" = true ] && l=1.5; bash ~/.config/quickshell/nexus/scripts/media/volume.sh up 5 $l || exit 1; qs -c nexus ipc call osdVolume trigger >/dev/null 2>&1; LC_ALL=C wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk \'{printf "Volume %.0f %%", $2*100}\'' },
             { id: "voldown", name: "Volume down", keys: ["volume down", "quieter", "softer"], glyph: "volume_down", sub: "−5 %  ·  stays open",
-              sh: 'wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- || exit 1; qs -c nexus ipc call osdVolume trigger >/dev/null 2>&1; wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk \'{printf "Volume %.0f %%", $2*100}\'' },
+              sh: 'bash ~/.config/quickshell/nexus/scripts/media/volume.sh down 5 || exit 1; qs -c nexus ipc call osdVolume trigger >/dev/null 2>&1; LC_ALL=C wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk \'{printf "Volume %.0f %%", $2*100}\'' },
             { id: "brightup", name: "Brightness up", keys: ["brightness up", "brighter", "brightness"], glyph: "brightness_high", sub: "Screen  ·  stays open",
               sh: 'qs -c nexus ipc call brightness increment >/dev/null && echo "Brightness up"' },
             { id: "brightdown", name: "Brightness down", keys: ["brightness down", "dimmer", "darker screen"], glyph: "brightness_low", sub: "Screen  ·  stays open",
@@ -1044,22 +1051,20 @@ ShellRoot {
             commandsRead()
         })
     }
-    // run SECONDS BYTES SCRIPT: its output, and a last line when it failed, was stopped or wrote more than that (141: only cut short)
-    readonly property string scriptRunner: 'run() { exec 4>&1; c=$( { { timeout "$1" "$3" 2>&1; echo $? >&3; } | { head -c "$2"; [ "$(head -c 1 | wc -c)" -eq 0 ] || printf "\\n… There is more: only the beginning is here.\\n"; } >&4; } 3>&1 );'
-        + ' case $c in 0|141) ;; 124) printf "\\nStopped: it took longer than %s seconds.\\n" "$1" ;; *) printf "\\nIt failed (code %s).\\n" "$c" ;; esac; }; '
+    readonly property var scriptRunner: ["python3", "-I", Quickshell.shellPath("files/run-script.py")]
     function runScript(c) {
         if (c.smode === "terminal") {
             hide()
             launch(["kitty", "--hold", c.script], "Couldn't open a terminal")
         } else if (c.smode === "silent") {
             hide()
-            Quickshell.execDetached(["sh", "-c", scriptRunner + 'o=$(run 30 400 "$1"); notify-send -a Spotlight -- "$2" "${o:-Done}"', "sh", c.script, c.name])
+            Quickshell.execDetached(["sh", "-c", 's=$1 n=$2; shift 2; o=$("$@" 30 400 "$s" | sed "s/&/\\&amp;/g; s/</\\&lt;/g; s/>/\\&gt;/g"); notify-send -a Spotlight -- "$n" "${o:-Done}"', "sh", c.script, c.name].concat(scriptRunner))
         } else {
             outTitle = c.name
             outText = ""
             outMarkdown = c.smode === "markdown"
             enterMode("out", false)
-            runP("out", ["sh", "-c", scriptRunner + 'run 20 "$2" "$1"', "sh", c.script, outMarkdown ? "20000" : "200000"], out => {
+            runP("out", scriptRunner.concat(["20", outMarkdown ? "20000" : "200000", c.script]), out => {
                 outText = out.replace(/\s+$/, "") || "(no output)"
                 rebuild()
             })
@@ -1166,9 +1171,9 @@ ShellRoot {
             if (f.base === ql) s += 200
             else if (f.base.startsWith(ql)) s += 120
             else if (f.base.split(/[\s\-_.]+/).some(w => w.startsWith(ql))) s += 60
-            list.push({ path: f.path, dir: f.dir, depth: f.depth, s: s })
+            list.push({ path: f.path, dir: f.dir, depth: f.depth, s: s, i: list.length })
         }
-        list.sort((a, b) => b.s - a.s)
+        list.sort((a, b) => b.s - a.s || a.i - b.i) // sort() here mixes what is equal
         files = list.slice(0, deep ? 60 : 40)
         filesFor = q
     }
@@ -1215,7 +1220,7 @@ ShellRoot {
         label: "pinned clipboard items"
         kind: "array"
         // valid JSON that isn't a list ("null", "{}") made clipPins.forEach throw and clip mode empty
-        onLoaded: { try { const v = JSON.parse(text()); root.clipPins = Array.isArray(v) ? v.filter(x => x && typeof x === "object") : [] } catch (e) { root.clipPins = [] } }
+        onLoaded: { try { const v = JSON.parse(text()); root.clipPins = Array.isArray(v) ? v.filter(x => typeof (x?.image ?? x?.text) === "string") : [] } catch (e) { root.clipPins = [] } }
     }
     // text snippets: picked in clipboard mode, or typed by name in the main search
     property var snippets: ({ notes: "", list: [] })
@@ -1582,9 +1587,9 @@ ShellRoot {
         for (const w of windows) {
             const s = q ? Math.max(scoreText(lower(w.title), q), scoreText(lower(w.app), q) * 0.95, scoreText(lower(w.cls), q) * 0.9) : 1
             if (s <= (minScore ?? 0)) continue
-            hits.push({ w: w, s: s })
+            hits.push({ w: w, s: s, i: hits.length })
         }
-        if (q) hits.sort((a, b) => b.s - a.s)
+        if (q) hits.sort((a, b) => b.s - a.s || a.i - b.i)
         return hits.slice(0, max).map(h => mk({ key: "win:" + h.w.addr, section: sec, title: h.w.title,
             subtitle: h.w.app + "  ·  " + h.w.wsLabel + (h.w.mon ? "  ·  " + h.w.mon : ""), icon: iconUrl(h.w.icon, "application-x-executable"),
             kind: "win", addr: h.w.addr, ws: h.w.ws, mon: h.w.mon }))
@@ -1822,7 +1827,7 @@ ShellRoot {
     // the output of a script, line by line; what is typed filters it
     function outItems(q) {
         const lines = outText.split("\n").filter(l => l.trim() && (!q || outMarkdown || lower(l).includes(q)))
-        if (!lines.length) return [info("No matching lines", "", "search_off")]
+        if (!lines.length) return [Object.assign(info("No matching lines", "", "search_off"), { subtitle: outText.endsWith("only the beginning is here.") ? "Only the beginning of the output is here" : "" })]
         const out = lines.slice(0, 200).map((l, i) => mk({ key: "out:" + i, section: outTitle, title: l, kind: "out", value: l }))
         if (lines.length > 200) out.push(Object.assign(info((lines.length - 200) + " more lines", "", "more_horiz"), { subtitle: "Type to filter them" }))
         return out
@@ -1861,8 +1866,8 @@ ShellRoot {
         const all = allCommands()
         const out = [], parts = []
         groups.forEach(([sec, f], gi) => {
-            let list = all.filter(f).map(c => ({ c: c, s: q ? Math.max(cmdScore(c, q), scoreText(lower(c.name), q)) : 0 }))
-            if (q) list = list.filter(x => x.s > 0).sort((a, b) => b.s - a.s)
+            let list = all.filter(f).map((c, i) => ({ c: c, i: i, s: q ? Math.max(cmdScore(c, q), scoreText(lower(c.name), q)) : 0 }))
+            if (q) list = list.filter(x => x.s > 0).sort((a, b) => b.s - a.s || a.i - b.i)
             parts.push({ sec: sec, list: list, best: list.length ? list[0].s : 0, gi: gi })
         })
         if (q) parts.sort((a, b) => (b.best - a.best) || (a.gi - b.gi))
@@ -2383,6 +2388,7 @@ ShellRoot {
         if (ctrl && k === Qt.Key_K) { openActions(); return }
         const id = keyId(k, ctrl, shift)
         if (id === "enter" && mode === "win" && (!windowsLoaded || moreComing)) { if (!event.isAutoRepeat) enterSoon.restart(); return }
+        if ((id === "enter" || id === "ctrl+enter") && answerComing()) { if (!event.isAutoRepeat) { answerSoon.key = id; answerSoon.asked = query; answerSoon.until = Date.now() + 2000; answerSoon.restart() } return }
         // a key held down repeats: it must not answer its own question ("Clear all history" twice) or delete row after row
         if (event.isAutoRepeat && id && (id === "enter" || confirmKey !== "" || (id.endsWith("del") && input.cursorPosition >= input.text.length))) return
         const textOwns = (id === "del" && input.cursorPosition < input.text.length) || (id === "ctrl+c" && input.selectedText.length > 0)
@@ -2808,7 +2814,7 @@ ShellRoot {
                         Text {
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
-                            text: ({ "": "Search apps, files and commands  ·  = math  ·  : emoji", cmds: "Search commands", clip: "Search clipboard", emoji: "Search emoji", win: "Search open windows",
+                            text: ({ "": "Search apps, files and commands  ·  = math  ·  : emoji", cmds: "Search commands", clip: root.snipDraft ? "Name of the snippet" : "Search clipboard", emoji: "Search emoji", win: "Search open windows",
                                      tr: "Text to translate  (:de for German)", calc: "5 km to mi, 10 usd to eur, time in tokyo", files: "File or folder name",
                                      svc: "Filter services", out: root.outMarkdown ? "" : "Filter the lines" })[root.mode] ?? ""
                             font: input.font

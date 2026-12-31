@@ -31,7 +31,7 @@ function core(q) {
 // 0 = no; 1000 the same, 930 its first word, 880 one of its words, 860.. its beginning, 760.. beginning of a later word,
 // 700 every typed word begins a word in it, 300 letters inside a word (4 letters or more)
 function text(name, q) {
-    if (!name || !q) return 0;
+    if (!name || !q || q.length > name.length + 60) return 0; // a pasted page of text is no name
     if (name === q) return 1000;
     if (name.startsWith(q + " ")) return 930 - Math.min(name.length - q.length, 20);
     if (name.endsWith(" " + q) || name.includes(" " + q + " ")) return 880 - Math.min(name.length - q.length, 40);

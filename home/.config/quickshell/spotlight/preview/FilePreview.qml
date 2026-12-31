@@ -60,7 +60,7 @@ Item {
         reader.running = false
         reader.target = root.path
         reader.command = ["bash", "-c", `p="$1"
-[ -f "$2" ] && ! [ "$p" -nt "$2" ] && echo 1 || echo 0
+[ -f "$2" ] && [ "$(stat -Lc %Z -- "$p")" -le "$(stat -c %Y "$2")" ] && ! [ "$p" -nt "$2" ] && echo 1 || echo 0
 [ -e "$p" ] || { [ -L "$p" ] && echo dead || echo gone; exit 0; }
 stat -Lc '%s %Y' -- "$p" 2>/dev/null || echo "-1 0"
 if [ -d "$p" ]; then echo "inode/directory"; ls -A -- "$p" 2>/dev/null | wc -l; echo; ls -Ap --group-directories-first -- "$p" 2>/dev/null | head -n 40; exit 0; fi
@@ -122,6 +122,7 @@ esac`, "sh", root.path, root.isDir ? "" : root.thumbFor(root.path)]
             id: img
             anchors.fill: parent
             visible: root.showThumb && status === Image.Ready
+            autoTransform: true // a photo held upright
             source: root.showThumb ? root.thumb : ""
             sourceSize.width: 520
             sourceSize.height: 520

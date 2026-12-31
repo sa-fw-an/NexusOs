@@ -23,6 +23,7 @@ Item {
         id: pix
         visible: false
         cache: false
+        autoTransform: true // a photo held upright, as on the desktop
         source: wh.held ? "" : wh.wallpaper
         sourceSize.width: wh.px
         onStatusChanged: if (status === Image.Ready) { wh.natW = implicitWidth; wh.natH = implicitHeight; tex.scheduleUpdate(); }

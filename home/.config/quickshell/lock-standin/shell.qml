@@ -135,6 +135,7 @@ ShellRoot {
                 Connections { target: stage.Window.window; function onFrameSwapped() { root.drawn = true; } }
                 Image {
                     id: picture
+                    autoTransform: true // a photo held upright, as on the desktop
                     anchors.fill: parent
                     source: root.wallpaper.startsWith("/") ? "file://" + root.wallpaper.split("/").map(encodeURIComponent).join("/") : root.wallpaper
                     sourceSize: Qt.size(480, 270)

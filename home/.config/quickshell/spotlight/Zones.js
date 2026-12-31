@@ -49,7 +49,8 @@ const ZONES = {
 function place(q) {
     const t = q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\u2019/g, "'") // "são paulo": the names of the zones have no accents; those of the countries lose theirs in FIND
         .replace(/^the\s+/, "").replace(/[?!\s]+$/, "").replace(/\s+/g, " ").trim()
-    for (const z in ZONES) if (ZONES[z].includes(t)) return z
+    const short = t.replace(/\./g, "") // u.s.a, washington d.c.
+    for (const z in ZONES) if (ZONES[z].includes(t) || ZONES[z].includes(short)) return z
     return t
 }
 // countries whose first zone in zone.tab is a remote one: "time in au", or "austral" half typed

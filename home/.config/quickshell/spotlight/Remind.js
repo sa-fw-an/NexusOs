@@ -157,8 +157,11 @@ function parse(raw, now, h12) {
         else if ((m = re("^([\\s\\S]*?\\S)[\\s,]+(" + DAY + ")$").exec(text)) && !/\b(?:for|about|by|until|till|before|after|of|from|since|every)$/i.test(m[1])) { t += " " + m[2]; text = m[1] }
     }
     let at = t ? when(t, now, h12) : 0
+    // "call mum daily", not "read the daily". No (?<!...): QML's engine cannot read it, and then there are no reminders at all
+    const often = /^([\s\S]*)\s(?:daily|weekly|monthly|yearly|hourly|(?:on\s+)?(?:weekdays|weekends))$/i.exec(text)
     // what a one-time reminder cannot say, or a time that is only half understood: ask, never guess
-    if (re("^(?:every|each)\\s|^(?:and|or)\\s+(?:\\d|" + TIME + ")|^(?:before|after|until|till)\\s+(?:" + TIME + ")|^(?:daily|weekly|monthly|yearly|hourly|weekdays|weekends)$|(?<!\\b(?:the|a|an|my))\\s(?:daily|weekly|monthly|yearly|hourly|(?:on\\s+)?(?:weekdays|weekends))$|\\b(?:every|each)(?:\\s+(?:\\w+\\s+)?(?:" + LONG + "|" + PART + "|weekday|" + FULL + "|" + SHORT + "))?$|\\b" + MON + "$").test(text)
+    if (re("^(?:every|each)\\s|^(?:and|or)\\s+(?:\\d|" + TIME + ")|^(?:before|after|until|till)\\s+(?:" + TIME + ")|^(?:daily|weekly|monthly|yearly|hourly|weekdays|weekends)$|\\b(?:every|each)(?:\\s+(?:\\w+\\s+)?(?:" + LONG + "|" + PART + "|weekday|" + FULL + "|" + SHORT + "))?$|\\b" + MON + "$").test(text)
+        || (often && !/\b(?:the|a|an|my)$/i.test(often[1]))
         || (!re(TIME).test(t) && /^(?:before|after|until|till)\s/i.test(text)) // "10 minutes before 5pm"; not "at 8pm after dinner"
         || /^(?:on\s+)?\d{1,2}([\/.-])\d{1,2}\1(?:\d{4}|\d{2})(?=\s|$)/i.test(text) // 3/4/2027: which is the month?
         || /(?:^|\s)(?:\d{1,2}[\/.]\d{1,2}(?:[\/.](?:\d{2,4})?)?|on\s+\d{1,2}-\d{1,2}(?:-\d{2,4})?)$/i.test(text)

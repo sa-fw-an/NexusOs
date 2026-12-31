@@ -832,7 +832,7 @@ ShellRoot {
     function focusLua(addr, stay) {
         return `if not (NXMIN and NXMIN.coming and NXMIN.coming["${addr}"]) then if NXDESK and NXDESK.leave then NXDESK.leave() end; `
             + `local w, c = hl.get_window("address:${addr}"), hl.get_cursor_pos(); local over = ${stay ? "true" : "w and c and c.x >= w.at.x and c.x < w.at.x + w.size.x and c.y >= w.at.y and c.y < w.at.y + w.size.y"}; `
-            + stillLua(`hl.dispatch(hl.dsp.focus({ window = "address:${addr}" })); hl.dispatch(hl.dsp.window.bring_to_top())`, "over") + `end; `;
+            + stillLua(`if NXWM and NXWM.focus then NXWM.focus("${addr}") else hl.dispatch(hl.dsp.focus({ window = "address:${addr}" })) end; hl.dispatch(hl.dsp.window.bring_to_top())`, "over") + `end; `;
     }
     function focusRaise(addr, stay) { hyprLua(focusLua(addr, stay)); }
     // Hyprland refuses the focus as long as this layer holds the keyboard, and gives the keys to the old window when it lets
@@ -840,7 +840,7 @@ ShellRoot {
     // One choice at a time: a newer one ends the asking for the one before.
     function focusHold(addr) {
         hyprLua(`local n, t, old = 0, nil, hl.get_active_window(); old = old and old.address; local function go() local a = hl.get_active_window(); a = a and a.address; n = n + 1; `
-            + `if n > 1 and (n > 250 or a == "${addr}" or a ~= old or not hl.get_window("address:${addr}")) then t:set_enabled(false) return end; ${focusLua(addr)} end; `
+            + `if n > 1 and (n > 250 or a == "${addr}" or NXWM and NXWM.has_keys and NXWM.has_keys("${addr}") or a ~= old or not hl.get_window("address:${addr}")) then t:set_enabled(false) return end; ${focusLua(addr)} end; `
             + `${dropHold}go(); t = hl.timer(go, { timeout = 4, type = "repeat" }); MC_HOLD = t`);
     }
     readonly property string dropHold: "if MC_HOLD then MC_HOLD:set_enabled(false); MC_HOLD = nil end; "
@@ -1417,7 +1417,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
         readonly property string all: root.lastSearch + (root.searchEnter ? "\n" : "") + (root.searchOver ? "\t" : "")
         function send() {
             sent = all;
-            command = ["timeout", "3", "qs", "-c", "spotlight", "ipc", "call", "spotlight", "search", root.lastSearch, root.searchEnter, root.searchOver];
+            command = ["timeout", "3", "qs", "-c", "spotlight", "ipc", "call", "--", "spotlight", "search", root.lastSearch, root.searchEnter, root.searchOver];
             running = true;
         }
         onExited: code => {
@@ -1793,6 +1793,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                                             color: root.colSurface
                                             Image {
                                                 anchors.fill: parent
+                                                autoTransform: true // a photo held upright, as on the desktop
                                                 source: root.wallpaper
                                                 fillMode: Image.PreserveAspectCrop
                                                 sourceSize: Qt.size(320, 180)
@@ -2512,6 +2513,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
             Image {
                 id: wallSmall
                 x: geo.gx; y: geo.gy; width: geo.gw; height: geo.gh
+                autoTransform: true // a photo held upright, as on the desktop
                 source: root.wallpaper
                 sourceSize.width: 480
                 visible: false
@@ -2618,6 +2620,7 @@ hl.dispatch(hl.dsp.window.move({ x = nx, y = ny, window = W }))`;
                 color: root.colSurface
                 Image {
                     anchors.fill: parent
+                    autoTransform: true // a photo held upright, as on the desktop
                     source: root.wallpaper
                     fillMode: Image.PreserveAspectCrop
                     sourceSize: Qt.size(320, 180)

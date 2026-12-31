@@ -108,16 +108,17 @@ function M.switcher()
         local nw = hl.get_config("cursor.no_warps")
         if over then hl.config({ cursor = { no_warps = true } }) end
         pcall(function()
-            hl.dispatch(hl.dsp.focus({ window = "address:" .. a }))
+            if NXWM and NXWM.focus then NXWM.focus(a) else hl.dispatch(hl.dsp.focus({ window = "address:" .. a })) end
             hl.dispatch(hl.dsp.window.bring_to_top())
         end)
         if over then hl.config({ cursor = { no_warps = nw == true or nw == 1 } }) end
     end
     local function active() local w = hl.get_active_window() return w and w.address end
+    local function there(a) return active() == a or NXWM and NXWM.has_keys and NXWM.has_keys(a) end      -- or its dialog
     -- a window that comes back from the Dock gets the focus 30 ms later, when its picture is up. A key does not wait for that.
     local function hurry()
         local a = S.going
-        if not a or active() == a then S.going = nil return end
+        if not a or there(a) then S.going = nil return end
         local w, ws = get(a), hl.get_active_workspace()
         if not w or not ws or not (NXMIN and NXMIN.coming and NXMIN.coming[a]) then return end
         if NXMIN.coming[a] == "hidden" then
@@ -137,13 +138,13 @@ function M.switcher()
                 focus(a)
             else NXMIN.restore(a) end
         else focus(a) end
-        if active() == a then S.going = nil return end
+        if there(a) then S.going = nil return end
         S.again:set_enabled(true)
     end
     S.again = hl.timer(function()
         S.tries = S.tries + 1
         local a = S.going
-        if not a or S.on or S.tries > 250 or active() == a or not get(a) then S.going = nil; S.again:set_enabled(false) return end
+        if not a or S.on or S.tries > 250 or there(a) or not get(a) then S.going = nil; S.again:set_enabled(false) return end
         if not (NXMIN and NXMIN.coming and NXMIN.coming[a]) then focus(a) end
     end, { timeout = 4, type = "repeat" })
     S.again:set_enabled(false)
