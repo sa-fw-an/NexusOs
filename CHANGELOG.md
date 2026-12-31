@@ -2,12 +2,15 @@
 
 `./install.sh update` installs the newest version, `./install.sh back` returns to the one before.
 
-## Unreleased
+## 1.2.0 (31 December 2026)
 
+**New**
+- **Smaller copies for sending:** in Files, a right click on pictures or films makes a smaller copy, or a GIF from a film. The original stays as it is
+- **Your voice in screen recordings**, alone or together with the sound of the computer (Super+Shift+5, Options)
 - What you copied can still be pasted after its app is closed (on Arch)
+
+**Repaired**
 - Clearing the clipboard history in Settings also empties the clipboard itself
-- Screen recordings can have your voice, alone or together with the sound of the computer (Super+Shift+5, Options)
-- Files: a right click on pictures or films makes a smaller copy for sending, or a GIF from a film. The original stays as it is
 
 ## 1.1.0 (31 December 2026)
 

@@ -2,6 +2,9 @@
 
 Open this any time from Spotlight: type **what's new**. The guide book (**Super + H**) explains everything else.
 
+- **Smaller copies for sending**: in Files, right-click pictures or films. **Make a copy for sending** leaves the original as it is.
+- **Your voice in screen recordings**: **Super + Shift + 5**, then **Options**.
+- **Copied things stay** when you close their app (on Arch).
 - **Your own mix**: take the bar from one setup, the Dock, Dashboard, widgets, lock screen and style from others. You see it at once. **Settings › Theme & colours › Mix…**
 - **Breaks and bedtime**: reminders to rest your eyes, to move and to go to bed. A break you take by yourself counts. **Settings › Screen time**
 - **New apps**: Video Player, Calculator, Clocks, Calendar, Document Scanner, Disk Usage, Disks and, on Arch, Pika Backup.
