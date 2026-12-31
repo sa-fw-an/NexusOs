@@ -30,79 +30,18 @@ TabButton {
         baseRadius: Appearance.rounding.normal + Appearance.spacing.xxs
     }
 
-    component RippleAnim: NumberAnimation {
-        duration: rippleDuration
-        easing.type: Appearance.animation.elementMoveEnter.type
-        easing.bezierCurve: Appearance.animationCurves.standardDecel
-    }
-
     MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         onPressed: (event) => {
-            const {x,y} = event
-            const stateY = buttonBackground.y;
-            rippleAnim.x = x;
-            rippleAnim.y = y - stateY;
-
-            const dist = (ox,oy) => ox*ox + oy*oy
-            const stateEndY = stateY + buttonBackground.height
-            rippleAnim.radius = Math.sqrt(Math.max(dist(0, stateY), dist(0, stateEndY), dist(width, stateY), dist(width, stateEndY)))
-
-            rippleFadeAnim.complete();
-            if (ripple.flat) {
-                ripple.x = ripple.y = 0;
-                ripple.opacity = 1;
-            } else rippleAnim.restart();
+            ripple.start(event.x, event.y, root.width);
             root.click() // Because the MouseArea already consumed the event
-            if (!root.visible || !root.enabled) rippleFadeAnim.restart(); // gone by its own click: neither "released" nor "canceled" comes
+            if (!root.visible || !root.enabled) ripple.fade(); // gone by its own click: neither "released" nor "canceled" comes
         }
         onReleased: (event) => {
-            rippleFadeAnim.restart();
+            ripple.fade();
         }
-        onCanceled: () => rippleFadeAnim.restart() // disabled or hidden while held: it stayed for ever
-    }
-
-    RippleAnim {
-        id: rippleFadeAnim
-        duration: Appearance.animation.motion.effect(Appearance.animation.motion.slowEffects)
-        easing.type: Easing.Linear
-        target: ripple
-        property: "opacity"
-        to: 0
-        onStopped: if (ripple.opacity === 0) rippleAnim.stop()
-    }
-
-    SequentialAnimation {
-        id: rippleAnim
-
-        property real x
-        property real y
-        property real radius
-
-        PropertyAction {
-            target: ripple
-            property: "x"
-            value: rippleAnim.x
-        }
-        PropertyAction {
-            target: ripple
-            property: "y"
-            value: rippleAnim.y
-        }
-        PropertyAction {
-            target: ripple
-            property: "opacity"
-            value: 1
-        }
-        ParallelAnimation {
-            RippleAnim {
-                target: ripple
-                properties: "implicitWidth,implicitHeight"
-                from: 0
-                to: rippleAnim.radius * 2
-            }
-        }
+        onCanceled: () => ripple.fade() // disabled or hidden while held: it stayed for ever
     }
 
     background: Rectangle {
@@ -127,30 +66,10 @@ TabButton {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
         }
 
-        Item {
+        Ripple {
             id: ripple
-            readonly property bool flat: Appearance.reduceMotion // the whole button at once, nothing spreads
-            width: ripple.flat ? buttonBackground.width : ripple.implicitWidth
-            height: ripple.flat ? buttonBackground.height : ripple.implicitHeight
-            opacity: 0
-
-            property real implicitWidth: 0
-            property real implicitHeight: 0
-            visible: width > 0 && height > 0
-
-            RadialGradient {
-                anchors.fill: parent
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: root.colRipple }
-                    GradientStop { position: 0.3; color: root.colRipple }
-                    GradientStop { position: 0.5; color: ripple.flat ? root.colRipple : Qt.rgba(root.colRipple.r, root.colRipple.g, root.colRipple.b, 0) }
-                }
-            }
-
-            transform: Translate {
-                x: ripple.flat ? 0 : -ripple.width / 2
-                y: ripple.flat ? 0 : -ripple.height / 2
-            }
+            color: root.colRipple
+            duration: root.rippleDuration
         }
     }
 

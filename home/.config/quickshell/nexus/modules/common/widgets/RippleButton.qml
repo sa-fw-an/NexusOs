@@ -58,27 +58,7 @@ Button {
             colBackground), root.enabled ? 0 : 1)
     property color rippleColor: root.toggled ? colRippleToggled : colRipple
 
-    function startRipple(x, y) {
-        const stateY = buttonBackground.y;
-        rippleAnim.x = x;
-        rippleAnim.y = y - stateY;
-
-        const dist = (ox,oy) => ox*ox + oy*oy
-        const stateEndY = stateY + buttonBackground.height
-        rippleAnim.radius = Math.sqrt(Math.max(dist(0, stateY), dist(0, stateEndY), dist(width, stateY), dist(width, stateEndY)))
-
-        rippleFadeAnim.complete();
-        if (ripple.flat) {
-            ripple.x = ripple.y = 0;
-            ripple.opacity = 1;
-        } else rippleAnim.restart();
-    }
-
-    component RippleAnim: NumberAnimation {
-        duration: rippleDuration
-        easing.type: Appearance?.animation.elementMoveEnter.type
-        easing.bezierCurve: Appearance?.animationCurves.standardDecel
-    }
+    function startRipple(x, y) { ripple.start(x, y, root.width); }
 
     MouseArea {
         // moving away takes the press back, coming back takes it up again (GTK, Windows, macOS); a few px beside the button still count
@@ -89,7 +69,7 @@ Button {
             root.down = !root.down;
             if (!root.rippleEnabled) return;
             if (root.down) root.startRipple(event.x, event.y);
-            else rippleFadeAnim.restart();
+            else ripple.fade();
         }
         anchors.fill: parent
         cursorShape: root.pointingHandCursor ? Qt.PointingHandCursor : Qt.ArrowCursor
@@ -120,51 +100,9 @@ Button {
         }
         function letGo() {
             holding = false
-            if (root.rippleEnabled && root.down) rippleFadeAnim.restart();
+            if (root.rippleEnabled && root.down) ripple.fade();
             root.down = false
             if (root.releaseAction) root.releaseAction();
-        }
-    }
-
-    RippleAnim {
-        id: rippleFadeAnim
-        duration: Appearance.animation.motion.effect(Appearance.animation.motion.slowEffects)
-        easing.type: Easing.Linear
-        target: ripple
-        property: "opacity"
-        to: 0
-        onStopped: if (ripple.opacity === 0) rippleAnim.stop()
-    }
-
-    SequentialAnimation {
-        id: rippleAnim
-
-        property real x
-        property real y
-        property real radius
-
-        PropertyAction {
-            target: ripple
-            property: "x"
-            value: rippleAnim.x
-        }
-        PropertyAction {
-            target: ripple
-            property: "y"
-            value: rippleAnim.y
-        }
-        PropertyAction {
-            target: ripple
-            property: "opacity"
-            value: 1
-        }
-        ParallelAnimation {
-            RippleAnim {
-                target: ripple
-                properties: "implicitWidth,implicitHeight"
-                from: 0
-                to: rippleAnim.radius * 2
-            }
         }
     }
 
@@ -182,7 +120,7 @@ Button {
 
         // The mask only clips the ripple: skip the offscreen layer (an FBO + extra pass per
         // button) unless a ripple is actually showing.
-        layer.enabled: ripple.visible && ripple.opacity > 0
+        layer.enabled: ripple.showing
         layer.effect: OpacityMask {
             maskSource: Rectangle {
                 width: buttonBackground.width
@@ -191,30 +129,10 @@ Button {
             }
         }
 
-        Item {
+        Ripple {
             id: ripple
-            readonly property bool flat: Appearance.reduceMotion // the whole button at once, nothing spreads
-            width: ripple.flat ? buttonBackground.width : ripple.implicitWidth
-            height: ripple.flat ? buttonBackground.height : ripple.implicitHeight
-            opacity: 0
-            visible: width > 0 && height > 0
-
-            property real implicitWidth: 0
-            property real implicitHeight: 0
-
-            RadialGradient {
-                anchors.fill: parent
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: root.rippleColor }
-                    GradientStop { position: 0.3; color: root.rippleColor }
-                    GradientStop { position: 0.5; color: ripple.flat ? root.rippleColor : Qt.rgba(root.rippleColor.r, root.rippleColor.g, root.rippleColor.b, 0) }
-                }
-            }
-
-            transform: Translate {
-                x: ripple.flat ? 0 : -ripple.width / 2
-                y: ripple.flat ? 0 : -ripple.height / 2
-            }
+            color: root.rippleColor
+            duration: root.rippleDuration
         }
 
         FocusRing { // keyboard focus only (visualFocus)

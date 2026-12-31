@@ -270,29 +270,6 @@ login_keyring() { # greetd does not open the password store (gnome-keyring) by i
     [ -e $f ] && ! grep -q pam_gnome_keyring $f || return 0
     sudo cp -a $f $f.before-nexusos && printf 'auth       optional     pam_gnome_keyring.so\nsession    optional     pam_gnome_keyring.so auto_start\n' | (umask 022; sudo tee -a $f >/dev/null)
 }
-# What the desktop writes while it starts goes to the journal, not over the screen. When it ends at once, the reason is shown.
-starter_text() {
-    cat <<'END'
-#!/bin/sh
-# NexusOS: starts the desktop from the text sign-in. Its messages: journalctl -b -t hyprland
-begin=$(date +%s)
-# through a shell: when the program is missing, that is in the messages too
-systemd-cat -t hyprland sh -c 'exec start-hyprland'
-[ $(($(date +%s) - begin)) -lt 15 ] || exit 0
-sleep 1 # the journal is a moment behind
-clear
-printf 'The desktop did not start. The last messages:\n\n'
-journalctl -q -b -t hyprland -o cat --since "@$begin" -n 12 --no-pager 2>/dev/null | cut -c1-150
-printf '\nMore: Ctrl+Alt+F3, sign in there and type   journalctl -b -t hyprland\nPress Enter to go back to the sign-in. '
-read -r _
-END
-}
-session_starter() { starter_text | (umask 022; sudo tee /usr/local/bin/nexus-start-desktop >/dev/null) && sudo chmod 755 /usr/local/bin/nexus-start-desktop; }
-# Starting or stopping the computer lists what it does only when something fails or takes long (systemd-system.conf: ShowStatus=auto)
-quiet_status() {
-    [ -e /etc/systemd/system.conf.d/nexusos-quiet.conf ] && return 0
-    (umask 022; sudo mkdir -p /etc/systemd/system.conf.d && printf '[Manager]\nShowStatus=auto\n' | sudo tee /etc/systemd/system.conf.d/nexusos-quiet.conf >/dev/null)      # with a strict umask you could not see it, and uninstall would leave it
-}
 login_screen() {
     if [ -e /etc/greetd/config.toml ] && [ ! -e /etc/greetd/config.toml.before-nexusos ]; then sudo cp -a /etc/greetd/config.toml /etc/greetd/config.toml.before-nexusos || return 1; fi
     [ -e "$STATE/greetd-enabled" ] || systemctl get-default > "$STATE/default-target" 2>/dev/null || true

@@ -1,4 +1,8 @@
 Controls 1.0 Controls.qml
 DockApps 1.0 DockApps.qml
+DockCalls 1.0 DockCalls.qml
+DockSlot 1.0 DockSlot.qml
+DockTip 1.0 DockTip.qml
+DockWindow 1.0 DockWindow.qml
 Playing 1.0 Playing.qml
 Sky 1.0 Sky.qml

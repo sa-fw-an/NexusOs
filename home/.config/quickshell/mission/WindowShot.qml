@@ -19,7 +19,7 @@ ScreencopyView {
     }
     function again(): void {        // Hyprland can refuse a picture (a window that is being resized)
         if (WindowClosings.recent) return;
-        if (Date.now() - root.askedAt < 300) { // the answer may still be on its way
+        if (Math.abs(Date.now() - root.askedAt) < 300) { // the answer may still be on its way
             if (root.hasContent) later.restart(); // it has come, and is of the size before: once more in a moment
             return;
         }
@@ -44,7 +44,7 @@ ScreencopyView {
     Timer {
         id: fresh
         interval: 60 // running over a row of cards asks only for the one that is left
-        onTriggered: if (root.follow && root.hasContent && !WindowClosings.recent && Date.now() - root.askedAt > 1000) { root.askedAt = Date.now(); root.captureFrame(); }
+        onTriggered: if (root.follow && root.hasContent && !WindowClosings.recent && Math.abs(Date.now() - root.askedAt) > 1000) { root.askedAt = Date.now(); root.captureFrame(); }
     }
     Timer {
         id: first
