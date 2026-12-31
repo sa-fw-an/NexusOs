@@ -14,7 +14,7 @@ Read this together with `DESIGN.md` (look) and `CREDITS.md` (provenance).
 | `nexus/modules/ii/<surface>/` | One folder per shell surface: bar, dock, lock, notifications, OSD, overview, region selector, session, background widgets. |
 | `nexus/modules/settings/` | The Settings app (the design reference). Reusable rows and controls are in `settings/components/`. |
 | `nexus/scripts/` | Shell/Python helpers called by services through `Process`. |
-| `~/.config/quickshell/{spotlight,mission}/` | Separate Quickshell configs (own daemons). They can't import nexus singletons, so they read tokens through `Tokens.qml`. |
+| `~/.config/quickshell/{spotlight,mission}/` | Separate Quickshell configs (own daemons). They can't import nexus singletons, so they read tokens through `Tokens.qml`. In both, `shell.qml` holds the state, the keys and the window; each part of the screen is a file of its own (`ListPage`, `SearchField`; `WindowCard`, `DeskStrip` ...) that gets it as `spot` or `mission`. |
 | `~/.config/hypr/` | Hyprland **Lua** config: `hyprland/*.lua` (upstream defaults), `custom/*.lua` (NexusOS). |
 | `~/.local/bin/nexus-*` | NexusOS command-line tools (smoke test, lint, update, late start ...). |
 | `~/.config/nexusos/` | Docs (`DESIGN`, `ENGINEERING`, `CREDITS`), `config.json`, theme scripts, `lint-baseline.tsv`. |

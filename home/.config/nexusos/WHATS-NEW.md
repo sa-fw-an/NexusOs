@@ -3,13 +3,14 @@
 The newest changes first, then a quick tour of the main features. Open this any time from Spotlight: type **what's new**.
 Settings live in **Settings** (Spotlight: type the page name) or, where noted, in `~/.config/nexusos/config.json`.
 
-## Since 1.0.4
+## New in 1.0.5 (31 December 2026)
 
 - **Hide apps** you never open: right-click one on the app screen and choose **Hide**. Its whole name typed in Spotlight still finds it, and **Hidden apps** in **Settings › Apps** shows it again.
 - **The app screen** says what was done and what went wrong.
 - **Hidden docks** in Glass Island, Night Glass and Terminal come out at the screen edge and stay while the pointer is on them.
 - **Your own shortcuts**: a mistake in your file no longer brings old shortcuts back.
 - **Cloudflare WARP**: its switch stays where you put it while it connects.
+- **Settings** is easier to read with a glass look: nothing shines through the heading at the top of a page any more.
 
 ## New in 1.0.4 (31 December 2026)
 

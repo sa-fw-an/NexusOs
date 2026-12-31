@@ -2,7 +2,7 @@
 
 `./install.sh update` installs the newest version, `./install.sh back` returns to the one before.
 
-## Since 1.0.4
+## 1.0.5 (31 December 2026)
 
 **New**
 - Hide apps from the app screen with a right click or <kbd>Ctrl+H</kbd> in a search; Settings › Apps shows them again
@@ -12,10 +12,13 @@
 - Glass Island, Night Glass and Terminal: a hidden dock comes out at the screen edge and stays while the pointer is on it
 - A mistake in `custom/keybinds.lua` no longer brings old shortcuts back
 - The switch of Cloudflare WARP no longer flips back while it connects
+- Settings › Apps no longer moves under the pointer while its last list loads
+- Night Glass and Glass Island: no text shines through the heading at the top of a Settings page
 - Pictures of windows in Mission Control keep up to date after the clock was set back
 
 **Inside**
 - One place for each thing: docks, players, weather and switches of the setups, shortcuts and settings of Hyprland, dialogs that choose an app, and what both installers do. About 2,600 lines fewer
+- Spotlight and Mission Control: each part of the screen has a file of its own (27 of them), so the two main files are a third to almost half shorter
 
 ## 1.0.4 (31 December 2026)
 
