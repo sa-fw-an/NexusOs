@@ -16,7 +16,7 @@ Face {
         property string cal: ""
         height: 22
         Rectangle { visible: !task.quiet; width: 3; height: 18; radius: 2; anchors.verticalCenter: parent.verticalCenter; color: task.cal !== "" ? CalendarEvents.colorOf(task.cal) : root.look.accent }
-        Label { look: root.look; x: task.quiet ? 0 : 11; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; text: task.text; size: 12.5; color: task.quiet ? root.look.third : root.look.ink }
+        Label { look: root.look; x: task.quiet ? 0 : 11; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; text: task.text; size: 12.5; fontSizeMode: task.quiet ? Text.HorizontalFit : Text.FixedSize; minimumPixelSize: 10; color: task.quiet ? root.look.third : root.look.ink }
     }
     Item {
         id: today

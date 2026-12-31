@@ -24,7 +24,7 @@ QtObject {
     readonly property string font: Appearance.font.family.main
     readonly property string numbers: Appearance.font.family.numbers
     readonly property int radius: Appearance.rounding.normal
-    readonly property real k: Appearance.fontScale
+    readonly property real k: Math.min(1.25, Appearance.fontScale) // as Appearance.cardPx: the cards and pages keep their size
     function px(v: real): int { return Math.round(v * k); }
     function cap(s: string): string { return s.charAt(0).toUpperCase() + s.slice(1); }
 }

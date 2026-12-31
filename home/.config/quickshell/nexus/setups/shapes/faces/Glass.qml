@@ -28,6 +28,7 @@ ShaderEffect {
     property size size: Qt.size(width, height)
     property Image wall: Image {
         id: picture
+        autoTransform: true // a photo held upright, as on the desktop
         source: FileUtils.fileUrl(root.file)
         sourceSize.height: 540 // one size for all cards: they share the texture
         asynchronous: true

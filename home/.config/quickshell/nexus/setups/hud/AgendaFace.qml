@@ -34,10 +34,11 @@ Block {
                 required property var modelData
                 width: parent.width
                 height: 41
+                readonly property bool earlier: !row.modelData.allday && row.modelData.start < CalendarEvents.dayOf(row.modelData).getTime() // began on an earlier day
                 readonly property real indent: Math.ceil(widest.advanceWidth) + 16
-                Words { text: row.modelData.allday ? Qt.locale().toString(CalendarEvents.dayOf(row.modelData), "ddd") : root.clock(new Date(row.modelData.start)); color: Appearance.m3colors.m3primary; font.weight: Font.Bold }
+                Words { text: row.modelData.allday || row.earlier ? Qt.locale().toString(CalendarEvents.dayOf(row.modelData), "ddd") : root.clock(new Date(row.modelData.start)); color: Appearance.m3colors.m3primary; font.weight: Font.Bold }
                 Words { x: row.indent; width: parent.width - x; text: row.modelData.title }
-                Words { x: row.indent; y: Appearance.cardPx(23); width: parent.width - x; text: root.day(CalendarEvents.dayOf(row.modelData).getTime()); font.pixelSize: Appearance.cardPx(13) }
+                Words { x: row.indent; y: Appearance.cardPx(23); width: parent.width - x; text: root.day(CalendarEvents.dayOf(row.modelData).getTime()) + (row.earlier ? " • " + CalendarEvents.timeText(row.modelData, CalendarEvents.dayOf(row.modelData)) : ""); font.pixelSize: Appearance.cardPx(13) }
             }
         }
         Words { visible: root.next.length === 0; text: Translation.tr("Nothing planned"); color: Appearance.m3colors.m3onSurfaceVariant }

@@ -9,7 +9,7 @@ Pane {
     id: root
     Playing { id: song; live: root.live }
     readonly property bool narrow: cols < 30
-    readonly property bool covered: MediaIsland.artUrl !== "" && !narrow
+    readonly property bool covered: MediaIsland.artUrl !== "" && cover.status !== Image.Error && !narrow
     readonly property int spare: rows - 6 // rows between the words and the keys
     title: Tui.say(Translation.tr("Music"))
     status: narrow ? "" : song.source

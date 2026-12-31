@@ -68,7 +68,9 @@ Scope {
                 }
                 Item {
                     id: dock
-                    readonly property real icon: Math.max(28, Math.min(60, Config.options.dock.height * 0.58))
+                    readonly property int places: apps.keys.length + 1
+                    readonly property real fit: Math.floor((win.screen.width - 112 - 10 * places) / places) - 4 // with many apps the icons shrink until all are on the screen
+                    readonly property real icon: Math.max(16, Math.min(fit, Math.max(28, Math.min(60, Config.options.dock.height * 0.58))))
                     readonly property real tall: icon + 20
                     readonly property real full: tall + 10
                     property real gone: win.out ? 0 : 1

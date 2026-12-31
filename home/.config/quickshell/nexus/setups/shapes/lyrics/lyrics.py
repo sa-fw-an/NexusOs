@@ -32,11 +32,13 @@ def is_match(d, title, artist):
     if not d.get("syncedLyrics"):
         return False
 
-    def close(have, want):
+    def close(have, want, enough):
         have, want = (have or "").lower(), want.lower()
-        return bool(have) and (want in have or have in want or any(w in have for w in want.split() if len(w) > 3))
+        words = [w in have for w in want.split() if len(w) > 3]
+        return bool(have) and (want in have or have in want or bool(words) and enough(words))
 
-    return close(d.get("trackName"), title) and close(d.get("artistName"), artist)
+    # one word in common is enough for the artist, not for the title: "Love Story" is not "Love Me Do"
+    return close(d.get("trackName"), title, all) and close(d.get("artistName"), artist, any)
 
 
 def from_lrclib(title, artist, seconds):
@@ -50,7 +52,8 @@ def from_lrclib(title, artist, seconds):
         try:
             data = fetch(url)
             if isinstance(data, list):
-                data = next((d for d in data if is_match(d, title, artist)), None)
+                data = min((d for d in data if is_match(d, title, artist)), default=None,
+                           key=lambda d: abs((d.get("duration") or 0) - seconds) if seconds > 0 else 0)  # the same recording has the same length
             lines = parse_lrc((data or {}).get("syncedLyrics") or "")
             if len(lines) >= 3:
                 return lines

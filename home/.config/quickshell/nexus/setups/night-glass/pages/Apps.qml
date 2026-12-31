@@ -17,7 +17,7 @@ Item {
         const q = search.text.trim().toLowerCase(), all = Array.from(AppSearch.list).sort((a, b) => a.name.localeCompare(b.name));
         if (q === "") return all;
         const rank = a => { const n = a.name.toLowerCase(); return n.startsWith(q) ? 0 : n.includes(" " + q) ? 1 : n.includes(q) ? 2 : (a.genericName ?? "").toLowerCase().includes(q) ? 3 : 9; };
-        return all.map(a => ({ a: a, r: rank(a) })).filter(x => x.r < 9).sort((x, y) => x.r - y.r).map(x => x.a);
+        return all.map((a, i) => ({ a: a, r: rank(a), i: i })).filter(x => x.r < 9).sort((x, y) => x.r - y.r || x.i - y.i).map(x => x.a);
     }
     function launch(app) {
         if (!app) return;

@@ -12,7 +12,9 @@ Rectangle {
     required property var entry
     readonly property bool critical: parseInt(entry?.urgency ?? "1") >= 2
     readonly property string body: Notifications.plainBody(entry)
-    readonly property var actions: Array.from(entry?.actions ?? []).filter(a => a.text)
+    readonly property bool opens: Array.from(entry?.actions ?? []).some(a => a.identifier === "default")
+    readonly property var actions: Array.from(entry?.actions ?? []).filter(a => a.text && a.identifier !== "default")
+    function open() { if (root.opens) Notifications.attemptInvokeAction(root.entry.notificationId, "default"); }
     function when(time) {
         const minutes = Math.floor((DateTime.now.getTime() - time) / 60000), then = new Date(time);
         return minutes < 1 ? Translation.tr("Now") : minutes < 60 ? Translation.tr("%1 min").arg(minutes)
@@ -22,7 +24,7 @@ Rectangle {
     radius: Look.card
     color: area.hovered ? Look.fillHover : Look.fill
     HoverHandler { id: area }
-    TapHandler { onTapped: { const a = root.actions[0]; if (a) Notifications.attemptInvokeAction(root.entry.notificationId, a.identifier); } }
+    TapHandler { onTapped: root.open() }
     Rectangle {
         id: mark
         x: 12; y: 14
@@ -43,12 +45,23 @@ Rectangle {
             Words { id: time; anchors.right: parent.right; visible: !area.hovered; text: root.when(root.entry?.time ?? Date.now()); size: 12; color: Look.third }
         }
         Words { visible: text !== ""; width: parent.width - 20; text: root.body; size: 12.5; color: Look.second; wrapMode: Text.Wrap; maximumLineCount: 2 }
+        Item { visible: buttons.visible; width: 1; height: 5 }
+        Flow {
+            id: buttons
+            visible: root.actions.length > 0
+            width: parent.width
+            spacing: 6
+            Repeater {
+                model: root.actions
+                Key { required property var modelData; width: Math.min(implicitWidth, buttons.width); height: 28; clip: true; text: modelData.text; onPressed: Notifications.attemptInvokeAction(root.entry.notificationId, modelData.identifier) }
+            }
+        }
     }
     Key { visible: area.hovered; anchors { right: parent.right; rightMargin: 6; top: parent.top; topMargin: 6 } width: 26; height: 26; bare: true; icon: "close"; iconSize: 14; name: Translation.tr("Dismiss"); onPressed: Notifications.discardNotification(root.entry.notificationId) }
     activeFocusOnTab: true
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Delete) Notifications.discardNotification(root.entry.notificationId);
-        else if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key) && root.actions[0]) Notifications.attemptInvokeAction(root.entry.notificationId, root.actions[0].identifier);
+        else if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key) && root.opens) root.open();
         else return;
         event.accepted = true;
     }

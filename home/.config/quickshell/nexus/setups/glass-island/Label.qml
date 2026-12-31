@@ -15,4 +15,5 @@ Text {
     textFormat: Text.PlainText
     renderType: Text.NativeRendering
     verticalAlignment: Text.AlignVCenter
+    horizontalAlignment: Text.AlignLeft // Hebrew stays beside its icon, too
 }

@@ -10,10 +10,10 @@ QtObject {
     readonly property var player: MediaIsland.player
     readonly property bool has: MediaIsland.hasMedia
     readonly property bool playing: MediaIsland.playing
-    readonly property string title: has ? MediaIsland.mediaTitle || Translation.tr("Unknown title") : Translation.tr("Nothing playing")
-    readonly property string artist: has ? player?.trackArtist ?? "" : ""
+    readonly property string title: has ? MediaIsland.mediaTitle : Translation.tr("Nothing playing")
+    readonly property string artist: MediaIsland.mediaArtist
     readonly property string source: has ? player?.identity ?? "" : ""
-    readonly property real length: has && player?.lengthSupported ? player.length : 0
+    readonly property real length: has ? MprisController.lengthOf(player) : 0
     property real position: 0
     readonly property real share: length > 0 ? Math.max(0, Math.min(1, position / length)) : 0
     function read() { position = player?.position ?? 0; }

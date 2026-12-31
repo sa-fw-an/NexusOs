@@ -14,6 +14,8 @@ Item {
     readonly property bool split: root.activities.length === 1
     readonly property int side: root.activities.length === 0 ? 0 : root.split ? 58 : 90
 
+    Uses { active: MediaService.available; cover: true }
+
     implicitWidth: Math.ceil(time.implicitWidth) + (root.side > 0 ? 28 : 64) + 2 * root.side
     implicitHeight: Theme.capsuleHeight
 

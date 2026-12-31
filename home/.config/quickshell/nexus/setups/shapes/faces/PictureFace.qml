@@ -40,6 +40,7 @@ Item {
             property bool seen: false
             retainWhileLoading: true
             anchors.fill: parent
+            autoTransform: true // a photo held upright
             source: FileUtils.fileUrl(root.own !== "" && !failed ? root.own : root.wallpaper)
             sourceSize: Qt.size(root.side * 1.5, root.side * 1.5)
             fillMode: Image.PreserveAspectCrop

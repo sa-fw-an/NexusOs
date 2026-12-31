@@ -1,5 +1,6 @@
 // From impasto (github.com/andreumassanet/impasto), desktop/faces/sticker/BatteryFace.qml. GPL-3.0.
 import QtQuick
+import Quickshell.Widgets
 
 import "../theme"
 import "../services"
@@ -26,15 +27,20 @@ Spread {
         seed: face.seed
         fill: tone.fill
 
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
+        ClippingRectangle {
+            anchors.fill: parent
             anchors.margins: cell.edge + cell.width * 0.1
-            height: Math.max(width, (cell.height - 2 * anchors.margins) * BatteryService.percent / 100)
             visible: BatteryService.available
             radius: width / 2
-            color: tone.hue
+            color: "transparent"
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: parent.height * BatteryService.percent / 100
+                color: tone.hue
+            }
         }
 
         Column {

@@ -17,7 +17,7 @@ Instrument {
 
     line: face.known ? `${WeatherService.temperature}° · ${WeatherService.place}` : Tr.t("No reading")
     reading: face.known ? `${WeatherService.temperature}°` : "—"
-    note: face.known ? [WeatherService.description, WeatherService.range].filter(part => part !== "").join(" · ") : Tr.t("no reading yet")
+    note: face.known ? [WeatherService.range, WeatherService.description].filter(part => part !== "").join(" · ") : Tr.t("no reading yet")
     filled: true
 
     Item {
@@ -38,7 +38,7 @@ Instrument {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             size: parent.height * 0.92
-            fraction: face.known ? (WeatherService.temperature + 10) / 55 : 0
+            fraction: face.known ? (WeatherService.celsius + 10) / 55 : 0
         }
     }
 

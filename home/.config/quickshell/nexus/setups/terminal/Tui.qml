@@ -10,7 +10,7 @@ QtObject {
     readonly property string font: Appearance.font.family.monospace
     readonly property int size: Math.round(13 * Appearance.fontScale)
     readonly property FontMetrics metrics: FontMetrics { font.family: root.font; font.pixelSize: root.size }
-    readonly property real advance: metrics.advanceWidth("00000000000000000000") / 20 || size * 0.6
+    readonly property real advance: (metrics.height, metrics.advanceWidth("00000000000000000000")) / 20 || size * 0.6 // height: a function alone is not asked again when the font changes
     readonly property int cw: Math.max(5, Math.round(advance))
     readonly property real tracking: Math.floor((cw - advance) * 64 + 0.01) / 64
     readonly property int ch: Math.max(size + 2, Math.round(metrics.height * 1.1))

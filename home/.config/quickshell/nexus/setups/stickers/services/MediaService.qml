@@ -9,11 +9,11 @@ Item {
     readonly property bool available: MediaIsland.hasMedia
     readonly property bool playing: root.available && MediaIsland.playing
     readonly property string title: root.available ? MediaIsland.mediaTitle : ""
-    readonly property string artist: root.available ? (root.player?.trackArtist ?? "") : ""
+    readonly property string artist: MediaIsland.mediaArtist
     readonly property string album: root.available ? (root.player?.trackAlbum ?? "") : ""
     readonly property string identity: root.player?.identity ?? ""
     readonly property string artUrl: root.available ? MediaIsland.artSource : ""
-    readonly property real length: root.available ? Math.max(0, root.player?.length ?? 0) : 0
+    readonly property real length: root.available ? Nexus.MprisController.lengthOf(root.player) : 0
     readonly property real position: root.available ? Math.max(0, root.player?.position ?? 0) : 0
     readonly property bool seekable: root.length > 0 && (root.player?.positionSupported ?? false)
     readonly property bool canSeek: root.seekable && (root.player?.canSeek ?? false)

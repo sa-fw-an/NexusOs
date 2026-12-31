@@ -10,6 +10,7 @@ QtObject {
     readonly property string place: Nexus.Weather.placeName
     readonly property string description: root.available ? Nexus.Weather.conditionText : ""
     readonly property int temperature: root.number(root.source.temp)
+    readonly property real celsius: /F/.test(root.source.temp ?? "") ? (root.temperature - 32) / 1.8 : root.temperature
     readonly property int feelsLike: root.number(root.source.tempFeelsLike)
     readonly property var day: (root.source.days ?? []).find(d => d.ts >= new Date(Nexus.DateTime.now).setHours(0, 0, 0, 0)) // an old reading starts with a day that is over
     readonly property int high: root.number(root.day?.max)
@@ -23,7 +24,8 @@ QtObject {
         return (root.source.hours ?? []).filter(h => h.ts > now.getTime()).slice(0, 6).map(h => {
             const at = new Date(h.ts), minutes = at.getHours() * 60 + at.getMinutes()
             const night = Nexus.Weather.nightAt(minutes)
-            return { hour: twelve ? Qt.locale().toString(at, "h AP") : String(at.getHours()).padStart(2, "0"), unit: twelve ? "" : "h", clock: Qt.locale().toString(at, twelve ? "h AP" : "HH:mm"), tomorrow: at.toDateString() !== today, temperature: root.number(h.temp), glyph: root.glyphOf(h.code, night), rain: h.rain ?? 0 }
+            const half = `${Qt.locale().toString(at, "h AP").split(/\s/)[0]} ${Qt.locale().toString(at, "AP").replace(/[.\s]/g, "")}` // "2 A. M." is too long for its place
+            return { hour: twelve ? half : String(at.getHours()).padStart(2, "0"), unit: twelve ? "" : "h", clock: twelve ? half : Qt.locale().toString(at, "HH:mm"), tomorrow: at.toDateString() !== today, temperature: root.number(h.temp), glyph: root.glyphOf(h.code, night), rain: h.rain ?? 0 }
         })
     }
     function number(text: var): int { return Math.round(parseFloat(text)) || 0 }

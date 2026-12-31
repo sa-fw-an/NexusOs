@@ -50,7 +50,7 @@ Item {
         Item {
             id: cell
             required property int index
-            readonly property date day: new Date(root.shown.getFullYear(), root.shown.getMonth(), index - root.lead + 1)
+            readonly property date day: new Date(root.shown.getFullYear(), root.shown.getMonth(), index - root.lead + 1, 12) // noon: a day can lack its midnight
             readonly property bool here: day.getMonth() === root.shown.getMonth()
             readonly property bool today: day.toDateString() === root.now.toDateString()
             x: index % 7 * root.cellW

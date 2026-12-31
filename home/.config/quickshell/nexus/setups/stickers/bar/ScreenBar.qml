@@ -95,6 +95,7 @@ Scope {
         Component.onCompleted: GlobalFocusGrab.addPersistent(bar)
         Component.onDestruction: GlobalFocusGrab.removePersistent(bar)
 
+        HoverHandler { id: barHover } // of the window: what moves off the screen with the bar feels no pointer
         Item { // what is left to reach for while the bar is hidden
             id: edge
             width: parent.width
@@ -103,8 +104,6 @@ Scope {
 
         Item {
             anchors.fill: parent
-            HoverHandler { id: barHover }
-
             transform: Translate { y: root.shown ? 0 : -bar.height; Behavior on y { NumberAnimation { duration: Theme.durationMedium; easing.type: Theme.easing } } }
             opacity: 0
             Component.onCompleted: opacity = 1
@@ -117,9 +116,10 @@ Scope {
                 spacing: Theme.capsuleSpacing
                 Behavior on x { NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing } }
 
-                Desks { screen: root.screen }
+                Desks { id: desks; screen: root.screen }
 
                 Capsule {
+                    id: overview
                     pad: 0
                     Chip {
                         glyph: "󰕰"
@@ -129,6 +129,7 @@ Scope {
                 }
 
                 Capsule {
+                    id: search
                     Chip {
                         glyph: "󰍉"
                         tip: Tr.t("Search")
@@ -145,15 +146,22 @@ Scope {
 
             Row {
                 id: right
-                x: Math.round(parent.width / 2 + island.restWidth / 2 + Theme.radiusNotch * 2)
+                readonly property int place: Math.round(parent.width / 2 + island.restWidth / 2 + Theme.radiusNotch * 2)
+                x: place
                 y: Theme.barTop
                 spacing: Theme.capsuleSpacing
                 Behavior on x { NumberAnimation { duration: Theme.durationMorph; easing.type: Theme.easing } }
 
-                Status { bar: root }
-                Gauges { bar: root }
-                Signs {}
-                Tray { id: tray }
+                Status { id: status; bar: root }
+                Gauges { id: gauges; bar: root }
+                Signs { id: signs }
+                Tray {
+                    id: tray
+                    // many programs on a small screen: beside the search, where there is room
+                    readonly property real rightNeed: right.place + status.width + gauges.width + (signs.visible ? signs.width + right.spacing : 0) + 2 * right.spacing + width
+                    readonly property real leftNeed: desks.width + overview.width + search.width + 3 * left.spacing + width
+                    parent: rightNeed > bar.width && leftNeed <= bar.width - right.place ? left : right
+                }
             }
         }
     }
@@ -170,6 +178,7 @@ Scope {
         readonly property bool wantedNow: board.here && Dashboard.mapped
         activeAsync: board.here && Dashboard.built
         onWantedNowChanged: if (board.wantedNow) board.active = true
+        Component.onDestruction: if (board.loading) board.item; // as BarContent.qml
         component: DashboardPanel {
             screen: root.screen
             anchorRect: Qt.rect((root.screen.width - island.restWidth) / 2, 0, island.restWidth, Theme.capsuleHeight + 2 * Theme.barTop)

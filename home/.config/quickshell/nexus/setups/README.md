@@ -69,7 +69,7 @@ keyboard, hidden under the face; a face shows how many characters are typed, nev
 
 | In `lock` | |
 |---|---|
-| `time`, `figures`, `half`, `now`, `user` | "9:26 AM", "09:26", "AM", the date, the user's name. |
+| `time`, `figures`, `half`, `now`, `user` | "9:26 AM", "09:26" (always the digits 0-9), "AM", the date, the user's name. |
 | `length`, `busy`, `wrong`, `lockedOut` | Characters typed; being checked; refused; too many tries. |
 | `prompt`, `message`, `alarm` | The text for the empty field; only what just happened (also Caps Lock); whether that is bad news. |
 | `finger` | `""` (no reader), `idle`, `scanning`, `failed`, `success`, `lockedOut`. |

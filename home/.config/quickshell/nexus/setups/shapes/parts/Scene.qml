@@ -22,6 +22,7 @@ Item {
     component Picture: Image {
         id: shown
         property bool seen: false
+        autoTransform: true // a photo held upright, as on the desktop
         source: FileUtils.fileUrl(root.file)
         fillMode: Image.PreserveAspectCrop
         asynchronous: true

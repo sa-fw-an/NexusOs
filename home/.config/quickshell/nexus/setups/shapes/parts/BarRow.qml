@@ -33,6 +33,7 @@ Item {
     readonly property bool roomy: width >= 1600
     readonly property var tipSide: Config.options.bar.bottom ? Edges.Top : Edges.Bottom
     function rectOf(item: var): rect {
+        for (let i = item; i; i = i.parent) i.x; // mapToItem does not say when it moves
         const p = item.mapToItem(null, 0, 0);
         return Qt.rect(p.x, 6, item.width, 28);
     }
@@ -197,7 +198,7 @@ Item {
     // ---- middle: the window in front, running programs
     Row {
         id: middle
-        readonly property real most: 2 * Math.min(root.width / 2 - left.x - left.width, root.width / 2 - right.width - 10) - 32
+        readonly property real most: 2 * Math.min(root.width / 2 - left.anchors.leftMargin - left.width, root.width / 2 - right.width - 10) - 32
         x: Math.round((root.width - width) / 2)
         anchors.verticalCenter: parent.verticalCenter
         spacing: 12

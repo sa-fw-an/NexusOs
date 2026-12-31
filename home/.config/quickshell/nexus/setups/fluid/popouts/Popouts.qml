@@ -15,6 +15,7 @@ Item {
     property real bottomEdge: 1070
     property string name: ""
     property SystemTrayItem trayItem: null
+    property int trayShown: 7 // so many have a place in the bar
     property real centre: 0
     property bool open: false
     property real offset: root.open ? 0 : 1
@@ -42,7 +43,7 @@ Item {
     readonly property real pageWidth: root.page ? root.page.implicitWidth + 2 * root.pad : 0
     readonly property real pageHeight: root.page ? root.page.implicitHeight + 2 * root.pad : 0
     onPageWidthChanged: if (root.pageWidth > 0) root.goalWidth = root.pageWidth
-    onPageHeightChanged: if (root.pageHeight > 0) root.goalHeight = root.pageHeight
+    onPageHeightChanged: if (root.pageHeight > 0) root.goalHeight = Math.min(root.pageHeight, root.bottomEdge - root.topEdge)
     y: Math.round(Math.max(root.topEdge, Math.min(root.bottomEdge - root.goalHeight, root.centre - root.goalHeight / 2)))
     readonly property bool travels: root.offset < 0.5
     Behavior on offset { Anim { type: Anim.DefaultSpatial } }
@@ -57,6 +58,7 @@ Item {
         if (root.name !== name || root.trayItem !== trayItem) {
             root.trayItem = trayItem;
             root.name = name;
+            flick.contentY = 0;
             fade.restart();
         }
         root.centre = centre;
@@ -67,9 +69,13 @@ Item {
     function close(): void { closing.stop(); root.open = false; }
     Timer { id: closing; interval: 220; onTriggered: root.open = false }
 
-    Item {
+    Flickable { // the menu of an app can be longer than the screen
+        id: flick
         anchors.fill: parent
         clip: true
+        contentHeight: root.pageHeight
+        interactive: root.pageHeight > root.goalHeight
+        boundsBehavior: Flickable.StopAtBounds
         Loader {
             id: loader
             x: root.pad
@@ -83,7 +89,7 @@ Item {
     Component { id: network; Picker { kind: "wifi" } }
     Component { id: bluetooth; Picker { kind: "bt" } }
     Component { id: menu; TrayMenu { item: root.trayItem; onDone: root.close() } }
-    Component { id: rest; TrayRest { onDone: root.close(); onMenuWanted: item => root.show("tray", root.centre, item) } }
+    Component { id: rest; TrayRest { skip: root.trayShown; onDone: root.close(); onMenuWanted: item => root.show("tray", root.centre, item) } }
     component Picker: DashPicker { // the shared list, on this shape
         implicitWidth: Appearance.room(340)
         implicitHeight: Appearance.room(380)

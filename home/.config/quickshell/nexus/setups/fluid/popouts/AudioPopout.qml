@@ -26,6 +26,7 @@ Column {
         text: Audio.sink?.audio?.muted ?? false ? Translation.tr("Volume (muted)") : Translation.tr("Volume (%1%)").arg(Math.round(Audio.value * 100))
     }
     StyledSlider {
+        Accessible.name: Translation.tr("Volume")
         width: parent.width
         enabled: Audio.ready
         configuration: StyledSlider.Configuration.M

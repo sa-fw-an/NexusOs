@@ -28,6 +28,8 @@ Face {
             anchors { left: day.right; leftMargin: 7; right: parent.right; baseline: day.baseline }
             text: root.look.cap(Qt.locale().standaloneMonthName(root.now.getMonth()))
             size: 16
+            fontSizeMode: Text.HorizontalFit
+            minimumPixelSize: 10
             color: root.look.second
         }
         Row {
@@ -44,7 +46,7 @@ Face {
                     Label {
                         look: root.look
                         anchors.centerIn: parent
-                        text: Qt.locale().dayName(cell.day, Locale.ShortFormat).slice(0, 2)
+                        text: DateTime.dayLetters(cell.day, 2)
                         size: 11
                         color: cell.today ? root.look.overAccent : cell.day % 6 === 0 ? root.look.third : root.look.second
                         font.weight: cell.today ? Font.Bold : Font.Medium

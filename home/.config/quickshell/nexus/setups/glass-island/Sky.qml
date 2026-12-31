@@ -11,7 +11,7 @@ QtObject {
     Component.onCompleted: count(live)
     Component.onDestruction: count(false)
     readonly property bool ready: Weather.hasData
-    readonly property string city: String(Weather.data?.city ?? "").split(",")[0].trim()
+    readonly property string city: String(Weather.data?.city || "").split(",")[0].trim()
     readonly property string temp: String(Weather.data?.temp ?? "").replace(/°[CF]$/, "°")
     readonly property string feels: String(Weather.data?.tempFeelsLike ?? "").replace(/°[CF]$/, "°")
     readonly property string humidity: Weather.data?.humidity ?? ""
@@ -21,7 +21,7 @@ QtObject {
     readonly property real now: DateTime.now.getTime()
     function night(ts) { const d = new Date(ts), m = d.getHours() * 60 + d.getMinutes(); return Weather.nightAt(m); }
     function iconOf(code, night) { return Weather.conditionFor(Weather.kindOf(code), night).icon; }
-    readonly property var hours: (Weather.data?.hours ?? []).filter(h => h.ts > now - 1800e3).map(h => ({ ts: h.ts, t: parseFloat(h.temp), temp: h.temp, rain: h.rain ?? 0,
+    readonly property var hours: (Weather.data?.hours ?? []).filter(h => h.ts + 3 * 3600e3 > now).map(h => ({ ts: h.ts, t: parseFloat(h.temp), temp: h.temp, rain: h.rain ?? 0,
         when: Qt.locale().toString(new Date(h.ts), /a/i.test(Config.options?.time.format ?? "") ? "h AP" : "HH:mm"), icon: iconOf(h.code, night(h.ts)) }))
     readonly property var days: (Weather.data?.days ?? []).filter(d => d.ts >= new Date(now).setHours(0, 0, 0, 0)).map(d => ({ name: Qt.locale().toString(new Date(d.ts), "ddd"), min: d.min, max: d.max, lo: parseFloat(d.min), hi: parseFloat(d.max),
         rain: d.rain ?? 0, icon: iconOf(d.code, false) }))

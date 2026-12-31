@@ -16,7 +16,7 @@ Item {
     implicitWidth: Appearance.room(842)
     implicitHeight: Appearance.room(330)
     readonly property var player: MprisController.activePlayer
-    readonly property real length: root.player?.length ?? 0
+    readonly property real length: MprisController.lengthOf(root.player)
     readonly property bool live: root.visible && MprisController.isPlaying
     Timer { running: root.live; interval: 1000; repeat: true; triggeredOnStart: true; onTriggered: root.player?.positionChanged() }
     function clock(s: real): string { return StringUtils.friendlyTimeForSeconds(s); }
@@ -54,7 +54,7 @@ Item {
         width: Appearance.room(250)
         anchors.verticalCenter: parent.verticalCenter
         spacing: Appearance.room(8)
-        Words { text: root.player?.trackTitle || Translation.tr("Nothing playing"); font.pixelSize: Appearance.px(21); font.weight: Font.Medium; color: Appearance.m3colors.m3primary; wrapMode: Text.WordWrap; maximumLineCount: 2 }
+        Words { text: root.player?.trackTitle || (MprisController.isPlaying ? Translation.tr("Unknown title") : Translation.tr("Nothing playing")); font.pixelSize: Appearance.px(21); font.weight: Font.Medium; color: Appearance.m3colors.m3primary; wrapMode: Text.WordWrap; maximumLineCount: 2 }
         Words { visible: text !== ""; text: root.player?.trackAlbum ?? ""; font.pixelSize: Appearance.px(14); color: Appearance.m3colors.m3outline }
         Words { visible: text !== ""; text: root.player?.trackArtist ?? ""; font.pixelSize: Appearance.px(16); color: Appearance.m3colors.m3secondary }
         Row {
@@ -66,6 +66,7 @@ Item {
             RoundButton { anchors.verticalCenter: play.verticalCenter; symbol: "skip_next"; name: Translation.tr("Next"); width: Appearance.room(42); height: Appearance.room(42); iconSize: Appearance.room(26); enabled: MprisController.canGoNext; onClicked: MprisController.next() }
         }
         StyledSlider {
+            Accessible.name: Translation.tr("Position")
             width: parent.width
             visible: root.length > 0
             configuration: StyledSlider.Configuration.XS

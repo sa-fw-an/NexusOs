@@ -73,7 +73,7 @@ Grid {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 1
-                date: new Date(root.month.getFullYear(), root.month.getMonth(), cell.modelData)
+                date: new Date(root.month.getFullYear(), root.month.getMonth(), cell.modelData, 12) // noon: a day can lack its midnight
                 shown: root.visible && cell.modelData > 0 && !cell.today
                 dot: 3
                 ink: root.ink.text

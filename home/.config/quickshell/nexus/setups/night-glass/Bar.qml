@@ -170,6 +170,10 @@ Scope {
                         Key { visible: Updates.count > 0; width: 40; height: 40; bare: true; icon: "download"; iconSize: 19; name: Updates.count === 1 ? Translation.tr("1 update available") : Translation.tr("%1 updates available").arg(Updates.count); onPressed: Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "settings", "open", "Updates"]) }
                         SysTray {
                             id: tray
+                            // on a low screen the icons go behind the arrow rather than over the desktops
+                            readonly property real room: strip.height - top.y - top.height - (song.visible ? song.height + 10 : 0) - 16
+                                - Array.from(bottom.children).reduce((n, c) => n + (c !== tray && c.visible ? c.height + bottom.spacing : 0), 0)
+                            folded: foldedWidth < openWidth && openWidth > room
                             visible: TrayService.pinnedItems.length + TrayService.unpinnedItems.length > 0
                             anchors.horizontalCenter: parent.horizontalCenter
                             vertical: true
@@ -221,7 +225,7 @@ Scope {
                             Behavior on color { ColorAnimation { duration: Appearance.animation.motion.effect(120) } }
                             Column {
                                 id: clock
-                                readonly property var parts: DateTime.time.replace(/[^0-9:.]/g, "").split(/[:.]/)
+                                readonly property var parts: DateTime.time.match(/([^\s:.]+)[:.]([^\s:.]+)/)?.slice(1) ?? [DateTime.time] // the digits are not 0-9 in every language
                                 anchors.centerIn: parent
                                 spacing: -2
                                 Words { anchors.horizontalCenter: parent.horizontalCenter; figures: true; size: 17; font.weight: Font.Medium; text: (clock.parts[0] ?? "").padStart(2, "0") }

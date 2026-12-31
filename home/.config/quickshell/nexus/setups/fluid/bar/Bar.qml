@@ -20,6 +20,7 @@ Item {
     required property ShellScreen screen
     required property HyprlandMonitor monitor
     required property Item popout
+    readonly property alias trayShown: tray.shown
     readonly property var brightness: Brightness.getMonitorForScreen(root.screen)
 
     // the popout of what is under the pointer
@@ -98,7 +99,9 @@ Item {
             width: parent.width
             spacing: 9
             visible: items.count > 0
-            readonly property int most: 8 // places; with more icons the last one opens the list of the others
+            // places; with more icons the last one opens the list of the others. Fewer on a low screen, where they would lie on the desktops
+            readonly property real room: root.height - workspaces.y - workspaces.implicitHeight - 4 - clock.height - status.height - power.height - 3 * lower.spacing - lower.anchors.bottomMargin
+            readonly property int most: Math.max(1, Math.min(8, Math.floor((room + spacing) / (20 + spacing))))
             readonly property var all: TrayService.pinnedItems.concat(TrayService.unpinnedItems)
             readonly property int shown: all.length > most ? most - 1 : all.length
             function entryAt(y: real): Item { return childAt(width / 2, y); }
@@ -251,6 +254,7 @@ Item {
         }
 
         BarButton {
+            id: power
             anchors.horizontalCenter: parent.horizontalCenter
             name: Translation.tr("Power")
             onClicked: root.frame.sessionScreen = root.frame.sessionScreen === root.screen.name ? "" : root.screen.name

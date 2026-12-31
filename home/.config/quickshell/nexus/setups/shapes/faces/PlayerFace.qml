@@ -15,7 +15,7 @@ Item {
     property bool live: true
     property bool preview: false
     readonly property var player: MprisController.activePlayer
-    readonly property real length: MediaIsland.hasMedia ? root.player?.length ?? 0 : 0
+    readonly property real length: MediaIsland.hasMedia ? MprisController.lengthOf(root.player) : 0
     readonly property real pad: 14
     readonly property color ink: Appearance.colors.colOnLayer0
     property real position: 0
@@ -31,7 +31,7 @@ Item {
     onLiveChanged: if (root.live) root.read()
     onPlayerChanged: root.read()
     Component.onCompleted: root.read()
-    Connections { target: root.player; function onPostTrackChanged() { root.read(); } function onPlaybackStateChanged() { root.read(); } }
+    Connections { target: root.player; function onPostTrackChanged() { root.read(); } function onPlaybackStateChanged() { root.read(); } function onPositionChanged() { root.position = root.player.position; } }
 
     component Skip: RippleButton {
         property string glyph: ""
@@ -82,7 +82,7 @@ Item {
     StyledText {
         id: title
         anchors { left: cover.left; right: play.left; rightMargin: 12; top: cover.bottom; topMargin: 6 }
-        text: MediaIsland.hasMedia ? MediaIsland.title : Translation.tr("Nothing is playing")
+        text: MediaIsland.hasMedia ? MediaIsland.songTitle : Translation.tr("Nothing is playing")
         shouldUseNumberFont: false
         font.pixelSize: Appearance.cardPx(17)
         font.weight: Font.Medium
@@ -92,7 +92,7 @@ Item {
     StyledText {
         id: artist
         anchors { left: title.left; right: title.right; top: title.bottom }
-        text: MediaIsland.hasMedia ? MediaIsland.artist : Translation.tr("Start a song")
+        text: MediaIsland.hasMedia ? MediaIsland.mediaArtist : Translation.tr("Start a song")
         shouldUseNumberFont: false
         font.pixelSize: Appearance.cardPx(13)
         color: root.ink

@@ -34,7 +34,9 @@ Pane {
             Big { text: sky.temp; scale: Math.min(1, parent.room / width); transformOrigin: Item.TopLeft }
             Item { width: 1; height: Math.round(Tui.ch / 4) }
             T { width: parent.room; text: Tui.say(sky.words) }
-            T { width: parent.room; text: Tui.say(Translation.tr("Feels %1").arg(sky.feels)) + (root.wide ? "  " + Tui.say(Translation.tr("Rain %1").arg(sky.rain)) : ""); color: Tui.dim }
+            T { id: feels; width: parent.room; readonly property string rain: root.wide ? Tui.say(Translation.tr("Rain %1").arg(sky.rain)) : ""; readonly property string line: Tui.say(Translation.tr("Feels %1").arg(sky.feels))
+                readonly property bool fits: Tui.cols(parent.room) >= `${line}  ${rain}`.length; text: fits && rain !== "" ? `${line}  ${rain}` : line; color: Tui.dim }
+            T { visible: feels.rain !== "" && !feels.fits; width: parent.room; text: feels.rain; color: Tui.dim }
         }
     }
     Row { // the next hours, where there is room between now and the days

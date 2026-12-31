@@ -140,11 +140,13 @@ Item {
         content: Component {
             Item {
                 id: page
-                readonly property string from: root.editing >= 0 ? root.rows[root.editing]?.text ?? "" : ""
+                property string from: "" // as it was when the card was turned over
                 function keep(): void { root.draft = area.text.trim() !== "" && area.text !== page.from ? { index: root.editing, from: page.from, text: area.text } : null; }
                 function save(): void {
                     const t = area.text.replace(/\s*\n\s*/g, " ").trim();
-                    if (t !== "") { if (root.editing < 0) root.added(t); else root.edited(root.editing, t); }
+                    // the rows may have moved meanwhile, and the row itself may be gone
+                    const at = root.editing < 0 || root.rows[root.editing]?.text === page.from ? root.editing : root.rows.findIndex(r => r.text === page.from);
+                    if (t !== "") { if (at < 0) root.added(t); else root.edited(at, t); }
                     root.draft = null;
                     sheet.close();
                 }
@@ -166,6 +168,7 @@ Item {
                             Keys.onReturnPressed: page.save()
                             Keys.onEnterPressed: page.save()
                             Component.onCompleted: {
+                                if (root.editing >= 0) page.from = root.rows[root.editing]?.text ?? "";
                                 const d = root.draft;
                                 text = d?.index === root.editing && d.from === page.from ? d.text : page.from;
                                 cursorPosition = length;

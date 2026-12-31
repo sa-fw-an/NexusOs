@@ -44,13 +44,28 @@ Page {
         spacing: 2
 
         CardHeading { text: Tr.t("Output") }
-        Repeater {
+        ListView {
+            Layout.fillWidth: true
+            Layout.leftMargin: -8 // room for the mark behind a row
+            Layout.rightMargin: -8
+            Layout.preferredHeight: Math.min(contentHeight, 14 * (Theme.cardRow + 2))
+            clip: true
+            spacing: 2
+            boundsBehavior: Flickable.StopAtBounds
             model: AudioService.outputs.length > 1 ? AudioService.outputs : []
-            CardChoice {
+            delegate: Item {
+                id: output
                 required property var modelData
-                text: AudioService.nameOf(modelData)
-                chosen: AudioService.isUsed(modelData)
-                onPicked: AudioService.use(modelData)
+                width: ListView.view.width
+                height: Theme.cardRow
+                CardChoice {
+                    anchors.fill: parent
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 8
+                    text: AudioService.nameOf(output.modelData)
+                    chosen: AudioService.isUsed(output.modelData)
+                    onPicked: AudioService.use(output.modelData)
+                }
             }
         }
     }

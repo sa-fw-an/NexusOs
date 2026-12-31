@@ -78,7 +78,7 @@ Item {
                 visible: TasksService.pending > 0
                 live: false
                 x: parent.width * 0.7
-                y: -parent.height * 0.02
+                y: parent.height * 0.7 // above, it lies on the name of the day
                 width: parent.width * 0.32
                 height: width
                 seed: root.seed + "due"
@@ -196,7 +196,7 @@ Item {
                         EventDots {
                             anchors.horizontalCenter: parent.horizontalCenter
                             anchors.bottom: parent.bottom
-                            date: new Date(root.today.getFullYear(), root.today.getMonth(), cell.modelData)
+                            date: new Date(root.today.getFullYear(), root.today.getMonth(), cell.modelData, 12) // noon: a day can lack its midnight
                             shown: cell.modelData > 0 && !cell.today
                             dot: 3
                             ink: tone.hue

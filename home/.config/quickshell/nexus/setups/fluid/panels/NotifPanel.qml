@@ -84,43 +84,50 @@ Item {
     HyprlandFocusGrab {
         id: grab
         property bool begun: false // the on-screen keyboard joins later, as in GlobalFocusGrab
-        onActiveChanged: Qt.callLater(() => { grab.begun = grab.active; })
+        onActiveChanged: Qt.callLater(() => { if (grab) grab.begun = grab.active; })
         windows: grab.begun && GlobalFocusGrab.keyboard ? [root.window, GlobalFocusGrab.keyboard] : [root.window]
         active: root.replying && root.grabArmed
         onCleared: Notifications.replyFocus = false
     }
 
-    Column {
-        id: stack
-        x: 15
-        y: 15
-        width: root.width - 30
-        spacing: 10
-        move: Transition { Anim { property: "y"; type: Anim.DefaultSpatial } }
-        Repeater {
-            model: ScriptModel { values: root.entries }
-            NotificationCard {
-                id: card
-                required property string modelData
-                readonly property var parts: card.modelData.split("|")
-                width: stack.width
-                popup: true
-                notif: Notifications.popupList.find(n => n?.notificationId === parseInt(card.parts[0])) ?? null
-                stackCount: parseInt(card.parts[1])
-                visible: notif !== null
-                onStackClicked: root.expanded = Object.assign({}, root.expanded, { [card.parts.slice(2).join("|")]: true })
+    Flickable { // opened stacks can be taller than the screen
+        anchors.fill: parent
+        contentHeight: stack.implicitHeight + 30
+        interactive: contentHeight > root.maxHeight
+        boundsBehavior: Flickable.StopAtBounds
+        onContentHeightChanged: returnToBounds()
+        Column {
+            id: stack
+            x: 15
+            y: 15
+            width: root.width - 30
+            spacing: 10
+            move: Transition { Anim { property: "y"; type: Anim.DefaultSpatial } }
+            Repeater {
+                model: ScriptModel { values: root.entries }
+                NotificationCard {
+                    id: card
+                    required property string modelData
+                    readonly property var parts: card.modelData.split("|")
+                    width: stack.width
+                    popup: true
+                    notif: Notifications.popupList.find(n => n?.notificationId === parseInt(card.parts[0])) ?? null
+                    stackCount: parseInt(card.parts[1])
+                    visible: notif !== null
+                    onStackClicked: root.expanded = Object.assign({}, root.expanded, { [card.parts.slice(2).join("|")]: true })
+                }
             }
-        }
-        Rectangle {
-            visible: root.hiddenCount > 0
-            anchors.right: parent.right
-            width: more.implicitWidth + 28
-            height: Appearance.room(30)
-            radius: height / 2
-            color: Appearance.m3colors.m3secondaryContainer
-            StyledText { id: more; anchors.centerIn: parent; text: Translation.tr("%1 more").arg(root.hiddenCount); font.pixelSize: Appearance.px(13); color: Appearance.m3colors.m3onSecondaryContainer }
-            HoverLayer { hovered: moreMouse.containsMouse; pressed: moreMouse.pressed }
-            MouseArea { id: moreMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Dashboard.showNotifications(root.screenName) }
+            Rectangle {
+                visible: root.hiddenCount > 0
+                anchors.right: parent.right
+                width: more.implicitWidth + 28
+                height: Appearance.room(30)
+                radius: height / 2
+                color: Appearance.m3colors.m3secondaryContainer
+                StyledText { id: more; anchors.centerIn: parent; text: Translation.tr("%1 more").arg(root.hiddenCount); font.pixelSize: Appearance.px(13); color: Appearance.m3colors.m3onSecondaryContainer }
+                HoverLayer { hovered: moreMouse.containsMouse; pressed: moreMouse.pressed }
+                MouseArea { id: moreMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Dashboard.showNotifications(root.screenName) }
+            }
         }
     }
 }

@@ -30,10 +30,12 @@ Scope {
         }
     }
     LazyLoader {
+        id: board
         readonly property bool here: root.onBar(Dashboard.screenName) // elsewhere it has a place of its own
         readonly property bool now: here && Dashboard.mapped
         activeAsync: here && Dashboard.built
         onNowChanged: if (now) active = true
+        Component.onDestruction: if (board.loading) board.item; // as BarContent.qml
         component: DashboardPanel {
             screen: Screens.screens.find(s => s.name === Dashboard.screenName) ?? ActiveScreen.screen
             fromClock: false

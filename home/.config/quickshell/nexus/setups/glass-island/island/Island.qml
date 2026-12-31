@@ -26,6 +26,7 @@ PanelWindow {
     readonly property var event: here && !open ? DynamicIsland.current : null
     property var shownEvent: null
     onEventChanged: { if (event) shownEvent = event; else if (here) leave.restart(); }
+    Binding { target: DynamicIsland; property: "covered"; value: true; when: win.here && win.open }
     Timer { id: leave; interval: 260; onTriggered: DynamicIsland.closed() }
     readonly property var tabs: [
         { id: "media", icon: "music_note", name: Translation.tr("Music") },
@@ -55,7 +56,7 @@ PanelWindow {
     Connections { target: GlobalFocusGrab; function onDismissed() { win.page = ""; } }
     Connections { target: Dashboard; function onOpenChanged() { if (Dashboard.open) win.show(""); } }
     Component.onCompleted: GlobalFocusGrab.addPersistent(win)
-    Component.onDestruction: { if (leave.running) DynamicIsland.closed(); GlobalFocusGrab.removeDismissable(win); GlobalFocusGrab.removePersistent(win); }
+    Component.onDestruction: { DynamicIsland.covered = false; if (leave.running) DynamicIsland.closed(); GlobalFocusGrab.removeDismissable(win); GlobalFocusGrab.removePersistent(win); }
 
     color: "transparent"
     exclusionMode: ExclusionMode.Normal
@@ -64,7 +65,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     anchors.top: true
-    implicitWidth: hide.on ? screen?.width ?? 1300 : Math.min(1300, screen?.width ?? 1300) // hidden: the whole edge brings it back
+    implicitWidth: screen?.width ?? 1300 // the tray may reach far beside the open island
     implicitHeight: 460
     mask: Region { regions: [Region { item: island }, Region { item: left }, Region { item: right }, Region { width: hide.on ? win.width : 0; height: hide.out ? 44 : Math.max(8, hide.strip) }] }
     HoverHandler { id: pointer }
@@ -103,7 +104,9 @@ PanelWindow {
         }
 
         // ---- at rest
+        Connections { target: win; function onEventChanged() { DynamicIsland.hold = !!win.event && under.containsMouse } } // it may come up under a pointer that rests
         MouseArea {
+            id: under
             anchors.fill: parent
             enabled: !win.open
             hoverEnabled: true
@@ -214,7 +217,7 @@ PanelWindow {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: mouse => mouse.button === Qt.MiddleButton ? MprisController.togglePlaying() : win.flip("media")
                 Accessible.role: Accessible.Button
-                Accessible.name: MediaIsland.title
+                Accessible.name: MediaIsland.mediaTitle
             }
         }
         Rectangle {
@@ -302,10 +305,20 @@ PanelWindow {
             }
         }
         Rectangle {
+            id: trayBox
             visible: TrayService.pinnedItems.length + TrayService.unpinnedItems.length > 0
             width: tray.implicitWidth + 20; height: 30; radius: 15
             color: look.surface
-            SysTray { id: tray; anchors.centerIn: parent; height: 24; showSeparator: false }
+            SysTray {
+                id: tray
+                // beside the open island a small screen has no room for every icon
+                readonly property real room: win.width / 2 - island.wantW / 2 - right.anchors.leftMargin - 28
+                    - Array.from(right.children).reduce((n, c) => n + (c !== trayBox && c.visible ? c.width + right.spacing : 0), 0)
+                anchors.centerIn: parent
+                height: 24
+                showSeparator: false
+                folded: foldedWidth < openWidth && openWidth > room
+            }
         }
     }
 }

@@ -55,7 +55,7 @@ Item {
 
     activeFocusOnTab: true
     Keys.onPressed: event => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key) && !event.modifiers) { if (!root.chosen) root.picked(); event.accepted = true } }
-    FocusRing { show: root.activeFocus }
+    FocusRing { offset: 0; show: root.activeFocus } // inside: the list is clipped
     Accessible.role: Accessible.RadioButton
     Accessible.name: root.text
     Accessible.onPressAction: if (!root.chosen) root.picked()

@@ -18,7 +18,7 @@ Instrument {
         ink: face.ink
         size: Math.min(parent.width, parent.height / 0.48)
         fraction: BatteryService.percent / 100
-        charging: BatteryService.charging || BatteryService.full
+        charging: BatteryService.charging || BatteryService.full && BatteryService.plugged
         fill: BatteryService.low ? BatteryService.tint : face.ink.text
     }
 }

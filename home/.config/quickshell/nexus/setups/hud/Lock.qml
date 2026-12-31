@@ -51,6 +51,7 @@ Item {
 
     Image { // sharp: the words have their own soft ground
         id: wall
+        autoTransform: true // a photo held upright, as on the desktop
         readonly property string file: /\.(mp4|webm|mkv|avi|mov)$/i.test(Config.options.background.wallpaperPath) ? Config.options.background.thumbnailPath : Config.options.background.wallpaperPath
         anchors.fill: parent
         source: FileUtils.fileUrl(file)

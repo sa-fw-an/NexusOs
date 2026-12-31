@@ -9,7 +9,8 @@ Item {
     property bool active: true
     property bool weather: false
     property bool stats: false
-    property bool media: false
+    property bool media: false // with the position
+    property bool cover: false
     visible: false
 
     ServiceRef { service: Nexus.ResourceUsage; active: root.active && root.stats }
@@ -18,7 +19,7 @@ Item {
 
     property var held: ({ weather: false, media: false })
     function sync(): void {
-        const w = root.active && root.weather, m = root.active && root.media
+        const w = root.active && root.weather, m = root.active && (root.media || root.cover)
         if (w !== root.held.weather) Nexus.Weather.users += w ? 1 : -1
         if (m !== root.held.media) MediaIsland.viewers += m ? 1 : -1
         root.held = { weather: w, media: m }

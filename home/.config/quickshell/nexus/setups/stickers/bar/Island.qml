@@ -22,6 +22,8 @@ PanelWindow {
 
     readonly property string page: root.bar.page
     readonly property var event: root.bar.here ? DynamicIsland.current : null
+    Binding { target: DynamicIsland; property: "covered"; value: true; when: root.bar.here && root.page !== "" }
+    Component.onDestruction: DynamicIsland.covered = false
     property bool summary: false
     readonly property string layer: root.page !== "" ? "page" : root.event ? (root.event.slider ? "level" : "notice") : root.summary ? "summary" : "rest"
     readonly property bool busy: root.layer !== "rest" || hover.hovered
@@ -37,6 +39,8 @@ PanelWindow {
         keys.forceActiveFocus()
     }
     onEventChanged: if (root.event) root.lastEvent = root.event
+    function holdNotice(): void { DynamicIsland.hold = hover.hovered && root.layer === "notice" }
+    onLayerChanged: if (root.bar.here) root.holdNotice() // it may come up under a pointer that rests
 
     screen: root.bar.screen
     color: "transparent"
@@ -49,14 +53,14 @@ PanelWindow {
     // over a full-screen window only while it has something to say
     WlrLayershell.layer: root.layer === "rest" ? WlrLayer.Top : WlrLayer.Overlay
     WlrLayershell.keyboardFocus: root.page !== "" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-    mask: Region { item: box }
+    mask: Region { item: root.bar.shown ? box : null } // hidden: the edge under it brings the bar back
 
     // the bar is let in, so one click goes from page to page; the on-screen keyboard once the grab has begun
     HyprlandFocusGrab {
         id: grab
         property bool begun: false
         windows: grab.begun && GlobalFocusGrab.keyboard ? [root, root.barWindow, GlobalFocusGrab.keyboard] : [root, root.barWindow]
-        onActiveChanged: Qt.callLater(() => grab.begun = grab.active)
+        onActiveChanged: Qt.callLater(() => { if (grab) grab.begun = grab.active; }) // gone with a change of the setup
         onCleared: root.bar.close()
     }
     Timer { // a grab taken before the surface has its keyboard is given back at once
@@ -135,7 +139,7 @@ PanelWindow {
                 property bool quiet: false // it was just closed under the pointer
                 onHoveredChanged: {
                     if (!hover.hovered) hover.quiet = false
-                    DynamicIsland.hold = hover.hovered && root.layer === "notice"
+                    root.holdNotice()
                 }
                 Component.onDestruction: DynamicIsland.hold = false // no leave comes when the window goes
             }

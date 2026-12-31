@@ -37,10 +37,11 @@ Panel {
     readonly property Item page: { pages.count; return pages.itemAt(root.current)?.item ?? null; }
     readonly property real bodyY: 72 + Appearance.room(18)
     // the shared pages are larger than a small screen: the whole panel gets smaller then
-    readonly property real fit: Math.min(1, root.maxWidth / Math.max(872, Appearance.room(842) + 30), root.maxHeight / (root.bodyY + Math.max(616, Appearance.room(404)) + 15))
+    property real fit: Math.min(1, root.maxWidth / (Appearance.room(844) + 30), root.maxHeight / (root.bodyY + Math.max(616, root.tabs[root.order[root.current]].height ?? Appearance.room(616)) + 15))
+    Behavior on fit { enabled: root.offset < 0.5; Anim { type: Anim.DefaultSpatial } }
 
-    property real bodyWidth: root.page?.implicitWidth ?? (root.tabs[root.order[root.current]].height ? Appearance.room(842) : 844)
-    property real bodyHeight: root.page?.implicitHeight ?? root.tabs[root.order[root.current]].height ?? 616
+    property real bodyWidth: root.page?.implicitWidth ?? (root.tabs[root.order[root.current]].height ? Appearance.room(842) : Appearance.room(844))
+    property real bodyHeight: root.page?.implicitHeight ?? root.tabs[root.order[root.current]].height ?? Appearance.room(616)
     Behavior on bodyWidth { enabled: root.offset < 0.5; Anim { type: Anim.DefaultSpatial } }
     Behavior on bodyHeight { enabled: root.offset < 0.5; Anim { type: Anim.DefaultSpatial } }
     width: Math.round((root.bodyWidth + 30) * root.fit)
@@ -174,11 +175,11 @@ Panel {
     Component { id: homePage; Home {} }
     Component { id: mediaPage; MediaPage {} }
     Component { id: performancePage; Performance {} }
-    Component { id: controlsPage; DashOverview { implicitWidth: 844; implicitHeight: 616; onOpenTab: name => Dashboard.tab = name } }
-    Component { id: clipboardPage; DashClipboard { implicitWidth: 844; implicitHeight: 616 } }
-    Component { id: systemPage; DashSystem { implicitWidth: 844; implicitHeight: 616 } }
-    Component { id: boardPage; DashKanban { implicitWidth: 844; implicitHeight: 616 } }
-    Component { id: pinsPage; DashPins { implicitWidth: 844; implicitHeight: 616 } }
-    Component { id: wallpapersPage; DashWallpapers { implicitWidth: 844; implicitHeight: 616 } }
-    Component { id: weatherPage; DashWeather { implicitWidth: 844; implicitHeight: 616 } }
+    Component { id: controlsPage; DashOverview { implicitWidth: Appearance.room(844); implicitHeight: Appearance.room(616); onOpenTab: name => Dashboard.tab = name } }
+    Component { id: clipboardPage; DashClipboard { implicitWidth: Appearance.room(844); implicitHeight: Appearance.room(616) } }
+    Component { id: systemPage; DashSystem { implicitWidth: Appearance.room(844); implicitHeight: Appearance.room(616) } }
+    Component { id: boardPage; DashKanban { implicitWidth: Appearance.room(844); implicitHeight: Appearance.room(616) } }
+    Component { id: pinsPage; DashPins { implicitWidth: Appearance.room(844); implicitHeight: Appearance.room(616) } }
+    Component { id: wallpapersPage; DashWallpapers { implicitWidth: Appearance.room(844); implicitHeight: Appearance.room(616) } }
+    Component { id: weatherPage; DashWeather { implicitWidth: Appearance.room(844); implicitHeight: Appearance.room(616) } }
 }

@@ -14,6 +14,7 @@ Item {
     signal moved(real v)
     signal pressedIcon()
     implicitHeight: 32
+    opacity: enabled ? 1 : 0.5
     function full(v: real): real { return v >= 1 ? Math.max(1, value) : v; } // its end does not turn a louder one (over 100 %) down
     readonly property real at: Math.max(0, Math.min(1, area.held ? area.pulled : value))
     Rectangle {

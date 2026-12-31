@@ -32,7 +32,7 @@ Rectangle {
     }
     Column {
         anchors { left: disc.right; leftMargin: 9; right: parent.right; rightMargin: root.list ? 32 : 8; verticalCenter: parent.verticalCenter }
-        Label { width: parent.width; look: root.look; text: root.control.name; size: 12.5; font.weight: Font.DemiBold; color: root.ready ? root.look.ink : root.look.second }
+        Label { width: parent.width; look: root.look; text: root.control.name; size: 12.5; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 10; font.weight: Font.DemiBold; color: root.ready ? root.look.ink : root.look.second }
         Label { width: parent.width; look: root.look; text: root.ready ? root.control.state : Translation.tr("Unavailable"); size: 11; color: root.look.second }
     }
     MouseArea {

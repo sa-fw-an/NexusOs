@@ -12,7 +12,7 @@ Block {
     id: root
     heading: Translation.tr("To do")
     readonly property int room: Math.floor((root.body.height + 10) / 32)
-    readonly property var tasks: Todo.list.map((t, i) => ({ text: t.content, done: t.done, at: i })).sort((a, b) => a.done - b.done)
+    readonly property var tasks: Todo.list.map((t, i) => ({ text: t.content, done: t.done, at: i })).sort((a, b) => a.done - b.done || a.at - b.at) // sort() mixes equal ones
     readonly property bool more: root.tasks.length > root.room
     Component.onCompleted: Todo.refresh()
 

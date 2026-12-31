@@ -1,3 +1,6 @@
+import QtQuick
 import qs.modules.ii.bar.dashboard
 
-DashSystem {}
+Item { // the page has its own "live", which the panel must not write
+    DashSystem { anchors.fill: parent }
+}

@@ -35,10 +35,12 @@ Scope {
     GlobalShortcut { name: "barOpen"; description: "Opens bar on press"; onPressed: GlobalStates.setBar(true, "user") }
     GlobalShortcut { name: "barClose"; description: "Closes bar on press"; onPressed: GlobalStates.setBar(false, "user") }
     LazyLoader {
+        id: board
         readonly property bool here: GlobalStates.barOpen && (root.wanted.length === 0 || root.wanted.includes(Dashboard.screenName)) // elsewhere it has a place of its own
         readonly property bool now: here && Dashboard.mapped
         activeAsync: here && Dashboard.built
         onNowChanged: if (now) active = true
+        Component.onDestruction: if (board.loading) board.item; // as BarContent.qml
         component: DashboardPanel {
             screen: Screens.screens.find(s => s.name === Dashboard.screenName) ?? ActiveScreen.screen
             fromClock: false
@@ -132,7 +134,11 @@ Scope {
                     id: news
                     transform: slide
                     visible: !!win.event
-                    anchors.centerIn: parent
+                    // in the middle, or beside it when many signs at the right reach that far
+                    readonly property real from: left.x + left.width + Tui.cw
+                    readonly property real room: Math.max(0, right.x - Tui.cw - from)
+                    x: Math.round(Math.max(from, Math.min((parent.width - width) / 2, from + room - width)))
+                    anchors.verticalCenter: parent.verticalCenter
                     readonly property var e: win.event
                     readonly property bool line: (e?.value ?? -1) >= 0 && (e.value < 1 || !!e.slider)
                     width: words.width + 4 * Tui.cw; height: parent.height - 1
@@ -144,10 +150,10 @@ Scope {
                         spacing: Tui.cw
                         readonly property color tone: news.e?.accent === "error" ? Tui.red : Tui.accent
                         T { text: ">"; color: words.tone; font.bold: true }
-                        T { text: Tui.say(news.e?.title ?? ""); font.bold: true; width: Math.min(implicitWidth, 30 * Tui.cw) }
+                        T { id: what; text: Tui.say(news.e?.title ?? ""); font.bold: true; width: Math.min(implicitWidth, 30 * Tui.cw, Math.max(0, news.room - 8 * Tui.cw)) }
                         Gauge { visible: news.line; width: 20 * Tui.cw; value: news.e?.value ?? 0; tone: words.tone }
-                        T { text: news.e?.subtitle ?? ""; visible: text !== ""; color: Tui.soft; width: Math.min(implicitWidth, 40 * Tui.cw) }
-                        T { text: news.e?.action?.label ? `[${Tui.say(news.e.action.label)}]` : ""; visible: text !== ""; color: Tui.accent }
+                        T { text: news.e?.subtitle ?? ""; visible: text !== ""; color: Tui.soft; width: Math.min(implicitWidth, 40 * Tui.cw, Math.max(0, news.room - what.width - (does.visible ? does.width : 0) - (news.line ? 21 : 0) * Tui.cw - 9 * Tui.cw)) }
+                        T { id: does; text: news.e?.action?.label ? `[${Tui.say(news.e.action.label)}]` : ""; visible: text !== ""; color: Tui.accent }
                     }
                 }
 
@@ -162,17 +168,22 @@ Scope {
                     Do { visible: ScreenShare.shown; anchors.verticalCenter: parent.verticalCenter; boxed: false; say: "share"; tone: Tui.red; name: ScreenShare.line; onPressed: ScreenShare.ask() }
                     Sep { visible: ScreenShare.shown }
                     Do {
-                        visible: MediaIsland.hasMedia && win.width > 1300 && !win.event
+                        id: playing
+                        visible: MediaIsland.hasMedia && win.width > 1300 && !win.event && most > 7
                         anchors.verticalCenter: parent.verticalCenter
                         boxed: false
-                        readonly property int most: Recording.active || ScreenShare.shown ? 14 : 38 // room for the signs before the time
-                        readonly property string song: [MediaIsland.mediaTitle, MediaIsland.player?.trackArtist ?? ""].filter(x => x !== "").join(" - ")
+                        readonly property int most: { // letters that fit between the time and the rest of the row
+                            let rest = 6 * Tui.cw;
+                            for (const c of right.children) if (c !== playing && c !== afterPlaying && c.visible) rest += c.width + right.spacing;
+                            return Math.min(38, Math.floor((win.width / 2 - middle.width / 2 - rest) / Tui.cw) - 3);
+                        }
+                        readonly property string song: [MediaIsland.mediaTitle, MediaIsland.mediaArtist].filter(x => x !== "").join(" - ")
                         say: (MediaIsland.playing ? "|> " : "|| ") + (song.length > most ? song.slice(0, most - 1).trim() + "\u2026" : song)
                         name: song
                         onPressed: Dashboard.show(win.output, "media")
                         onPressedRight: MprisController.togglePlaying()
                     }
-                    Sep { visible: MediaIsland.hasMedia && win.width > 1300 && !win.event }
+                    Sep { id: afterPlaying; visible: playing.visible }
                     Do { anchors.verticalCenter: parent.verticalCenter; boxed: false; say: "net " + (Network.ethernet ? "eth" : Network.wifiEnabled && Network.wifiName ? (Network.wifiName.length > 12 ? Network.wifiName.slice(0, 11) + "\u2026" : Network.wifiName) : Tui.say(Translation.tr("Off"))); name: Translation.tr("Network"); onPressed: Dashboard.toggle(win.output) }
                     Sep {}
                     Item {

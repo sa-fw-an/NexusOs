@@ -58,6 +58,7 @@ Item {
                     width: root.widget?.scaledScreenWidth ?? 1920
                     height: root.widget?.scaledScreenHeight ?? 1080
                     readonly property string path: Config.options.background.wallpaperPath
+                    autoTransform: true // a photo held upright, as on the desktop
                     source: FileUtils.fileUrl(/\.(mp4|webm|mkv|avi|mov)$/i.test(path) ? Config.options.background.thumbnailPath : path)
                     sourceSize: Qt.size(48, 27)
                     fillMode: Image.PreserveAspectCrop

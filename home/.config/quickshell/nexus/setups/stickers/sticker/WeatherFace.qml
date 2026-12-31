@@ -22,7 +22,7 @@ Spread {
     line: face.known ? WeatherService.place : ""
     hue: face.tint
     reading: face.known ? WeatherService.description : Tr.t("No forecast")
-    note: face.known ? [WeatherService.place, WeatherService.range].filter(part => part !== "").join(" · ")
+    note: face.known ? [WeatherService.range, WeatherService.place].filter(part => part !== "").join(" · ")
         : Tr.t("no reading yet")
     filled: face.ahead.length > 0
 

@@ -18,7 +18,7 @@ Shape {
     readonly property real part: root.shown * root.sweep
     readonly property real gap: (root.shown > 0 ? root.cap * 1.9 : 0) * Math.sign(root.sweep)
     readonly property real rest: root.sweep - root.part - root.gap
-    Behavior on shown { Anim { type: Anim.StandardLarge } }
+    Behavior on shown { enabled: root.visible; Anim { type: Anim.StandardLarge } }
     preferredRendererType: Shape.CurveRenderer
     ShapePath {
         fillColor: "transparent"

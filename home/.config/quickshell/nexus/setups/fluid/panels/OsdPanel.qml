@@ -25,6 +25,11 @@ Panel {
     height: implicitHeight
     clip: true
     onOpenChanged: if (root.open && !GlobalStates.osdVolumeOpen) root.frame.message = null // opened from the edge: the sliders
+    Connections { // its time is over, but the pointer keeps the panel out
+        target: GlobalStates
+        function onOsdVolumeOpenChanged() { Qt.callLater(root.calm); }
+    }
+    function calm(): void { if (root.open && !GlobalStates.osdVolumeOpen) root.frame.message = null; }
     HoverHandler { id: hover; onHoveredChanged: hovered ? keep.start() : keep.stop() }
     Timer { id: keep; interval: 500; repeat: true; triggeredOnStart: true; onTriggered: if (GlobalStates.osdVolumeOpen) root.frame.keepOsd() }
 
@@ -35,6 +40,7 @@ Panel {
         y: 15
         spacing: 12
         FilledSlider {
+            Accessible.name: Translation.tr("Volume")
             readonly property bool muted: Audio.sink?.audio?.muted ?? false
             symbol: muted ? "volume_off" : value <= 0 ? "volume_mute" : value < 0.5 ? "volume_down" : "volume_up"
             to: Audio.volumeCeiling
@@ -44,6 +50,7 @@ Panel {
             Wheel { onTurned: up => up ? Audio.incrementVolume() : Audio.decrementVolume() }
         }
         FilledSlider {
+            Accessible.name: Translation.tr("Brightness")
             visible: root.brightness?.available ?? false
             symbol: `brightness_${Math.round(value * 6) + 1}`
             value: root.brightness?.brightness ?? 0

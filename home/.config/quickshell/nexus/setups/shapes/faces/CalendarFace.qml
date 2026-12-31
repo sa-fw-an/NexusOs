@@ -22,15 +22,15 @@ Card {
     function days(from: date, count: int): var {
         const out = [];
         for (let i = 0; i < count; i++) {
-            const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i);
+            const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i, 12); // noon: a day can lack its midnight
             out.push({ date: d, day: d.getDate(), inside: d.getMonth() === root.month.getMonth(), today: d.toDateString() === root.today.toDateString() });
         }
         return out;
     }
     function weekStart(d: date): date {
-        return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() - root.locale.firstDayOfWeek + 7) % 7);
+        return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() - root.locale.firstDayOfWeek + 7) % 7, 12);
     }
-    readonly property var names: [0, 1, 2, 3, 4, 5, 6].map(i => root.locale.dayName((root.locale.firstDayOfWeek + i) % 7, Locale.ShortFormat).slice(0, 2))
+    readonly property var names: [0, 1, 2, 3, 4, 5, 6].map(i => DateTime.dayLetters((root.locale.firstDayOfWeek + i) % 7, 2, root.locale))
 
     component Word: StyledText { shouldUseNumberFont: false; color: root.ink }
     component Cell: Item {

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.services
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.motion
 import qs.modules.common.widgets
 import "../fluid/media"
@@ -66,17 +67,17 @@ Item {
             x: 80
             width: parent.width - x
             spacing: 4
-            Words { width: parent.width; text: root.player?.trackTitle || Translation.tr("Nothing playing"); font { pixelSize: Appearance.cardPx(18); weight: Font.Bold } }
+            Words { width: parent.width; text: StringUtils.oneLine(root.player?.trackTitle) || (MprisController.isPlaying ? Translation.tr("Unknown title") : Translation.tr("Nothing playing")); font { pixelSize: Appearance.cardPx(18); weight: Font.Bold } }
             Words {
                 width: parent.width
-                text: [root.player?.trackArtist, root.player?.trackAlbum].filter(t => t).join(" • ") || Translation.tr("Start some music and it shows here")
+                text: [root.player?.trackArtist, root.player?.trackAlbum].map(t => StringUtils.oneLine(t)).filter(t => t).join(" • ") || (MprisController.isPlaying ? "" : Translation.tr("Start some music and it shows here"))
                 color: Appearance.m3colors.m3onSurfaceVariant
                 font.pixelSize: Appearance.cardPx(13)
             }
             Item {
                 width: parent.width
                 height: 8
-                visible: (root.player?.length ?? 0) > 0
+                visible: MprisController.lengthOf(root.player) > 0
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width

@@ -16,6 +16,10 @@ Card {
     readonly property bool ready_: Weather.hasData
     readonly property var hours: (root.data_?.hours ?? []).filter(h => h.ts > DateTime.now.getTime()).slice(0, 6)
     function iconAt(h: var): var { const at = new Date(h.ts); return Weather.conditionFor(Weather.kindOf(h.code), Weather.nightAt(at.getHours() * 60 + at.getMinutes())); }
+    function clock(s: var): string { // the service says "04:02 PM", or "No sunset"
+        const m = Weather.minutesOf(s, -1);
+        return m < 0 ? "--" : Qt.locale().toString(new Date(2000, 0, 1, 0, m), Config.options.time.format);
+    }
     readonly property string rain: {
         const h = root.data_?.hours?.filter(q => q.ts <= DateTime.now.getTime()).pop() ?? root.data_?.hours?.[0];
         return h ? `${h.rain}%` : "--";
@@ -91,8 +95,8 @@ Card {
             Item { Layout.fillWidth: true }
             Column {
                 spacing: 3
-                Fact { icon: "wb_twilight"; text: root.data_?.sunrise ?? "--" }
-                Fact { icon: "bedtime"; text: root.data_?.sunset ?? "--" }
+                Fact { icon: "wb_twilight"; text: root.clock(root.data_?.sunrise) }
+                Fact { icon: "bedtime"; text: root.clock(root.data_?.sunset) }
             }
         }
         Rectangle {

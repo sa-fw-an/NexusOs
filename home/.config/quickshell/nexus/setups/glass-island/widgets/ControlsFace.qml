@@ -25,6 +25,7 @@ Face {
         implicitHeight: root.large ? 38 : 32
         symbol: controls.volumeIcon
         value: controls.muted ? 0 : controls.volume
+        enabled: controls.sound !== null
         name: Translation.tr("Volume")
         onMoved: v => { Audio.setLevel(controls.sound, v); }
         onPressedIcon: Audio.toggleMute()
@@ -37,6 +38,7 @@ Face {
         implicitHeight: 38
         symbol: "light_mode"
         value: controls.monitor?.brightness ?? 0
+        enabled: controls.monitor?.available ?? false
         name: Translation.tr("Brightness")
         onMoved: v => controls.monitor?.setBrightness(v)
     }

@@ -54,7 +54,7 @@ Block {
             Rectangle {
                 height: 5
                 radius: 2.5
-                width: parent.width * Math.max(0, Math.min(1, level.value))
+                width: Math.round(parent.width * Math.max(0, Math.min(1, level.value))) // whole pixels: memory is never twice the same, and each step is an animation
                 color: Appearance.m3colors.m3primary
                 Behavior on width { enabled: root.live; Anim { type: Anim.StandardLarge } }
             }

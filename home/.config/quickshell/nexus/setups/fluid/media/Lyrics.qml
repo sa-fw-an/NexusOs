@@ -34,7 +34,7 @@ QtObject {
             if (request.status !== 200) { root.giveUp(); return; }
             let found = [];
             try {
-                const all = JSON.parse(request.responseText), length = root.player?.length ?? 0;
+                const all = JSON.parse(request.responseText), length = MprisController.lengthOf(root.player);
                 const synced = (Array.isArray(all) ? all : []).filter(a => a.syncedLyrics);
                 const best = synced.sort((a, b) => Math.abs(a.duration - length) - Math.abs(b.duration - length))[0]; // the same recording has the same length
                 found = root.parse(best?.syncedLyrics ?? "");

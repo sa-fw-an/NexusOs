@@ -78,6 +78,7 @@ Scope {
                     readonly property bool wantedNow: here && Dashboard.mapped
                     activeAsync: here && Dashboard.built
                     onWantedNowChanged: if (wantedNow) active = true
+                    Component.onDestruction: if (dash.loading) dash.item; // as BarContent.qml
                     component: DashboardPanel {
                         id: panel
                         screen: loader.modelData

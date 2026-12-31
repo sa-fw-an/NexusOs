@@ -31,7 +31,7 @@ Column {
         width: implicitWidth
         height: implicitHeight
         QsMenuOpener { id: opener; menu: root.path.length > 0 ? root.path[root.path.length - 1] : root.item?.menu ?? null }
-        MenuRow { shown: root.path.length > 0; icon: "chevron_left"; text: Translation.tr("Back"); onActivated: root.path = root.path.slice(0, -1) }
+        MenuRow { shown: root.path.length > 0; icon: Translation.rightToLeft ? "chevron_right" : "chevron_left"; text: Translation.tr("Back"); onActivated: root.path = root.path.slice(0, -1) }
         Repeater {
             model: opener.children
             SysTrayMenuEntry {

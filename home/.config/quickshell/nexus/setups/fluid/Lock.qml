@@ -229,7 +229,7 @@ Item {
                         anchors.fill: parent
                         mask: outline
                         visible: Shapes.Account.picture !== ""
-                        Image { anchors.fill: parent; source: Shapes.Account.picture; sourceSize: Qt.size(face.width * 1.5, face.height * 1.5); fillMode: Image.PreserveAspectCrop; asynchronous: true }
+                        Image { anchors.fill: parent; source: Shapes.Account.picture; autoTransform: true; sourceSize: Qt.size(face.width * 1.5, face.height * 1.5); fillMode: Image.PreserveAspectCrop; asynchronous: true }
                     }
                     Word { visible: Shapes.Account.picture === ""; anchors.centerIn: parent; text: Shapes.Account.initial; font { pixelSize: Math.round(face.height * 0.42); weight: Font.DemiBold } color: root.m3.m3onSurfaceVariant }
                 }

@@ -68,7 +68,7 @@ Singleton {
         root.askedAt = Date.now();
         fetcher.song = root.song;
         fetcher.ask(["timeout", "60", "python3", Quickshell.shellPath("setups/shapes/lyrics/lyrics.py"),
-            `${Quickshell.env("HOME")}/.cache/nexus/lyrics`, root.title, root.artist, String(Math.floor(root.player?.length ?? 0))]);
+            `${Quickshell.env("HOME")}/.cache/nexus/lyrics`, root.title, root.artist, String(Math.floor(root.player?.lengthSupported ? root.player.length : 0))]);
     }
     Request {
         id: fetcher
@@ -76,7 +76,7 @@ Singleton {
         onAnswered: text => {
             if (fetcher.song !== root.song) return;
             let l = [];
-            try { l = JSON.parse(text); } catch (e) {}
+            try { l = JSON.parse(text) ?? []; } catch (e) {}
             root.lines = l;
             root.status = l.length > 0 ? "ok" : "missing";
             root.read();
@@ -86,10 +86,10 @@ Singleton {
     onSongChanged: soon.restart()
     onUsersChanged: {
         if (root.users <= 0) { next.stop(); return; }
-        if (root.status === "missing" && Date.now() - root.askedAt > 600000) root.loaded = ""; // there may have been no connection
+        if (root.status === "missing" && Math.abs(Date.now() - root.askedAt) > 600000) root.loaded = ""; // there may have been no connection
         root.ask();
         root.read();
     }
     onPlayingChanged: root.read()
-    Connections { target: root.player; function onPostTrackChanged() { root.read(); } }
+    Connections { target: root.player; function onPostTrackChanged() { root.read(); } function onPositionChanged() { settle.restart(); } } // also a jump in a paused song
 }

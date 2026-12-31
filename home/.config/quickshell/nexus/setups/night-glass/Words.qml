@@ -1,6 +1,7 @@
 import QtQuick
 
 Text {
+    horizontalAlignment: Text.AlignLeft // Hebrew stays beside its icon, too
     property real size: 14
     property bool figures: false
     color: Look.ink

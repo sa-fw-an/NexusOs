@@ -1,4 +1,4 @@
-import qs.services
+import qs.services.media
 import qs.modules.common
 import qs.modules.common.motion
 import qs.modules.common.widgets
@@ -20,7 +20,7 @@ ClippingRectangle {
     Image {
         id: art
         anchors.fill: parent
-        source: MprisController.activePlayer?.trackArtUrl ?? ""
+        source: MediaIsland.artUrl
         sourceSize: Qt.size(root.width * 1.5, root.width * 1.5)
         fillMode: Image.PreserveAspectCrop
         asynchronous: true

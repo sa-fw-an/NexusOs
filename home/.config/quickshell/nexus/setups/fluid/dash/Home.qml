@@ -8,7 +8,6 @@ import qs.modules.common.motion
 import qs.modules.common.widgets
 import qs.modules.ii.background.widgets.kit
 import QtQuick
-import Quickshell.Io
 import Quickshell.Widgets
 import "../media"
 import "."
@@ -63,13 +62,7 @@ Item {
             width: Appearance.room(94); height: Appearance.room(94); radius: Appearance.room(47)
             color: Appearance.m3colors.m3surfaceContainerHighest
             MaterialSymbol { anchors.centerIn: parent; visible: face.status !== Image.Ready; text: "person"; fill: 1; iconSize: Appearance.room(48); color: Appearance.m3colors.m3onSurfaceVariant }
-            Image { id: face; anchors.fill: parent; sourceSize: Qt.size(141, 141); fillMode: Image.PreserveAspectCrop; asynchronous: true }
-            Process {
-                running: true
-                command: ["sh", "-c", 'for f in "$HOME/.face" "$HOME/.face.icon" "/var/lib/AccountsService/icons/$USER"; do [ -s "$f" ] && { printf %s "$f"; exit 0; }; done; exit 1']
-                stdout: StdioCollector { id: found }
-                onExited: code => { if (code === 0 && found.text) face.source = `file://${found.text}`; }
-            }
+            Image { id: face; anchors.fill: parent; source: SystemInfo.picture; sourceSize: Qt.size(141, 141); fillMode: Image.PreserveAspectCrop; asynchronous: true }
         }
         Column {
             anchors { left: picture.right; leftMargin: Appearance.room(24); right: parent.right; rightMargin: Appearance.room(12); verticalCenter: parent.verticalCenter }
@@ -123,13 +116,13 @@ Item {
             stroke: Appearance.room(6)
             from: -180
             sweep: 180
-            value: (music.player?.length ?? 0) > 0 ? music.player.position / music.player.length : 0
+            value: MprisController.lengthOf(music.player) > 0 ? music.player.position / music.player.length : 0
         }
         Cover { id: cover; x: (parent.width - width) / 2; y: Appearance.room(48); width: Appearance.room(142); height: Appearance.room(142) }
         Column {
             anchors { left: parent.left; right: parent.right; margins: Appearance.room(14); top: cover.bottom; topMargin: Appearance.room(24) }
             spacing: Appearance.room(9)
-            Words { text: music.player?.trackTitle || Translation.tr("Nothing playing"); font.pixelSize: Appearance.px(17); font.weight: Font.Medium; color: Appearance.m3colors.m3primary }
+            Words { text: music.player?.trackTitle || (MprisController.isPlaying ? Translation.tr("Unknown title") : Translation.tr("Nothing playing")); font.pixelSize: Appearance.px(17); font.weight: Font.Medium; color: Appearance.m3colors.m3primary }
             Words { visible: text !== ""; text: music.player?.trackAlbum ?? ""; font.pixelSize: Appearance.px(14); color: Appearance.m3colors.m3outline }
             Words { visible: text !== ""; text: music.player?.trackArtist ?? ""; font.pixelSize: Appearance.px(15); color: Appearance.m3colors.m3secondary }
             Row {
@@ -182,9 +175,9 @@ Item {
             Rectangle {
                 anchors.bottom: parent.bottom
                 width: Appearance.room(10); radius: Appearance.room(5)
-                height: Math.max(width, parent.height * Math.min(1, meter.value))
+                height: Math.max(width, Math.round(parent.height * Math.min(1, meter.value)))
                 color: meter.color
-                Behavior on height { Anim { type: Anim.StandardLarge } }
+                Behavior on height { enabled: root.visible; Anim { type: Anim.StandardLarge } }
             }
         }
         MaterialSymbol { anchors.horizontalCenter: parent.horizontalCenter; text: meter.symbol; iconSize: Appearance.room(22); color: meter.color }

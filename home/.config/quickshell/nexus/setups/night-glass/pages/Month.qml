@@ -15,7 +15,8 @@ Item {
     readonly property int start: DateTime.calendarLocale.firstDayOfWeek % 7
     readonly property int lead: (first.getDay() - start + 7) % 7
     readonly property real cell: 40
-    implicitHeight: 60 + 24 + cell * 6
+    readonly property real headTall: Math.max(60, day.y + day.height) // a large text needs more
+    implicitHeight: headTall + 24 + cell * 6
     function month(by) { shift += by; }
     WheelHandler {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
@@ -38,18 +39,18 @@ Item {
         Key { bare: true; icon: "chevron_right"; iconSize: 16; name: Translation.tr("Next"); onPressed: root.month(1) }
     }
     Grid {
-        y: 60
+        y: root.headTall
         columns: 7
         Repeater {
             model: 7
-            Words { required property int index; width: root.width / 7; height: 24; horizontalAlignment: Text.AlignHCenter; text: Qt.locale().dayName((root.start + index) % 7, Locale.ShortFormat).slice(0, 2); size: 12; color: Look.third }
+            Words { required property int index; width: root.width / 7; height: 24; horizontalAlignment: Text.AlignHCenter; text: DateTime.dayLetters((root.start + index) % 7, 2); size: 12; color: Look.third }
         }
         Repeater {
             model: 42
             Item {
                 id: step
                 required property int index
-                readonly property date day: new Date(root.first.getFullYear(), root.first.getMonth(), index - root.lead + 1)
+                readonly property date day: new Date(root.first.getFullYear(), root.first.getMonth(), index - root.lead + 1, 12) // noon: a day can lack its midnight
                 readonly property bool inside: day.getMonth() === root.first.getMonth()
                 readonly property bool today: day.toDateString() === root.now.toDateString()
                 readonly property bool rest: !Qt.locale().weekDays.includes(day.getDay())

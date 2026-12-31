@@ -52,7 +52,7 @@ Page {
         height: 22
         opacity: song.length > 0 ? 1 : 0.4
         Label { id: gone; look: root.look; anchors.verticalCenter: parent.verticalCenter; text: song.clock(song.position); size: 12; color: root.look.second }
-        Label { id: left; look: root.look; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: "\u2212" + song.clock(song.length - song.position); size: 12; color: root.look.second }
+        Label { id: left; look: root.look; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: song.length > 0 ? "\u2212" + song.clock(song.length - song.position) : ""; size: 12; color: root.look.second }
         Rectangle {
             id: rail
             anchors { left: gone.right; right: left.left; leftMargin: 14; rightMargin: 14; verticalCenter: parent.verticalCenter }

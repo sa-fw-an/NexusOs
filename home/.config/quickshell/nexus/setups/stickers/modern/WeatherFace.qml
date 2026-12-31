@@ -14,7 +14,7 @@ WidgetFace {
     label: WeatherService.place !== "" ? WeatherService.place : Tr.t("Weather")
     reading: face.known ? `${WeatherService.temperature}°` : "--°"
     note: !face.known ? Tr.t("no forecast") : face.family === "2x2" ? WeatherService.description
-        : [WeatherService.description, face.family === "4x4" ? Tr.t("feels %1°").arg(WeatherService.feelsLike) : "", WeatherService.range].filter(part => part !== "").join(" · ")
+        : [WeatherService.range, WeatherService.description, face.family === "4x4" ? Tr.t("feels %1°").arg(WeatherService.feelsLike) : ""].filter(part => part !== "").join(" · ")
     extraShare: face.family === "4x2" ? 0.45 : 0
 
     Text {

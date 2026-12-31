@@ -11,12 +11,13 @@ import Quickshell.Widgets
 // The tray apps that have no place in the bar: a click as the app wants it, the arrow or a right click for the menu.
 Column {
     id: root
+    property int skip: 7 // so many have a place in the bar
     signal done()
     signal menuWanted(SystemTrayItem item)
     width: Appearance.room(240)
     spacing: 2
-    Repeater { // the bar shows the first seven (bar/Bar.qml)
-        model: ScriptModel { values: TrayService.pinnedItems.concat(TrayService.unpinnedItems).slice(7) }
+    Repeater {
+        model: ScriptModel { values: TrayService.pinnedItems.concat(TrayService.unpinnedItems).slice(root.skip) }
         Item {
             id: row
             required property SystemTrayItem modelData
@@ -60,7 +61,7 @@ Column {
                 width: visible ? height : 0
                 height: parent.height
                 HoverLayer { radius: 10; hovered: arrowMouse.containsMouse; pressed: arrowMouse.pressed }
-                MaterialSymbol { anchors.centerIn: parent; text: "chevron_right"; iconSize: 20; color: Appearance.m3colors.m3onSurfaceVariant }
+                MaterialSymbol { anchors.centerIn: parent; text: Translation.rightToLeft ? "chevron_left" : "chevron_right"; iconSize: 20; color: Appearance.m3colors.m3onSurfaceVariant }
                 MouseArea {
                     id: arrowMouse
                     anchors.fill: parent

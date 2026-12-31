@@ -163,6 +163,7 @@ Scope {
         Popouts {
             id: popout
             screenName: root.name
+            trayShown: bar.trayShown
             x: win.side + (-width - 5) * offset
             topEdge: win.edge
             bottomEdge: win.height - win.edge

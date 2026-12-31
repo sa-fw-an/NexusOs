@@ -54,7 +54,7 @@ Item {
             Item {
                 id: day
                 required property int index
-                readonly property date date: new Date(root.first.getFullYear(), root.first.getMonth(), 1 - (root.first.getDay() - root.weekStart + 7) % 7 + day.index)
+                readonly property date date: new Date(root.first.getFullYear(), root.first.getMonth(), 1 - (root.first.getDay() - root.weekStart + 7) % 7 + day.index, 12) // noon: a day can lack its midnight
                 readonly property bool current: day.date.toDateString() === root.today.toDateString()
                 width: root.cell
                 height: (root.height - days.y - (root.months !== 0 ? 6 : 0)) / 6
