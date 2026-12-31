@@ -60,6 +60,7 @@ function changed(was, now) {
     return Object.keys(Object.assign({}, a, b)).filter(k => k !== "scene" && a[k] !== b[k]);
 }
 function names(mix, list, base) { // for "Mixed from ..."
-    const ids = PLACES.map(p => mix?.[p]).filter((id, i, all) => id && id !== base && all.indexOf(id) === i);
+    const own = framed(list.find(s => s.id === mix?.bar)); // it brings its Dashboard
+    const ids = PLACES.filter(p => !(own && p === "dashboard")).map(p => mix?.[p]).filter((id, i, all) => id && id !== base && all.indexOf(id) === i);
     return ids.map(id => list.find(s => s.id === id)?.name).filter(n => n);
 }

@@ -65,6 +65,7 @@ sound-theme-freedesktop
 [tools]
 brightnessctl
 cliphist
+colord-data
 curl
 ffmpeg
 fzf

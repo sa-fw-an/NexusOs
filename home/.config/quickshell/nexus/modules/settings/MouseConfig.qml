@@ -108,7 +108,7 @@ SettingsPage {
         }
         CfgSwitch {
             title: Translation.tr("Off while a mouse is connected")
-            subtitle: Translation.tr("The touchpad comes back when you unplug the mouse.")
+            subtitle: Translation.tr("It comes back when you unplug the mouse or its receiver, or with the touchpad key.")
             path: "touchpad.offWithMouse"
         }
         SettingsSwitchRow {

@@ -51,6 +51,7 @@ sound-theme-freedesktop
 [tools]
 brightnessctl
 cliphist
+colord
 curl
 fakeroot
 ffmpeg

@@ -38,12 +38,14 @@ SettingsRow {
         onAccepted: path => { root.bad = false; adder.ask(["python3", "-c", adder.code, path, root.folder]); }
     }
     // a profile says in its head what it is for: "mntr" a screen, "RGB " its colours, "acsp" that it is one at all
+    readonly property string head: `import os, sys
+def screen(d, size): return d[12:20] == b"mntrRGB " and d[36:40] == b"acsp" and int.from_bytes(d[:4], "big") <= size
+`
     readonly property Request _adder: Request {
         id: adder
-        readonly property string code: `import os, sys
-src, to = sys.argv[1:]
+        readonly property string code: root.head + `src, to = sys.argv[1:]
 with open(src, "rb") as f: data = f.read(32 << 20)
-if data[12:20] != b"mntrRGB " or data[36:40] != b"acsp" or int.from_bytes(data[:4], "big") > len(data): sys.exit(1)
+if not screen(data, len(data)): sys.exit(1)
 os.makedirs(to, exist_ok=True)
 name, end = os.path.splitext(os.path.basename(src)); out = f"{to}/{name}{end.lower()}"; n = 2
 while os.path.exists(out) and open(out, "rb").read() != data: out = f"{to}/{name} {n}{end.lower()}"; n += 1
@@ -58,7 +60,10 @@ print(out)`
     readonly property Process _lister: Process {
         id: lister
         running: true
-        command: ["find", root.folder, "-maxdepth", "1", "-type", "f", "-iname", "*.ic[cm]"]
-        stdout: StdioCollector { onStreamFinished: root.files = text.split("\n").filter(f => f !== "").sort() }
+        command: ["python3", "-c", root.head + `folder = sys.argv[1]
+for n in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+    p = f"{folder}/{n}"
+    if n.lower().endswith((".icc", ".icm")) and os.path.isfile(p) and screen(open(p, "rb").read(40), os.path.getsize(p)): print(p)`, root.folder]
+        stdout: StdioCollector { onStreamFinished: root.files = text.split("\n").filter(f => f !== "") }
     }
 }

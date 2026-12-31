@@ -357,7 +357,7 @@ Click the clock or the signs beside it, or press <kbd>Super+A</kbd>. It opens in
 Pins, Board and Weather are not in the list at first; the weather in the Overview opens its page. **Dashboard pages** in **Settings › Top bar** chooses the pages. Your own services for the System page go into `dashboard.services` in `~/.config/nexusos/config.json`.
 
 ### Quick switches
-Wi-Fi, Bluetooth, night light, staying awake, dark mode, do not disturb, sound, microphone, game mode, second screen, screenshot, colour picker, naming the song that plays, and the on-screen keyboard. The pencil lets you choose which are shown and in which order.
+Wi-Fi, Bluetooth, night light, staying awake, dark mode, do not disturb, sound, microphone, game mode, the second screen (*Project*), a screenshot (*Screen snip*), colour picker, naming the song that plays, and the on-screen keyboard. The pencil lets you choose which are shown and in which order.
 - **Awake** keeps the screen on and the computer from sleeping.
 - **Game mode** turns off animations, blur and shadows, so games run faster.
 - **Identify music** listens for some seconds and tells you the song.
@@ -378,10 +378,10 @@ Wi-Fi, Bluetooth, night light, staying awake, dark mode, do not disturb, sound, 
 - **Settings › Desktop** makes the Dock hide itself, and changes what it shows.
 
 ### The desktop menu
-Right-click the empty desktop for widgets, wallpaper, light or dark, Mission Control, Files, a terminal, display settings, Settings and the lock.
+Right-click the empty desktop for widgets, wallpaper, light or dark, Mission Control, Files, a terminal, display settings, Settings, showing the desktop and the lock.
 
 ### Widgets <!-- try: widgets, desktop -->
-Small cards on the desktop. Right-click the desktop and choose **Widgets…** for the gallery. Drag a card to the desktop, or press <kbd>Enter</kbd>.
+Small cards on the desktop. Right-click the desktop and choose **Widgets** for the gallery. Drag a card to the desktop, or press <kbd>Enter</kbd>.
 
 | Widget | What it shows |
 |---|---|
@@ -458,7 +458,7 @@ Messages from apps show for a moment, then wait in the Dashboard. Messages of on
 ### Screen time
 **Settings › Screen time** shows how long you used each app and can tell you when a daily limit is reached. The app stays open. The numbers never leave this computer, and you can turn the counting off.
 
-The same page can remind you to rest your eyes (every 20 minutes), to move, and to go to bed. A break you take by yourself counts, *In 3 minutes* puts one off, and *Skip* leaves it out.
+The same page can remind you to rest your eyes (every 20 minutes), to move, and to go to bed. A break you take by yourself counts, *In 3 minutes* puts one off, and *Skip* leaves it out. A sound tells you when the break is over; it has its own switch.
 
 ---
 
@@ -467,7 +467,7 @@ The same page can remind you to rest your eyes (every 20 minutes), to move, and 
 ### Take a picture <!-- try: area, capture -->
 - <kbd>PrtSc</kbd> takes the whole screen. The file goes into **Pictures/Screenshots** and is copied as well.
 - <kbd>Super+Shift+S</kbd> lets you choose. Drag over an area, click a window, or click an empty spot for the whole screen.
-- Without the mouse: in the area screenshot, press an arrow key for a first selection. The arrows move it, with <kbd>Shift</kbd> they change its size, with <kbd>Ctrl</kbd> it goes by one pixel, and <kbd>Enter</kbd> takes the picture.
+- Without the mouse: in the area screenshot, press an arrow key for a first selection. The arrows move it, with <kbd>Shift</kbd> they change its size, with <kbd>Ctrl</kbd> it goes by one pixel, and <kbd>Enter</kbd> takes the picture. <kbd>W</kbd> selects the window, <kbd>F</kbd> the whole screen.
 - After that, buttons and keys say what to do with it: <kbd>Enter</kbd> takes the picture, <kbd>Ctrl+C</kbd> only copies, <kbd>Ctrl+S</kbd> saves, <kbd>E</kbd> opens it for drawing, <kbd>T</kbd> sets a timer.
 
 ### The toolbar <!-- try: capture -->
@@ -505,7 +505,7 @@ These are the ones it starts with. In **Settings › Gestures** you can give eve
 
 ### Pointer
 - Shake the pointer quickly and it grows for a moment, so you find it again. This works over remote desktop too.
-- Speed, tapping and the scroll direction are in **Settings › Mouse & touchpad**. There you can also have the touchpad go off while a mouse is connected.
+- Speed, tapping and the scroll direction are in **Settings › Mouse & touchpad**. There you can also have the touchpad go off while a mouse is connected. A receiver without its mouse counts too: the touchpad key brings the touchpad back.
 
 ---
 

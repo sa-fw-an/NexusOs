@@ -44,15 +44,16 @@ Singleton {
         const now = Date.now() / 1000, slept = root.looked > 0 ? now - root.looked - steady.elapsed() : 0;
         steady.restart();
         root.looked = now;
+        if (slept <= -Logic.SHORTEST) root.state = Logic.shift(root.state, slept);
         // the lid was shut without the screen being locked: that was a break too
         if (slept >= Logic.SHORTEST && root.state.awaySince === 0) root.state = Object.assign({}, root.state, { awaySince: now - slept });
         const r = Logic.step(root.state, root.kinds, now, root.away);
         root.state = r.s;
         timer.stop();
         if (r.wait > 0) { timer.interval = Math.ceil(r.wait) * 1000; timer.start(); }
+        if (r.say === "due" || r.s.told === "") root.done();
         if (r.say === "due") root.tell(r.s.kind);
         else if (r.say === "done" && root.options.sound) Audio.playSystemSound("complete");
-        if (!r.s.told) root.done();
     }
     Timer { id: timer; onTriggered: root.step() }
 
@@ -68,7 +69,7 @@ Singleton {
     function notify(kind, icon, title, text) {
         Quickshell.execDetached(["notify-send", "-a", "NexusOS", "-i", icon, "-h", `string:x-nexus-break:${kind}`, "--", title, text]);
     }
-    // the break is being taken or was put off: its message has nothing more to say
+    // the break is being taken, was put off or is another one now: its message has nothing more to say
     function done() {
         for (const n of Notifications.list.filter(n => ["eyes", "move"].includes(n.nexusBreak))) Notifications.discardNotification(n.notificationId);
     }
