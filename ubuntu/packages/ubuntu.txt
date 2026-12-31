@@ -186,6 +186,7 @@ libxcb-errors-dev
 libxcb-icccm4-dev
 libxcb-res0-dev
 libxcb-xfixes0-dev
+libxcursor-dev
 libaquamarine-dev
 libhyprcursor-dev
 libhyprgraphics-dev
@@ -222,4 +223,3 @@ qt6-declarative-private-dev
 qt6-shadertools-dev
 qt6-svg-dev
 wayland-protocols
-libxcursor-dev
