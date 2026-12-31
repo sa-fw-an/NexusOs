@@ -2,19 +2,25 @@
 
 `./install.sh update` installs the newest version, `./install.sh back` returns to the one before.
 
-## Unreleased
+## 1.1.0 (31 December 2026)
 
-- **Mix your own setup:** take the bar, Dashboard, Dock, widgets, lock screen and style from different setups, see it at once, and save it under your own name (Settings › Theme & colours).
-- **Breaks and bedtime:** reminders to rest your eyes, to move and to go to bed (Settings › Screen time). A break you take by yourself counts.
-- **GNOME's apps:** Video Player for films, and Calculator, Clocks, Calendar, Document Scanner, Disk Usage, Disks and (on Arch) Pika Backup come with NexusOS, also with an update. Several films at once and music still play in mpv.
+**New**
+- **Mix your own setup:** take the bar, Dashboard, Dock, widgets, lock screen and style from different setups, see it at once, and save it under your own name (Settings › Theme & colours)
+- **Breaks and bedtime:** reminders to rest your eyes, to move and to go to bed (Settings › Screen time). A break you take by yourself counts
+- **GNOME's apps:** Video Player for films, and Calculator, Clocks, Calendar, Document Scanner, Disk Usage, Disks and (on Arch) Pika Backup come with NexusOS, also with an update. Several films at once and music still play in mpv
+- **Copy code:** a message with a login code gets a button that copies it
+- QR codes: Super+Shift+X over one copies what it says
 - Screenshot of an area with the keyboard alone: arrows, Shift and Ctrl with arrows, Enter
 - The touchpad can go off while a mouse is connected (Settings › Mouse & touchpad)
 - A colour profile (ICC) for each screen (Settings › Displays)
 - DNS servers and search domains for a Wi-Fi network (Settings › Wi-Fi, the network you are in)
-- **Copy code:** a message with a login code gets a button that copies it
-- Recording the screen takes a small part of the processor: the video chip does the work where there is one. The end of a film is no longer cut off when nothing moves on the screen
-- QR codes: Super+Shift+X over one copies what it says
+
+**Better**
+- Recording the screen takes a small part of the processor: the video chip does the work where there is one
 - An update does not start on an almost full disk, and the computer does not go to sleep in the middle of one
+
+**Repaired**
+- The end of a screen recording is no longer cut off when nothing moves, and a recording of a screen that is off can be stopped
 
 ## 1.0.5 (31 December 2026)
 
