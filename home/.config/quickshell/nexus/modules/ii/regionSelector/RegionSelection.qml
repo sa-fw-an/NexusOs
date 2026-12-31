@@ -200,6 +200,10 @@ PanelWindow {
         root.targetedRegionHeight = 0;
     }
 
+    // a window that was only moved or resized tells nobody: ask where they are now
+    Component.onCompleted: HyprlandData.markDirty({ clients: true }, 0)
+    onWindowRegionsChanged: if (mouseArea.containsMouse && !root.dragging && root.phase === RegionSelection.Phase.Select) root.updateTargetedRegion(mouseArea.mouseX, mouseArea.mouseY)
+
     // set by the pointer, the W and F keys and the buttons. Not bindings: the first assignment would end them, and a
     // second selection would then not follow the pointer any more.
     property real regionWidth: 0
