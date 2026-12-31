@@ -2172,7 +2172,7 @@ ShellRoot {
     function copyClose(text) { hide(); if (tooLong(text)) copyLong(text, false); else Quickshell.execDetached([nxdo, "--wait", "Couldn't copy it", "--", "wl-copy", "--", text]) }
     function typeText(text) { hide(); runAfterClose(["sh", "-c", '"$2" --window "$3" && wtype -- "$1" || wl-copy -- "$1" || "$2" --say "Couldn\'t type or copy it"', "sh", text, nxdo, prevAddr]) }
     function cleanNum(v) { return (v ?? "").replace(/−/g, "-") }
-    function flash(t, bad) { toast = t; toastBad = !!bad; toastTimer.interval = bad ? 4000 : 1400; toastTimer.restart() }
+    function flash(t, bad) { toast = t; toastBad = !!bad; toastTimer.interval = bad ? 4000 : t.length > 30 ? 2800 : 1400; toastTimer.restart() }
     // ---------- what the user asked for did not work: always said, in the footer while the panel is open, else as a
     // notification (~/.local/bin/nexus-do, shared with the shell and the key bindings)
     readonly property string nxdo: root.home + "/.local/bin/nexus-do"
@@ -3680,6 +3680,33 @@ ShellRoot {
                                 scrollAnim.restart()
                             }
                         }
+                    }
+                }
+
+                // the app screen has no footer: what was just done, or went wrong, is said here
+                Rectangle {
+                    parent: gridWrap
+                    z: 1
+                    visible: root.toast !== ""
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 12
+                    width: Math.min(parent.width - 24, said.implicitWidth + 24)
+                    height: Tokens.size.control
+                    radius: Tokens.radius.small
+                    color: Tokens.m3surfaceContainerHigh
+                    border.width: 1
+                    border.color: Tokens.colHairline
+                    Text {
+                        id: said
+                        anchors.fill: parent
+                        anchors.leftMargin: 12; anchors.rightMargin: 12
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                        text: root.toast
+                        textFormat: Text.PlainText
+                        font.family: Tokens.font.main; font.pixelSize: Tokens.pixelSize.smallie
+                        color: root.toastBad ? root.cError : root.cText
                     }
                 }
 
