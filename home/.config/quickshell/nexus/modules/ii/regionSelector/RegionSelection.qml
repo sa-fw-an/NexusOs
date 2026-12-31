@@ -40,6 +40,7 @@ PanelWindow {
     property var phase: RegionSelection.Phase.Select
     property string saveTo: ""  // "folder" | "clipboard" from the capture toolbar, else ""
     property int delay: 0       // its timer (s)
+    property bool voice: false  // record the microphone too
     signal dismiss()
 
     // Styles
@@ -391,6 +392,7 @@ PanelWindow {
             // wf-recorder takes layout coordinates, not this screen's pixels
             const rec = [Directories.recordScriptPath, "--region", root.layoutArea()];
             if (root.action === RegionSelection.SnipAction.RecordWithSound) rec.push("--sound");
+            if (root.voice) rec.push("--voice");
             CaptureFlow.start(root.delay, root.screen.name, rec);
             if (root.delay > 0) { root.dismiss(); return; }
             root.phase = RegionSelection.Phase.Post

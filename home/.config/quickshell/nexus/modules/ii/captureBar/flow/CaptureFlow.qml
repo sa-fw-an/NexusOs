@@ -13,7 +13,7 @@ Singleton {
     property var argv: []
     readonly property bool counting: root.left > 0
 
-    signal areaRequested(bool record, bool sound, string saveTo, int delay)
+    signal areaRequested(bool record, bool sound, string saveTo, int delay, bool voice)
 
     // run argv after secs seconds (at once for 0)
     function start(secs: int, screen: string, command: var): void {

@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Screen recordings can have your voice, alone or together with the sound of the computer (Super+Shift+5, Options)
 - Files: a right click on pictures or films makes a smaller copy for sending, or a GIF from a film. The original stays as it is
 
 ## 1.1.0 (31 December 2026)

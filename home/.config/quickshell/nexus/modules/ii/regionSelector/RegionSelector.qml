@@ -23,21 +23,23 @@ Scope {
     // set by the capture toolbar only: where the picture goes ("folder" | "clipboard") and its timer
     property string saveTo: ""
     property int delay: 0
-    function openHere(saveTo = "", delay = 0) {
+    property bool voice: false // a recording with the microphone
+    function openHere(saveTo = "", delay = 0, voice = false) {
         if (GlobalStates.screenLocked) return;
         GlobalStates.regionSelectorOpen = false; // it may still show the border of an area being recorded
         root.saveTo = saveTo;
         root.delay = delay;
+        root.voice = voice;
         root.onScreen = ActiveScreen.name;
         GlobalStates.regionSelectorOpen = true;
     }
     Connections {
         target: CaptureFlow
-        function onAreaRequested(record, sound, saveTo, delay) {
+        function onAreaRequested(record, sound, saveTo, delay, voice) {
             root.action = !record ? RegionSelection.SnipAction.Copy
                 : sound ? RegionSelection.SnipAction.RecordWithSound : RegionSelection.SnipAction.Record;
             root.selectionMode = RegionSelection.SelectionMode.RectCorners;
-            root.openHere(saveTo, delay);
+            root.openHere(saveTo, delay, voice);
         }
     }
     
@@ -55,6 +57,7 @@ Scope {
                 selectionMode: root.selectionMode
                 saveTo: root.saveTo
                 delay: root.delay
+                voice: root.voice
             }
         }
     }

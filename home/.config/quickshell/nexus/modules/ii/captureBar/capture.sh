@@ -94,8 +94,7 @@ shot|dry)
     notify-send -a Screenshot -i "$f" -h "string:image-path:$f" -h "string:x-nexus-file:$f" "$title" "$body"
     ;;
 record)
-    sound=${2:-0}
-    args=(--fullscreen); [ "$sound" = 1 ] && args+=(--sound); [ -n "${3:-}" ] && args+=(--output "$3")
+    args=(--fullscreen); [ "${2:-0}" = 1 ] && args+=(--sound); [ -n "${3:-}" ] && args+=(--output "$3"); [ "${4:-0}" = 1 ] && args+=(--voice)
     exec bash "$(dirname "$0")/../../../scripts/videos/record.sh" "${args[@]}"
     ;;
 esac

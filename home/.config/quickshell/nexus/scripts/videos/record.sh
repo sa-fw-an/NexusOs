@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Screen recording with wf-recorder. Running it again while a recording runs stops it.
-#   record.sh [--fullscreen [--output NAME]] [--sound] [--region "X,Y WxH"]
+#   record.sh [--fullscreen [--output NAME]] [--sound] [--voice] [--region "X,Y WxH"]
 #   record.sh --stop    only stops
 #   record.sh --check   clears the sign in the bar when the recorder is gone
 # adapted from Omarchy bin/omarchy-capture-screenrecording (MIT, basecamp/omarchy):
@@ -57,6 +57,7 @@ fi
 ARGS=("$@")
 MANUAL_REGION=""
 SOUND_FLAG=0
+VOICE_FLAG=0
 FULLSCREEN_FLAG=0
 OUTPUT=""
 for ((i = 0; i < ${#ARGS[@]}; i++)); do
@@ -67,6 +68,7 @@ for ((i = 0; i < ${#ARGS[@]}; i++)); do
                 exit 1
             fi ;;
         --sound) SOUND_FLAG=1 ;;
+        --voice) VOICE_FLAG=1 ;;
         --fullscreen) FULLSCREEN_FLAG=1 ;;
         --output) OUTPUT="${ARGS[i + 1]}" ;; # the screen to record with --fullscreen
     esac
@@ -94,6 +96,28 @@ if [[ $SOUND_FLAG -eq 1 ]]; then
     if pactl list short sources 2>/dev/null | cut -f2 | grep -xF -- "$dev" >/dev/null; then audio=(--audio="$dev"); else mute=$'\nWithout sound: no sound output was found'; fi
 fi
 
+voice=""
+if [[ $VOICE_FLAG -eq 1 ]]; then
+    dev=$(pactl get-default-source 2>/dev/null)
+    if [[ $dev == *.monitor ]] || ! pactl list short sources 2>/dev/null | cut -f2 | grep -xF -- "$dev" >/dev/null; then mute+=$'\nWithout your voice: no microphone was found'
+    else
+        [[ $(LC_ALL=C pactl get-source-mute "$dev" 2>/dev/null) == *yes ]] && mute+=$'\nThe microphone was muted'
+        if [[ ${#audio[@]} -eq 0 ]]; then audio=(--audio="$dev"); else voice=$dev; fi
+    fi
+fi
+# wf-recorder takes one source of sound; PipeWire mixes a second one that is linked to the same place. The links go with the recorder.
+add_voice() {
+    local from to i
+    for _ in {1..50}; do
+        mapfile -t to < <(pw-link -i 2>/dev/null | grep -E '^wf-recorder[0-9]*:input_')
+        ((${#to[@]})) && break
+        sleep 0.1
+    done
+    mapfile -t from < <(pw-link -o 2>/dev/null | grep -F -- "$voice:capture_")
+    ((${#from[@]})) || return
+    for i in "${!to[@]}"; do pw-link "${from[i % ${#from[@]}]}" "${to[i]}"; done # one channel goes to both sides
+}
+
 # the video chip records with a small part of the work, where there is one that can
 codec=(--pixel-format yuv420p)
 for chip in /dev/dri/renderD*; do
@@ -106,6 +130,7 @@ done
 
 trap ': > "$STATE"' EXIT
 printf '%s\t%s\n' "$(date +%s)" "$file" > "$STATE"
+[[ -n $voice ]] && add_voice >/dev/null 2>&1 8>&- &
 wf-recorder "${codec[@]}" -f "$file" "${target[@]}" "${audio[@]}" 2>"$RUNTIME/nexus-recording.log" 8>&-
 rc=$?
 why=""; [[ $(timeout 2 hyprctl -j locked 2>/dev/null) == *true* ]] && why=$'\nStopped because the screen was locked'

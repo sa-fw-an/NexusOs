@@ -472,7 +472,7 @@ The same page can remind you to rest your eyes (every 20 minutes), to move, and 
 - After that, buttons and keys say what to do with it: <kbd>Enter</kbd> takes the picture, <kbd>Ctrl+C</kbd> only copies, <kbd>Ctrl+S</kbd> saves, <kbd>E</kbd> opens it for drawing, <kbd>T</kbd> sets a timer.
 
 ### The toolbar <!-- try: capture -->
-<kbd>Super+Shift+5</kbd> shows five choices: the entire screen, a window, a portion, record the screen, record a portion. Keys <kbd>1</kbd> to <kbd>5</kbd> pick one, <kbd>Enter</kbd> starts. **Options** has the timer, the place to save, and sound for recordings.
+<kbd>Super+Shift+5</kbd> shows five choices: the entire screen, a window, a portion, record the screen, record a portion. Keys <kbd>1</kbd> to <kbd>5</kbd> pick one, <kbd>Enter</kbd> starts. **Options** has the timer, the place to save, the sound of the computer and your voice for recordings.
 
 ### Record a video
 Start it from the toolbar, or with <kbd>Super+Shift+R</kbd> for a part of the screen. A red button with the time shows in the bar while it runs; click it to stop. The video goes into your **Videos** folder.

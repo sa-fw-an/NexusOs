@@ -57,6 +57,7 @@ Scope {
             property string saveTo: "folder" // "folder" (Pictures/Screenshots, also copied) | "clipboard"
             property int timer: 0           // seconds
             property bool sound: false      // recordings: system sound
+            property bool voice: false      // recordings: the microphone
         }
     }
 
@@ -90,7 +91,7 @@ Scope {
             pick.saveTo = saveTo;
             pick.running = true; // which window first, then the timer (macOS)
         } else if (m.record) {
-            CaptureFlow.start(timer, scr, ["bash", script, "record", m.id, opts.sound ? "1" : "0", scr]);
+            CaptureFlow.start(timer, scr, ["bash", script, "record", m.id, opts.sound ? "1" : "0", scr, opts.voice ? "1" : "0"]);
             root.followRecording();
         } else {
             CaptureFlow.start(timer, scr, ["bash", script, "shot", m.id, saveTo, scr]);
@@ -102,7 +103,7 @@ Scope {
         property int timer: 0
         property string saveTo: ""
         interval: 350
-        onTriggered: CaptureFlow.areaRequested(areaSoon.record, opts.sound, areaSoon.saveTo, areaSoon.timer)
+        onTriggered: CaptureFlow.areaRequested(areaSoon.record, opts.sound, areaSoon.saveTo, areaSoon.timer, opts.voice)
     }
     Process {
         id: pick
@@ -179,10 +180,10 @@ Scope {
         function plan(mode: int): string {
             const m = root.modes[mode];
             if (!m) return "no such mode";
-            return `${m.record ? "record" : "shot"} ${m.id} saveTo=${opts.saveTo} timer=${opts.timer} sound=${opts.sound} screen=${root.targetScreen?.name ?? ""} recording=${root.recording}`;
+            return `${m.record ? "record" : "shot"} ${m.id} saveTo=${opts.saveTo} timer=${opts.timer} sound=${opts.sound} voice=${opts.voice} screen=${root.targetScreen?.name ?? ""} recording=${root.recording}`;
         }
         function status(): string {
-            return JSON.stringify({ open: root.open, mode: root.sel, options: root.optionsOpen, recording: root.recording, saveTo: opts.saveTo, timer: opts.timer, sound: opts.sound, countdown: CaptureFlow.left });
+            return JSON.stringify({ open: root.open, mode: root.sel, options: root.optionsOpen, recording: root.recording, saveTo: opts.saveTo, timer: opts.timer, sound: opts.sound, voice: opts.voice, countdown: CaptureFlow.left });
         }
     }
     GlobalShortcut {
@@ -347,6 +348,14 @@ Scope {
                                 options: [{ label: Translation.tr("Off"), value: false }, { label: Translation.tr("System sound"), value: true }]
                                 currentValue: opts.sound
                                 onSelected: v => opts.sound = v
+                            }
+                            StyledText { text: Translation.tr("Record voice"); color: Appearance.colors.colOnLayer0; font.pixelSize: Appearance.font.pixelSize.smallie }
+                            SettingsSegmented {
+                                Layout.alignment: Qt.AlignRight
+                                Accessible.name: Translation.tr("Record voice")
+                                options: [{ label: Translation.tr("Off"), value: false }, { label: Translation.tr("Microphone"), value: true }]
+                                currentValue: opts.voice
+                                onSelected: v => opts.voice = v
                             }
                         }
                     }
