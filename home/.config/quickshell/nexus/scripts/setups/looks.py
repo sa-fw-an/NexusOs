@@ -47,6 +47,7 @@ PIXELS = 100_000_000
 FLAG = "flag"
 FONT = re.compile(r"[\w .+-]{0,60}", re.ASCII)
 SKINS = ("flat", "ink", "cookie")
+PLACES = ("bar", "dashboard", "dock", "desktop", "lock", "style")  # of services/setups/Mix.js
 CONFIG = {  # the configKeys of services/Setups.qml: a pair is a range
     "bar.vertical": FLAG, "bar.bottom": FLAG, "bar.cornerStyle": (0, 2), "bar.floatStyleShadow": FLAG, "bar.borderless": FLAG,
     "bar.showBackground": FLAG, "bar.autoHide.enable": FLAG,
@@ -167,6 +168,20 @@ def builtin():
     return found
 
 
+def clean_mix(mix, strict):
+    """The setup each place of the desktop comes from, or None."""
+    if mix is None:
+        return None
+    known = {"nexusos", *builtin()}
+    if not isinstance(mix, dict) or strict and set(mix) != set(PLACES):
+        if strict:
+            raise Refused("values")
+        return None
+    if strict and not all(isinstance(v, str) and v in known for v in mix.values()):
+        raise Refused("base")
+    return {p: mix[p] if isinstance(mix.get(p), str) and mix[p] in known else "nexusos" for p in PLACES}
+
+
 def styles():
     return {os.path.basename(f)[:-5] for f in glob.glob(glob.escape(SHELL) + "/scripts/colors/styles/*.json")}
 
@@ -177,7 +192,7 @@ def clean(d, strict=False, types=None):
         raise Refused("values")
     base, style = d.get("base", "nexusos"), d.get("style", "nexusos")
     if strict:
-        if set(d) - {"format", "name", "base", "style", "styleOverrides", "config", "widgets", "wallpaper"}:
+        if set(d) - {"format", "name", "base", "mix", "style", "styleOverrides", "config", "widgets", "wallpaper"}:
             raise Refused("values")
         if not isinstance(base, str) or not isinstance(style, str):
             raise Refused("values")
@@ -188,8 +203,9 @@ def clean(d, strict=False, types=None):
     else:
         base = base if isinstance(base, str) and re.fullmatch(r"[a-z0-9-]{1,60}", base) else "nexusos"
         style = style if isinstance(style, str) and style in styles() else "nexusos"
+    mix = clean_mix(d.get("mix"), strict)
     return {
-        "name": clean_name(d.get("name"), strict), "base": base, "style": style,
+        "name": clean_name(d.get("name"), strict), "base": base, **({"mix": mix} if mix else {}), "style": style,
         "styleOverrides": pick(d.get("styleOverrides", {}), STYLE, strict),
         "config": pick(d.get("config", {}), CONFIG, strict),
         "widgets": clean_widgets(d.get("widgets", []), types, strict),
@@ -478,7 +494,7 @@ def export(ident, to, plain, with_wallpaper):
         files[name], d["wallpaper"] = data, {"file": name}
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for name, data in {"setup.json": as_json({"format": 1, **d}), **files}.items():
+        for name, data in {"setup.json": as_json({"format": 2 if "mix" in d else 1, **d}), **files}.items():
             info = zipfile.ZipInfo(name)  # without the time and the user's file modes
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = (stat.S_IFREG | 0o644) << 16
@@ -546,7 +562,7 @@ def bring(path, types):
         raise Refused("broken")
     if not isinstance(d, dict) or isinstance(d.get("format"), bool) or not isinstance(d.get("format"), int):
         raise Refused("kind")
-    if d["format"] != 1:
+    if d["format"] not in (1, 2):  # 2 has a mix, which 1.0.5 and older do not know
         raise Refused("newer")
     out, keep = clean(d, True, types), {}
     packed = next((n for n in files if n.startswith("wallpaper")), None)

@@ -28,7 +28,7 @@ SettingsPage {
         }
         CfgSegmented {
             title: Translation.tr("Style")
-            readonly property bool used: !page.ownBar || (Setups.data.folder ?? Setups.current) === "shapes"
+            readonly property bool used: !page.ownBar || Setups.mix.bar === "shapes"
             enabled: used
             subtitle: used ? "" : Translation.tr("The bar of this setup doesn't use this.")
             path: "bar.cornerStyle"

@@ -2,6 +2,7 @@
 // (families/nihil/dock/NihilDock.qml): a small sheet of glass with the apps, and the key to all of them at its end.
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs
 import qs.services
@@ -27,7 +28,6 @@ Scope {
                 dock: dock
                 full: dock.full
                 WlrLayershell.namespace: "nexus-setup-dock-blur"
-                shift: 62 // the bar at the left
                 Item {
                     id: dock
                     readonly property int places: appList.keys.length + 1
@@ -62,7 +62,7 @@ Scope {
                                 }
                             }
                             Rectangle { width: 1; height: dock.icon * 0.55; y: (dock.icon - height) / 2; color: Look.fillHover }
-                            Slot { name: Translation.tr("Apps"); onUsed: Desk.flip(win.screen?.name ?? "", "apps"); Icon { anchors.centerIn: parent; text: "apps"; size: dock.icon * 0.5 } }
+                            Slot { name: Translation.tr("Apps"); onUsed: Desk.used ? Desk.flip(win.screen?.name ?? "", "apps") : Hyprland.dispatch('hl.dsp.global("spotlight:apps")'); Icon { anchors.centerIn: parent; text: "apps"; size: dock.icon * 0.5 } }
                         }
                     }
                 }

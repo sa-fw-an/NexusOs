@@ -30,7 +30,7 @@ Scope {
     }
     LazyLoader {
         id: board
-        readonly property bool here: root.onBar(Dashboard.screenName) // elsewhere it has a place of its own
+        readonly property bool here: !Setups.has("dashboard") && root.onBar(Dashboard.screenName) // elsewhere it has a place of its own
         readonly property bool now: here && Dashboard.mapped
         activeAsync: here && Dashboard.built
         onNowChanged: if (now) active = true

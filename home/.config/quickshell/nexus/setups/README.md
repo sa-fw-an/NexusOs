@@ -51,6 +51,11 @@ They are in `~/.config/nexusos/setups/my-<name>/`: `setup.json`, `preview.webp` 
 All the rest (`parts`, `barPlaces`, `faces`, `widgetTypes`, `glass` and any key added later) is read from the base, so it is never copied. If the base
 is gone, the usual panels and widget styles are used.
 
+A mix also has `mix`: the setup each place comes from (`bar`, `dashboard`, `dock`, `desktop`, `lock`, `style`). `services/setups/Mix.js` makes a setup of it;
+a bar that also draws the panels (`osd` in its `parts`) brings its own Dashboard. So a part never takes for granted that the rest of its setup is there.
+
+    qs -c nexus ipc call setups mix | take <place> <id> | dropMix
+
 A shared setup (`.nexus-setup`) is a zip file with the same files. `scripts/setups/looks.py` writes and reads them and accepts values only:
 a new key in `configKeys`, or a new style token, also needs a line with its type and range there.
 

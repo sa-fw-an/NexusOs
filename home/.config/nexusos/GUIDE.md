@@ -425,6 +425,8 @@ A setup changes the bar, the panels, the desktop and the lock screen together. P
 | Terminal <!-- setup: Terminal --> | A line of text at the top and a board of panes, all in one typeface. |
 | Fluid <!-- setup: Fluid --> | A thin frame around the screen; every panel flows out of its edges. |
 
+**Mix your own:** *Mix…* in **Settings › Theme & colours** takes each part from the setup you like best: the bar from one, the Dock, the Dashboard, the widgets, the lock screen and the style from others. You see every choice on the desktop at once. *Save…* gives it a name, *Go back* returns to what you had. The bar of Fluid brings its own Dashboard.
+
 You can save your own changes as a new setup, share it as a file, or put a setup back as it came.
 
 ### Colours, light and dark <!-- try: darklight, theme -->

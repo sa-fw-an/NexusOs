@@ -636,7 +636,7 @@ Item { // Bar content region
     readonly property bool dashHere: Dashboard.open && Dashboard.screenName === (root.screen?.name ?? "")
     LazyLoader {
         id: dashLoader
-        readonly property bool here: Dashboard.screenName === (root.screen?.name ?? "")
+        readonly property bool here: Dashboard.screenName === (root.screen?.name ?? "") && !Setups.has("dashboard")
         readonly property bool wantedNow: here && Dashboard.mapped
         activeAsync: here && Dashboard.built // built in the background, in small steps, and kept
         onWantedNowChanged: if (wantedNow) active = true // opened before that was done: finish it now

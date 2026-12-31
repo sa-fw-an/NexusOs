@@ -38,11 +38,11 @@ Scope {
     // The current setup's own panels (services/Setups.qml). One named bar, dock, dashboard, notifications, osd or media
     // stands in for the usual one; any other name is an addition.
     Instantiator {
-        model: Setups.parts
-        delegate: LazyLoader {
-            required property var modelData
-            active: Config.ready && GlobalStates.desktopGateOpen
-            source: modelData.url
+        model: Setups.partNames
+        delegate: LazyLoader { // each on its own: a mix changes one part and the others stay as they are
+            required property string modelData
+            readonly property string file: Config.ready && GlobalStates.desktopGateOpen ? Setups.part(modelData) : ""
+            onFileChanged: { active = false; if (file !== "") { source = file; active = true; } }
         }
     }
     PanelLoader { extraCondition: !Config.options.bar.vertical && !Setups.has("bar"); component: Bar {} }

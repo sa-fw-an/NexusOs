@@ -2,6 +2,10 @@
 
 `./install.sh update` installs the newest version, `./install.sh back` returns to the one before.
 
+## Unreleased
+
+- **Mix your own setup:** take the bar, Dashboard, Dock, widgets, lock screen and style from different setups, see it at once, and save it under your own name (Settings › Theme & colours).
+
 ## 1.0.5 (31 December 2026)
 
 **New**

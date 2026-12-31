@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
+import qs
 import qs.services
 import qs.modules.common
 import qs.modules.ii.dock
@@ -12,7 +13,8 @@ PanelWindow {
     required property DockApps apps
     required property Item dock             // what is drawn, at the lower edge
     required property real full             // its height when it is out
-    property real shift: 0                  // how much wider the screen counts: a bar at the left moves the middle
+    // how much wider the screen counts: a bar at the left or right moves the middle
+    readonly property real shift: ({ left: 1, right: -1 })[GlobalStates.barOpen ? Setups.barPlace : ""] * Appearance.sizes.verticalBarWidth || 0
     readonly property int workspace: Hyprland.monitorFor(screen)?.activeWorkspace?.id ?? -1
     readonly property var windows: HyprlandData.windowList.filter(w => w.workspace?.id === win.workspace && !w.hidden)
     readonly property real top: (screen?.height ?? 1080) - win.full

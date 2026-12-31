@@ -42,6 +42,7 @@ SettingsRow {
         if (name === "" || Setups.busy) return;
         nameDialog.close();
         if (root.setup) Setups.rename(root.setup.id, name); else Setups.keep(name);
+        mixDialog.close();
     }
 
     readonly property Timer _quiet: Timer { id: quiet; interval: 8000; onTriggered: { root.note = ""; root.bad = false; } }
@@ -71,6 +72,14 @@ SettingsRow {
         onAccepted: path => shareDialog.folder = path
     }
 
+    readonly property MixDialog _mix: MixDialog { id: mixDialog; onKept: root.askName(null) }
+
+    SettingsButton {
+        label: Translation.tr("Mix…")
+        enabled: !Setups.busy
+        onClicked: mixDialog.open()
+        StyledToolTip { text: Translation.tr("Take each part of the desktop from another setup") }
+    }
     SettingsButton {
         label: Translation.tr("Import…")
         enabled: !Setups.busy

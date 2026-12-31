@@ -71,7 +71,7 @@ Scope {
 
                 LazyLoader {
                     id: dash
-                    readonly property bool here: Dashboard.screenName === win.screenName
+                    readonly property bool here: !Setups.has("dashboard") && Dashboard.screenName === win.screenName
                     readonly property bool wantedNow: here && Dashboard.mapped
                     activeAsync: here && Dashboard.built
                     onWantedNowChanged: if (wantedNow) active = true

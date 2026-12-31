@@ -35,7 +35,7 @@ Scope {
     GlobalShortcut { name: "barClose"; description: "Closes bar on press"; onPressed: GlobalStates.setBar(false, "user") }
     LazyLoader {
         id: board
-        readonly property bool here: GlobalStates.barOpen && Screens.hasBar(Dashboard.screenName) // elsewhere it has a place of its own
+        readonly property bool here: !Setups.has("dashboard") && GlobalStates.barOpen && Screens.hasBar(Dashboard.screenName) // elsewhere it has a place of its own
         readonly property bool now: here && Dashboard.mapped
         activeAsync: here && Dashboard.built
         onNowChanged: if (now) active = true

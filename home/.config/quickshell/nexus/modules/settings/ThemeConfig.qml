@@ -202,7 +202,7 @@ SettingsPage {
             title: Setups.active ? Setups.data.name ?? "" : "NexusOS"
             subtitle: Setups.active ? (Setups.data.about ?? "") : Translation.tr("The standard desktop")
             SettingsButton {
-                visible: Setups.active
+                visible: Setups.active && !Setups.data.draft
                 label: Translation.tr("Reset")
                 Accessible.description: tip
                 readonly property string tip: Setups.data.own ? Translation.tr("Put this setup back as it was saved") : Translation.tr("Put this setup back as it came")

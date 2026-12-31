@@ -7,6 +7,7 @@ import qs
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.store
+import "setups/Mix.js" as Mix
 
 // Complete desktop setups: bar, dock, dashboard, widgets, style and wallpaper together. One folder each in setups/<id>/
 // (setups/README.md has the format). "nexusos" is the desktop without a setup. Leaving a setup keeps what was changed
@@ -18,7 +19,7 @@ Singleton {
     readonly property string base: "nexusos"
     property var builtin: [] // every setup's setup.json, in the order of setups/list.json
     property var mine: []    // the user's own, by name
-    readonly property var list: builtin.concat(mine.map(root.whole))
+    readonly property var list: builtin.concat(mine.map(root.whole), root.draft ? [root.asDraft(root.draft)] : [])
     property string current: base
     property var saved: ({})
     readonly property var data: list.find(s => s.id === current) ?? ({ id: base })
@@ -27,9 +28,8 @@ Singleton {
     // ---- what the current setup brings. File names are relative to its folder.
     function url(file: string): string { return file ? Qt.resolvedUrl(`${Quickshell.shellPath("setups")}/${root.data.folder ?? root.current}/${file}`) : ""; }
     function has(part: string): bool { return (root.data.parts?.[part] ?? "") !== "" || root.leaving.includes(part); }
-    // as text first: a new list with the same content must not build the panels again
-    readonly property string partList: JSON.stringify(switching ? [] : Object.keys(data.parts ?? {}).filter(k => k !== "scene").map(k => ({ name: k, url: root.url(data.parts[k]) })))
-    readonly property var parts: JSON.parse(partList)
+    readonly property var partNames: root.builtin.reduce((all, s) => all.concat(Object.keys(s.parts ?? {}).filter(k => k !== "scene" && !all.includes(k))), [])
+    function part(name: string): string { return root.switching || root.leaving.includes(name) ? "" : root.url(root.data.parts?.[name] ?? ""); }
     readonly property string scene: root.url(data.parts?.scene ?? "") // drawn on the wallpaper, under the clock and the widgets (Background.qml)
     readonly property string lockFace: root.url(data.lock ?? "") // drawn over the lock screen (modules/ii/lock/LockFaceHost.qml)
     readonly property string typeList: JSON.stringify(data.widgetTypes ?? [])
@@ -123,7 +123,7 @@ Singleton {
     }
     // the old panels go before the new ones come: an IPC target or a shortcut belongs to whoever has it first
     property bool switching: false
-    property var leaving: [] // parts of the setup that is going
+    property var leaving: [] // parts of the setup that is going, or the ones a mix changes
     Timer { id: settled; interval: 80; onTriggered: { root.switching = false; root.leaving = []; } }
     property string asked: "" // the last click counts: the first of two may get its turn after the second (MaterialThemeLoader.wipeRun)
     function apply(id: string): string {
@@ -149,10 +149,8 @@ Singleton {
         // the base's values first, then the setup's own, then what the user changed in it
         const values = Object.assign({}, home?.config ?? {}, s?.config ?? {}, was?.config ?? {});
         for (const k of root.configKeys) root.write(k, values[k]);
-        Config.options.background.widgets.instances = was?.widgets ?? (s?.widgets ?? []).map((w, i) => Object.assign({ uid: `${w.type}-${id}${i}`, size: "m", skin: "", refW: 1920, refH: 1080 }, w));
-        const st = was?.style ?? { id: s?.style ?? root.base, overrides: s?.styleOverrides ?? {} };
-        Appearance.style.setStyle(st.id);
-        for (const k in st.overrides ?? {}) Appearance.style.setOverride(k, st.overrides[k]);
+        Config.options.background.widgets.instances = was?.widgets ?? root.widgetsOf(s);
+        root.wear(was?.style ?? { id: s?.style ?? root.base, overrides: s?.styleOverrides });
         const wall = was?.wallpaper || root.wallpaperOf(s);
         const wanted = wall !== "" && (wall !== Config.options.background.wallpaperPath || root.wallComing !== "");
         root.stopWall();
@@ -160,6 +158,13 @@ Singleton {
         if (wanted) wallLater.start(wall, s);
         root.save();
         root.switched();
+    }
+    function widgetsOf(s: var): var { // where a setup puts them
+        return (s?.widgets ?? []).map((w, i) => Object.assign({ uid: `${w.type}-${s.id}${i}`, size: "m", skin: "", refW: 1920, refH: 1080 }, w));
+    }
+    function wear(style: var): void {
+        Appearance.style.setStyle(style.id);
+        for (const k in style.overrides ?? {}) Appearance.style.setOverride(k, style.overrides[k]);
     }
     function wallpaperOf(s: var): string {
         const w = s?.wallpaper;
@@ -200,7 +205,7 @@ Singleton {
         }
     }
     function reset(): string { // the current setup as it came
-        if (!root.active) return "nothing to reset";
+        if (!root.active || root.data.draft) return "nothing to reset";
         const id = root.current;
         root.change(root.base);
         root.saved = Object.assign({}, root.saved, { [id]: undefined });
@@ -218,17 +223,18 @@ Singleton {
 
     // an own setup with everything it takes from the one it was made from
     function whole(m: var): var {
-        const b = root.builtin.find(s => s.id === m.base);
-        return Object.assign({}, b ?? {}, m, { own: true, folder: b?.id ?? root.base, config: Object.assign({}, b?.config ?? {}, m.config ?? {}), wallpaper: m.wallpaper,
-            about: b ? Translation.tr("Made from %1.").arg(b.name) : m.base === root.base ? Translation.tr("Made from the standard desktop.")
+        const b = m.mix ? Mix.whole(m.mix, root.builtin) : root.builtin.find(s => s.id === m.base);
+        return Object.assign({}, b ?? {}, m, { own: true, folder: b?.id ?? root.base, // a mix names its files from there
+             config: Object.assign({}, b?.config ?? {}, m.config ?? {}), wallpaper: m.wallpaper,
+            about: m.mix ? root.mixedFrom(m.mix) : b ? Translation.tr("Made from %1.").arg(b.name) : m.base === root.base ? Translation.tr("Made from the standard desktop.")
                 : Translation.tr("The setup it was made from is no longer here. It uses the standard bar and widgets.") });
     }
     function isVideo(path: string): bool { return /\.(mp4|webm|mkv|avi|mov)$/i.test(path); }
-    function picture(s: var): string { // the standard desktop is shown by its wallpaper
+    function picture(s: var): string { // the standard desktop and an unsaved mix are shown by their wallpaper
         if (s?.own) return s.stamp ? `${FileUtils.fileUrl(`${root.ownDir}/${s.id}/preview.webp`)}?${s.stamp}` : root.sparePicture(s);
-        if (s?.id !== root.base) return root.sparePicture(s);
-        const bg = Config.options.background, wall = root.active ? root.saved[root.base]?.wallpaper ?? "" : bg.wallpaperPath;
-        return !root.isVideo(wall) ? FileUtils.fileUrl(wall) || root.sparePicture(s) : !root.active && bg.thumbnailPath ? FileUtils.fileUrl(bg.thumbnailPath) : root.sparePicture(s);
+        if (s?.id !== root.base && !s?.draft) return root.sparePicture(s);
+        const bg = Config.options.background, here = s.id === root.current, wall = here ? bg.wallpaperPath : root.saved[s.id]?.wallpaper ?? "";
+        return !root.isVideo(wall) ? FileUtils.fileUrl(wall) || root.sparePicture(s) : here && bg.thumbnailPath ? FileUtils.fileUrl(bg.thumbnailPath) : root.sparePicture(s);
     }
     function sparePicture(s: var): string { return FileUtils.fileUrl(Quickshell.shellPath(`setups/${s?.folder ?? s?.id ?? root.base}/preview.webp`)); }
 
@@ -285,8 +291,53 @@ Singleton {
     }
     function now(name: string): var { // the desktop as it is, for setup.json
         const c = root.snapshot(), known = root.builtin.find(s => s.wallpaper?.file && root.wallpaperOf(s) === c.wallpaper)?.wallpaper;
-        return { name: name, base: root.active ? root.data.own ? root.data.base : root.current : root.base, style: c.style.id, styleOverrides: c.style.overrides, config: c.config,
+        const mix = root.data.mix;
+        return { name: name, base: mix ? root.base : root.active ? root.data.own ? root.data.base : root.current : root.base, mix: mix, style: c.style.id, styleOverrides: c.style.overrides, config: c.config,
             widgets: c.widgets, wallpaper: known ?? (c.wallpaper ? { path: c.wallpaper } : null) };
+    }
+    // ---- a mix: every place of the desktop from the setup one likes best (services/setups/Mix.js). Until it is saved it is a
+    // draft, a setup of its own in the list, on the screen at once and kept over a restart.
+    readonly property string draftId: "mix"
+    property var draft: null // { mix, from: the setup it began as }
+    readonly property var mix: Mix.of(root.active ? root.data : null, root.builtin, root.base) // where each place comes from now
+    readonly property bool framed: Mix.framed(root.builtin.find(s => s.id === root.mix.bar)) // this bar draws the Dashboard too
+    function mixChoices(place: string): var { return [root.base].concat(Mix.choices(place, root.builtin)); }
+    function nameOf(id: string): string { return id === root.base ? "NexusOS" : root.list.find(s => s.id === id)?.name ?? id; }
+    function mixedFrom(mix: var): string {
+        const names = Mix.names(mix, root.builtin, root.base);
+        return names.length > 0 ? Translation.tr("Mixed from %1.").arg(names.join(", ")) : Translation.tr("Made from the standard desktop.");
+    }
+    function asDraft(d: var): var {
+        return Object.assign(Mix.whole(d.mix, root.builtin), { id: root.draftId, name: Translation.tr("Your mix"), about: root.mixedFrom(d.mix), mix: d.mix, folder: root.base, draft: true });
+    }
+    function take(place: string, id: string): string {
+        if (!Mix.PLACES.includes(place)) return `unknown place: ${place}`;
+        if (!root.mixChoices(place).includes(id)) return `nothing for ${place} in: ${id}`;
+        if (root.busy || root.switching) return "busy";
+        if (root.mix[place] === id) return "ok";
+        const mix = Object.assign({}, root.mix, { [place]: id }), was = Mix.whole(root.mix, root.builtin);
+        if (root.current !== root.draftId) root.saved = Object.assign({}, root.saved, { [root.current]: root.snapshot(), [root.draftId]: undefined });
+        const from = root.current !== root.draftId ? root.current : root.draft.from;
+        root.leaving = root.leaving.concat(Mix.changed(was, Mix.whole(mix, root.builtin)));
+        settled.restart();
+        root.draft = { mix: mix, from: from };
+        root.current = root.draftId;
+        // the values that go with the place, as when that setup is chosen for the first time
+        const s = root.builtin.find(q => q.id === id), home = root.saved[root.base], keys = Mix.KEYS[place];
+        const values = Object.assign({}, home?.config ?? {}, s?.config ?? {});
+        if (keys) for (const k of root.configKeys) if (keys.test(k)) root.write(k, values[k]);
+        if (place === "desktop") Config.options.background.widgets.instances = s ? root.widgetsOf(s) : JSON.parse(JSON.stringify(home?.widgets ?? []));
+        if (place === "style") root.wear(s ? { id: s.style, overrides: s.styleOverrides } : home?.style ?? { id: root.base });
+        root.save();
+        root.switched();
+        return "ok";
+    }
+    function dropDraft(): void {
+        const from = root.draft?.from ?? root.base;
+        if (root.current === root.draftId) root.change(root.list.some(s => s.id === from) ? from : root.base);
+        root.draft = null;
+        root.forget(root.draftId);
+        root.save();
     }
     function forget(id: string): void { root.saved = Object.assign({}, root.saved, { [id]: undefined }); }
 
@@ -294,18 +345,25 @@ Singleton {
     function keep(name: string): string {
         return root.ask(["save", JSON.stringify(root.now(name))], id => { root.back(id); root.refresh(() => {
             if (!root.list.some(s => s.id === id)) return;
-            root.saved = Object.assign({}, root.saved, { [root.current]: root.snapshot(), [id]: undefined });
-            root.current = id;
+            root.saved = Object.assign({}, root.saved, { [root.current]: root.current === root.draftId ? undefined : root.snapshot(), [id]: undefined });
+            root.current = id; // the same files as the draft: nothing is built again
+            root.draft = null;
             root.save();
             const own = root.wallpaperOf(root.data), bg = Config.options.background; // it got a copy of a wallpaper that another own setup brought
             if (own.startsWith(root.ownDir + "/") && own !== bg.wallpaperPath) bg.wallpaperPath = own;
             root.shoot(id, Translation.tr("Saved."));
         }); });
     }
-    function update(): string { // the current one, from the desktop as it is
-        const id = root.current;
-        if (!root.data.own) return "not your own setup";
-        return root.ask(["save", JSON.stringify(root.now(root.data.name)), id], () => { root.forget(id); root.save(); root.shoot(id, Translation.tr("Updated.")); });
+    readonly property var updates: root.data.draft ? root.mine.find(s => s.id === root.draft.from) ?? null : root.data.own ? root.data : null
+    function update(): string { // the current one, or the one a mix began as, from the desktop as it is
+        const s = root.updates;
+        if (!s) return "not your own setup";
+        return root.ask(["save", JSON.stringify(root.now(s.name)), s.id], () => root.refresh(() => {
+            if (root.current === root.draftId) { root.current = s.id; root.draft = null; }
+            root.saved = Object.assign({}, root.saved, { [s.id]: undefined, [root.draftId]: undefined });
+            root.save();
+            root.shoot(s.id, Translation.tr("Updated."));
+        }));
     }
     function shoot(id: string, text: string): string {
         const bg = Config.options.background;
@@ -360,7 +418,7 @@ Singleton {
         check: text => { try { const s = JSON.parse(text); return root.isObject(s) && root.isObject(s.saved ?? {}); } catch (e) { return false; } }
     }
     property var others: ({}) // keys of another version stay in the file
-    function save(): void { stateFile.setText(JSON.stringify(Object.assign({}, root.others, { current: root.current, coming: root.wallComing || undefined, saved: root.saved })) + "\n"); }
+    function save(): void { stateFile.setText(JSON.stringify(Object.assign({}, root.others, { current: root.current, coming: root.wallComing || undefined, draft: root.draft ?? undefined, saved: root.saved })) + "\n"); }
     Component.onCompleted: {
         const dir = Quickshell.shellPath("setups"), found = [];
         let ids = [];
@@ -378,6 +436,7 @@ Singleton {
             const kept = {};
             for (const id in s.saved ?? {}) if (root.isObject(s.saved[id])) kept[id] = s.saved[id];
             root.saved = kept;
+            if (root.isObject(s.draft?.mix)) root.draft = { mix: s.draft.mix, from: String(s.draft.from ?? root.base) };
             if (/^my-[a-z0-9-]+$/.test(s.current ?? "")) { // the others follow with refresh()
                 const t = root.readNow(`${root.ownDir}/${s.current}/setup.json`);
                 try { if (t !== "") root.mine = [Object.assign(JSON.parse(t), { id: s.current })]; } catch (e) { console.warn("[Setups]", s.current, e); }
@@ -397,6 +456,9 @@ Singleton {
         function current(): string { return root.current; }
         function apply(id: string): string { return root.apply(id); }
         function reset(): string { return root.reset(); }
+        function mix(): string { return JSON.stringify(root.mix); }
+        function take(place: string, id: string): string { return root.take(place, id); }
+        function dropMix(): void { root.dropDraft(); }
         function toggle(): void { GlobalStates.setupSwitcherOpen = !GlobalStates.setupSwitcherOpen; }
         function save(name: string): string { return root.keep(name); }
         function update(): string { return root.update(); }

@@ -81,7 +81,7 @@ Scope {
                 readonly property real wide: Math.min(1000, (win.screen?.width ?? 1920) - 110)
                 readonly property real tall: Math.min(640, (win.screen?.height ?? 1080) - 80)
                 readonly property real side: 196
-                x: 72
+                x: Setups.barPlace === "left" ? 72 : 12
                 anchors.verticalCenter: parent.verticalCenter
                 width: wide
                 height: tall
