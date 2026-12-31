@@ -125,6 +125,8 @@ SettingsPage {
         }
         SettingsRow {
             title: Translation.tr("Add input source…")
+            subtitle: enabled ? "" : Translation.tr("Four are the most a keyboard can switch between.")
+            enabled: page.sources.length < 4 // xkb drops the fifth
             clickable: true
             showChevron: true
             onClicked: addSourceDialog.open()

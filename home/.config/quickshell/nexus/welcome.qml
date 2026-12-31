@@ -66,7 +66,7 @@ ApplicationWindow {
     minimumWidth: 640
     minimumHeight: 520
     width: 760
-    height: 600
+    height: 680 // the longest step (keys, with a touchpad) without scrolling
     color: Appearance.m3colors.m3surfaceContainerLow
 
     // a city that was just typed is saved: a click on a button does not take the keys from the field
@@ -99,31 +99,58 @@ ApplicationWindow {
         Quickshell.execDetached(["bash", "-c", `'${Directories.wallpaperSwitchScriptPath}' ${args}`]);
     }
 
+    function goOn() {
+        root.leaveField();
+        if (root.step < root.stepCount - 1) root.step++;
+        else { root.finished = true; root.close(); }
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 32
         spacing: Appearance.spacing.xl
+        focus: true
+        Keys.onPressed: event => { // what no control took: the arrows scroll a long page, Enter with nothing chosen is the main button
+            const way = { [Qt.Key_Down]: 60, [Qt.Key_Up]: -60, [Qt.Key_PageDown]: stepView.height, [Qt.Key_PageUp]: -stepView.height }[event.key];
+            if (way && stepView.interactive) {
+                stepView.contentY = Math.max(0, Math.min(stepView.contentY + way, stepView.contentHeight - stepView.height));
+                event.accepted = true;
+                return;
+            }
+            if ((event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) || event.isAutoRepeat) return;
+            if (root.activeFocusItem instanceof TextInput || root.activeFocusItem?.activeFocusOnTab) return;
+            root.goOn();
+            event.accepted = true;
+        }
 
         // ---------------------------------------------------------------- step content
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            Loader {
-                id: stepLoader
+            StyledFlickable { // small window or long words: scrolls instead of running over the buttons
+                id: stepView
                 anchors.fill: parent
-                sourceComponent: root.shown
-                opacity: 1
-                onSourceComponentChanged: fadeIn.restart()
-                NumberAnimation {
-                    id: fadeIn
-                    target: stepLoader
-                    property: "opacity"
-                    from: 0
-                    to: 1
-                    duration: Appearance.animation.motion.effect(Appearance.animation.motion.defaultEffects)
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Appearance.animationCurves.expressiveEffects
+                clip: contentHeight > height
+                contentHeight: Math.max(height, stepLoader.item?.implicitHeight ?? 0)
+                interactive: contentHeight > height
+                Loader {
+                    id: stepLoader
+                    width: stepView.width
+                    height: stepView.contentHeight
+                    sourceComponent: root.shown
+                    opacity: 1
+                    onSourceComponentChanged: { stepView.atOnce = true; stepView.contentY = 0; stepView.atOnce = false; fadeIn.restart(); }
+                    NumberAnimation {
+                        id: fadeIn
+                        target: stepLoader
+                        property: "opacity"
+                        from: 0
+                        to: 1
+                        duration: Appearance.animation.motion.effect(Appearance.animation.motion.defaultEffects)
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Appearance.animationCurves.expressiveEffects
+                    }
                 }
             }
         }
@@ -159,7 +186,7 @@ ApplicationWindow {
                     label: Translation.tr("Back")
                     opacity: root.step > 0 ? 1 : 0
                     enabled: root.step > 0
-                    onClicked: { root.leaveField(); root.step--; }
+                    onClicked: { root.leaveField(); root.step--; if (root.step === 0) next.forceActiveFocus(); } // this button is off there and would drop the keys
                 }
                 Item { Layout.fillWidth: true }
                 SettingsButton {
@@ -172,11 +199,7 @@ ApplicationWindow {
                     id: next
                     label: root.step === root.stepCount - 1 ? Translation.tr("Get started") : Translation.tr("Continue")
                     suggested: true
-                    onClicked: {
-                        root.leaveField();
-                        if (root.step < root.stepCount - 1) root.step++;
-                        else { root.finished = true; root.close(); }
-                    }
+                    onClicked: root.goOn()
                 }
             }
         }
@@ -381,10 +404,10 @@ ApplicationWindow {
                 }
                 SettingsSliderRow {
                     title: Translation.tr("Scroll speed")
-                    from: 0.1; to: 1.5; defaultValue: 1
+                    from: 0.1; to: 1.5; defaultValue: 0.5
                     fromLabel: Translation.tr("Slower"); toLabel: Translation.tr("Faster")
                     formatValue: v => `${Math.round(v * 100)}%`
-                    value: root.hs.value("input.touchpad.scroll_factor", 1)
+                    value: root.hs.value("input.touchpad.scroll_factor", 0.5)
                     onMoved: v => root.hs.set("input.touchpad.scroll_factor", Math.round(v * 100) / 100)
                 }
             }

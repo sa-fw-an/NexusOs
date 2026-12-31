@@ -71,7 +71,7 @@ SettingsPage {
         command: ["bash", "-c",
             `hyprctl eval 'if NXD then NXD.status("${page.statusFile}") end' >/dev/null 2>&1
              printf '{"monitors":'; hyprctl monitors all -j
-             printf ',"status":'; cat "${page.statusFile}" 2>/dev/null || printf 'null'
+             s=$(jq -c . "${page.statusFile}" 2>/dev/null); printf ',"status":%s' "\${s:-null}" # empty or half written: the displays are still read
              printf ',"saved":'; "$HOME/.local/bin/nexus-lua-state" read "${page.uiFile}"
              printf '}'`]
         onAnswered: text => {
@@ -116,6 +116,7 @@ SettingsPage {
         interval: 1200 // after custom/displays.lua has placed the new display
         onTriggered: page.refresh()
     }
+    Process { id: brightSet }
     Process {
         id: brightProc
         command: ["brightnessctl", "-m", "-c", "backlight"]
@@ -1059,7 +1060,8 @@ SettingsPage {
                     return;
                 }
                 page.brightness = v;
-                Quickshell.execDetached(["brightnessctl", "-q", "-c", "backlight", "set", `${Math.round(v * 100)}%`]);
+                brightSet.command = ["brightnessctl", "-q", "-c", "backlight", "set", `${Math.round(v * 100)}%`];
+                brightSet.running = true; // while it runs: once more afterwards, with the newest value
             }
         }
     }

@@ -24,6 +24,7 @@ SettingsPage {
     property var pendingAur: []
     property bool checking: false
     property string checkError: ""
+    property string aurError: ""
     property string backend: "arch"     // nexus-pkg backend: "arch" | "ubuntu"
     property string lastUpgrade: ""     // from the package manager's log
     property bool rebootNeeded: false   // running kernel's modules are gone (kernel upgraded)
@@ -89,8 +90,9 @@ SettingsPage {
         if (page.checking) return;
         page.checking = true;
         page.checkError = "";
+        page.aurError = "";
         const withAur = page.aur;
-        runner.run(["bash", "-c", 'P="$HOME/.local/bin/nexus-pkg"; "$P" updates; rc=$?; echo "@@rc=$rc"; if [ "$1" = 1 ]; then echo "@@aur"; "$P" updates-aur; fi; exit 0', "x", page.aur ? "1" : "0"],
+        runner.run(["bash", "-c", 'P="$HOME/.local/bin/nexus-pkg"; "$P" updates; rc=$?; echo "@@rc=$rc"; if [ "$1" = 1 ]; then echo "@@aur"; "$P" updates-aur || [ $? = 2 ] || echo "@@aurbad"; fi; exit 0', "x", page.aur ? "1" : "0"],
             (code, out) => {
                 const lines = out.split("\n");
                 const rcLine = lines.find(l => l.startsWith("@@rc=")) ?? "@@rc=1";
@@ -107,7 +109,8 @@ SettingsPage {
                 }
                 page.pending = repo;
                 Updates.setCount(repo.length); // the bar, the notice and this page agree
-                page.pendingAur = aurList;
+                if (!aurList.includes("@@aurbad")) page.pendingAur = aurList;
+                else page.aurError = Translation.tr("The AUR did not answer. Updates of its packages may be missing here."); // the last list stays
                 page.lastCheck = Date.now();
                 page.save();
                 page.readStatus();
@@ -164,12 +167,12 @@ SettingsPage {
     function when(ms) {
         if (!ms) return Translation.tr("never");
         const d = new Date(ms);
-        const t = Qt.formatTime(d, Config.options?.time?.format ?? "hh:mm");
+        const t = Qt.locale().toString(d, Config.options?.time?.format ?? "hh:mm");
         const y = new Date(); y.setDate(y.getDate() - 1);
         if (d.toDateString() === y.toDateString()) return Translation.tr("yesterday %1").arg(t);
         const sameDay = d.toDateString() === new Date().toDateString();
         return sameDay ? Translation.tr("today %1").arg(t)
-            : Qt.formatDateTime(d, `${Config.options?.time?.dateFormat ?? "ddd, dd/MM"} ${Config.options?.time?.format ?? "hh:mm"}`);
+            : Qt.locale().toString(d, `${Config.options?.time?.dateFormat ?? "ddd, dd/MM"} ${Config.options?.time?.format ?? "hh:mm"}`);
     }
 
     // ---------------------------------------------------------------- status
@@ -179,7 +182,7 @@ SettingsPage {
             MaterialShapeWrappedMaterialSymbol {
                 id: statusIcon
                 shape: MaterialShape.Shape.Cookie9Sided
-                text: page.checking || page.updating ? "sync" : page.total > 0 ? "system_update" : "check"
+                text: page.checking || page.updating ? "sync" : page.updateState === "failed" || page.checkError ? "priority_high" : page.total > 0 ? "system_update" : "check"
                 iconSize: 24
                 padding: Appearance.spacing.m
                 color: page.total > 0 ? Appearance.colors.colPrimaryContainer : Appearance.colors.colSecondaryContainer
@@ -202,6 +205,7 @@ SettingsPage {
                         : page.updateState === "failed" ? Translation.tr("The update did not finish")
                         : page.updateState === "partial" ? Translation.tr("The update is installed, but not everything was rebuilt")
                         : page.checkError ? page.checkError
+                        : page.total === 0 && page.aurError ? page.aurError
                         : page.total === 0 ? Translation.tr("Your system is up to date")
                         : page.total === 1 ? Translation.tr("1 update available") : Translation.tr("%1 updates available").arg(page.total)
                     wrapMode: Text.Wrap // the reason why a check failed is a sentence
@@ -215,7 +219,7 @@ SettingsPage {
                     text: page.updating ? page.updateText + ". " + Translation.tr("You can go on working. Do not switch the computer off.")
                         : page.updateState === "failed" || page.updateState === "partial" ? page.updateText
                         : page.updateState === "cancelled" ? Translation.tr("Nothing was changed: the password was not given.")
-                        : Translation.tr("Last checked %1").arg(page.when(page.lastCheck)).replace(/ /g, "\u00a0") + (page.lastUpgrade ? " · " + Translation.tr("last updated %1").arg(page.lastUpgrade).replace(/ /g, "\u00a0") : "")
+                        : (page.total > 0 && page.aurError ? page.aurError + " " : "") + Translation.tr("Last checked %1").arg(page.when(page.lastCheck)).replace(/ /g, "\u00a0") + (page.lastUpgrade ? " · " + Translation.tr("last updated %1").arg(page.lastUpgrade).replace(/ /g, "\u00a0") : "")
                     wrapMode: Text.Wrap
                     font.pixelSize: Appearance.font.pixelSize.smallie
                     color: Appearance.colors.colSubtext

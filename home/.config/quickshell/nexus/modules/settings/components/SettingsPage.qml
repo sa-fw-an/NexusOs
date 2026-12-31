@@ -113,8 +113,7 @@ ContentPage {
             visible: opacity > 0
             Behavior on opacity { Anim { type: Anim.FastEffects } }
             StyledText {
-                x: Math.round((parent.width - root.baseWidth) / 2) + 4
-                anchors.verticalCenter: parent.verticalCenter
+                anchors { left: parent.left; leftMargin: Math.round((parent.width - root.baseWidth) / 2) + 4; verticalCenter: parent.verticalCenter }
                 text: root.stickyTitle
                 font.pixelSize: Appearance.font.pixelSize.small
                 font.weight: Font.DemiBold
@@ -166,7 +165,7 @@ ContentPage {
                 id: backRow
                 spacing: Appearance.spacing.xxs
                 MaterialSymbol {
-                    text: "chevron_left"
+                    text: Translation.rightToLeft ? "chevron_right" : "chevron_left"
                     iconSize: 20
                     color: backMouse.containsMouse ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
                 }

@@ -54,7 +54,7 @@ SettingsPage {
         path: Directories.notificationsPath
         onLoaded: {
             try {
-                page.historyApps = [...new Set(JSON.parse(text()).map(n => n.appName))];
+                page.historyApps = [...new Set(JSON.parse(text()).map(n => n?.appName))];
             } catch (e) {}
         }
     }

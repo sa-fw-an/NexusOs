@@ -63,6 +63,7 @@ SettingsRow {
                 radius: Appearance.style.radius(2)
                 color: Qt.alpha(Appearance.colors.colOnLayer1, 0.08)
                 Rectangle {
+                    anchors.left: parent.left // fills from the right in a turned window
                     width: root.most > 0 ? Math.max(4, parent.width * Math.min(1, root.seconds / root.most)) : 0
                     height: parent.height
                     radius: parent.radius

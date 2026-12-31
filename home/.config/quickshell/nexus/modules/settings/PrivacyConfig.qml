@@ -30,7 +30,8 @@ SettingsPage {
             title: Translation.tr("Automatic screen lock")
             subtitle: Translation.tr("Lock the screen after a period of inactivity.")
             checked: page.hs.idle.lock > 0
-            onToggled: v => page.hs.setIdle("lock", v ? 300 : 0)
+            property int before: 300 // switched off and on again: the same time
+            onToggled: v => { if (!v) before = page.hs.idle.lock; page.hs.setIdle("lock", v ? before : 0); }
         }
         SettingsRow {
             visible: page.hs.idle.lock > 0

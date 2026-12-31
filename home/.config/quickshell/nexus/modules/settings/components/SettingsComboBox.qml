@@ -19,7 +19,9 @@ StyledComboBox {
     model: root.options.map(o => ({ label: o.label, value: o.value, icon: o.icon ?? "" }))
     textRole: "label"
     valueRole: "value"
-    currentIndex: root.options.findIndex(o => JSON.stringify(o.value) === JSON.stringify(root.current))
+    function indexNow() { return root.options.findIndex(o => JSON.stringify(o.value) === JSON.stringify(root.current)); }
+    currentIndex: root.indexNow()
     displayText: currentIndex >= 0 ? root.options[currentIndex].label : "Choose…"
-    onActivated: index => root.selected(root.options[index].value)
+    onActivated: index => { root.selected(root.options[index].value); settle.restart(); }
+    Timer { id: settle; interval: 3000; onTriggered: root.currentIndex = Qt.binding(root.indexNow) } // a choice that was refused goes back to what is set
 }

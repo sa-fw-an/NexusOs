@@ -130,11 +130,20 @@ Item {
         }
         return null;
     }
-    Timer { // the page builds asynchronously: retry until the row exists (about 2 s at most)
+    function findGroup(item, title, depth) {
+        if (!item || depth > 40 || !title) return null;
+        if (item.headerSuffix !== undefined && item.title === title && item.visible) return item;
+        for (const k of Array.from(item.children)) {
+            const r = root.findGroup(k, title, depth + 1);
+            if (r) return r;
+        }
+        return null;
+    }
+    Timer { // the page builds asynchronously: retry until the row exists (about 2 s after it is shown)
         id: rowFinder
         interval: 120
         repeat: true
-        property int tries: 0
+        property real tries: 0
         property bool moving: false
         property var lastFlashed: null
         onRunningChanged: if (running) { tries = 0; moving = false; }
@@ -142,7 +151,17 @@ Item {
             const page = root.pageLoader?.item;
             const filling = page?.filling?.() ?? false;
             if (filling || rowFinder.moving) { rowFinder.moving = filling; return; } // once more after the last group: its place is known then
-            const row = page && root.pageLoader.status === Loader.Ready && root.pageLoader.opacity > 0.5 ? (root.findRow(page, root.pendingRow, 0, root.pendingGroup) ?? (rowFinder.tries > 8 ? root.findRow(page, root.pendingRow, 0) : null)) : null;
+            const shown = page && root.pageLoader.status === Loader.Ready && root.pageLoader.opacity > 0.5;
+            const row = shown ? (root.findRow(page, root.pendingRow, 0, root.pendingGroup) ?? (rowFinder.tries > 8 ? root.findRow(page, root.pendingRow, 0) : null)) : null;
+            if (shown && !row && rowFinder.tries > 2) page.reveal?.(root.pendingGroup);
+            // not a row (Light, Dark), or hidden by another setting of its group: the group is the place to look
+            const group = shown && !row && rowFinder.tries > 9 ? root.findGroup(page.contentItem, root.pendingGroup, 0) : null;
+            if (group) {
+                page.contentY = Math.max(0, Math.min(Math.max(0, page.contentHeight - page.height), group.mapToItem(page.contentItem, 0, 0).y - 48));
+                root.pendingRow = "";
+                rowFinder.stop();
+                return;
+            }
             if (row && page.contentItem) {
                 const y = row.mapToItem(page.contentItem, 0, 0).y;
                 page.contentY = Math.max(0, Math.min(Math.max(0, page.contentHeight - page.height), y - page.height / 3));
@@ -154,7 +173,8 @@ Item {
                 rowFinder.stop();
                 return;
             }
-            if (++rowFinder.tries > 16) { root.pendingRow = ""; rowFinder.stop(); }
+            rowFinder.tries += shown ? 1 : 0.1; // a page that is slow to load is waited for
+            if (rowFinder.tries > 16) { root.pendingRow = ""; rowFinder.stop(); }
         }
     }
     Timer {
@@ -189,6 +209,7 @@ Item {
         if (sec && !root.isExpanded(sec)) root.autoExpanded = Object.assign({}, root.autoExpanded, { [sec]: true });
     }
     onCurrentPageChanged: {
+        rowFinder.stop(); // another page: a jump still waiting for the last one is over (jumpTo starts it after this)
         if (!root.searching) root.sideOpen = false;
         root.revealCurrent();
     }
@@ -668,11 +689,12 @@ Item {
                         else if (y + h > c + navFlick.height - 24) c = y + h - navFlick.height + 24;
                         navFlick.contentY = Math.max(0, Math.min(maxY, c));
                     }
-                    Keys.onLeftPressed: {
+                    function fold() {
                         const sec = root.sectionOf(root.currentPage);
                         if (sec) root.setExpanded(sec, false);
                     }
-                    Keys.onRightPressed: root.revealCurrent()
+                    Keys.onLeftPressed: Translation.rightToLeft ? root.revealCurrent() : fold()
+                    Keys.onRightPressed: Translation.rightToLeft ? fold() : root.revealCurrent()
                     Keys.onReturnPressed: if (root.searching) root.activateEntry(root.navEntries[root.searchCursor])
                     Keys.onEnterPressed: if (root.searching) root.activateEntry(root.navEntries[root.searchCursor])
 
@@ -741,9 +763,10 @@ Item {
                                 height: se.fullHeight
 
                                 Rectangle {
-                                    x: se.isSection ? 0 : (se.entry.depth > 0 ? 14 : 0)
+                                    readonly property int indent: !se.isSection && se.entry.depth > 0 ? 14 : 0
+                                    x: Translation.rightToLeft ? 0 : indent
                                     y: 1
-                                    width: parent.width - x
+                                    width: parent.width - indent
                                     height: se.fullHeight - 2
                                     Accessible.role: Accessible.ListItem
                                     Accessible.name: se.isSection ? Translation.tr(se.entry.section.name ?? "") : se.isRow ? se.entry.row : Translation.tr(se.entry.page.name ?? "")
@@ -873,7 +896,7 @@ Item {
                             Layout.leftMargin: -4
                             Layout.bottomMargin: Appearance.spacing.xs
                             spacing: Appearance.spacing.xxs
-                            MaterialSymbol { text: "chevron_left"; iconSize: 20; color: Appearance.colors.colSubtext }
+                            MaterialSymbol { text: Translation.rightToLeft ? "chevron_right" : "chevron_left"; iconSize: 20; color: Appearance.colors.colSubtext }
                             StyledText {
                                 text: Translation.tr(standIn.backTo)
                                 font.pixelSize: Appearance.font.pixelSize.smallie

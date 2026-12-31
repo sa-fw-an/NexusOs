@@ -134,7 +134,7 @@ SettingsPage {
                 StyledText {
                     Layout.maximumWidth: 360
                     horizontalAlignment: Text.AlignRight
-                    elide: Text.ElideRight
+                    wrapMode: Text.Wrap
                     text: modelData.value || "—"
                     font.pixelSize: Appearance.font.pixelSize.small
                     color: Appearance.colors.colSubtext
@@ -153,7 +153,7 @@ SettingsPage {
                 StyledText {
                     text: modelData.value || "—"
                     Layout.maximumWidth: 360 // same cap + elision as the Hardware rows (long kernel / build strings)
-                    elide: Text.ElideRight
+                    wrapMode: Text.Wrap
                     font.pixelSize: Appearance.font.pixelSize.small
                     color: Appearance.colors.colSubtext
                 }

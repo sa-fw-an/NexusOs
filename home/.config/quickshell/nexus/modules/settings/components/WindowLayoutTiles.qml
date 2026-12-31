@@ -117,6 +117,8 @@ RowLayout {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     text: tile.modelData.label
+                    wrapMode: Text.Wrap // large text, long languages
+                    maximumLineCount: 2
                     elide: Text.ElideRight
                     font.pixelSize: Appearance.font.pixelSize.smallie
                     font.weight: tile.chosen ? Font.Medium : Font.Normal

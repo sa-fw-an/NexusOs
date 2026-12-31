@@ -95,7 +95,7 @@ SettingsPage {
             checked: page.screenReader
             onToggled: v => {
                 page.screenReader = v;
-                runner.run(["bash", "-c", v
+                runner.act(["bash", "-c", v
                     ? "rm -f ~/.config/nexusos/a11y-off; hyprctl eval 'hl.env(\"NO_AT_BRIDGE\", \"0\"); hl.env(\"GTK_A11Y\", \"atspi\")'"
                     : "touch ~/.config/nexusos/a11y-off; hyprctl eval 'hl.env(\"NO_AT_BRIDGE\", \"1\"); hl.env(\"GTK_A11Y\", \"none\")'"]);
             }
@@ -107,7 +107,7 @@ SettingsPage {
             onToggled: v => {
                 page.textScale = v ? 1.25 : 1;
                 // Qt apps get their font from a file, which nexus-qt.py writes from the same key
-                runner.run(["bash", "-c", `gsettings set org.gnome.desktop.interface text-scaling-factor ${page.textScale}; python3 ~/.config/nexusos/theme/nexus-qt.py`]);
+                runner.act(["bash", "-c", `gsettings set org.gnome.desktop.interface text-scaling-factor ${page.textScale}; python3 ~/.config/nexusos/theme/nexus-qt.py`]);
                 Config.options.appearance.fontScale = v ? 1.25 : 1; // the shell (Appearance.fontScale, tokens.json)
             }
         }
@@ -120,7 +120,7 @@ SettingsPage {
                 Appearance.highContrast = v; // at once; the loader reads the key as well
                 // GTK 4 / libadwaita apps follow the key through the settings portal; GTK 3 apps only follow
                 // their theme, which nexus-gtk3.py makes from the same key (switchwall.sh too, when light / dark changes).
-                runner.run(["bash", "-c", `gsettings set org.gnome.desktop.a11y.interface high-contrast ${v ? "true" : "false"}; python3 ~/.config/nexusos/theme/nexus-gtk3.py`]);
+                runner.act(["bash", "-c", `gsettings set org.gnome.desktop.a11y.interface high-contrast ${v ? "true" : "false"}; python3 ~/.config/nexusos/theme/nexus-gtk3.py`]);
             }
         }
         SettingsSwitchRow { // GNOME 47 Accessibility > Seeing > Status shapes (colour is not the only on/off cue)

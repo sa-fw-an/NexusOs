@@ -24,7 +24,9 @@ SettingsPage {
         const q = query.toLowerCase();
         const r = page.rows.find(r => r.title.toLowerCase().includes(q));
         if (!r) return false;
-        const k = r.keys[0];
+        if (r.custom) { addDialog.openFor(r.index); return true; }
+        const k = r.keys.find(k => !k.readOnly);
+        if (!k) return false;
         captureDialog.start(r.title, k.norm, key => page.changeKey(k, key));
         return true;
     }
@@ -461,7 +463,9 @@ SettingsPage {
                     return;
                 }
                 const k = KeyUtil.fromEvent(event, Qt);
-                if (k) captureDialog.captured = k;
+                if (!k) return;
+                const other = KeyUtil.byCode(k); // taken under its number: use that, or both would run
+                captureDialog.captured = other && !page.activeKeys[KeyUtil.norm(k)] && page.activeKeys[KeyUtil.norm(other)] ? other : k;
             }
             Keys.onReleased: event => { event.accepted = true; }
 

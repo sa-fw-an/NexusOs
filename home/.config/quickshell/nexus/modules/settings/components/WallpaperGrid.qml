@@ -62,10 +62,10 @@ ColumnLayout {
             const dir = root.all ? root.baseFolder : root.folder;
             lister.ask(["find", "-L", dir, "-maxdepth", root.all ? "2" : "1", "-type", "f", "(",
                 "-iname", "*.jpg", "-o", "-iname", "*.jpeg", "-o", "-iname", "*.png", "-o", "-iname", "*.webp",
-                "-o", "-iname", "*.avif", "-o", "-iname", "*.bmp", ")", "-not", "-path", "*/.*"]);
+                "-o", "-iname", "*.avif", "-o", "-iname", "*.bmp", ")", "-not", "-path", "*/.*", "-print0"]);
         }
         onAnswered: text => {
-            root.files = text.split("\n").filter(l => l.length > 0).sort((a, b) => a.localeCompare(b));
+            root.files = text.split("\0").filter(l => l.length > 0).sort((a, b) => a.localeCompare(b));
             root.listing = false;
             thumbs.generate();
         }
@@ -99,7 +99,8 @@ ColumnLayout {
         spacing: Appearance.spacing.s
         Repeater {
             model: [{ name: "All", path: "" }].concat(
-                Array.from({ length: folders.count }, (_, i) => ({ name: folders.get(i, "fileName"), path: folders.get(i, "filePath") })))
+                Array.from({ length: folders.count }, (_, i) => ({ name: folders.get(i, "fileName"), path: folders.get(i, "filePath") })) // without the folder it lists the home folder
+                    .filter(f => f.path.startsWith(root.baseFolder + "/")))
             delegate: Rectangle {
                 id: chip
                 required property var modelData
@@ -204,7 +205,7 @@ ColumnLayout {
                     Connections { // its thumbnail was just generated: load it
                         target: root
                         function onThumbMade(path) {
-                            if (path !== cell.filePath) return;
+                            if (path !== cell.filePath.replace(/\n/g, " ")) return; // as wallthumbs.sh writes it: one line each
                             img.source = "";
                             img.cache = false; // or the picture from before comes back
                             img.source = `file://${root.thumbFor(cell.filePath)}`;

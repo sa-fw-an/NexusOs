@@ -137,6 +137,7 @@ SettingsPage {
     readonly property var styleList: Appearance.style.styles
     readonly property var activeStyle: page.styleList.find(s => s.id === Appearance.style.styleId) ?? null
     property bool advancedOpen: false
+    function reveal(group) { if (group === Translation.tr("Style")) page.advancedOpen = true; } // a search result under "Fine-tune this style"
     // Surprise me can be clicked again and again; one Undo brings back exactly what was there before the first click.
     // A look the user has chosen himself in between starts a new round.
     readonly property bool lookBusy: page.pending.length > 0 || paletteLater.running
@@ -426,6 +427,7 @@ SettingsPage {
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         sourceSize.width: 144
+                        autoTransform: true // a photo held upright, as on the desktop
                         source: FileUtils.fileUrl(Config.options.background.wallpaperPath)
                     }
                 }
@@ -898,6 +900,7 @@ SettingsPage {
                 asynchronous: true
                 sourceSize.width: 240
                 opacity: sc.kind === "glass" ? 1 : 0.35
+                autoTransform: true // a photo held upright, as on the desktop
                 source: FileUtils.fileUrl(Config.options.background.wallpaperPath)
             }
             // hard / glow shadow under the panel

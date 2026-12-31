@@ -96,8 +96,7 @@ SettingsPage {
             visible: !!page.sink
             title: Translation.tr("Output volume")
             node: page.sink
-            maxVolume: Config.options.audio.protection.enable ? Math.max(1, Config.options.audio.protection.maxAllowed / 100)
-                : (Config.options.audio.overAmplify ? 1.5 : 1)
+            maxVolume: Math.min(Audio.volumeCeiling, Config.options.audio.protection.enable ? Math.max(1, Config.options.audio.protection.maxAllowed / 100) : 1.5)
             defaultValue: 1
         }
         // GNOME Settings › Sound › Over-amplification (off by default: 100 % is the ceiling)

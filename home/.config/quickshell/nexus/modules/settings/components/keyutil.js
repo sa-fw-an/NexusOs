@@ -72,6 +72,9 @@ function readOnly(key) {
 const SCAN = { 10: "1", 11: "2", 12: "3", 13: "4", 14: "5", 15: "6", 16: "7", 17: "8", 18: "9", 19: "0", 20: "Minus",
     21: "Equal", 34: "BracketLeft", 35: "BracketRight", 47: "Semicolon", 48: "Apostrophe", 49: "Grave", 51: "Backslash",
     59: "Comma", 60: "Period", 61: "Slash" };
+// what these keys give on a US keyboard, alone and with Shift
+const US = { 10: "1!", 11: "2@", 12: "3#", 13: "4$", 14: "5%", 15: "6^", 16: "7&", 17: "8*", 18: "9(", 19: "0)", 20: "-_", 21: "=+",
+    34: "[{", 35: "]}", 47: ";:", 48: "'\"", 49: "`~", 51: "\\|", 59: ",<", 60: ".>", 61: "/?" };
 // the keypad and the key beside the left Shift go by their number: the name depends on Num Lock and the layout
 for (const c of [63, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 94, 104, 106]) SCAN[c] = `code:${c}`;
 
@@ -88,6 +91,8 @@ function fromEvent(event, Qt) {
 
     let name = "";
     if (k >= Qt.Key_A && k <= Qt.Key_Z) name = String.fromCharCode(k);
+    // another layout has another character there ("+" on a German one), and Hyprland would wait for the US name in vain
+    else if (US[event.nativeScanCode] !== undefined && !US[event.nativeScanCode].includes(String.fromCharCode(k))) name = `code:${event.nativeScanCode}`;
     else if (SCAN[event.nativeScanCode] !== undefined) name = SCAN[event.nativeScanCode];
     else if (k >= Qt.Key_F1 && k <= Qt.Key_F35) name = `F${k - Qt.Key_F1 + 1}`;
     else {
@@ -110,6 +115,13 @@ function fromEvent(event, Qt) {
     }
     if (!name) return "";
     return mods.concat([name]).join(" + ");
+}
+
+// The same key by its number: "SUPER + 1" -> "SUPER + code:10", as the desktop shortcuts are written. "" when it has none
+function byCode(key) {
+    const s = split(key), k = (s.rest[0] ?? "").toLowerCase();
+    const code = Object.keys(US).find(c => SCAN[c].toLowerCase() === k);
+    return code ? s.mods.concat([`code:${code}`]).join(" + ") : "";
 }
 
 // Plain keys (no modifier) are only allowed for keys that don't type text; Shift alone still types text.

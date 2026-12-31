@@ -62,7 +62,7 @@ SettingsPage {
         }
         SettingsSliderRow {
             title: Translation.tr("Scroll speed")
-            from: 0.1; to: 1.5; defaultValue: 1
+            from: 0.1; to: 1.5; defaultValue: 0.5 // custom/general.lua
             fromLabel: Translation.tr("Slower"); toLabel: Translation.tr("Faster")
             formatValue: v => `${Math.round(v * 100)}%`
             value: page.hs.value("input.touchpad.scroll_factor", 1)

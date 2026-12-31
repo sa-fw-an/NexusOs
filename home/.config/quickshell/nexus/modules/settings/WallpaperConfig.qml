@@ -61,6 +61,7 @@ SettingsPage {
                         asynchronous: true
                         cache: false
                         sourceSize.width: 640
+                        autoTransform: true // a photo held upright, as on the desktop
                         source: FileUtils.fileUrl(Config.options.background.wallpaperPath)
                     }
                 }
@@ -80,7 +81,7 @@ SettingsPage {
                             required property var modelData
                             visible: modelData.act !== "undo" || Wallpapers.canUndo
                             Layout.fillWidth: true
-                            implicitHeight: 56
+                            implicitHeight: Math.max(56, actRow.implicitHeight + Appearance.spacing.s)
                             radius: Appearance.rounding.small
                             color: actMouse.pressed ? ColorUtils.over(Appearance.colors.colLayer2, Appearance.colors.colLayer2Active)
                                 : actMouse.containsMouse ? ColorUtils.over(Appearance.colors.colLayer2, Appearance.colors.colLayer2Hover) : Appearance.colors.colLayer2
@@ -88,6 +89,7 @@ SettingsPage {
                                 CAnim { baseDuration: Appearance.animation.motion.fastEffects }
                             }
                             RowLayout {
+                                id: actRow
                                 anchors.fill: parent
                                 anchors.leftMargin: Appearance.spacing.s
                                 anchors.rightMargin: Appearance.spacing.m
@@ -109,7 +111,7 @@ SettingsPage {
                                     StyledText {
                                         Layout.fillWidth: true
                                         text: act.modelData.sub
-                                        elide: Text.ElideRight
+                                        wrapMode: Text.Wrap
                                         font.pixelSize: Appearance.font.pixelSize.smallie // row subtitle = 13 px like every Settings row
                                         color: Appearance.colors.colSubtext
                                     }

@@ -31,14 +31,14 @@ Item {
             spacing: Appearance.spacing.xs
             HeaderIconButton {
                 Layout.leftMargin: -8
-                icon: "chevron_left"
+                icon: Translation.rightToLeft ? "chevron_right" : "chevron_left"
                 enabled: root.usage.back
                 opacity: enabled ? 1 : 0.35
                 tooltip: enabled ? (root.week ? Translation.tr("The week before") : Translation.tr("The day before")) : ""
                 onClicked: root.move(-1)
             }
             HeaderIconButton {
-                icon: "chevron_right"
+                icon: Translation.rightToLeft ? "chevron_left" : "chevron_right"
                 enabled: root.usage.forward
                 opacity: enabled ? 1 : 0.35
                 tooltip: enabled ? (root.week ? Translation.tr("The week after") : Translation.tr("The day after")) : ""

@@ -91,10 +91,10 @@ SettingsPage {
         if (!ms) return Translation.tr("never");
         const d = new Date(ms), now = new Date(), y = new Date();
         y.setDate(y.getDate() - 1);
-        const t = Qt.formatTime(d, Config.options?.time?.format ?? "hh:mm");
+        const t = Qt.locale().toString(d, Config.options?.time?.format ?? "hh:mm");
         if (d.toDateString() === now.toDateString()) return Translation.tr("Today, %1").arg(t);
         if (d.toDateString() === y.toDateString()) return Translation.tr("Yesterday, %1").arg(t);
-        return `${Qt.formatDate(d, Config.options?.time?.dateFormat ?? "ddd, dd/MM")}, ${t}`;
+        return `${Qt.locale().toString(d, Config.options?.time?.dateFormat ?? "ddd, dd/MM")}, ${t}`;
     }
 
     property string stamp: ""
