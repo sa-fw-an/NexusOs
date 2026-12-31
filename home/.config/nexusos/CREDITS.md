@@ -76,14 +76,14 @@ DankMaterialShell was relicensed from GPL-3.0 to MIT on 2025-12-11; the commits 
   and the desktop widget grid (`DesktopPluginGeometry.qml`, `DesktopPluginGridHint.qml`, `DesktopPluginWrapper.qml`).
 
 ### Omarchy
-<https://github.com/basecamp/omarchy> · MIT, Copyright (c) David Heinemeier Hansson · commit 70a1063c4f0184e467b6dc121ae8bf58cebb4a40
+<https://github.com/basecamp/omarchy> · MIT, Copyright (c) David Heinemeier Hansson · commits 70a1063c4f0184e467b6dc121ae8bf58cebb4a40 and 3ea055a
 
-- Adapted: `scripts/videos/record.sh` (`omarchy-capture-screenrecording`), `~/.config/nexusos/commands/install-app.sh`, `uninstall-app.sh` and `eject-drives.sh` (`omarchy-pkg-install`, `omarchy-pkg-remove`,
+- Adapted: `services/notifications/codes.js` (`shell/plugins/notifications/Detect.js`), QR codes in `ScreenshotAction.qml` (`omarchy-capture-qr`), `scripts/videos/record.sh` (`omarchy-capture-screenrecording`), `~/.config/nexusos/commands/install-app.sh`, `uninstall-app.sh` and `eject-drives.sh` (`omarchy-pkg-install`, `omarchy-pkg-remove`,
   `omarchy-drive-unmount`), `~/.local/bin/nexus-drive-automount` (`omarchy-drive-automount`), `nexus-atomic-write` (`omarchy-theme-set-qt`), `nexus-font-apply` (`omarchy-font-set`),
   `nexus-reminder` (`omarchy-reminder`), the memory settings in `nexus-qs-env` (`omarchy-launch-shell`, copied), `~/.config/nexusos/theme/nexus-vscode.py` (`omarchy-theme-set-vscode`),
   `nexus-btop.py` (`btop.theme.tpl`), `nexus-brave.sh` (`omarchy-theme-set-browser`, `omarchy-theme-set-browser-policy`), light and dark mode (`omarchy-theme-set-gnome`),
   right-to-left layout (`I18n.qml`, `TextField.qml`), `services/Network.qml` (network `Panel.qml`), window button rules (`workspace-modes.lua`, `helpers.lua`), the qmllint setup of `nexus-lint`.
-- Ideas: themes as one folder per theme, app refreshers and marker blocks (`omarchy-theme-set`, `omarchy-theme-set-templates`, `omarchy-theme-set-glass`, `omarchy-restart-terminal`, `omarchy-restart-btop`, `shell.toml.tpl`),
+- Ideas: free space and no sleep in `nexus-update` (`omarchy-update-requires-free-space`, `omarchy-update-stay-awake`), themes as one folder per theme, app refreshers and marker blocks (`omarchy-theme-set`, `omarchy-theme-set-templates`, `omarchy-theme-set-glass`, `omarchy-restart-terminal`, `omarchy-restart-btop`, `shell.toml.tpl`),
   one motion scale (`Style.qml`), fewer effects on battery (`omarchy-toggle-animations`), the recording button (`ScreenRecording.qml`), the text recognition notice (`omarchy-capture-text-extraction`),
   `Osd.qml`, `DockWindow`, portal, terminal, fontconfig, mpv and VS Code defaults (`omarchy-install-editor-vscode`), hidden desktop entries.
 

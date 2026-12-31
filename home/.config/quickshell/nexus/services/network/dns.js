@@ -4,7 +4,6 @@
 function words(text) { return (text ?? "").split(/[\s,;]+/).filter(w => w !== ""); }
 function v4(s) { return /^(\d{1,3}\.){3}\d{1,3}$/.test(s) && s.split(".").every(n => Number(n) < 256 && String(Number(n)) === n); }
 function v6(s) {
-    s = s.replace(/%[\w.-]+$/, ""); // fe80::1%wlan0
     if (!/^[0-9a-f:]+$/i.test(s) || (s.match(/::/g) ?? []).length > 1 || /:::/.test(s) || /^:[^:]|[^:]:$/.test(s)) return false;
     const parts = s.split(":").filter(p => p !== "");
     return parts.every(p => p.length <= 4) && (s.includes("::") ? parts.length < 8 : parts.length === 8);

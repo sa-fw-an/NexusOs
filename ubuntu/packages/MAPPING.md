@@ -14,6 +14,7 @@ What the installer installs is in `ubuntu.txt`. Only names that differ are liste
 | glib2, libnotify, libsecret | libglib2.0-bin, libnotify-bin, libsecret-tools |
 | libqalculate | qalc |
 | tesseract, tesseract-data-eng | tesseract-ocr, tesseract-ocr-eng |
+| zbar | zbar-tools |
 | python-opencv, python-pillow, python-numpy | python3-opencv, python3-pil, python3-numpy |
 | gvfs-mtp | gvfs-backends |
 | geoclue | geoclue-2.0 and geoclue-2-demo (the weather place lookup; its helper programs are in /usr/libexec) |

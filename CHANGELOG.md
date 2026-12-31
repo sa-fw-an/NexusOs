@@ -11,6 +11,10 @@
 - The touchpad can go off while a mouse is connected (Settings › Mouse & touchpad)
 - A colour profile (ICC) for each screen (Settings › Displays)
 - DNS servers and search domains for a Wi-Fi network (Settings › Wi-Fi, the network you are in)
+- **Copy code:** a message with a login code gets a button that copies it
+- Recording the screen costs far less power: the video chip does the work where there is one (measured on one laptop: 6 % of one processor core, 167 % before)
+- QR codes: Super+Shift+X over one copies what it says
+- An update does not start on an almost full disk, and the computer does not go to sleep in the middle of one
 
 ## 1.0.5 (31 December 2026)
 

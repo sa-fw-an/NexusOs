@@ -89,6 +89,7 @@ swappy
 sysvinit-utils
 tesseract-ocr
 tesseract-ocr-eng
+zbar-tools
 wf-recorder
 wl-clipboard
 wlogout

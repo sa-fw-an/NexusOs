@@ -115,7 +115,7 @@ Hold the first keys and press the last one. You can change every shortcut that h
 | <kbd>Super+Shift+5</kbd> <!-- bind: Utilities: Screenshot and recording toolbar --> | Opens a toolbar with all kinds of screenshots and recordings, and a timer. |
 | <kbd>Super+Shift+R</kbd> <!-- bind: Utilities: Record region (no sound) --> | Records a part of the screen as a video, without sound. Again to stop. |
 | <kbd>Super+Alt+Shift+R</kbd> <!-- bind: Utilities: Record screen (with sound) --> | Records the whole screen with sound, for example to show how something is done. Again to stop. |
-| <kbd>Super+Shift+X</kbd> <!-- bind: Utilities: Character recognition >> clipboard --> | Copies text out of a picture or video on the screen. |
+| <kbd>Super+Shift+X</kbd> <!-- bind: Utilities: Character recognition >> clipboard --> | Copies text or a QR code from a picture or video on the screen. |
 | <kbd>Super+Shift+T</kbd> <!-- bind: Utilities: Translate screen content --> | Translates the text on the screen, once it is set up. |
 | <kbd>Super+Shift+A</kbd> <!-- bind: Utilities: Google Lens --> | Looks up a part of the screen with Google Lens. The picture is sent to Google. |
 | <kbd>Super+Shift+C</kbd> <!-- bind: Utilities: Pick color #RRGGBB >> clipboard --> | Copies the colour of the point you click, for design work. |
@@ -448,6 +448,7 @@ Do you want the old one back? Right-click the desktop and choose **Previous wall
 
 ### Notifications <!-- try: notifications, notificationpage -->
 Messages from apps show for a moment, then wait in the Dashboard. Messages of one app are kept together: click the arrow to see them all. While the Dashboard is open, new ones go straight into its list.
+- A message with a login code has the button **Copy code**.
 - **Do not disturb** keeps them quiet. **Settings › Notifications** turns it on at set hours, holds messages while you share the screen, and lets you choose for each app.
 - A link in a message opens a web page or a mail. A linked file is shown in its folder, not opened.
 - On the lock screen you see only how many there are, unless you allow more.
@@ -477,7 +478,7 @@ The same page can remind you to rest your eyes (every 20 minutes), to move, and 
 Start it from the toolbar, or with <kbd>Super+Shift+R</kbd> for a part of the screen. A red button with the time shows in the bar while it runs; click it to stop. The video goes into your **Videos** folder.
 
 ### Copy or translate text on the screen <!-- try: ocr, translate -->
-- <kbd>Super+Shift+X</kbd> and drag over any text, even in a picture. The words are copied.
+- <kbd>Super+Shift+X</kbd> and drag over any text, even in a picture. The words are copied. Over a QR code it copies what the code says.
 - <kbd>Super+Shift+T</kbd> translates the whole screen. It needs a key for Google Cloud and asks for it the first time. The picture of your screen is sent to Google.
 
 ### Tools over the screen <!-- try: overlay -->
@@ -624,7 +625,7 @@ See and use this desktop from another computer. The program for it, `nexus-rdp`,
 ## Updates and recovery <!-- icon: healing -->
 
 ### Updates <!-- try: updates -->
-The Overview of the Dashboard shows how many updates wait. Press **Update now** in **Settings › Updates**; it asks for your password. Nothing is ever installed on its own. Keep working meanwhile, but do not switch the computer off.
+The Overview of the Dashboard shows how many updates wait. Press **Update now** in **Settings › Updates**; it asks for your password. Nothing is ever installed on its own. Keep working meanwhile, but do not switch the computer off; it does not go to sleep until it is done. An update needs about 3 GB of free space.
 
 ### When something hangs
 - The bar, the Dock, Spotlight and the panels start again by themselves after a crash, usually within seconds.

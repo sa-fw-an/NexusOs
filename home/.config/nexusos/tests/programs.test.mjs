@@ -12,13 +12,13 @@ const none = (rule, wrong) => eq(rule, [...new Set(wrong)].sort(), []);
 const SHELL = ": . [ * break cd command compgen continue coproc declare disown echo eval exec exit export false getopts jobs let local mapfile popd printf pushd pwd read readonly return set shift shopt source test trap true type ulimit umask unset wait";
 const BASE = `awk base64 basename bash cat chmod cmp cp cut date df dirname env faillock file find findmnt flock free getconf getent grep head hostnamectl iconv id install ionice ip
     journalctl kill locale localectl logger loginctl losetup ls lsblk md5sum mkdir mkfifo mktemp mountpoint mv nice nproc passwd pgrep pidof pkill prlimit ps readlink realpath renice rfkill rm sed seq setpriv
-    setsid sh sha1sum sha256sum sleep sort stat stdbuf sudo sync systemctl systemd-run tail timedatectl timeout top touch tput tr udevadm uname uptime wc whoami xargs zcat busctl
+    setsid sh sha1sum sha256sum sleep sort stat stdbuf sudo sync systemctl systemd-inhibit systemd-run tail timedatectl timeout top touch tput tr udevadm uname uptime wc whoami xargs zcat busctl
     dbus-send dbus-update-activation-environment gdbus gio gsettings`;
 // program: package on Arch | on Ubuntu, where the name is another one
 const IN = {
     brightnessctl: "", cava: "", cliphist: "", curl: "", ddcutil: "", fuzzel: "", fzf: "", grim: "", jq: "", kitty: "", make: "", nautilus: "", playerctl: "", qrencode: "", slurp: "", tmux: "", "wf-recorder": "", wtype: "", ydotool: "",
     hyprctl: "hyprland", hypridle: "", hyprlock: "", hyprpicker: "", hyprsunset: "", "hyprland-dialog": "hyprland-guiutils", qs: "quickshell", matugen: "matugen|=matugen",
-    ffmpeg: "", ffplay: "ffmpeg", ffprobe: "ffmpeg", magick: "imagemagick", tesseract: "tesseract|tesseract-ocr", python3: "python|python3",
+    ffmpeg: "", ffplay: "ffmpeg", ffprobe: "ffmpeg", magick: "imagemagick", tesseract: "tesseract|tesseract-ocr", zbarimg: "zbar|zbar-tools", python3: "python|python3",
     pactl: "libpulse|pulseaudio-utils", paplay: "libpulse|pulseaudio-utils", "pw-play": "pipewire|pipewire-bin", "pw-cli": "pipewire|pipewire-bin", wpctl: "wireplumber",
     inotifywait: "inotify-tools", bluetoothctl: "bluez-utils|bluez", qalc: "libqalculate|qalc", orca: "", swappy: "", showtime: "", mpv: "",
     "notify-send": "libnotify|libnotify-bin", "secret-tool": "libsecret|libsecret-tools", "gnome-keyring-daemon": "gnome-keyring", "wl-copy": "wl-clipboard", "wl-paste": "wl-clipboard",

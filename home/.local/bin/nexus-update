@@ -22,6 +22,10 @@ die()  { printf '  %s✗%s %s\n' "$R" "$N" "$*"; exit 1; }
 
 aur=0 gui=0
 for a; do case $a in --aur) aur=1 ;; --gui) gui=1 ;; *) echo "nexus-update [--aur | --gui]" >&2; exit 64 ;; esac; done
+# no sleep half way through
+if [ -z "${NEXUS_AWAKE:-}" ] && systemd-inhibit --what=sleep --who=NexusOS --why="Installing updates" true >/dev/null 2>&1; then
+    NEXUS_AWAKE=1 exec systemd-inhibit --what=sleep --who=NexusOS --why="Installing updates" "$0" "$@"
+fi
 
 if [ "$gui" = 1 ]; then
     state() { printf '%s\n' "$*" > "$LOGS/update.state.new" && mv "$LOGS/update.state.new" "$LOGS/update.state"; }
@@ -40,6 +44,12 @@ QUIRKS=${NEXUS_QUIRKS:-/usr/share/libinput/99-nexus-touchpad.quirks}; LI_AGAIN="
 libinput_ours=0; if [ -e "$QUIRKS" ] || [ -e "$LI_AGAIN" ]; then libinput_ours=1; fi
 kern_before=$("$PKG" version kernel)
 hypr_before=$("$PKG" version hyprland)
+
+free=$(df --output=avail -BM / | tail -n 1 | tr -dc 0-9)
+if [ "${free:-9999}" -lt "${NEXUS_NEED_MB:-3000}" ]; then
+    why="The disk is almost full: $free MB are free, an update needs about 3 GB."
+    die "$why"
+fi
 
 [ "$gui" = 1 ] || say "Updating packages"
 if [ "$gui" = 1 ]; then

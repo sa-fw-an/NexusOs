@@ -10,6 +10,7 @@ import Quickshell.Services.Mpris
 import Quickshell.Services.Notifications
 import qs.modules.common.store
 import qs.modules.common.act
+import "notifications/codes.js" as Codes
 
 /**
  * Provides extra features not in Quickshell.Services.Notifications:
@@ -34,7 +35,7 @@ Singleton {
         property bool nexusReminder: `${notification?.hints?.["x-nexus-reminder"] ?? ""}` !== "" // nexus-reminder
         property string nexusBreak: `${notification?.hints?.["x-nexus-break"] ?? ""}` // Breaks: "eyes", "move" or "bed"
         property string nexusEvent: `${notification?.hints?.["x-nexus-event"] ?? ""}` // an event with a video call (CalendarEvents)
-        property list<var> actions: root.nexusActions(nexusFile, nexusPage, nexusReminder, nexusRestore, nexusEvent, nexusBreak).concat((notification?.actions ?? []).map((action) => ({
+        property list<var> actions: root.nexusActions(nexusFile, nexusPage, nexusReminder, nexusRestore, nexusEvent, nexusBreak).concat(root.codeActions(wrapper)).concat((notification?.actions ?? []).map((action) => ({
             "identifier": action.identifier,
             "text": action.text,
         })))
@@ -812,8 +813,15 @@ Singleton {
         if (page !== "") return [A("default", Translation.tr("Open")), A("nexus:open", Translation.tr("Open %1").arg(page))];
         return [];
     }
+    function codeOf(n) { return Codes.code(n?.summary, root.bodyLines(n)); }
+    function codeActions(n) { return root.codeOf(n) !== "" ? [{ "identifier": "nexus:code", "text": Translation.tr("Copy code") }] : []; }
     signal opening() // something comes up because a notification was clicked: what lies over the windows makes room (Dashboard)
     function runNexusAction(n, identifier) {
+        if (identifier === "nexus:code") {
+            Quickshell.clipboardText = root.codeOf(n);
+            root.discardNotification(n.notificationId);
+            return true;
+        }
         if (n?.nexusReminder) {
             if (identifier === "nexus:snooze") Act.launch([`${Quickshell.env("HOME")}/.local/bin/nexus-reminder`, "add", "10", n.summary], Translation.tr("No new reminder for %1").arg(n.summary));
             root.discardNotification(n.notificationId);

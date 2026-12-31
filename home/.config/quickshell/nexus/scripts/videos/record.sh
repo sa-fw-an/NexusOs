@@ -42,6 +42,9 @@ if pgrep -x wf-recorder >/dev/null || ! flock -n 8; then
     done
     # the script that started it may be gone: then nobody else clears the sign
     for _ in {1..50}; do pgrep -x wf-recorder >/dev/null || break; sleep 0.1; done
+    # it hears "stop" only when a picture comes, and a screen that is off sends none: without a file nothing is lost
+    f=$(cut -f2- "$STATE" 2>/dev/null)
+    [[ -n $f && ! -e $f ]] && pkill -KILL -x wf-recorder
     pgrep -x wf-recorder >/dev/null || { flock -n 8 && : > "$STATE"; }
     exit 0
 fi
@@ -91,9 +94,19 @@ if [[ $SOUND_FLAG -eq 1 ]]; then
     if pactl list short sources 2>/dev/null | cut -f2 | grep -xF -- "$dev" >/dev/null; then audio=(--audio="$dev"); else mute=$'\nWithout sound: no sound output was found'; fi
 fi
 
+# the video chip records with a small part of the work, where there is one that can
+codec=(--pixel-format yuv420p)
+for chip in /dev/dri/renderD*; do
+    if timeout 3 ffmpeg -nostdin -loglevel quiet -vaapi_device "$chip" -f lavfi -i color=s=256x256 -frames:v 1 -vf format=nv12,hwupload -c:v h264_vaapi -f null - 8>&-; then
+        # -D: every picture, not only the changed ones, or "stop" waits for the next change and the still end is missing
+        codec=(-D -r 60 -c h264_vaapi -d "$chip" -F "scale_vaapi=format=nv12:out_range=full:w=trunc(iw/2)*2:h=trunc(ih/2)*2") # some players refuse odd sizes
+        break
+    fi
+done
+
 trap ': > "$STATE"' EXIT
 printf '%s\t%s\n' "$(date +%s)" "$file" > "$STATE"
-wf-recorder --pixel-format yuv420p -f "$file" -t "${target[@]}" "${audio[@]}" 2>"$RUNTIME/nexus-recording.log" 8>&-
+wf-recorder "${codec[@]}" -f "$file" "${target[@]}" "${audio[@]}" 2>"$RUNTIME/nexus-recording.log" 8>&-
 rc=$?
 why=""; [[ $(timeout 2 hyprctl -j locked 2>/dev/null) == *true* ]] && why=$'\nStopped because the screen was locked'
 : > "$STATE"
@@ -101,7 +114,7 @@ trap - EXIT
 exec 8>&- # the next recording may start while this one is being announced
 
 if [[ ! -s "$file" ]]; then
-    err=$(grep -iE "error|fail|cannot|invalid" "$RUNTIME/nexus-recording.log" | tail -n 1)
+    [[ $rc -eq 137 ]] && err="The screen was off." || err=$(grep -iE "error|fail|cannot|invalid" "$RUNTIME/nexus-recording.log" | tail -n 1)
     notify-send -u critical -a "Screen recording" "Recording failed" "${err:-wf-recorder stopped (code $rc) before anything was saved.}"
     rm -f "$file"
     exit 1

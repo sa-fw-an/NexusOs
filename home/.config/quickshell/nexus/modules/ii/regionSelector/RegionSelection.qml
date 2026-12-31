@@ -801,7 +801,7 @@ PanelWindow {
                 readonly property string purpose: root.isShot ? (circle ? Translation.tr("Draw around what you want") : Translation.tr("Drag to select"))
                     : root.action === RegionSelection.SnipAction.RecordWithSound ? (circle ? Translation.tr("Draw around the area to record, with sound") : Translation.tr("Drag over the area to record, with sound"))
                     : root.action === RegionSelection.SnipAction.Record ? (circle ? Translation.tr("Draw around the area to record") : Translation.tr("Drag over the area to record"))
-                    : root.action === RegionSelection.SnipAction.CharRecognition ? (circle ? Translation.tr("Draw around text to copy it") : Translation.tr("Drag over text to copy it"))
+                    : root.action === RegionSelection.SnipAction.CharRecognition ? (circle ? Translation.tr("Draw around text or a QR code to copy it") : Translation.tr("Drag over text or a QR code to copy it"))
                     : circle ? Translation.tr("Draw around a picture to look it up with Google Lens") : Translation.tr("Drag over a picture to look it up with Google Lens")
                 text: [purpose, root.enableWindowRegions ? Translation.tr("click a window") : "",
                     root.isShot ? (root.enableWindowRegions ? Translation.tr("click anywhere else for the whole screen") : Translation.tr("click for the whole screen")) : "",

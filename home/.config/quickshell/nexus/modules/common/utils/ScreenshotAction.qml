@@ -73,7 +73,10 @@ Singleton {
             case ScreenshotAction.Action.CharRecognition:
                 // an area with no text (or tesseract failing) put an empty string on the clipboard with no
                 // word, and a failure left the crop behind in /tmp. Now: copy only real text, say so otherwise, always clean up.
-                return ["bash", "-c", `${cropInPlace} && t=$(tesseract '${StringUtils.shellSingleQuoteEscape(screenshotPath)}' stdout -l $(tesseract --list-langs 2>/dev/null | awk 'NR>1{print $1}' | tr '\\n' '+' | sed 's/\\+$/\\n/') 2>/dev/null); `
+                return ["bash", "-c", `${cropInPlace} && { q=$(zbarimg -q --raw -Sdisable -Sqrcode.enable ${shot} 2>/dev/null); if [ -n "$q" ]; then printf '%s' "$q" | wl-copy; `
+                    // a QR code goes before the text around it; barcodes are left out, text can look like one (Omarchy omarchy-capture-qr)
+                    + `notify-send -a Shell -i edit-copy --hint=int:transient:1 -- 'QR code copied' 'What it says is on the clipboard.'; ${cleanup}; exit; fi; }; `
+                    + `t=$(tesseract '${StringUtils.shellSingleQuoteEscape(screenshotPath)}' stdout -l $(tesseract --list-langs 2>/dev/null | awk 'NR>1{print $1}' | tr '\\n' '+' | sed 's/\\+$/\\n/') 2>/dev/null); `
                     + `if [ -n "$(printf '%s' "$t" | tr -d '[:space:]')" ]; then printf '%s' "$t" | wl-copy; `
                     // the first line shows what was copied (Omarchy omarchy-capture-text-extraction); escaped, as the body is markup
                     + `l=$(printf '%s\\n' "$t" | grep -m1 '[^[:space:]]' | cut -c1-100 | sed 's/&/\\&amp;/g; s/</\\&lt;/g; s/>/\\&gt;/g'); `
