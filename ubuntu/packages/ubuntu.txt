@@ -138,6 +138,9 @@ tmux
 ? mpv
 ? orca
 
+[languages]
+locales-all
+
 [look]
 adwaita-icon-theme
 bibata-cursor-theme

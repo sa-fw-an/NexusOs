@@ -3793,6 +3793,27 @@
   ]
  },
  {
+  "page": "Wi-Fi",
+  "group": "",
+  "label": "Connect automatically",
+  "description": "Joins this network by itself when it is near.",
+  "keywords": [
+   "automatically",
+   "connect",
+   "connection",
+   "internet",
+   "itself",
+   "joins",
+   "near",
+   "network",
+   "this",
+   "when",
+   "wi-fi",
+   "wifi",
+   "wireless"
+  ]
+ },
+ {
   "page": "Network",
   "group": "VPN",
   "label": "Add a VPN",
@@ -7114,18 +7135,35 @@
   "page": "Date & time",
   "group": "Clock",
   "label": "Show seconds",
-  "description": "",
+  "description": "In the bar and in the clocks on the desktop. The lock screen shows hours and minutes.",
   "keywords": [
+   "and",
+   "bar",
    "calendar",
    "clock",
+   "clocks",
    "date",
    "day",
+   "desktop",
+   "display",
+   "hours",
+   "lock",
    "lockscreen",
    "login",
+   "minutes",
+   "monitor",
+   "panel",
+   "screen",
    "seconds",
    "security",
    "show",
-   "time"
+   "shows",
+   "statusbar",
+   "taskbar",
+   "the",
+   "time",
+   "topbar",
+   "workspace"
   ]
  },
  {
@@ -7163,6 +7201,33 @@
    "region",
    "system",
    "translation"
+  ]
+ },
+ {
+  "page": "Region & language",
+  "group": "Formats",
+  "label": "Region",
+  "description": "Dates, numbers, currency and paper size in apps. Needs your password.",
+  "keywords": [
+   "and",
+   "apps",
+   "calendar",
+   "currency",
+   "dates",
+   "day",
+   "formats",
+   "language",
+   "locale",
+   "needs",
+   "numbers",
+   "paper",
+   "passcode",
+   "password",
+   "region",
+   "secret",
+   "size",
+   "translation",
+   "your"
   ]
  },
  {

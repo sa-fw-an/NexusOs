@@ -32,13 +32,10 @@ SettingsPage {
     }
     Component.onCompleted: refresh()
     function pickZone(zone) {
-        if (!zone) return;
-        if (zone === page.timezone) { tzDialog.close(); return; }
         runner.act(["timedatectl", "set-timezone", zone], code => {
             page.message = code !== 0 ? Translation.tr("Couldn't change the time zone.") : "";
             page.refresh();
         });
-        tzDialog.close();
     }
 
     SettingsGroup {
@@ -85,91 +82,17 @@ SettingsPage {
         }
         CfgSwitch {
             title: Translation.tr("Show seconds")
+            subtitle: Translation.tr("In the bar and in the clocks on the desktop. The lock screen shows hours and minutes.")
             path: "time.secondPrecision"
         }
     }
 
-    SettingsDialog {
+    ChoiceDialog {
         id: tzDialog
         title: Translation.tr("Time zone")
-        width: 480
-        onOpened: {
-            tzSearch.text = "";
-            tzDialog.mark();
-            tzSearch.forceActiveFocus();
-        }
-        function mark(): void { // Enter without a search keeps the zone that is set
-            tzList.currentIndex = tzSearch.text.trim() === "" ? tzList.model.indexOf(page.timezone) : 0;
-            tzList.positionViewAtIndex(Math.max(0, tzList.currentIndex), ListView.Center);
-        }
-        SettingsTextField {
-            id: tzSearch
-            Layout.fillWidth: true
-            placeholderText: Translation.tr("Search cities and regions")
-            wrapMode: TextEdit.NoWrap
-            // keyboard picking (GNOME's time zone search): arrows move, Enter sets the highlighted zone
-            onTextChanged: Qt.callLater(tzDialog.mark) // the list follows the text a moment later
-            Keys.onDownPressed: tzList.currentIndex = Math.min(tzList.count - 1, tzList.currentIndex + 1)
-            Keys.onUpPressed: tzList.currentIndex = Math.max(0, tzList.currentIndex - 1)
-            onAccepted: page.pickZone(tzList.model[tzList.currentIndex])
-        }
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 320
-            radius: Appearance.rounding.verysmall
-            color: Appearance.m3colors.m3surfaceContainer
-            clip: true
-            ListView {
-                id: tzList
-                anchors.fill: parent
-                anchors.margins: Appearance.spacing.xs
-                boundsBehavior: Flickable.StopAtBounds
-                model: {
-                    const q = tzSearch.text.trim().toLowerCase().replace(/ /g, "_");
-                    return page.zones.filter(z => !q || z.toLowerCase().includes(q));
-                }
-                StyledText {
-                    anchors.centerIn: parent
-                    visible: tzSearch.text.trim() !== "" && tzList.count === 0
-                    text: Translation.tr("No results")
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    color: Appearance.colors.colSubtext
-                }
-                delegate: Rectangle {
-                    id: tzItem
-                    required property string modelData
-                    readonly property bool current: modelData === page.timezone
-                    width: ListView.view.width
-                    height: 40
-                    radius: Appearance.rounding.verysmall - 2
-                    color: current ? Appearance.colors.colCurrent : tzMouse.containsMouse ? Appearance.colors.colLayer1Hover : "transparent"
-                    border.width: tzItem.ListView.isCurrentItem && !tzItem.current ? 2 : 0
-                    border.color: tzItem.current ? Appearance.colors.colOnCurrent : Appearance.colors.colFocus
-                    StyledText {
-                        anchors.verticalCenter: parent.verticalCenter
-                        x: 12
-                        width: parent.width - 24
-                        text: tzItem.modelData.replace(/_/g, " ").replace(/\//g, " › ")
-                        elide: Text.ElideRight
-                        font.pixelSize: Appearance.font.pixelSize.small
-                        font.weight: tzItem.current ? Font.Medium : Font.Normal
-                        color: tzItem.current ? Appearance.colors.colOnCurrent : Appearance.colors.colOnLayer1
-                    }
-                    MouseArea {
-                        id: tzMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            page.pickZone(tzItem.modelData);
-                        }
-                    }
-                }
-            }
-        }
-        buttons: [
-            Item { Layout.fillWidth: true },
-            SettingsButton { label: Translation.tr("Cancel"); onClicked: tzDialog.close() }
-        ]
+        hint: Translation.tr("Search cities and regions")
+        options: page.zones.map(z => ({ label: z.replace(/_/g, " ").replace(/\//g, " › "), value: z }))
+        current: page.timezone
+        onPicked: zone => page.pickZone(zone)
     }
 }

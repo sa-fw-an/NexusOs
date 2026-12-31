@@ -22,6 +22,7 @@ What the installer installs is in `ubuntu.txt`. Only names that differ are liste
 | nautilus-python | python3-nautilus (its gir1.2-nautilus-4.1 comes with it) |
 | gtk3 (gtk-launch) | libgtk-3-bin |
 | localsend-bin | the official .deb, unpacked into ~/.local/share/nexusos/localsend without root |
+| glibc-locales | locales-all |
 | noto-fonts, noto-fonts-cjk, noto-fonts-emoji | fonts-noto-core, fonts-noto-cjk, fonts-noto-color-emoji |
 | bluez, bluez-utils | bluez |
 | pacman-contrib (checkupdates), yay | apt, through `nexus-pkg`; there is no AUR part |

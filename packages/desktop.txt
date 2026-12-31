@@ -115,6 +115,9 @@ tmux
 ? mpv
 ? orca
 
+[languages]
+glibc-locales
+
 [look]
 adw-gtk-theme
 adwaita-icon-theme
