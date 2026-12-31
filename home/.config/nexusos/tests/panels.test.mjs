@@ -44,4 +44,23 @@ function take(file, names, scope) { // the functions of a QML file, with these t
     const tilde = load("nexus/modules/settings/components/cfg.js", ["get", "tilde: typeof tilde === 'function' ? tilde : (p, h) => p.replace(h, '~')"]).tilde;
     eq("only the home folder is ~", ["/data/me", "/data/me/a", "/data/me2/a", "/mnt/data/me/a"].map(p => tilde(p, "/data/me")), ["~", "~/a", "/data/me2/a", "/mnt/data/me/a"]);
 }
+{ // ---- Settings: every row reads and writes through these
+    const C = load("nexus/modules/settings/components/cfg.js", ["get", "set"]), o = { bar: { autoHide: { enable: false, wait: 3 }, vertical: false }, top: 1 };
+    C.set(o, "bar.autoHide.enable", true); C.set(o, "top", 2); C.set(o, "bar.vertical", 0);
+    eq("only the named setting changes", o, { bar: { autoHide: { enable: true, wait: 3 }, vertical: 0 }, top: 2 });
+    eq("read, also one that does not exist", ["bar.autoHide.wait", "top", "bar.none", "none.at.all", "bar.vertical.x"].map(k => C.get(o, k) ?? null), [3, 2, null, null, null]);
+    o.empty = null; eq("below an empty one", C.get(o, "empty.x") ?? null, null);
+}
+{ // ---- Settings: names of shortcuts
+    const K = load("nexus/modules/settings/components/keyutil.js", ["norm", "caps", "byCode", "readOnly", "describe", "category", "fromEvent"]);
+    eq("the same shortcut in any order and case", ["shift+win+Return", "SUPER + SHIFT + RETURN", "Mod4+Shift+Shift+return"].map(K.norm), Array(3).fill("SUPER + SHIFT + return"));
+    eq("as on the keys", ["SUPER + SHIFT + code:10", "CTRL + page_up", "ALT + q", "code:200", "hyper"].map(k => K.caps(k).join(" ")), ["Super Shift 1", "Ctrl Page Up", "Alt Q", "Key 200", "Hyper"]);
+    eq("by number", ["SUPER + 1", "SUPER + Slash", "SUPER + Q"].map(K.byCode), ["SUPER + code:10", "SUPER + code:61", ""]);
+    eq("not to be changed", ["mouse:272", "Super_L", "Super_R", "ALT + Tab", "SHIFT + ALT + Tab", "CTRL + Tab", "SUPER + A"].map(K.readOnly), [true, true, true, true, true, false, false]);
+    eq("what they do", [["workspace.toggle_special", ""], ["workspace.toggle_special", "notes"], ["exec_cmd", "kitty || foot"], ["focus", "workspace=3"], ["focus", "direction=left"], ["window.move", "workspace=4,follow=false"]].map(([kind, arg]) => K.describe({ kind, arg })),
+        ["Toggle special desktop", "Toggle notes desktop", "Run kitty", "Go to desktop 3", "Focus left", "Move window to desktop 4"]);
+    eq("their group", [["Window: Close", "x"], ["Resize it", "window.resize"], ["Go", "focus"], ["Browser", "exec_cmd"]].map(a => K.category(...a).category), ["Windows", "Windows", "Desktops", "Apps"]);
+    const Q6 = { Key_A: 65, Key_Z: 90, Key_F1: 1000, Key_F35: 1034 };
+    eq("a character with no name of its own, a blank and nothing", ["é", " ", ""].map(text => K.fromEvent({ key: 5000, nativeScanCode: 999, text, modifiers: 0 }, Q6)), ["é", "", ""]);
+}
 end();

@@ -91,7 +91,7 @@ The full list is in `packages/MAPPING.md`.
 The files come from `../home`, the same ones the Arch version uses; nothing is stored twice. `make-tree.sh` builds `tree/` from them (the installer does
 this itself): `overlay/payload.txt` says what is copied, `overlay/ubuntu_overlay.py` changes it for Ubuntu. What is right on Arch too belongs in `home/`.
 Run `./make-tree.sh` before you commit a change in `home/`: it stops when an edit no longer fits, and then the installer would stop too.
-Tests: `tests/files-test.py` (copying, updating, stopping halfway, going back; takes ten seconds), `tests/run-containers.sh` (needs docker; one container at a time, 3 GB), `tests/arch-parity.sh OLD_HOME NEW_HOME`.
+Tests: `tests/files-test.py` (copying, updating, stopping halfway, going back; takes ten seconds) and `tests/run-containers.sh` (needs docker; one container at a time, 3 GB).
 
 ## Credits
 
