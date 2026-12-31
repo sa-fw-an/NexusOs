@@ -4,7 +4,7 @@
 
 | Part | Where (in the home folder) | What it does |
 |---|---|---|
-| Hyprland config | `.config/hypr/` | Windows, keys, gestures, screens, start-up. Written in Lua: `hyprland/` holds the defaults from upstream, `custom/` the NexusOS part |
+| Hyprland config | `.config/hypr/` | Windows, keys, gestures, screens, start-up. Written in Lua: `hyprland/` holds the settings, rules and shortcuts, `custom/` the parts with code of their own (tiling, snapping, screens). A shortcut or setting is written in one of them, never in both; your own go in `~/.config/nexusos/my/hyprland.lua` |
 | Main shell | `.config/quickshell/nexus/` | Bar, island, dock, dashboard, notifications, lock screen, widgets, Settings. One process: `qs -c nexus` |
 | Spotlight | `.config/quickshell/spotlight/` | The launcher. Its own process, so it opens even when the main shell is busy |
 | Mission Control | `.config/quickshell/mission/` | Overview, Alt+Tab and the snap overlay. Its own process |
@@ -22,9 +22,11 @@
 - `modules/common/`: colours and sizes (`Appearance.qml`), settings (`Config.qml`), shared widgets.
 - `modules/ii/<surface>/`: one folder per surface. "ii" is the name upstream uses.
 - `modules/settings/`: the Settings app. It runs inside the shell process.
+- `setups/`: the complete desktops. What several of them use (app list, dock window, player, weather, switches) is in `setups/shared/`.
 - `scripts/`: shell and Python helpers that services start.
 
-Spotlight and Mission Control cannot import these files. They read the same settings and colours from disk through their own `Tokens.qml`.
+Spotlight and Mission Control cannot import these files. They read the same settings and colours from disk through their own `Tokens.qml`. The files that all of them need are copies of one source:
+`.config/nexusos/shared-qml/sync.sh` lists them and writes the copies, and the tests fail when one differs.
 
 ## How the parts talk
 
@@ -68,7 +70,7 @@ API keys you enter in the shell are stored in the system keyring, not in these f
 
 ## The installer
 
-`install.sh` (Arch) and `ubuntu/install-ubuntu.sh` do the same steps:
+`install.sh` (Arch) and `ubuntu/install-ubuntu.sh` do the same steps. What is equal in both is in `lib/both.sh`; the rest differs because of pacman and apt.
 
 1. Copy the files named in `ubuntu/overlay/payload.txt` (Arch: also `packages/files.txt`) from `home/` to a temporary folder. Nothing else is ever installed.
    `packages/repo-only.txt` names what is in `home/` but not installed: developer tools, rules and the remote desktop server.

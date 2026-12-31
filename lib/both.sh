@@ -1,4 +1,5 @@
 # The parts of install.sh and ubuntu/install-ubuntu.sh that are the same. Read by them; does nothing by itself.
+# shellcheck shell=bash disable=SC2034,SC2154
 # They need: die, D, STATE, C, CHOICES, COLLECTION and GTK3 (the theme of GTK 3 apps).
 
 one_only() { # two at a time would take each other's files for yours. The lock ends with the program; a second "exec" (update) takes it again

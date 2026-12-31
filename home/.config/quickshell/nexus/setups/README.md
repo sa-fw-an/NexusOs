@@ -24,6 +24,12 @@ Everything else (Spotlight, Mission Control, Settings, notifications centre, sho
 | `wallpaper` | `{ "file", "sha256" }`: a picture of the [collection](https://github.com/sa-fw-an/nexusos-wallpapers). The installer downloads it, or the desktop when the setup is chosen. |
 | `glass` | `true` when the cards are see-through and need the blurred wallpaper behind them. |
 
+## Shared parts
+
+`shared/` holds what several setups use; import it as `"../shared"`. A setup adds the look. `DockApps` is the list of apps with everything a dock does with
+them; `DockWindow`, `DockSlot`, `DockTip` and `DockCalls` make the dock around it. `Playing` is the player, `Sky` the weather, `Controls` the switches.
+`Screens.withBar` (`services/core`) are the screens that get a bar.
+
 ## Faces
 
 A face fills the box it gets. It may declare `property string size` ("s", "m", "l"), `property bool live` (false while it is covered, folded or
