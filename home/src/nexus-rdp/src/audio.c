@@ -81,8 +81,12 @@ static char *run_out(const char *const argv[])
 	posix_spawn_file_actions_init(&fa);
 	posix_spawn_file_actions_adddup2(&fa, p[1], 1);
 	posix_spawn_file_actions_addclose(&fa, p[0]);
+	/* everything waits for the answer: a sound server that hangs must not stop the screens too */
+	const char *cmd[16] = { "timeout", "-k", "1", "3" };
+	for (int i = 0; argv[i] && i < 11; i++)
+		cmd[4 + i] = argv[i];
 	pid_t pid;
-	int rc = posix_spawnp(&pid, argv[0], &fa, NULL, (char *const *)argv, environ);
+	int rc = posix_spawnp(&pid, cmd[0], &fa, NULL, (char *const *)cmd, environ);
 	posix_spawn_file_actions_destroy(&fa);
 	close(p[1]);
 	if (rc) {
@@ -273,6 +277,7 @@ struct nx_audio {
 static void on_activated(RdpsndServerContext *ctx)
 {
 	struct nx_audio *a = ctx->data;
+	bool again = a->active; /* a client may negotiate its formats more than once */
 	/* our preference order: PCM 48k, PCM 44.1k, AAC */
 	for (size_t s = 0; s < ctx->num_server_formats; s++)
 		for (UINT16 i = 0; i < ctx->num_client_formats; i++)
@@ -282,7 +287,7 @@ static void on_activated(RdpsndServerContext *ctx)
 					NX_LOG("audio: %s plays %s %u Hz %u ch", a->p->ctx.peer->hostname,
 					       audio_format_get_tag_string(ctx->client_formats[i].wFormatTag),
 					       ctx->client_formats[i].nSamplesPerSec, ctx->client_formats[i].nChannels);
-					if (A.listeners++ == 0)
+					if (!again && A.listeners++ == 0)
 						capture_start();
 				}
 				return;

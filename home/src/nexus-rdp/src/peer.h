@@ -114,6 +114,8 @@ struct nx_peer {
 	uint64_t wait_since, wait_check, wait_shown;
 	const char *wait_text;
 	struct nx_layout want;
+	struct nx_layout disp_new; /* a new size from the client, not yet looked at (disp.c) */
+	bool disp_due;
 	uint32_t kbd;
 	/* native pointer */
 	uint32_t cursor_serial;
@@ -166,6 +168,7 @@ BOOL nx_gfx_send_progressive(struct nx_peer *p, int mon, uint8_t *data, uint32_t
 
 /* disp.c */
 BOOL nx_disp_open(struct nx_peer *p);
+void nx_disp_check(struct nx_peer *p); /* main loop: a new size from the client */
 void nx_disp_close(struct nx_peer *p);
 
 /* pointer.c */

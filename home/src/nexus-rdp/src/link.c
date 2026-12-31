@@ -53,6 +53,12 @@ void nx_link_acked(struct nx_link *l, uint32_t frame_id)
 	}
 }
 
+void nx_link_forget(struct nx_link *l)
+{
+	memset(l->sent_us, 0, sizeof(l->sent_us));
+	l->inflight_bytes = 0;
+}
+
 void nx_link_rtt(struct nx_link *l, uint64_t rtt, bool from_ping)
 {
 	uint64_t now = nx_now_us();

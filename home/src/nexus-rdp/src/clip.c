@@ -39,6 +39,7 @@
 
 struct lfile {
 	char *path; /* absolute */
+	size_t name; /* where its name for the client starts */
 	uint64_t size;
 	bool dir;
 };
@@ -56,6 +57,7 @@ struct nx_clip {
 	/* local files offered to this client (index = listIndex) */
 	struct lfile *lfiles;
 	int nlfiles;
+	unsigned llost; /* could not be offered */
 	/* incoming file transfer from the client */
 	FILEDESCRIPTORW *in;
 	UINT32 nin, in_idx;
@@ -67,6 +69,7 @@ struct nx_clip {
 	char in_dir[512];
 	uint32_t stream_id;
 	char *uri_cache; /* uri-list of finished transfer for the current format list */
+	uint64_t uri_retry_at; /* it is not complete: good until then */
 };
 
 /* ---------------- shared (session-wide) state ---------------- */
@@ -391,6 +394,18 @@ static char *uri_encode_path(const char *p)
 
 /* ---------------- local -> client ---------------- */
 
+/* a paste that brings less than was copied must not look like a success */
+static void tell(const char *title, const char *body)
+{
+	const char *argv[] = { "notify-send", "-a", "Remote Desktop", title, body, NULL };
+	pid_t pid;
+	posix_spawnattr_t at;
+	posix_spawnattr_init(&at);
+	if (!posix_spawnp(&pid, argv[0], NULL, &at, (char *const *)argv, environ))
+		notify_pid = pid;
+	posix_spawnattr_destroy(&at);
+}
+
 static void lfiles_free(struct nx_clip *c)
 {
 	for (int i = 0; i < c->nlfiles; i++)
@@ -400,36 +415,48 @@ static void lfiles_free(struct nx_clip *c)
 	c->nlfiles = 0;
 }
 
-static void lfiles_add(struct nx_clip *c, const char *path, int *cap)
+#define MAX_LFILES 100000
+static void lfiles_add(struct nx_clip *c, const char *path, size_t name, int *cap)
 {
 	struct stat st;
 	/* what a link points to, not the link: its size is the length of the name, and the file arrived cut off. Not links
 	 * to folders inside a folder, though: they may point to a parent. Pipes, sockets and devices have no contents to
 	 * send, and opening a pipe waits for ever. */
-	if (c->nlfiles > 10000 || lstat(path, &st) < 0 || (S_ISLNK(st.st_mode) && stat(path, &st) < 0) ||
+	if (lstat(path, &st) < 0 || (S_ISLNK(st.st_mode) && stat(path, &st) < 0) ||
 	    (!S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode)))
 		return;
+	/* a descriptor holds 259 characters and the end; a name that is no UTF-8 has none at all */
+	SSIZE_T wide = ConvertUtf8ToWChar(path + name, NULL, 0);
+	if (c->nlfiles >= MAX_LFILES || wide < 1 || wide > 259) {
+		c->llost++;
+		return;
+	}
 	if (c->nlfiles == *cap) {
 		*cap = *cap ? *cap * 2 : 16;
 		c->lfiles = realloc(c->lfiles, (size_t)*cap * sizeof(*c->lfiles));
 	}
 	bool dir = S_ISDIR(st.st_mode);
-	c->lfiles[c->nlfiles++] = (struct lfile){ strdup(path), dir ? 0 : (uint64_t)st.st_size, dir };
+	c->lfiles[c->nlfiles++] = (struct lfile){ strdup(path), name, dir ? 0 : (uint64_t)st.st_size, dir };
 	if (!dir)
 		return;
 	DIR *d = opendir(path);
-	if (!d)
+	if (!d) {
+		c->llost++;
 		return;
+	}
 	struct dirent *e;
 	while ((e = readdir(d))) {
 		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, ".."))
 			continue;
 		char sub[4096];
-		snprintf(sub, sizeof(sub), "%s/%s", path, e->d_name);
+		if (snprintf(sub, sizeof(sub), "%s/%s", path, e->d_name) >= (int)sizeof(sub)) {
+			c->llost++;
+			continue;
+		}
 		struct stat ls, ts;
 		if (lstat(sub, &ls) == 0 && S_ISLNK(ls.st_mode) && stat(sub, &ts) == 0 && S_ISDIR(ts.st_mode))
 			continue;
-		lfiles_add(c, sub, cap);
+		lfiles_add(c, sub, name, cap);
 	}
 	closedir(d);
 }
@@ -439,37 +466,31 @@ static uint8_t *build_file_list(struct nx_clip *c, const char *uris, size_t *out
 	lfiles_free(c);
 	int cap = 0;
 	char *copy = strdup(uris), *save = NULL;
-	char *roots[512];
-	int nroots = 0;
+	c->llost = 0;
 	for (char *line = strtok_r(copy, "\r\n", &save); line; line = strtok_r(NULL, "\r\n", &save)) {
 		if (strncmp(line, "file://", 7))
 			continue;
 		char *path = uri_decode(line + 7);
-		if (nroots < 512) {
-			int before = c->nlfiles;
-			lfiles_add(c, path, &cap);
-			if (c->nlfiles > before)
-				roots[nroots++] = c->lfiles[before].path;
-		}
+		size_t n = strlen(path);
+		while (n > 1 && path[n - 1] == '/')
+			path[--n] = 0;
+		char *slash = strrchr(path, '/');
+		lfiles_add(c, path, slash ? (size_t)(slash - path) + 1 : 0, &cap);
 		free(path);
 	}
 	free(copy);
+	if (c->llost) {
+		char body[160];
+		snprintf(body, sizeof(body), "%u files or folders cannot be pasted on the other computer: name or path too long, too many, or not readable.", c->llost);
+		tell("Not everything can be copied", body);
+	}
 	if (!c->nlfiles)
 		return NULL;
 	FILEDESCRIPTORW *fd = calloc((size_t)c->nlfiles, sizeof(*fd));
 	for (int i = 0; i < c->nlfiles; i++) {
-		/* name relative to the parent of its root, with backslashes */
-		const char *path = c->lfiles[i].path, *rel = path;
-		for (int r = 0; r < nroots; r++) {
-			size_t rl = strlen(roots[r]);
-			if (!strncmp(path, roots[r], rl) && (path[rl] == 0 || path[rl] == '/')) {
-				const char *slash = strrchr(roots[r], '/');
-				rel = path + (slash ? (size_t)(slash - roots[r]) + 1 : 0);
-				break;
-			}
-		}
+		/* name relative to the parent of what was copied, with backslashes */
 		char name[1024];
-		snprintf(name, sizeof(name), "%s", rel);
+		snprintf(name, sizeof(name), "%s", c->lfiles[i].path + c->lfiles[i].name);
 		for (char *q = name; *q; q++)
 			if (*q == '/')
 				*q = '\\';
@@ -784,20 +805,6 @@ static void finish_req(const uint8_t *d, size_t n)
 
 static void start_transfer_next(struct nx_clip *c);
 
-/* a paste that brings less than was copied must not look like a success */
-static void tell(const char *title, unsigned failed, unsigned all)
-{
-	char body[128];
-	snprintf(body, sizeof(body), "%u of %u files or folders did not arrive from the other computer.", failed, all);
-	const char *argv[] = { "notify-send", "-a", "Remote Desktop", title, body, NULL };
-	pid_t pid;
-	posix_spawnattr_t at;
-	posix_spawnattr_init(&at);
-	if (!posix_spawnp(&pid, argv[0], NULL, &at, (char *const *)argv, environ))
-		notify_pid = pid;
-	posix_spawnattr_destroy(&at);
-}
-
 static void transfer_done(struct nx_clip *c)
 {
 	/* uri-list of top-level entries */
@@ -822,9 +829,14 @@ static void transfer_done(struct nx_clip *c)
 	}
 	free(c->uri_cache);
 	c->uri_cache = u;
+	/* programs ask for both kinds of list in one paste: those get the same answer, a later paste tries again */
+	c->uri_retry_at = c->in_failed ? nx_now_us() + 3000000 : 0;
 	NX_LOG("clipboard: received %u of %u item(s) into %s", c->nin - c->in_failed, c->nin, c->in_dir);
-	if (c->in_failed)
-		tell("Not everything was copied", c->in_failed, c->nin);
+	if (c->in_failed) {
+		char body[128];
+		snprintf(body, sizeof(body), "%u of %u files or folders did not arrive from the other computer.", c->in_failed, c->nin);
+		tell("Not everything was copied", body);
+	}
 	finish_req((uint8_t *)u, len);
 }
 
@@ -871,6 +883,14 @@ static bool safe_name(const char *n)
 		p = e ? e + 1 : NULL;
 	}
 	return true;
+}
+
+/* in the middle of files: what is complete stays */
+static void transfer_stop(struct nx_clip *c)
+{
+	while (c->in_idx < c->nin)
+		item_done(c, false);
+	transfer_done(c);
 }
 
 static void start_transfer_next(struct nx_clip *c)
@@ -1039,6 +1059,12 @@ static void wl_send(void *user, const char *mime, int fd)
 		close(fd);
 		return;
 	}
+	struct nx_clip *o = G.owner;
+	if (o && o->uri_retry_at && nx_now_us() > o->uri_retry_at && !G.qn && is_file_mime(mime)) {
+		free(o->uri_cache);
+		o->uri_cache = NULL;
+		o->uri_retry_at = 0;
+	}
 	/* Clipboard histories (wl-paste --type text --watch) read every new offer, and for them "text" includes
 	 * text/uri-list. Answering that would fetch the files themselves: gigabytes into ~/Downloads because somebody
 	 * pressed Ctrl+C on the other computer. Nobody pastes by hand this fast. */
@@ -1056,6 +1082,8 @@ static void wl_send(void *user, const char *mime, int fd)
 static UINT on_client_format_list(CliprdrServerContext *ctx, const CLIPRDR_FORMAT_LIST *fl)
 {
 	struct nx_clip *c = ctx->custom;
+	if (c->in_fd >= 0) /* the client offers something else now: the rest of the files cannot be fetched any more */
+		transfer_stop(c);
 	for (int i = 0; i < c->nfmts; i++)
 		free(c->names[i]);
 	c->nfmts = 0;
@@ -1063,6 +1091,7 @@ static UINT on_client_format_list(CliprdrServerContext *ctx, const CLIPRDR_FORMA
 	c->has_text = c->has_dib = c->has_dibv5 = false;
 	free(c->uri_cache);
 	c->uri_cache = NULL;
+	c->uri_retry_at = 0;
 	for (UINT32 i = 0; i < fl->numFormats && c->nfmts < MAX_FMTS; i++) {
 		const CLIPRDR_FORMAT *f = &fl->formats[i];
 		c->ids[c->nfmts] = f->formatId;
@@ -1135,11 +1164,9 @@ void nx_clip_tick(void)
 	struct nx_clip *c = G.inflight_c;
 	if (G.inflight && c && nx_now_us() - G.inflight_t > ANSWER_US) {
 		NX_ERR("clipboard: the client has stopped answering a paste");
-		if (c->in_fd >= 0) { /* in the middle of files: what is complete stays */
-			while (c->in_idx < c->nin)
-				item_done(c, false);
-			transfer_done(c);
-		} else
+		if (c->in_fd >= 0)
+			transfer_stop(c);
+		else
 			finish_req(NULL, 0);
 	}
 }

@@ -40,6 +40,7 @@ struct nx_link {
 void nx_link_init(struct nx_link *l);
 void nx_link_sent(struct nx_link *l, uint32_t frame_id, uint32_t bytes);
 void nx_link_acked(struct nx_link *l, uint32_t frame_id);
+void nx_link_forget(struct nx_link *l); /* nothing is in flight */
 void nx_link_rtt(struct nx_link *l, uint64_t rtt_us, bool from_ping);
 /* may another frame of ~next_bytes go out now? */
 bool nx_link_can_send(const struct nx_link *l, uint32_t inflight_frames, int fps);

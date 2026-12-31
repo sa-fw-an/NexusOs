@@ -345,8 +345,9 @@ void nx_peers_wait_tick(struct nx_server *srv)
 			continue;
 		}
 		NX_LOG("client %s waited %.0f s for its screens", srv->peers[i]->hostname, (double)(now - p->wait_since) / 1e6);
-		if (!start_session(p)) {
-			nx_peer_close(srv->peers[i]);
+		freerdp_peer *client = srv->peers[i];
+		if (!start_session(p)) { /* it may have dropped an older client: the places in the array moved */
+			nx_peer_close(client);
 			return; /* array changed */
 		}
 		if (p->gfx_ready)
@@ -669,6 +670,7 @@ BOOL nx_peer_check(freerdp_peer *client)
 	}
 	if (p->activated)
 		nx_channels_activated(p);
+	nx_disp_check(p);
 	if (WaitForSingleObject(WTSVirtualChannelManagerGetEventHandle(p->vcm), 0) == WAIT_OBJECT_0)
 		if (!WTSVirtualChannelManagerCheckFileDescriptor(p->vcm))
 			return FALSE;

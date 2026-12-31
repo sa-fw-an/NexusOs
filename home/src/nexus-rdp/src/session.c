@@ -249,7 +249,7 @@ static void cur_image(void *user, const struct nx_cursor_img *img)
 	m->cand_h = img->h;
 	m->cand_hx = img->hot_x;
 	m->cand_hy = img->hot_y;
-	if (!m->pcap)
+	if (!m->pcap && m->out && !m->out->gone)
 		m->pcap = nx_capture_new(s->srv->wl, m->out, true, false, painted_frame, m);
 	if (m->pcap)
 		nx_capture_request(m->pcap);
@@ -429,6 +429,14 @@ static void apply_layout(struct nx_session *s, const struct nx_layout *l)
 		if (s->peers[i]->gfx_ready)
 			nx_gfx_reset(s->peers[i]);
 	nx_session_kick(s);
+}
+
+static void set_layout(struct nx_session *s, const struct nx_layout *l)
+{
+	if (layout_equal(&s->layout, l))
+		s->wish_at = 0; /* nobody waits for the missing screen any more */
+	else
+		apply_layout(s, l);
 }
 
 /* ---------------- frames ---------------- */
@@ -978,8 +986,7 @@ struct nx_session *nx_session_attach(struct nx_server *srv, struct nx_peer *p,
 	s->remove_at = s->home_at = 0;
 	s->peers[s->npeers++] = p;
 	s->owner = p; /* latest client's layout wins */
-	if (fresh || !layout_equal(&s->layout, l))
-		apply_layout(s, l);
+	set_layout(s, l);
 	if (s->nmons == 0) {
 		nx_session_detach(s, p);
 		return NULL;
@@ -1084,7 +1091,7 @@ void nx_session_destroy(struct nx_server *srv, bool remove_outputs)
 	struct nx_session *s = srv->session;
 	if (!s)
 		return;
-	for (int i = 0; i < s->nmons; i++)
+	for (int i = 0; i < NX_MAX_MONS; i++) /* also one that was ordered and came too late */
 		mon_free(&s->mons[i], remove_outputs);
 	nx_input_free(s->in);
 	free(s->cursor.argb);
@@ -1093,18 +1100,41 @@ void nx_session_destroy(struct nx_server *srv, bool remove_outputs)
 	srv->session = NULL;
 }
 
+/* Someone removed one of our outputs (hyprctl, a Hyprland reload): end the session cleanly
+ * instead of capturing a dead output, like gnome-remote-desktop terminates the session when
+ * a monitor stream closes with an error. Clients reconnect through the admission gate. */
+static bool end_if_vanished(struct nx_server *srv)
+{
+	struct nx_session *s = srv->session;
+	for (int i = 0; i < s->nmons; i++) {
+		if (s->mons[i].out && !s->mons[i].out->gone)
+			continue;
+		NX_ERR("output %s vanished: ending the session", s->mons[i].name);
+		for (int k = 0; k < s->nmons; k++)
+			if (s->mons[k].out && s->mons[k].out->gone)
+				s->mons[k].created = false; /* nothing left to remove */
+		while (s->npeers) /* not the ones that are still signing in */
+			nx_peer_close(s->peers[0]->ctx.peer);
+		nx_output_op_mark(srv);
+		nx_session_destroy(srv, true); /* removes any sibling output that is still there */
+		return true;
+	}
+	return false;
+}
+
 void nx_session_tick(struct nx_server *srv)
 {
 	struct nx_session *s = srv->session;
 	if (!s)
 		return;
 	uint64_t now = nx_now_us();
+	if (end_if_vanished(srv)) /* first: what follows uses the outputs */
+		return;
 	if (s->pending_at && now >= s->pending_at) {
 		s->pending_at = 0;
 		if (s->pending_peer)
 			s->owner = s->pending_peer;
-		if (!layout_equal(&s->layout, &s->pending))
-			apply_layout(s, &s->pending);
+		set_layout(s, &s->pending);
 	}
 	if (s->wish_at && now >= s->wish_at && s->npeers) {
 		struct nx_layout l = s->wish;
@@ -1112,6 +1142,8 @@ void nx_session_tick(struct nx_server *srv)
 		NX_LOG("adding the screens that had to wait");
 		apply_layout(s, &l);
 	}
+	if (end_if_vanished(srv)) /* it can go while a layout is being applied, too */
+		return;
 	if (s->home_at && now >= s->home_at) {
 		/* its screen may be off (lid closed): the windows go there once somebody switches it on */
 		s->homed = nx_outputs_windows_home();
@@ -1127,25 +1159,11 @@ void nx_session_tick(struct nx_server *srv)
 		nx_session_reconfigure(srv);
 	}
 	if (s->remove_at && now >= s->remove_at) {
+		if (s->home_at) /* a grace shorter than that delay: they go home now, not lost with the screens */
+			(void)nx_outputs_windows_home();
 		NX_LOG("grace period over: removing virtual monitors");
 		nx_session_destroy(srv, true);
 		return;
-	}
-	/* Someone removed one of our outputs (hyprctl, a Hyprland reload): end the session cleanly
-	 * instead of capturing a dead output, like gnome-remote-desktop terminates the session when
-	 * a monitor stream closes with an error. Clients reconnect through the admission gate. */
-	for (int i = 0; i < s->nmons; i++) {
-		if (s->mons[i].out && s->mons[i].out->gone) {
-			NX_ERR("output %s vanished: ending the session", s->mons[i].name);
-			for (int k = 0; k < s->nmons; k++)
-				if (s->mons[k].out && s->mons[k].out->gone)
-					s->mons[k].created = false; /* nothing left to remove */
-			while (s->npeers) /* not the ones that are still signing in */
-				nx_peer_close(s->peers[0]->ctx.peer);
-			nx_output_op_mark(srv);
-			nx_session_destroy(srv, true); /* removes any sibling output that is still there */
-			return;
-		}
 	}
 	/* The capture session was stopped by the compositor but the output is still there:
 	 * recreate it after a pause (gnome-remote-desktop recreates a closed monitor stream after

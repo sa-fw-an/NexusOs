@@ -22,6 +22,7 @@ struct nx_capture {
 	struct ext_image_copy_capture_frame_v1 *frame;
 	uint32_t w, h, shm_fmt;
 	bool fmt_ok, constraints_done, want, stopped;
+	bool failed; /* no frame will come until the capture is made anew */
 	/* shm buffer */
 	int fd;
 	uint8_t *data;
@@ -66,6 +67,10 @@ static void free_buffer(struct nx_capture *c)
 	c->buf = NULL;
 	c->data = NULL;
 	c->fd = -1;
+	/* the session keeps a pointer to the last frame: its pixels are gone */
+	c->f.data = NULL;
+	c->f.dmabuf_fd = -1;
+	c->f.width = c->f.height = 0;
 }
 
 static bool alloc_dmabuf(struct nx_capture *c)
@@ -196,9 +201,11 @@ static void fr_failed(void *d, struct ext_image_copy_capture_frame_v1 *f, uint32
 			start_frame(c);
 		return;
 	}
-	NX_LOG("capture frame failed (reason %u), retrying", reason);
+	NX_LOG("capture frame failed (reason %u)", reason);
 	if (c->want)
 		start_frame(c);
+	else
+		c->failed = true;
 }
 static const struct ext_image_copy_capture_frame_v1_listener fr_listener = {
 	.transform = fr_transform, .damage = fr_damage, .presentation_time = fr_present,
@@ -321,7 +328,7 @@ void nx_capture_request(struct nx_capture *c)
 	start_frame(c);
 }
 
-bool nx_capture_stopped(const struct nx_capture *c) { return c && c->stopped; }
+bool nx_capture_stopped(const struct nx_capture *c) { return c && (c->stopped || c->failed); }
 
 void nx_capture_free(struct nx_capture *c)
 {

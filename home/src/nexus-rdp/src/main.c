@@ -1,6 +1,7 @@
 /* nexus-rdp: native RDP server for Hyprland (NexusOS) - entry point + event loop */
 #include <errno.h>
 #include <getopt.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdlib.h>
 #include <string.h>
@@ -238,7 +239,7 @@ int main(int argc, char **argv)
 	srv.last_output_op_us = nx_output_op_load(); /* cooldown survives restarts */
 	uint64_t orphan_at = norphan ? nx_now_us() + (uint64_t)srv.cfg.grace_sec * 1000000 : 0;
 
-	int exit_code = 0;
+	int exit_code = 0, accept_fails = 0;
 	while (!quit) {
 		if (orphan_at && (srv.session || nx_now_us() >= orphan_at)) {
 			for (int i = 0; i < norphan && !srv.session; i++)
@@ -280,7 +281,9 @@ int main(int argc, char **argv)
 		if (srv.npeers)
 			timeout = 100;
 		else if (srv.session && srv.session->remove_at) {
-			uint64_t at = srv.session->home_at ? srv.session->home_at : srv.session->remove_at;
+			uint64_t at = srv.session->remove_at;
+			if (srv.session->home_at && srv.session->home_at < at)
+				at = srv.session->home_at;
 			timeout = at > tnow ? (DWORD)((at - tnow) / 1000 + 1) : 0;
 		}
 		if (orphan_at) {
@@ -299,7 +302,14 @@ int main(int argc, char **argv)
 			exit_code = 1;
 			break;
 		}
-		if (!srv.listener->CheckFileDescriptor(srv.listener)) {
+		/* one connection that could not be accepted (the caller was gone already, no memory for it) is no reason
+		 * to end the session of the others */
+		if (srv.listener->CheckFileDescriptor(srv.listener))
+			accept_fails = 0;
+		else if (++accept_fails < 50) {
+			NX_ERR("cannot accept a connection");
+			(void)poll(NULL, 0, 20);
+		} else {
 			NX_ERR("listener failure");
 			exit_code = 1;
 			break;
@@ -320,7 +330,8 @@ int main(int argc, char **argv)
 			NX_LOG("runtime: codec=%s cursor=%s avc_range=%s",
 			       srv.cfg.codec_auto ? "auto" : srv.cfg.codec == NX_CODEC_AVC ? "avc" : "progressive",
 			       srv.cfg.paint_cursor ? "video" : "native", srv.cfg.avc_full_range ? "full" : "limited");
-			nx_session_reconfigure(&srv);
+			if (srv.session)
+				srv.session->reconfigure = true; /* its tick looks first whether the outputs still exist */
 		}
 		if (relayout && srv.session) {
 			struct nx_layout l;

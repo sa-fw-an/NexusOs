@@ -23,7 +23,7 @@ static UINT on_caps_advertise(RdpgfxServerContext *ctx, const RDPGFX_CAPS_ADVERT
 				p->h264 = (cs->flags & RDPGFX_CAPS_FLAG_AVC420_ENABLED) != 0;
 			else
 				p->h264 = (cs->flags & RDPGFX_CAPS_FLAG_AVC_DISABLED) == 0;
-			caps.flags &= ~(RDPGFX_CAPS_FLAG_SMALL_CACHE);
+			/* flags back as they came: FreeRDP's client ends the connection when its small cache is not confirmed */
 			RDPGFX_CAPS_CONFIRM_PDU pdu = { .capsSet = &caps };
 			p->caps_version = cs->version;
 			NX_LOG("gfx caps: version 0x%08x flags 0x%x -> h264=%s", cs->version, cs->flags,
@@ -47,7 +47,10 @@ static UINT on_caps_advertise(RdpgfxServerContext *ctx, const RDPGFX_CAPS_ADVERT
 static UINT on_frame_ack(RdpgfxServerContext *ctx, const RDPGFX_FRAME_ACKNOWLEDGE_PDU *ack)
 {
 	struct nx_peer *p = ctx->custom;
-	p->ack_suspended = ack->queueDepth == SUSPEND_FRAME_ACKNOWLEDGEMENT;
+	bool suspended = ack->queueDepth == SUSPEND_FRAME_ACKNOWLEDGEMENT;
+	if (p->ack_suspended && !suspended)
+		nx_link_forget(&p->link); /* the frames sent meanwhile are never acknowledged */
+	p->ack_suspended = suspended;
 	p->last_ack = ack->frameId;
 	nx_link_acked(&p->link, ack->frameId);
 	uint64_t t = p->sent_us[ack->frameId % 64];

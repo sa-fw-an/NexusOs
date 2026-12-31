@@ -1,7 +1,11 @@
 /* nexus-rdp: DISP (MS-RDPEDISP) dynamic monitor layout -> session (resize, 1-2 monitors) */
 #include <freerdp/server/disp.h>
+#include <pthread.h>
 #include "peer.h"
 
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+
+/* FreeRDP calls this in the channel's own thread: only leave a note for the main loop */
 static UINT on_layout(DispServerContext *ctx, const DISPLAY_CONTROL_MONITOR_LAYOUT_PDU *pdu)
 {
 	struct nx_peer *p = ctx->custom;
@@ -30,11 +34,34 @@ static UINT on_layout(DispServerContext *ctx, const DISPLAY_CONTROL_MONITOR_LAYO
 	nx_layout_normalize(&l);
 	NX_LOG("DISP layout from %s: %u monitor(s) -> %dx%d", p->ctx.peer->hostname, pdu->NumMonitors,
 	       l.w, l.h);
+	pthread_mutex_lock(&lock);
+	p->disp_new = l;
+	p->disp_due = true;
+	pthread_mutex_unlock(&lock);
+	(void)SetEvent(p->srv->wake);
+	return CHANNEL_RC_OK;
+}
+
+void nx_disp_check(struct nx_peer *p)
+{
+	pthread_mutex_lock(&lock);
+	struct nx_layout l = p->disp_new;
+	bool due = p->disp_due;
+	p->disp_due = false;
+	pthread_mutex_unlock(&lock);
+	if (!due)
+		return;
 	if (p->sess)
 		nx_session_request_layout(p->sess, p, &l);
-	else
-		p->want = l; /* still waiting for its screens */
-	return CHANNEL_RC_OK;
+	else { /* still waiting for its screens: the message needs a surface of the new size */
+		p->want = l;
+		if (p->gfx && p->surface_ids[0]) {
+			RDPGFX_DELETE_SURFACE_PDU del = { p->surface_ids[0] };
+			(void)p->gfx->DeleteSurface(p->gfx, &del);
+			p->surface_ids[0] = 0;
+		}
+		p->wait_check = p->wait_shown = 0;
+	}
 }
 
 BOOL nx_disp_open(struct nx_peer *p)
