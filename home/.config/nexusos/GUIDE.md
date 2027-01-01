@@ -301,7 +301,7 @@ You can also click the signs on the left, or press <kbd>Ctrl+1</kbd> to <kbd>Ctr
 Type `remind 20 check the oven` and press <kbd>Enter</kbd>: after 20 minutes a message appears. Type `remind` alone to see and cancel the ones that wait.
 
 ### Your own commands <!-- try: commands -->
-Spotlight comes with small commands such as *Eject drives*, *Empty trash*, *Install apps* and *My IP*. To add yours, put a script into the folder `~/.config/nexusos/commands`. The file README there explains the first lines a script needs.
+Spotlight comes with small commands such as *Eject drives*, *Empty trash*, *Uninstall apps* and *My IP*. To add yours, put a script into the folder `~/.config/nexusos/commands`. The file README there explains the first lines a script needs.
 
 ---
 
@@ -531,7 +531,8 @@ These are the ones it starts with. In **Settings › Gestures** you can give eve
 - **Settings › Apps** decides which app opens web pages, pictures, music and other files, and which apps start when you log in.
 - **Hide apps you never open:** right-click one on the app screen and choose **Hide**. Its whole name typed in Spotlight still finds it, and **Hidden apps** in **Settings › Apps** shows it again.
 - If nothing can open a file, a double click tells you what it is and offers a free program for it. Nothing is installed until you agree.
-- To install or remove programs, use *Install apps* and *Uninstall apps* in Spotlight.
+- **Install apps** (in Spotlight, or **Settings › Apps › Find apps**) shows free programs with pictures, descriptions and sizes. Type what you need, or pick a group. *Uninstall apps* in Spotlight removes them.
+- **AppImages, programs in one file:** a double click offers **Add to apps**, with an icon and a place in Spotlight. A newer file replaces the old one. **Settings › Apps** looks for newer versions when you ask, and removes them.
 
 ### Printing <!-- try: printers -->
 **Settings › Printers** sets up printing in one step, finds printers in your network or on a cable, and shows what is waiting and why.

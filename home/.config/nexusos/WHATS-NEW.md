@@ -2,6 +2,8 @@
 
 Open this any time from Spotlight: type **what's new**. The guide book (**Super + H**) explains everything else.
 
+- **Install apps** shows free programs with pictures and descriptions. Find it in Spotlight.
+- **AppImages become real apps**: double click one and choose **Add to apps**.
 - **Updates tell you more**: important news comes first, and at the end of **Settings › Updates** are repairs for when something fails.
 - **Windows keep the size you gave them**, also after a restart.
 - **Games get their own desktop** as soon as they cover the screen.

@@ -5,6 +5,8 @@
 ## 1.4.0
 
 **New**
+- **Install apps with pictures:** a window with descriptions, sizes, groups and search, instead of the list in the terminal
+- **AppImages become real apps:** a double click adds them with icon and menu entry, and Settings › Apps updates or removes them
 - **Updates tell you more:** news from Arch Linux before you update, settings files that an update left beside yours with a comparison, and the services that wait for a restart
 - **Repairs in Settings › Updates:** after an installation that was cut off, for damaged programs, slow download servers and signing keys
 - **Windows keep the size you gave them:** make one bigger or smaller, close it, and it opens like that the next time, also after a restart

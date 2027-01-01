@@ -49,6 +49,8 @@ cava
 sound-theme-freedesktop
 
 [tools]
+appstream
+archlinux-appstream-data
 brightnessctl
 cliphist
 colord
@@ -76,6 +78,7 @@ gtk3
 gsettings-desktop-schemas
 qrencode
 slurp
+squashfs-tools
 swappy
 tesseract
 tesseract-data-eng

@@ -87,6 +87,7 @@
 .local/share/applications/nexus-pick-image.desktop
 .local/share/applications/org.gnome.NautilusPreviewer.desktop
 .local/share/applications/org.gnome.Showtime.desktop
+.local/share/applications/org.nexus.Apps.desktop
 .local/share/applications/org.nexus.Open.Calendar.desktop
 .local/share/applications/org.nexus.Open.Folder.desktop
 .local/share/applications/org.nexus.Open.Mail.desktop

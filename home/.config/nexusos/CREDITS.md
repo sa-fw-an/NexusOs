@@ -78,7 +78,7 @@ DankMaterialShell was relicensed from GPL-3.0 to MIT on 2025-12-11; the commits 
 ### Omarchy
 <https://github.com/basecamp/omarchy> · MIT, Copyright (c) David Heinemeier Hansson · commits 70a1063c4f0184e467b6dc121ae8bf58cebb4a40 and 3ea055a
 
-- Adapted: `services/notifications/codes.js` (`shell/plugins/notifications/Detect.js`), QR codes in `ScreenshotAction.qml` (`omarchy-capture-qr`), `scripts/videos/record.sh` (`omarchy-capture-screenrecording`), `~/.config/nexusos/commands/install-app.sh`, `uninstall-app.sh` and `eject-drives.sh` (`omarchy-pkg-install`, `omarchy-pkg-remove`,
+- Adapted: `services/notifications/codes.js` (`shell/plugins/notifications/Detect.js`), QR codes in `ScreenshotAction.qml` (`omarchy-capture-qr`), `scripts/videos/record.sh` (`omarchy-capture-screenrecording`), `~/.config/nexusos/commands/uninstall-app.sh` and `eject-drives.sh` (`omarchy-pkg-remove`,
   `omarchy-drive-unmount`), `~/.local/bin/nexus-drive-automount` (`omarchy-drive-automount`), `nexus-atomic-write` (`omarchy-theme-set-qt`), `nexus-font-apply` (`omarchy-font-set`),
   `nexus-reminder` (`omarchy-reminder`), `nexus-smaller` (`omarchy-media-transcode`), `nexus-timezone` (`omarchy-network-suggest-timezone`), the memory settings in `nexus-qs-env` (`omarchy-launch-shell`, copied), `~/.config/nexusos/theme/nexus-vscode.py` (`omarchy-theme-set-vscode`),
   `nexus-btop.py` (`btop.theme.tpl`), `nexus-brave.sh` (`omarchy-theme-set-browser`, `omarchy-theme-set-browser-policy`), light and dark mode (`omarchy-theme-set-gnome`),
@@ -91,7 +91,7 @@ DankMaterialShell was relicensed from GPL-3.0 to MIT on 2025-12-11; the commits 
 <https://github.com/CachyOS>
 
 - Ideas: a desktop of its own for games and windows that keep their size, in `~/.config/hypr/custom/fullscreen.lua` and `sizes.lua` (`cachyos-hypr-noctalia`, commit 6b77146), the notice after a long command (`cachyos-fish-config`),
-  news, leftover settings files and services around an update (`cachy-update`), and the repairs (`CachyOS-Welcome`).
+  news, leftover settings files and services around an update (`cachy-update`), the repairs (`CachyOS-Welcome`), and an app installer with pictures (`packageinstaller`).
 
 ### Noctalia
 <https://github.com/noctalia-dev/noctalia-shell> · MIT, Copyright (c) 2025 noctalia-dev · branch legacy-v4, commit f6c7c01bb3023e290a91fed130810f623fcdcc06, and the later C++ version

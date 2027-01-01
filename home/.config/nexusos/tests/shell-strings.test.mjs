@@ -20,6 +20,7 @@ const FINE = {
     "nexus/modules/ii/bar/Workspaces.qml": ["wsModel.getWorkspaceIdAt(hoverIndex)"],
     "nexus/modules/ii/dock/Dock.qml": ["root.activeWsSelector()", "root.inReach(addr)", "root.inReach(front.addr)", "root.addressOf(t)"],
     "nexus/modules/ii/guide/Guide.qml": ["a.shortcut", "a.event"],                                                       // the list of the guide itself
+    "nexus/modules/ii/apps/AppsWindow.qml": ['root.title.replace(/[^A-Za-z0-9 ]/g, ".")'],
     "nexus/modules/ii/openWith/OpenWithWindow.qml": ['root.title.replace(/[^A-Za-z0-9 ]/g, ".")'],
     "nexus/modules/ii/regionSelector/RegionSelection.qml": ['Qt.formatDateTime(new Date(Date.now() + wait * 1000), "yyyy-MM-dd_HH.mm.ss")'],
     "nexus/modules/ii/screenTranslator/ScreenTextOverlay.qml": ["root.screenshotPath", "ti.unscaledWidth", "ti.unscaledHeight", "ti.unscaledX", "ti.unscaledY", "lock", "root.textColorDetectionScriptPath"].map(v => `StringUtils.shellSingleQuoteEscape(${v})`) // our own picture and files
@@ -36,7 +37,7 @@ const FINE = {
     // scripts: names of variables
     ".local/bin/nexus-font-apply": ["LT", "LM", "SIZE", "line"],                                                                 // LT, LM: in_lua; line: in_sed
     ".local/bin/nexus-do": ["3"], ".local/bin/nexus-keep": ["B", "E"], ".local/bin/nexus-lint": ["ROOT"], ".local/bin/nexus-lock": ["keys", "lua"], ".local/bin/nexus-paste-plain": ["mods"],
-    ".local/bin/nexus-printer": ["k", "before", "get", "after"], ".local/bin/nexus-qs-keeper": ["cmd"], ".local/bin/nexus-qs-watchdog": ["RUN"], ".local/bin/nexus-smoke": ["1", "XDG_RUNTIME_DIR"],
+    ".local/bin/nexus-pkg": ["AFTER"], ".local/bin/nexus-printer": ["k", "before", "get", "after"], ".local/bin/nexus-qs-keeper": ["cmd"], ".local/bin/nexus-qs-watchdog": ["RUN"], ".local/bin/nexus-smoke": ["1", "XDG_RUNTIME_DIR"],
     ".local/bin/nexus-session": ['w["ws"]', "sel", "box", "ww", "hh", 'mon["x"] + x', 'mon["y"] + y'], ".local/bin/nexus-update": ["v"],
     ".config/nexusos/theme/apply-style.sh": ["LUA"],
     ".config/quickshell/nexus/scripts/colors/applycolor.sh": ["term_alpha"], ".config/quickshell/nexus/scripts/colors/hypr_live_colors.sh": ["LUA", "1"],

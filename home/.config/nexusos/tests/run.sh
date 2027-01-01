@@ -11,7 +11,9 @@ one() { # name command...
 cd "$here" || exit 1
 for f in *.test.mjs; do one "${f%.test.mjs}" node "$f" "$Q" & done; wait
 one calendar python3 calendar.test.py "$Q" &
+one appimage python3 appimage.test.py "$Q" &
 bin=$(dirname "$Q")/../.local/bin/nexus-app-bars; [ -f "$bin" ] || bin=$here/../../../.local/bin/nexus-app-bars
+one updates python3 updates.test.py "$(dirname "$bin")/../.." &
 one app-bars python3 app-bars.test.py "$bin" &
 one app-bars-windows lua app-bars.test.lua "$hypr" &
 one lock bash lock/run.sh "$lock" &

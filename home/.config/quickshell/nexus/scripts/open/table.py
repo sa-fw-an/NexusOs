@@ -26,6 +26,7 @@ OFFERS = {
     "telegram": dict(name="Telegram", arch=["telegram-desktop"], ubuntu=["telegram-desktop"], memory=0, ids=["org.telegram.desktop.desktop", "telegram-desktop_telegram-desktop.desktop"]),
     "mail": dict(name="Thunderbird", snap=241, arch=["thunderbird"], ubuntu=["thunderbird"], memory=0, ids=["org.mozilla.Thunderbird.desktop", "thunderbird.desktop", "thunderbird_thunderbird.desktop"]),
     "books": dict(name="Foliate", arch=["foliate"], ubuntu=["foliate"], memory=0, ids=["com.github.johnfactotum.Foliate.desktop"]),
+    "fuse": dict(name="FUSE 2", arch=["fuse2"], ubuntu=["libfuse2t64"], memory=0, ids=[], test="fuse2"),
     "fonts": dict(name="Fonts", arch=["gnome-font-viewer"], ubuntu=["gnome-font-viewer"], memory=0, ids=["org.gnome.font-viewer.desktop"]),
     "torrents": dict(name="Transmission", arch=["transmission-gtk"], ubuntu=["transmission-gtk"], memory=0, ids=["transmission-gtk.desktop"]),
     "gimp": dict(name="GIMP", arch=["gimp"], ubuntu=["gimp"], memory=0, ids=["gimp.desktop", "org.gimp.GIMP.desktop"]),

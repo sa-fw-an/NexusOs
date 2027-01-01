@@ -6,6 +6,9 @@
   nexus-open close ID            the window was closed
   nexus-open offers              JSON for Settings > Apps: what can be installed, with sizes
   nexus-open offer NAME          the window for one offer, from Settings
+  nexus-open get PACKAGE         installs a package of the system for the window "Install apps" and prints the number of the request
+  nexus-open apps [check]        JSON for Settings > Apps: the apps made from AppImages; check also asks GitHub for newer ones
+  nexus-open app update|remove ID   the window that asks first
   nexus-open mail [SERVICE]      shows or sets the mail service for mail links ("ask" = ask at the next link)
   nexus-open defaults            the list of default apps made from table.py
 
@@ -14,7 +17,7 @@ import datetime as dt, email, email.policy, fcntl, hashlib, html, json, locale, 
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
-import table
+import appimage, table
 from table import KINDS, OFFERS, SERVICES, is_me
 
 HOME = os.path.expanduser("~")
@@ -224,6 +227,10 @@ def backend():
 
 
 def installed(o):
+    if o.get("package"):  # any package of the system (get)
+        return subprocess.run([PKG, "version", o["arch"][0]], capture_output=True, text=True).stdout.strip() != ""
+    if o.get("test") == "fuse2":  # a library: its folder is not the same everywhere
+        return appimage.have_fuse2()
     return os.path.exists(o["test"]) if o.get("test") else any(app(i) for i in o["ids"])
 
 
@@ -387,8 +394,104 @@ def see_vpn(kind, path, uri):
 
 
 def see_program(kind, path, uri):
-    show(new(kind, "deployed_code", T("Start this program?"), T("“%1” is a complete program in one file. Start it only if you know where it comes from: it can read and change all your files.", short(os.path.basename(path))),
-             uris=[uri], buttons=[button("close", "Cancel"), button("run", "Start it", main=True)]))
+    name = short(os.path.basename(path))
+    try:
+        a = appimage.read(path)
+    except appimage.Bad as e:
+        other = e.args[0] == "other"
+        return show(new(kind, "broken_image", T("“%1” cannot run here", name) if other else T("“%1” is damaged", name), T("It is made for another kind of processor. Look for the file with “x86_64” in its name." if os.uname().machine == "x86_64" else "It is made for another kind of processor.") if other
+                        else T("Load it again: the download may have stopped too early."), uris=[uri]))
+    there = appimage.added(a["id"])
+    r = new(kind, "deployed_code", None, None, uris=[uri], app=a["id"])
+    title = short(a["name"])
+    if there and appimage.sha(path) == there["sha"]:
+        r.update(title=T("“%1” is in your apps", title), text=T("You find it in Spotlight and on the app screen."), buttons=[button("close", "Close"), button("removeapp", "Remove from apps"), button("openapp", "Start it", main=True)])
+        return show(r)
+    r["rows"] = [[T("Version"), T(f"{there['version']} → {a['version']}" if there and there["version"] and there["version"] != a["version"] else a["version"])]] if a["version"] else []
+    fuse = a["fuse2"] and not appimage.have_fuse2()
+    add = button("fuse", "Install FUSE 2", main=True) if fuse else button("addapp", "Replace it" if there else "Add to apps", main=True)
+    r.update(title=T("“%1” is already in your apps", title) if there else T("“%1” is a program in one file", title),
+             text=T("Replace it with this file? Its settings stay.") if there else T("Use it only if you know where it comes from: it can read and change all your files. In your apps it gets an icon and a place in Spotlight."),
+             note=T("Programs of this kind need the small program FUSE 2, which is missing here.") if fuse else None, buttons=[button("close", "Cancel"), button("run", "Only start it"), add])
+    show(r)
+
+
+def add_app(r):
+    r.update(busy=True, pid=os.getpid(), note=T("Copying…")); save(r)
+    path = local_path(r["uris"][0])
+    try:
+        a = appimage.add(path, appimage.read(path))
+    except (OSError, subprocess.CalledProcessError, appimage.Bad) as e:
+        r.update(busy=False, note=T("There is not enough room on the disk.") if getattr(e, "errno", 0) == 28 else T("It could not be added."), detail=str(getattr(e, "stderr", None) or e)); save(r); return
+    r.update(busy=False, icon="check_circle", title=T("“%1” is in your apps", short(a["name"])), text=T("You find it in Spotlight and on the app screen."), rows=[], note=None, buttons=[button("close", "Close"), button("openapp", "Start it", main=True)])
+    if not os.path.samefile(path, a["file"]):
+        r.update(note=T("Your apps have their own copy, so the file you opened is no longer needed.")); r["buttons"].insert(1, button("trash", "Move the file to the trash"))
+    save(r)
+
+
+def app_window(what, i):
+    a = appimage.added(i)
+    if not a:
+        return show(new("error", "help", T("“%1” is not there any more", short(i)), T("It was moved, renamed or deleted.")))
+    r = new("app-" + what, "delete", T("Remove “%1” from your apps?", short(a["name"])), T("The program goes to the trash. What you made with it stays."), app=i, buttons=[button("close", "Cancel"), button("removeapp", "Remove", main=True)])
+    if what == "update":
+        r.update(icon="sync", title=T("Is there a newer “%1”?", short(a["name"])), text=T("Asking GitHub…"), busy=True, pid=os.getpid(), id=hashlib.sha1(f"update{i}".encode()).hexdigest()[:12])
+        show(r)
+        r.update(busy=False, buttons=[button("close", "Close", main=True)])
+        try:
+            n = appimage.newer(a)
+        except (OSError, ValueError, KeyError) as e:
+            r.update(text=T("GitHub did not answer. Try again later."), detail=str(e))
+        else:
+            r.update(text=T("You have the newest one.") if not n else T("Version %1 is there. It comes from github.com/%2 and is %3 to download. It replaces the one you have; its settings stay.", short(n["version"]), n["repo"], mb(n["size"])))
+            if n:
+                r.update(newer=n, title=T("Update “%1”?", short(a["name"])), buttons=[button("close", "Not now"), button("updateapp", "Update", main=True)])
+        return save(r) if os.path.exists(rpath(r["id"])) else None
+    show(r)
+
+
+def update_app(i):
+    """In its own unit, as an installation: it goes on without the window."""
+    r = load(i)
+    a = r and appimage.added(r["app"])
+    if not a:
+        return
+    r["pid"] = os.getpid(); save(r)
+    last = [-1]
+
+    def progress(percent):
+        if percent // 5 != last[0] and (c := load(i)):
+            last[0] = percent // 5
+            c["note"] = T("Downloading… %1 %", percent); save(c)
+    try:
+        appimage.update(a, r["newer"], progress)
+    except (OSError, appimage.Bad) as e:
+        why = {"broken": "The file arrived damaged and was not used. You still have the old one.", "other": "The newer file is for another kind of processor. You still have the old one.",
+               "different": "The newer file is another program. You still have the old one."}.get(e.args[0] if isinstance(e, appimage.Bad) else "", "It could not be downloaded. You still have the old one.")
+        r = load(i) or r
+        return fail(r, T("There is not enough room on the disk.") if getattr(e, "errno", 0) == 28 else T(why))
+    r = load(i) or r
+    r["busy"] = False
+    if os.path.exists(rpath(i)):
+        save(r); close(i)
+    say(fill(T("“%1” is up to date", a["name"])))
+
+
+def apps(check):
+    out = appimage.added()
+    if check:
+        from concurrent.futures import ThreadPoolExecutor
+
+        def ask(a):
+            try:
+                n = appimage.newer(a) if a["source"] else None
+                return {"newer": n["version"]} if n else {}
+            except (OSError, ValueError, KeyError):
+                return {"silent": True}
+        with ThreadPoolExecutor(4) as pool:
+            for a, n in zip(out, pool.map(ask, out)):
+                a.update(n)
+    print(json.dumps([{**a, "size": mb(a["size"]) if a["size"] else ""} for a in out]))
 
 
 def see_package(kind, path, uri):
@@ -791,7 +894,7 @@ def ask_mail(url):
 # ------------------------------------------------------------------ buttons
 def act(i, b):
     if os.path.isdir(RUN):  # pressed twice (double click, a key held down): the second one waits here and then finds the button gone
-        fcntl.flock(os.open(RUN, os.O_RDONLY), fcntl.LOCK_EX)
+        fcntl.flock(lock := os.open(RUN, os.O_RDONLY), fcntl.LOCK_EX)
     r = load(i)
     if r is None:
         sys.exit("nexus-open: this window is gone")
@@ -866,7 +969,20 @@ def act(i, b):
         done(); browse("https://calendar.google.com/calendar/r?cid=" + up.quote(re.sub(r"(?i)^webcals?:", "webcal:", uris[0]), safe=""))
     elif b == "run":
         run_program(r)
-    elif b in ("install", "installfile"):
+    elif b == "addapp":
+        r["busy"] = True; r["pid"] = os.getpid(); save(r)
+        os.close(lock)  # a large file takes a while, and the buttons of other windows wait for this
+        add_app(r)
+    elif b == "openapp":
+        done()
+        launch(app(appimage.PREFIX + r["app"] + ".desktop"), [])
+    elif b == "removeapp":
+        appimage.remove(r["app"]); done()
+    elif b == "trash":
+        done(); subprocess.run(["gio", "trash", "--", local_path(uris[0])], capture_output=True)
+    elif b == "fuse":
+        done(); offer("fuse", T("Install FUSE 2?"), T("With it, programs in one file start like any other. It is free and small."), uris, r["kind"])
+    elif b in ("install", "installfile", "updateapp"):
         start_install(r, b)
 
 
@@ -896,7 +1012,7 @@ def run_program(r):
     try:
         os.chmod(path, os.stat(path).st_mode | 0o100)
         env = {**os.environ}
-        if not any(os.path.exists(os.path.join(d, "libfuse.so.2")) for d in ("/usr/lib", "/usr/lib64", "/usr/lib/x86_64-linux-gnu", "/usr/lib/aarch64-linux-gnu")):
+        if not appimage.have_fuse2():
             env["APPIMAGE_EXTRACT_AND_RUN"] = "1"  # older ones need FUSE 2, which is not installed
         with open(os.path.join(RUN, r["id"] + ".log"), "wb") as log:
             p = subprocess.Popen([path], env=env, cwd=HOME, start_new_session=True, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
@@ -943,7 +1059,7 @@ def start_install(r, b):
     r["resume"] = r["buttons"]
     r.update(busy=True, pid=os.getpid(), detail="", note=T("Waiting for your password…"))
     save(r)
-    cmd = [sys.executable, "-I", os.path.realpath(__file__), "install" if b == "install" else "installfile", r["id"]]
+    cmd = [sys.executable, "-I", os.path.realpath(__file__), b, r["id"]]
     p = subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "--unit=" + UNIT, *cmd], capture_output=True, text=True)
     if p.returncode:
         r["busy"] = False
@@ -952,13 +1068,30 @@ def start_install(r, b):
         save(r)
 
 
+PACKAGE = r"[A-Za-z0-9@_+][A-Za-z0-9@._+-]*"
+
+
+def get(package):
+    """For the window "Install apps" (modules/ii/apps): it shows this request itself while it is open."""
+    if not re.fullmatch(PACKAGE, package):
+        sys.exit("nexus-open: bad package name")
+    o = {"package": True, "name": package, "arch": [package], "ubuntu": [package], "ids": [], "memory": 0}
+    r = new("get", "download", T("Install %1?", package), T("It is free and comes from the program source of this system."), package=o, buttons=[button("close", "Close"), button("install", "Try again", main=True)])
+    r["id"] = hashlib.sha1(("get " + package).encode()).hexdigest()[:12]
+    print(r["id"], flush=True)
+    if (old := load(r["id"])) and old.get("busy") and working(old):
+        return
+    os.makedirs(RUN, mode=0o700, exist_ok=True)
+    start_install(r, "install")
+
+
 def install(i, file=False):
     r = load(i)
     if r is None:
         return
     r["pid"] = os.getpid()
     save(r)
-    o = OFFERS.get(r.get("offer", ""))
+    o = r.get("package") or OFFERS.get(r.get("offer", ""))
     be = backend()
     s = None if file else size(o)
     free = shutil.disk_usage("/").free
@@ -1039,6 +1172,14 @@ def main(a):
             close(a[1])
     elif a[0] in ("install", "installfile") and len(a) == 2:
         install(a[1], a[0] == "installfile")
+    elif a[0] == "updateapp" and len(a) == 2:
+        update_app(a[1])
+    elif a[0] == "get" and len(a) == 2:
+        get(a[1])
+    elif a[0] == "apps" and a[1:] in ([], ["check"]):
+        apps(len(a) == 2)
+    elif a[0] == "app" and len(a) == 3 and a[1] in ("update", "remove"):
+        app_window(a[1], a[2])
     elif a[0] == "offers" and len(a) == 1:
         offers()
     elif a[0] in ("offer", "start") and len(a) == 2 and a[1] in OFFERS:
@@ -1061,6 +1202,6 @@ if __name__ == "__main__":
     try:
         main(sys.argv[1:])
     except Exception:  # never a click without an answer; the reason is in the journal
-        if sys.argv[1:2] not in (["offers"], ["defaults"]):
+        if sys.argv[1:2] not in (["offers"], ["defaults"], ["apps"]):
             show(new("error", "error", T("This could not be opened"), T("The file may be damaged.")))
         raise

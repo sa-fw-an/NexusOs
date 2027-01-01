@@ -17,6 +17,7 @@ What the installer installs is in `ubuntu.txt`. Only names that differ are liste
 | zbar | zbar-tools |
 | python-opencv, python-pillow, python-numpy | python3-opencv, python3-pil, python3-numpy |
 | gvfs-mtp | gvfs-backends |
+| appstream, archlinux-appstream-data | appstream, gir1.2-appstream-1.0, apt-config-icons (the pictures come with the next `apt update`) |
 | geoclue | geoclue-2.0 and geoclue-2-demo (the weather place lookup; its helper programs are in /usr/libexec) |
 | gst-libav, gst-plugins-ugly, gst-plugin-va, gst-plugin-dav1d | gstreamer1.0-libav, gstreamer1.0-plugins-ugly, gstreamer1.0-plugins-bad |
 | colord | colord-data |

@@ -47,7 +47,7 @@ Singleton {
           aliases: ["spotlight"],
           keywords: "spotlight launcher files folders web search engine calculator prefixes" },
         { name: "Apps", icon: "apps", section: "desktop", component: "AppsConfig.qml",
-          keywords: "default apps browser mail music video photos files terminal text editor startup autostart" },
+          keywords: "default apps browser mail music video photos files terminal text editor startup autostart appimage store software install uninstall" },
         { name: "Screen time", icon: "hourglass", section: "desktop", component: "ScreenTimeConfig.qml",
           aliases: ["screentime", "usage", "appusage"],
           keywords: "usage time spent hours apps day week statistics limit timer wellbeing digital habits exclude privacy" },

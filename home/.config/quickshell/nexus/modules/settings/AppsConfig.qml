@@ -22,7 +22,10 @@ SettingsPage {
     Component.onCompleted: listProc.ask()
     // both lists start many programs: read again only while something that was asked for here is not there yet
     property string wanted: ""
-    onLookedAgain: if (page.setting === 0 && page.offers[page.wanted]?.installed === false) listProc.ask()
+    onLookedAgain: {
+        appImages.look();
+        if (page.setting === 0 && page.offers[page.wanted]?.installed === false) listProc.ask();
+    }
     property int setting: 0 // choices on their way: the list would still say what was before
     Request {
         id: listProc
@@ -126,11 +129,9 @@ SettingsPage {
             iconColor: Appearance.colors.colSubtext
             title: Translation.tr("No app installed for %1").arg(missing.join(", "))
             subtitle: Translation.tr("Install one and it shows up here.")
-            // not a dead end (GNOME Settings > Default Apps links out the same way): the Arch wiki's list of
-            // applications by category, in the default browser
             SettingsButton {
                 label: Translation.tr("Find apps")
-                onClicked: Qt.openUrlExternally("https://wiki.archlinux.org/title/List_of_applications")
+                onClicked: Quickshell.execDetached(["qs", "-c", "nexus", "ipc", "call", "apps", "open", ""])
             }
         }
     }
@@ -207,6 +208,8 @@ SettingsPage {
         DesktopEntries.applications.values.length; // the lookup alone does not tell a binding when the list is there
         return Array.from(Config.options.search.hiddenApps).map(id => ({ id: id, name: DesktopEntries.byId(id)?.name || id })).sort((a, b) => a.name.localeCompare(b.name));
     }
+
+    AppImagesGroup { id: appImages }
 
     // last: the answer comes some seconds after the page, and what is below it would move under the pointer
     SettingsGroup {

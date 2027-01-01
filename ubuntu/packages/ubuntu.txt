@@ -69,6 +69,10 @@ colord-data
 curl
 ffmpeg
 fzf
+squashfs-tools
+appstream
+apt-config-icons
+gir1.2-appstream-1.0
 grim
 imagemagick
 inotify-tools

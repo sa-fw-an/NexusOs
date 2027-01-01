@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Install apps
+Name[de]=Programme installieren
+Name[es]=Instalar aplicaciones
+Name[fr]=Installer des applications
+Name[he]=התקנת יישומים
+Name[id]=Pasang aplikasi
+Name[it]=Installa applicazioni
+Name[ja]=アプリをインストール
+Name[pt_BR]=Instalar aplicativos
+Name[ru]=Установка приложений
+Name[tr]=Uygulama yükle
+Name[uk]=Встановлення програм
+Name[vi]=Cài đặt ứng dụng
+Name[zh_CN]=安装应用
+GenericName=App store
+Comment=Find free programs with pictures and descriptions, and install them
+Exec=qs -c nexus ipc call apps open ""
+Icon=Appstore
+Terminal=false
+Categories=System;PackageManager;
+Keywords=store;software;package;download;get;program;

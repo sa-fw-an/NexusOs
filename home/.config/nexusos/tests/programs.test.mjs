@@ -22,12 +22,12 @@ const IN = {
     pactl: "libpulse|pulseaudio-utils", paplay: "libpulse|pulseaudio-utils", "pw-play": "pipewire|pipewire-bin", "pw-link": "pipewire|pipewire-bin", "pw-cli": "pipewire|pipewire-bin", wpctl: "wireplumber",
     inotifywait: "inotify-tools", bluetoothctl: "bluez-utils|bluez", qalc: "libqalculate|qalc", orca: "", swappy: "", showtime: "", mpv: "",
     "notify-send": "libnotify|libnotify-bin", "secret-tool": "libsecret|libsecret-tools", "gnome-keyring-daemon": "gnome-keyring", "wl-copy": "wl-clipboard", "wl-paste": "wl-clipboard",
-    "gtk-launch": "gtk3|libgtk-3-bin", "gtk-update-icon-cache": "gtk3|libgtk-3-bin", killall: "psmisc", pkexec: "polkit|pkexec", udisksctl: "udisks2",
+    "gtk-launch": "gtk3|libgtk-3-bin", "gtk-update-icon-cache": "gtk3|libgtk-3-bin", killall: "psmisc", pkexec: "polkit|pkexec", udisksctl: "udisks2", "update-desktop-database": "desktop-file-utils",
     "xdg-mime": "xdg-utils", "xdg-open": "xdg-utils", "xdg-terminal-exec": "", "xdg-user-dir": "xdg-user-dirs", sushi: "sushi|gnome-sushi",
 };
 // started only when it is there, or its place says what is missing
 const OPTIONAL = {
-    "apt-cache apt-get dpkg-query": "nexus-pkg on Ubuntu", "pacman yay makepkg checkupdates": "nexus-pkg and nexus-update on Arch",
+    "apt-cache apt-get dpkg-query": "nexus-pkg and nexus-repair on Ubuntu", "pacman yay makepkg checkupdates": "nexus-pkg, nexus-repair and nexus-update on Arch",
     "fprintd-delete fprintd-enroll fprintd-list fprintd-verify": "the Fingerprint page says that fprintd is not installed (docs/INSTALL.md)",
     localsend: "only when it is installed (docs/INSTALL.md)", mpvpaper: "only for a video wallpaper, with a message (docs/INSTALL.md)", wlogout: "only when the shell does not answer (docs/INSTALL.md)",
     trans: "the translator says that it needs translate-shell", easyeffects: "the tile looks for it first", flatpak: "looked for after easyeffects", "warp-cli": "the tile looks for it first",

@@ -4,6 +4,7 @@ import Quickshell
 import qs
 
 import qs.modules.common
+import qs.modules.ii.apps
 import qs.services
 import qs.modules.ii.background
 import qs.modules.ii.bar
@@ -61,6 +62,7 @@ Scope {
     PanelLoader { extraCondition: !Setups.has("notifications"); component: NotificationPopup {} }
     PanelLoader { extraCondition: !Setups.has("osd"); component: OnScreenDisplay {} }
     PanelLoader { component: OnScreenKeyboard {} }
+    PanelLoader { component: Apps {} } // the window "Install apps"
     PanelLoader { component: OpenWith {} } // nexus-open: a file or link without a program
     PanelLoader { component: Overlay {} }
     PanelLoader { component: Polkit {} }
