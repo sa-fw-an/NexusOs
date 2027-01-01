@@ -5,6 +5,7 @@
 ## Unreleased
 
 - The Performance power mode goes down to Balanced while the screen is off, and comes back with it. It kept the processor at full clock with nothing to do
+- Local time when you travel: a second journey while the first question is still open now replaces that question
 
 ## 1.3.0 (1 January 2027)
 

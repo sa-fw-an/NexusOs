@@ -31,7 +31,8 @@ Singleton {
                 const [before, zone, here, there] = this.text.trim().split("\n");
                 if (!there) return;
                 root.offer = { before: before, zone: zone, here: here, there: there };
-                ask.running = true;
+                if (ask.running) ask.signal(2); // an older question goes first: its answer would be taken for this one
+                else ask.running = true;
             }
         }
     }
@@ -41,9 +42,12 @@ Singleton {
         // INT: notify-send closes its notification, then exits
         command: ["timeout", "-s", "INT", "3600", "notify-send", "-a", Translation.tr("Date & time"), "-i", "preferences-system-time", "-A", `set=${Translation.tr("Change it")}`, "-A", `keep=${Translation.tr("Keep")}`, "--",
             Translation.tr("Change the clock to %1 time?").arg(root.city), Translation.tr("It would show %1 instead of %2.").arg(root.offer.there).arg(root.offer.here)]
+        property var asked: null
+        onStarted: ask.asked = root.offer
         stdout: StdioCollector {
-            onStreamFinished: if (this.text.trim() === "set") change.running = true
+            onStreamFinished: if (this.text.trim() === "set" && ask.asked === root.offer) change.running = true
         }
+        onExited: if (ask.asked !== root.offer) Qt.callLater(() => ask.running = true)
     }
     Process {
         id: change
