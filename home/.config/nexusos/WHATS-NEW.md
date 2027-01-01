@@ -2,6 +2,7 @@
 
 Open this any time from Spotlight: type **what's new**. The guide book (**Super + H**) explains everything else.
 
+- **Performance rests while the screen is off**, so the computer stays cooler. It is back as soon as the screen is.
 - **Local time when you travel**: join a network in another time zone and NexusOS offers to change the clock. Turn it on in **Settings › Date & time**.
 - **A second display that stays black** is tried again until it shows a picture.
 - **Smaller copies for sending**: in Files, right-click pictures or films. **Make a copy for sending** leaves the original as it is.
