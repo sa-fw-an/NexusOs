@@ -531,7 +531,7 @@ These are the ones it starts with. In **Settings › Gestures** you can give eve
 - **Settings › Apps** decides which app opens web pages, pictures, music and other files, and which apps start when you log in.
 - **Hide apps you never open:** right-click one on the app screen and choose **Hide**. Its whole name typed in Spotlight still finds it, and **Hidden apps** in **Settings › Apps** shows it again.
 - If nothing can open a file, a double click tells you what it is and offers a free program for it. Nothing is installed until you agree.
-- **Install apps** (in Spotlight, or **Settings › Apps › Find apps**) shows free programs with pictures, descriptions and sizes. Type what you need, or pick a group. *Uninstall apps* in Spotlight removes them.
+- **Install apps** (in Spotlight, or the button **Find apps** in **Settings › Apps**) shows free programs with pictures, descriptions and sizes. Type what you need, or pick a group. *Uninstall apps* in Spotlight removes them.
 - **AppImages, programs in one file:** a double click offers **Add to apps**, with an icon and a place in Spotlight. A newer file replaces the old one. **Settings › Apps** looks for newer versions when you ask, and removes them.
 
 ### Printing <!-- try: printers -->
