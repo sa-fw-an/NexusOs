@@ -141,6 +141,7 @@ end
 
 local function app_name(w)
     local n = (w.class ~= "" and w.class) or w.initial_class or "Fullscreen"
+    if n:find("^steam_app_") and (w.title or "") ~= "" then return w.title end    -- the class of a Steam game is only a number
     n = n:match("([^%.]+)$") or n          -- org.gnome.Nautilus -> Nautilus
     return n:sub(1, 1):upper() .. n:sub(2)
 end
@@ -259,10 +260,39 @@ hl.on("window.fullscreen", function(w)
     schedule(w.address)
 end)
 
+-- A game often covers the screen with a plain window instead of asking for full screen. It gets full screen, and with it
+-- a space of its own. Its launcher, a small window of the same class, stays where it is.
+-- Rules by class, tag and content after cachyos-hypr-noctalia (windowrules.lua).
+hl.window_rule({ name = "nexus-game-size", match = { class = "^(steam_app_.*|gamescope)$" }, size = { "window_w", "window_h" } })   -- not cut to the work area (custom/rules.lua)
+local function is_game(w)
+    local c = w.class or ""
+    return c:find("^steam_app_") or c == "gamescope" or w.content_type == "game" or (w.xdg_tag or ""):find("game", 1, true)
+end
+local function covers(w)
+    local m = w.monitor
+    if not m or not m.width then return false end
+    local k = (m.scale or 1) > 0 and m.scale or 1
+    return w.size.x >= m.width / k * 0.95 and w.size.y >= m.height / k * 0.95
+end
+local function game(addr)      -- true: done, do not look again
+    local w = hl.get_window("address:" .. addr)
+    if not w or not w.mapped or not is_game(w) or (w.fullscreen or 0) ~= 0 then return true end
+    local ws = w.workspace
+    if not ws or ws.special or not covers(w) then return false end
+    hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "set", window = "address:" .. addr }))
+    return true
+end
+
 -- apps that start fullscreen (mpv --fs, games)
 hl.on("window.open", function(w)
     if not w then return end
     schedule(w.address)
+    if is_game(w) then
+        local a = w.address
+        hl.timer(function()    -- Wine opens a game small and lets it grow
+            if not game(a) then hl.timer(function() game(a) end, { timeout = 2500, type = "oneshot" }) end
+        end, { timeout = 1, type = "oneshot" })    -- before custom/cascade.lua fits it below the bar
+    end
     for a, s in pairs(spaces) do
         if a ~= w.address and not s.inplace and w.workspace and w.workspace.id == s.space then
             s.guests = s.guests or {}

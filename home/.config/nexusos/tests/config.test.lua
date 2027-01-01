@@ -95,6 +95,36 @@ for _, how in ipairs({ "leaves full screen", "is closed" }) do
     ok("it " .. how .. " while another window is there: that desktop is called by its number again", told("workspace.rename", "2"), #sent)
 end
 
+-- A game that covers the screen gets full screen; its launcher, and any other app of that size, do not.
+local game = { address = "3", class = "steam_app_42", mapped = true, floating = true, fullscreen = 0, workspace = { id = 1 }, monitor = { x = 0, y = 0, width = 2400, height = 1350, scale = 1.25 }, at = { x = 0, y = 0 }, size = { x = 1920, y = 1080 } }
+for _, c in ipairs({ { "a game", "steam_app_42", 1920, 1080, true }, { "its launcher", "steam_app_42", 800, 600, false }, { "a big editor", "code", 1920, 1080, false } }) do
+    game.class, game.size = c[2], { x = c[3], y = c[4] }
+    fresh({ windows = { game }, get_active_workspace = { id = 1 }, get_active_monitor = { name = "a" }, get_monitors = {}, get_workspaces = {} })
+    dofile(from .. "/custom/fullscreen.lua")
+    handlers["window.open"](game); last_timer()
+    ok(c[1] .. (c[5] and " gets" or " does not get") .. " full screen", told("window.fullscreen", "") == c[5], #sent)
+end
+
+-- Sizes: yours comes back only while the app asks for what it asked for then; a maximised window changes nothing
+do
+    local rules, w = {}, { address = "4", class = "Odd.App (x)", mapped = true, floating = true, fullscreen = 0, size = { x = 700, y = 400 } }
+    local function load_sizes() fresh({ windows = { w } }); rules = {}; hl.window_rule = function(r) rules[#rules + 1] = r; return { set_enabled = function() r.off = true end } end; dofile(from .. "/custom/sizes.lua") end
+    local function visit(aw, ah, x, y, mode) w.size, w.fullscreen = { x = aw, y = ah }, 0; handlers["window.open"](w); w.size, w.fullscreen = { x = x, y = y }, mode or 0; handlers["window.close"](w) end
+    local function live() local l = {}; for _, r in ipairs(rules) do if not r.off then l[#l + 1] = r end end return l end
+    NXSIZES, NXMAX = nil, nil
+    os.remove(dir .. "/.local/state/nexus/window-sizes")
+    load_sizes(); visit(700, 400, 700, 400); ok("size: untouched, nothing is kept", #live() == 0, #live())
+    visit(700, 400, 1900, 990, 1); ok("size: closed maximised, nothing is kept", #live() == 0, #live())
+    visit(700, 400, 900, 555); ok("size: resized, one rule", #live() == 1 and live()[1].size[1]:find("900", 1, true) and live()[1].size[1]:find("700", 1, true), #live())
+    ok("size: the class is taken literally", live()[1].match.class == "^(Odd\\.App \\(x\\))$", live()[1].match.class)
+    ok("size: the rule does not ask for a floating window (it is none yet when Hyprland reads the size)", live()[1].match.float == nil)
+    visit(900, 555, 900, 555); ok("size: opened with your size and left so, still asked as before", live()[1].size[1]:find("-700)", 1, true) and not live()[1].size[1]:find("-900)", 1, true), live()[1].size[1])
+    load_sizes(); ok("size: known after a restart", #live() == 1, #live())
+    visit(900, 555, 700, 400); ok("size: put back to what the app asks for, forgotten", live()[1] == nil or not live()[1].size[1]:find("900", 1, true), live()[1] and live()[1].size[1])
+    write("/.local/state/nexus/window-sizes", "a\tb\n\0\0\nOk\t1\t2\t3\t4\nGood\t700\t400\t800\t500\n")
+    NXSIZES = nil; load_sizes(); ok("size: a damaged list, the good line counts", #live() == 1 and live()[1].match.class == "^(Good)$", #live())
+end
+
 os.execute("mkdir -p '" .. dir .. "/.local/state/nexus/session'"); write("/.local/state/nexus/session/on", "")
 app.fullscreen, app.workspace = 0, { id = 3 }
 fresh({ windows = { app } }); dofile(from .. "/custom/session.lua")
