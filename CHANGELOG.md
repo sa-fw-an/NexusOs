@@ -2,6 +2,10 @@
 
 `./install.sh update` installs the newest version, `./install.sh back` returns to the one before.
 
+## Unreleased
+
+- The Performance power mode goes down to Balanced while the screen is off, and comes back with it. It kept the processor at full clock with nothing to do
+
 ## 1.3.0 (1 January 2027)
 
 **New**

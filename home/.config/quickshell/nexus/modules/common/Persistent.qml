@@ -45,6 +45,7 @@ Singleton {
                 property string modeBefore: ""
                 property real dimSet: 0
                 property real dimBefore: 0
+                property bool resting: false // Performance waits for the screen
             }
 
             property JsonObject cheatsheet: JsonObject {

@@ -544,7 +544,7 @@ These are the ones it starts with. In **Settings › Gestures** you can give eve
 <kbd>Ctrl+Alt+Del</kbd> opens it. The first press on a button asks, the second does it, so nothing happens by accident. It waits for programs with unsaved work, and warns you about downloads, updates and people connected from outside. If sleep is turned off on your system, *Sleep* is missing here.
 
 ### Battery <!-- try: power-page -->
-**Settings › Power** has the power mode, when the screen turns off, and the battery warnings. If sleep is turned off on your system, it says so, and what closing the lid does. On battery, blur and shadows can turn off to save power; movements stay smooth.
+**Settings › Power** has the power mode, when the screen turns off, and the battery warnings. If sleep is turned off on your system, it says so, and what closing the lid does. On battery, blur and shadows can turn off to save power; movements stay smooth. **Performance** rests while the screen is off and comes back with it.
 
 ---
 

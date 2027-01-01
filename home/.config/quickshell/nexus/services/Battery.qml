@@ -128,7 +128,29 @@ Singleton {
         root.memory.dimBefore = m.before;
         root.brightnessThen = !root.onAc && m.set < 0 ? root.panel.brightness : m.then;
     }
-    function currentMode() { return Object.keys(root.modes).find(k => root.modes[k] === PowerProfiles.profile) ?? "balanced"; }
+    // Performance keeps the processor at full clock even with nothing to do. While every screen is off it goes down to Balanced,
+    // and comes back with the first one. `resting` is on disk: a restart in between must not forget it, and the service keeps Balanced.
+    readonly property bool dark: !HyprlandData.screensOn && (onAc || !available)
+    readonly property string restKey: [Persistent.ready, profilesKnown, dark].join()
+    onRestKeyChanged: {
+        rest.stop();
+        if (!Persistent.ready || !root.profilesKnown) return;
+        if (root.dark) rest.start();
+        else if (root.memory.resting) PowerProfiles.profile = PowerProfile.Performance;
+    }
+    Timer {
+        id: rest
+        interval: 60000
+        onTriggered: if (PowerProfiles.profile === PowerProfile.Performance) {
+            root.memory.resting = true;
+            PowerProfiles.profile = PowerProfile.Balanced;
+        }
+    }
+    Connections {
+        target: PowerProfiles
+        function onProfileChanged() { if (root.profilesKnown && PowerProfiles.profile !== PowerProfile.Balanced) root.memory.resting = false; }
+    }
+    function currentMode() { return root.memory.resting ? "performance" : Object.keys(root.modes).find(k => root.modes[k] === PowerProfiles.profile) ?? "balanced"; }
     function followPowerMode() {
         if (!root.profilesKnown) return;
         const r = AutoPower.profile({ onBattery: !root.onAc, low: root.isLow, autoSaver: root.autoPowerSaver,
