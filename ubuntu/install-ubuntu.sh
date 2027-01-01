@@ -373,6 +373,7 @@ if [ $dry = 0 ] && [ $yes = 0 ]; then
     [ -t 0 ] || die "there is no terminal to ask on. To install without questions: --yes. Nothing was changed."
     ask "Go on?" || die "nothing was changed."
 fi
+SECONDS=0
 
 if [ ${#missing[@]} -gt 0 ]; then
     step "Installing packages"
@@ -475,7 +476,7 @@ fi
 
 # ------------------------------------------------------------------ Quickshell, where apt has none
 if [ $buildqs = 1 ]; then
-    step "Building Quickshell (10 to 30 minutes)"
+    step "Building Quickshell, 10 to 30 minutes"
     if [ $dry = 1 ]; then echo "  would build it into $QS"
     elif ! mine "$HOME/.local/bin/quickshell"; then echo "  ~/.local/bin/quickshell is yours: using that one"
     else

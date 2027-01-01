@@ -2,7 +2,7 @@
 
 `./install.sh update` installs the newest version, `./install.sh back` returns to the one before.
 
-## Unreleased
+## 1.3.0 (1 January 2027)
 
 **New**
 - **Local time when you travel:** after you join a network in another time zone, NexusOS offers to change the clock. Off until you turn it on (Settings › Date & time)
