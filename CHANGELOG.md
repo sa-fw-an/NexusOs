@@ -4,9 +4,12 @@
 
 ## Unreleased
 
-- A display that stays black after it is connected is tried again until it shows a picture, while another one is on
-- Date & time can offer the local time when you travel (off until you turn it on)
+**New**
+- **Local time when you travel:** after you join a network in another time zone, NexusOS offers to change the clock. Off until you turn it on (Settings › Date & time)
 - The installer says which step it is at, and how long a part has been running
+
+**Repaired**
+- A second display that stays black after it is connected is tried again until it shows a picture
 
 ## 1.2.0 (31 December 2026)
 
