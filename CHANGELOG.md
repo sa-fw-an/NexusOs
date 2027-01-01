@@ -2,7 +2,7 @@
 
 `./install.sh update` installs the newest version, `./install.sh back` returns to the one before.
 
-## 1.4.0
+## 1.4.0 (1 January 2027)
 
 **New**
 - **Install apps with pictures:** a window with descriptions, sizes, groups and search, instead of the list in the terminal
