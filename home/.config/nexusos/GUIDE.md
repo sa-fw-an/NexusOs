@@ -189,6 +189,8 @@ Two more appear only if the program behind them is installed: one that opens you
 - When one half is filled, your other windows are offered for the free space. Click one, or press <kbd>Esc</kbd>.
 - With the keys: <kbd>Super+arrows</kbd>. Or press <kbd>Super+Z</kbd>, choose a layout with a number or the arrows, then press <kbd>Enter</kbd>.
 - <kbd>Super+Down</kbd> makes a window smaller again, also one in full screen.
+- A window opens with the size you gave it last time. If you put it back to its first size, that counts again.
+- A game that covers the screen gets a desktop of its own, with its name. Close the game and you are back where you started it.
 - Two snapped windows share an edge: pull it, and both change.
 - Drag a snapped window away and it gets its old size back.
 
@@ -521,6 +523,7 @@ These are the ones it starts with. In **Settings › Gestures** you can give eve
 - A USB stick opens a message with *Open* and *Eject*. Eject it before you pull it out. An encrypted one is locked again as well.
 - Click a phone number on a web page: with KDE Connect your phone calls it, with LocalSend the number is sent to your phone.
 - The terminal editor says in its title, and before it closes, which text is not saved.
+- A command that took more than 10 seconds sends you a notice when it is done, unless you are looking at it.
 
 ### Apps <!-- try: apps, appspage -->
 - These come with NexusOS: Files, Text Editor, Calculator, Clocks, Calendar, Video Player, a viewer for pictures and one for documents, Document Scanner, Disk Usage, Disks, a task manager and the terminal. On Arch also Pika Backup, for a copy of your files on another disk. If something is missing, Spotlight finds it and offers to install it.

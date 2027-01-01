@@ -87,6 +87,11 @@ DankMaterialShell was relicensed from GPL-3.0 to MIT on 2025-12-11; the commits 
   one motion scale (`Style.qml`), fewer effects on battery (`omarchy-toggle-animations`), the recording button (`ScreenRecording.qml`), the text recognition notice (`omarchy-capture-text-extraction`),
   `Osd.qml`, `DockWindow`, portal, terminal, fontconfig, mpv and VS Code defaults (`omarchy-install-editor-vscode`), hidden desktop entries.
 
+### CachyOS
+<https://github.com/CachyOS>
+
+- Ideas: a desktop of its own for games and windows that keep their size, in `~/.config/hypr/custom/fullscreen.lua` and `sizes.lua` (`cachyos-hypr-noctalia`, commit 6b77146), the notice after a long command (`cachyos-fish-config`).
+
 ### Noctalia
 <https://github.com/noctalia-dev/noctalia-shell> · MIT, Copyright (c) 2025 noctalia-dev · branch legacy-v4, commit f6c7c01bb3023e290a91fed130810f623fcdcc06, and the later C++ version
 

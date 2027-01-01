@@ -2,6 +2,13 @@
 
 `./install.sh update` installs the newest version, `./install.sh back` returns to the one before.
 
+## 1.4.0
+
+**New**
+- **Windows keep the size you gave them:** make one bigger or smaller, close it, and it opens like that the next time, also after a restart
+- **Games get their own desktop:** a game that covers the screen becomes full screen on a desktop with its name. Its launcher stays where it is
+- **The terminal says when a long command is done:** after more than 10 seconds, and only when you are looking at something else
+
 ## 1.3.1 (1 January 2027)
 
 **Repaired**
