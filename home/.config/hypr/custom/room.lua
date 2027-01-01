@@ -3,11 +3,15 @@
 -- it partly under the top bar, where it cannot be taken hold of.
 local M = {}
 
-function M.area(m)              -- left, top, right, bottom, in the numbers windows are placed with
-    local s, r = m.scale or 1, m.reserved or {}
-    local w, h = m.width or 1920, m.height or 1080
+function M.screen(m)            -- width and height in the numbers windows are placed with
+    local s, w, h = (m.scale or 1) > 0 and m.scale or 1, m.width or 1920, m.height or 1080
     if (m.transform or 0) % 2 == 1 then w, h = h, w end         -- a rotated screen
-    return m.x + (r.left or 0), m.y + (r.top or 0), m.x + w / s - (r.right or 0), m.y + h / s - (r.bottom or 0)
+    return w / s, h / s
+end
+
+function M.area(m)              -- left, top, right, bottom, in the numbers windows are placed with
+    local r, w, h = m.reserved or {}, M.screen(m)
+    return m.x + (r.left or 0), m.y + (r.top or 0), m.x + w - (r.right or 0), m.y + h - (r.bottom or 0)
 end
 
 function M.bar(w)               -- height of our title bar on this window

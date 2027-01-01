@@ -11,7 +11,13 @@ NXTILE.float_rule = hl.window_rule({ name = "nexus-float-all", match = { class =
 -- size; Hyprland wiki window_w/window_h size expressions). Only windows that ask for a tiny or no size (under
 -- 100 x 60) get the 62 % x 68 % default. Height: 144 = the bar (40) and our title bar (48) above, and as much below, so a
 -- centred window has its title bar clear of the bar at every scale; custom/room.lua sees to the rest (keyboard on the screen).
-hl.window_rule({ name = "nexus-float-size", match = { class = "negative:^(pavucontrol|org\\.pulseaudio\\.pavucontrol|nm-connection-editor|org\\.freedesktop\\.impl\\.portal\\.desktop\\.kde|Zotero|xdg-desktop-portal-gtk|xdg-desktop-portal-hyprland|hyprland-share-picker|hyprpolkitagent|polkit-.*|org\\.kde\\.polkit-kde-authentication-agent-1|lxqt-policykit-agent|gcr-prompter|pinentry-.*|nm-openconnect-auth-dialog)$", title = "negative:^(([Pp]icture[-\\s]?[Ii]n[-\\s]?[Pp]icture).*|.*is sharing (a window|your screen).*)$", modal = false }, size = { "(window_w<100||window_h<60)?(monitor_w*0.62):min(window_w,monitor_w*0.94)", "(window_w<100||window_h<60)?(monitor_h*0.68):min(window_h,monitor_h-144)" } })
+NXFLOAT = { title = "negative:^(([Pp]icture[-\\s]?[Ii]n[-\\s]?[Pp]icture).*|.*is sharing (a window|your screen).*)$", size = { "(window_w<100||window_h<60)?(monitor_w*0.62):min(window_w,monitor_w*0.94)", "(window_w<100||window_h<60)?(monitor_h*0.68):min(window_h,monitor_h-144)" } }
+hl.window_rule({ name = "nexus-float-size", match = { class = "negative:^(pavucontrol|org\\.pulseaudio\\.pavucontrol|nm-connection-editor|org\\.freedesktop\\.impl\\.portal\\.desktop\\.kde|Zotero|xdg-desktop-portal-gtk|xdg-desktop-portal-hyprland|hyprland-share-picker|hyprpolkitagent|polkit-.*|org\\.kde\\.polkit-kde-authentication-agent-1|lxqt-policykit-agent|gcr-prompter|pinentry-.*|nm-openconnect-auth-dialog)$", title = NXFLOAT.title, modal = false }, size = NXFLOAT.size })
+pcall(require, "custom.sizes")     -- a window you resized opens with that size again
+-- a game may have the whole screen; custom/fullscreen.lua then gives it a desktop of its own
+for k, v in pairs({ class = "^(steam_app_.*|gamescope)$", content = "game", xdg_tag = ".*game.*" }) do
+    hl.window_rule({ name = "nexus-game-" .. k, match = { [k] = v }, size = { "window_w", "window_h" } })
+end
 -- Quick preview (Space in Files): it maps tiny and grows later, which a floating window here does not follow,
 -- so it opens at a comfortable size in the middle, like Quick Look.
 hl.window_rule({ name = "nexus-preview", match = { class = "^(org\\.gnome\\.NautilusPreviewer)$" }, size = { "monitor_w*0.6", "monitor_h*0.72" }, center = true })

@@ -16,6 +16,7 @@ local STATE_FILE = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/nexus-fullscree
 local GROW_MS = 330     -- the window has covered the screen by then (animations.lua: windowsMove)
 local still = require("custom.still")
 local arrange = require("custom.arrange")
+local room = require("custom.room")
 
 -- A window that shrinks has its new, smaller picture long before it is small itself. Hyprland fills the rest by repeating the
 -- picture's edge (white blocks on a white edge); scaled to the window instead, the content shrinks evenly with it.
@@ -262,8 +263,7 @@ end)
 
 -- A game often covers the screen with a plain window instead of asking for full screen. It gets full screen, and with it
 -- a space of its own. Its launcher, a small window of the same class, stays where it is.
--- Rules by class, tag and content after cachyos-hypr-noctalia (windowrules.lua).
-hl.window_rule({ name = "nexus-game-size", match = { class = "^(steam_app_.*|gamescope)$" }, size = { "window_w", "window_h" } })   -- not cut to the work area (custom/rules.lua)
+-- nexus-game-* in custom/rules.lua let it have the whole screen.
 local function is_game(w)
     local c = w.class or ""
     return c:find("^steam_app_") or c == "gamescope" or w.content_type == "game" or (w.xdg_tag or ""):find("game", 1, true)
@@ -271,14 +271,14 @@ end
 local function covers(w)
     local m = w.monitor
     if not m or not m.width then return false end
-    local k = (m.scale or 1) > 0 and m.scale or 1
-    return w.size.x >= m.width / k * 0.95 and w.size.y >= m.height / k * 0.95
+    local W, H = room.screen(m)
+    return w.size.x >= W * 0.95 and w.size.y >= H * 0.95
 end
 local function game(addr)      -- true: done, do not look again
     local w = hl.get_window("address:" .. addr)
     if not w or not w.mapped or not is_game(w) or (w.fullscreen or 0) ~= 0 then return true end
     local ws = w.workspace
-    if not ws or ws.special or not covers(w) then return false end
+    if not ws or ws.special or not w.floating or not covers(w) then return false end
     hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "set", window = "address:" .. addr }))
     return true
 end

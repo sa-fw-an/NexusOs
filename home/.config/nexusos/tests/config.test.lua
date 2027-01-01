@@ -105,24 +105,68 @@ for _, c in ipairs({ { "a game", "steam_app_42", 1920, 1080, true }, { "its laun
     ok(c[1] .. (c[5] and " gets" or " does not get") .. " full screen", told("window.fullscreen", "") == c[5], #sent)
 end
 
--- Sizes: yours comes back only while the app asks for what it asked for then; a maximised window changes nothing
+-- Sizes: the real rules.lua, and a small Hyprland that gives a new window its size: the last rule with a size wins, a rule
+-- with the name of an earlier one takes its place
 do
-    local rules, w = {}, { address = "4", class = "Odd.App (x)", mapped = true, floating = true, fullscreen = 0, size = { x = 700, y = 400 } }
-    local function load_sizes() fresh({ windows = { w } }); rules = {}; hl.window_rule = function(r) rules[#rules + 1] = r; return { set_enabled = function() r.off = true end } end; dofile(from .. "/custom/sizes.lua") end
-    local function visit(aw, ah, x, y, mode) w.size, w.fullscreen = { x = aw, y = ah }, 0; handlers["window.open"](w); w.size, w.fullscreen = { x = x, y = y }, mode or 0; handlers["window.close"](w) end
-    local function live() local l = {}; for _, r in ipairs(rules) do if not r.off then l[#l + 1] = r end end return l end
-    NXSIZES, NXMAX = nil, nil
-    os.remove(dir .. "/.local/state/nexus/window-sizes")
-    load_sizes(); visit(700, 400, 700, 400); ok("size: untouched, nothing is kept", #live() == 0, #live())
-    visit(700, 400, 1900, 990, 1); ok("size: closed maximised, nothing is kept", #live() == 0, #live())
-    visit(700, 400, 900, 555); ok("size: resized, one rule", #live() == 1 and live()[1].size[1]:find("900", 1, true) and live()[1].size[1]:find("700", 1, true), #live())
-    ok("size: the class is taken literally", live()[1].match.class == "^(Odd\\.App \\(x\\))$", live()[1].match.class)
-    ok("size: the rule does not ask for a floating window (it is none yet when Hyprland reads the size)", live()[1].match.float == nil)
-    visit(900, 555, 900, 555); ok("size: opened with your size and left so, still asked as before", live()[1].size[1]:find("-700)", 1, true) and not live()[1].size[1]:find("-900)", 1, true), live()[1].size[1])
-    load_sizes(); ok("size: known after a restart", #live() == 1, #live())
-    visit(900, 555, 700, 400); ok("size: put back to what the app asks for, forgotten", live()[1] == nil or not live()[1].size[1]:find("900", 1, true), live()[1] and live()[1].size[1])
-    write("/.local/state/nexus/window-sizes", "a\tb\n\0\0\nOk\t1\t2\t3\t4\nGood\t700\t400\t800\t500\n")
-    NXSIZES = nil; load_sizes(); ok("size: a damaged list, the good line counts", #live() == 1 and live()[1].match.class == "^(Good)$", #live())
+    local order, by, w = {}, {}, { address = "4", mapped = true, floating = true, fullscreen = 0, at = { x = 300, y = 300 }, workspace = { id = 1 } }
+    local screen = { x = 0, y = 0, width = 1920, height = 1080, scale = 1, reserved = { top = 40 } }
+    local STATE, OPEN = dir .. "/.local/state/nexus/window-sizes", dir .. "/nexus-window-sizes"
+    local function rule(r) if not r.name then return {} end if not by[r.name] then order[#order + 1] = r.name end by[r.name] = r; return { set_enabled = function() end } end
+    local function load_rules(mine)
+        fresh({ windows = { w } }); order, by, NXSIZES, NXMAX, NXFLOAT = {}, {}, nil, nil, nil
+        hl.window_rule, hl.plugin = rule, {}
+        package.loaded["custom.sizes"], package.loaded["custom.room"] = nil, nil
+        for _, m in ipairs({ "custom.wm", "custom.tiling", "custom.theme" }) do package.preload[m] = function() return {} end end
+        dofile(from .. "/custom/rules.lua")
+        if mine then hl.window_rule(mine) end
+    end
+    local function text(p, v) local neg = p:match("^negative:(.*)"); p = (neg or p):gsub("\\", "%%"); local hit = false      -- enough of a regex for these rules
+        for alt in p:gsub("^%^%(?", ""):gsub("%)?%$$", ""):gmatch("[^|]+") do if v:match("^" .. alt:gsub("%.%*", ".-"):gsub("%(%[Pp%]icture.*", "[Pp]icture.-") .. "$") then hit = true end end
+        if neg then return not hit end return hit end
+    local function calc(e, x, y)
+        e = tostring(e):gsub("window_w", x):gsub("window_h", y):gsub("monitor_w", screen.width):gsub("monitor_h", screen.height):gsub("||", " or "):gsub("&&", " and ")
+        local function cond(q) -- a?b:c, from the outside in
+            local d, at = 0, nil
+            for i = 1, #q do local c = q:sub(i, i); if c == "(" then d = d + 1 elseif c == ")" then d = d - 1 elseif c == "?" and d == 0 then at = i; break end end
+            if not at then return (q:gsub("%b()", function(g) return "(" .. cond(g:sub(2, -2)) .. ")" end)) end
+            local n = 0
+            for i = at + 1, #q do local c = q:sub(i, i); if c == "(" then n = n + 1 elseif c == ")" then n = n - 1 elseif c == ":" and n == 0 then return "IF(" .. cond(q:sub(1, at - 1)) .. "," .. cond(q:sub(at + 1, i - 1)) .. "," .. cond(q:sub(i + 1)) .. ")" end end
+        end
+        return math.floor(assert(load("return " .. cond(e), "size", "t", { min = math.min, abs = math.abs, IF = function(c, a, b) if c then return a end return b end }))())
+    end
+    local function open_as(class, x, y, title)
+        w.class, w.title, w.fullscreen, w.monitor = class, title or "One", 0, screen
+        local sx, sy = x, y
+        for _, n in ipairs(order) do local r = by[n]; local m = r.match
+            if r.size and (not m.class or text(m.class, class)) and (not m.title or text(m.title, w.title)) and not m.content and not m.xdg_tag and not m.xwayland then sx, sy = calc(r.size[1], x, y), calc(r.size[2], x, y) end
+        end
+        w.size = { x = sx, y = sy }; handlers["window.open"](w); return sx .. "x" .. sy
+    end
+    local function close_as(x, y, mode, at) if x then w.size = { x = x, y = y } end w.fullscreen, w.at = mode or 0, at or { x = 300, y = 300 }; handlers["window.close"](w) end
+    local function is(what, got, want) ok("size: " .. what, got == want, tostring(got) .. ", not " .. want) end
+    os.remove(STATE); os.remove(OPEN); load_rules()
+    is("a new app gets what it asks for", open_as("Odd.App (x)", 700, 400), "700x400"); close_as(1900, 990, 1)
+    is("closed maximised, nothing is kept", open_as("Odd.App (x)", 700, 400), "700x400"); close_as(960, 992, 0, { x = 0, y = 88 })
+    is("closed while snapped to a half, nothing is kept", open_as("Odd.App (x)", 700, 400), "700x400"); close_as(900, 555)
+    is("your size comes back", open_as("Odd.App (x)", 700, 400), "900x555"); close_as()
+    load_rules(); is("also after a reload, with the rules in their real order", open_as("Odd.App (x)", 700, 400), "900x555"); close_as()
+    is("the class is taken literally", open_as("OddxApp (x)", 700, 400), "700x400"); close_as()
+    is("it asks for something else", open_as("Odd.App (x)", 1000, 600), "1000x600"); close_as()
+    is("its picture in picture is left alone", open_as("Odd.App (x)", 700, 400, "Picture-in-Picture"), "700x400"); close_as()
+    is("a window without a size of its own", open_as("Odd.App (x)", 10, 10), "1190x734"); close_as()
+    is("a game keeps the whole screen", open_as("steam_app_7", 1920, 1080), "1920x1080"); close_as()
+    open_as("Wide", 800, 500); close_as(1700, 900); screen = { x = 0, y = 0, width = 1280, height = 800, scale = 1, reserved = { top = 40 } }
+    is("cut to a smaller screen", open_as("Wide", 800, 500), "1203x656"); close_as(1000, 600)
+    is("and changed there", open_as("Wide", 800, 500), "1000x600"); close_as(); screen = { x = 0, y = 0, width = 1920, height = 1080, scale = 1, reserved = { top = 40 } }
+    open_as("Late", 700, 400); load_rules(); close_as(820, 520); is("open during a reload of the config", open_as("Late", 700, 400), "820x520"); close_as()
+    is("put back by hand", (function() open_as("Late", 700, 400); close_as(700, 400); return open_as("Late", 700, 400) end)(), "700x400"); close_as()
+    load_rules({ name = "my-rule", match = { class = "^(Mine)$" }, size = { "500", "500" } }); open_as("Mine", 700, 400); close_as(900, 555)
+    is("your own rule comes last", open_as("Mine", 700, 400), "500x500"); close_as()
+    for i = 1, 70 do open_as("App" .. i, 700, 400); close_as(800 + i, 500) end
+    is("many apps: the newest is known", open_as("App70", 700, 400), "870x500"); close_as(); is("many apps: the oldest gave its place away", open_as("App1", 700, 400), "700x400"); close_as()
+    write("/.local/state/nexus/window-sizes", "a\tb\n\0\0\nOk\t1\t2\t3\t4\nHuge\t700\t400\t99999999999\t500\nGood\t700\t400\t800\t500\n")
+    load_rules(); is("a damaged list, the good line counts", open_as("Good", 700, 400), "800x500"); close_as(); is("and a huge number does not", open_as("Huge", 700, 400), "700x400"); close_as()
+    for _, m in ipairs({ "custom.wm", "custom.tiling", "custom.theme" }) do package.preload[m] = nil; package.loaded[m] = nil end
 end
 
 os.execute("mkdir -p '" .. dir .. "/.local/state/nexus/session'"); write("/.local/state/nexus/session/on", "")
