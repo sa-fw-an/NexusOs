@@ -5,6 +5,8 @@
 ## 1.4.0
 
 **New**
+- **Updates tell you more:** news from Arch Linux before you update, settings files that an update left beside yours with a comparison, and the services that wait for a restart
+- **Repairs in Settings › Updates:** after an installation that was cut off, for damaged programs, slow download servers and signing keys
 - **Windows keep the size you gave them:** make one bigger or smaller, close it, and it opens like that the next time, also after a restart
 - **Games get their own desktop:** a game that covers the screen becomes full screen on a desktop with its name. Its launcher stays where it is
 - **The terminal says when a long command is done:** after more than 10 seconds, and only when you are looking at something else

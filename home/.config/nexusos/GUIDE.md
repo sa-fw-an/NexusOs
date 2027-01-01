@@ -632,6 +632,17 @@ See and use this desktop from another computer. The program for it, `nexus-rdp`,
 ### Updates <!-- try: updates -->
 The Overview of the Dashboard shows how many updates wait. Press **Update now** in **Settings › Updates**; it asks for your password. Nothing is ever installed on its own. Keep working meanwhile, but do not switch the computer off; it does not go to sleep until it is done. An update needs about 3 GB of free space.
 
+- **Read before updating** shows what Arch Linux announced since your last update. Sometimes a step by hand is needed first.
+- **Settings files left by updates** appears when an update brought a new version of a file you changed. **Compare…** shows the difference. Keep yours or use the new one; the other goes to `/var/lib/nexusos/settings`.
+- Small background services start again by themselves after an update. The page names those that wait for a restart of the computer.
+
+### When updating or installing fails <!-- try: updates -->
+At the end of **Settings › Updates**:
+
+- **Repair** appears after an installation that was cut off, for example by an empty battery.
+- **Look** finds programs with missing or damaged files, **Repair** then installs just those again.
+- **Find faster servers** helps when downloads are slow, **Renew the keys** when a signature is called invalid. Both are for Arch only, and your old list and keys are kept.
+
 ### When something hangs
 - The bar, the Dock, Spotlight and the panels start again by themselves after a crash, usually within seconds.
 - If they do not, press <kbd>Super+Ctrl+R</kbd>. Your windows stay open.

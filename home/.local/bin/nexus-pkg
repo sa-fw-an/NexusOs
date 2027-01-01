@@ -17,6 +17,8 @@
 #   updates-aur       the same list for AUR packages (Arch only, otherwise empty); exit 1: the AUR did not answer
 #   upgrade [--gui]   upgrade everything; --gui asks nothing but the password, in a window (126/127 = not allowed)
 #   upgrade-aur       upgrade AUR packages (Arch only)
+#   news [--text]     what Arch announced since the last upgrade, as JSON or as lines (Arch only, otherwise empty); exit 1: no answer
+#   old-services      services that still run the version from before the upgrade, until the computer is restarted
 #   is-busy           exit 0 while a package manager is working
 #   version NAME      installed version ("kernel" = the running kernel's package on Arch, the newest installed kernel on Ubuntu)
 #   last-upgrade      time of the last upgrade, YYYY-MM-DDTHH:MM
@@ -37,6 +39,30 @@ detect() {
 }
 # shellcheck disable=SC1090
 os_name() { ( . "${NEXUS_OS_RELEASE:-/etc/os-release}" 2>/dev/null; echo "${NAME%% *}" ); }
+
+# Runs as root right after an upgrade, in the same step so that the password is asked once. A service whose program or library was
+# replaced goes on with the old one. Those that nobody notices are restarted. The others are only written down: restarting them would
+# cut a connection, sound or a container. /run is empty again after a restart of the computer.
+# shellcheck disable=SC2016
+AFTER='
+export LC_ALL=C; easy=" avahi-daemon colord cups cups-browsed earlyoom fwupd grub-btrfsd packagekit systemd-timesyncd thermald "
+old=$(grep -lE "^[0-9a-f]+-[0-9a-f]+ ..x. .* /(usr|opt|lib|lib64|bin|sbin)/.* \(deleted\)\$" /proc/[0-9]*/maps 2>/dev/null | while IFS=/ read -r _ _ pid _; do
+    sed -nE "s,^0::.*/system\.slice/(.*/)?([^/]+)\.service(/.*)?\$,\2,p" "/proc/$pid/cgroup" 2>/dev/null; done | sort -u)
+: > /run/nexusos-old-services.new
+for s in $old; do
+    case "$easy" in *" $s "*) timeout 30 systemctl try-restart "$s.service" && { echo "Restarted: $s"; continue; } ;; esac
+    echo "$s" >> /run/nexusos-old-services.new
+done
+chmod 644 /run/nexusos-old-services.new; mv -f /run/nexusos-old-services.new /run/nexusos-old-services
+'
+old_services() { # without those that were restarted since
+    local f=${NEXUS_OLD_SERVICES:-/run/nexusos-old-services} made s at; [ -s "$f" ] || return 0
+    made=$(stat -c %Y "$f")
+    while IFS= read -r s; do
+        at=$(systemctl show -P ActiveEnterTimestamp --timestamp=unix -- "$s.service" 2>/dev/null); at=${at#@}
+        [[ "$at" =~ ^[0-9]+$ ]] && [ "$at" -le "$made" ] && printf '%s\n' "$s"
+    done < "$f"; return 0
+}
 
 # ------------------------------------------------------------------ Arch
 arch_search()         { if [ $# -gt 0 ]; then pacman -Ssq -- "$1"; else pacman -Slq | sort -u; fi; }
@@ -66,7 +92,11 @@ arch_updates_aur() {
     grep -qiE 'request failed|dial tcp|no such host|time-?out|deadline exceeded|connection (refused|reset)|status(:| code)? *[45][0-9][0-9]' <<<"$said" || return 2
     printf '%s\n' "$said" >&2; return 1
 }
-arch_upgrade()        { if [ "${1:-}" = --gui ]; then pkexec pacman -Syu --noconfirm --noprogressbar; else sudo pacman -Syu; fi; }
+arch_upgrade() {
+    if [ "${1:-}" = --gui ]; then pkexec sh -c "pacman -Syu --noconfirm --noprogressbar || exit 1; $AFTER exit 0"
+    else sudo sh -c "pacman -Syu || exit 1; $AFTER exit 0"; fi
+}
+arch_news()           { python3 -I "$HOME/.config/quickshell/nexus/scripts/packages/news.py" "$@" "$(arch_last_upgrade)"; }
 arch_upgrade_aur()    { yay -Sua; }
 arch_is_busy()        { pidof yay paru dnf zypper apt apx xbps snap apk yum epsi pikman || arch_locked; }
 # a power cut leaves the lock file behind: one from before this start counts only while pacman runs
@@ -131,9 +161,10 @@ ubuntu_updates() {
 ubuntu_updates_aur()    { :; }
 ubuntu_upgrade() {      # --with-new-pkgs: a new kernel or library may come in, nothing is ever removed
     if [ "${1:-}" = --gui ]; then # changed settings files are kept, the new ones are put beside them
-        pkexec sh -c 'export DEBIAN_FRONTEND=noninteractive; apt-get update -q && exec apt-get upgrade --with-new-pkgs -y -q -o Acquire::Retries=3 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold'
-    else sudo apt-get update && sudo apt-get upgrade --with-new-pkgs; fi
+        pkexec sh -c "export DEBIAN_FRONTEND=noninteractive; apt-get update -q && apt-get upgrade --with-new-pkgs -y -q -o Acquire::Retries=3 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold || exit 1; $AFTER exit 0"
+    else sudo sh -c "apt-get update && apt-get upgrade --with-new-pkgs || exit 1; $AFTER exit 0"; fi
 }
+ubuntu_news()           { :; }
 ubuntu_upgrade_aur()    { :; }
 # apt and dpkg leave their lock files in place, so look at who holds a lock (/proc/locks), not at the files.
 ubuntu_is_busy() {
@@ -173,11 +204,12 @@ case "$cmd" in
     backend) echo "$B" ;;
     tool)    [ "$B" = arch ] && echo pacman || echo apt ;;
     source)  os_name ;;
+    old-services) old_services ;;
     count)   out=$("${B}_updates"); rc=$?; [ $rc = 0 ] || [ $rc = 2 ] || exit 1; printf '%s' "$out" | grep -c .; exit $rc ;;
     info|installed-info|install|gui-install|gui-install-file|size|remove|version)
         [ $# -gt 0 ] || { echo "nexus-pkg $cmd: which package?" >&2; exit 64; }
         "${B}_${cmd//-/_}" "$@" ;;
-    search|installed|can-check|updates|updates-aur|upgrade|upgrade-aur|is-busy|last-upgrade|reboot-needed)
+    search|installed|can-check|updates|updates-aur|upgrade|upgrade-aur|news|is-busy|last-upgrade|reboot-needed)
         "${B}_${cmd//-/_}" "$@" ;;
     *) echo "nexus-pkg: unknown command '$cmd' (nexus-pkg help)" >&2; exit 64 ;;
 esac

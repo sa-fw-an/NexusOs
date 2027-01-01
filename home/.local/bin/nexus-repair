@@ -1,0 +1,234 @@
+#!/usr/bin/python3
+"""nexus-repair: settings files that an update left beside yours, and the repairs at the end of Settings > Updates.
+
+  nexus-repair leftovers        JSON: [{"file", "mine", "kind": "new"|"old", "fixed", "secret"}]
+  nexus-repair diff FILE        JSON: {"lines": [[" "|"-"|"+", text]], "more", "error"}; - is in yours, + in the new one
+  nexus-repair keep FILE        keeps yours; the new one goes to the copies in /var/lib/nexusos/settings
+  nexus-repair use FILE         the new one takes the place of yours, which goes to the copies
+  nexus-repair state            JSON: what can be repaired on this computer, and whether an installation was cut off
+  nexus-repair unlock           frees the package manager after an installation that was cut off
+  nexus-repair keys             makes the signing keys anew (Arch)
+  nexus-repair servers          looks for the fastest download servers (Arch)
+  nexus-repair damaged          JSON: {"fix", "update", "other"}: packages with missing or changed program files
+  nexus-repair reinstall NAME...
+
+What changes something asks for the password in a window (126: not given). 3: something is being installed right now."""
+import difflib, json, os, re, subprocess, sys
+
+HOME = os.path.expanduser("~")
+PKG, UPDATE = HOME + "/.local/bin/nexus-pkg", HOME + "/.local/bin/nexus-update"
+SCRIPTS = HOME + "/.config/quickshell/nexus/scripts/packages/"
+NEW, OLD = ("pacnew", "dpkg-dist", "dpkg-new", "ucf-dist"), ("pacsave",)
+LEFT = re.compile(r"(/etc/.+)\.(%s)(\.\d+)?" % "|".join(NEW + OLD), re.S)
+# written for this computer: with the new file in their place nobody could log in, or it would not start
+FIXED = re.compile(r"/etc/((passwd|group|g?shadow|sub[ug]id|fstab|crypttab|sudoers|hostname|hosts|machine-id|locale\.gen|locale\.conf|vconsole\.conf|mkinitcpio\.conf)$"
+                   r"|(sudoers\.d|pam\.d|security|ssh|greetd|grub\.d|default/grub|mkinitcpio\.d|NetworkManager|cloudflared)(/|$))")
+NAME = re.compile(r"[a-z0-9@_][a-z0-9@._+-]*", re.A)
+C = {**os.environ, "LC_ALL": "C"}
+
+# Root. Somebody holds the lock: a process has it open, or a package manager is at work.
+BUSY = r"""
+umask 022; export PATH=/usr/bin:/usr/sbin:/bin:/sbin
+busy() {
+    pgrep -u 0 -x 'pacman|pacman-key|apt|apt-get|aptitude|dpkg' >/dev/null && return 0 # of root: our own pacman -Q is no installation
+    for f in /var/lib/pacman/db.lck /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock; do
+        [ -e "$f" ] || continue
+        case $f in
+            *.lck) [ -z "$(find /proc/[0-9]*/fd -lname "$f" -print -quit 2>/dev/null)" ] || return 0 ;;
+            *) ! grep -qE "^[0-9]+: .* [0-9]+ [0-9a-f]+:[0-9a-f]+:$(stat -c %i "$f") " /proc/locks || return 0 ;;
+        esac
+    done
+    return 1
+}
+if busy; then exit 3; fi
+"""
+SETTLE = r"""
+set -eu; umask 077; do=$1 left=$2 mine=$3
+[ -f "$left" ] && [ ! -L "$left" ] && [ "$(realpath -- "$left")" = "$left" ] || { echo "This file is not there any more." >&2; exit 1; }
+to=/var/lib/nexusos/settings/$(date +%Y%m%d-%H%M%S-%N)${left%/*}; mkdir -p -- "$to"
+if [ "$do" = use ] && [ -e "$mine" ]; then
+    [ -f "$mine" ] && [ ! -L "$mine" ] || { echo "$mine is a link, which stays as it is." >&2; exit 1; }
+    cp -a -- "$mine" "$to/"; cmp -s -- "$mine" "$to/${mine##*/}"
+fi
+if [ "$do" = use ]; then mv -f -- "$left" "$mine"
+else cp -a -- "$left" "$to/"; cmp -s -- "$left" "$to/${left##*/}"; rm -f -- "$left"; fi
+"""
+KEYS = BUSY + r"""
+d=/etc/pacman.d/gnupg b=$d.before-$(date +%Y%m%d-%H%M%S) good=
+back() { [ -z "$good" ] || return 0; gpgconf --homedir "$d" --kill all 2>/dev/null; if [ -d "$b" ]; then rm -rf "$d"; mv "$b" "$d"; fi; }
+trap back EXIT; trap 'exit 1' INT TERM HUP
+ls /usr/share/pacman/keyrings/*.gpg >/dev/null || exit 1
+if [ -d "$d" ]; then gpgconf --homedir "$d" --kill all 2>/dev/null; mv "$d" "$b" || exit 1; fi
+pacman-key --init && pacman-key --populate || exit 1
+good=1
+# The keys of new packagers come with a newer keyring. The lists are fetched into a folder of their own: a fresh list without
+# an upgrade would mix old and new packages at the next installation.
+t=$(mktemp -d) && chmod 755 "$t" && mkdir "$t/sync" && ln -s /var/lib/pacman/local "$t/local" || exit 0
+timeout 120 pacman -Sy --noconfirm --noprogressbar --needed --dbpath "$t" archlinux-keyring || echo "The newest keys could not be fetched."
+rm -rf "$t"; exit 0
+"""
+SERVERS = r"""
+set -eu; umask 022; f=/etc/pacman.d/mirrorlist
+[ "$(printf '%s\n' "$1" | grep -cxE 'Server = https://[A-Za-z0-9.:/_~-]+/\$repo/os/\$arch')" -ge 3 ]
+cp -a "$f" "$f.before-$(date +%Y%m%d-%H%M%S)"
+printf '# Chosen by speed in Settings > Updates; the list from before is beside this file\n%s\n' "$1" > "$f.nexus"; mv -f "$f.nexus" "$f"
+"""
+
+
+def root(script, *args):
+    return subprocess.run(["pkexec", "sh", "-c", script, "sh", *args]).returncode
+
+
+def backend():
+    return subprocess.run([PKG, "backend"], capture_output=True, text=True).stdout.strip()
+
+
+def out(*cmd):
+    return subprocess.run(cmd, capture_output=True, text=True, errors="replace", env=C).stdout
+
+
+def leftovers():
+    found = []
+    for folder, _, files in os.walk("/etc"):
+        for f in files:
+            p = os.path.join(folder, f)
+            m = LEFT.fullmatch(p)
+            if m and os.path.isfile(p) and not os.path.islink(p):
+                mine = m[1]
+                found.append({"file": p, "mine": mine, "kind": "old" if m[2] in OLD else "new", "fixed": bool(FIXED.match(mine)),
+                              "secret": not os.access(p, os.R_OK) or os.path.exists(mine) and not os.access(mine, os.R_OK)})
+    return sorted(found, key=lambda x: x["file"])
+
+
+def lines(path):
+    try:
+        with open(path, "rb") as f:
+            data = f.read(400_001)
+    except FileNotFoundError:
+        return []
+    if len(data) > 400_000 or b"\0" in data:
+        raise ValueError
+    return data.decode("utf-8", "replace").splitlines()
+
+
+def diff(path, most=300):
+    m = LEFT.fullmatch(path)
+    try:
+        got = list(difflib.unified_diff(lines(m[1]), lines(path), n=2, lineterm=""))[2:]
+    except PermissionError:
+        return {"lines": [], "more": 0, "error": "secret"}
+    except (OSError, ValueError):
+        return {"lines": [], "more": 0, "error": "unreadable"}
+    rows = [["…", ""] if g.startswith("@@") else [g[0], "".join(c if c.isprintable() else " " for c in g[1:])[:400]] for g in got]
+    return {"lines": rows[:most], "more": max(0, len(rows) - most), "error": ""}
+
+
+def settle(do, path):
+    m = LEFT.fullmatch(path)
+    if not m or os.path.normpath(path) != path:
+        sys.exit("nexus-repair: not a file that an update left")
+    if do == "use" and (m[2] in OLD or FIXED.match(m[1])):
+        sys.exit("nexus-repair: this file was written for this computer, yours stays")
+    return root(SETTLE, do, path, m[1])
+
+
+def state():
+    arch = backend() == "arch"
+    if arch:
+        # the whole truth needs root (see BUSY): this only decides whether the button is shown
+        stuck = os.path.exists("/var/lib/pacman/db.lck") and subprocess.run(["pgrep", "-u", "0", "-x", "pacman"], capture_output=True).returncode != 0
+    else:
+        # half installed, half set up (dpkg --audit says it too, but only to root), or dpkg stopped while it wrote its own list
+        half = re.search(r"^.[HUFW]|^..R", out("dpkg-query", "-W", "-f", "${db:Status-Abbrev}\\n"), re.M) or any(f.isdigit() for f in os.listdir("/var/lib/dpkg/updates"))
+        stuck = bool(half) and subprocess.run([PKG, "is-busy"], capture_output=True).returncode != 0
+    try:
+        ours = re.search(r"^ID=\"?(\w*)", open(os.environ.get("NEXUS_OS_RELEASE") or "/etc/os-release").read(), re.M)[1] in ("arch", "endeavouros")
+        ours = ours and "/etc/pacman.d/mirrorlist" in open("/etc/pacman.conf").read()
+    except (OSError, TypeError):
+        ours = False
+    return {"backend": "arch" if arch else "ubuntu", "stuck": stuck, "keys": arch, "servers": arch and ours}
+
+
+def damaged():
+    """Only program files: settings are meant to be changed, and manuals or languages may be left out on purpose."""
+    def counts(p):
+        return p.startswith("/usr/") and not re.match(r"/usr/share/(doc|man|info|locale|help|gtk-doc|gnome/help)(/|$)|/usr/lib/locale/|.*\.pyc$", p)
+    hit = set()
+    if backend() == "arch":
+        r = subprocess.run(["nice", "pacman", "-Qkk"], capture_output=True, text=True, errors="replace", env=C)
+        for line in (r.stdout + r.stderr).splitlines():
+            m = re.fullmatch(r"warning: ([^:]+): (/.*) \((SHA256 checksum mismatch|MD5 checksum mismatch|Size mismatch|No such file or directory)\)", line)
+            if m and counts(m[2]):
+                hit.add(m[1])
+        answer = {"fix": [], "update": [], "other": []}
+        for p in sorted(hit):
+            has = re.search(r"^Version *: (.*)$", out("pacman", "-Si", "--", p), re.M)
+            if p == "libinput" and os.path.exists("/usr/share/libinput/99-nexus-touchpad.quirks"):
+                answer["fix"].append(p)  # built here
+            else:
+                answer["other" if not has else "fix" if has[1] == out("pacman", "-Q", "--", p).split()[1] else "update"].append(p)
+        return answer
+    for line in out("nice", "dpkg", "--verify").splitlines():
+        m = re.fullmatch(r"(missing|\?\?5\?+) +(c )?(/.*?)( \(.*\))?", line)
+        if m and not m[2] and counts(m[3]) and not (m[4] and "denied" in m[4]):
+            # merged /usr: the package may call it /lib/...
+            for p in (m[3], m[3].removeprefix("/usr")):
+                owner = [o.split(": ")[0] for o in out("dpkg-query", "-S", p).splitlines() if not o.startswith("diversion")]
+                if owner:
+                    hit.update(o.split(":")[0] for o in owner[0].split(", "))
+                    break
+    answer = {"fix": [], "update": [], "other": []}
+    for p in sorted(hit):
+        table = re.search(r"\*\*\* (\S+) \d+\n((?:  +\d+ .*\n)*)", out("apt-cache", "policy", "--", p) + "\n")
+        answer["fix" if table and re.search(r"\d+ (https?|cdrom|mirror|file|copy)", table[2]) else "other"].append(p)
+    return answer
+
+
+def reinstall(names):
+    if not names or not all(NAME.fullmatch(n) for n in names):
+        sys.exit("nexus-repair: which package?")
+    if backend() != "arch":
+        return root(BUSY + 'export DEBIAN_FRONTEND=noninteractive; exec apt-get install --reinstall -y -q -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -- "$@"', *names)
+    # from the repository it would be the standard touchpad driver
+    driver = "libinput" in names and os.path.exists("/usr/share/libinput/99-nexus-touchpad.quirks")
+    names = [n for n in names if not (driver and n == "libinput")]
+    rc = root(BUSY + 'exec pacman -S --noconfirm --noprogressbar -- "$@"', *names) if names else 0
+    return rc or (subprocess.run([UPDATE, "--touchpad"]).returncode if driver else 0)
+
+
+def unlock():
+    if backend() == "arch":
+        return root(BUSY + "rm -f /var/lib/pacman/db.lck")
+    # apt fetches what is missing for it; it would rather remove the half package, which is not for us to decide
+    return root(BUSY + "export DEBIAN_FRONTEND=noninteractive; dpkg --force-confdef --force-confold --configure -a || exec apt-get install --fix-broken --no-remove -y -q "
+                "-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold")
+
+
+def servers():
+    found = subprocess.run(["python3", "-I", SCRIPTS + "mirrors.py"], stdout=subprocess.PIPE, text=True)
+    return root(SERVERS, found.stdout.strip()) if found.returncode == 0 else 1
+
+
+def main(args):
+    do, rest = (args or ["help"])[0], args[1:]
+    sys.stdout.reconfigure(errors="replace")
+    if do in ("leftovers", "state", "damaged"):
+        print(json.dumps(globals()[do]()))
+    elif do == "diff" and len(rest) == 1 and LEFT.fullmatch(rest[0]):
+        print(json.dumps(diff(rest[0])))
+    elif do in ("keep", "use") and len(rest) == 1:
+        return settle(do, rest[0])
+    elif do in ("keys", "servers"):
+        if not state()[do]:
+            sys.exit("nexus-repair: not on this system")
+        return root(KEYS) if do == "keys" else servers()
+    elif do == "unlock":
+        return unlock()
+    elif do == "reinstall":
+        return reinstall(rest)
+    else:
+        print(__doc__)
+        return 0 if do in ("help", "-h", "--help") else 64
+
+
+sys.exit(main(sys.argv[1:]))

@@ -70,6 +70,7 @@
 .local/bin/nexus-qs-logclean
 .local/bin/nexus-qs-run
 .local/bin/nexus-qs-watchdog
+.local/bin/nexus-repair
 .local/bin/nexus-reminder
 .local/bin/nexus-smaller
 .local/bin/nexus-session

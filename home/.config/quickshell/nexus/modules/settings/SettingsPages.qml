@@ -97,7 +97,7 @@ Singleton {
           keywords: "region language date time users sharing about advanced" },
         { name: "Updates", icon: "system_update", section: "system", component: "UpdatesConfig.qml",
           aliases: ["update", "upgrade", "packages"],
-          keywords: "update upgrade packages pacman aur yay kernel restart reboot plugins" },
+          keywords: "update upgrade packages pacman aur yay kernel restart reboot plugins news repair lock keys signature mirror servers damaged pacnew" },
         { name: "Recovery", icon: "history", section: "system", component: "recovery/RecoveryConfig.qml",
           aliases: ["restore", "snapshots", "previousversions", "goback", "filehistory"],
           keywords: "restore recover previous versions file history snapshot snapshots go back earlier state undo deleted time machine rollback backup restore point reset" },

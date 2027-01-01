@@ -29,6 +29,10 @@ SettingsPage {
     property string lastUpgrade: ""     // from the package manager's log
     property bool rebootNeeded: false   // running kernel's modules are gone (kernel upgraded)
     property bool reloginNeeded: false  // running Hyprland differs from the installed one
+    property var oldServices: []        // still run the version from before the upgrade
+    property var news: []               // what Arch announced since the last upgrade
+    property bool newsMissing: false
+    property var leftovers: []          // settings files that an update left beside ours (nexus-repair)
     property string kernelInfo: ""
     property string hyprInfo: ""
 
@@ -36,8 +40,10 @@ SettingsPage {
     function updatesState() {
         return { lastCheck: page.lastCheck, pending: page.pending.length, pendingAur: page.pendingAur.length, aur: page.aur,
                  checking: page.checking, error: page.checkError, rebootNeeded: page.rebootNeeded,
-                 reloginNeeded: page.reloginNeeded, lastUpgrade: page.lastUpgrade };
+                 reloginNeeded: page.reloginNeeded, lastUpgrade: page.lastUpgrade, news: page.news.length, newsMissing: page.newsMissing,
+                 leftovers: page.leftovers.length, oldServices: page.oldServices };
     }
+    readonly property string repair: `${FileUtils.trimFileProtocol(Directories.home)}/.local/bin/nexus-repair`
 
     Runner { id: runner }
 
@@ -53,6 +59,7 @@ SettingsPage {
                 page.lastCheck = j.lastCheck ?? 0;
                 page.pending = j.pending ?? [];
                 page.pendingAur = j.pendingAur ?? [];
+                page.news = j.news ?? [];
             } catch (e) {}
             // only check by itself when the last check is over an hour old (checking never installs anything)
             // or no longer agrees with the bar's count
@@ -61,7 +68,7 @@ SettingsPage {
         onLoadFailed: page.check()
     }
     function save() {
-        state.setText(JSON.stringify({ aur: page.aur, lastCheck: page.lastCheck, pending: page.pending, pendingAur: page.pendingAur }, null, 2));
+        state.setText(JSON.stringify({ aur: page.aur, lastCheck: page.lastCheck, pending: page.pending, pendingAur: page.pendingAur, news: page.news }, null, 2));
     }
 
     function readStatus() {
@@ -71,12 +78,14 @@ SettingsPage {
             'run=$(hyprctl version -j 2>/dev/null | jq -r ".version // .tag // empty" | sed "s/^v//")',
             'inst=$("$P" version hyprland | sed "s/-[0-9]*$//")',
             'echo "hypr=$run|$inst"',
-            'echo "last=$("$P" last-upgrade)"'].join("; ")],
+            'echo "last=$("$P" last-upgrade)"',
+            'echo "old=$("$P" old-services | tr "\\n" " ")"'].join("; ")],
             (code, out) => {
                 const v = {};
                 out.trim().split("\n").forEach(l => { const i = l.indexOf("="); if (i > 0) v[l.slice(0, i)] = l.slice(i + 1); });
                 page.backend = v.backend || "arch";
                 page.rebootNeeded = v.reboot === "1";
+                page.oldServices = (v.old ?? "").split(" ").filter(x => x);
                 page.kernelInfo = v.kernel ?? "";
                 const [run, inst] = (v.hypr ?? "|").split("|");
                 page.reloginNeeded = !!run && !!inst && !inst.startsWith(run) && !run.startsWith(inst);
@@ -91,6 +100,8 @@ SettingsPage {
         page.checking = true;
         page.checkError = "";
         page.aurError = "";
+        page.readNews();
+        page.readLeftovers();
         const withAur = page.aur;
         runner.run(["bash", "-c", 'P="$HOME/.local/bin/nexus-pkg"; "$P" updates; rc=$?; echo "@@rc=$rc"; if [ "$1" = 1 ]; then echo "@@aur"; "$P" updates-aur || [ $? = 2 ] || echo "@@aurbad"; fi; exit 0', "x", page.aur ? "1" : "0"],
             (code, out) => {
@@ -117,6 +128,30 @@ SettingsPage {
             });
     }
 
+    function readNews() {
+        runner.run([`${FileUtils.trimFileProtocol(Directories.home)}/.local/bin/nexus-pkg`, "news"], (code, out) => {
+            page.newsMissing = code !== 0; // the ones from the last time stay
+            if (code !== 0) return;
+            try { page.news = out.trim() ? JSON.parse(out) : []; } catch (e) { page.newsMissing = true; return; }
+            if (page.lastCheck > 0) page.save();
+        });
+    }
+    function readLeftovers() {
+        runner.run([page.repair, "leftovers"], (code, out) => {
+            try { page.leftovers = JSON.parse(out); } catch (e) { page.leftovers = []; }
+        });
+    }
+    function settle(how, file) {
+        compare.working = true;
+        runner.act([page.repair, how, file], (code, out, err) => {
+            compare.working = false;
+            page.readLeftovers();
+            if (code === 126) return;
+            if (code === 0) compare.close();
+            else compare.problem = err.trim().split("\n").pop() || Translation.tr("That didn't work.");
+        });
+    }
+
     // updated in a terminal (with AUR packages also from here): the bar counts again by itself, this page follows
     Connections {
         target: Updates
@@ -129,6 +164,7 @@ SettingsPage {
     property string updateText: ""
     property int updatePid: 0
     readonly property bool updating: page.updateState === "running"
+    onUpdateStateChanged: if (page.updateState === "failed") repairs.readRepair()
     FileView {
         id: progress
         path: `${page.cacheDir}/update.state`
@@ -161,7 +197,7 @@ SettingsPage {
         Act.launch(["kitty", "--title", "NexusOS update", "-e", "bash", "-lc", cmd], Translation.tr("Couldn't open the update window"));
     }
 
-    Component.onCompleted: page.readStatus()
+    Component.onCompleted: { page.readStatus(); page.readLeftovers(); }
 
     readonly property int total: page.pending.length + (page.aur ? page.pendingAur.length : 0)
     function when(ms) {
@@ -245,14 +281,59 @@ SettingsPage {
             }
         }
         SettingsRow {
-            title: page.rebootNeeded ? Translation.tr("Restart needed") : page.reloginNeeded ? Translation.tr("Log out and back in") : Translation.tr("No restart needed")
+            readonly property bool services: !page.rebootNeeded && !page.reloginNeeded && page.oldServices.length > 0
+            id: restartRow
+            title: page.rebootNeeded ? Translation.tr("Restart needed") : restartRow.services ? Translation.tr("Restart when it suits you") : page.reloginNeeded ? Translation.tr("Log out and back in") : Translation.tr("No restart needed")
             subtitle: page.rebootNeeded ? Translation.tr("A new kernel is installed; the running one (%1) is from before the update.").arg(page.kernelInfo)
                 : page.reloginNeeded ? Translation.tr("Hyprland was updated (%1). Log out and in so it and its plugins load.").arg(page.hyprInfo)
+                : restartRow.services ? Translation.tr("These still run the version from before the update: %1.").arg(page.oldServices.join(", "))
                 : Translation.tr("Everything that's running is up to date.")
             MaterialSymbol {
-                text: page.rebootNeeded || page.reloginNeeded ? "restart_alt" : "check_circle"
+                text: page.rebootNeeded || page.reloginNeeded || restartRow.services ? "restart_alt" : "check_circle"
                 iconSize: 22
                 color: page.rebootNeeded || page.reloginNeeded ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- news
+    SettingsGroup {
+        title: Translation.tr("Read before updating")
+        visible: page.total > 0 && (page.news.length > 0 || page.newsMissing)
+        Repeater {
+            model: page.news
+            delegate: SettingsRow {
+                id: item
+                required property var modelData
+                icon: "campaign"
+                wrapTitle: true
+                title: item.modelData.title
+                subtitle: Qt.locale().toString(new Date(`${item.modelData.date}T12:00`), Config.options?.time?.dateFormat ?? "ddd, dd/MM")
+                belowContent: StyledText {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Appearance.spacing.xl + Appearance.spacing.s // under the title, beside the icon
+                    text: item.modelData.text
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Appearance.font.pixelSize.smallie
+                    color: Appearance.colors.colSubtext
+                }
+                SettingsButton {
+                    visible: item.modelData.link.startsWith("https://archlinux.org/")
+                    label: Translation.tr("Open")
+                    onClicked: Act.launch(["xdg-open", item.modelData.link], Translation.tr("Couldn't open the page"))
+                }
+            }
+        }
+        SettingsRow {
+            visible: page.newsMissing
+            icon: "cloud_off"
+            iconColor: Appearance.colors.colSubtext
+            title: Translation.tr("The news of Arch Linux could not be loaded")
+            subtitle: Translation.tr("Sometimes an update needs a step by hand, which is announced there.")
+            SettingsButton {
+                label: Translation.tr("Open")
+                onClicked: Act.launch(["xdg-open", "https://archlinux.org/news/"], Translation.tr("Couldn't open the page"))
             }
         }
     }
@@ -298,6 +379,121 @@ SettingsPage {
                 }
             }
         }
+    }
+
+    // ---------------------------------------------------------------- settings files
+    SettingsGroup {
+        title: Translation.tr("Settings files left by updates")
+        visible: page.leftovers.length > 0
+        Repeater {
+            model: page.leftovers
+            delegate: SettingsRow {
+                id: left
+                required property var modelData
+                wrapTitle: true
+                icon: "description"
+                iconColor: Appearance.colors.colSubtext
+                title: left.modelData.mine
+                subtitle: left.modelData.kind === "old" ? Translation.tr("From a program that was removed.") : Translation.tr("You changed this file, so the new one was put beside it.")
+                SettingsButton {
+                    label: Translation.tr("Compare…")
+                    onClicked: compare.show(left.modelData)
+                }
+            }
+        }
+    }
+
+    SettingsDialog {
+        id: compare
+        property var item: null
+        property var rows: []
+        property int more: 0
+        property string problem: ""
+        property bool working: false
+        readonly property bool old: compare.item?.kind === "old"
+        function show(item) {
+            compare.item = item;
+            compare.rows = [];
+            compare.more = 0;
+            compare.problem = "";
+            compare.open();
+            runner.run([page.repair, "diff", item.file], (code, out) => {
+                if (compare.item?.file !== item.file) return;
+                try {
+                    const d = JSON.parse(out);
+                    compare.rows = d.lines;
+                    compare.more = d.more;
+                    compare.problem = d.error === "secret" ? Translation.tr("Only the administrator can read this file, so the difference can't be shown.")
+                        : d.error ? Translation.tr("This file can't be shown as text.")
+                        : d.lines.length === 0 ? Translation.tr("Both files say the same.") : "";
+                } catch (e) { compare.problem = Translation.tr("That didn't work."); }
+            });
+        }
+        width: 680
+        title: compare.item?.mine ?? ""
+        description: compare.old ? Translation.tr("Its program is gone. You can put the file away.")
+            : compare.item?.fixed ? Translation.tr("− is in your file, + is in the new one. This file was written for this computer, so yours should stay.")
+            : Translation.tr("− is in your file, + is in the new one.")
+        Rectangle {
+            Layout.fillWidth: true
+            visible: compare.rows.length > 0
+            implicitHeight: Math.min(340, list.contentHeight + 16)
+            radius: Appearance.rounding.verysmall
+            color: Appearance.m3colors.m3surfaceContainerLow
+            border.width: 1
+            border.color: Qt.alpha(Appearance.colors.colOutlineVariant, 0.5)
+            StyledListView {
+                id: list
+                anchors { fill: parent; margins: 8 }
+                clip: true
+                model: compare.rows
+                delegate: StyledText {
+                    required property var modelData
+                    width: list.width
+                    text: `${modelData[0] === "-" ? "−" : modelData[0]} ${modelData[1]}`
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WrapAnywhere
+                    font.family: Appearance.font.family.monospace
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: modelData[0] === "+" ? Appearance.colors.colPrimary : modelData[0] === "-" ? Appearance.m3colors.m3error : Appearance.colors.colSubtext
+                }
+            }
+        }
+        StyledText {
+            Layout.fillWidth: true
+            visible: text.length > 0
+            text: compare.problem || (compare.more > 0 ? Translation.tr("and %1 more").arg(compare.more) : "")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.pixelSize: Appearance.font.pixelSize.smallie
+            color: Appearance.colors.colSubtext
+        }
+        StyledText {
+            Layout.fillWidth: true
+            text: Translation.tr("Whatever you choose, the other file is kept in /var/lib/nexusos/settings.")
+            wrapMode: Text.Wrap
+            font.pixelSize: Appearance.font.pixelSize.smallie
+            color: Appearance.colors.colSubtext
+        }
+        buttons: [
+            SettingsButton {
+                label: Translation.tr("Cancel")
+                onClicked: compare.close()
+            },
+            Item { Layout.fillWidth: true },
+            SettingsButton {
+                visible: !compare.old && !(compare.item?.fixed ?? true)
+                enabled: !compare.working
+                label: Translation.tr("Use the new one")
+                onClicked: page.settle("use", compare.item.file)
+            },
+            SettingsButton {
+                enabled: !compare.working
+                suggested: true
+                label: compare.old ? Translation.tr("Put away") : Translation.tr("Keep mine")
+                onClicked: page.settle("keep", compare.item.file)
+            }
+        ]
     }
 
     // ---------------------------------------------------------------- options
@@ -347,4 +543,6 @@ SettingsPage {
             subtitle: Translation.tr("Checking only looks. Installing starts only when you press Update now.")
         }
     }
+
+    RepairGroup { id: repairs }
 }
