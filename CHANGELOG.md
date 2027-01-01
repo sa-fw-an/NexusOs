@@ -9,6 +9,7 @@
 - The installer says which step it is at, and how long a part has been running
 
 **Repaired**
+- The blinking cursor in the terminal no longer makes the screen redraw all the time, which used power. It now blinks without fading
 - A second display that stays black after it is connected is tried again until it shows a picture
 
 ## 1.2.0 (31 December 2026)
