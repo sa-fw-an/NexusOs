@@ -2,6 +2,10 @@
 
 `./install.sh update` installs the newest version, `./install.sh back` returns to the one before.
 
+## Unreleased
+
+- A display connected shortly after a Remote Desktop session sits right beside your screen. The pointer had to cross an invisible screen in between
+
 ## 1.4.0 (1 January 2027)
 
 **New**

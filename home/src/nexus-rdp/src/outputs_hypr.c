@@ -149,8 +149,10 @@ int nx_outputs_base_x(void)
 	each_monitor(base_cb, &bx);
 	const char *pre = getenv("NX_OUTPUT_PREFIX");
 	if (pre && *pre && strcmp(pre, "RDP-"))
-		bx += 20000; /* test instances: far away from anything real, never overlapping */
-	return bx;
+		return bx + 20000; /* test instances: far away from anything real, never overlapping */
+	/* not beside the last real display: one connected later would end up behind ours, and the pointer
+	 * would have to cross a screen nobody sees. Hyprland does not let it out into the empty space. */
+	return bx + 10000;
 }
 
 static void internal_cb(void *ud, const char *name, double x, double w, double sc, bool dpms, bool dis)

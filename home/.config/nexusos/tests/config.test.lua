@@ -226,6 +226,15 @@ ok("then it is quiet", #sent == 0 and #timers == 0, #sent .. " " .. #timers)
 black.width, black.height, black.enabled = 0, 0, false; NXD.look(); l = pauses(); sent, timers = {}, {}; l[1].f()
 ok("a display that is switched off is not black", #sent == 0 and #timers == 0, #sent)
 
+-- a Remote Desktop screen stays a while after its client has left: a display connected then must touch the real one, without a hole for the pointer
+local function connected_beside(rdp_x)
+    local real, remote, new = screen("DP-1", "Dell U27"), screen("RDP-1", ""), screen("DP-4", "LG IPS"); remote.x, new.x = rdp_x, 9999
+    NXD.pos = {}; change({ real, remote }); change({ real, remote, new })
+    for _, x in ipairs(sent) do if x[1] == "monitor" and x[2].output == "desc:LG IPS" then return x[2].position end end
+end
+ok("a new display touches the real one, the remote screen is far away", connected_beside(11920) == "1920x0", connected_beside(11920))
+ok("it never lands on a remote screen", connected_beside(1920) == "3840x0", connected_beside(1920))
+
 local srgb = open("/usr/share/color/icc/colord/sRGB.icc"); if srgb then srgb:close() end
 write("/screen.icc", "")
 ok("a screen without a colour profile is told nothing about one", NXD.icc("one", nil) == nil and NXD.icc("one", "") == nil, "something")

@@ -153,11 +153,7 @@ function NXD.plan(list, opts)
             end
         end
         top = top or 0
-        -- don't land on a Remote Desktop output
         local okv, all = pcall(hl.get_monitors)
-        for _, m in ipairs(okv and all or {}) do
-            if NXD.is_virtual(m.name) and m.name ~= "FALLBACK" then right = math.max(right, m.x + logical_w(m)) end
-        end
         for _, e in ipairs(list) do
             local s = per[e.key] or {}
             local r = {
@@ -200,6 +196,10 @@ function NXD.plan(list, opts)
                     it.r.position = string.format("%dx%d", was.x, was.y)
                     it.back = true
                 else
+                    -- beside the real ones; only a Remote Desktop output that is in the way is passed
+                    for _, v in ipairs(okv and all or {}) do
+                        if NXD.is_virtual(v.name) and v.name ~= "FALLBACK" and not free(x, w) then x = math.max(x, v.x + logical_w(v)) end
+                    end
                     it.r.position = string.format("%dx%d", x, top)
                     x = x + w
                 end
